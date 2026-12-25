@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { ComponentEntry, PKITLSSection } from "@/sdk/gen/schemas";
+import type { FIPSFields } from "@/components/domain/fips-badge";
 import { TLSSummary } from "@/components/domain/tls-section";
 import { useStatus } from "@/hooks/use-status";
 import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
@@ -69,21 +70,21 @@ export function RegistryHeader({
       )}
       {/* The FIPS mode, with each gap in its tooltip, then the
           certificate, which opens the TLS section. */}
-      {entry.fips && <FIPSLine fips={entry.fips} gaps={entry.crypto?.gaps} />}
+      {entry.fips && <FIPSLine process={entry} />}
       {tls && <TLSSummary section={tls} />}
     </div>
   );
 }
 
-// FIPSLine is the FIPS verdict of a process: muted when it is approved,
+// FIPSLine is the FIPS verdict of a process: muted when fips_approved,
 // pending otherwise, with each gap in its title.
-export function FIPSLine({ fips, gaps }: { fips: string; gaps?: string[] }) {
+export function FIPSLine({ process: p }: { process: FIPSFields }) {
   return (
     <p
-      className={`mt-0.5 text-small ${fips.endsWith(" · approved") ? "text-text-muted" : "text-status-pending"}`}
-      title={gaps?.join("\n")}
+      className={`mt-0.5 text-small ${p.fips_approved ? "text-text-muted" : "text-status-pending"}`}
+      title={p.crypto?.gaps?.join("\n")}
     >
-      FIPS {fips}
+      FIPS {p.fips}
     </p>
   );
 }

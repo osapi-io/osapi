@@ -230,14 +230,10 @@ export function AgentCard({
             // certificate, which opens the TLS section.
             ...(agent.fips
               ? [
-                  [
-                    "FIPS",
-                    <FIPSLine
-                      key="f"
-                      fips={agent.fips}
-                      gaps={agent.crypto?.gaps}
-                    />,
-                  ] as [string, ReactNode],
+                  ["FIPS", <FIPSLine key="f" process={agent} />] as [
+                    string,
+                    ReactNode,
+                  ],
                 ]
               : []),
             ...(tls

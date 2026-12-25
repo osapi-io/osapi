@@ -28,6 +28,8 @@ const agent: AgentInfo = {
   machine_id: "0123456789abcdef",
   labels: { distro: "ubuntu" },
   fips: "off · 1 TLS listener not approved",
+  fips_mode: "off",
+  fips_approved: false,
   crypto: { gaps: ["X25519 on :9090"] } as AgentInfo["crypto"],
   nats: {
     url: "tls://nats.example.com:4222",

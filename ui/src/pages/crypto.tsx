@@ -10,57 +10,52 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
 import { processLabel } from "@/lib/reconciler";
-import type { ComponentEntry, CryptoReport } from "@/sdk/gen/schemas";
+import type {
+  ComponentEntry,
+  CryptoAlgorithm,
+  CryptoReport,
+  FIPSMode,
+} from "@/sdk/gen/schemas";
 
 /** A process of the fleet with its crypto report. */
 interface Process {
   type: string;
   hostname: string;
+  mode?: FIPSMode;
+  approved?: boolean;
   crypto: CryptoReport;
 }
 
-/** One use of crypto: what it protects, with which algorithm, and where. */
-interface Use {
-  name: string;
-  algorithm: string;
-  approved: boolean;
-  onlyMode: boolean;
-  reason?: string;
+/** One use of crypto, as the API judges it, and where it runs. */
+interface Use extends CryptoAlgorithm {
   where: Process[];
 }
 
 /** The filter of a process: in FIPS mode, or not. */
-const fipsOf = (p: Process) => (p.crypto.mode === "off" ? "off" : "on");
+const fipsOf = (p: Process) => (p.mode === "off" ? "off" : "on");
 
-/** The status of a use, as a word for its badge and the tone. */
-function statusOfUse(u: Use): { status: string; label: string } {
-  if (!u.approved) return { status: "error", label: "Not approved" };
-  if (!u.onlyMode) return { status: "paused", label: "Not in only mode" };
-  return { status: "ready", label: "Approved" };
-}
+/** The tone of a use: not approved, refused in only mode, or approved. */
+const toneOfUse = (u: CryptoAlgorithm) =>
+  !u.approved ? "error" : !u.only_mode ? "paused" : "ready";
 
-/** usesOf joins the algorithms of each process by what they protect. */
+/**
+ * usesOf puts the same use of each process in one row: the same name,
+ * algorithm, standard and verdict, which the API gives.
+ */
 function usesOf(processes: Process[]): Use[] {
   const uses = new Map<string, Use>();
   for (const p of processes) {
     for (const a of p.crypto.algorithms ?? []) {
-      const key = `${a.name}\n${a.algorithm}`;
-      const u = uses.get(key) ?? {
-        name: a.name,
-        algorithm: a.algorithm,
-        approved: true,
-        onlyMode: true,
-        where: [],
-      };
-      u.approved &&= a.approved;
-      u.onlyMode &&= a.only_mode;
-      u.reason ??= a.reason;
+      const key = [a.name, a.algorithm, a.standard, a.verdict].join("\n");
+      const u = uses.get(key) ?? { ...a, where: [] };
       u.where.push(p);
       uses.set(key, u);
     }
   }
-  const rank = (u: Use) => (!u.approved ? 0 : !u.onlyMode ? 1 : 2);
-  return [...uses.values()].sort((a, b) => rank(a) - rank(b));
+  const rank = { error: 0, paused: 1, ready: 2 };
+  return [...uses.values()].sort(
+    (a, b) => rank[toneOfUse(a)] - rank[toneOfUse(b)],
+  );
 }
 
 /** Where a use runs, short: the controller and NATS by name, the agents counted. */
@@ -153,6 +148,8 @@ export function Crypto() {
     .map((e) => ({
       type: e.type ?? "",
       hostname: e.hostname ?? "",
+      mode: e.fips_mode,
+      approved: e.fips_approved,
       crypto: e.crypto,
     }));
   const filter = params.get("status");
@@ -162,10 +159,11 @@ export function Crypto() {
     .sort(
       (a, b) =>
         kinds.indexOf(a.type) - kinds.indexOf(b.type) ||
-        Number(a.crypto.mode !== "off") - Number(b.crypto.mode !== "off") ||
+        Number(a.mode !== "off") - Number(b.mode !== "off") ||
         a.hostname.localeCompare(b.hostname),
     );
   const count = (f: string) => all.filter((p) => fipsOf(p) === f).length;
+  const approved = all.filter((p) => p.approved).length;
   const inGroup = (t: string) => rows.filter((p) => p.type === t).length;
   const modules = [...new Set(all.map((p) => p.crypto.module))];
   const uses = usesOf(all);
@@ -174,7 +172,7 @@ export function Crypto() {
     <ListPage<Process>
       title="Crypto"
       description={[
-        `${count("on")} of ${all.length} processes in FIPS 140-3 mode`,
+        `${approved} of ${all.length} processes use approved algorithms in FIPS mode`,
         modules.length > 0 && moduleLine(modules),
       ]
         .filter(Boolean)
@@ -203,8 +201,8 @@ export function Crypto() {
       onRetry={refresh}
       rows={rows}
       getRowKey={(p) => `${p.type}/${p.hostname}`}
-      status={(p) => (fipsOf(p) === "off" ? "paused" : "ready")}
-      statusLabel={(p) => `FIPS ${p.crypto.mode}`}
+      status={(p) => (p.approved ? "ready" : "paused")}
+      statusLabel={(p) => `FIPS ${p.mode}`}
       nameHeader="Host"
       name={(p) => p.hostname}
       to={(p) =>
@@ -236,18 +234,27 @@ export function Crypto() {
         <SectionLabel>Uses</SectionLabel>
         <DataTable<Use>
           rows={uses}
-          getRowKey={(u) => `${u.name}\n${u.algorithm}`}
+          getRowKey={(u) =>
+            [u.name, u.algorithm, u.standard, u.verdict].join("\n")
+          }
           empty="No process sent a crypto report."
           columns={[
             {
               header: "Status",
-              cell: (u) => <StatusBadge {...statusOfUse(u)} title={u.reason} />,
+              cell: (u) => (
+                <StatusBadge
+                  status={toneOfUse(u)}
+                  label={u.verdict}
+                  title={u.reason}
+                />
+              ),
             },
             {
               header: "What it protects",
               cell: (u) => <span className="font-semibold">{u.name}</span>,
             },
             { header: "Algorithm", cell: (u) => u.algorithm },
+            { header: "Standard", cell: (u) => u.standard ?? "-" },
             { header: "Where", cell: (u) => whereOf(u.where) },
           ]}
         />

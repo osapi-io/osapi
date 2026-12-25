@@ -1,26 +1,31 @@
 import { useId } from "react";
 import { Badge } from "@/components/ui/badge";
+import type { ComponentEntry } from "@/sdk/gen/schemas";
+
+/** The FIPS fields of a process, which an agent and a component both have. */
+export type FIPSFields = Pick<
+  ComponentEntry,
+  "fips" | "fips_mode" | "fips_approved" | "crypto"
+>;
 
 /**
- * FIPSBadge is the FIPS 140-3 mode of a process, from its fips field such
- * as "off · 1 TLS listener not approved": grey when off, green when on or
- * only. Each gap of its crypto report is in the tooltip, and is the
- * description for a screen reader.
+ * FIPSBadge is the FIPS 140-3 mode of a process, from its fips_mode: green
+ * when fips_approved, grey otherwise. Each gap of its crypto report is in
+ * the tooltip, and is the description for a screen reader.
  */
-export function FIPSBadge({ fips, gaps }: { fips?: string; gaps?: string[] }) {
+export function FIPSBadge({ process: p }: { process: FIPSFields }) {
   const id = useId();
-  if (!fips) return <span className="text-text-muted">-</span>;
-  const mode = fips.split(" · ")[0];
-  const why = gaps?.length ? gaps.join("\n") : fips;
+  if (!p.fips_mode) return <span className="text-text-muted">-</span>;
+  const why = p.crypto?.gaps?.length ? p.crypto.gaps.join("\n") : p.fips;
   return (
     <>
       <Badge
-        variant={mode === "off" ? "muted" : "ready"}
+        variant={p.fips_approved ? "ready" : "muted"}
         title={why}
         aria-describedby={id}
         className="whitespace-nowrap"
       >
-        FIPS {mode}
+        FIPS {p.fips_mode}
       </Badge>
       <span id={id} className="sr-only">
         {why}

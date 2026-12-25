@@ -16,15 +16,42 @@ const report = (mode: string, approved: boolean, gaps: string[] = []) => ({
       algorithm: "ECDSA P-256",
       approved: true,
       only_mode: true,
+      standard: "FIPS 186-5",
+      verdict: "approved in FIPS mode",
     },
-    {
-      name: "TLS key exchange",
-      algorithm: "X25519",
-      approved,
-      only_mode: approved,
-      reason: approved ? undefined : "X25519 is not approved",
-    },
+    approved
+      ? {
+          name: "TLS key exchange",
+          algorithm: "SecP256r1MLKEM768",
+          approved,
+          only_mode: approved,
+          standard: "FIPS 203, SP 800-56A",
+          verdict: "approved in FIPS mode",
+        }
+      : {
+          name: "TLS key exchange",
+          algorithm: "X25519",
+          approved,
+          only_mode: approved,
+          reason: "X25519 is not approved",
+          verdict: "not approved in FIPS mode",
+        },
   ],
+});
+
+// An entry of the registry, with the FIPS fields that the API gives.
+const entry = (
+  type: string,
+  hostname: string,
+  mode: string,
+  approved: boolean,
+  gaps: string[] = [],
+) => ({
+  type,
+  hostname,
+  fips_mode: mode,
+  fips_approved: approved,
+  crypto: report(mode, approved, gaps),
 });
 
 const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
@@ -36,16 +63,11 @@ void mock.module(healthPath, () => ({
     data: {
       status: "ok",
       registry: [
-        { type: "controller", hostname: "hub", crypto: report("on", true) },
-        { type: "nats", hostname: "hub", crypto: report("on", true) },
+        entry("controller", "hub", "on", true),
+        entry("nats", "hub", "on", true),
+        entry("agent", "web-01", "off", false, ["mode off"]),
         {
-          type: "agent",
-          hostname: "web-01",
-          crypto: report("off", false, ["mode off"]),
-        },
-        {
-          type: "agent",
-          hostname: "web-02",
+          ...entry("agent", "web-02", "on", true),
           crypto: { ...report("on", true), module: "latest" },
         },
       ],
@@ -82,11 +104,11 @@ const cells = (table: HTMLElement) =>
     );
 
 describe("Crypto", () => {
-  test("the line counts the processes in FIPS mode, with the module", async () => {
+  test("the line counts the processes that fips_approved says, with the module", async () => {
     show();
     expect(
       await screen.findByText(
-        "3 of 4 processes in FIPS 140-3 mode · Go Cryptographic Module v1.26.0, and the toolchain's, not frozen",
+        "3 of 4 processes use approved algorithms in FIPS mode · Go Cryptographic Module v1.26.0, and the toolchain's, not frozen",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/certified/i)).toBeNull();
@@ -123,22 +145,31 @@ describe("Crypto", () => {
     ]);
   });
 
-  test("then each use, the ones not approved first, with where it runs", async () => {
+  test("then each use with the verdict and the standard of the API, the ones not approved first", async () => {
     show();
     await screen.findByText(/3 of 4 processes/);
     const [, uses] = screen.getAllByRole("table");
     expect(cells(uses)).toEqual([
       [
-        "Not approved",
+        "not approved in FIPS mode",
         "TLS key exchange",
         "X25519",
+        "-",
+        "1 agent",
+      ],
+      [
+        "approved in FIPS mode",
+        "Certificates",
+        "ECDSA P-256",
+        "FIPS 186-5",
         "Controller on hub, NATS on hub, 2 agents",
       ],
       [
-        "Approved",
-        "Certificates",
-        "ECDSA P-256",
-        "Controller on hub, NATS on hub, 2 agents",
+        "approved in FIPS mode",
+        "TLS key exchange",
+        "SecP256r1MLKEM768",
+        "FIPS 203, SP 800-56A",
+        "Controller on hub, NATS on hub, 1 agent",
       ],
     ]);
   });
