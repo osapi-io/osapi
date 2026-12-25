@@ -173,7 +173,60 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			name: "when a component is not healthy, it answers the degraded status, not an error",
 			resp: degraded,
 			validateFunc: func(got health.StatusResponse) {
-				s.Equal(degraded, got)
+				want := degraded
+				want.Attention = []health.Attention{
+					{Tone: "err", Kind: "check", Name: "nats", Text: "nats: nats down"},
+				}
+				s.Equal(want, got)
+			},
+		},
+		{
+			name: "each part that is not ok needs attention, the worst first, and each component has its health",
+			resp: health.StatusResponse{
+				Checks: []health.Check{
+					{Name: "nats", Status: "ok"},
+					{Name: "reconcilers", Status: "paused", Error: "1 paused: cluster"},
+				},
+				Registry: []health.ComponentEntry{
+					{
+						Type: "controller", Hostname: "hub", Status: "Ready",
+						Components: []health.ComponentEntry{
+							{Type: "api", Status: "ok"},
+							{Type: "metrics", Status: "error", Error: "bind: address in use"},
+						},
+					},
+					{Type: "nats", Hostname: "hub", Status: "Ready"},
+					{Type: "agent", Hostname: "web-01", Status: "Draining"},
+					{
+						Type: "agent", Hostname: "web-02", Status: "Ready",
+						Conditions: []types.ConditionType{"DiskPressure"},
+					},
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]health.Attention{
+					{
+						Tone: "err", Kind: "controller", Hostname: "hub", Name: "metrics",
+						Text: "metrics on hub is error: bind: address in use",
+					},
+					{
+						Tone: "warn", Kind: "check", Name: "reconcilers",
+						Text: "reconcilers: 1 paused: cluster",
+					},
+					{Tone: "warn", Kind: "agent", Hostname: "web-01", Text: "web-01 is Draining"},
+					{
+						Tone:     "warn",
+						Kind:     "agent",
+						Hostname: "web-02",
+						Text:     "web-02 has DiskPressure",
+					},
+				}, got.Attention)
+				s.Equal("err", got.Registry[0].Health)
+				s.Equal("1/2", got.Registry[0].Parts)
+				s.Equal("ok", got.Registry[1].Health)
+				s.Empty(got.Registry[1].Parts)
+				s.Equal("warn", got.Registry[2].Health)
+				s.Equal("warn", got.Registry[3].Health)
 			},
 		},
 		{

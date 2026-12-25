@@ -15383,6 +15383,33 @@ components:
         - total
         - ready
       type: object
+    Attention:
+      properties:
+        hostname:
+          description: The host of the component. Absent for a check.
+          example: web-01
+          type: string
+        kind:
+          description: 'What it is: check, a check of the controller that answered; or the type of a component: controller, nats or agent.'
+          example: agent
+          type: string
+        name:
+          description: The name of the check or of the sub-component. Absent for the component itself.
+          example: api
+          type: string
+        text:
+          description: What is wrong, in words.
+          example: web-01 is Draining
+          type: string
+        tone:
+          description: 'How bad it is: err, it went wrong, or warn, it needs attention.'
+          example: warn
+          type: string
+      required:
+        - tone
+        - kind
+        - text
+      type: object
     Check:
       properties:
         error:
@@ -15432,6 +15459,10 @@ components:
           description: The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.
           example: "off"
           type: string
+        health:
+          description: 'The worst tone of a component, from its status, its conditions and its sub-components: ok, warn or err. Absent on a sub-component.'
+          example: ok
+          type: string
         hostname:
           description: Component hostname.
           example: web-01
@@ -15443,6 +15474,10 @@ components:
           type: integer
         nats:
           $ref: '#/components/schemas/NATSConnection'
+        parts:
+          description: The sub-components that are ok, of all, such as 2/3. Absent when the component has none.
+          example: 2/2
+          type: string
         status:
           description: Component status.
           example: Ready
@@ -15608,6 +15643,11 @@ components:
       properties:
         agents:
           $ref: '#/components/schemas/AgentStats'
+        attention:
+          description: 'Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, and a sub-component that is not ok. A scoped token gets the components of its hosts only.'
+          items:
+            $ref: '#/components/schemas/Attention'
+          type: array
         checks:
           description: 'What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old.'
           items:

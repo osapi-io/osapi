@@ -20,6 +20,7 @@ export * from './agentInfoLabels';
 export * from './agentJobStatus';
 export * from './agentState';
 export * from './agentStats';
+export * from './attention';
 export * from './auditEntry';
 export * from './auditEntryResponse';
 export * from './auditEntryStepsItem';

@@ -85,18 +85,30 @@ type ReadyResponse struct {
 // system.
 type StatusResponse struct {
 	_            struct{}             `title:"Controller"`
-	Status       string               `                   json:"status"                  doc:"Overall health status."                                                                                                                                                                                      example:"ok"    render:"status"`
-	Version      string               `                   json:"version"                 doc:"Application version."                                                                                                                                                                                        example:"0.1.0"`
-	Uptime       string               `                   json:"uptime"                  doc:"Time since server started."                                                                                                                                                                                  example:"2h30m"`
+	Status       string               `                   json:"status"                  doc:"Overall health status."                                                                                                                                                                                               example:"ok"    render:"status"`
+	Version      string               `                   json:"version"                 doc:"Application version."                                                                                                                                                                                                 example:"0.1.0"`
+	Uptime       string               `                   json:"uptime"                  doc:"Time since server started."                                                                                                                                                                                           example:"2h30m"`
 	Checks       []Check              `                   json:"checks"                  doc:"What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old."`
-	Registry     []ComponentEntry     `                   json:"registry,omitempty"      doc:"All registered components with health details, each with its sub-components."                                                                                                                                                                label:"Components"`
+	Attention    []Attention          `                   json:"attention,omitempty"     doc:"Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, and a sub-component that is not ok. A scoped token gets the components of its hosts only."                                 empty:"Nothing needs attention."`
+	Registry     []ComponentEntry     `                   json:"registry,omitempty"      doc:"All registered components with health details, each with its sub-components."                                                                                                                                                                                                          label:"Components"`
 	Jobs         *JobStats            `                   json:"jobs,omitempty"`
 	Streams      []StreamInfo         `                   json:"streams,omitempty"       doc:"JetStream stream statistics."`
-	KVBuckets    []KVBucketInfo       `                   json:"kv_buckets,omitempty"    doc:"KV bucket statistics."                                                                                                                                                                                                                       label:"KV buckets"`
+	KVBuckets    []KVBucketInfo       `                   json:"kv_buckets,omitempty"    doc:"KV bucket statistics."                                                                                                                                                                                                                                                                 label:"KV buckets"`
 	ObjectStores []ObjectStoreInfo    `                   json:"object_stores,omitempty" doc:"Object Store statistics."`
-	Consumers    int                  `                   json:"consumers"               doc:"Total number of JetStream consumers: the sum of the consumers of each stream."                                                                                                                                               render:"-"`
-	NATS         *natsconn.Connection `                   json:"nats,omitempty"          doc:"The NATS server that the controller that answered is on, as it reads it at the request."                                                                                                                                                     label:"NATS"`
-	Agents       *AgentStats          `                   json:"agents,omitempty"                                                                                                                                                                                                                                          render:"-"`
+	Consumers    int                  `                   json:"consumers"               doc:"Total number of JetStream consumers: the sum of the consumers of each stream."                                                                                                                                                        render:"-"`
+	NATS         *natsconn.Connection `                   json:"nats,omitempty"          doc:"The NATS server that the controller that answered is on, as it reads it at the request."                                                                                                                                                                                               label:"NATS"`
+	Agents       *AgentStats          `                   json:"agents,omitempty"`
+}
+
+// Attention is one thing that needs a person: what is wrong, where, and
+// how bad.
+type Attention struct {
+	_        struct{} `title:"Needs attention"`
+	Tone     string   `                        json:"tone"               doc:"How bad it is: err, it went wrong, or warn, it needs attention."                                                    example:"warn"               render:"status"`
+	Kind     string   `                        json:"kind"               doc:"What it is: check, a check of the controller that answered; or the type of a component: controller, nats or agent." example:"agent"`
+	Hostname string   `                        json:"hostname,omitempty" doc:"The host of the component. Absent for a check."                                                                     example:"web-01"`
+	Name     string   `                        json:"name,omitempty"     doc:"The name of the check or of the sub-component. Absent for the component itself."                                    example:"api"`
+	Text     string   `                        json:"text"               doc:"What is wrong, in words."                                                                                           example:"web-01 is Draining"`
 }
 
 // Check is one check that the controller made for its answer, such as its
@@ -146,7 +158,7 @@ type AgentStats struct {
 	Total    int           `json:"total"              doc:"Total number of registered agents."                                                                                                                                     example:"5"`
 	Ready    int           `json:"ready"              doc:"Number of agents with Ready status."                                                                                                                                    example:"5"`
 	Admitted int           `json:"admitted,omitempty" doc:"Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it." example:"6"`
-	Agents   []AgentDetail `json:"agents,omitempty"   doc:"Per-agent registration details."`
+	Agents   []AgentDetail `json:"agents,omitempty"   doc:"Per-agent registration details."                                                                                                                                                    render:"-"`
 }
 
 // AgentDetail is one registered agent.
@@ -161,6 +173,8 @@ type ComponentEntry struct {
 	Type       string                `json:"type,omitempty"        doc:"Component type (agent, controller, nats), or the name of a sub-component, such as api."                                                                                                 example:"agent"`
 	Hostname   string                `json:"hostname,omitempty"    doc:"Component hostname."                                                                                                                                                                    example:"web-01"`
 	Status     string                `json:"status,omitempty"      doc:"Component status."                                                                                                                                                                      example:"Ready"                                render:"status"`
+	Health     string                `json:"health,omitempty"      doc:"The worst tone of a component, from its status, its conditions and its sub-components: ok, warn or err. Absent on a sub-component."                                                     example:"ok"                                   render:"status"`
+	Parts      string                `json:"parts,omitempty"       doc:"The sub-components that are ok, of all, such as 2/3. Absent when the component has none."                                                                                               example:"2/2"`
 	Conditions []types.ConditionType `json:"conditions,omitempty"  doc:"Active conditions."                                                                                                                                                                                                                                    none:"-"`
 	Age        string                `json:"age,omitempty"         doc:"Time since component started."                                                                                                                                                          example:"7h 6m"`
 	CPUPercent float32               `json:"cpu_percent,omitempty" doc:"Process CPU usage percentage."                                                                                                                                                          example:"2.1"                                                           label:"CPU %"`

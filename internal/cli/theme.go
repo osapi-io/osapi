@@ -112,6 +112,7 @@ var StatusTones = map[string]string{
 	"enabled":         ToneOK,
 	"admitted":        ToneOK,
 	"done":            ToneOK,
+	ToneWarn:          ToneWarn,
 	"skipped":         ToneWarn,
 	"not_found":       ToneWarn,
 	"disabled":        ToneWarn,
@@ -167,12 +168,21 @@ func RenderStatus(
 func statusStyle(
 	cell string,
 ) lipgloss.Style {
-	word, _, _ := strings.Cut(strings.TrimSpace(cell), " ")
-	if tone, ok := StatusTones[strings.ToLower(word)]; ok {
+	if tone := ToneOf(cell); tone != "" {
 		return toneStyles[tone]
 	}
 
 	return ValueStyle
+}
+
+// ToneOf is the tone of the status word that starts cell: ToneOK, ToneWarn
+// or ToneErr, or "" when the word has no tone.
+func ToneOf(
+	cell string,
+) string {
+	word, _, _ := strings.Cut(strings.TrimSpace(cell), " ")
+
+	return StatusTones[strings.ToLower(word)]
 }
 
 // CountTones maps what a count counts to the tone it takes when above zero.

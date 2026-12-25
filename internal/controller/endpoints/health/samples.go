@@ -88,6 +88,7 @@ var (
 				Type:       "controller",
 				Hostname:   sampleHost,
 				Status:     "ok",
+				Health:     "ok",
 				Age:        sampleUptime,
 				CPUPercent: 1.2,
 				MemBytes:   52428800,
@@ -100,6 +101,7 @@ var (
 				Type:     "nats",
 				Hostname: sampleHost,
 				Status:   "ok",
+				Health:   "ok",
 				Age:      sampleUptime,
 				Version:  "2.11.4",
 				URL:      "nats://localhost:4222",
@@ -109,6 +111,7 @@ var (
 				Type:       "agent",
 				Hostname:   "web-01",
 				Status:     "ok",
+				Health:     "ok",
 				Age:        "51h2m",
 				CPUPercent: 0.4,
 				MemBytes:   31457280,
@@ -135,6 +138,7 @@ var (
 		ObjectStores: []ObjectStoreInfo{{Name: "file-objects", Size: 1048576}},
 		Consumers:    2,
 		NATS:         &sampleNATS,
+		Agents:       &AgentStats{Total: 1, Ready: 1, Admitted: 1},
 	}
 
 	// sampleNATS is the NATS server of the controller: the embedded server

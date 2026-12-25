@@ -15,6 +15,13 @@ osapi client job get --id <job> --json # one job, and each host's result
 stopped reporting. Thus `ready` less than `admitted` is a host that is down or
 drained.
 
+`.attention` of `health status --json` has each thing that needs a person, the
+worst first: a check that is not ok, a component that is not Ready or has a
+condition, and a sub-component that is not ok. Each line has `tone` (`err` or
+`warn`), `kind`, `hostname`, `name` and `text`. Each component of `.registry`
+has `health`, the worst tone of its status, its conditions and its
+sub-components, and `parts`, such as `2/3` of its sub-components ok.
+
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.
 

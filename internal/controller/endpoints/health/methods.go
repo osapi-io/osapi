@@ -80,6 +80,8 @@ func Status(
 	if len(authtoken.TargetsFrom(ctx)) > 0 {
 		out.Agents = nil
 	}
+	rollup(out.Registry)
+	out.Attention = attention(out)
 
 	return out, nil
 }
