@@ -23,28 +23,24 @@ const items = [
 
 const path = "@/sdk/gen/admission-api-admission/admission-api-admission";
 const real = await import(path);
+// The API counts more of each state than the list has, so a count of the
+// list shows.
 void mock.module(path, () => ({
   ...real,
-  getAdmissions: async () => ({ status: 200, data: { items } }),
-}));
-
-// The health API counts the admitted machines: more than the list has, so
-// a count of the list shows.
-const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
-const realHealth = await import(healthPath);
-void mock.module(healthPath, () => ({
-  ...realHealth,
-  getHealthStatus: async () => ({
+  getAdmissions: async () => ({
     status: 200,
-    data: { status: "ok", agents: { ready: 5, total: 5, admitted: 6 } },
+    data: {
+      items,
+      total_items: 11,
+      state_counts: { pending: 4, admitted: 6, revoked: 1 },
+    },
   }),
 }));
 
 const { Admission } = await import("@/pages/admission");
 
 const auth = {
-  canCall: (op: string) =>
-    ["GetAdmissions", "AdmitMachine", "GetHealthStatus"].includes(op),
+  canCall: (op: string) => ["GetAdmissions", "AdmitMachine"].includes(op),
 } as unknown as AuthState;
 
 /** The page of a machine, as the route gives it its machine ID. */
@@ -101,7 +97,7 @@ describe("Admission", () => {
       .map((c) => c.textContent)
       .sort();
     expect(chips).toEqual(
-      ["All3", "Pending1", "Admitted6", "Rejected0", "Revoked1"].sort(),
+      ["All11", "Pending4", "Admitted6", "Rejected0", "Revoked1"].sort(),
     );
     fireEvent.click(screen.getByRole("button", { name: /Revoked/ }));
     expect(hosts()).toEqual(["web-03"]);

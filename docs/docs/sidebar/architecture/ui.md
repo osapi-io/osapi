@@ -378,9 +378,10 @@ event of a timeline that comes from the audit log links to it. The page needs
 The hosts that ask to join the fleet, in one table: the status, the hostname,
 the age of the last report and the start of the fingerprint. The pending hosts
 are first, then the admitted, the rejected and the revoked hosts. Under the
-title, a chip for each state has its count. The count of Admitted comes from
-`GET /api/health/status`, as on the Dashboard. A click on a chip shows only the
-hosts in that state.
+title, a chip for each state has its count from `state_counts` of
+`GET /api/admission`, as `osapi client admission list` prints it. The Pending
+admission count of the Dashboard and the count of the side bar are the same
+pending count. A click on a chip shows only the hosts in that state.
 
 A row opens `/admission/<machine id>`, the page of the machine. The list has no
 action. The header of the page has the hostname, the status, the machine ID, the

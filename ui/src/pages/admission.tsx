@@ -1,10 +1,9 @@
 import { useSearchParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
-import { useHealth } from "@/hooks/use-health";
 import { shortFingerprint } from "@/lib/format";
 import { AdmissionState } from "@/sdk/gen/schemas";
-import type { Admission as Record } from "@/sdk/gen/schemas";
+import type { ListAdmissionResponse } from "@/sdk/gen/schemas";
 import { getAdmissions } from "@/sdk/gen/admission-api-admission/admission-api-admission";
 import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
@@ -29,22 +28,22 @@ export function Admission() {
   // empty page that reads as no hosts.
   const admissions = usePolling(
     async () =>
-      unwrap<{ items?: Record[] }>(
+      unwrap<ListAdmissionResponse>(
         await getAdmissions(),
         "Failed to fetch admission records",
-      ).items ?? [],
+      ),
     [],
     { enabled: canCall("GetAdmissions") },
   );
-  // The count of the admitted machines is the API's, as on the dashboard;
-  // the API leaves out an admitted of 0.
-  const agents = useHealth().data?.agents;
 
   if (!canCall("GetAdmissions")) {
     return <PermissionDenied title="Admission" what="admission records" />;
   }
 
-  const all = admissions.data ?? [];
+  const all = admissions.data?.items ?? [];
+  // The count of each state is the API's, as the CLI prints it; the API
+  // leaves out a state of 0.
+  const counts = admissions.data?.state_counts ?? {};
   const state = params.get("status");
   const rows = all
     .filter((r) => !state || r.state === state)
@@ -61,12 +60,9 @@ export function Admission() {
       filter={{
         options: order.map((s) => ({
           value: s,
-          count:
-            s === AdmissionState.admitted
-              ? agents && (agents.admitted ?? 0)
-              : all.filter((r) => r.state === s).length,
+          count: admissions.data ? (counts[s] ?? 0) : undefined,
         })),
-        total: all.length,
+        total: admissions.data?.total_items,
       }}
       loading={admissions.loading}
       error={admissions.error}
