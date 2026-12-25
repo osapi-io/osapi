@@ -119,6 +119,14 @@ describe("JobPage", () => {
     deleteJobByID.mockClear();
   });
 
+  test("a target that is a machine ID is the hostname of the API", async () => {
+    const machine = "238f027c5e1a4c0f9d3b6a7e8c1d2f30";
+    job = { ...job, target: machine, target_host: "web-01" };
+    show();
+    const hosts = await screen.findAllByText("web-01", { selector: "[title]" });
+    expect(hosts.map((h) => h.getAttribute("title"))).toContain(machine);
+  });
+
   test("the breadcrumb, the operation as the title, and its status", async () => {
     show();
     expect(

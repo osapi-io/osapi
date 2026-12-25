@@ -1,5 +1,4 @@
 import type { TimelineItem } from "@/components/domain/timeline";
-import { hostnameOf, type Hostnames } from "@/hooks/use-hostnames";
 import type { ReconcilerKeyResult } from "@/sdk/gen/schemas";
 
 /** The process of a reconciler, as the UI names it. */
@@ -7,14 +6,21 @@ export function processLabel(p: string): string {
   return p === "nats" ? "NATS" : p.charAt(0).toUpperCase() + p.slice(1);
 }
 
-/** The page of the agent that a key names, such as agents.web-01. */
-export function keyPath(key: string, names: Hostnames): string | undefined {
-  const agent = key.startsWith("agents.") ? key.slice("agents.".length) : "";
-  const host =
-    names.get(agent) ??
-    names.get(key.slice(key.lastIndexOf(".") + 1)) ??
-    (agent || undefined);
-  return host === undefined ? undefined : `/agents/${encodeURIComponent(host)}`;
+/**
+ * The page of the agent that a result names: the hostname that key_name has
+ * in place of the machine ID at the end of the key, or the hostname of a key
+ * such as agents.web-01.
+ */
+export function keyPath(
+  r: Pick<ReconcilerKeyResult, "key" | "key_name">,
+): string | undefined {
+  // key_name is the key with the hostname in place of its end.
+  const host = r.key_name
+    ? r.key_name.slice(r.key.search(/[^./:]*$/))
+    : r.key.startsWith("agents.")
+      ? r.key.slice("agents.".length)
+      : undefined;
+  return host ? `/agents/${encodeURIComponent(host)}` : undefined;
 }
 
 // The badge of each outcome: its word, and the status whose tone it takes. A
@@ -36,10 +42,8 @@ const outcomes: Record<string, { label: string; status: string }> = {
 export function reconcilerItem(
   r: ReconcilerKeyResult,
   reconciler: string,
-  names: Hostnames,
 ): TimelineItem {
   const o = outcomes[r.outcome] ?? { label: r.outcome, status: r.outcome };
-  const host = hostnameOf(names, r.key);
   return {
     id: `${r.key} ${r.host ?? ""}`,
     at: r.time,
@@ -48,10 +52,10 @@ export function reconcilerItem(
     status: o.status,
     label: o.label,
     link: {
-      label: host ?? r.key,
-      to: keyPath(r.key, names),
+      label: r.key_name ?? r.key,
+      to: keyPath(r),
       title: r.key,
-      mono: host === undefined && /^[0-9a-f]{16,}$/i.test(r.key),
+      mono: !r.key_name && /^[0-9a-f]{16,}$/i.test(r.key),
     },
     note:
       [

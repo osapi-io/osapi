@@ -179,9 +179,10 @@ finds each page that the role can open, each host and each behavior. A host
 opens the page of its agent. The palette reads the hosts only when it opens.
 
 The UI calls a computer a host. A machine ID shows as the hostname of its host,
-with the machine ID in its tooltip and a copy button. The UI gets the hostnames
-from the agents and from the admission records, one time for each page and again
-each minute. A machine ID that it does not know shows as the ID.
+with the machine ID in its tooltip and a copy button. The API gives the hostname
+next to each machine ID: `hostname` of an audit entry, `target_host` of a job
+and of a dead letter, and `key_name` of a result of a reconciler. A machine ID
+that osapi does not know shows as the ID.
 
 Each filter of a list is a parameter of the URL, such as `/jobs?status=failed`.
 Thus Back, a reload and a shared link keep the filter and the page of the list.

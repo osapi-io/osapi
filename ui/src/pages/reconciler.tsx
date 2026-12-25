@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
-import { useHostnames } from "@/hooks/use-hostnames";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
@@ -42,7 +41,6 @@ interface Queued {
 export function ReconcilerPage() {
   const { name = "" } = useParams();
   const { canCall } = useAuth();
-  const { names } = useHostnames();
   const [actionError, setActionError] = useState<string | null>(null);
   const [runs, setRuns] = useState<Queued | null>(null);
 
@@ -197,7 +195,7 @@ export function ReconcilerPage() {
                 label: "Timeline",
                 content: (
                   <Timeline
-                    items={d.results.map((r) => reconcilerItem(r, name, names))}
+                    items={d.results.map((r) => reconcilerItem(r, name))}
                     auditPath={`/api/reconciler/${name}/`}
                     caption="The last reconcile of each key, and the actions of people"
                     empty="No events yet"
@@ -223,7 +221,6 @@ export function ReconcilerPage() {
                     detail={d}
                     onRun={canRun ? run : undefined}
                     queued={queued}
-                    names={names}
                   />
                 ),
               },

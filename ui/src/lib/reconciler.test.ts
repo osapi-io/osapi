@@ -2,18 +2,39 @@ import { describe, expect, test } from "bun:test";
 import { keyPath, reconcilerItem } from "@/lib/reconciler";
 
 const id = "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46";
-const names = new Map([[id, "web-02"]]);
 
 describe("keyPath", () => {
-  test.each<[string, string | undefined]>([
-    ["agents.web-01", "/agents/web-01"],
-    [`agents.${id}`, "/agents/web-02"],
-    [id, "/agents/web-02"],
-    [`accepted.${id}`, "/agents/web-02"],
-    ["tick", undefined],
-    ["controllers.controller-01", undefined],
-  ])("%s", (key, want) => {
-    expect(keyPath(key, names)).toBe(want);
+  test.each<[string, string, string | undefined, string | undefined]>([
+    ["a hostname after agents.", "agents.web-01", undefined, "/agents/web-01"],
+    [
+      "a machine ID after agents., by its key name",
+      `agents.${id}`,
+      "agents.web-02",
+      "/agents/web-02",
+    ],
+    ["a machine ID, by its key name", id, "web-02", "/agents/web-02"],
+    [
+      "a machine ID at the end, by its key name",
+      `accepted.${id}`,
+      "accepted.web-02",
+      "/agents/web-02",
+    ],
+    [
+      "a hostname with dots in the key name",
+      `accepted.${id}`,
+      "accepted.web-02.example.ts.net",
+      "/agents/web-02.example.ts.net",
+    ],
+    ["a machine ID with no key name", `accepted.${id}`, undefined, undefined],
+    ["a key with no host", "tick", undefined, undefined],
+    [
+      "a host that is no agent",
+      "controllers.controller-01",
+      undefined,
+      undefined,
+    ],
+  ])("%s", (_, key, key_name, want) => {
+    expect(keyPath({ key, key_name })).toBe(want);
   });
 });
 
@@ -23,6 +44,7 @@ describe("reconcilerItem", () => {
       reconcilerItem(
         {
           key: id,
+          key_name: "web-02",
           host: "controller-01",
           outcome: "requeue",
           note: "pending removal",
@@ -32,7 +54,6 @@ describe("reconcilerItem", () => {
           time: "2026-12-20T10:05:00Z",
         },
         "cluster",
-        names,
       ),
     ).toMatchObject({
       what: "Reconciled",
@@ -55,7 +76,6 @@ describe("reconcilerItem", () => {
           time: "2026-12-20T10:00:00Z",
         },
         "agent-facts",
-        names,
       ),
     ).toMatchObject({
       who: "agent-facts",
@@ -76,7 +96,6 @@ describe("reconcilerItem", () => {
           time: "2026-12-20T10:00:00Z",
         },
         "cluster",
-        names,
       ).link,
     ).toMatchObject({ mono: true, to: undefined });
   });

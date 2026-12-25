@@ -4,7 +4,6 @@ import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
-import { useHostnames } from "@/hooks/use-hostnames";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
 import { patchParams } from "@/lib/search-params";
@@ -39,7 +38,6 @@ function Operation({ op }: { op?: { type: string; words: string } }) {
 export function Jobs() {
   useVimScroll();
   const { canCall } = useAuth();
-  const { names } = useHostnames();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const v = params.get("view");
@@ -108,7 +106,9 @@ export function Jobs() {
         patchParams(p, { view: id === "jobs" ? "" : id, offset: 0 }),
       ),
   };
-  const target = (id?: string) => <Host id={id || "-"} names={names} />;
+  const target = (id?: string, name?: string) => (
+    <Host id={id || "-"} name={name} />
+  );
 
   if (view === "deadletters" && deadTab) {
     return (
@@ -128,7 +128,10 @@ export function Jobs() {
         to={(dl) => (dl.job_id ? `/jobs/${dl.job_id}` : undefined)}
         empty="No dead letters: each job reached an agent."
         columns={[
-          { header: "Target", cell: (dl) => target(dl.target) },
+          {
+            header: "Target",
+            cell: (dl) => target(dl.target, dl.target_host),
+          },
           { header: "Deliveries", cell: (dl) => dl.deliveries },
           {
             header: "Error",
@@ -179,7 +182,10 @@ export function Jobs() {
       columns={[
         // The target the request gave; a job stored before targets were
         // kept has only the host that answered.
-        { header: "Target", cell: (job) => target(job.target ?? job.hostname) },
+        {
+          header: "Target",
+          cell: (job) => target(job.target ?? job.hostname, job.target_host),
+        },
         { header: "Done", cell: (job) => jobDone(job) ?? "-" },
         { header: "Created", cell: (job) => <Time value={job.created} /> },
         {

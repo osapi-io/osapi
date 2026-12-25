@@ -1,5 +1,4 @@
 import { Host } from "@/components/domain/host";
-import type { Hostnames } from "@/hooks/use-hostnames";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
 import { Badge } from "@/components/ui/badge";
 import { IdBadge } from "@/components/ui/id-badge";
@@ -86,12 +85,9 @@ function ObjectKV({ v }: { v: unknown }) {
  */
 export function JobView({
   job,
-  names = new Map(),
   timeline = true,
 }: {
   job: JobDetailResponse;
-  /** The hostname of each machine ID, for the target. */
-  names?: Hostnames;
   /** The Timeline table; the job page has the events in its Timeline tab. */
   timeline?: boolean;
 }) {
@@ -113,7 +109,10 @@ export function JobView({
                 {job.status}
               </Badge>,
             ],
-            ["Target", job.target && <Host id={job.target} names={names} />],
+            [
+              "Target",
+              job.target && <Host id={job.target} name={job.target_host} />,
+            ],
             ["Done", jobDone(job)],
             ["Hosts", jobHosts(job).join(", ")],
             ["Created", job.created && formatTime(job.created)],

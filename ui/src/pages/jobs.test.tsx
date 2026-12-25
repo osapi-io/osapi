@@ -8,7 +8,8 @@ const job = {
   id: "550e8400-e29b-41d4-a716-446655440000",
   status: "failed",
   created: "2026-12-20T10:00:00Z",
-  target: "_all",
+  target: "238f027c5e1a4c0f9d3b6a7e8c1d2f30",
+  target_host: "web-01",
   // The UI shows words as the API gives it, so the words are not the type's.
   operation: { type: "behavior.sysctl.create", words: "Create sysctl" },
   hosts_done: 2,
@@ -178,6 +179,12 @@ describe("Jobs", () => {
     renderAt("/jobs");
     const op = await screen.findByText("Create sysctl");
     expect(op.getAttribute("title")).toBe("behavior.sysctl.create");
+  });
+
+  test("the target is the hostname of the API, with the machine ID on hover", async () => {
+    renderAt("/jobs");
+    const host = await screen.findByText("web-01");
+    expect(host.getAttribute("title")).toBe(job.target);
   });
 
   test("a row has the hosts done of the hosts that the job expects", async () => {

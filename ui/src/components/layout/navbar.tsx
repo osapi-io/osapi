@@ -11,11 +11,11 @@ import { useNavGroups } from "@/hooks/use-nav-groups";
 import { useAuth } from "@/hooks/use-auth";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCommandRegistry, useCommands } from "@/hooks/use-commands";
-import { useHostnames } from "@/hooks/use-hostnames";
 import { useOutsideClick } from "@/hooks/use-outside-click";
 import { unwrap, usePolling } from "@/hooks/use-polling";
+import { getAgents } from "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
 import { getReconcilers } from "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
-import type { ReconcilerList } from "@/sdk/gen/schemas";
+import type { ListAgentsResponse, ReconcilerList } from "@/sdk/gen/schemas";
 
 /**
  * UserMenu is the role of the session, with a "read only" badge for a role
@@ -98,7 +98,14 @@ export function Navbar() {
   // opens the page of its agent, each behavior and each reconciler. It reads
   // the hosts and the reconcilers only while it is open.
   const { open, setOpen } = useCommandRegistry();
-  const { hosts } = useHostnames(open);
+  const hosts = usePolling(
+    async () =>
+      unwrap<ListAgentsResponse>(await getAgents(), "Failed to fetch agents")
+        .items.map((a) => a.hostname)
+        .sort(),
+    [],
+    { enabled: open && canCall("GetAgents"), intervalMs: 60000 },
+  );
   const reconcilers = usePolling(
     async () =>
       unwrap<ReconcilerList>(
@@ -135,7 +142,7 @@ export function Navbar() {
         category: "reconcilers",
         action: () => void navigate(`/reconcilers/${encodeURIComponent(name)}`),
       })),
-      ...hosts.map((h) => ({
+      ...(hosts.data ?? []).map((h) => ({
         id: `host:${h}`,
         name: h,
         description: "Open the agent of the host",
@@ -148,7 +155,7 @@ export function Navbar() {
       navigate,
       sections,
       pages.map((p) => p.to).join(" "),
-      hosts.join(" "),
+      hosts.data,
       reconcilers.data,
     ],
   );

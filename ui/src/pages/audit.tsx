@@ -10,11 +10,6 @@ import { SearchBox } from "@/components/ui/search-box";
 import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  hostnameOf,
-  useHostnames,
-  type Hostnames,
-} from "@/hooks/use-hostnames";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
 import { auditResult } from "@/lib/audit";
@@ -49,7 +44,6 @@ interface Filters {
 export function Audit() {
   useVimScroll();
   const { canCall } = useAuth();
-  const { names } = useHostnames();
 
   const [exportError, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -257,7 +251,7 @@ export function Audit() {
             <span className="inline-flex items-center gap-2">
               <Badge variant="muted">{e.actor}</Badge>
               {e.actor === "agent" ? (
-                <Host id={e.user} names={names} />
+                <Host id={e.user} name={e.hostname} />
               ) : (
                 <span className="font-mono text-code">{e.user}</span>
               )}
@@ -274,7 +268,7 @@ export function Audit() {
         },
         {
           header: "Links",
-          cell: (e) => <EntryLinks entry={e} names={names} />,
+          cell: (e) => <EntryLinks entry={e} />,
         },
       ]}
       page={{ limit: PAGE_SIZE, total }}
@@ -282,20 +276,12 @@ export function Audit() {
   );
 }
 
-/** The links of an entry to its job, its trace and the agent of its host. */
-function EntryLinks({
-  entry: e,
-  names,
-}: {
-  entry: AuditEntry;
-  names: Hostnames;
-}) {
-  const host =
-    e.actor === "agent"
-      ? hostnameOf(names, e.user)
-      : e.target
-        ? hostnameOf(names, e.target)
-        : undefined;
+/**
+ * The links of an entry to its job, its trace and the agent of the machine
+ * that the API names in its hostname.
+ */
+function EntryLinks({ entry: e }: { entry: AuditEntry }) {
+  const host = e.hostname;
   const links: [string, string][] = [
     ...(e.job_id ? [["job", `/jobs/${e.job_id}`] as [string, string]] : []),
     ...(e.trace_id
