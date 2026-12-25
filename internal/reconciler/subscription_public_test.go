@@ -88,7 +88,9 @@ func (s *SubscriptionPublicTestSuite) echo(
 	return reconciler.Keep(func(context.Context) (*nats.Subscription, error) {
 		sub, err := nc.Subscribe(context.Background(), subject,
 			func(ctx context.Context, msg *nats.Msg) {
-				s.NoError(nc.Respond(ctx, msg, msg.Data))
+				// An assertion on this goroutine races the suite's T.
+				//nolint:errcheck // answers checks the answer that comes
+				_ = nc.Respond(ctx, msg, msg.Data)
 			})
 		subs <- sub
 
