@@ -28,6 +28,7 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { TextLink } from "@/components/ui/text-link";
 import { Timeline } from "@/components/domain/timeline";
 import { FIPSBadge } from "@/components/domain/fips-badge";
+import { TLSListeners } from "@/components/domain/tls-section";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
 
@@ -239,6 +240,7 @@ function Overview({ agent }: { agent: AgentInfo }) {
       "OS",
       agent.os_info && `${agent.os_info.distribution} ${agent.os_info.version}`,
     ],
+    ["OS family", agent.os_info?.family],
     ["Kernel", agent.kernel_version],
     ["Architecture", agent.architecture],
     ["CPUs", agent.cpu_count],
@@ -247,10 +249,29 @@ function Overview({ agent }: { agent: AgentInfo }) {
     ["Package manager", agent.package_mgr],
     ["Primary interface", agent.primary_interface],
     ["NATS", agent.nats && <NATSServer connection={agent.nats} />],
+    ["Last seen", agent.registered_at && <Time value={agent.registered_at} />],
     [
       "Config",
       agent.config_wanted !== undefined &&
         `v${agent.config_version ?? 0}${agent.config_behind ? `, applying v${agent.config_wanted}` : ""}`,
+    ],
+    [
+      "Controller key",
+      agent.controller_key && (
+        <CopyField label="" value={agent.controller_key} />
+      ),
+    ],
+    [
+      "Controller key next",
+      agent.controller_key_next && (
+        <CopyField label="" value={agent.controller_key_next} />
+      ),
+    ],
+    [
+      "NATS certificate next",
+      agent.nats_cert_next && (
+        <CopyField label="" value={agent.nats_cert_next} />
+      ),
     ],
     ["FIPS", <FIPSBadge fips={agent.fips} gaps={agent.crypto?.gaps} />],
     ["Certificate", <SoonestCert hostname={agent.hostname} />],
@@ -266,6 +287,13 @@ function Overview({ agent }: { agent: AgentInfo }) {
           <KVList pairs={pairs} />
         </CardContent>
       </Card>
+
+      {agent.crypto?.listeners?.length ? (
+        <section>
+          <SectionLabel>TLS listeners</SectionLabel>
+          <TLSListeners rows={agent.crypto.listeners} />
+        </section>
+      ) : null}
 
       <section>
         <SectionLabel>Interfaces</SectionLabel>

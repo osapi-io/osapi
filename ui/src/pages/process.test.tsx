@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
-import type { AuditEntry, StatusResponse } from "@/sdk/gen/schemas";
+import type {
+  AuditEntry,
+  PKINATSCertRotation,
+  StatusResponse,
+} from "@/sdk/gen/schemas";
 
 const health: StatusResponse = {
   status: "ok",
@@ -45,6 +49,31 @@ void mock.module(healthPath, () => ({
     faking
       ? Promise.resolve({ status: 200, data: health })
       : (healthApi.getHealthStatus as (...a: unknown[]) => unknown)(...args),
+}));
+
+const rotation: PKINATSCertRotation = {
+  current: "SHA256:4b7d20e1",
+  next: "SHA256:a83f61c2",
+  started_at: "2026-12-20T10:00:00Z",
+  switch_by: "2026-12-21T10:00:00Z",
+  agents: [
+    { hostname: "web-01", machine_id: "d530664edc1c431e", has_next: true },
+  ],
+};
+let rotationCalls: string[] = [];
+const pkiPath = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
+const pki = await import(pkiPath);
+const fakeRotation =
+  (name: string) =>
+  (...args: unknown[]) => {
+    if (!faking) return (pki[name] as (...a: unknown[]) => unknown)(...args);
+    rotationCalls.push(name);
+    return Promise.resolve({ status: 200, data: rotation });
+  };
+void mock.module(pkiPath, () => ({
+  ...pki,
+  getPKIKeyRotation: fakeRotation("getPKIKeyRotation"),
+  getPKINATSCertRotation: fakeRotation("getPKINATSCertRotation"),
 }));
 
 const entry = (e: Partial<AuditEntry>): AuditEntry => ({
@@ -150,6 +179,35 @@ describe("ProcessPage", () => {
     expect(screen.getByText(/2\.12\.1/)).toBeTruthy();
     expect(screen.getByText("tls://hub:4222")).toBeTruthy();
   });
+
+  test.each<[string, string, string, string]>([
+    [
+      "/controller/hub",
+      "GetPKIKeyRotation",
+      "getPKIKeyRotation",
+      "Controller key",
+    ],
+    [
+      "/nats/hub",
+      "GetPKINATSCertRotation",
+      "getPKINATSCertRotation",
+      "NATS certificate",
+    ],
+  ])(
+    "%s shows its rotation and each agent that the switch waits for",
+    async (path, op, call, title) => {
+      faking = true;
+      rotationCalls = [];
+      allowed = ["GetHealthStatus", op];
+      renderPage(path);
+      expect(await screen.findByText(title)).toBeTruthy();
+      expect(screen.getByText("SHA256:4b7d20e1")).toBeTruthy();
+      expect(screen.getByText("SHA256:a83f61c2")).toBeTruthy();
+      const row = screen.getByRole("link", { name: "web-01" }).closest("tr")!;
+      expect(row.textContent).toContain("yes");
+      expect(new Set(rotationCalls)).toEqual(new Set([call]));
+    },
+  );
 
   test("a host with no such process says so", async () => {
     faking = true;
