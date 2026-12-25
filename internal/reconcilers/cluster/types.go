@@ -74,14 +74,14 @@ type Agents interface {
 }
 
 // Installer runs install update, or install delete, with in on the agent of
-// machineID, for the reconcile r.
+// machineID, for the reconcile r. Update gives the row of the host.
 type Installer interface {
 	Update(
 		ctx context.Context,
 		r reconciler.Request,
 		machineID string,
 		in install.UpdateInput,
-	) error
+	) (reconciler.Fixed, error)
 	Delete(
 		ctx context.Context,
 		r reconciler.Request,

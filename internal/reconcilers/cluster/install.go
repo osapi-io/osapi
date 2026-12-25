@@ -38,10 +38,8 @@ func (Install) Update(
 	r reconciler.Request,
 	machineID string,
 	in install.UpdateInput,
-) error {
-	_, err := reconciler.Fix(ctx, r, install.Behavior, "update", machineID, in)
-
-	return err
+) (reconciler.Fixed, error) {
+	return reconciler.Fix(ctx, r, install.Behavior, "update", machineID, in)
 }
 
 // Delete runs install delete through reconciler.Fix.

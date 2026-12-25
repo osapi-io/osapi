@@ -73,11 +73,12 @@ var (
 	origLookupHost = lookupHost
 )
 
-// Wait, WaitHosts, Answered and ErrPin are wait, waitHosts, answered and
-// errPin, for a test.
+// Wait, WaitHosts, WaitReady, Answered and ErrPin are wait, waitHosts,
+// waitReady, answered and errPin, for a test.
 var (
 	Wait      = wait
 	WaitHosts = waitHosts
+	WaitReady = waitReady
 	Answered  = answered
 	ErrPin    = errPin
 )

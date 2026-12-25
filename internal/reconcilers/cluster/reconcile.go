@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -59,9 +60,10 @@ const (
 // Reconcile runs install update on the host of the spec whose machine ID is
 // r.Key, with its roles, its labels, its enabled list and the binary of its
 // platform. The install changes only what differs, so a run that changes
-// nothing is a job with changed false. A machine ID that the spec does not
-// name goes from the resync, and its host keeps osapi: only remove takes a
-// host out.
+// nothing is a job with changed false. When the update restarts the agent,
+// the host is done only when the registry has the new process of the agent.
+// A machine ID that the spec does not name goes from the resync, and its host
+// keeps osapi: only remove takes a host out.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
@@ -107,8 +109,14 @@ func host(
 	if d.Build.newer(spec) {
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
-	if err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent)); err != nil {
+	fixed, err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+	if err != nil {
 		return res, err
+	}
+	if restartsAgent(fixed) {
+		if err := started(ctx, d.Agents, r.Key, agent.StartedAt); err != nil {
+			return res, err
+		}
 	}
 	if res.Note == "" && alone(spec.Hosts[i]) && agent.AgentVersion != spec.Version {
 		return res, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
@@ -117,6 +125,56 @@ func host(
 	}
 
 	return res, nil
+}
+
+// restartWait is how long a reconcile waits for the new process of an agent
+// that its update restarts, and restartEvery how often it reads the registry.
+// Tests replace them.
+var (
+	restartWait  = time.Minute
+	restartEvery = time.Second
+)
+
+// restartsAgent is whether a row of fixed restarts the agent of its host. A
+// row is the install.Result of its host, with its hostname and its status.
+func restartsAgent(
+	fixed reconciler.Fixed,
+) bool {
+	for _, row := range fixed.Results {
+		var res install.Result
+		data, err := json.Marshal(row)
+		if err == nil && json.Unmarshal(data, &res) == nil &&
+			slices.Contains(res.Restarted, install.Service(install.Agent)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// started waits until the registry has the agent of machineID with a start
+// other than before. The update restarts the agent some seconds after the
+// answer of its job, and until then the registry has the old process, Ready.
+// Thus the result of the host is done only when the new process runs.
+func started(
+	ctx context.Context,
+	agents Agents,
+	machineID string,
+	before time.Time,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, restartWait)
+	defer cancel()
+	for {
+		a, err := agents.GetAgent(ctx, machineID)
+		if err == nil && !a.StartedAt.Equal(before) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the agent did not start again in %s: %w", restartWait, ctx.Err())
+		case <-time.After(restartEvery):
+		}
+	}
 }
 
 // alone is whether h has only one of nats and controller. A new build on the

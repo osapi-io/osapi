@@ -291,7 +291,7 @@ func (r *run) restart(
 		return err
 	}
 	r.step(service.Name, methodRestart, name, changed)
-	r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
+	r.result.Restarted = append(r.result.Restarted, Service(c))
 
 	return nil
 }

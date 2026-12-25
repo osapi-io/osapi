@@ -101,6 +101,18 @@ tells what to do:
   again by itself. After an `ended`, run
   `osapi client reconciler run --name cluster`, which tries each host now.
 
+With `--wait`, apply then reads `osapi client agent list` until the agent of
+each host that stays is `Ready`. The Cluster reconciler is done with a host
+whose agent its update restarts only when the new process of the agent runs, so
+the old process does not end the wait. Thus a caller needs no wait of its own,
+and compares no `started_at`. After `--wait-timeout`, 5m by default, it exits 1,
+and `error` of each late host has the state of its agent, or says that the list
+has no agent with its machine ID:
+
+```sh
+osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m --json
+```
+
 `osapi cluster reset` removes osapi from each host of the file, the agents
 first, then the host of the controller, and that of NATS last. It needs no
 controller, and skips a host with no osapi. A host with `remove: true` that does

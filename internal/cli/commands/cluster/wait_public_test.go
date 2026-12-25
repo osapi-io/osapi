@@ -33,22 +33,64 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type WaitPublicTestSuite struct {
 	suite.Suite
+
+	// previous is the tracer provider before the sub-test, and recorder has
+	// the spans of the sub-test.
+	previous trace.TracerProvider
+	recorder *tracetest.SpanRecorder
 }
 
 func TestWaitPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(WaitPublicTestSuite))
 }
 
-func (s *WaitPublicTestSuite) TearDownTest() {
+func (s *WaitPublicTestSuite) SetupSubTest() {
+	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+}
+
+func (s *WaitPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
 	cluster.ResetHostsWait()
+}
+
+// span is the ended span of the sub-test with name.
+func (s *WaitPublicTestSuite) span(
+	name string,
+) sdktrace.ReadOnlySpan {
+	var found sdktrace.ReadOnlySpan
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() == name {
+			found = sp
+		}
+	}
+	s.Require().NotNil(found)
+
+	return found
+}
+
+// lateOf is the error of each host of out that has one, by its address.
+func lateOf(
+	out cluster.ApplyOutput,
+) map[string]string {
+	late := map[string]string{}
+	for _, h := range out.Hosts {
+		if h.Error != "" {
+			late[h.Address] = h.Error
+		}
+	}
+
+	return late
 }
 
 // results is an answer of GET /api/reconciler/cluster: 503 for nil.
@@ -199,9 +241,6 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			previous, recorder := otel.GetTracerProvider(), tracetest.NewSpanRecorder()
-			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
-			defer otel.SetTracerProvider(previous)
 			clock := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 			cluster.SetHostsWait(time.Microsecond, func() time.Time {
 				clock = clock.Add(time.Minute)
@@ -264,15 +303,173 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			for _, h := range out.Hosts {
 				s.Equal(tc.wantLate[h.Address], h.Error)
 			}
-			var wait sdktrace.ReadOnlySpan
-			for _, sp := range recorder.Ended() {
-				if sp.Name() == "cluster.wait" {
-					wait = sp
-				}
-			}
-			s.Require().NotNil(wait)
+			wait := s.span("cluster.wait")
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.revision", 3))
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.late", len(tc.wantLate)))
+		})
+	}
+}
+
+// agents is an answer of GET /api/agent: 503 for nil, with the state of the
+// agent of each machine ID.
+type agents map[string]types.AgentState
+
+func (s *WaitPublicTestSuite) TestWaitReady() {
+	ready := types.AgentReady
+	tests := []struct {
+		name string
+		// answers are the answers of the list of the agents, whose last one
+		// repeats.
+		answers []agents
+		// down is how many reads of the spec answer 503 first.
+		down int
+		// stop ends the context before the first read.
+		stop bool
+		// validateFunc gets the output, how many times the list was read, and
+		// the error. The clock of the test goes one minute at each look, so 5
+		// minutes are 5 reads.
+		validateFunc func(out cluster.ApplyOutput, reads int, err error)
+	}{
+		{
+			name:    "when the agent of each host that stays is Ready, it ends",
+			answers: []agents{{"web-01": ready, "web-02": ready}},
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.NoError(err)
+				s.Equal(1, reads)
+				s.Empty(lateOf(out))
+			},
+		},
+		{
+			name: "when an agent gets Ready later, it waits for it",
+			answers: []agents{
+				{"web-01": ready, "web-02": types.AgentPending},
+				{"web-01": ready, "web-02": ready},
+			},
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.NoError(err)
+				s.Equal(2, reads)
+				s.Empty(lateOf(out))
+			},
+		},
+		{
+			name:    "when a read of the spec fails, it reads again",
+			answers: []agents{{"web-01": ready, "web-02": ready}},
+			down:    1,
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.NoError(err)
+				s.Equal(1, reads)
+				s.Empty(lateOf(out))
+			},
+		},
+		{
+			name:    "when an agent is not Ready after the timeout, each late host has its reason",
+			answers: []agents{{"web-01": types.AgentDraining}},
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.ErrorIs(err, command.Fail())
+				s.Equal(5, reads)
+				s.Equal(map[string]string{
+					"192.0.2.10": "its agent is Draining, not Ready",
+					"192.0.2.11": "the list of the agents has no agent with its machine ID",
+				}, lateOf(out))
+			},
+		},
+		{
+			name:    "when the controller stops to answer, the reasons are those of the last answer",
+			answers: []agents{{"web-01": ready, "web-02": types.AgentCordoned}, nil},
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.ErrorIs(err, command.Fail())
+				s.Equal(5, reads)
+				s.Equal(map[string]string{"192.0.2.11": "its agent is Cordoned, not Ready"},
+					lateOf(out))
+			},
+		},
+		{
+			name:    "when the controller never answers, each host that stays has the error of the read",
+			answers: []agents{nil},
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.ErrorIs(err, command.Fail())
+				s.Equal(5, reads)
+				s.Equal(map[string]string{
+					"192.0.2.10": "the controller gave no list of the agents: api error (status 503): NATS restarts",
+					"192.0.2.11": "the controller gave no list of the agents: api error (status 503): NATS restarts",
+				}, lateOf(out))
+			},
+		},
+		{
+			name:    "when the context ends, it is the error",
+			answers: []agents{nil},
+			stop:    true,
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+				s.ErrorIs(err, context.Canceled)
+				s.Zero(reads)
+				s.Empty(lateOf(out))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			clock := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+			cluster.SetHostsWait(time.Microsecond, func() time.Time {
+				clock = clock.Add(time.Minute)
+
+				return clock
+			})
+			reads, down := 0, tc.down
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var body any
+					w.Header().Set("Content-Type", "application/json")
+					if r.URL.Path == "/api/cluster" {
+						if down--; down < 0 {
+							body = client.ClusterDetail{Revision: 3, Spec: client.ClusterSpec{
+								Hosts: []client.ClusterHost{
+									{Address: "192.0.2.10", MachineID: "web-01"},
+									{Address: "192.0.2.11", MachineID: "web-02"},
+									{Address: "192.0.2.12", MachineID: "web-03", Remove: true},
+								},
+							}}
+						}
+					} else {
+						s.Equal("/api/agent", r.URL.Path)
+						answer := tc.answers[min(reads, len(tc.answers)-1)]
+						reads++
+						if answer != nil {
+							list := client.ListAgentsResponse{Items: []client.AgentInfo{}}
+							for id, state := range answer {
+								list.Items = append(list.Items,
+									client.AgentInfo{MachineID: id, State: state})
+							}
+							body = list
+						}
+					}
+					if body == nil {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						body = map[string]string{"error": "NATS restarts"}
+					}
+					//nolint:errcheck // the client of the test reads what arrives
+					_ = json.NewEncoder(w).Encode(body)
+				}),
+			)
+			defer srv.Close()
+			ctx, _ := otel.Tracer("test").Start(context.Background(), "cluster.apply")
+			ctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			if tc.stop {
+				cancel()
+			}
+			out := cluster.ApplyOutput{Revision: 3, Hosts: []cluster.HostResult{
+				{Address: "192.0.2.10", State: cluster.HostInstalled},
+				{Address: "192.0.2.11", State: cluster.HostUpdated},
+				{Address: "192.0.2.12", State: cluster.HostLeaving},
+			}}
+
+			err := cluster.WaitReady(ctx, client.New(srv.URL, "token"), &out, 5*time.Minute)
+
+			tc.validateFunc(out, reads, err)
+			wait := s.span("cluster.wait.ready")
+			s.Contains(wait.Attributes(), attribute.String("osapi.timeout", "5m0s"))
+			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.late", len(lateOf(out))))
 		})
 	}
 }

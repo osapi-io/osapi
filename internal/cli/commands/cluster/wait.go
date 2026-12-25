@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // clusterReconciler is the reconciler that gives each host its config.
@@ -151,6 +152,101 @@ func (w *hostWait) read(
 		}
 	}
 	w.over = w.over || got.Data.Paused
+
+	return nil
+}
+
+// waitReady reads the list of the agents, as osapi client agent list does,
+// until the agent of each host of the spec that stays is Ready. The wait ends
+// with command.Fail after timeout, and each host whose agent is not Ready then
+// has the reason in Error. A read that fails does not end the wait. Ready is
+// that of the new process of an agent that the run restarted: the install
+// over SSH restarts it before the run goes on, and the Cluster reconciler is
+// done with a host whose agent its update restarts only when the registry has
+// the new process.
+func waitReady(
+	ctx context.Context,
+	c *client.Client,
+	out *ApplyOutput,
+	timeout time.Duration,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait.ready",
+		attribute.String("osapi.timeout", timeout.String()))
+	w := readyWait{c: c}
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
+		err = opspan.End(span, err)
+	}()
+	end := hostsNow().Add(timeout)
+	for {
+		readErr := w.read(ctx)
+		switch {
+		case readErr == nil && len(w.late) == 0:
+			return nil
+		case !hostsNow().Before(end):
+			if w.late == nil {
+				w.late = map[string]string{}
+				for _, h := range out.Hosts {
+					if h.State != HostLeaving {
+						w.late[h.Address] = "the controller gave no list of the agents: " +
+							readErr.Error()
+					}
+				}
+			}
+			for i := range out.Hosts {
+				out.Hosts[i].Error = w.late[out.Hosts[i].Address]
+			}
+
+			return command.Fail()
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(readErr, ctx.Err())
+		case <-time.After(hostsEvery):
+		}
+	}
+}
+
+// readyWait is what waitReady knows of the agents.
+type readyWait struct {
+	c *client.Client
+	// hosts are the hosts of the spec, which the first read gives.
+	hosts []client.ClusterHost
+	// late is why the agent of each host is not Ready, by the address of the
+	// host, as the last read that did not fail gave it.
+	late map[string]string
+}
+
+// read reads the hosts of the spec, one time, and the list of the agents.
+func (w *readyWait) read(
+	ctx context.Context,
+) error {
+	if w.hosts == nil {
+		spec, err := w.c.Cluster.Get(ctx)
+		if err != nil {
+			return err
+		}
+		w.hosts = spec.Data.Spec.Hosts
+	}
+	got, err := w.c.Agent.List(ctx, client.AgentListParams{})
+	if err != nil {
+		return err
+	}
+	states := map[string]types.AgentState{}
+	for _, a := range got.Data.Items {
+		states[a.MachineID] = a.State
+	}
+	w.late = map[string]string{}
+	for _, h := range w.hosts {
+		state, ok := states[h.MachineID]
+		switch {
+		case h.Remove || state == types.AgentReady:
+		case !ok:
+			w.late[h.Address] = "the list of the agents has no agent with its machine ID"
+		default:
+			w.late[h.Address] = "its agent is " + string(state) + ", not Ready"
+		}
+	}
 
 	return nil
 }
