@@ -166,18 +166,18 @@ func (mr *MockJobClientMockRecorder) GetAgent(ctx, hostname any) *gomock.Call {
 }
 
 // GetAgentConfig mocks base method.
-func (m *MockJobClient) GetAgentConfig(ctx context.Context, machineID string) (job.AgentConfig, error) {
+func (m *MockJobClient) GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAgentConfig", ctx, machineID)
+	ret := m.ctrl.Call(m, "GetAgentConfig", ctx, machineID, hostname)
 	ret0, _ := ret[0].(job.AgentConfig)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAgentConfig indicates an expected call of GetAgentConfig.
-func (mr *MockJobClientMockRecorder) GetAgentConfig(ctx, machineID any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) GetAgentConfig(ctx, machineID, hostname any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgentConfig", reflect.TypeOf((*MockJobClient)(nil).GetAgentConfig), ctx, machineID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgentConfig", reflect.TypeOf((*MockJobClient)(nil).GetAgentConfig), ctx, machineID, hostname)
 }
 
 // GetAgentTimeline mocks base method.

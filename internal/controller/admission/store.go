@@ -117,7 +117,7 @@ func (w *Watcher) List(
 }
 
 // Get returns the admission record of a machine, or ErrNotFound, in an
-// admission.get span.
+// admission.get span, with the hostname of the record that it read.
 func (w *Watcher) Get(
 	ctx context.Context,
 	machineID string,
@@ -126,6 +126,9 @@ func (w *Watcher) Get(
 		attribute.String("osapi.agent.machine_id", machineID),
 	)
 	record, err := w.get(ctx, machineID)
+	if err == nil {
+		span.SetAttributes(attribute.String("osapi.agent.hostname", record.Hostname))
+	}
 
 	return record, opspan.End(span, err)
 }

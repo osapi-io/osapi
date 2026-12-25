@@ -377,8 +377,8 @@ func (s *AgentPublicTestSuite) TestWake() {
 
 					return agent.FakeFacts(ctx)
 				})
-				m.jobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string) (job.AgentConfig, error) {
+				m.jobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string) (job.AgentConfig, error) {
 						// The first facts come before the new interval.
 						<-first
 
@@ -479,7 +479,7 @@ func (s *AgentPublicTestSuite) TestFollowConfig() {
 			agent.SetAgentPKIManager(a, nil)
 			agent.SetAgentMachineID(a, "m-1")
 			s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "m-1").Return(false, tc.drainErr)
-			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1").
+			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 				Return(job.AgentConfig{Version: 1, MaxJobs: 2}, nil)
 			s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
 				gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)

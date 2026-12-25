@@ -212,6 +212,18 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when an agent's config is read names the agent by machine ID and hostname",
+			span: "agent.config.get",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.GetAgentConfig(ctx, "m-1", "web-01")
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.agent.machine_id=m-1")
+				s.Contains(attrMap(span), "osapi.agent.hostname=web-01")
+			},
+		},
+		{
 			name: "when a job is not found marks job.get as an error",
 			span: "job.get",
 			call: func(c *client.Client, ctx context.Context) error {
@@ -323,8 +335,9 @@ func (s *SpanPublicTestSuite) TestReads() {
 		s.Run(tc.name, func() {
 			jobs, err := newTrusted(s.nats, &client.Options{
 				Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS",
-				// One bucket for the jobs and the registry, so one mock serves both.
-				RegistryBucket: "jobs",
+				// One bucket for the jobs, the registry and the agent configs, so
+				// one mock serves each.
+				RegistryBucket: "jobs", ConfigBucket: "jobs",
 			})
 			s.Require().NoError(err)
 
