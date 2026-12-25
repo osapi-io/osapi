@@ -227,9 +227,11 @@ Undrain are in the header of the page.
 
 Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
 first. A chip for each status sets `?status=`. A row opens
-`/certificates/<host>/<name>`: **Overview**, **Timeline**, from the audit log,
-and **Raw**. An agent host keeps no audit log, so the certificate of an agent
-has no event.
+`/certificates/<host>/<name>`: **Overview**, **Timeline** and **Raw**. Timeline
+has the changes of the certificate from the audit log. The page reads them with
+`GET /api/audit?target=<name>`, so an old change stays when other certificates
+change. An agent host keeps no audit log, so the certificate of an agent has no
+event.
 
 ### Crypto (`/crypto`)
 
