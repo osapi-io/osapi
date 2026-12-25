@@ -83,11 +83,17 @@ function moduleLine(modules: string[]): string {
   return `Go Cryptographic Module ${frozen.join(", ")}${toolchain ? ", and the toolchain's, not frozen" : ""}`;
 }
 
-/** What the page means, in four short parts, from specs crypto.md. */
-const about: [string, string][] = [
+/**
+ * What the page means, in four short parts, from specs crypto.md, with the
+ * modules that the processes report.
+ */
+const about = (modules: string[]): [string, string][] => [
   [
     "What FIPS 140-3 means here",
-    "Each process of osapi does its crypto in the Go Cryptographic Module. GODEBUG=fips140 sets the mode of a process when it starts: off, on or only. Thus the mode is a setting of each process, not of the fleet. The osapi build links the module v1.26.0, which the Go toolchain lists as in process.",
+    "Each process of osapi does its crypto in the Go Cryptographic Module. GODEBUG=fips140 sets the mode of a process when it starts: off, on or only. Thus the mode is a setting of each process, not of the fleet." +
+      (modules.length > 0
+        ? ` The processes link the ${moduleLine(modules)}.`
+        : ""),
   ],
   [
     "What makes osapi compliant",
@@ -104,10 +110,10 @@ const about: [string, string][] = [
 ];
 
 /** About is the four parts, in one compact card that Show details opens. */
-function About() {
+function About({ modules }: { modules: string[] }) {
   return (
     <Card className="mb-4 grid gap-4 px-4 py-3 md:grid-cols-2">
-      {about.map(([title, text]) => (
+      {about(modules).map(([title, text]) => (
         <div key={title}>
           <h2 className="text-body font-semibold text-text">{title}</h2>
           <p className="mt-1 text-body text-text-muted">{text}</p>
@@ -177,7 +183,7 @@ export function Crypto() {
           {details ? "Hide details" : "Show details"}
         </Button>
       }
-      notice={details && <About />}
+      notice={details && <About modules={modules} />}
       filter={{
         options: [
           {

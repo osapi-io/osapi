@@ -257,9 +257,10 @@ process in mode `on` with a listener that is not approved is not approved.
 **Uses** has each use of crypto, with the `verdict` of the API in the tone that
 `status_tones` of the catalog gives it, what it protects, its algorithm, the
 `standard` that it meets and where it runs. **Show details** tells in four parts
-what FIPS 140-3 means for osapi. The page reads the sections of
-`GET /api/pki/tls`, which `osapi client pki tls list` prints, and needs its
-permission. A process that reports no crypto has no `fips_mode`, and no row.
+what FIPS 140-3 means for osapi, with the `module` that the processes report.
+The page reads the sections of `GET /api/pki/tls`, which
+`osapi client pki tls list` prints, and needs its permission. A process that
+reports no crypto has no `fips_mode`, and no row.
 
 ### The controller and a NATS server (`/controller/<host>`, `/nats/<host>`)
 
