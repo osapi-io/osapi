@@ -234,12 +234,13 @@ and the next NATS certificate. Drain and Undrain are in the header of the page.
 ### Certificates (`/certificates`)
 
 Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
-first. A chip for each status sets `?status=`. A row opens
-`/certificates/<host>/<name>`: **Overview**, **Timeline** and **Raw**. Timeline
-has the changes of the certificate in the audit log, from
-`GET /api/timeline?certificate=<name>`. For `nats`, it also has the rotations
-that people asked (`POST /api/pki/nats`). An agent host keeps no audit log, so
-the certificate of an agent has no event.
+first. The status of a certificate is its `expiry` from the API: `ok`, `soon` at
+30 days or less, `expired`, or `unknown`. A chip for each expiry sets
+`?status=`. A row opens `/certificates/<host>/<name>`: **Overview**,
+**Timeline** and **Raw**. Timeline has the changes of the certificate in the
+audit log, from `GET /api/timeline?certificate=<name>`. For `nats`, it also has
+the rotations that people asked (`POST /api/pki/nats`). An agent host keeps no
+audit log, so the certificate of an agent has no event.
 
 ### Crypto (`/crypto`)
 

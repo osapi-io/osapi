@@ -5,7 +5,7 @@ import { statusVariant, type Tones } from "@/lib/status";
 
 // The words of the UI that the CLI does not print, such as the state of a
 // certificate. Unknown is grey: it is not a problem that a person can fix.
-const uiTones: Tones = { valid: "ok", expiring: "warn", expired: "err" };
+const uiTones: Tones = { soon: "warn", expired: "err" };
 
 /**
  * StatusBadge is a status word, capitalized as "Partial failure", in the

@@ -10,7 +10,7 @@ import { CopyText, TextLink } from "@/components/ui/text-link";
 import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
 import { useTimeline } from "@/hooks/use-timeline";
-import { certSource, certStatus, expiresIn } from "@/lib/certs";
+import { certSource, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
 
 /**
@@ -45,7 +45,7 @@ export function CertificatePage() {
     <DetailPage
       parent={{ label: "Certificates", to: "/certificates" }}
       title={name}
-      status={c ? certStatus(c) : undefined}
+      status={c?.expiry}
       subtitle={c && `${c.component} on ${c.hostname}`}
       error={
         error ??

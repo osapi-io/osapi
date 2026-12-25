@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { getAgentDetails } from "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
 import {
   AgentState,
+  Expiry,
   type AgentInfo,
   type NetworkInterfaceResponse,
   type NodeCondition,
@@ -18,7 +19,7 @@ import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Chip } from "@/components/ui/chip";
 import { Time } from "@/components/ui/time";
-import { CERT_WARN_DAYS, certSummary } from "@/lib/certs";
+import { certSummary } from "@/lib/certs";
 import { formatAgeSince } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyField } from "@/components/ui/copy-field";
@@ -192,7 +193,11 @@ function SoonestCert({ hostname }: { hostname: string }) {
   const days = soonest.days_left ?? 0;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
-      <span className={days < CERT_WARN_DAYS ? "text-status-error" : undefined}>
+      <span
+        className={
+          soonest.expiry === Expiry.ok ? undefined : "text-status-error"
+        }
+      >
         {soonest.name} expires in {days} days
       </span>
       <TextLink to="/certificates">Certificates</TextLink>

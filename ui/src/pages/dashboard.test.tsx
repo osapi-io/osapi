@@ -216,6 +216,15 @@ describe("Dashboard", () => {
     );
   });
 
+  test("the Certificates row says one expired from the expiry of the API", () => {
+    allowed = ["ListPKICerts"];
+    // Less than a day after it expired, days_left is 0.
+    certs = [cert(0, Expiry.expired)];
+    show();
+    const row = screen.getByRole("link", { name: /^Certificates/ });
+    expect(row.textContent).toBe("Certificatesone expired");
+  });
+
   test("the FIPS row is green only when each process is in FIPS mode", () => {
     health = {
       ...base,

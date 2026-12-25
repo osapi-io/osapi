@@ -12,6 +12,7 @@ const cert = (component: string, hostname: string, name: string) => ({
   source: "self-signed",
   state: "ok",
   days_left: 89,
+  expiry: "ok",
   expires: "2027-03-20T00:00:00Z",
   not_before: "2026-12-20T00:00:00Z",
   subject: `CN=${hostname}`,
@@ -108,7 +109,8 @@ function show(path: string) {
 describe("CertificatePage", () => {
   test("the fields of the certificate, with its host and its component", async () => {
     show("/certificates/hub/api");
-    expect(await screen.findByText("Valid")).toBeTruthy();
+    // The status is the expiry of the API.
+    expect(await screen.findByText("Ok")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "api" })).toBeTruthy();
     expect(screen.getAllByText("CN=hub").length).toBe(2);
     expect(screen.getByText("ab12cd34")).toBeTruthy();

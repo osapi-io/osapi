@@ -3,13 +3,14 @@ import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
-import { certPath, certSource, certStatus, expiresIn } from "@/lib/certs";
+import { certPath, certSource, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
+import { Expiry, type PKICert } from "@/sdk/gen/schemas";
 
 /**
  * Certificates is each certificate of the fleet, from GET /api/pki/cert,
- * the first to expire first. A chip for each status, with its count, sets
- * ?status=. A row opens the page of the certificate. The Certificates row
+ * the first to expire first. A chip for each expiry of the API, with its
+ * count, sets ?status=. A row opens the page of the certificate. The Certificates row
  * of the Dashboard opens the list.
  */
 export function Certificates() {
@@ -22,9 +23,10 @@ export function Certificates() {
   }
 
   const status = params.get("status");
-  const count = (s: string) => certs.filter((c) => certStatus(c) === s).length;
+  const expiry = (c: PKICert) => c.expiry ?? Expiry.unknown;
+  const count = (s: string) => certs.filter((c) => expiry(c) === s).length;
   const rows = certs
-    .filter((c) => !status || certStatus(c) === status)
+    .filter((c) => !status || expiry(c) === status)
     .sort((a, b) => (a.days_left ?? Infinity) - (b.days_left ?? Infinity));
 
   return (
@@ -32,7 +34,7 @@ export function Certificates() {
       title="Certificates"
       description="The certificates of the controller, NATS and each agent, the first to expire first."
       filter={{
-        options: ["valid", "expiring", "expired", "unknown"]
+        options: Object.values(Expiry)
           .map((s) => ({ value: s, count: count(s) }))
           .filter((o) => o.count > 0),
         total: certs.length,
@@ -40,7 +42,7 @@ export function Certificates() {
       error={error}
       rows={rows}
       getRowKey={(c) => `${c.hostname}/${c.component}/${c.name}`}
-      status={certStatus}
+      status={expiry}
       statusTitle={(c) => (c.state !== "ok" ? c.state : undefined)}
       name={(c) => c.name}
       to={certPath}
