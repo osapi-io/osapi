@@ -88,8 +88,13 @@ var Group = command.Register(command.Define(
 			"an agent, it runs the install again with no join token. Thus a second\n"+
 			"run gives each host the build of this run and the labels of the file,\n"+
 			"and the install restarts each component whose binary or config\n"+
-			"changed. It then reads the config that the controller keeps for the\n"+
-			"agent of each such host, and sets the labels of the file there when\n"+
+			"changed. Such a host is updated in the output, or unchanged when the\n"+
+			"run changed nothing on it: its build, its configs, its units, its\n"+
+			"drop-ins and its labels had the values of the run. A spec that is the\n"+
+			"one of the controller gets no new revision, and the output has the\n"+
+			"revision of the controller. It then reads the config that the\n"+
+			"controller keeps for the agent of each such host, and sets the labels\n"+
+			"of the file there when\n"+
 			"they differ: the agent applies them at once, with no restart. Each\n"+
 			"host names its agent with hostname: two hosts with one name stop the\n"+
 			"run, and so does an agent that has neither the name nor an address of\n"+
@@ -137,6 +142,9 @@ var Group = command.Register(command.Define(
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
+		Example("--file osapi-cluster.yaml", "A second run of the same file and build changes "+
+			"no host, and writes no new revision").
+		Prints(sampleSame).
 		Example("--file osapi-cluster.yaml", "A host with remove: true is leaving. A host whose "+
 			"line is gone keeps osapi, and the run names it").
 		Prints(sampleDrop).

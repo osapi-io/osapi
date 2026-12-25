@@ -196,9 +196,17 @@ func specHost(
 		MachineID: key.MachineID,
 		Roles:     specRoles(h.Roles),
 		Labels:    h.Labels,
-		Enabled: append([]string{enabled}, slices.DeleteFunc(slices.Clone(h.Privileged),
-			func(name string) bool { return name == enabled })...),
+		Enabled:   enabledOf(h.Host),
 	}, nil
+}
+
+// enabledOf is the enabled list of h: install, then the privileged behaviors of
+// its line.
+func enabledOf(
+	h Host,
+) []string {
+	return append([]string{enabled}, slices.DeleteFunc(slices.Clone(h.Privileged),
+		func(name string) bool { return name == enabled })...)
 }
 
 // upload puts the binary of platform p, with the SHA-256 sum, in the
@@ -241,6 +249,26 @@ func upload(
 	}
 
 	return clusterspec.Binary{Platform: clusterspec.Platform(p), Object: name, SHA256: sum}, nil
+}
+
+// sameSpec reports whether data, a spec as JSON, is the spec old, as the
+// Cluster spec reads each: a field that it does not have, or that is empty, is
+// not a difference.
+func sameSpec(
+	old client.ClusterSpec,
+	data []byte,
+) bool {
+	// Each is the JSON of a spec, which decodes and encodes with no error.
+	norm := func(raw []byte) []byte {
+		var s clusterspec.Spec
+		_ = json.Unmarshal(raw, &s) //nolint:errcheck // the JSON of a spec
+		out, _ := json.Marshal(s)   //nolint:errcheck // a spec always encodes
+
+		return out
+	}
+	have, _ := json.Marshal(old) //nolint:errcheck // a spec always encodes
+
+	return bytes.Equal(norm(have), norm(data))
 }
 
 // readSpec is the Cluster spec of the controller, and its revision, 0 when
@@ -288,6 +316,13 @@ func putSpec(
 		// A spec holds only strings, booleans, lists and maps, so it always
 		// encodes.
 		data, _ := json.Marshal(change(old)) //nolint:errcheck // it always encodes
+		// A new revision of the same spec would run the reconciler on each
+		// host again.
+		if read > 0 && sameSpec(old, data) {
+			span.SetAttributes(attribute.Bool("osapi.changed", false))
+
+			return read, nil
+		}
 		err = wait(ctx, func() error {
 			res, err := c.Cluster.Update(ctx, read, bytes.NewReader(data))
 			if err == nil {

@@ -121,10 +121,13 @@ func Apply(
 		return out, err
 	}
 	st := newStore(d, f)
-	// auth is what a controller with no NATS on its host takes from NATS.
+	// auth is what a controller with no NATS on its host takes from NATS, and
+	// natsChanged whether its install changed the host of NATS.
 	var auth []byte
+	var natsChanged bool
 	if f.split() {
-		if auth, err = startNATS(ctx, f, st, order[0], shells[order[0].Address]); err != nil {
+		auth, natsChanged, err = startNATS(ctx, f, st, order[0], shells[order[0].Address])
+		if err != nil {
 			return out, err
 		}
 		// The agent of the host of NATS joins the controller as each other.
@@ -132,7 +135,8 @@ func Apply(
 	}
 	// The host of the controller is first: each other host joins it.
 	var controller *host
-	var updated, hosts []joined
+	// agents are the hosts that had an agent before the run.
+	var agents, hosts []joined
 	var c *client.Client
 	var m members
 	for _, h := range order {
@@ -146,6 +150,9 @@ func Apply(
 		state, err := apply(ctx, f, st, h, sh, controller, auth)
 		if err != nil {
 			return out, err
+		}
+		if state == HostUnchanged && natsChanged && h.has(RoleNATS) {
+			state = HostUpdated
 		}
 		if controller == nil {
 			controller = &host{address: h.Address, sh: sh}
@@ -171,14 +178,20 @@ func Apply(
 				return out, err
 			}
 		}
-		if state == HostUpdated {
-			updated = append(updated, joined{Host: h, sh: sh})
+		if state != HostInstalled {
+			agents = append(agents, joined{Host: h, sh: sh})
 		}
 		hosts = append(hosts, joined{Host: h, sh: sh})
 		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
 	}
-	if err := setLabels(ctx, c, updated); err != nil {
+	relabeled, err := setLabels(ctx, c, agents)
+	if err != nil {
 		return out, err
+	}
+	for i, h := range out.Hosts {
+		if h.State == HostUnchanged && slices.Contains(relabeled, h.Address) {
+			out.Hosts[i].State = HostUpdated
+		}
 	}
 	if out.Revision, out.Dropped, err = writeSpec(ctx, d, c, f, st, hosts, m); err != nil {
 		return out, err
@@ -393,21 +406,24 @@ func apply(
 		return "", err
 	}
 	joined := res.Code == 0
-	if err := put(ctx, st, sh, h.Address); err != nil {
+	copied, err := put(ctx, st, sh, h.Address)
+	if err != nil {
 		return "", err
 	}
 	var args, again []string
 	var stdin []byte
+	var dropped bool
 	switch {
 	case controller == nil && auth != nil:
-		if args, again, err = credentials(ctx, f, h, sh, RoleController); err != nil {
+		if args, again, dropped, err = credentials(ctx, f, h, sh, RoleController); err != nil {
 			return "", err
 		}
 		args = append(args, "--controller", "--url", f.URL, "--nats-url", f.natsURL(),
 			"--nats-auth", "-")
 		stdin = auth
 	case controller == nil:
-		if args, again, err = credentials(ctx, f, h, sh, RoleNATS, RoleController); err != nil {
+		args, again, dropped, err = credentials(ctx, f, h, sh, RoleNATS, RoleController)
+		if err != nil {
 			return "", err
 		}
 		args = append(args, "--url", f.URL)
@@ -426,17 +442,21 @@ func apply(
 		args = append(args, "--labels", labels(h.Labels))
 	}
 	if len(h.Privileged) > 0 {
-		args = append(args, "--privileged", strings.Join(h.Privileged, ","))
+		// With install, as the spec has it, so that a second run keeps the list.
+		args = append(args, "--privileged", strings.Join(enabledOf(h), ","))
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
-	if err := runInstall(ctx, sh, h.Address, args, stdin, again); err != nil {
+	installed, err := runInstall(ctx, sh, h.Address, args, stdin, again)
+	switch {
+	case err != nil:
 		return "", err
-	}
-	if joined {
+	case !joined:
+		return HostInstalled, nil
+	case copied || dropped || installed:
 		return HostUpdated, nil
 	}
 
-	return HostInstalled, nil
+	return HostUnchanged, nil
 }
 
 // tracingArgs are the flags of osapi install for t, none for nil.
@@ -463,6 +483,8 @@ func tracingArgs(
 // runInstall runs osapi install with args as root on host, with stdin, and then
 // starts each unit of again again, so that its process loads the TLS files of
 // the host.
+// It gives whether the install changed the host: its configs, its units or the
+// binary that a component runs.
 func runInstall(
 	ctx context.Context,
 	sh Shell,
@@ -470,51 +492,58 @@ func runInstall(
 	args []string,
 	stdin []byte,
 	again []string,
-) error {
-	if _, err := run(ctx, sh, host,
-		append([]string{sudoProgram, "-n", binary, "install"}, args...), stdin); err != nil {
-		return err
+) (bool, error) {
+	res, err := run(ctx, sh, host,
+		append([]string{sudoProgram, "-n", binary, "install", "--json"}, args...), stdin)
+	if err != nil {
+		return false, err
+	}
+	var out struct {
+		Changed *bool `json:"changed"`
+	}
+	if err := json.Unmarshal(res.Stdout, &out); err != nil || out.Changed == nil {
+		return false, fmt.Errorf("on %s, the result of the install: %w", host, errOutput)
 	}
 	for _, unit := range again {
 		if _, err := run(ctx, sh, host,
 			[]string{sudoProgram, "-n", "systemctl", "try-restart", unit}, nil); err != nil {
-			return err
+			return false, err
 		}
 	}
 
-	return nil
+	return *out.Changed, nil
 }
 
 // put copies osapi of this build to h, through sh, when the binary of the
 // host does not have its SHA-256: this binary, or for a host of another OS
 // or CPU the binary of binaries in the file, or of the release of this
 // binary. The SHA-256, not the version, tells them apart: two builds of one
-// commit with changes have the same version.
+// commit with changes have the same version. It gives whether it copied.
 func put(
 	ctx context.Context,
 	st *store,
 	sh Shell,
 	host string,
-) error {
+) (bool, error) {
 	res, err := run(ctx, sh, host, []string{"uname", "-sm"}, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	p := platform(string(res.Stdout))
 	want, err := st.sum(ctx, p)
 	if err != nil {
-		return fmt.Errorf("the host %s, %s: %w", host, p, err)
+		return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	res, err = try(ctx, sh, host, []string{"sha256sum", binary}, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if have, _, _ := strings.Cut(string(res.Stdout), " "); res.Code == 0 && have == want {
-		return nil
+		return false, nil
 	}
 	data, err := st.binary(ctx, p)
 	if err != nil {
-		return fmt.Errorf("the host %s, %s: %w", host, p, err)
+		return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	_, err = run(ctx, sh, host, []string{
 		sudoProgram, "-n", "sh", "-c",
@@ -522,7 +551,7 @@ func put(
 			"mv -f " + binary + ".new " + binary,
 	}, data)
 
-	return err
+	return err == nil, err
 }
 
 // natsAuth is where NATS keeps its keys and the credentials of each role,

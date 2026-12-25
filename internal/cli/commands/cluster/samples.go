@@ -45,6 +45,20 @@ var sampleApply = ApplyOutput{
 	},
 }
 
+// sampleSame is the output of a second run of the same file and build, which
+// changed no host and no spec.
+var sampleSame = ApplyOutput{
+	URL:      sampleApply.URL,
+	Token:    sampleApply.Token,
+	Revision: 1,
+	Config:   sampleApply.Config,
+	Hosts: []HostResult{
+		{Address: sampleController, State: HostUnchanged, Roles: sampleApply.Hosts[0].Roles},
+		{Address: sampleAgent, State: HostUnchanged, Roles: []Role{RoleAgent}},
+	},
+	Binaries: sampleApply.Binaries[:1],
+}
+
 // sampleDrop is the output of a run whose file has a host with remove, and
 // no longer has a host that the controller admits.
 var sampleDrop = ApplyOutput{
