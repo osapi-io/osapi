@@ -38,19 +38,12 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
-// keyPattern is a sysctl parameter name: letters, digits, dots, underscores
-// and hyphens. A slash or a space is refused, so a key cannot leave the
-// directory in a file name. The first character is a letter or a digit, so
-// sysctl does not read the key as an option, such as -p. Each dot is between
-// two parts that are not empty: sysctl -w sets net..ipv4.ip_default_ttl as
-// net.ipv4.ip_default_ttl, but the patterns of network and refused do not
-// match the first spelling.
-const keyPattern = `^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$`
-
-var keyRE = pattern.New(keyPattern)
+// keyRE matches rescue.SysctlKey, the keys that the rescue also sets back.
+var keyRE = pattern.New(rescue.SysctlKey)
 
 // network are the parameters under net. that can cut the host off from
 // osapi, as path.Match patterns: a usual value of each changes the
@@ -102,12 +95,17 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Relaxes(behavior.ProtectKernelTunables),
 	// The conf files, in the default directory. behaviors.sysctl.dir can
 	// move them.
-	behavior.Writes(DefaultDir+"/osapi-*.conf"),
+	behavior.Writes(DefaultDir+"/"+rescue.SysctlFiles),
+	// A write of a network parameter that can cut the host off is a pending
+	// change, as a change of netconfig is: the agent starts the rescue unit
+	// of its job, and the confirm stops it.
+	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start"),
+	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop"),
 	behavior.API,
 	behavior.Area(area.Config),
 	behavior.CLI,
 	behavior.Validator("sysctl_key", keyRE.MatchString,
-		func(t rule.Target) { t.Pattern(keyPattern) },
+		func(t rule.Target) { t.Pattern(rescue.SysctlKey) },
 		"is not a valid sysctl key: it starts with a letter or a digit, has only letters, "+
 			"digits, dots, underscores and hyphens, and has no two dots together and no dot at the end"),
 	// sysctl_value and sysctl_settable are what the steps of sysctl allow as
@@ -315,7 +313,7 @@ func conf(
 func proc(
 	key string,
 ) string {
-	return ProcDir + "/" + strings.ReplaceAll(key, ".", "/")
+	return rescue.SysctlProc + "/" + strings.ReplaceAll(key, ".", "/")
 }
 
 // kernel is a host with three parameters, one of which osapi manages, for

@@ -114,6 +114,37 @@ func (s *LinuxPublicTestSuite) TestReapply() {
 	}
 }
 
+func (s *LinuxPublicTestSuite) TestSetBack() {
+	tests := []struct {
+		name     string
+		behavior string
+		want     []string
+	}{
+		{
+			name:     "when the change is of sysctl, sysctl sets the key of the file back",
+			behavior: "sysctl",
+			want:     []string{"sysctl", "-e", "-w", "net.ipv4.ip_forward=0"},
+		},
+		{
+			name:     "when the change is of netconfig, it sets no key back",
+			behavior: "netconfig",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := pending.ExportNewLinux(
+				host.Host{FS: memfs.New(), Platform: behavior.PlatformDebian},
+			)
+			s.Require().NoError(err)
+			s.Equal(
+				tc.want,
+				p.SetBack(tc.behavior, "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf", "0"),
+			)
+		})
+	}
+}
+
 func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

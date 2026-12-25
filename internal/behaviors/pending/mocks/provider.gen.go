@@ -99,3 +99,17 @@ func (mr *MockProviderMockRecorder) Reapply(behavior, stateDir any) *gomock.Call
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reapply", reflect.TypeOf((*MockProvider)(nil).Reapply), behavior, stateDir)
 }
+
+// SetBack mocks base method.
+func (m *MockProvider) SetBack(behavior, path, value string) []string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBack", behavior, path, value)
+	ret0, _ := ret[0].([]string)
+	return ret0
+}
+
+// SetBack indicates an expected call of SetBack.
+func (mr *MockProviderMockRecorder) SetBack(behavior, path, value any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBack", reflect.TypeOf((*MockProvider)(nil).SetBack), behavior, path, value)
+}

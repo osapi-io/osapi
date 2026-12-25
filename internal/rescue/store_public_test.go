@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -43,7 +44,11 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/networkmanager"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/rescue/mocks"
 )
@@ -60,6 +65,12 @@ const (
 	nmDir        = "/etc/NetworkManager/system-connections"
 	nmFile       = nmDir + "/osapi-eth0.nmconnection"
 	nmCheckpoint = "/org/freedesktop/NetworkManager/Checkpoint/1"
+	// rpConf is the conf file of a key that osapi managed before the change,
+	// and fwdConf the conf file of a key that the change sets first.
+	rpConf  = "/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf"
+	rpProc  = "/proc/sys/net/ipv4/conf/all/rp_filter"
+	fwdConf = "/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf"
+	fwdProc = "/proc/sys/net/ipv6/conf/all/forwarding"
 )
 
 var start = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -126,6 +137,58 @@ func (s *StorePublicTestSuite) begun() *rescue.Store {
 	s.Require().NoError(s.fs.WriteFile(newYML, []byte("added"), 0o600))
 
 	return st
+}
+
+// sysctlBegun is the store with a change of sysctl begun: rp_filter was 1 in
+// its conf file and in the kernel, forwarding was 0 in the kernel with no
+// file, the unit kept its copy, and the change set both.
+func (s *StorePublicTestSuite) sysctlBegun() *rescue.Store {
+	st := s.store()
+	s.arm().Return("", nil)
+	s.Require().NoError(s.fs.MkdirAll("/etc/sysctl.d", 0o755))
+	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv4/conf/all", 0o755))
+	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv6/conf/all", 0o755))
+	s.Require().NoError(s.fs.WriteFile(rpConf, []byte("net.ipv4.conf.all.rp_filter = 1\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(rpProc, []byte("1\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(fwdProc, []byte("0\n"), 0o644))
+	s.Require().NoError(st.Begin(context.Background(), rescue.Change{
+		JobID: job, Hostname: "web-1", Behavior: "sysctl", Summary: "update",
+		Started: start, RescueAt: start.Add(90 * time.Second),
+		Files: []rescue.File{{Path: rpConf, Existed: true}, {Path: fwdConf}},
+	}))
+	s.Require().NoError(st.KeepBefore("sysctl", job))
+	s.Require().NoError(s.fs.WriteFile(rpConf, []byte("net.ipv4.conf.all.rp_filter = 2\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(fwdConf,
+		[]byte("# Before: 0\nnet.ipv6.conf.all.forwarding = 1\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(rpProc, []byte("2\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(fwdProc, []byte("1\n"), 0o644))
+
+	return st
+}
+
+// sysctlChange begins a change of sysctl of files, with forwarding at 0 in
+// the kernel.
+func (s *StorePublicTestSuite) sysctlChange(
+	files ...rescue.File,
+) {
+	s.Require().NoError(s.fs.MkdirAll("/etc/sysctl.d", 0o755))
+	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv6/conf/all", 0o755))
+	s.Require().NoError(s.fs.WriteFile(fwdProc, []byte("0\n"), 0o644))
+	s.arm().Return("", nil)
+	s.Require().NoError(s.store().Begin(context.Background(), rescue.Change{
+		JobID: job, Behavior: "sysctl", RescueAt: start.Add(time.Minute), Files: files,
+	}))
+}
+
+// setsBack expects the rescue to set rp_filter and forwarding back with
+// sysctl -w, and the one of forwarding to give err.
+func (s *StorePublicTestSuite) setsBack(
+	err error,
+) {
+	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "sysctl",
+		[]string{"-e", "-w", "net.ipv4.conf.all.rp_filter=1"}).Return("", nil)
+	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "sysctl",
+		[]string{"-e", "-w", "net.ipv6.conf.all.forwarding=0"}).Return("no such key", err)
 }
 
 // nmStore is the store of a host of the RHEL family, where the rescue of
@@ -258,6 +321,80 @@ func (s *StorePublicTestSuite) TestBegin() {
 			)
 		})
 	}
+}
+
+// TestOnRoot: in the agent, the store sends the start and the stop of the
+// rescue unit through the client of the broker, as calls of the behavior
+// that made the change. The client takes a call only when the requester
+// grants it.
+func (s *StorePublicTestSuite) TestOnRoot() {
+	tests := []struct {
+		name      string
+		requester string
+		behavior  string
+	}{
+		{
+			name:      "when sysctl makes a change, the calls are the calls of sysctl",
+			requester: sysctl.Behavior.Name,
+			behavior:  sysctl.Behavior.Name,
+		},
+		{
+			name:      "when dns makes a change of netconfig, the calls are the calls of netconfig",
+			requester: dns.Behavior.Name,
+			behavior:  netconfig.Behavior.Name,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			broker, got := s.broker()
+			st := s.store().OnRoot(broker)
+			c := change()
+			c.Behavior = tc.behavior
+			s.Require().NoError(
+				st.Begin(behavior.WithRequester(context.Background(), tc.requester), c))
+			_, _, err := st.Confirm(context.Background(), job)
+			s.Require().NoError(err)
+			for _, verb := range []string{"start", "stop"} {
+				req := <-got
+				s.Equal(tc.requester, req.Requester)
+				s.Equal(tc.behavior, req.Owner)
+				s.Equal([]string{verb, rescue.Unit(job)}, req.Args)
+			}
+		})
+	}
+}
+
+// broker is the client of a broker that answers each request with exit code
+// 0, and gives each request that it gets.
+func (s *StorePublicTestSuite) broker() (*privileged.Client, <-chan privileged.Request) {
+	// A short path: a Unix socket path has a limit of about 100 bytes.
+	tmp, err := os.MkdirTemp("", "rs")
+	s.Require().NoError(err)
+	ln, err := net.Listen("unix", tmp+"/s")
+	s.Require().NoError(err)
+	s.T().Cleanup(func() {
+		_ = ln.Close()
+		_ = os.RemoveAll(tmp)
+	})
+	got := make(chan privileged.Request, 8)
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			var req privileged.Request
+			if json.NewDecoder(conn).Decode(&req) == nil {
+				got <- req
+				//nolint:errcheck // a response that is lost fails the call of the test
+				_, _ = conn.Write([]byte("{}"))
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	return &privileged.Client{Platform: behavior.PlatformDebian, Socket: tmp + "/s"}, got
 }
 
 func (s *StorePublicTestSuite) TestExtend() {
@@ -696,6 +833,70 @@ func (s *StorePublicTestSuite) TestRescue() {
 			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{"no bus"}, o.Errors)
+			},
+		},
+		{
+			name: "when a change of sysctl is pending, each conf file goes back and each key gets the value it had",
+			setup: func() *rescue.Store {
+				st := s.sysctlBegun()
+				s.setsBack(nil)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+				data, err := s.fs.ReadFile(rpConf)
+				s.Require().NoError(err)
+				s.Equal("net.ipv4.conf.all.rp_filter = 1\n", string(data))
+				info, err := s.fs.Stat(rpConf)
+				s.Require().NoError(err)
+				s.Equal("-rw-r--r--", info.Mode().Perm().String())
+				_, err = s.fs.Stat(fwdConf)
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the kernel gave no value of a key, or the file names no key, the rescue only removes the file",
+			setup: func() *rescue.Store {
+				const (
+					nosuch = "/etc/sysctl.d/osapi-vm.nosuch.conf"
+					flag   = "/etc/sysctl.d/osapi--w.conf"
+				)
+				s.sysctlChange(rescue.File{Path: nosuch}, rescue.File{Path: flag})
+				st := s.store()
+				s.Require().NoError(st.KeepBefore("sysctl", job))
+				s.Require().NoError(s.fs.WriteFile(nosuch, []byte("vm.nosuch = 1\n"), 0o644))
+				s.Require().NoError(s.fs.WriteFile(flag, []byte("x"), 0o644))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+				_, err = s.fs.Stat("/etc/sysctl.d/osapi-vm.nosuch.conf")
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when sysctl does not set a key back, the outcome has it",
+			setup: func() *rescue.Store {
+				st := s.sysctlBegun()
+				s.setsBack(errors.New("exit status 255"))
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"sysctl -e -w net.ipv6.conf.all.forwarding=0: exit status 255: no such key",
+				}, o.Errors)
 			},
 		},
 		{
@@ -2298,6 +2499,44 @@ func (s *StorePublicTestSuite) TestReapply() {
 	}
 }
 
+func (s *StorePublicTestSuite) TestSetBack() {
+	tests := []struct {
+		name     string
+		behavior string
+		path     string
+		want     []string
+	}{
+		{
+			name:     "when the file sets a key, sysctl sets the key back to the value",
+			behavior: "sysctl",
+			path:     fwdConf,
+			want:     []string{"sysctl", "-e", "-w", "net.ipv6.conf.all.forwarding=1"},
+		},
+		{
+			name:     "when the name of the file is not a key, it sets nothing back",
+			behavior: "sysctl",
+			path:     "/etc/sysctl.d/osapi-net..ipv4.conf",
+		},
+		{
+			name:     "when the behavior sets no key back, it sets nothing back",
+			behavior: "netconfig",
+			path:     "/etc/netplan/osapi-eth0.yaml",
+		},
+		{
+			name:     "when the behavior has no rescue, it sets nothing back",
+			behavior: "other",
+			path:     fwdConf,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			st := rescue.New(s.fs, s.run).OnPlatform("debian")
+			s.Equal(tc.want, st.SetBack(tc.behavior, tc.path, "1"))
+		})
+	}
+}
+
 func (s *StorePublicTestSuite) TestDestroyCheckpoint() {
 	const file = RescueDir + "/" + job + "/checkpoint"
 	tests := []struct {
@@ -2422,6 +2661,21 @@ func (s *StorePublicTestSuite) TestNames() {
 				s.NotNil(rescue.New(s.fs, s.run))
 			},
 		},
+		{
+			name: "when the argument of the unit of a job is asked for, it is the template, a UUID and .service",
+			validateFunc: func() {
+				hex := func(n int) behavior.Segment {
+					return behavior.Segment{Class: "[0-9a-f]", Min: n, Max: n}
+				}
+				dash := behavior.Segment{Literal: "-"}
+				s.Equal(behavior.RootArg{Segments: []behavior.Segment{
+					{Literal: rescue.TemplateUnit},
+					hex(8), dash, hex(4), dash, hex(4), dash, hex(4),
+					dash, hex(12),
+					{Literal: ".service"},
+				}}, rescue.UnitArg(rescue.TemplateUnit))
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -2471,6 +2725,40 @@ func (s *StorePublicTestSuite) TestSpans() {
 			}, names["pending.begin"])
 			s.Equal(map[string]string{"osapi.job.id": job}, names["pending.extend"])
 			s.Equal(map[string]string{"osapi.job.id": job}, names["pending.confirm"])
+			s.Equal(map[string]string{"osapi.job.id": job, "osapi.pending.reason": "too late"},
+				names["pending.rescue"])
+		},
+	)
+	s.Run(
+		"when a change of sysctl is rescued, the begin and the rescue are spans of the job with the behavior",
+		func() {
+			recorder.Reset()
+			ctx, parent := tp.Tracer("test").Start(context.Background(), "job.process")
+			st := s.store()
+			s.run.EXPECT().
+				RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return("", nil).
+				AnyTimes()
+			c := change()
+			c.Behavior = "sysctl"
+			c.Files = []rescue.File{{Path: fwdConf}}
+			s.Require().NoError(s.fs.MkdirAll("/etc/sysctl.d", 0o755))
+			s.Require().NoError(st.Begin(ctx, c))
+			s.Require().NoError(st.KeepBefore("sysctl", job))
+			o, err := st.Rescue(ctx, job, "too late")
+			s.Require().NoError(err)
+			s.Empty(o.Errors)
+			parent.End()
+
+			names := map[string]map[string]string{}
+			for _, span := range recorder.Ended() {
+				attrs := map[string]string{}
+				for _, kv := range span.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.AsString()
+				}
+				names[span.Name()] = attrs
+			}
+			s.Equal("sysctl", names["pending.begin"]["osapi.pending.behavior"])
 			s.Equal(map[string]string{"osapi.job.id": job, "osapi.pending.reason": "too late"},
 				names["pending.rescue"])
 		},
@@ -3196,10 +3484,59 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 	const hostYML = "/etc/netplan/50-cloud-init.yaml"
 	before := RescueDir + "/" + job + "/before"
 	tests := []struct {
-		name         string
+		name string
+		// behavior is the behavior of the change: netconfig when it is empty.
+		behavior     string
 		setup        func()
 		validateFunc func(error)
 	}{
+		{
+			name:     "when a change of sysctl begins, the unit keeps the value that the kernel has of each key",
+			behavior: "sysctl",
+			setup: func() {
+				s.sysctlChange(
+					rescue.File{Path: fwdConf},
+					rescue.File{Path: "/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf"},
+					rescue.File{Path: "/etc/sysctl.d/osapi-vm.nosuch.conf"},
+					rescue.File{Path: "/etc/netplan/osapi-net.ipv4.ip_forward.conf"},
+				)
+				s.Require().
+					NoError(s.fs.WriteFile(rpConf, []byte("net.ipv4.conf.all.rp_filter = 1\n"), 0o644))
+				s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv4", 0o755))
+				s.Require().NoError(s.fs.WriteFile("/proc/sys/net/ipv4/ping_group_range",
+					[]byte("0\t2147483647\n"), 0o644))
+				s.Require().
+					NoError(s.fs.WriteFile("/proc/sys/net/ipv4/ip_forward", []byte("1\n"), 0o644))
+			},
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				entries, err := s.fs.ReadDir(before)
+				s.Require().NoError(err)
+				names := make([]string, 0, len(entries))
+				for _, e := range entries {
+					names = append(names, e.Name())
+				}
+				s.ElementsMatch([]string{
+					"osapi-net.ipv4.conf.all.rp_filter.conf",
+					"osapi-net.ipv6.conf.all.forwarding.conf.value",
+					"osapi-net.ipv4.ping_group_range.conf.value",
+				}, names)
+				data, err := s.fs.ReadFile(before + "/osapi-net.ipv4.ping_group_range.conf.value")
+				s.Require().NoError(err)
+				s.Equal("0 2147483647", string(data))
+			},
+		},
+		{
+			name:     "when the value of a key cannot be kept, it is an error",
+			behavior: "sysctl",
+			setup: func() {
+				s.sysctlChange(rescue.File{Path: fwdConf})
+				s.fail = on(avfs.FnOpenFile, ".value")
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "keep the value of net.ipv6.conf.all.forwarding")
+			},
+		},
 		{
 			name: "when the config has files, only the files that osapi writes are kept, at 0600",
 			setup: func() {
@@ -3372,7 +3709,10 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 		s.Run(tc.name, func() {
 			s.failFSOnly()
 			tc.setup()
-			tc.validateFunc(s.store().KeepBefore("netconfig", job))
+			if tc.behavior == "" {
+				tc.behavior = "netconfig"
+			}
+			tc.validateFunc(s.store().KeepBefore(tc.behavior, job))
 		})
 	}
 }

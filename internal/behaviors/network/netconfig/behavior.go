@@ -199,18 +199,6 @@ var netplanRuns = []behavior.HostOption{
 	behavior.Ran("netplan", "apply"),
 }
 
-// unitOf is the argument that names the instance of template for one job:
-// the template, a lowercase UUID, and .service.
-func unitOf(
-	template string,
-) behavior.RootArg {
-	hex := func(n int) behavior.Segment { return behavior.Class("[0-9a-f]", n) }
-
-	return behavior.Arg(behavior.Lit(template), hex(8), behavior.Lit("-"), hex(4),
-		behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(12),
-		behavior.Lit(".service"))
-}
-
 // netplanRunFiles are the files that netplan generate and apply write.
 var netplanRunFiles = []string{
 	"/run/systemd/network/*", "/run/NetworkManager/*", "/run/udev/rules.d/*", "/run/netplan/*",
@@ -247,10 +235,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// The rescue of a pending change runs in a unit of root that osapi
 	// install writes. The agent starts and stops the instance of one job,
 	// named by its lowercase UUID.
-	behavior.Root("systemctl", "start", unitOf(rescue.TemplateUnit)).Named("rescue-start"),
-	behavior.Root("systemctl", "stop", unitOf(rescue.TemplateUnit)).Named("rescue-stop"),
+	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start"),
+	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop"),
 	// The check of a new config runs in a unit of root too.
-	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "start", unitOf(rescue.CheckTemplate)).
+	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "start", rescue.UnitArg(rescue.CheckTemplate)).
 		Named("check"),
 	// netplan apply leaves the link of a dummy after its config goes.
 	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(ifaceArg...)).

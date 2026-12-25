@@ -578,9 +578,12 @@ systemctl start osapi-netplan-check@<job>.service
 
 A job ID is a lowercase UUID, and the broker matches it exactly, so a call names
 one unit of the two templates and no other unit. dns, interface and route name
-the three calls with `UsesCalls`. On a host where `osapi install` did not run,
-the templates do not exist, and a netplan change fails before it changes
-anything.
+the three calls with `UsesCalls`. The sysctl behavior declares the start and the
+stop for its own pending changes. The agent sends each call as a call of the
+behavior that made the change: netconfig for a change of the network config, and
+sysctl for a change of a kernel parameter. On a host where `osapi install` did
+not run, the templates do not exist, and a pending change fails before it
+changes anything.
 
 The rescue unit is `Type=notify`: it tells systemd that it is ready after it
 loaded the job, so `systemctl start` returns only for a rescue that waits, and a
@@ -591,21 +594,27 @@ the boot unit.
 
 The rescue does not take the old content of a file from the agent. When the
 rescue unit starts, before it tells systemd that it is ready, root copies each
-`/etc/netplan/osapi-*.yaml` file to
+file of the behavior, such as `/etc/netplan/osapi-*.yaml`, to
 `/var/lib/osapi/privileged/rescue/<job>/before`, a directory that root owns with
 mode 0700. The agent changes the files only after that. The rescue puts back
 each file from that copy, with mode 0600, or removes a file that the copy does
-not have. The agent tells the rescue only which files the change touched,
-because two pending jobs can change different files. The rescue accepts only
-names that match `osapi-*.yaml` in `/etc/netplan`, or `osapi-*.nmconnection` in
+not have. A conf file of sysctl keeps mode 0644, because the agent reads it. The
+agent tells the rescue only which files the change touched, because two pending
+jobs can change different files. The rescue accepts only names that match
+`osapi-*.yaml` in `/etc/netplan`, or `osapi-*.nmconnection` in
 `/etc/NetworkManager/system-connections` on NetworkManager, the files that the
-netconfig behavior declares, and refuses a link and a file that is not a regular
-file. It writes its own files, which are the copy of the tried config and its
-outcome, in `/var/lib/osapi/privileged/rescue/<job>`. Root owns
-`/var/lib/osapi/privileged` with mode 0711, so the agent can read the outcome
-and cannot list or change the directory. The rescue refuses to write when a
-directory on the path is a link, is not owned by root, or a group or other users
-can write it.
+netconfig behavior declares, or `osapi-*.conf` in `/etc/sysctl.d`, the files
+that the sysctl behavior declares. It refuses a link and a file that is not a
+regular file. A conf file that the rescue removes does not change the kernel.
+Thus, for sysctl, root also reads the value that the kernel has of each key of
+the change, and keeps it in the same copy. After it puts the files back, the
+rescue sets each key to that value with `sysctl -e -w`. A key that the kernel
+did not give gets only its file back. The rescue writes its own files, which are
+the copy of the tried config and its outcome, in
+`/var/lib/osapi/privileged/rescue/<job>`. Root owns `/var/lib/osapi/privileged`
+with mode 0711, so the agent can read the outcome and cannot list or change the
+directory. The rescue refuses to write when a directory on the path is a link,
+is not owned by root, or a group or other users can write it.
 
 The check of a new config also runs as root, in the unit
 `osapi-netplan-check@<job>.service` (`Type=oneshot`,

@@ -37,7 +37,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
@@ -169,13 +168,12 @@ func Setup(
 	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
 	// The agent starts and stops the units of the rescue, which run as root,
-	// only through the broker, as calls of netconfig.
+	// only through the broker, as calls of the behavior that made the change.
 	// The confirm of a change that keeps a checkpoint of NetworkManager
 	// destroys it with a step of the same broker.
 	broker := privileged.NewClient(behavior.PlatformName(e.platform))
-	rescueExec := host.RootExec(execManager, broker, netconfig.Behavior.Name)
 	a.SetPending(
-		rescue.New(fs, rescueExec).OnPlatform(e.platform).OnBroker(broker),
+		rescue.New(fs, nil).OnPlatform(e.platform).OnBroker(broker).OnRoot(broker),
 		delay,
 		e.fileState,
 		e.fileStateBucket,

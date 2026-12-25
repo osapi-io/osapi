@@ -35,5 +35,8 @@ type Provider interface {
 	// Reapply is the command that the rescue of a change of behavior runs
 	// on this host, with the tried config in stateDir, or nil.
 	Reapply(behavior string, stateDir string) []string
+	// SetBack is the command that the rescue of a change of behavior runs
+	// on this host to set the key of the file path back to value, or nil.
+	SetBack(behavior string, path string, value string) []string
 	Now() time.Time
 }
