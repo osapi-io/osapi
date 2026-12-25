@@ -4,11 +4,14 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ReconcilerListStatusCounts } from './reconcilerListStatusCounts';
 import type { ReconcilerStatus } from './reconcilerStatus';
 
 export interface ReconcilerList {
   /** The reconcilers, by name. */
   items: ReconcilerStatus[];
+  /** The count of the reconcilers of each status. */
+  status_counts?: ReconcilerListStatusCounts;
   /** The number of reconcilers. */
   total_items: number;
 }

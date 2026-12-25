@@ -92,6 +92,8 @@ components:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
           type: string
+        status:
+          $ref: '#/components/schemas/ReconcilerState'
       required:
         - name
         - description
@@ -180,6 +182,11 @@ components:
           items:
             $ref: '#/components/schemas/ReconcilerStatus'
           type: array
+        status_counts:
+          additionalProperties:
+            type: integer
+          description: The count of the reconcilers of each status.
+          type: object
         total_items:
           description: The number of reconcilers.
           example: 1
@@ -206,6 +213,13 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=1024
       type: object
+    ReconcilerState:
+      description: ReconcilerState is the state of a reconciler in one word.
+      enum:
+        - healthy
+        - paused
+        - error
+      type: string
     ReconcilerStatus:
       properties:
         description:
@@ -261,6 +275,8 @@ components:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
           type: string
+        status:
+          $ref: '#/components/schemas/ReconcilerState'
       required:
         - name
         - description

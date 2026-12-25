@@ -118,6 +118,15 @@ func (s *SpecPublicTestSuite) TestValid() {
 			name:  "when a ReconcilerOutcome is not listed",
 			valid: types.ReconcilerOutcome("failed").Valid,
 		},
+		{
+			name:  "when a ReconcilerState is listed",
+			valid: types.ReconcilerFailing.Valid,
+			want:  true,
+		},
+		{
+			name:  "when a ReconcilerState is not listed",
+			valid: types.ReconcilerState("stopped").Valid,
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

@@ -1183,6 +1183,15 @@ Use: A field that takes one of these values: types.ReconcilerOutcome with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.ReconcilerState`
+
+ReconcilerState is the state of a reconciler in one word. Values: healthy,
+paused, error.
+
+Use: A field that takes one of these values: types.ReconcilerState with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.RowStatus`
 
 RowStatus is the status of one host in the answer of a behavior method: what

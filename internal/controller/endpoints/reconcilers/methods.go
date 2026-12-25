@@ -30,6 +30,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // List returns the status of each reconciler.
@@ -46,11 +47,14 @@ func List(
 		return ListResponse{}, endpoint.Internal("failed to read the reconcilers", err)
 	}
 	items := make([]Reconciler, 0, len(all))
+	counts := map[types.ReconcilerState]int{}
 	for _, st := range all {
-		items = append(items, reconcilerOf(st))
+		r := reconcilerOf(st)
+		counts[r.Status]++
+		items = append(items, r)
 	}
 
-	return ListResponse{TotalItems: len(items), Items: items}, nil
+	return ListResponse{TotalItems: len(items), StatusCounts: counts, Items: items}, nil
 }
 
 // Get returns one reconciler, and the result of each of its keys.
@@ -73,6 +77,7 @@ func Get(
 		Kind:        r.Kind,
 		Process:     r.Process,
 		Mode:        r.Mode,
+		Status:      r.Status,
 		Leader:      r.Leader,
 		RunsOn:      r.RunsOn,
 		Paused:      r.Paused,
@@ -242,6 +247,14 @@ func reconcilerOf(
 	}
 	if st.Mode == reconciler.ModeEach {
 		out.Leader = string(reconciler.ModeEach)
+	}
+	switch {
+	case st.Paused:
+		out.Status = types.ReconcilerPaused
+	case st.LastErr != "":
+		out.Status = types.ReconcilerFailing
+	default:
+		out.Status = types.ReconcilerHealthy
 	}
 	if !st.LastRun.IsZero() {
 		t := st.LastRun

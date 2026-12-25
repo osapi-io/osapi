@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ReconcilerState } from './reconcilerState';
 
 export interface ReconcilerStatus {
   /** What it does, in one sentence. */
@@ -34,4 +35,5 @@ export interface ReconcilerStatus {
   ready?: number;
   /** Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. */
   runs_on: string;
+  status?: ReconcilerState;
 }

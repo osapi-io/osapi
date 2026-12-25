@@ -241,6 +241,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Ready`       | `int`                   | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                                                           |
 | `Results`     | `[]ReconcilerKeyResult` | The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.                                              |
 | `RunsOn`      | `string`                | Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. |
+| `Status`      | `ReconcilerState`       | ReconcilerState is the state of a reconciler in one word.                                                                                             |
 
 ### ReconcilerHost
 
@@ -268,10 +269,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ReconcilerList
 
-| Field        | Type                 | Description                |
-| ------------ | -------------------- | -------------------------- |
-| `Items`      | `[]ReconcilerStatus` | The reconcilers, by name.  |
-| `TotalItems` | `int`                | The number of reconcilers. |
+| Field          | Type                 | Description                                  |
+| -------------- | -------------------- | -------------------------------------------- |
+| `Items`        | `[]ReconcilerStatus` | The reconcilers, by name.                    |
+| `StatusCounts` | `map[string]int`     | The count of the reconcilers of each status. |
+| `TotalItems`   | `int`                | The number of reconcilers.                   |
 
 ### ReconcilerOutcome
 
@@ -286,24 +288,31 @@ A `string`, one of `done`, `requeue`, `error`, `ended`.
 | `Name` | `string` | The name of the path. The reconciler, from osapi client reconciler list.                       |
 | `Key`  | `string` | The key to put in the queue, such as agents.web-01. Empty is each key that the reconciler saw. |
 
+### ReconcilerState
+
+ReconcilerState is the state of a reconciler in one word.
+
+A `string`, one of `healthy`, `paused`, `error`.
+
 ### ReconcilerStatus
 
-| Field         | Type        | Description                                                                                                                                           |
-| ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Description` | `string`    | What it does, in one sentence.                                                                                                                        |
-| `Keys`        | `int`       | The keys that its sources saw.                                                                                                                        |
-| `Kind`        | `string`    | The thing that it owns.                                                                                                                               |
-| `LastError`   | `string`    | The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.                                     |
-| `LastRun`     | `time.Time` | When it last reconciled a key.                                                                                                                        |
-| `Leader`      | `string`    | The host of the controller that holds the lease, or each.                                                                                             |
-| `Mode`        | `string`    | leader: only the controller that holds its lease runs it. each: each controller, each agent or each NATS server runs it.                              |
-| `Name`        | `string`    | The reconciler.                                                                                                                                       |
-| `NoPause`     | `bool`      | Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.                                                        |
-| `Paused`      | `bool`      | Whether a person paused it.                                                                                                                           |
-| `Process`     | `string`    | Where it runs: controller, agent or nats.                                                                                                             |
-| `Queue`       | `int`       | The keys that wait in its queue.                                                                                                                      |
-| `Ready`       | `int`       | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                                                           |
-| `RunsOn`      | `string`    | Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. |
+| Field         | Type              | Description                                                                                                                                           |
+| ------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Description` | `string`          | What it does, in one sentence.                                                                                                                        |
+| `Keys`        | `int`             | The keys that its sources saw.                                                                                                                        |
+| `Kind`        | `string`          | The thing that it owns.                                                                                                                               |
+| `LastError`   | `string`          | The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.                                     |
+| `LastRun`     | `time.Time`       | When it last reconciled a key.                                                                                                                        |
+| `Leader`      | `string`          | The host of the controller that holds the lease, or each.                                                                                             |
+| `Mode`        | `string`          | leader: only the controller that holds its lease runs it. each: each controller, each agent or each NATS server runs it.                              |
+| `Name`        | `string`          | The reconciler.                                                                                                                                       |
+| `NoPause`     | `bool`            | Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.                                                        |
+| `Paused`      | `bool`            | Whether a person paused it.                                                                                                                           |
+| `Process`     | `string`          | Where it runs: controller, agent or nats.                                                                                                             |
+| `Queue`       | `int`             | The keys that wait in its queue.                                                                                                                      |
+| `Ready`       | `int`             | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                                                           |
+| `RunsOn`      | `string`          | Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. |
+| `Status`      | `ReconcilerState` | ReconcilerState is the state of a reconciler in one word.                                                                                             |
 
 ### ReconcilerTimeline
 

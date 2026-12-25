@@ -105,7 +105,7 @@ loop of an agent or of NATS, and for a pause of a reconciler with `no_pause`,
 such as a heartbeat.
 
 ```sh
-osapi client reconciler list --json               # each loop: process, mode, leader, runs_on, paused, queue, ready of keys, last_error
+osapi client reconciler list --json               # each loop: process, mode, status, leader, runs_on, paused, queue, ready of keys, last_error; status_counts
 osapi client reconciler get --name hostname --json # the result of each key
 osapi client reconciler get --name revocation --json # mode each: hosts, and the host of each result
 osapi client reconciler get --name nats-follow --json # a loop of NATS, from its registration
@@ -114,6 +114,9 @@ osapi client reconciler pause --name hostname     # admin only; resume to contin
 osapi client reconciler run --name hostname --key agents.web-01
 osapi dsl reconciler list --json                  # the reconcilers this binary defines
 ```
+
+`status` of a reconciler is `paused` when a person paused it, else `error` when
+`last_error` is set, else `healthy`. `status_counts` of the list counts each.
 
 ## Files and secrets
 
