@@ -12,6 +12,8 @@ export interface ReconcilerKeyResult {
   host?: string;
   /** The key. */
   key: string;
+  /** The key with the hostname in place of the machine ID at its end, such as agents.web-01. Absent when its end is no machine ID that osapi knows. */
+  key_name?: string;
   /** What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster. */
   note?: string;
   /** done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). */

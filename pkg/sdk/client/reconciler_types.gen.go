@@ -101,6 +101,10 @@ type ReconcilerKeyResult struct {
 	// The key.
 	Key string `json:"key"`
 
+	// The key with the hostname in place of the machine ID at its end, such as
+	// agents.web-01. Absent when its end is no machine ID that osapi knows.
+	KeyName string `json:"key_name,omitempty"`
+
 	// What the reconciler tells about the key, such as pending removal and removed
 	// for a host that leaves the cluster.
 	Note string `json:"note,omitempty"`

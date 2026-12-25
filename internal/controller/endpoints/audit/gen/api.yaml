@@ -21,6 +21,10 @@ components:
           example: 42
           format: int64
           type: integer
+        hostname:
+          description: 'The hostname of the machine that the entry names by its machine ID: the user of an agent, else the target. Absent when it names no machine that osapi knows.'
+          example: web-01
+          type: string
         id:
           description: Unique identifier for the audit entry.
           example: 550e8400-e29b-41d4-a716-446655440000

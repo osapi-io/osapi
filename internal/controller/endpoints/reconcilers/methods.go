@@ -99,6 +99,7 @@ func Get(
 	for _, res := range got.Results {
 		out.Results = append(out.Results, keyResultOf(res))
 	}
+	named(ctx, d, out.Results)
 
 	return out, nil
 }
@@ -141,6 +142,7 @@ func Timeline(
 		}
 		out.Items = append(out.Items, keyResultOf(res))
 	}
+	named(ctx, d, out.Items)
 
 	return out, nil
 }
@@ -223,6 +225,26 @@ func keyResultOf(
 		Key: res.Key, Host: res.Host, Outcome: string(res.Outcome),
 		Note: res.Note, Revision: int(res.Revision), Error: res.Error, Retries: res.Retries,
 		Time: res.Time,
+	}
+}
+
+// named gives each result its key name: the key with the hostname in place
+// of the machine ID after its last dot, slash or colon, such as agents.web-01
+// for agents.<machine ID>.
+func named(
+	ctx context.Context,
+	d Deps,
+	results []KeyResult,
+) {
+	if d.Hostnames == nil || len(results) == 0 {
+		return
+	}
+	names := d.Hostnames(ctx)
+	for i, r := range results {
+		head := r.Key[:strings.LastIndexAny(r.Key, "./:")+1]
+		if name, ok := names[r.Key[len(head):]]; ok {
+			results[i].KeyName = head + name
+		}
 	}
 }
 

@@ -150,6 +150,9 @@ components:
           description: The key.
           example: agents.web-01
           type: string
+        key_name:
+          description: The key with the hostname in place of the machine ID at its end, such as agents.web-01. Absent when its end is no machine ID that osapi knows.
+          type: string
         note:
           description: What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster.
           type: string

@@ -40,6 +40,8 @@ export interface JobDetailResponse {
   status?: JobStatus;
   /** The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered. */
   target?: string;
+  /** The hostname of the target when the target is a machine ID that osapi knows. */
+  target_host?: string;
   /** Chronological sequence of job lifecycle events. */
   timeline?: JobDetailResponseTimelineItem[];
   /** Last update timestamp. */

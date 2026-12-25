@@ -123,8 +123,8 @@ func handlers(
 			agentDeps(d),
 			admissionDeps(d),
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
-			auditEndpoint.Deps{Store: d.auditStore},
-			jobEndpoint.Deps{Jobs: d.jobs},
+			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d)},
+			jobEndpoint.Deps{Jobs: d.jobs, Hostnames: hostnames(d)},
 			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
@@ -301,7 +301,37 @@ func reconcilerDeps(
 		return reconcilers.Deps{}
 	}
 
-	return reconcilers.Deps{Reconcilers: d.reconcilers}
+	return reconcilers.Deps{Reconcilers: d.reconcilers, Hostnames: hostnames(d)}
+}
+
+// hostnames is the hostname of each machine ID that the admission records and
+// the agents of the registry know, read at each call. An agent's name wins:
+// it is the name that the machine runs under now. A store that does not read
+// names nothing.
+func hostnames(
+	d handlerDeps,
+) func(ctx context.Context) map[string]string {
+	return func(ctx context.Context) map[string]string {
+		names := map[string]string{}
+		if d.admission != nil {
+			if records, err := d.admission.List(ctx); err == nil {
+				for _, r := range records {
+					names[r.MachineID] = r.Hostname
+				}
+			}
+		}
+		if d.jobs != nil {
+			if agents, err := d.jobs.ListAgents(ctx); err == nil {
+				for _, a := range agents {
+					if a.MachineID != "" {
+						names[a.MachineID] = a.Hostname
+					}
+				}
+			}
+		}
+
+		return names
+	}
 }
 
 // clusterDeps is what the cluster group uses: the store of the spec, and the

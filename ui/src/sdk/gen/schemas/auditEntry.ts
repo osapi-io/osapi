@@ -15,6 +15,8 @@ export interface AuditEntry {
   chain?: string[];
   /** Request duration in milliseconds. */
   duration_ms: number;
+  /** The hostname of the machine that the entry names by its machine ID: the user of an agent, else the target. Absent when it names no machine that osapi knows. */
+  hostname?: string;
   /** Unique identifier for the audit entry. */
   id: string;
   /** The job this request created, absent when it created none. Joins the entry to that job's own status timeline. */

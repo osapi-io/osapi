@@ -51,6 +51,9 @@ type DeadLetter struct {
 	// The target of the job.
 	Target string `json:"target,omitempty"`
 
+	// The hostname of the target when the target is a machine ID that osapi knows.
+	TargetHost string `json:"target_host,omitempty"`
+
 	// When NATS gave up on the delivery.
 	Time time.Time `json:"time"`
 }
@@ -135,6 +138,9 @@ type JobDetailResponse struct {
 	// group:web.dev. A job stored before targets were kept has the host that
 	// answered.
 	Target string `json:"target,omitempty"`
+
+	// The hostname of the target when the target is a machine ID that osapi knows.
+	TargetHost string `json:"target_host,omitempty"`
 
 	// Chronological sequence of job lifecycle events.
 	Timeline []JobDetailResponseTimelineItem `json:"timeline,omitempty"`

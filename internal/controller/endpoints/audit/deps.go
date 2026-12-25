@@ -31,6 +31,9 @@ type Deps struct {
 	// Store reads the audit log. Nil when nats.audit.stream is not set; each
 	// method then answers 503.
 	Store Store
+	// Hostnames is the hostname of each machine ID that the agents and the
+	// admission records know. Nil names none.
+	Hostnames func(ctx context.Context) map[string]string
 }
 
 // Store reads entries of the audit log.

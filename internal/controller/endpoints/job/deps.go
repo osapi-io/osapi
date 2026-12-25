@@ -32,6 +32,9 @@ import (
 type Deps struct {
 	// Jobs reads, deletes and retries the jobs in the queue.
 	Jobs Jobs
+	// Hostnames is the hostname of each machine ID that the agents and the
+	// admission records know. Nil names none.
+	Hostnames func(ctx context.Context) map[string]string
 }
 
 // Jobs is the part of the job client that the job group uses.

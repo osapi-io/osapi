@@ -128,6 +128,7 @@ type TimelineResponse struct {
 type KeyResult struct {
 	_        struct{}  `schema:"ReconcilerKeyResult"`
 	Key      string    `                             json:"key"                doc:"The key."                                                                                                                                                          example:"agents.web-01"`
+	KeyName  string    `                             json:"key_name,omitempty" doc:"The key with the hostname in place of the machine ID at its end, such as agents.web-01. Absent when its end is no machine ID that osapi knows."`
 	Host     string    `                             json:"host,omitempty"     doc:"The host of the process that ran it."                                                                                                                              example:"controller-01"`
 	Outcome  string    `                             json:"outcome"            doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)."                                                                     example:"done"          render:"status"`
 	Note     string    `                             json:"note,omitempty"     doc:"What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster."                                                                                          none:"none"`

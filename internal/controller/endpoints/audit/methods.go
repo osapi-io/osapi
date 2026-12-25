@@ -97,7 +97,7 @@ func List(
 	if err != nil {
 		return ListAuditResponse{}, endpoint.Internal("failed to list audit entries", err)
 	}
-	out.Items = toEntries(page)
+	out.Items = named(ctx, d, toEntries(page))
 
 	return out, nil
 }
@@ -193,7 +193,7 @@ func Export(
 		return ExportAuditResponse{}, endpoint.Internal("failed to list all audit entries", err)
 	}
 
-	return ExportAuditResponse{Items: toEntries(entries), Next: next}, nil
+	return ExportAuditResponse{Items: named(ctx, d, toEntries(entries)), Next: next}, nil
 }
 
 // Get is one entry of the audit log.
@@ -217,7 +217,7 @@ func Get(
 		return EntryResponse{}, endpoint.Internal("failed to get audit entry", err)
 	}
 
-	return EntryResponse{Entry: toEntry(*entry)}, nil
+	return EntryResponse{Entry: named(ctx, d, []Entry{toEntry(*entry)})[0]}, nil
 }
 
 // nodePrefix is the start of the path of each request that acts on a
@@ -242,6 +242,28 @@ func target(
 func notConfigured() error {
 	return endpoint.Errorf(ErrNotConfigured,
 		"the audit log is not configured: set nats.audit.stream on the controller")
+}
+
+// named is items, each with the hostname of the machine that it names by its
+// machine ID: the user of an agent, else the target.
+func named(
+	ctx context.Context,
+	d Deps,
+	items []Entry,
+) []Entry {
+	if d.Hostnames == nil || len(items) == 0 {
+		return items
+	}
+	names := d.Hostnames(ctx)
+	for i, e := range items {
+		id := e.Target
+		if e.Actor == string(auditstore.ActorAgent) {
+			id = e.User
+		}
+		items[i].Hostname = names[id]
+	}
+
+	return items
 }
 
 func toEntries(

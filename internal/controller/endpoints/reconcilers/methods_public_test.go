@@ -62,7 +62,12 @@ func (s *MethodsPublicTestSuite) deps(
 		return reconcilers.Deps{}
 	}
 
-	return reconcilers.Deps{Reconcilers: s.recs}
+	return reconcilers.Deps{
+		Reconcilers: s.recs,
+		Hostnames: func(context.Context) map[string]string {
+			return map[string]string{"d530664edc1c431e": "web-01"}
+		},
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
@@ -174,6 +179,33 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		wantErr error
 		wantAny bool
 	}{
+		{
+			name: "when a key ends in a machine ID, its name has the hostname",
+			setup: func() {
+				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
+					Status: reconciler.Status{
+						Name: "hostname", Process: reconciler.ProcessController,
+						Mode: reconciler.ModeLeader,
+					},
+					Results: []reconciler.KeyResult{
+						{
+							Key:     "agents.d530664edc1c431e",
+							Outcome: reconciler.OutcomeDone,
+							Time:    runAt,
+						},
+					},
+				}, nil)
+			},
+			want: reconcilers.Detail{
+				Name: "hostname", Process: "controller", Mode: "leader",
+				Status: types.ReconcilerHealthy,
+				RunsOn: "the controller that holds the lease: none",
+				Results: []reconcilers.KeyResult{{
+					Key: "agents.d530664edc1c431e", KeyName: "agents.web-01",
+					Outcome: "done", Time: runAt,
+				}},
+			},
+		},
 		{
 			name: "when the reconciler has results, they are its results",
 			setup: func() {
