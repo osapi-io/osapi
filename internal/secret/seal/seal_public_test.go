@@ -503,7 +503,7 @@ func (s *SealPublicTestSuite) TestOne() {
 			if tc.setup != nil {
 				tc.setup()
 			}
-			value, key, err := seal.One("join:m-1", tc.recipient, secret.Value("pw"))
+			value, key, err := seal.One("join:m-1", tc.recipient, secret.Value("hunter2"))
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				s.Empty(value)
@@ -512,10 +512,10 @@ func (s *SealPublicTestSuite) TestOne() {
 				return
 			}
 			s.Require().NoError(err)
-			s.NotContains(value, "pw")
+			s.NotContains(value, "hunter2")
 			got, err := seal.OpenOne("join:m-1", value, key, s.agent)
 			s.Require().NoError(err)
-			s.Equal(secret.Value("pw"), got)
+			s.Equal(secret.Value("hunter2"), got)
 			_, err = seal.OpenOne("join:m-2", value, key, s.agent)
 			s.Error(err)
 		})
