@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Expiry } from './expiry';
 
 export interface PKICert {
   /** The component that serves it: controller, nats or agent. */
@@ -12,6 +13,7 @@ export interface PKICert {
   days_left?: number;
   /** When the certificate expires. */
   expires?: string;
+  expiry?: Expiry;
   /** The certificate's file on the host. */
   file: string;
   /** The SHA-256 fingerprint of the certificate. */

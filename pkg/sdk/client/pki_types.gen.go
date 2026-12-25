@@ -36,6 +36,9 @@ type PKICert struct {
 	// When the certificate expires.
 	Expires time.Time `json:"expires,omitzero"`
 
+	// Expiry is the property expiry.
+	Expiry Expiry `json:"expiry,omitzero"`
+
 	// The certificate's file on the host.
 	File string `json:"file"`
 
@@ -225,6 +228,10 @@ type PKITLSSection struct {
 
 	// Component is the property component.
 	Component Component `json:"component"`
+
+	// The days that are left until the certificate that expires first expires: -1
+	// when it expired. Absent when the expiry is unknown.
+	DaysLeft int `json:"days_left,omitempty"`
 
 	// Expiry is the property expiry.
 	Expiry Expiry `json:"expiry"`

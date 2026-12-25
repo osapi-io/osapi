@@ -153,6 +153,9 @@ func section(
 		}
 	}
 	out.Expiry = expiry(days, readable)
+	if readable {
+		out.DaysLeft = &days
+	}
 	out.Summary = summary(out.FIPS, out.Expiry, days)
 
 	return out

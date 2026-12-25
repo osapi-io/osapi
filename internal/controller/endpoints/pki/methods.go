@@ -124,13 +124,16 @@ func of(
 	host string,
 	c pki.Cert,
 ) Cert {
-	return Cert{
+	out := Cert{
 		Hostname: host, Name: c.Name, State: c.State, Component: c.Component,
 		Source: c.Source, File: c.File, Names: c.Names, Subject: c.Subject,
 		Issuer: c.Issuer, NotBefore: c.NotBefore, Expires: c.Expires,
 		DaysLeft: c.DaysLeft, Fingerprint: c.Fingerprint, Key: c.Key,
 		Signature: c.Signature, FIPS: c.FIPS,
 	}
+	out.Expiry = expiry(firstExpiry([]Cert{out}))
+
+	return out
 }
 
 // RotateKey starts the rotation of the controller's key, or shows the one

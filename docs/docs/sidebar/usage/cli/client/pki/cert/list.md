@@ -24,9 +24,9 @@ The command prints:
 ```ansi
 $ osapi client pki cert list --hostname web-01
 [1;38;2;0;213;255mCerts (2):[0m
-  [38;2;10;143;176mHOSTNAME          [0m[38;2;10;143;176mNAME           [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mCOMPONENT   [0m[38;2;10;143;176mSOURCE       [0m[38;2;10;143;176mEXPIRES              [0m[38;2;10;143;176mDAYS LEFT  [0m[38;2;10;143;176mKEY          [0m[38;2;10;143;176mFIPS APPROVED[0m
-  [1mosapi-controller[0m  [1mapi[0m            ok     controller  self-signed  2027-02-12 19:40:01  78         ECDSA P-256  yes
-  [1mweb-01[0m            [1magent-metrics[0m  ok     agent       self-signed  2027-02-12 19:40:01  78         ECDSA P-256  yes
+  [38;2;10;143;176mHOSTNAME          [0m[38;2;10;143;176mNAME           [0m[38;2;10;143;176mSTATE  [0m[38;2;10;143;176mCOMPONENT   [0m[38;2;10;143;176mSOURCE       [0m[38;2;10;143;176mEXPIRES              [0m[38;2;10;143;176mDAYS LEFT  [0m[38;2;10;143;176mEXPIRY  [0m[38;2;10;143;176mKEY          [0m[38;2;10;143;176mFIPS APPROVED[0m
+  [1mosapi-controller[0m  [1mapi[0m            ok     controller  self-signed  2027-02-12 19:40:01  78         [38;2;103;234;147mok[0m      ECDSA P-256  yes
+  [1mweb-01[0m            [1magent-metrics[0m  ok     agent       self-signed  2027-02-12 19:40:01  78         [38;2;103;234;147mok[0m      ECDSA P-256  yes
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -45,6 +45,7 @@ With `--json`, the API's response:
       "file": "",
       "expires": "2027-02-12T19:40:01Z",
       "days_left": 78,
+      "expiry": "ok",
       "key": "ECDSA P-256",
       "fips_approved": true
     },
@@ -58,6 +59,7 @@ With `--json`, the API's response:
       "names": ["web-01", "192.0.2.11"],
       "expires": "2027-02-12T19:40:01Z",
       "days_left": 78,
+      "expiry": "ok",
       "fingerprint": "SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
       "key": "ECDSA P-256",
       "signature": "ECDSA-SHA256",

@@ -16,6 +16,8 @@ export interface PKITLSSection {
   /** Each certificate that the component serves, from the certificates of pki cert list. */
   certificates?: PKITLSCert[];
   component: Component;
+  /** The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown. */
+  days_left?: number;
   expiry: Expiry;
   /** The FIPS 140-3 mode, then what is not approved, by kind, or approved. */
   fips: string;

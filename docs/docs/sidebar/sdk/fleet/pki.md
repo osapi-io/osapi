@@ -314,6 +314,7 @@ A `string`, one of `ok`, `soon`, `expired`, `unknown`.
 | `Component`    | `string`    | The component that serves it: controller, nats or agent.                                         |
 | `DaysLeft`     | `int`       | The days that are left until it expires.                                                         |
 | `Expires`      | `time.Time` | When the certificate expires.                                                                    |
+| `Expiry`       | `Expiry`    |                                                                                                  |
 | `File`         | `string`    | The certificate's file on the host.                                                              |
 | `Fingerprint`  | `string`    | The SHA-256 fingerprint of the certificate.                                                      |
 | `FipsApproved` | `bool`      | Whether FIPS 186-5 and SP 800-131A approve the key and the signature algorithms.                 |
@@ -404,6 +405,7 @@ A `string`, one of `ok`, `soon`, `expired`, `unknown`.
 | `Algorithms`   | `[]CryptoAlgorithm` | Each algorithm that the component uses, with whether FIPS 140-3 approves it.                                                                                 |
 | `Certificates` | `[]PKITLSCert`      | Each certificate that the component serves, from the certificates of pki cert list.                                                                          |
 | `Component`    | `Component`         |                                                                                                                                                              |
+| `DaysLeft`     | `int`               | The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.                              |
 | `Expiry`       | `Expiry`            |                                                                                                                                                              |
 | `Fips`         | `string`            | The FIPS 140-3 mode, then what is not approved, by kind, or approved.                                                                                        |
 | `Go`           | `string`            | The Go version that built the component.                                                                                                                     |

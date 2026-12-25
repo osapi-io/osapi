@@ -135,6 +135,8 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 				s.Equal(pkiEndpoint.ComponentController, ctl.Component)
 				s.Equal("FIPS off · cert 62d", ctl.Summary)
 				s.Equal(pkiEndpoint.ExpiryOK, ctl.Expiry)
+				s.Require().NotNil(ctl.DaysLeft)
+				s.Equal(62, *ctl.DaysLeft)
 				s.Require().Len(ctl.Certificates, 1)
 				s.Equal("CN=hub", ctl.Certificates[0].Issuer)
 				s.Equal(clock.AddDate(-1, 0, 0), ctl.Certificates[0].NotBefore)
@@ -158,6 +160,7 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 
 				s.Equal("web-02", w2.Hostname)
 				s.Equal(pkiEndpoint.ExpiryUnknown, w2.Expiry)
+				s.Nil(w2.DaysLeft)
 				s.Equal("FIPS off", w2.Summary)
 				s.Equal(pkiEndpoint.ExpiryUnknown, w2.Certificates[0].Expiry)
 			},

@@ -29,6 +29,7 @@ $ osapi client pki tls get --component controller
   [38;2;10;143;176mSummary:[0m    FIPS off · cert 78d
   [38;2;10;143;176mFIPS:[0m       off
   [38;2;10;143;176mExpiry:[0m     [38;2;103;234;147mok[0m
+  [38;2;10;143;176mDays left:[0m  78
   [38;2;10;143;176mReasons:[0m    FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it
   [38;2;10;143;176mGo:[0m         go1.27.3
   [38;2;10;143;176mModule:[0m     v1.0.0
@@ -58,6 +59,7 @@ With `--json`, the API's response:
   "summary": "FIPS off · cert 78d",
   "fips": "off",
   "expiry": "ok",
+  "days_left": 78,
   "reasons": [
     "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it"
   ],

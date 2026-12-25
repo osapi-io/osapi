@@ -46,6 +46,7 @@ var (
 		Names:       []string{sampleHostname, "192.0.2.11"},
 		Expires:     time.Date(2027, 2, 12, 19, 40, 1, 0, time.UTC),
 		DaysLeft:    &sampleDays,
+		Expiry:      ExpiryOK,
 		Fingerprint: "SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
 		Key:         keyP256, Signature: "ECDSA-SHA256", FIPS: &sampleApproved,
 	}
@@ -59,6 +60,7 @@ var (
 				Source:    sourceSelfSigned,
 				Expires:   sampleCert.Expires,
 				DaysLeft:  &sampleDays,
+				Expiry:    ExpiryOK,
 				Key:       keyP256,
 				FIPS:      &sampleApproved,
 			},
@@ -114,7 +116,7 @@ var sampleTLS = TLSList{
 	Items: []TLS{
 		{
 			Component: ComponentController, Hostname: sampleController,
-			Summary: "FIPS off · cert 78d", FIPS: "off", Expiry: ExpiryOK,
+			Summary: "FIPS off · cert 78d", FIPS: "off", Expiry: ExpiryOK, DaysLeft: &sampleDays,
 			Reasons: []string{
 				"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
 			},
