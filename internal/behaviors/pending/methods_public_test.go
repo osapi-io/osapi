@@ -122,6 +122,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		name         string
 		change       rescue.Change
 		reapply      []string
+		setBack      map[string][]string
 		err          error
 		validateFunc func(pending.Detail, error)
 	}{
@@ -158,6 +159,29 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the rescue sets a key back, it says so after the files",
+			change: rescue.Change{
+				JobID: "job-3", Behavior: "sysctl", Started: start, RescueAt: start,
+				Files: []rescue.File{
+					{Path: "/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf", Existed: true},
+					{Path: "/etc/sysctl.d/osapi-other.conf"},
+				},
+			},
+			setBack: map[string][]string{
+				"/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf": {
+					"sysctl", "-e", "-w", "net.ipv4.conf.all.rp_filter=<value before the change>",
+				},
+			},
+			validateFunc: func(got pending.Detail, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"put back /etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf",
+					"remove /etc/sysctl.d/osapi-other.conf",
+					"run sysctl -e -w net.ipv4.conf.all.rp_filter=<value before the change>",
+				}, got.Rescue)
+			},
+		},
+		{
 			name: "when the job has no pending change, it is an error",
 			err:  rescue.ErrNotPending,
 			validateFunc: func(got pending.Detail, err error) {
@@ -172,6 +196,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			s.mock.EXPECT().Get(gomock.Any(), "job-1").Return(tc.change, tc.err)
 			if tc.err == nil {
 				s.mock.EXPECT().Reapply(tc.change.Behavior, "<tried config>").Return(tc.reapply)
+				for _, f := range tc.change.Files {
+					s.mock.EXPECT().
+						SetBack(tc.change.Behavior, f.Path, "<value before the change>").
+						Return(tc.setBack[f.Path])
+				}
 				s.mock.EXPECT().Now().Return(start)
 			}
 			tc.validateFunc(

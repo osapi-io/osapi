@@ -61,7 +61,7 @@ func Get(
 	if err != nil {
 		return Detail{}, err
 	}
-	steps := make([]string, 0, len(c.Files)+1)
+	steps := make([]string, 0, 2*len(c.Files)+1)
 	for _, f := range c.Files {
 		if f.Existed {
 			steps = append(steps, "put back "+f.Path)
@@ -71,6 +71,13 @@ func Get(
 	}
 	if argv := p.Reapply(c.Behavior, "<tried config>"); len(argv) > 0 {
 		steps = append(steps, "run "+strings.Join(argv[:len(argv)-1], " ")+" with the tried config")
+	}
+	// The rescue sets a key back after it puts back all the files, in the
+	// order of the files.
+	for _, f := range c.Files {
+		if argv := p.SetBack(c.Behavior, f.Path, "<value before the change>"); len(argv) > 0 {
+			steps = append(steps, "run "+strings.Join(argv, " "))
+		}
 	}
 
 	return Detail{

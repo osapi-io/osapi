@@ -24,7 +24,7 @@ examples make.
 | CLI             | yes                                                      |
 | Next            | no                                                       |
 | Platforms       | linux                                                    |
-| Root            | none                                                     |
+| Root            | systemctl                                                |
 | Privileged      | write, remove, apply, reload                             |
 | Root equivalent | yes                                                      |
 | Runs            | none                                                     |
@@ -64,7 +64,7 @@ examples make.
 |                 |                                                                                                                 |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | Span            | behavior.sysctl.&lt;method&gt;                                                                                  |
-| Child spans     | behavior.managedfile.&lt;method&gt;, file.write, file.remove, file.chmod, kv.get, kv.put                        |
+| Child spans     | behavior.managedfile.&lt;method&gt;, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put        |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
 | Recorded inputs | key (get, create, update, delete)                                                                               |

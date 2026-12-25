@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/avfs/avfs"
 
@@ -35,11 +36,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
-
-// ProcDir is where the kernel shows its parameters, one file each, the dots
-// of a parameter's name being the directories of its path.
-const ProcDir = "/proc/sys"
 
 // DefaultDir is where osapi writes its kernel parameter files unless
 // behaviors.sysctl.dir says otherwise.
@@ -188,6 +186,14 @@ func (d *Linux) deploy(
 	opName string,
 ) (*CreateResult, error) {
 	confPath := d.confPath(entry.Key)
+	content := d.before(confPath, entry.Key) + entry.Key + " = " + entry.Value + "\n"
+	held, err := d.held(ctx, confPath, content)
+	if err != nil {
+		return nil, fmt.Errorf("sysctl %s: %w", opName, err)
+	}
+	if held {
+		return &CreateResult{Key: entry.Key}, nil
+	}
 
 	// The file on disk, not the record, decides whether anything changes, so
 	// a drop-in edited by hand is rewritten rather than reported unchanged.
@@ -198,7 +204,7 @@ func (d *Linux) deploy(
 		d.files,
 		managedfile.UpdateInput{
 			Path:    confPath,
-			Content: d.before(confPath, entry.Key) + entry.Key + " = " + entry.Value + "\n",
+			Content: content,
 			Metadata: map[string]string{
 				"key":   entry.Key,
 				"value": entry.Value,
@@ -262,6 +268,9 @@ func (d *Linux) Delete(
 	}
 
 	confPath := d.confPath(key)
+	if _, err := d.held(ctx, confPath, ""); err != nil {
+		return nil, fmt.Errorf("sysctl delete: %w", err)
+	}
 	// The file names the value from before osapi set the key. The delete
 	// puts it back before the file goes, so that a restore that fails
 	// leaves the file for the next delete to try again.
@@ -310,9 +319,9 @@ func (d *Linux) Delete(
 }
 
 // List returns every kernel parameter the host has, with its current value
-// from ProcDir, marking the ones osapi manages. A managed parameter the
-// kernel does not have right now, such as one whose module is not loaded, is
-// listed with the value osapi wrote. A parameter whose file cannot be read,
+// from rescue.SysctlProc, marking the ones osapi manages. A managed
+// parameter the kernel does not have right now, such as one whose module is
+// not loaded, is listed with the value osapi wrote. A parameter whose file cannot be read,
 // such as one only root may read, is left out, as sysctl -a leaves it out.
 func (d *Linux) List(
 	ctx context.Context,
@@ -323,13 +332,13 @@ func (d *Linux) List(
 	}
 
 	byKey := map[string]Entry{}
-	err = d.fs.WalkDir(ProcDir, func(path string, e fs.DirEntry, walkErr error) error {
+	err = d.fs.WalkDir(rescue.SysctlProc, func(path string, e fs.DirEntry, walkErr error) error {
 		// What cannot be read, /proc/sys itself included on a host without
 		// it, is left out rather than failing the list, as sysctl -a does.
 		if walkErr != nil || e.IsDir() {
 			return nil
 		}
-		key := strings.ReplaceAll(strings.TrimPrefix(path, ProcDir+"/"), "/", ".")
+		key := strings.ReplaceAll(strings.TrimPrefix(path, rescue.SysctlProc+"/"), "/", ".")
 		data, readErr := d.fs.ReadFile(path)
 		if readErr != nil {
 			return nil
@@ -384,7 +393,7 @@ func (d *Linux) Get(
 		return nil, fmt.Errorf("sysctl entry %q: %w", key, err)
 	}
 
-	data, readErr := d.fs.ReadFile(ProcDir + "/" + strings.ReplaceAll(key, ".", "/"))
+	data, readErr := d.fs.ReadFile(rescue.SysctlProc + "/" + strings.ReplaceAll(key, ".", "/"))
 	switch {
 	case readErr == nil:
 		return &Entry{Key: key, Value: value(data), Managed: st.Deployed}, nil
@@ -413,7 +422,7 @@ func (d *Linux) before(
 		v = parseBefore(conf)
 	case errors.Is(err, fs.ErrNotExist):
 		if data, readErr := d.fs.ReadFile(
-			ProcDir + "/" + strings.ReplaceAll(key, ".", "/"),
+			rescue.SysctlProc + "/" + strings.ReplaceAll(key, ".", "/"),
 		); readErr == nil {
 			v = value(data)
 		}
@@ -423,6 +432,37 @@ func (d *Linux) before(
 	}
 
 	return BeforePrefix + v + "\n"
+}
+
+// held answers a change of confPath while the change of another job is
+// pending on it, as netconfig does. The same content again follows that
+// change: it writes nothing, and the confirm or the rescue ends it. Other
+// content is refused, because the rescue of its change would put back the
+// file of the first one. A delete gives no content, and is refused.
+func (d *Linux) held(
+	ctx context.Context,
+	confPath string,
+	content string,
+) (bool, error) {
+	j := rescue.FromContext(ctx)
+	if j == nil {
+		return false, nil
+	}
+	c, held, err := j.PendingFor(confPath)
+	if err != nil || !held {
+		return false, err
+	}
+	if cur, err := d.fs.ReadFile(confPath); content != "" && err == nil && string(cur) == content {
+		j.Follow(c)
+
+		return true, nil
+	}
+
+	return true, fmt.Errorf(
+		"%s has a pending change from job %s, which the rescue rolls back at %s "+
+			"unless the controller confirms it: change it after that",
+		confPath, c.JobID, c.RescueAt.UTC().Format(time.RFC3339),
+	)
 }
 
 // restore sets key to before, ahead of the delete of the file of osapi at
@@ -518,7 +558,7 @@ func (d *Linux) setElsewhere(
 func (d *Linux) differs(
 	entry Entry,
 ) bool {
-	data, err := d.fs.ReadFile(ProcDir + "/" + strings.ReplaceAll(entry.Key, ".", "/"))
+	data, err := d.fs.ReadFile(rescue.SysctlProc + "/" + strings.ReplaceAll(entry.Key, ".", "/"))
 	if err != nil {
 		return false
 	}

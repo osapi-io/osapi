@@ -61,8 +61,12 @@ func (s *Store) KeepBefore(
 	job string,
 ) error {
 	r, _ := s.rescuer(behavior)
+	// A test that keeps the copy with no snapshot gets a change of no file.
+	//nolint:errcheck // see above
+	c, _ := s.Get(job)
+	c.JobID = job
 
-	return s.keepBefore(r, job)
+	return s.keepBefore(r, c)
 }
 
 // SetRescueRoot puts the directory of the rescue in dir, for a test on a

@@ -21,6 +21,7 @@
 package rescue
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -40,7 +41,9 @@ import (
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/networkmanager"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -120,6 +123,51 @@ type rescuer struct {
 	// checkpoint rolled the device back.
 	load func(path string) []string
 	up   func(path string) []string
+	// key is the kernel parameter that a file sets, for a rescue that sets
+	// the kernel back too: a conf file that the rescue removes leaves its
+	// value in the kernel. The unit keeps the value of each key before the
+	// change, and the rescue sets it back with sysctl -w.
+	key func(path string) (string, bool)
+	// perm is the most of the mode of a file that the rescue puts back, or 0
+	// for 0600: a netplan file can hold a secret. sysctl reads its conf
+	// files as the agent, so they keep 0644.
+	perm fs.FileMode
+}
+
+// SysctlFiles is the pattern of the conf files that osapi writes in
+// /etc/sysctl.d. The sysctl behavior declares its writes with it, and the
+// rescue puts back only the files that match it.
+const SysctlFiles = "osapi-*.conf"
+
+// SysctlProc is where the kernel shows its parameters, one file each, the
+// dots of a key being the directories of its path. The sysctl behavior reads
+// the keys there, and the rescue keeps the value of a key from there.
+const SysctlProc = "/proc/sys"
+
+// valueSuffix is the suffix of the file in the copy from before the change
+// that keeps the value of the kernel of a key.
+const valueSuffix = ".value"
+
+// SysctlKey is a kernel parameter name: letters, digits, dots, underscores
+// and hyphens. A slash or a space is refused, so a key cannot leave the
+// directory in a file name. The first character is a letter or a digit, so
+// sysctl does not read the key as an option, such as -p. Each dot is between
+// two parts that are not empty: sysctl -w sets net..ipv4.ip_default_ttl as
+// net.ipv4.ip_default_ttl, but the patterns of network and refused do not
+// match the first spelling. The sysctl behavior takes only a key that
+// matches it, and the rescue sets back only such a key.
+const SysctlKey = `^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$`
+
+var sysctlKey = pattern.New(SysctlKey)
+
+// sysctlKeyOf is the key of the conf file path of osapi, such as
+// net.ipv4.ip_forward for osapi-net.ipv4.ip_forward.conf.
+func sysctlKeyOf(
+	path string,
+) (string, bool) {
+	key := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "osapi-"), ".conf")
+
+	return key, sysctlKey.MatchString(key)
 }
 
 // NetplanFiles is the pattern of the netplan files that osapi writes in
@@ -169,6 +217,17 @@ var rescuers = map[string]map[string]rescuer{
 			up: func(path string) []string {
 				return []string{"nmcli", "connection", "up", "id", profileOf(path)}
 			},
+		},
+	},
+	// sysctl has no command that loads a tree of files: the rescue puts the
+	// conf file back, or removes it, and sets the key to the value that the
+	// unit kept.
+	"sysctl": {
+		"linux": {
+			configDir: "/etc/sysctl.d",
+			files:     SysctlFiles,
+			key:       sysctlKeyOf,
+			perm:      0o644,
 		},
 	},
 }
@@ -239,6 +298,22 @@ func (s *Store) Reapply(
 	return r.command(stateDir)
 }
 
+// SetBack is the command that the rescue of a change of behavior runs on the
+// platform of the store to set the key of the file path back to value, or
+// nil when it sets no key back.
+func (s *Store) SetBack(
+	behavior string,
+	path string,
+	value string,
+) []string {
+	r, ok := s.rescuer(behavior)
+	if !ok {
+		return nil
+	}
+
+	return r.setBack(path, value)
+}
+
 // Store keeps the snapshots of the pending changes in a directory, and
 // starts and stops their rescue units.
 type Store struct {
@@ -265,6 +340,10 @@ type Store struct {
 	// broker runs the step that destroys the checkpoint of a confirmed
 	// change.
 	broker Escalator
+	// root runs the calls for a change of a behavior, such as the start of
+	// its rescue unit, in the agent: the broker takes each as a call of that
+	// behavior. When it is nil, run runs them.
+	root host.Root
 }
 
 // dialNetworkManager connects to NetworkManager on the system bus.
@@ -313,6 +392,28 @@ func (s *Store) OnBroker(
 	return s
 }
 
+// OnRoot sets the broker that runs the calls for a change of each behavior,
+// as calls of that behavior, and returns the store.
+func (s *Store) OnRoot(
+	root host.Root,
+) *Store {
+	s.root = root
+
+	return s
+}
+
+// runner is the Runner of the calls for a change of behavior. The store
+// runs only privileged commands through it, so it needs no Exec.
+func (s *Store) runner(
+	behavior string,
+) Runner {
+	if s.root == nil {
+		return s.run
+	}
+
+	return host.RootExec(nil, s.root, behavior)
+}
+
 // Now is the time of the store's clock.
 func (s *Store) Now() time.Time {
 	return s.now()
@@ -323,6 +424,20 @@ func (s *Store) Now() time.Time {
 // runs osapi agent rescue --wait --job <job>, so the command that root runs
 // is in a file that the agent cannot change.
 const TemplateUnit = "osapi-rescue@"
+
+// UnitArg is the argument of a declared call that names the instance of
+// template for one job: the lowercase UUID of the job, then .service. A
+// behavior whose change can be pending declares the start and the stop of
+// the rescue unit with it.
+func UnitArg(
+	template string,
+) behavior.RootArg {
+	hex := func(n int) behavior.Segment { return behavior.Class("[0-9a-f]", n) }
+
+	return behavior.Arg(behavior.Lit(template), hex(8), behavior.Lit("-"), hex(4),
+		behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(4), behavior.Lit("-"), hex(12),
+		behavior.Lit(".service"))
+}
 
 // Unit is the instance of the rescue unit for job: it waits until the
 // rescue time, then rolls the change back. Stopping it disarms the rescue.
@@ -365,7 +480,8 @@ func (s *Store) Begin(
 
 		return err
 	}
-	out, err := s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"start", Unit(c.JobID)})
+	out, err := s.runner(c.Behavior).RunPrivilegedCmd(ctx, "systemctl",
+		[]string{"start", Unit(c.JobID)})
 	if err != nil {
 		//nolint:errcheck // best effort: the error of the start is returned
 		_ = s.fs.RemoveAll(p)
@@ -435,7 +551,7 @@ func (s *Store) Confirm(
 	// The confirm is a job of the agent, not a method of a behavior: the
 	// broker gets the behavior that made the change as the requester.
 	ctx = behavior.WithRequester(ctx, c.Requester)
-	s.disarm(ctx, job)
+	s.disarm(ctx, s.runner(c.Behavior), job)
 	if err == nil {
 		// A checkpoint that stays would roll the confirmed change back at its
 		// timeout. A destroy that fails leaves the confirm to the next one.
@@ -754,7 +870,7 @@ func (s *Store) Rescue(
 			return Outcome{}, ErrNotPending
 		}
 	}
-	s.disarm(ctx, job)
+	s.disarm(ctx, s.run, job)
 
 	return s.finish(ctx, job, p, reason)
 }
@@ -793,7 +909,7 @@ func (s *Store) RescueWhenDue(
 	if !ok {
 		return false, fmt.Errorf("behavior %q has no rescue on %q", c.Behavior, s.platform)
 	}
-	if err := s.keepBefore(r, job); err != nil {
+	if err := s.keepBefore(r, c); err != nil {
 		return false, err
 	}
 	if r.checkpoint {
@@ -1198,6 +1314,9 @@ func (s *Store) rollBack(
 		cmds = append(cmds, r.command(stateDir))
 	}
 	for _, path := range paths {
+		if argv := s.keptBack(r, root, path); argv != nil {
+			cmds = append(cmds, argv)
+		}
 		if r.load != nil {
 			cmds = append(cmds, r.load(path))
 		}
@@ -1402,16 +1521,17 @@ func (s *Store) restore(
 }
 
 // keepBefore copies each file of r that osapi writes, as it is before the
-// change of job, in the directory of the rescue, which root owns: the
-// rescue puts back from this copy only. It copies once: a unit that starts
-// again keeps the first copy. A config directory that is a link, or a file
-// that osapi writes that is a link or not a regular file, refuses the
-// change. No config directory is a copy with no file.
+// change c, in the directory of the rescue, which root owns: the rescue puts
+// back from this copy only. With the files it keeps the value of the kernel
+// of each key of c, for a rescue that sets the kernel back. It copies once:
+// a unit that starts again keeps the first copy. A config directory that is
+// a link, or a file that osapi writes that is a link or not a regular file,
+// refuses the change. No config directory is a copy with no file.
 func (s *Store) keepBefore(
 	r rescuer,
-	job string,
+	c Change,
 ) error {
-	root := s.rescueDir(job)
+	root := s.rescueDir(c.JobID)
 	if err := s.makeRescueRoot(); err != nil {
 		return err
 	}
@@ -1447,6 +1567,9 @@ func (s *Store) keepBefore(
 			return err
 		}
 	}
+	if err := s.keepValues(r, c, tmp); err != nil {
+		return err
+	}
 	if err := s.fs.Rename(tmp, final); err != nil {
 		return fmt.Errorf("keep the config before the change: %w", err)
 	}
@@ -1454,8 +1577,75 @@ func (s *Store) keepBefore(
 	return nil
 }
 
+// keepValues keeps in dir the value that the kernel has now of the key of
+// each file of c, when r sets the kernel back. Root reads the value, so the
+// rescue does not trust a value of the agent. A path that confine refuses,
+// or a key that the kernel does not give, keeps no value: the rescue then
+// only puts the file back.
+func (s *Store) keepValues(
+	r rescuer,
+	c Change,
+	dir string,
+) error {
+	if r.key == nil {
+		return nil
+	}
+	for _, f := range c.Files {
+		key, ok := r.key(f.Path)
+		if !ok || s.confine(r, f.Path) != nil {
+			continue
+		}
+		data, err := s.fs.ReadFile(SysctlProc + "/" + strings.ReplaceAll(key, ".", "/"))
+		v := strings.Join(strings.Fields(string(data)), " ")
+		if err != nil || v == "" {
+			continue
+		}
+		if err := s.fs.WriteFile(filepath.Join(dir, filepath.Base(f.Path)+valueSuffix),
+			[]byte(v), 0o600); err != nil {
+			return fmt.Errorf("keep the value of %s: %w", key, err)
+		}
+	}
+
+	return nil
+}
+
+// keptBack is the command that sets the key of path back to the value that
+// the unit kept in root before the change, or nil when it kept none.
+func (s *Store) keptBack(
+	r rescuer,
+	root string,
+	path string,
+) []string {
+	if r.key == nil {
+		return nil
+	}
+	v, err := s.fs.ReadFile(filepath.Join(root, beforeDir, filepath.Base(path)+valueSuffix))
+	if err != nil || len(v) == 0 {
+		return nil
+	}
+
+	return r.setBack(path, string(v))
+}
+
+// setBack is the command that sets the key of path back to value, or nil
+// when r sets no key back.
+func (r rescuer) setBack(
+	path string,
+	value string,
+) []string {
+	if r.key == nil {
+		return nil
+	}
+	key, ok := r.key(path)
+	if !ok {
+		return nil
+	}
+
+	return []string{"sysctl", "-e", "-w", key + "=" + value}
+}
+
 // keepFile copies the file name of the config directory of r into dir, with
-// its mode cut to 0600, or 0600 when it has no bit of its owner.
+// its mode cut to the perm of r, or 0600 when it has no bit left.
 func (s *Store) keepFile(
 	r rescuer,
 	name string,
@@ -1473,7 +1663,7 @@ func (s *Store) keepFile(
 	if err != nil {
 		return fmt.Errorf("keep %s: %w", path, err)
 	}
-	mode := info.Mode().Perm() & 0o600
+	mode := info.Mode().Perm() & cmp.Or(r.perm, 0o600)
 	if mode == 0 {
 		mode = 0o600
 	}
@@ -1561,14 +1751,15 @@ func (s *Store) keepTried(
 	return nil
 }
 
-// disarm stops the rescue unit of job. A unit that already ran, or that
-// systemd does not know, has nothing to stop.
+// disarm stops the rescue unit of job with run. A unit that already ran, or
+// that systemd does not know, has nothing to stop.
 func (s *Store) disarm(
 	ctx context.Context,
+	run Runner,
 	job string,
 ) {
 	//nolint:errcheck // see above
-	_, _ = s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"stop", Unit(job)})
+	_, _ = run.RunPrivilegedCmd(ctx, "systemctl", []string{"stop", Unit(job)})
 }
 
 func (s *Store) writeJSON(
@@ -1689,7 +1880,8 @@ func (s *Store) Check(
 		checkRequest{Behavior: behavior, Path: path, Content: content}); err != nil {
 		return err
 	}
-	out, runErr := s.run.RunPrivilegedCmd(ctx, "systemctl", []string{"start", CheckUnit(job)})
+	out, runErr := s.runner(behavior).RunPrivilegedCmd(ctx, "systemctl",
+		[]string{"start", CheckUnit(job)})
 	if runErr == nil {
 		return nil
 	}

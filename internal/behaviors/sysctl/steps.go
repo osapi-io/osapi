@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -83,7 +84,7 @@ type ReloadInput struct{}
 // conf files, with a check of the parameter in the file, apply, which sets
 // one parameter, and reload, which sets each parameter from the files again.
 func steps() []behavior.Option {
-	return append(managedfile.StepsChecked(true, checkConf, DefaultDir+"/osapi-*.conf"),
+	return append(managedfile.StepsChecked(true, checkConf, DefaultDir+"/"+rescue.SysctlFiles),
 		behavior.Privileged("apply", applyStep).
 			Describe("Set one kernel parameter with sysctl -w").
 			Arg("key", stepKey).

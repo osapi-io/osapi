@@ -83,6 +83,16 @@ func (l *linux) Reapply(
 	return l.store.Reapply(behavior, stateDir)
 }
 
+// SetBack is the command that the rescue of a change of behavior runs on
+// this host to set the key of the file path back to value.
+func (l *linux) SetBack(
+	behavior string,
+	path string,
+	value string,
+) []string {
+	return l.store.SetBack(behavior, path, value)
+}
+
 // Now is the time of the host.
 func (l *linux) Now() time.Time {
 	return l.now()

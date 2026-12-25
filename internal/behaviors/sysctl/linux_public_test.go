@@ -28,6 +28,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
@@ -44,6 +45,8 @@ import (
 	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
+	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -83,6 +86,8 @@ type LinuxPublicTestSuite struct {
 	mockExec    *execmocks.MockManager
 	mockEsc     *hostmocks.MockEscalator
 	provider    *sysctl.Linux
+	// ctx is the context of the call: a row puts a job of the agent in it.
+	ctx context.Context
 	// steps records the calls of the provider to other behaviors, as the
 	// chain of a job records them.
 	steps *behavior.Step
@@ -96,6 +101,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.mockExec = execmocks.NewMockManager(suite.ctrl)
 	suite.mockEsc = hostmocks.NewMockEscalator(suite.ctrl)
 	suite.steps = &behavior.Step{}
+	suite.ctx = context.Background()
 
 	suite.Require().NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
 
@@ -144,9 +150,9 @@ func (suite *LinuxPublicTestSuite) recordFirst() {
 func (suite *LinuxPublicTestSuite) has(
 	fs avfs.VFS,
 ) {
-	suite.Require().NoError(fs.MkdirAll(sysctl.ProcDir+"/net/ipv4", 0o755))
+	suite.Require().NoError(fs.MkdirAll(rescue.SysctlProc+"/net/ipv4", 0o755))
 	suite.Require().
-		NoError(fs.WriteFile(sysctl.ProcDir+"/net/ipv4/ip_forward", []byte("1\n"), 0o644))
+		NoError(fs.WriteFile(rescue.SysctlProc+"/net/ipv4/ip_forward", []byte("1\n"), 0o644))
 	suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
 		Return(nil, jetstream.ErrKeyNotFound)
 }
@@ -192,13 +198,85 @@ func (suite *LinuxPublicTestSuite) TestWithDir() {
 	}
 }
 
+// pendingJob and holderJob are the job of a call, and the job whose change
+// is pending on its file.
+const (
+	pendingJob = "1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d"
+	holderJob  = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+)
+
+// pendingOn puts a job of the agent in suite.ctx, with the change of
+// holderJob pending on path, and gives the job.
+func (suite *LinuxPublicTestSuite) pendingOn(
+	path string,
+) *rescue.Job {
+	run := rescuemocks.NewMockRunner(suite.ctrl)
+	run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).Return("", nil)
+	store := rescue.NewAt(suite.memFs, run, rescue.Dir, time.Now)
+	holder := &rescue.Job{ID: holderJob, Delay: time.Minute, Store: store}
+	suite.Require().NoError(holder.Begin(context.Background(), sysctl.Name, "update "+path,
+		[]rescue.File{{Path: path, Existed: true}}))
+	j := &rescue.Job{ID: pendingJob, Delay: time.Minute, Store: store}
+	suite.ctx = rescue.WithJob(context.Background(), j)
+
+	return j
+}
+
 func (suite *LinuxPublicTestSuite) TestCreate() {
+	const forwardConf = "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"
+	var j *rescue.Job
 	tests := []struct {
 		name         string
 		entry        sysctl.Entry
 		setup        func()
 		validateFunc func(*sysctl.CreateResult, error)
 	}{
+		{
+			name:  "when the file has a pending change of another job with the same value, it follows that change",
+			entry: sysctl.Entry{Key: "net.ipv4.ip_forward", Value: "1"},
+			setup: func() {
+				suite.Require().NoError(suite.memFs.WriteFile(forwardConf,
+					[]byte("net.ipv4.ip_forward = 1\n"), 0o644))
+				j = suite.pendingOn(forwardConf)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.False(result.Changed)
+				suite.Equal(holderJob, j.Follows())
+			},
+		},
+		{
+			name:  "when the file has a pending change of another job with another value, it is refused",
+			entry: sysctl.Entry{Key: "net.ipv4.ip_forward", Value: "0"},
+			setup: func() {
+				suite.Require().NoError(suite.memFs.WriteFile(forwardConf,
+					[]byte("net.ipv4.ip_forward = 1\n"), 0o644))
+				j = suite.pendingOn(forwardConf)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err, forwardConf+" has a pending change from job "+holderJob)
+				suite.Empty(j.Follows())
+				content, readErr := suite.memFs.ReadFile(forwardConf)
+				suite.Require().NoError(readErr)
+				suite.Equal("net.ipv4.ip_forward = 1\n", string(content))
+			},
+		},
+		{
+			name:  "when the pending changes cannot be read, nothing changes",
+			entry: sysctl.Entry{Key: "net.ipv4.ip_forward", Value: "1"},
+			setup: func() {
+				suite.Require().NoError(suite.memFs.MkdirAll("/var/lib/osapi/agent", 0o755))
+				suite.Require().NoError(suite.memFs.WriteFile(rescue.Dir, []byte("x"), 0o600))
+				suite.ctx = rescue.WithJob(context.Background(), &rescue.Job{
+					ID: pendingJob, Store: rescue.NewAt(suite.memFs, nil, rescue.Dir, time.Now),
+				})
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err, "sysctl create: read the pending changes")
+			},
+		},
 		{
 			name: "when deploy succeeds",
 			entry: sysctl.Entry{
@@ -782,7 +860,7 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 		suite.Run(tc.name, func() {
 			tc.setup()
 
-			result, err := suite.provider.Create(context.Background(), tc.entry)
+			result, err := suite.provider.Create(suite.ctx, tc.entry)
 
 			tc.validateFunc(result, err)
 		})
@@ -1078,7 +1156,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 					fn avfs.FnVFS,
 					fp *failfs.FailParam,
 				) error {
-					if fn == avfs.FnOpenFile && !strings.HasPrefix(fp.Path, sysctl.ProcDir) {
+					if fn == avfs.FnOpenFile && !strings.HasPrefix(fp.Path, rescue.SysctlProc) {
 						return errors.New("write failed")
 					}
 
@@ -1112,7 +1190,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 		suite.Run(tc.name, func() {
 			tc.setup()
 
-			result, err := suite.provider.Update(context.Background(), tc.entry)
+			result, err := suite.provider.Update(suite.ctx, tc.entry)
 
 			tc.validateFunc(result, err)
 		})
@@ -1126,6 +1204,24 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 		setup        func()
 		validateFunc func(*sysctl.DeleteResult, error)
 	}{
+		{
+			name: "when the file has a pending change of another job, the delete is refused",
+			key:  "net.ipv4.ip_forward",
+			setup: func() {
+				conf := "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"
+				suite.Require().NoError(suite.memFs.WriteFile(conf,
+					[]byte("# Before: 0\nnet.ipv4.ip_forward = 1\n"), 0o644))
+				suite.pendingOn(conf)
+			},
+			validateFunc: func(result *sysctl.DeleteResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(
+					err,
+					"sysctl delete: /etc/sysctl.d/osapi-net.ipv4.ip_forward.conf "+
+						"has a pending change from job "+holderJob,
+				)
+			},
+		},
 		{
 			name: "when delete succeeds",
 			key:  "net.ipv4.ip_forward",
@@ -1718,7 +1814,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			tc.setup()
 
 			result, err := suite.provider.Delete(
-				behavior.Record(context.Background(), suite.steps),
+				behavior.Record(suite.ctx, suite.steps),
 				tc.key,
 			)
 
