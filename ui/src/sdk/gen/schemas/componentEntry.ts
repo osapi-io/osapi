@@ -24,11 +24,15 @@ export interface ComponentEntry {
   error?: string;
   /** The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. */
   fips?: string;
+  /** The worst tone of a component, from its status, its conditions and its sub-components: ok, warn or err. Absent on a sub-component. */
+  health?: string;
   /** Component hostname. */
   hostname?: string;
   /** Process RSS memory in bytes. */
   mem_bytes?: number;
   nats?: NATSConnection;
+  /** The sub-components that are ok, of all, such as 2/3. Absent when the component has none. */
+  parts?: string;
   /** Component status. */
   status?: string;
   /** Component type (agent, controller, nats), or the name of a sub-component, such as api. */

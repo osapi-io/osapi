@@ -154,6 +154,16 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Ready`    | `int`           | Number of agents with Ready status.                                                                                                                                    |
 | `Total`    | `int`           | Total number of registered agents.                                                                                                                                     |
 
+### Attention
+
+| Field      | Type     | Description                                                                                                        |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Hostname` | `string` | The host of the component. Absent for a check.                                                                     |
+| `Kind`     | `string` | What it is: check, a check of the controller that answered; or the type of a component: controller, nats or agent. |
+| `Name`     | `string` | The name of the check or of the sub-component. Absent for the component itself.                                    |
+| `Text`     | `string` | What is wrong, in words.                                                                                           |
+| `Tone`     | `string` | How bad it is: err, it went wrong, or warn, it needs attention.                                                    |
+
 ### Check
 
 | Field    | Type     | Description                                                                                                                |
@@ -174,9 +184,11 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Crypto`     | `CryptoReport`     |                                                                                                                                                                                        |
 | `Error`      | `string`           | Why a sub-component has the status error, such as the loop of the controller that failed.                                                                                              |
 | `Fips`       | `string`           | The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. |
+| `Health`     | `string`           | The worst tone of a component, from its status, its conditions and its sub-components: ok, warn or err. Absent on a sub-component.                                                     |
 | `Hostname`   | `string`           | Component hostname.                                                                                                                                                                    |
 | `MemBytes`   | `int64`            | Process RSS memory in bytes.                                                                                                                                                           |
 | `NATS`       | `NATSConnection`   |                                                                                                                                                                                        |
+| `Parts`      | `string`           | The sub-components that are ok, of all, such as 2/3. Absent when the component has none.                                                                                               |
 | `Status`     | `string`           | Component status.                                                                                                                                                                      |
 | `Type`       | `string`           | Component type (agent, controller, nats), or the name of a sub-component, such as api.                                                                                                 |
 | `URL`        | `string`           | Where a person opens a sub-component, from its url config key.                                                                                                                         |
@@ -311,20 +323,21 @@ A `string`, one of `off`, `on`, `only`.
 
 ### StatusResponse
 
-| Field          | Type                | Description                                                                                                                                                                                                 |
-| -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Agents`       | `AgentStats`        |                                                                                                                                                                                                             |
-| `Checks`       | `[]Check`           | What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old. |
-| `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                                                                               |
-| `Jobs`         | `JobStats`          |                                                                                                                                                                                                             |
-| `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                                                                                       |
-| `NATS`         | `NATSConnection`    |                                                                                                                                                                                                             |
-| `ObjectStores` | `[]ObjectStoreInfo` | Object Store statistics.                                                                                                                                                                                    |
-| `Registry`     | `[]ComponentEntry`  | All registered components with health details, each with its sub-components.                                                                                                                                |
-| `Status`       | `string`            | Overall health status.                                                                                                                                                                                      |
-| `Streams`      | `[]StreamInfo`      | JetStream stream statistics.                                                                                                                                                                                |
-| `Uptime`       | `string`            | Time since server started.                                                                                                                                                                                  |
-| `Version`      | `string`            | Application version.                                                                                                                                                                                        |
+| Field          | Type                | Description                                                                                                                                                                                                          |
+| -------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Agents`       | `AgentStats`        |                                                                                                                                                                                                                      |
+| `Attention`    | `[]Attention`       | Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, and a sub-component that is not ok. A scoped token gets the components of its hosts only. |
+| `Checks`       | `[]Check`           | What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old.          |
+| `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                                                                                        |
+| `Jobs`         | `JobStats`          |                                                                                                                                                                                                                      |
+| `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                                                                                                |
+| `NATS`         | `NATSConnection`    |                                                                                                                                                                                                                      |
+| `ObjectStores` | `[]ObjectStoreInfo` | Object Store statistics.                                                                                                                                                                                             |
+| `Registry`     | `[]ComponentEntry`  | All registered components with health details, each with its sub-components.                                                                                                                                         |
+| `Status`       | `string`            | Overall health status.                                                                                                                                                                                               |
+| `Streams`      | `[]StreamInfo`      | JetStream stream statistics.                                                                                                                                                                                         |
+| `Uptime`       | `string`            | Time since server started.                                                                                                                                                                                           |
+| `Version`      | `string`            | Application version.                                                                                                                                                                                                 |
 
 ### StreamInfo
 

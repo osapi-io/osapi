@@ -456,6 +456,26 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 	}
 }
 
+func (suite *ThemePublicTestSuite) TestToneOf() {
+	tests := []struct {
+		name string
+		cell string
+		want string
+	}{
+		{name: "an ok word", cell: "Ready", want: cli.ToneOK},
+		{name: "a word that needs attention", cell: "Draining", want: cli.ToneWarn},
+		{name: "the warn tone is its own word", cell: "warn", want: cli.ToneWarn},
+		{name: "a wrong word, the first of the cell", cell: "error nats down", want: cli.ToneErr},
+		{name: "a word with no tone", cell: "requeue", want: ""},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			suite.Equal(tc.want, cli.ToneOf(tc.cell))
+		})
+	}
+}
+
 func (suite *ThemePublicTestSuite) TestPrintJSON() {
 	tests := []struct {
 		name         string

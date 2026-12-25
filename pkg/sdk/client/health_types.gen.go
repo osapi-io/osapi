@@ -37,6 +37,26 @@ type AgentStats struct {
 	Total int `json:"total"`
 }
 
+// Attention is the Attention of the spec.
+type Attention struct {
+	// The host of the component. Absent for a check.
+	Hostname string `json:"hostname,omitempty"`
+
+	// What it is: check, a check of the controller that answered; or the type of a
+	// component: controller, nats or agent.
+	Kind string `json:"kind"`
+
+	// The name of the check or of the sub-component. Absent for the component
+	// itself.
+	Name string `json:"name,omitempty"`
+
+	// What is wrong, in words.
+	Text string `json:"text"`
+
+	// How bad it is: err, it went wrong, or warn, it needs attention.
+	Tone string `json:"tone"`
+}
+
 // Check is the Check of the spec.
 type Check struct {
 	// Why the check is not ok. Absent when it is ok. For reconcilers, the counts
@@ -81,6 +101,10 @@ type ComponentEntry struct {
 	// has the section, with each reason.
 	Fips string `json:"fips,omitempty"`
 
+	// The worst tone of a component, from its status, its conditions and its
+	// sub-components: ok, warn or err. Absent on a sub-component.
+	Health string `json:"health,omitempty"`
+
 	// Component hostname.
 	Hostname string `json:"hostname,omitempty"`
 
@@ -89,6 +113,10 @@ type ComponentEntry struct {
 
 	// NATS is the property nats.
 	NATS NATSConnection `json:"nats,omitzero"`
+
+	// The sub-components that are ok, of all, such as 2/3. Absent when the
+	// component has none.
+	Parts string `json:"parts,omitempty"`
 
 	// Component status.
 	Status string `json:"status,omitempty"`
@@ -200,6 +228,11 @@ type ReadyResponse struct {
 type StatusResponse struct {
 	// Agents is the property agents.
 	Agents AgentStats `json:"agents,omitzero"`
+
+	// Each thing that needs a person, the worst first: a check that is not ok, a
+	// component that is not Ready or has a condition, and a sub-component that is
+	// not ok. A scoped token gets the components of its hosts only.
+	Attention []Attention `json:"attention,omitempty"`
 
 	// What the controller that answered checked for this answer: its connection to
 	// NATS and to the KV store, whether the job store is near its limit, and the
