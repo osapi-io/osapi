@@ -23,6 +23,7 @@ package audit
 import (
 	"time"
 
+	auditstore "github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -34,6 +35,7 @@ var (
 		Timestamp:    time.Date(2026, time.January, 15, 9, 58, 12, 0, time.UTC),
 		User:         "ops@example.com",
 		What:         "Update sysctl",
+		Actor:        string(auditstore.ActorUser),
 		Roles:        []types.Role{types.RoleAdmin},
 		Method:       "PUT",
 		Path:         "/api/node/web-01/sysctl/net.ipv4.ip_forward",
@@ -69,6 +71,7 @@ var (
 				Timestamp:    time.Date(2026, time.January, 15, 9, 41, 3, 0, time.UTC),
 				User:         "ci@example.com",
 				What:         "Get agents",
+				Actor:        string(auditstore.ActorUser),
 				Roles:        []types.Role{types.RoleRead},
 				Method:       "GET",
 				Path:         "/api/agent",

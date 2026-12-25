@@ -28,6 +28,7 @@ $ osapi client audit get --id 550e8400-e29b-41d4-a716-446655440000
   [38;2;10;143;176mID:[0m         550e8400-e29b-41d4-a716-446655440000
   [38;2;10;143;176mTimestamp:[0m  2026-01-15 09:58:12
   [38;2;10;143;176mUser:[0m       ops@example.com
+  [38;2;10;143;176mActor:[0m      user
   [38;2;10;143;176mWhat:[0m       Update sysctl
   [38;2;10;143;176mRoles:[0m      admin
   [38;2;10;143;176mMethod:[0m     PUT
@@ -51,6 +52,7 @@ With `--json`, the API's response:
     "id": "550e8400-e29b-41d4-a716-446655440000",
     "timestamp": "2026-01-15T09:58:12Z",
     "user": "ops@example.com",
+    "actor": "user",
     "what": "Update sysctl",
     "roles": ["admin"],
     "method": "PUT",

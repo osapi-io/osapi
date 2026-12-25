@@ -17,7 +17,7 @@ import {
 } from "@/hooks/use-hostnames";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { actorKind, auditOperation, auditResult } from "@/lib/audit";
+import { auditOperation, auditResult } from "@/lib/audit";
 import { patchParams } from "@/lib/search-params";
 import {
   getAuditExport,
@@ -258,7 +258,7 @@ export function Audit() {
           header: "User",
           cell: (e) => (
             <span className="inline-flex items-center gap-2">
-              <Badge variant="muted">{actorKind(e)}</Badge>
+              <Badge variant="muted">{e.actor}</Badge>
               {e.actor === "agent" ? (
                 <Host id={e.user} names={names} />
               ) : (

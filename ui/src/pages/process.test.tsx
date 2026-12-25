@@ -71,7 +71,7 @@ const entries = [
   entry({ id: "nats", operation_id: "cert.switch", target: "nats" }),
   entry({
     id: "person",
-    actor: undefined,
+    actor: "user",
     user: "alice@example.com",
     method: "POST",
     path: "/api/pki/key",

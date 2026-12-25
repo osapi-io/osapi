@@ -21,6 +21,7 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -261,7 +262,7 @@ func toEntry(
 		ID:             e.ID,
 		Timestamp:      e.Timestamp,
 		User:           e.User,
-		Actor:          string(e.Actor),
+		Actor:          string(cmp.Or(e.Actor, auditstore.ActorUser)),
 		What:           e.Words(),
 		Action:         e.Action,
 		Target:         e.Target,

@@ -66,9 +66,10 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
   const version =
     entry?.version ?? (kind === "controller" ? health?.version : undefined);
   const section = tls.find(kind, host);
-  // A system entry is of this process by its target; an entry of a person
+  // A system entry is of this process by its target; a request of a user
   // is by its path.
-  const keep = (e: AuditEntry) => !e.actor || k.target(e.target ?? "");
+  const keep = (e: AuditEntry) =>
+    e.actor === "user" || k.target(e.target ?? "");
 
   return (
     <DetailPage

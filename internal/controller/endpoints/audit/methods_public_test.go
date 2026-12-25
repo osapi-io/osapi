@@ -138,6 +138,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					ID:             entryID,
 					Timestamp:      when,
 					User:           "ops@example.com",
+					Actor:          "user",
 					What:           "Post node command exec",
 					Roles:          []types.Role{types.RoleAdmin},
 					Method:         "POST",
@@ -528,6 +529,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Equal(entryID, got.Entry.ID)
 				s.Equal("7c9e6679-7425-40de-944b-e07fc1f90ae7", got.Entry.JobID)
 				s.Equal([]string{"web-01: managedfile update (failed)"}, got.Entry.Chain)
+				s.Equal("user", got.Entry.Actor)
 			},
 		},
 		{

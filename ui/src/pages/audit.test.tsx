@@ -13,6 +13,7 @@ const entries = [
     id: "e1",
     timestamp: at,
     user: "ops@example.com",
+    actor: "user",
     roles: ["admin"],
     method: "POST",
     path: "/api/node/web-01/sysctl",
@@ -26,6 +27,7 @@ const entries = [
     id: "e2",
     timestamp: at,
     user: "pipeline",
+    actor: "user",
     roles: ["automation"],
     method: "GET",
     path: "/api/agent",
@@ -193,12 +195,12 @@ describe("Audit", () => {
 
   test.each<[string, string, string, string[]]>([
     [
-      "a person, by the email of the token",
+      "a user, by the subject of the token",
       "ops@example.com",
-      "person",
+      "user",
       ["job", "trace"],
     ],
-    ["a token with another subject", "pipeline", "token", []],
+    ["a user with another subject", "pipeline", "user", []],
     [
       "an agent, by the hostname of its machine ID",
       "web-01",

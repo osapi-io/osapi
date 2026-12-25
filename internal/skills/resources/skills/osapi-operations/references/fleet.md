@@ -15,9 +15,9 @@ osapi agent collector spec --json               # the parts of a collector
 
 ## The audit log
 
-Each change is an entry: a request of the API, or a change that did not go
-through it, with an actor (`system`, `join-token`, `agent`, `local`,
-`reconciler`).
+Each change is an entry with an actor: `user` for a request of the API, named
+by the subject of its token in `user`, or the kind of a change that did not go
+through it (`system`, `join-token`, `agent`, `local`, `reconciler`).
 
 Each entry has `what`: what it did, in words, such as
 `Paused reconciler cluster`, `Admitted machine <id>` or `Wrote a secret`. Each
