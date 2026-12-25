@@ -50,13 +50,13 @@ export function ObjectPicker({
       })}
     >
       {selected && (
-        <p className="text-[10px] text-text-muted">
+        <p className="text-small text-text-muted">
           {formatBytes(selected.size)} &middot; {selected.content_type}
           &middot; sha:{selected.sha256.slice(0, 8)}
         </p>
       )}
       {upstreamObjects.includes(value) && !selected && (
-        <p className="text-[10px] text-accent-light">
+        <p className="text-small text-accent-light">
           Uses the file of an upload step above
         </p>
       )}

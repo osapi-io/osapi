@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 rounded-md text-body font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -13,9 +13,9 @@ const buttonVariants = cva(
         destructive: "bg-status-error text-white hover:bg-status-error/80",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
+        sm: "h-8 px-3 text-small",
         md: "h-10 px-4",
-        lg: "h-12 px-6 text-base",
+        lg: "h-12 px-6 text-card-title",
       },
     },
     defaultVariants: {

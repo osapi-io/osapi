@@ -17,9 +17,7 @@ export function EmptyState({ message, icon, className }: EmptyStateProps) {
       )}
     >
       {icon}
-      <Text variant="muted" size="sm">
-        {message}
-      </Text>
+      <Text variant="muted">{message}</Text>
     </div>
   );
 }

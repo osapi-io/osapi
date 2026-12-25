@@ -8,18 +8,36 @@ you deploy the `osapi` binary, the UI is ready.
 
 The dashboard provides a visual interface for fleet management:
 
-- **Dashboard**: an overview of the fleet health, with agent cards (machine ID,
-  fingerprint, version, scheduling state, and the timeline of the agent, newest
-  first, which the card reads when you open it), the component status, JetStream
-  metrics and node conditions
+- **Dashboard**: whether something is wrong, and where. **Needs you** has the
+  counts that wait for a person: Pending admission, Failed jobs and Dead
+  letters. **Health** has one row for each part of the system, and **Needs
+  attention** has one line for each problem. Then come the Controller and NATS
+  cards and a card for each agent. A role sees only the data that it can read.
+  **Show details** shows the storage and the full versions.
+- **Agents** (`/agents`): the agents as a table or as cards. The page of an
+  agent has the tabs Overview, Timeline, Conditions and Raw, and Drain or
+  Undrain. Drain asks you to confirm. Undrain does not ask, because it undoes a
+  drain.
+- **Admission**: the hosts that ask to join. The page of a machine has Admit,
+  Reject, Revoke and Delete.
+- **Jobs**: the job queue and the dead letters. The page of a job has Retry and
+  Delete.
+- **Plans**: steps that run in order. Each step is a method of a behavior with
+  its target and its input. A plan exports as YAML.
+- **Reconcilers**: the background loops, with Run, Pause and Resume on the page
+  of each loop
 - **Behaviors**: what osapi manages on a host, by area. The page of each
   behavior shows its methods, their permissions, platforms and chains, and their
   examples.
-- **Plans**: steps that run in order. Each step is a method of a behavior with
-  its target and its input. A plan exports as YAML.
-- **Admin**: the audit log with export, the job queue with retry and delete, PKI
-  enrollment (accept, reject and remove agents) and an RBAC reference (admin
-  only)
+- **Security**: the audit log, the roles, Crypto (FIPS 140-3 mode of each
+  process) and the secrets
+- **Diagnostics**: the traces
+
+The side bar has the pages in these groups. The page of each thing has a
+**Timeline** tab: the events of that thing, newest first.
+
+`:` or the Search button opens the command palette. It finds each page that your
+role can open, each host and each behavior.
 
 ## Enabling the UI
 

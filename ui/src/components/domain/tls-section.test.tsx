@@ -54,13 +54,26 @@ const nats: PKITLSSection = {
 };
 
 describe("TLSSummary", () => {
+  const summary = () => screen.getByTitle("Show the TLS of this component");
+
   test("a certificate that expires soon is pending, and the summary opens the section", () => {
     render(<TLSSummary section={nats} />);
-    const link = screen.getByText("FIPS off · cert 12d");
-    expect(link.className).toContain("text-status-pending");
+    // The FIPS line beside it has the mode, so the summary has the cert.
+    expect(summary().textContent).toBe("cert 12d");
+    expect(summary().className).toContain("text-status-pending");
     expect(screen.queryByText("Certificates")).toBeNull();
-    fireEvent.click(link);
+    fireEvent.click(summary());
+    expect(
+      screen.getByRole("dialog", { name: "TLS of the nats on hub" }),
+    ).toBeDefined();
     expect(screen.getByText("Certificates")).toBeDefined();
+  });
+
+  test("it is 12px, with an icon in place of a dotted underline", () => {
+    render(<TLSSummary section={nats} />);
+    expect(summary().className).toContain("text-small");
+    expect(summary().className).not.toContain("decoration-dotted");
+    expect(summary().querySelector("svg")).toBeTruthy();
   });
 
   test("an expired certificate is an error", () => {
@@ -73,16 +86,13 @@ describe("TLSSummary", () => {
         }}
       />,
     );
-    expect(screen.getByText("FIPS off · cert expired").className).toContain(
-      "text-status-error",
-    );
+    expect(summary().className).toContain("text-status-error");
   });
 });
 
 describe("TLSSection", () => {
   test("it shows the reasons, the certificate, the listener and the algorithms", () => {
     render(<TLSSection section={nats} />);
-    expect(screen.getByText("TLS of the nats on hub")).toBeDefined();
     expect(screen.getByText(/refuses JetStream store/)).toBeDefined();
     expect(screen.getByText("hub.lab, 192.0.2.1")).toBeDefined();
     expect(screen.getByText("CN=osapi CA")).toBeDefined();

@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 // The look of every text field: its border, its placeholder and its focus
 // ring.
 const field = cn(
-  "w-full rounded-md border border-border bg-background px-3 text-sm text-text",
+  "w-full rounded-md border border-border bg-background px-3 text-body text-text",
   "placeholder:text-text-muted",
   "focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20",
 );

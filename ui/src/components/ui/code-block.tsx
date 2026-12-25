@@ -10,14 +10,14 @@ interface CodeBlockProps extends HTMLAttributes<HTMLPreElement> {
 
 const variantClasses: Record<CodeBlockVariant, string> = {
   stdout:
-    "overflow-auto whitespace-pre-wrap rounded bg-background px-2 py-1.5 font-mono text-xs text-text/80",
+    "overflow-auto whitespace-pre-wrap rounded bg-background px-2 py-1.5 font-mono text-code text-text/80",
   stderr:
-    "overflow-auto whitespace-pre-wrap rounded bg-status-running/5 px-2 py-1.5 font-mono text-xs text-status-running",
+    "overflow-auto whitespace-pre-wrap rounded bg-status-running/5 px-2 py-1.5 font-mono text-code text-status-running",
   error:
-    "overflow-auto whitespace-pre-wrap rounded bg-status-error/5 px-2 py-1.5 font-mono text-xs text-status-error",
-  json: "overflow-auto px-4 pb-2 font-mono text-xs text-text/60",
+    "overflow-auto whitespace-pre-wrap rounded bg-status-error/5 px-2 py-1.5 font-mono text-code text-status-error",
+  json: "overflow-auto px-4 pb-2 font-mono text-code text-text/60",
   muted:
-    "overflow-auto rounded bg-background/50 px-2 py-1 font-mono text-xs text-text/70",
+    "overflow-auto rounded bg-background/50 px-2 py-1 font-mono text-code text-text/70",
 };
 
 const defaultMaxHeight: Record<CodeBlockVariant, string> = {

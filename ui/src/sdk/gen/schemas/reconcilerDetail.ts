@@ -8,6 +8,8 @@ import type { ReconcilerHost } from './reconcilerHost';
 import type { ReconcilerKeyResult } from './reconcilerKeyResult';
 
 export interface ReconcilerDetail {
+  /** What it does, in one sentence. */
+  description: string;
   /** In mode each, the status on each host that runs it: of each controller, each agent or each NATS server. */
   hosts?: ReconcilerHost[];
   /** The keys that its sources saw. */

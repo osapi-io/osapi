@@ -31,7 +31,7 @@ export function RunBar({
 }: RunBarProps) {
   return (
     <div className="sticky bottom-0 z-20 mt-6 flex items-center justify-end gap-3 border-t border-border bg-background/90 py-3 backdrop-blur-xl">
-      <Text variant="muted" size="sm" className="mr-auto">
+      <Text variant="muted" className="mr-auto">
         {summary}
       </Text>
       {hasRun && (

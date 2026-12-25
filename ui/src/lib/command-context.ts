@@ -16,6 +16,9 @@ export interface Command {
 export interface CommandRegistry {
   commands: Command[];
   register: (commands: Command[]) => () => void;
+  /** Whether the palette is open: the : key and the Search button open it. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }
 
 export const CommandRegistryContext = createContext<CommandRegistry | null>(
