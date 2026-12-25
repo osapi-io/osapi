@@ -246,6 +246,20 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name: "a status word with no tone needs attention, as warn",
+			resp: health.StatusResponse{
+				Registry: []health.ComponentEntry{
+					{Type: "agent", Hostname: "web-01", Status: "Rebooting"},
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]health.Attention{
+					{Tone: "warn", Kind: "agent", Hostname: "web-01", Text: "web-01 is Rebooting"},
+				}, got.Attention)
+				s.Equal("warn", got.Registry[0].Health)
+			},
+		},
+		{
 			name:  "each certificate that expires soon or that expired needs attention, after a check that went wrong",
 			resp:  degraded,
 			perms: pkiRead,
