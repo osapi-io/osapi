@@ -38,8 +38,8 @@ import (
 func (s *AgentPublicTestSuite) events() *[]string {
 	var got []string
 	s.mockJobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _, event, msg string) error {
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _, event, msg string, _ job.Actor) error {
 			got = append(got, event+": "+msg)
 			return nil
 		}).

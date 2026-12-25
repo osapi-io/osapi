@@ -138,7 +138,7 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 	m.jobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	// Start and Stop write started and stopped to the timeline.
 	m.jobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil).
 		AnyTimes()
 	// The agent reads its previous registration and facts once, for
@@ -342,7 +342,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// Start and Stop write started and stopped to the timeline.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -543,7 +543,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// Start and Stop write started and stopped to the timeline.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -650,7 +650,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// controller to admit it.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockKV.EXPECT().
@@ -752,7 +752,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// Start and Stop write started and stopped to the timeline.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -817,7 +817,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// Start and Stop write started and stopped to the timeline.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -893,7 +893,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				// Start and Stop write started and stopped to the timeline.
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -924,7 +924,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 			setupFunc: func() *agent.Agent {
 				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
@@ -1047,7 +1047,10 @@ func (s *AgentPublicTestSuite) TestLifecycle() {
 			event:   "started",
 			message: "started, version v1.2.3",
 			validateFunc: func(written []string) {
-				s.Equal([]string{"m-1", "web-01", "started", "started, version v1.2.3"}, written)
+				s.Equal(
+					[]string{"m-1", "web-01", "started", "started, version v1.2.3", "agent m-1"},
+					written,
+				)
 			},
 		},
 		{
@@ -1057,7 +1060,7 @@ func (s *AgentPublicTestSuite) TestLifecycle() {
 			event:    "stopped",
 			message:  "stopped",
 			validateFunc: func(written []string) {
-				s.Equal([]string{"m-1", "web-01", "stopped", "stopped"}, written)
+				s.Equal([]string{"m-1", "web-01", "stopped", "stopped", "agent m-1"}, written)
 			},
 		},
 	}
@@ -1066,9 +1069,15 @@ func (s *AgentPublicTestSuite) TestLifecycle() {
 		s.Run(tt.name, func() {
 			var written []string
 			s.mockJobClient.EXPECT().
-				WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				DoAndReturn(func(_ context.Context, machineID, hostname, event, message string) error {
-					written = []string{machineID, hostname, event, message}
+				WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, machineID, hostname, event, message string, actor job.Actor) error {
+					written = []string{
+						machineID,
+						hostname,
+						event,
+						message,
+						actor.Kind + " " + actor.Name,
+					}
 
 					return tt.writeErr
 				})

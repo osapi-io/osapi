@@ -30,6 +30,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -186,7 +187,8 @@ func (w *Watcher) join(
 	// A join decides as admit does: an earlier request or rejection of the
 	// machine is cleared. recordAgentKey cleared a revocation.
 	w.clearDecisions(ctx, req.MachineID, kvPrefix, rejectedKVPrefix)
-	w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted by join token "+t.ID)
+	w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted",
+		job.Actor{Kind: job.ActorJoinToken, Name: t.ID})
 	w.logger.Info(
 		"admitted agent by join token",
 		slog.String("machine_id", req.MachineID),

@@ -460,6 +460,7 @@ export * from './sysctlGetResponse';
 export * from './sysctlMutationResult';
 export * from './sysctlUpdateRequest';
 export * from './sysctlUpdateResponse';
+export * from './timelineActor';
 export * from './timelineEvent';
 export * from './timezoneEntry';
 export * from './timezoneGetResponse';

@@ -547,17 +547,17 @@ func (mr *MockJobClientMockRecorder) WriteAgentSeen(ctx, machineID any) *gomock.
 }
 
 // WriteAgentTimelineEvent mocks base method.
-func (m *MockJobClient) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string) error {
+func (m *MockJobClient) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string, actor job.Actor) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message)
+	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message, actor)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // WriteAgentTimelineEvent indicates an expected call of WriteAgentTimelineEvent.
-func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message, actor any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockJobClient)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockJobClient)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message, actor)
 }
 
 // WriteJobResponse mocks base method.

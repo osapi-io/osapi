@@ -148,36 +148,49 @@ sequenceDiagram
 The agent records each change of state as an event in the state KV bucket
 (`agent-state`, no TTL), under its machine ID. It only adds events, and does not
 change them. A rename keeps the timeline, and each event keeps the hostname that
-the agent had then. `agent get` shows all the changes:
+the agent had then. Each event names its actor, who made it, and its message
+says only what happened. `agent get` shows all the changes:
 
 ```
 Timeline:
-  TIMESTAMP              EVENT                 HOSTNAME  MESSAGE
-  2026-03-05 09:58:10    enrollment_requested  web-01    asked to be admitted, fingerprint SHA256:9f86d0...
-  2026-03-05 09:58:10    admitted              web-01    admitted by join token 1a2b3c4d
-  2026-03-05 09:58:11    started               web-01    started, version v1.4.0
-  2026-03-05 10:00:00    drain                 web-01    Drain initiated
-  2026-03-05 10:05:23    cordoned              web-01    All jobs completed
-  2026-03-05 12:00:00    undrain               web-01    Resumed accepting jobs
+  TIMESTAMP              EVENT                 BY                     HOSTNAME  MESSAGE
+  2026-03-05 09:58:10    enrollment_requested  agent d530664e...      web-01    asked to be admitted, fingerprint SHA256:9f86d0...
+  2026-03-05 09:58:10    admitted              join-token 1a2b3c4d    web-01    admitted
+  2026-03-05 09:58:11    started               agent d530664e...      web-01    started, version v1.4.0
+  2026-03-05 10:00:00    drain                 user ops@example.com   web-01    drain requested
+  2026-03-05 10:05:23    cordoned              agent d530664e...      web-01    All jobs completed
+  2026-03-05 12:00:00    undrain               user ops@example.com   web-01    undrain requested
 ```
+
+The kind of an actor is one of these, with its name:
+
+| Kind         | Name                                                                        |
+| ------------ | --------------------------------------------------------------------------- |
+| `user`       | the subject of the token of the request through the API                     |
+| `join-token` | the ID of the join token that admitted the machine, which is not its secret |
+| `system`     | what in osapi acted: `auto_admit`, `delete_after` or `controller`           |
+| `reconciler` | the principal of the reconciler, such as `reconciler:cluster`               |
+| `agent`      | the machine ID of the agent that reported the change                        |
 
 The timeline also has the lifecycle of the machine. The controller writes each
 decision of admission, and the agent writes its own start and stop:
 
-| Event                  | Written by | Message                                                                                              |
-| ---------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| `enrollment_requested` | controller | the fingerprint of the request: the first request, or one with a new key                             |
-| `admitted`             | controller | by an operator, by `auto_admit`, or by join token `<id>`                                             |
-| `rejected`             | controller | by an operator, with the reason                                                                      |
-| `revoked`, `deleted`   | controller | by an operator, or for `deleted` by `delete_after` with when it was seen, or by `reconciler:cluster` |
-| `hostname_changed`     | controller | the old and the new hostname                                                                         |
-| `started`, `stopped`   | agent      | its version, at a start                                                                              |
-| `config_applied`       | agent      | the version of its config and its labels, when the labels changed                                    |
-| `labels_changed`       | agent      | the old and the new labels, from `agent.labels` at a start                                           |
-| `os_changed`           | agent      | the old and the new OS and version, such as after an upgrade                                         |
-| `address_changed`      | agent      | the old and the new IPv4 address of the interface of the default route                               |
-| `condition_started`    | agent      | the condition and its reason, such as `MemoryPressure: 92% used`                                     |
-| `condition_cleared`    | agent      | the condition                                                                                        |
+| Event                  | Written by | Message                                                                                        |
+| ---------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| `enrollment_requested` | controller | the fingerprint of the request: the first request, or one with a new key                       |
+| `admitted`             | controller | `admitted`                                                                                     |
+| `rejected`             | controller | the reason                                                                                     |
+| `revoked`, `deleted`   | controller | for `deleted` by `delete_after`, when the controller last saw the agent                        |
+| `refused`              | controller | why the controller refused a result of the agent                                               |
+| `hostname_changed`     | controller | the old and the new hostname                                                                   |
+| `drain`, `undrain`     | both       | `drain requested` or `undrain requested` from the API, then the agent's own event when it acts |
+| `started`, `stopped`   | agent      | its version, at a start                                                                        |
+| `config_applied`       | agent      | the version of its config and its labels, when the labels changed                              |
+| `labels_changed`       | agent      | the old and the new labels, from `agent.labels` at a start                                     |
+| `os_changed`           | agent      | the old and the new OS and version, such as after an upgrade                                   |
+| `address_changed`      | agent      | the old and the new IPv4 address of the interface of the default route                         |
+| `condition_started`    | agent      | the condition and its reason, such as `MemoryPressure: 92% used`                               |
+| `condition_cleared`    | agent      | the condition                                                                                  |
 
 The agent compares each heartbeat and each facts report with the one before.
 After a start, the one before is the registration and the facts that the buckets

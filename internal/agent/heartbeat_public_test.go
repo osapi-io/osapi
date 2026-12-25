@@ -300,7 +300,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				withSources(mem, ld, dk)
 				// A condition that turns true starts an event of the timeline.
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
 					Times(3)
 				cfg := agent.GetAgentAppConfig(s.testAgent)

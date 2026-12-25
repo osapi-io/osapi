@@ -380,7 +380,7 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 					GetAgentConfig(gomock.Any(), "test-machine-id", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, FactsInterval: tt.config}, nil)
 				s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
-					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+					gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				_, _, err := agent.ExportApplyConfig(a, "test-machine-id")
 				s.Require().NoError(err)
 			}

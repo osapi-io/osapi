@@ -81,16 +81,28 @@ function rows(events: TimelineEvent[]): Row[] {
   return out;
 }
 
+// by is who made the event, as "by ops@example.com". The agent's own events
+// name nobody: the rail is the agent's.
+function by(ev: TimelineEvent): string {
+  const a = ev.actor;
+  if (!a || a.kind === "agent") return "";
+  if (a.kind === "join-token") return `by join token ${a.name}`;
+  return `by ${a.name || a.kind}`;
+}
+
 // detail is the message without the event's own name at its start, as in
-// "started, version v1": the event already says it. A rename is old → new.
+// "started, version v1": the event already says it, then who made it. A
+// rename is old → new.
 function detail(ev: TimelineEvent): string {
   const m = ev.message?.match(rename);
-  if (m && !ev.error) return `${m[1]} → ${m[2]}`;
   const text = ev.error || ev.message || "";
-  const rest = text.startsWith(ev.event)
-    ? text.slice(ev.event.length).replace(/^[,:\s]+/, "")
-    : text;
-  return rest;
+  const rest =
+    m && !ev.error
+      ? `${m[1]} → ${m[2]}`
+      : text.startsWith(ev.event)
+        ? text.slice(ev.event.length).replace(/^[,:\s]+/, "")
+        : text;
+  return [rest, by(ev)].filter(Boolean).join(", ");
 }
 
 // newestFirst orders by time. The timestamps have fractions of different

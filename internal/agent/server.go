@@ -29,6 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -193,6 +194,7 @@ func (a *Agent) timelineEvent(
 ) {
 	if err := a.jobClient.WriteAgentTimelineEvent(
 		ctx, a.machineID, hostname, event, message,
+		job.Actor{Kind: job.ActorAgent, Name: a.machineID},
 	); err != nil {
 		a.logger.Warn("failed to write a timeline event",
 			slog.String("event", event),

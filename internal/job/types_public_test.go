@@ -21,12 +21,14 @@
 package job_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
@@ -315,6 +317,31 @@ func (suite *TypesPublicTestSuite) TestFactKeys() {
 	suite.Len(keys, len(got), "one key for each field a template can read")
 	for _, k := range keys {
 		suite.Contains(got, k)
+	}
+}
+
+func (suite *TypesPublicTestSuite) TestUserActor() {
+	tests := []struct {
+		name  string
+		ctx   context.Context
+		wants job.Actor
+	}{
+		{
+			name:  "when the request has a token is a user named by its subject",
+			ctx:   authtoken.WithSubject(context.Background(), "ops@example.com"),
+			wants: job.Actor{Kind: job.ActorUser, Name: "ops@example.com"},
+		},
+		{
+			name:  "when the request has no token is a user with no name",
+			ctx:   context.Background(),
+			wants: job.Actor{Kind: job.ActorUser},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			suite.Equal(tc.wants, job.UserActor(tc.ctx))
+		})
 	}
 }
 

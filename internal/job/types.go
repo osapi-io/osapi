@@ -21,10 +21,12 @@
 package job
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -217,6 +219,7 @@ type AgentState struct {
 type TimelineEvent struct {
 	Timestamp time.Time `json:"timestamp"`
 	Event     string    `json:"event"`
+	Actor     Actor     `json:"actor,omitzero"`
 	Hostname  string    `json:"hostname"`
 	Message   string    `json:"message"`
 	Error     string    `json:"error,omitempty"`
@@ -235,6 +238,40 @@ type ComponentEvent struct {
 	Hostname  string `json:"hostname"`
 	Event     string `json:"event"`
 	Message   string `json:"message,omitempty"`
+}
+
+// Actor is who made an event of an agent's timeline: its kind and its name.
+// The message of the event says only what happened.
+type Actor struct {
+	Kind string `json:"kind"`
+	Name string `json:"name,omitempty"`
+}
+
+// The kinds of an Actor. audit.Actor uses these values for the same actors.
+const (
+	// ActorUser is a request through the API, named by the subject of its
+	// token.
+	ActorUser = "user"
+	// ActorJoinToken is a join token that admitted a machine, named by its
+	// ID, which is not its secret.
+	ActorJoinToken = "join-token"
+	// ActorSystem is osapi itself, named by what acted: auto_admit,
+	// delete_after or the controller.
+	ActorSystem = "system"
+	// ActorReconciler is a reconciler of the controller, named by its
+	// principal, such as reconciler:cluster.
+	ActorReconciler = "reconciler"
+	// ActorAgent is a machine that reported a change itself, named by its
+	// machine ID.
+	ActorAgent = "agent"
+)
+
+// UserActor is the user of the request of ctx, named by the subject of its
+// token.
+func UserActor(
+	ctx context.Context,
+) Actor {
+	return Actor{Kind: ActorUser, Name: authtoken.SubjectFrom(ctx)}
 }
 
 // QueueStats represents statistics about the job queue.

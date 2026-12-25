@@ -592,8 +592,21 @@ components:
         - gateway
         - interface
       type: object
+    TimelineActor:
+      properties:
+        kind:
+          description: 'user: a request through the API. join-token: a join token that admitted the machine. system: osapi itself. reconciler: a reconciler of the controller. agent: the machine itself.'
+          type: string
+        name:
+          description: The subject of the token of a user, the ID of a join token, what acted for system, such as auto_admit or delete_after, the principal of a reconciler, such as reconciler:cluster, and the machine ID of an agent.
+          type: string
+      required:
+        - kind
+      type: object
     TimelineEvent:
       properties:
+        actor:
+          $ref: '#/components/schemas/TimelineActor'
         error:
           type: string
         event:
@@ -601,6 +614,7 @@ components:
         hostname:
           type: string
         message:
+          description: 'What happened, such as rejected: unknown host. Who did it is the actor.'
           type: string
         timestamp:
           format: date-time
