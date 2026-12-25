@@ -23,6 +23,7 @@ package controller_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -36,11 +37,14 @@ import (
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/controller/admission"
+	admissionmocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -260,9 +264,16 @@ func (s *HandlersPublicTestSuite) TestExpiring() {
 
 func (s *HandlersPublicTestSuite) TestHostnames() {
 	tests := []struct {
-		name    string
+		name string
+		// admitted are the records of the admission watcher, and keysErr the
+		// error of its read. With neither, the controller has no watcher.
+		admitted []admission.AcceptedAgent
+		keysErr  error
+		// agents are the agents of the registry, and listErr the error of
+		// its read. With noJobs, the controller has no job client.
 		agents  []job.AgentInfo
 		listErr error
+		noJobs  bool
 		want    map[string]string
 	}{
 		{
@@ -278,13 +289,55 @@ func (s *HandlersPublicTestSuite) TestHostnames() {
 			listErr: errors.New("kv down"),
 			want:    map[string]string{},
 		},
+		{
+			name: "an admission record names its machine ID, and an agent's name wins",
+			admitted: []admission.AcceptedAgent{
+				{MachineID: "d530664edc1c431e", Hostname: "web-old"},
+				{MachineID: "7f3e2a1b9c8d4e5f", Hostname: "db-01"},
+			},
+			agents: []job.AgentInfo{{MachineID: "d530664edc1c431e", Hostname: "web-01"}},
+			want:   map[string]string{"d530664edc1c431e": "web-01", "7f3e2a1b9c8d4e5f": "db-01"},
+		},
+		{
+			name:    "admission records that cannot be read name nothing",
+			keysErr: errors.New("kv down"),
+			agents:  []job.AgentInfo{{MachineID: "d530664edc1c431e", Hostname: "web-01"}},
+			want:    map[string]string{"d530664edc1c431e": "web-01"},
+		},
+		{
+			name:   "a controller with no watcher and no job client names nothing",
+			noJobs: true,
+			want:   map[string]string{},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
-			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr)
+			ctrl := gomock.NewController(s.T())
+			var watcher *admission.Watcher
+			if tc.admitted != nil || tc.keysErr != nil {
+				kv := admissionmocks.NewMockKVStore(ctrl)
+				keys := []string{}
+				for _, a := range tc.admitted {
+					key := admission.AcceptedKVPrefix + a.MachineID
+					keys = append(keys, key)
+					value, err := json.Marshal(a)
+					s.Require().NoError(err)
+					e := jobmocks.NewMockKeyValueEntry(ctrl)
+					e.EXPECT().Value().Return(value).AnyTimes()
+					kv.EXPECT().KVGet(gomock.Any(), "enrollment", key).Return(e, nil)
+				}
+				kv.EXPECT().KVKeys(gomock.Any(), "enrollment").Return(keys, tc.keysErr)
+				watcher = admission.NewWatcher(
+					slog.New(slog.DiscardHandler), nil, kv, "enrollment", nil, false, "")
+			}
+			var jobs jobclient.JobClient
+			if !tc.noJobs {
+				m := jobmocks.NewMockJobClient(ctrl)
+				m.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr)
+				jobs = m
+			}
 
-			s.Equal(tc.want, controller.ExportHostnames(jobs)(context.Background()))
+			s.Equal(tc.want, controller.ExportHostnames(watcher, jobs)(context.Background()))
 		})
 	}
 }
