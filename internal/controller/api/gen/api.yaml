@@ -14172,7 +14172,7 @@ components:
           example: agent.admit
           type: string
         actor:
-          description: 'The kind of who made a change that did not go through the API: system, join-token, agent, local or reconciler. Absent for a request through the API.'
+          description: 'The kind of who made the change: user, a request through the API, named by the subject of its token; or system, join-token, agent, local or reconciler.'
           example: system
           type: string
         chain:

@@ -26,12 +26,3 @@ export function auditOperation(e: AuditEntry): string {
     .map((w, i) => (i === 0 || w === w.toUpperCase() ? w : w.toLowerCase()))
     .join(" ");
 }
-
-/**
- * Who made an entry: the actor of a change that did not go through the API,
- * or for a request, a person when the subject of its token is an email
- * address, else a token, as the started_by of a job says.
- */
-export function actorKind(e: AuditEntry): string {
-  return e.actor || (e.user.includes("@") ? "person" : "token");
-}

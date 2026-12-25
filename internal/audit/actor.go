@@ -38,10 +38,13 @@ import (
 // Actor is the kind of who made a change that did not go through the API.
 type Actor string
 
-// The actors of a change that did not go through the API. A request
-// through the API has none: its User is the subject of its token. The
-// kinds of an agent's timeline are the same values.
+// The actors of a change. The store keeps none for a request through the
+// API, and the audit log answers ActorUser for it: its User is the subject
+// of its token. The kinds of an agent's timeline are the same values.
 const (
+	// ActorUser is a request through the API, named by the subject of its
+	// token. The store keeps it as none.
+	ActorUser Actor = job.ActorUser
 	// ActorSystem is osapi itself: auto_admit, delete_after.
 	ActorSystem Actor = job.ActorSystem
 	// ActorJoinToken is a join token that admitted a machine.

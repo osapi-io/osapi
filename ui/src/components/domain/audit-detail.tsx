@@ -19,16 +19,16 @@ export function AuditDetail({ entry }: { entry: AuditEntry }) {
           ["Targets", entry.targets?.join(", ") || "each host"],
           ["Source IP", entry.source_ip],
           ["Operation", entry.operation_id || "-"],
-          // A change that did not go through the API has an actor, an action
-          // and a target, and no method or path.
-          ...(entry.actor
+          // A request of a user has a method and a path; a change that did
+          // not go through the API has another actor, an action and a target.
+          ...(entry.actor === "user"
             ? ([
-                ["Actor", entry.actor],
-                ["Target", entry.target || "-"],
-              ] as [string, string][])
-            : ([
                 ["Method", entry.method],
                 ["Path", entry.path],
+              ] as [string, string][])
+            : ([
+                ["Actor", entry.actor ?? "-"],
+                ["Target", entry.target || "-"],
               ] as [string, string][])),
           ["Status", String(entry.response_code)],
           ["Duration", `${entry.duration_ms}ms`],

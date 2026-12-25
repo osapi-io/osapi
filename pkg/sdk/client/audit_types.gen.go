@@ -14,9 +14,8 @@ type AuditEntry struct {
 	// jointoken.create.
 	Action string `json:"action,omitempty"`
 
-	// The kind of who made a change that did not go through the API: system,
-	// join-token, agent, local or reconciler. Absent for a request through the
-	// API.
+	// The kind of who made the change: user, a request through the API, named by
+	// the subject of its token; or system, join-token, agent, local or reconciler.
 	Actor string `json:"actor,omitempty"`
 
 	// The steps on one line for each host, such as web-01: managedfile update

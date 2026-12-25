@@ -65,13 +65,14 @@ export function requestWords(e: AuditEntry): string {
  */
 export function auditItem(e: AuditEntry): TimelineItem {
   const code = e.response_code;
+  const request = e.actor === "user";
   return {
     id: e.id,
     at: e.timestamp,
     what: requestWords(e),
-    who: e.actor ? `${e.actor} ${e.user}`.trim() : e.user,
+    who: request ? e.user : `${e.actor ?? ""} ${e.user}`.trim(),
     // The target of a change with no request, such as nats or api.
-    note: e.actor ? e.target : undefined,
+    note: request ? undefined : e.target,
     status: code >= 400 ? "error" : "done",
     label:
       code >= 500 ? `Failed ${code}` : code >= 400 ? `Refused ${code}` : "Done",
