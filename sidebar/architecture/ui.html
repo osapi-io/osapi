@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">UI architecture | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/ui"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="UI architecture | OSAPI"><meta data-rh="true" name="description" content="osapi has an embedded management dashboard. It is a React single-page"><meta data-rh="true" property="og:description" content="osapi has an embedded management dashboard. It is a React single-page"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"UI architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/ui"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.97d63436.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.2e5849ac.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.34d646f2.js" defer="defer"></script>
 </head>
 <body>
@@ -31,53 +31,246 @@ you need no more network configuration.</p>
 <p>The UI uses the same JWT authentication as the rest of osapi.
 <code>osapi controller token generate</code> makes the tokens. A token has a <code>roles</code> claim
 with a list of role names, such as <code>admin</code>, <code>operator</code> or <code>read</code>.</p>
+<p>When the API refuses the token of the session with a 401, for example because
+the token expired, the UI removes the token and shows the sign-in page. The page
+says &quot;Your session expired. Sign in again.&quot;</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rbac-model">RBAC model<a href="#rbac-model" class="hash-link" aria-label="Direct link to RBAC model" title="Direct link to RBAC model" translate="no">​</a></h3>
 <p>The UI shows and hides each control by the permissions of the token&#x27;s roles.
 <a class="" href="/osapi/sidebar/operate/secure/authentication#roles-and-permissions">Roles and permissions</a>
 lists the built-in roles and the rule that gives each role its permissions.</p>
-<p>The Traces page in the Admin menu shows the span tree of a trace by its ID. It
-needs <code>trace:read</code>.</p>
+<p>The Traces page in the Diagnostics group shows the span tree of a trace by its
+ID. It needs <code>trace:read</code>.</p>
 <p>A permission has the form <code>resource:verb</code>, as in the Go model of osapi, for
 example <code>agent:read</code>, <code>file:write</code>, <code>command:execute</code> and <code>docker:execute</code>.
 After sign-in, the UI loads the catalog once from <code>GET /api/catalog</code>
-(<code>osapi client catalog get</code>), through the generated client, and shows a spinner
-until it has it. The catalog has the behaviors with the permission of each
-method, the permissions, the built-in roles with the permissions of each, the
-permission of each operation, the tones of the statuses and the counts, and the
-host families. The controller builds it from its registries, so no file of the
-UI holds a copy. Each built-in role has <code>catalog:read</code>. A custom role needs it
-to use the UI. The UI shows a method that your role cannot run as faint, with a
-lock icon, and you cannot add it to a plan. The controller makes the same check
-on each request.</p>
-<p>A page and its link in the Admin menu check the operation that the page calls,
+(<code>osapi client catalog get</code>), through the generated client. Until it has the
+catalog, it shows the navigation bar and the shape of a page. The catalog has
+the behaviors with the permission of each method, the permissions, the built-in
+roles with the permissions of each, the permission of each operation, the tones
+of the statuses and the counts, and the host families. The controller builds it
+from its registries, so no file of the UI holds a copy. Each built-in role has
+<code>catalog:read</code>. A custom role needs it to use the UI. The UI shows a method that
+your role cannot run as faint, with a lock icon, and you cannot add it to a
+plan. The controller makes the same check on each request.</p>
+<p>A page and its link in the side bar check the operation that the page calls,
 with <code>canCall</code> of <code>useAuth</code>, such as <code>canCall(&quot;GetAdmissions&quot;)</code>. The permission
 comes from the operations of the catalog. The type of the operation ID is the
 <code>OperationID</code> enum of the spec, so a name that the API does not have fails the
 type check. Thus the link and the page cannot disagree. Do not type a permission
 into a page: <code>lib/can-call.test.ts</code> fails on <code>can(&quot;...&quot;)</code>. Roles calls no API,
 so each role sees it.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pages">Pages<a href="#pages" class="hash-link" aria-label="Direct link to Pages" title="Direct link to Pages" translate="no">​</a></h2>
-<p>The routes are in <code>ui/src/App.tsx</code>. The navbar has Dashboard, Behaviors and
-Plans. The Admin menu has Audit Log, Admission, Jobs, Secrets, Reconcilers,
-Roles and Traces. A page that needs a permission that the session does not have
-shows that the permission is missing.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dashboard-">Dashboard (<code>/</code>)<a href="#dashboard-" class="hash-link" aria-label="Direct link to dashboard-" title="Direct link to dashboard-" translate="no">​</a></h3>
-<p>An overview of the fleet health:</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="design">Design<a href="#design" class="hash-link" aria-label="Direct link to Design" title="Direct link to Design" translate="no">​</a></h2>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="type-scale">Type scale<a href="#type-scale" class="hash-link" aria-label="Direct link to Type scale" title="Direct link to Type scale" translate="no">​</a></h3>
+<p>The <code>@theme</code> block of <code>ui/src/index.css</code> gives each size of text one time. Each
+page and each shared component uses these names. No text is smaller than 12px.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Class</th><th>Size</th><th>Use</th></tr></thead><tbody><tr><td><code>text-title</code></td><td>28px</td><td>the title of a page, semibold</td></tr><tr><td><code>text-section</code></td><td>18px</td><td>a section heading, semibold</td></tr><tr><td><code>text-card-title</code></td><td>16px</td><td>the title of a card, semibold</td></tr><tr><td><code>text-body</code></td><td>14px</td><td>body text and the cells of a table</td></tr><tr><td><code>text-code</code></td><td>13px</td><td>monospace code and JSON</td></tr><tr><td><code>text-small</code></td><td>12px</td><td>labels, table headers, badges and small values</td></tr></tbody></table>
+<p>A class sets the size and the line height. <code>cn</code> in <code>ui/src/lib/cn.ts</code> knows the
+names. Thus a size and a color in one list of classes do not replace each other.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="color">Color<a href="#color" class="hash-link" aria-label="Direct link to Color" title="Direct link to Color" translate="no">​</a></h3>
+<p>A section heading (<code>SectionLabel</code>) is in the ink color, as the body text is.
+Color shows only a status.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-a-read-fails">When a read fails<a href="#when-a-read-fails" class="hash-link" aria-label="Direct link to When a read fails" title="Direct link to When a read fails" translate="no">​</a></h3>
+<p>A page that reads again at an interval keeps the data that it has when a read
+fails. It shows the error in a line above the data, with a Retry button that
+reads again at once.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="shared-components">Shared components<a href="#shared-components" class="hash-link" aria-label="Direct link to Shared components" title="Direct link to Shared components" translate="no">​</a></h3>
+<p>The components in <code>ui/src/components/ui/</code> obey these rules, so that a person can
+see what a control does before they point at it:</p>
 <ul>
-<li class="">cards with summary numbers. The card Failed jobs counts only the failed jobs.
-Its detail counts the <code>not_found</code> jobs apart, because a read that found no
-item is an answer, and that count links to <code>/admin/jobs?status=not_found</code>.</li>
+<li class="">A <code>StatCard</code> with <code>to</code> is one link to a page. It has a border, &quot;View&quot; and an
+arrow at its top right, and a focus ring. On hover, its border and its
+background become lighter. Its detail is text. A card that is not a link does
+not change on hover.</li>
+<li class="">A row of a <code>DataTable</code> that opens has a chevron at its start. The chevron
+turns down when the row is open. The row has a hover color and a focus ring,
+and Enter or Space opens it. Each row has the same height, and a wide table
+scrolls in its card.</li>
+<li class=""><code>Tabs</code> puts a bar under the active tab, and a count after each label. The
+arrow keys, Home and End move between the tabs.</li>
+<li class="">An <code>IconButton</code> has a label: a screen reader reads it, and it shows as a
+tooltip.</li>
+<li class="">The page of one thing, such as a job, an agent, a secret or a reconciler, has
+its actions as <code>ActionButtons</code>: one labeled button for each action. A red
+button cannot be undone. An action with <code>confirm</code> opens a <code>ConfirmModal</code>
+first.</li>
+<li class="">A row or a card with actions has an <code>ActionMenu</code>, behind a &quot;more&quot; button. A
+red item cannot be undone. An item with <code>confirm</code> opens a <code>ConfirmModal</code>
+first. A disabled item has half opacity and a tooltip that tells why.</li>
+<li class="">A <code>Modal</code> is a dialog with a title. Focus stays in it, and Esc or its close
+button closes it.</li>
+<li class="">A <code>HealthDot</code> has the words of its status beside it, as the color must not be
+the only sign.</li>
+<li class="">A <code>Chip</code> that only shows a value has an outline. A <code>Chip</code> that you can click
+is a filter: it is filled, and it shows whether it is on.</li>
+<li class=""><code>RawView</code> shows the JSON that the API returned for a resource, with a Copy
+button.</li>
+<li class=""><code>Time</code> shows how long ago a time was, such as &quot;4m ago&quot;. Its tooltip has the
+time and the time zone of the browser.</li>
+</ul>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pages">Pages<a href="#pages" class="hash-link" aria-label="Direct link to Pages" title="Direct link to Pages" translate="no">​</a></h2>
+<p>The routes are in <code>ui/src/App.tsx</code>. The side bar has the pages in groups:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Group</th><th>Pages</th></tr></thead><tbody><tr><td>Overview</td><td>Dashboard</td></tr><tr><td>Fleet</td><td>Agents, Admission</td></tr><tr><td>Work</td><td>Jobs, Plans, Reconcilers</td></tr><tr><td>Catalog</td><td>Behaviors</td></tr><tr><td>Security</td><td>Audit Log, Roles, Crypto, Secrets</td></tr><tr><td>Diagnostics</td><td>Traces</td></tr></tbody></table>
+<p>A link shows only when the role can call the operation of its page, and a group
+with no link does not show. Admission, Jobs and Reconcilers show a count when
+something waits for a person: the pending hosts, the failed jobs, and the
+reconcilers with an error or a pause. The side bar folds to icons when you ask,
+and always when the window is narrower than 1024px. The user menu at the top
+right has the role of the session and Sign out. A page that needs a permission
+that the session does not have shows that the permission is missing.</p>
+<p>Each list is a <code>ListPage</code>: the title and one line, a chip for each status with
+its count, then a table whose first column is the status and whose second column
+is the name. A row opens the page of its thing. Each page of one thing is a
+<code>DetailPage</code>: the list as a link above the title, the status and the actions
+beside the title, then the tabs, Overview first and Raw last. The page of an
+agent, a job, a reconciler, a certificate, a machine of admission, a key, the
+controller and a NATS server has a <strong>Timeline</strong> tab: the events of that thing,
+newest first. <strong>Problems only</strong> shows only the events with an error, and
+<strong>Details</strong> on an event shows the fields of its record.</p>
+<p><code>:</code> or the Search button of the navbar opens the command palette. The palette
+finds each page that the role can open, each host and each behavior. A host
+opens the page of its agent. The palette reads the hosts only when it opens.</p>
+<p>The UI calls a computer a host. A machine ID shows as the hostname of its host,
+with the machine ID in its tooltip and a copy button. The UI gets the hostnames
+from the agents and from the admission records, one time for each page and again
+each minute. A machine ID that it does not know shows as the ID.</p>
+<p>Each filter of a list is a parameter of the URL, such as <code>/jobs?status=failed</code>.
+Thus Back, a reload and a shared link keep the filter and the page of the list.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dashboard-">Dashboard (<code>/</code>)<a href="#dashboard-" class="hash-link" aria-label="Direct link to dashboard-" title="Direct link to dashboard-" translate="no">​</a></h3>
+<p>The Dashboard tells whether something is wrong, and where:</p>
+<ul>
+<li class=""><strong>Needs you</strong> has the counts that wait for a person: Pending admission, Failed
+jobs and Dead letters. It shows only when a count is above 0. Each count opens
+its list, such as <code>/jobs?status=failed</code>.</li>
+<li class=""><strong>Health</strong> has one row for each part of the system: the controller, NATS, the
+agents, the reconcilers, the certificates and FIPS. A row that is not healthy
+is first. Each row opens its page.</li>
+<li class=""><strong>Needs attention</strong> has one line for each problem, the worst first: a
+reconciler with an error or a pause, a part of the controller or NATS that
+failed, a certificate that expires soon, and an agent that is not ready.</li>
 <li class="">the health of the controller and the NATS server, with hostnames and resource
 use. The controller card and each agent card have a NATS line: the name and
 the address of the NATS server that the process is on. Its tooltip has the
 configured URLs, the ID of the server, the other servers that it announced and
 the time of the last reconnect. The controller card has one row for all the
 reconcilers. When one has an error or is paused, the row names it, in red or
-in amber, and links to the Reconcilers page.</li>
+in amber, and links to the Reconcilers page. The Controller and NATS rows of
+Health, and the name of each card, link to the page of the process.</li>
 <li class="">the counts of JetStream streams and consumers</li>
 <li class="">the use of the KV stores and the object store</li>
-<li class="">agent cards with the status, conditions and labels, and drain and undrain
-actions</li>
+<li class="">agent cards with the status, conditions and labels. A card opens the page of
+its agent.</li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="agents-agents">Agents (<code>/agents</code>)<a href="#agents-agents" class="hash-link" aria-label="Direct link to agents-agents" title="Direct link to agents-agents" translate="no">​</a></h3>
+<p>The agents of the fleet, as <code>osapi client agent list</code> prints them: a table, or a
+card for each agent. The page keeps the choice in the browser. A chip for each
+state, with its count, sets <code>?status=</code>, and a label sets <code>?label=</code>. A row opens
+<code>/agents/&lt;hostname&gt;</code>, the page of the agent: <strong>Overview</strong> (the fields, the
+network and the facts), <strong>Timeline</strong>, <strong>Conditions</strong> and <strong>Raw</strong>. Drain and
+Undrain are in the header of the page.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="certificates-certificates">Certificates (<code>/certificates</code>)<a href="#certificates-certificates" class="hash-link" aria-label="Direct link to certificates-certificates" title="Direct link to certificates-certificates" translate="no">​</a></h3>
+<p>Each certificate of the fleet, from <code>GET /api/pki/cert</code>, the first to expire
+first. A chip for each status sets <code>?status=</code>. A row opens
+<code>/certificates/&lt;host&gt;/&lt;name&gt;</code>: <strong>Overview</strong>, <strong>Timeline</strong>, from the audit log,
+and <strong>Raw</strong>. An agent host keeps no audit log, so the certificate of an agent
+has no event.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="crypto-crypto">Crypto (<code>/crypto</code>)<a href="#crypto-crypto" class="hash-link" aria-label="Direct link to crypto-crypto" title="Direct link to crypto-crypto" translate="no">​</a></h3>
+<p>Whether each process of osapi uses approved algorithms in FIPS 140-3 mode, and
+why not. The line under the title counts the processes in FIPS mode and names
+the Go Cryptographic Module. The table has each process in groups by kind, with
+its mode, its module, its Go version and the reasons why it is not in FIPS mode.
+The chips select the processes in FIPS mode or not in FIPS mode. <strong>Uses</strong> has
+each use of crypto, with what it protects, its algorithm, where it runs and its
+status: approved, not in only mode, or not approved. <strong>Show details</strong> tells in
+four parts what FIPS 140-3 means for osapi. The page needs the permission of
+<code>GET /api/health/status</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-controller-and-a-nats-server-controllerhost-natshost">The controller and a NATS server (<code>/controller/&lt;host&gt;</code>, <code>/nats/&lt;host&gt;</code>)<a href="#the-controller-and-a-nats-server-controllerhost-natshost" class="hash-link" aria-label="Direct link to the-controller-and-a-nats-server-controllerhost-natshost" title="Direct link to the-controller-and-a-nats-server-controllerhost-natshost" translate="no">​</a></h3>
+<p>The page of one process, from <code>GET /api/health/status</code>. The header has the host,
+the status, the uptime, and the version: short, with the full version in the
+tooltip.</p>
+<ul>
+<li class=""><strong>Overview</strong> has the card of the Dashboard in full: the status and the
+conditions, the uptime, the version, FIPS, CPU, memory, the NATS line, the TLS
+summary, and each component with its dot, its address, its URL and its error.</li>
+<li class=""><strong>Timeline</strong> has the events of the process from the audit log, for a role with
+<code>audit:read</code>. For the controller, it has the certificates and the keys that
+osapi made or rotated, and the key rotations of people (<code>POST /api/pki/key</code>).
+For NATS, it has the certificates that osapi made, switched or rotated, and
+the rotations of people (<code>POST /api/pki/nats</code>). The events of the process
+itself, such as a start or a stop, are not in it yet.</li>
+<li class=""><strong>Raw</strong> shows the entry of the registry that the API returned.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="behaviors-behaviors">Behaviors (<code>/behaviors</code>)<a href="#behaviors-behaviors" class="hash-link" aria-label="Direct link to behaviors-behaviors" title="Direct link to behaviors-behaviors" translate="no">​</a></h3>
 <p>The catalog of what osapi manages on a host, by area:</p>
@@ -86,7 +279,8 @@ actions</li>
 SDK and the docs site</li>
 <li class="">a row for each behavior: its title, its name, what it manages, the behaviors
 that it calls, and a mark for each method: <code>R</code> for a read, <code>W</code> for a write and
-<code>A</code> for an action</li>
+<code>A</code> for an action. A legend at the top tells the three, and the tooltip of a
+mark tells what the method does to a host.</li>
 <li class="">a faint mark for a method that your role cannot run, and a lock on a behavior
 whose methods your role cannot run</li>
 <li class="">a filter, which takes the name of a behavior or a method, such as <code>dns update</code></li>
@@ -98,7 +292,8 @@ run them.</li>
 its area, its platforms, and the behaviors that it calls and that call it. Each
 method has:</p>
 <ul>
-<li class="">its input and output types, with each required field marked <code>*</code>, and its route</li>
+<li class="">its input and output types, with each required field marked <code>*</code>, and its
+route. These show only when you select <strong>Developer details</strong>.</li>
 <li class="">its permission, and whether your role has it</li>
 <li class="">the platforms that it runs on</li>
 <li class="">its chain: the calls that it makes to other behaviors, such as <code>dns.update</code>,
@@ -107,7 +302,7 @@ then <code>netplan.update</code>, then <code>managedfile.update</code></li>
 <li class=""><strong>Add to plan</strong>, which adds the method to the plan as a step</li>
 </ul>
 <p>A link such as <code>/behaviors/dns#update</code> opens the page at the method.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="plans-plansnew">Plans (<code>/plans/new</code>)<a href="#plans-plansnew" class="hash-link" aria-label="Direct link to plans-plansnew" title="Direct link to plans-plansnew" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="plans-plans">Plans (<code>/plans</code>)<a href="#plans-plans" class="hash-link" aria-label="Direct link to plans-plans" title="Direct link to plans-plans" translate="no">​</a></h3>
 <p>A plan is a list of steps that run in order. Each step is a method of a
 behavior, with its target and its input. This is the shape of a step of a
 workflow file: <code>run</code>, <code>target</code> and <code>with</code>.</p>
@@ -143,78 +338,135 @@ the YAML to keep it.</li>
 and take no target.</li>
 </ul>
 <p>The plan stays while you move between pages. Thus you can add methods from the
-page of each behavior, then open Plans.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="audit-log-adminaudit">Audit Log (<code>/admin/audit</code>)<a href="#audit-log-adminaudit" class="hash-link" aria-label="Direct link to audit-log-adminaudit" title="Direct link to audit-log-adminaudit" translate="no">​</a></h3>
+page of each behavior, then open Plans. The header of the page has the legend of
+<code>R</code>, <code>W</code> and <code>A</code>. <strong>Developer details</strong> shows the input and output types of the
+method of each step.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="audit-log-audit">Audit Log (<code>/audit</code>)<a href="#audit-log-audit" class="hash-link" aria-label="Direct link to audit-log-audit" title="Direct link to audit-log-audit" translate="no">​</a></h3>
 <p>The history of the API requests: who sent each request, the operation, the
 status and the duration. Filters select by user, operation or path, and status,
-and the reads show only when you ask for them. An entry opens in full, with the
-chain of calls that its job made on each host, and links to its job and its
-trace. The page needs <code>audit:read</code>, which only the admin role has.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="admission-adminadmission">Admission (<code>/admin/admission</code>)<a href="#admission-adminadmission" class="hash-link" aria-label="Direct link to admission-adminadmission" title="Direct link to admission-adminadmission" translate="no">​</a></h3>
-<p>The machines that ask to join the fleet, in four sections: Pending, Admitted,
-Rejected and Revoked. You admit or reject a pending machine, and revoke an
-admitted machine.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="jobs-adminjobs">Jobs (<code>/admin/jobs</code>)<a href="#jobs-adminjobs" class="hash-link" aria-label="Direct link to jobs-adminjobs" title="Direct link to jobs-adminjobs" translate="no">​</a></h3>
-<p>The job queue and its history, with a status filter. You can retry or delete a
-job. <code>/admin/jobs/:id</code> shows the detail of one job above the list, such as the
-job of a step&#x27;s result on the Plans page. The detail shows the target of the
-job, such as <code>_all</code> or a label, and each host that answered.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="secrets-adminsecrets">Secrets (<code>/admin/secrets</code>)<a href="#secrets-adminsecrets" class="hash-link" aria-label="Direct link to secrets-adminsecrets" title="Direct link to secrets-adminsecrets" translate="no">​</a></h3>
+and the reads show only when you ask for them. The time of an entry has its age
+and the time zone in its tooltip. A badge tells the kind of who made the entry:
+<code>person</code> for a token whose subject is an email address, <code>token</code> for another
+token, or the actor of a change that did not go through the API, such as <code>agent</code>
+or <code>reconciler</code>. Each row links to the job, the trace and the agent of the
+entry, when it has them. An entry opens in full, with the chain of calls that
+its job made on each host. <code>/audit/&lt;id&gt;</code> is the page of one entry, and each
+event of a timeline that comes from the audit log links to it. The page needs
+<code>audit:read</code>, which only the admin role has.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="admission-admission">Admission (<code>/admission</code>)<a href="#admission-admission" class="hash-link" aria-label="Direct link to admission-admission" title="Direct link to admission-admission" translate="no">​</a></h3>
+<p>The hosts that ask to join the fleet, in one table: the status, the hostname,
+the age of the last report and the start of the fingerprint. The pending hosts
+are first, then the admitted, the rejected and the revoked hosts. Under the
+title, a chip for each state has its count. A click on a chip shows only the
+hosts in that state.</p>
+<p>A row opens <code>/admission/&lt;machine id&gt;</code>, the page of the machine. The list has no
+action. The header of the page has the hostname, the status, the machine ID, the
+start of the fingerprint, and a link to the agent when the host is online. The
+menu of the page has Revoke for an admitted host, and Delete. Each asks first,
+and a Delete goes back to the list.</p>
+<ul>
+<li class=""><strong>Overview</strong> has the record. You admit or reject a pending host here.</li>
+<li class=""><strong>Timeline</strong> has the events of the admission, newest first: the events of the
+timeline of its agent that the controller writes for the admission
+(<code>enrollment_requested</code>, <code>admitted</code>, <code>rejected</code>, <code>revoked</code>, <code>deleted</code> and
+<code>refused</code>). With <code>audit:read</code>, it also has each admit, reject, revoke and
+delete that a person did, from the audit log. A machine that no agent
+registers now, such as a revoked host, shows no event of the agent. <strong>Problems
+only</strong> shows only the events with an error. <strong>Details</strong> on an event shows the
+fields of its record.</li>
+<li class=""><strong>Raw</strong> shows the JSON that the API returned.</li>
+</ul>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="jobs-jobs">Jobs (<code>/jobs</code>)<a href="#jobs-jobs" class="hash-link" aria-label="Direct link to jobs-jobs" title="Direct link to jobs-jobs" translate="no">​</a></h3>
+<p>The job queue and its history. The tabs Jobs and Dead letters each have their
+count. Under the title, a chip for each status has its count. A click on a chip
+shows only the jobs with that status. The operation of a job shows in plain
+words, such as <code>sysctl · create</code>, with its name in the tooltip. A row opens
+<code>/jobs/&lt;id&gt;</code>, the page of the job, as <code>osapi client job get</code> prints it:
+<strong>Overview</strong>, with the target of the job, such as <code>_all</code> or a label, and each
+host that answered; <strong>Timeline</strong>, from the events of the job and the audit log;
+and <strong>Raw</strong>. The result of a step on the Plans page links to it. The header of
+the page has Retry, for a job that failed or a dead letter, and Delete, for a
+job that failed. Each asks first.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="secrets-secrets">Secrets (<code>/secrets</code>)<a href="#secrets-secrets" class="hash-link" aria-label="Direct link to secrets-secrets" title="Direct link to secrets-secrets" translate="no">​</a></h3>
 <p>The keys of the vaults of the controller. The page writes a value, and it never
 shows a value, because it calls no method that answers a value. Only
 <a class="" href="/osapi/sidebar/usage/cli/client/secret/reveal"><code>osapi client secret reveal</code></a>
 (<code>GET /api/secret/{vault}/{key}/value</code>) gives a value. It needs <code>secret:reveal</code>,
 which only the admin role has.</p>
 <ul>
-<li class="">A picker selects a vault. Each option shows the type of the vault and whether
-it answers. Under the picker, the page shows the targets of the vault, or
-&quot;each host&quot; for a vault with no targets.</li>
-<li class="">A table lists the keys of the vault with the columns of
-<code>osapi client secret list</code>: the key, the version, when it changed and who
-changed it.</li>
-<li class="">A form writes a value to a new key, or writes a new version of a key in the
-table. Its value field is a password field, and it is empty again after each
-write.</li>
-<li class="">The delete button of a row deletes the key after you confirm it. A request
-that uses the reference of the key then fails.</li>
+<li class="">A table lists the keys of each vault, in groups by vault, with the columns of
+<code>osapi client secret list</code>: the key and its version, when it changed and who
+changed it. The status of a key is <code>ready</code>, or <code>unknown</code> when its vault does
+not answer. When no vault has a key, the page tells how to write the first
+key. When the controller has no vault, the page tells what a vault is and
+where to add one.</li>
+<li class="">A form under the table writes a value. Its picker selects the vault, and each
+option shows the type of the vault and whether it answers. A key that is in
+the vault gets a new version, and a different key is created. The value field
+is a password field, and it is empty again after each write.</li>
+<li class="">A row opens <code>/secrets/&lt;vault&gt;/&lt;key&gt;</code>, the page of the key. <strong>Overview</strong> has
+the key, the vault and its type, the targets of the vault or &quot;each host&quot;, the
+version, when it changed and who changed it. With <code>audit:read</code>, <strong>Timeline</strong>
+has the writes and the deletes of the key, from the audit log. <strong>Raw</strong> shows
+the JSON that the API returned. The header of the page has Delete, which asks
+first. A request that uses the reference of the key then fails.</li>
 </ul>
-<p>The page needs <code>secret:read</code>. The form and the delete button need
-<code>secret:write</code>. <a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tells how osapi keeps a
-secret, and <a class="" href="/osapi/sidebar/operate/controller#secrets-vault">Configuration</a> tells how to
-add a vault.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="reconcilers-adminreconcilers">Reconcilers (<code>/admin/reconcilers</code>)<a href="#reconcilers-adminreconcilers" class="hash-link" aria-label="Direct link to reconcilers-adminreconcilers" title="Direct link to reconcilers-adminreconcilers" translate="no">​</a></h3>
+<p>The page needs <code>secret:read</code>. The form and Delete need <code>secret:write</code>.
+<a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tells how osapi keeps a secret, and
+<a class="" href="/osapi/sidebar/operate/controller#secrets-vault">Configuration</a> tells how to add a
+vault.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="reconcilers-reconcilers">Reconcilers (<code>/reconcilers</code>)<a href="#reconcilers-reconcilers" class="hash-link" aria-label="Direct link to reconcilers-reconcilers" title="Direct link to reconcilers-reconcilers" translate="no">​</a></h3>
 <p>The background loops of osapi: of the controller, of the agents and of NATS. The
 page has the columns of
 <a class="" href="/osapi/sidebar/usage/cli/client/reconciler/list"><code>osapi client reconciler list</code></a>, and
 reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.</p>
 <ul>
-<li class="">A click on a row opens its detail under the row, as
+<li class="">The rows are in groups by the process that runs them. The status of a row is
+<code>paused</code>, <code>error</code> when a key failed, or <code>healthy</code>.</li>
+<li class="">A click on a row opens <code>/reconcilers/&lt;name&gt;</code>, the page of the reconciler.
+Under the name, the page tells what the reconciler does. A summary line tells
+where it runs, its keys, its queue, its last sync and its errors. In mode
+<code>each</code>, the summary also tells how many of its hosts have no error.</li>
+<li class=""><strong>Timeline</strong> has the events of the reconciler, newest first. It has the last
+reconcile of each key: the reconciler and the host that ran it, the note, the
+revision, the retries, the outcome, the key and the error. A key that names an
+agent links to the page of the agent. With <code>audit:read</code>, the timeline also has
+each pause, resume and run that a person did, from the audit log. <strong>Problems
+only</strong> shows only the events with an error. <strong>Details</strong> on an event shows the
+fields of its record.</li>
+<li class=""><strong>Hosts</strong>, only in mode <code>each</code>, has the status on each host. <strong>Keys</strong> has the
+result of each key, as
 <a class="" href="/osapi/sidebar/usage/cli/client/reconciler/get"><code>osapi client reconciler get</code></a> prints
-it: the result of each key, with the host that ran it, the outcome, the error,
-the retries and the time. A reconciler in mode <code>each</code> also has a table of its
-hosts.</li>
-<li class="">Pause or Resume, and Run, are on each row. Run on a row puts each key in the
-queue. Run on a result puts that key in the queue. A run shows <code>queued</code> until
-the next read. A paused reconciler keeps the keys in its queue until you
-resume it. A loop of an agent or of NATS has no button, and a loop that the
-process does not work without, such as a heartbeat, has no Pause.</li>
+it. <strong>Raw</strong> shows the JSON that the API returned.</li>
+<li class="">The header of the page has the buttons Run now, and Pause or Resume. Run now
+puts each key in the queue. Run now in the menu of a result puts that key in
+the queue. Run now and Pause ask first. A run shows <code>queued</code> until the next
+read. A paused reconciler keeps the keys in its queue until you resume it. A
+loop of an agent or of NATS has no Run, and a loop that the process does not
+work without, such as a heartbeat, has no Pause.</li>
 </ul>
 <p>The page needs <code>reconciler:read</code>. Pause, Resume and Run need <code>reconciler:write</code>,
 which only the admin role has. A role without it sees the page with no button.
 <a class="" href="/osapi/sidebar/development/reconcilers">Reconcilers</a> tells what a reconciler is.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="roles-adminroles">Roles (<code>/admin/roles</code>)<a href="#roles-adminroles" class="hash-link" aria-label="Direct link to roles-adminroles" title="Direct link to roles-adminroles" translate="no">​</a></h3>
-<p>An RBAC reference: the current session with a role badge, a table of the role
-definitions, the full permission matrix and the permission of each step of a
-plan.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="traces-admintraces">Traces (<code>/admin/traces</code>)<a href="#traces-admintraces" class="hash-link" aria-label="Direct link to traces-admintraces" title="Direct link to traces-admintraces" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="roles-roles">Roles (<code>/roles</code>)<a href="#roles-roles" class="hash-link" aria-label="Direct link to roles-roles" title="Direct link to roles-roles" translate="no">​</a></h3>
+<p>The roles of osapi, from the catalog. The page calls no API of its own. Above
+the table, the page tells the role of the session, how many permissions it has,
+and the roles and the targets of the token. The table has the role, what it is
+for and how many permissions it has. The status of a role is <code>active</code> for a role
+of the session, or <code>available</code>.</p>
+<p>A row opens <code>/roles/&lt;name&gt;</code>, the page of the role. <strong>Permissions</strong> has each
+permission of the role, in groups by resource, with the steps of a plan that
+need it. <strong>Raw</strong> shows the role.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="traces-traces">Traces (<code>/traces</code>)<a href="#traces-traces" class="hash-link" aria-label="Direct link to traces-traces" title="Direct link to traces-traces" translate="no">​</a></h3>
 <p>The span tree of a trace, read through the controller. Type the trace ID that a
-command prints after its job ID, or open <code>/admin/traces/:id</code>. The page needs
+command prints after its job ID, or open <code>/traces/:id</code>. With no trace ID, the
+page tells what a trace shows and where to find its ID. The page needs
 <code>trace:read</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sign-in">Sign in<a href="#sign-in" class="hash-link" aria-label="Direct link to Sign in" title="Direct link to Sign in" translate="no">​</a></h3>
 <p>JWT authentication: a field to paste a token, with validation. The page reads
 the roles from the JWT claims, and shows a CLI hint for
 <code>osapi controller token generate</code>. The page shows when the session has no token,
-on each route.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/nats"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NATS subjects and roles</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/agent-identity"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Agent Identity &amp; PKI</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#authentication-and-authorization" class="table-of-contents__link toc-highlight">Authentication and authorization</a><ul><li><a href="#rbac-model" class="table-of-contents__link toc-highlight">RBAC model</a></li></ul></li><li><a href="#pages" class="table-of-contents__link toc-highlight">Pages</a><ul><li><a href="#dashboard-" class="table-of-contents__link toc-highlight">Dashboard (<code>/</code>)</a></li><li><a href="#behaviors-behaviors" class="table-of-contents__link toc-highlight">Behaviors (<code>/behaviors</code>)</a></li><li><a href="#a-behavior-behaviorsname" class="table-of-contents__link toc-highlight">A behavior (<code>/behaviors/&lt;name&gt;</code>)</a></li><li><a href="#plans-plansnew" class="table-of-contents__link toc-highlight">Plans (<code>/plans/new</code>)</a></li><li><a href="#audit-log-adminaudit" class="table-of-contents__link toc-highlight">Audit Log (<code>/admin/audit</code>)</a></li><li><a href="#admission-adminadmission" class="table-of-contents__link toc-highlight">Admission (<code>/admin/admission</code>)</a></li><li><a href="#jobs-adminjobs" class="table-of-contents__link toc-highlight">Jobs (<code>/admin/jobs</code>)</a></li><li><a href="#secrets-adminsecrets" class="table-of-contents__link toc-highlight">Secrets (<code>/admin/secrets</code>)</a></li><li><a href="#reconcilers-adminreconcilers" class="table-of-contents__link toc-highlight">Reconcilers (<code>/admin/reconcilers</code>)</a></li><li><a href="#roles-adminroles" class="table-of-contents__link toc-highlight">Roles (<code>/admin/roles</code>)</a></li><li><a href="#traces-admintraces" class="table-of-contents__link toc-highlight">Traces (<code>/admin/traces</code>)</a></li><li><a href="#sign-in" class="table-of-contents__link toc-highlight">Sign in</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+on each route.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/nats"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NATS subjects and roles</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/agent-identity"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Agent Identity &amp; PKI</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#authentication-and-authorization" class="table-of-contents__link toc-highlight">Authentication and authorization</a><ul><li><a href="#rbac-model" class="table-of-contents__link toc-highlight">RBAC model</a></li></ul></li><li><a href="#design" class="table-of-contents__link toc-highlight">Design</a><ul><li><a href="#type-scale" class="table-of-contents__link toc-highlight">Type scale</a></li><li><a href="#color" class="table-of-contents__link toc-highlight">Color</a></li><li><a href="#when-a-read-fails" class="table-of-contents__link toc-highlight">When a read fails</a></li><li><a href="#shared-components" class="table-of-contents__link toc-highlight">Shared components</a></li></ul></li><li><a href="#pages" class="table-of-contents__link toc-highlight">Pages</a><ul><li><a href="#dashboard-" class="table-of-contents__link toc-highlight">Dashboard (<code>/</code>)</a></li><li><a href="#agents-agents" class="table-of-contents__link toc-highlight">Agents (<code>/agents</code>)</a></li><li><a href="#certificates-certificates" class="table-of-contents__link toc-highlight">Certificates (<code>/certificates</code>)</a></li><li><a href="#crypto-crypto" class="table-of-contents__link toc-highlight">Crypto (<code>/crypto</code>)</a></li><li><a href="#the-controller-and-a-nats-server-controllerhost-natshost" class="table-of-contents__link toc-highlight">The controller and a NATS server (<code>/controller/&lt;host&gt;</code>, <code>/nats/&lt;host&gt;</code>)</a></li><li><a href="#behaviors-behaviors" class="table-of-contents__link toc-highlight">Behaviors (<code>/behaviors</code>)</a></li><li><a href="#a-behavior-behaviorsname" class="table-of-contents__link toc-highlight">A behavior (<code>/behaviors/&lt;name&gt;</code>)</a></li><li><a href="#plans-plans" class="table-of-contents__link toc-highlight">Plans (<code>/plans</code>)</a></li><li><a href="#audit-log-audit" class="table-of-contents__link toc-highlight">Audit Log (<code>/audit</code>)</a></li><li><a href="#admission-admission" class="table-of-contents__link toc-highlight">Admission (<code>/admission</code>)</a></li><li><a href="#jobs-jobs" class="table-of-contents__link toc-highlight">Jobs (<code>/jobs</code>)</a></li><li><a href="#secrets-secrets" class="table-of-contents__link toc-highlight">Secrets (<code>/secrets</code>)</a></li><li><a href="#reconcilers-reconcilers" class="table-of-contents__link toc-highlight">Reconcilers (<code>/reconcilers</code>)</a></li><li><a href="#roles-roles" class="table-of-contents__link toc-highlight">Roles (<code>/roles</code>)</a></li><li><a href="#traces-traces" class="table-of-contents__link toc-highlight">Traces (<code>/traces</code>)</a></li><li><a href="#sign-in" class="table-of-contents__link toc-highlight">Sign in</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
