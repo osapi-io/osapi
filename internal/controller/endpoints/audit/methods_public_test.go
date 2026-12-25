@@ -30,6 +30,9 @@ import (
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
@@ -117,6 +120,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 		noStore      bool
 		setup        func()
 		validateFunc func(audit.ListAuditResponse, error)
+		// wantAttrs are on the span of the request.
+		wantAttrs []attribute.KeyValue
 	}{
 		{
 			name: "when the caller gives no limit, it reads a page of 20 and maps each field",
@@ -204,6 +209,13 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Require().NoError(err)
 				s.Equal(2, got.TotalItems, "the operation ID or the path, in any case")
 			},
+			wantAttrs: []attribute.KeyValue{
+				attribute.Bool("osapi.audit.writes", false),
+				attribute.String("osapi.audit.user", "ops@example.com"),
+				attribute.String("osapi.audit.operation", "EXEC"),
+				attribute.Int("osapi.audit.status", 202),
+				attribute.String("osapi.audit.target", ""),
+			},
 		},
 		{
 			name: "when the target is set, only the entries with exactly that target match",
@@ -219,6 +231,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Equal(1, got.TotalItems)
 				s.Require().Len(got.Items, 1)
 				s.Equal("cert", got.Items[0].ID)
+			},
+			wantAttrs: []attribute.KeyValue{
+				attribute.String("osapi.audit.target", "api"),
 			},
 		},
 		{
@@ -300,8 +315,15 @@ func (s *MethodsPublicTestSuite) TestList() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			ctx := authtoken.WithTargets(context.Background(), tc.scope)
-			tc.validateFunc(audit.List(ctx, s.deps(!tc.noStore), tc.in))
+			recorder := tracetest.NewSpanRecorder()
+			ctx, request := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).
+				Tracer("test").
+				Start(authtoken.WithTargets(context.Background(), tc.scope), "GET /api/audit")
+			got, err := audit.List(ctx, s.deps(!tc.noStore), tc.in)
+			request.End()
+
+			tc.validateFunc(got, err)
+			s.Subset(recorder.Ended()[0].Attributes(), tc.wantAttrs)
 		})
 	}
 }

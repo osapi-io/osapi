@@ -57,7 +57,11 @@ func (s *StorePublicTestSuite) TestDelete() {
 		s.pending("m-1", "web-01")
 		s.admitted("m-2", s.at)
 
-		s.Require().NoError(s.watcher.Delete(context.Background(), "m-1"))
+		attrs := s.spanAttrs("admission.delete", func(ctx context.Context) {
+			s.Require().NoError(s.watcher.Delete(ctx, "m-1"))
+		})
+
+		s.Contains(attrs, attribute.String("osapi.agent.hostname", "web-01"))
 
 		_, err := s.watcher.Get(context.Background(), "m-1")
 		s.ErrorIs(err, admission.ErrNotFound, "it leaves no record")

@@ -124,7 +124,7 @@ func withConfig(
 	d Deps,
 	info Info,
 ) Info {
-	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID)
+	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID, info.Hostname)
 	if err != nil || cfg.Version == 0 {
 		return info
 	}
@@ -385,7 +385,7 @@ func GetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
-	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID)
+	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID, info.Hostname)
 	if err != nil {
 		return ConfigResponse{}, err
 	}

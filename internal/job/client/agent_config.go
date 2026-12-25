@@ -66,15 +66,18 @@ func (s signedAgentConfig) payload() []byte {
 }
 
 // GetAgentConfig is the config that the controller holds for the agent
-// with machineID, in an agent.config.get span. An agent that has none has
-// the zero config, version 0. A config that a controller key did not sign,
-// or that names a different machine, is an error, and nobody applies it.
+// with machineID, in an agent.config.get span that names the agent by its
+// machine ID and its hostname. An agent that has none has the zero config,
+// version 0. A config that a controller key did not sign, or that names a
+// different machine, is an error, and nobody applies it.
 func (c *Client) GetAgentConfig(
 	ctx context.Context,
 	machineID string,
+	hostname string,
 ) (job.AgentConfig, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "agent.config.get",
 		attribute.String("osapi.agent.machine_id", machineID),
+		attribute.String("osapi.agent.hostname", hostname),
 	)
 	cfg, err := c.agentConfig(ctx, machineID)
 

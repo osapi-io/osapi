@@ -27,6 +27,9 @@ import (
 	"strconv"
 	"strings"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	auditstore "github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -63,7 +66,15 @@ func List(
 
 	// A filter scans the whole log, newest first, to count the entries that
 	// match, and keeps only the ones of the page. The store pages by
-	// sequence, so it cannot skip the entries that do not match.
+	// sequence, so it cannot skip the entries that do not match. The span of
+	// the request says what the audit.scan under it filters on.
+	trace.SpanFromContext(ctx).SetAttributes(
+		attribute.Bool("osapi.audit.writes", in.Writes),
+		attribute.String("osapi.audit.user", in.User),
+		attribute.String("osapi.audit.operation", in.Operation),
+		attribute.Int("osapi.audit.status", in.Status),
+		attribute.String("osapi.audit.target", in.Target),
+	)
 	matched := 0
 	page := make([]auditstore.Entry, 0, limit)
 	err := d.Store.Scan(ctx, 0, func(e auditstore.Entry) bool {

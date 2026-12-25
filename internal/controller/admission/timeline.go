@@ -23,6 +23,9 @@ package admission
 import (
 	"context"
 	"log/slog"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Timeline is where the watcher writes the lifecycle events of a machine:
@@ -63,7 +66,8 @@ func (w *Watcher) event(
 	}
 }
 
-// hostnameOf is the hostname of machineID's record, or "".
+// hostnameOf is the hostname of machineID's record, or "". It names the
+// host on the span of ctx, the span of the admission operation.
 func (w *Watcher) hostnameOf(
 	ctx context.Context,
 	machineID string,
@@ -72,6 +76,7 @@ func (w *Watcher) hostnameOf(
 	if err != nil {
 		return ""
 	}
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("osapi.agent.hostname", r.Hostname))
 
 	return r.Hostname
 }

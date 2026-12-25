@@ -256,7 +256,7 @@ type JobClient interface {
 	) ([]job.ComponentRegistration, error)
 
 	// Agent config, which the controller holds for each agent.
-	GetAgentConfig(ctx context.Context, machineID string) (job.AgentConfig, error)
+	GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error)
 	SetAgentConfig(
 		ctx context.Context,
 		machineID string,

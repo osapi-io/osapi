@@ -376,7 +376,8 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 				Return(uint64(1), tt.putErr)
 			if tt.config != "" {
 				agent.SetAppFs(a, memfs.New())
-				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "test-machine-id").
+				s.mockJobClient.EXPECT().
+					GetAgentConfig(gomock.Any(), "test-machine-id", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, FactsInterval: tt.config}, nil)
 				s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
 					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)

@@ -35,6 +35,10 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -310,6 +314,29 @@ func (s *StorePublicTestSuite) duringRead(
 	}
 }
 
+// spanAttrs runs call under a request span and gives the attributes of the
+// span named name.
+func (s *StorePublicTestSuite) spanAttrs(
+	name string,
+	call func(ctx context.Context),
+) []attribute.KeyValue {
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	defer otel.SetTracerProvider(previous)
+	ctx, request := otel.Tracer("test").Start(context.Background(), "POST /api/admission")
+	call(ctx)
+	request.End()
+
+	for _, sp := range recorder.Ended() {
+		if sp.Name() == name {
+			return sp.Attributes()
+		}
+	}
+
+	return nil
+}
+
 // put stores v as JSON under key.
 func (s *StorePublicTestSuite) put(
 	key string,
@@ -422,17 +449,23 @@ func (s *StorePublicTestSuite) TestGet() {
 		validateFunc func()
 	}{
 		{
-			name: "when the machine has a record returns it",
+			name: "when the machine has a record returns it, and admission.get names its host",
 			validateFunc: func() {
 				s.put(
 					admission.AcceptedKVPrefix+"m-ok",
 					admission.AcceptedAgent{MachineID: "m-ok", Hostname: "web-01"},
 				)
 
-				got, err := s.watcher.Get(context.Background(), "m-ok")
+				var got admission.Record
+				var err error
+				attrs := s.spanAttrs("admission.get", func(ctx context.Context) {
+					got, err = s.watcher.Get(ctx, "m-ok")
+				})
 
 				s.Require().NoError(err)
 				s.Equal(types.AdmissionAdmitted, got.State)
+				s.Contains(attrs, attribute.String("osapi.agent.machine_id", "m-ok"))
+				s.Contains(attrs, attribute.String("osapi.agent.hostname", "web-01"))
 			},
 		},
 		{
@@ -503,7 +536,11 @@ func (s *StorePublicTestSuite) TestAdmit() {
 				s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
 				s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
 
-				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+				attrs := s.spanAttrs("admission.admit", func(ctx context.Context) {
+					s.Require().NoError(s.watcher.Admit(ctx, "m-1", s.fp))
+				})
+
+				s.Contains(attrs, attribute.String("osapi.agent.hostname", "web-01"))
 
 				got, err := s.watcher.Get(context.Background(), "m-1")
 				s.Require().NoError(err)
@@ -749,7 +786,11 @@ func (s *StorePublicTestSuite) TestReject() {
 			validateFunc: func() {
 				s.pending("m-1", "web-01")
 
-				s.Require().NoError(s.watcher.Reject(context.Background(), "m-1", "unknown host"))
+				attrs := s.spanAttrs("admission.reject", func(ctx context.Context) {
+					s.Require().NoError(s.watcher.Reject(ctx, "m-1", "unknown host"))
+				})
+
+				s.Contains(attrs, attribute.String("osapi.agent.hostname", "web-01"))
 
 				got, err := s.watcher.Get(context.Background(), "m-1")
 				s.Require().NoError(err)
@@ -870,7 +911,11 @@ func (s *StorePublicTestSuite) TestRevoke() {
 					MachineID: "m-1", Hostname: "web-01", Fingerprint: s.fp, AcceptedAt: s.at,
 				})
 
-				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+				attrs := s.spanAttrs("admission.revoke", func(ctx context.Context) {
+					s.Require().NoError(s.watcher.Revoke(ctx, "m-1"))
+				})
+
+				s.Contains(attrs, attribute.String("osapi.agent.hostname", "web-01"))
 
 				got, err := s.watcher.Get(context.Background(), "m-1")
 				s.Require().NoError(err)

@@ -155,7 +155,7 @@ func loopReads(
 	jobs *mocks.MockJobClient,
 ) {
 	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
-	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any()).
+	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
 	jobs.EXPECT().ControllerKey(gomock.Any()).
 		Return(pki.ControllerKeyRecord{}, false, nil).AnyTimes()
