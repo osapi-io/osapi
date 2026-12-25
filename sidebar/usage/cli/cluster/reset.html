@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Reset | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Reset | OSAPI"><meta data-rh="true" name="description" content="Remove osapi from each host of a cluster file."><meta data-rh="true" property="og:description" content="Remove osapi from each host of a cluster file."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Cluster","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/"},{"@type":"ListItem","position":4,"name":"Reset","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.6080ff05.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -17,10 +17,11 @@
 connects to each host over SSH, as apply does, and runs osapi uninstall --purge:
 the agents first, then the host of the controller, and that of NATS last. Each
 host is then new to osapi: its units, its configs and /var/lib/osapi are gone,
-but not its users and its groups. It needs no controller. A host with no osapi
-is skipped. A host with remove: true that does not answer is unreachable, with
-the error, and the run continues. To join an agent of the host to a different
-controller again, delete its admission there.</p>
+but not its users and its groups. It also removes the drop-ins that apply wrote.
+It needs no controller. A host with no osapi is skipped. A host with remove:
+true that does not answer is unreachable, with the error, and the run continues.
+To join an agent of the host to a different controller again, delete its
+admission there.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi cluster reset </span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">flags</span><span class="token punctuation" style="color:#8a8a8a">]</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples">Examples<a href="#examples" class="hash-link" aria-label="Direct link to Examples" title="Direct link to Examples" translate="no">​</a></h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi cluster reset </span><span class="token parameter variable" style="color:#6b5cff">--file</span><span class="token plain"> osapi-cluster.yaml</span><br></div></code></pre></div></div>

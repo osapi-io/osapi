@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">3. Controller | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/controller"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="3. Controller | OSAPI"><meta data-rh="true" name="description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><meta data-rh="true" property="og:description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/controller"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"3. Controller","item":"https://osapi-io.github.io/osapi/sidebar/operate/controller"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.6080ff05.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -55,13 +55,14 @@ self-signed certificate that names the host of the URL:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> osapi </span><span class="token function" style="color:#00d5ff">install</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--url</span><span class="token plain"> https://ops.example.com</span><br></div></code></pre></div></div>
 <p>The service of the controller runs <code>osapi controller start</code> as the user
 <code>osapi-controller</code>, with no capability, and reads <code>/etc/osapi/controller.yaml</code>.
-The install writes that file only when the host does not have it. Put the
-settings of steps 1 and 2 in that file, then run
-<code>sudo osapi install --url &lt;url&gt; --restart</code>. The install copies the NATS
-credentials and the signing keys of the join that the controller uses from the
-NATS server of this host into <code>/var/lib/osapi/controller/nats-auth</code>, because the
-controller cannot read the directory of NATS. Run it again after the operator of
-NATS changes.
+The install writes that file only when the host does not have it. With
+<code>--tls-credentials</code>, it also sets the TLS keys of the credentials in a file that
+the host has (<a class="" href="/osapi/sidebar/usage/cli/install">osapi install</a>). Put the settings of
+steps 1 and 2 in that file, then run <code>sudo osapi install --url &lt;url&gt; --restart</code>.
+The install copies the NATS credentials and the signing keys of the join that
+the controller uses from the NATS server of this host into
+<code>/var/lib/osapi/controller/nats-auth</code>, because the controller cannot read the
+directory of NATS. Run it again after the operator of NATS changes.
 <a class="" href="/osapi/sidebar/operate/secure/least-privilege#the-units-of-nats-and-the-controller">Least privilege</a>
 has the files and their modes. <code>sudo osapi uninstall --purge</code> removes the
 services, the configs and the state, the vault key too.</p>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Sysctl management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/sysctl-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Sysctl management | OSAPI"><meta data-rh="true" name="description" content="osapi manages Linux kernel parameters on target hosts with sysctl. The agent"><meta data-rh="true" property="og:description" content="osapi manages Linux kernel parameters on target hosts with sysctl. The agent"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/sysctl-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/sysctl-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/sysctl-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Sysctl management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/sysctl-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.6080ff05.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -60,31 +60,40 @@ when you do not give it.</p>
 <p>A write of some keys under <code>net.</code> can cut the host off from osapi. For example,
 <code>net.ipv6.conf.all.forwarding = 1</code> makes the kernel ignore router
 advertisements. Then the IPv6 default route that the host learned from them
-expires. Thus <code>create</code> and <code>update</code> refuse such a key with a 400, and osapi
-queues no job, unless the request sets <code>allow_disruptive</code> (<code>--allow-disruptive</code>
-in the CLI). The rule <code>sysctl_network=AllowDisruptive</code> of the <code>key</code> field makes
-the check. With the flag, the write runs as each other write. The audit entry of
-the request keeps <code>&quot;allow_disruptive&quot;:true</code>.</p>
-<p>The rule refuses a key of a network interface that changes the addresses or the
-routes of the host, or the packets and the neighbors that it answers, such as
-<code>rp_filter</code>, <code>disable_ipv6</code> or <code>accept_ra</code>. It also refuses the hop limit of the
-packets of the host, <code>net.ipv6.conf.*.hop_limit</code> and <code>net.ipv4.ip_default_ttl</code>:
-a value of <code>1</code> stops each packet at the first router. The <code>key</code> field of
-<code>create</code> on the
+expires. Thus a <code>create</code> or an <code>update</code> of such a key is a pending change, as an
+interface, route or DNS write is
+(<a class="" href="/osapi/sidebar/features/networking/network-interface-management#a-change-is-pending-until-the-controller-confirms-it">A change is pending until the controller confirms it</a>):</p>
+<ol>
+<li class="">The agent keeps a snapshot of the drop-in file in
+<code>/var/lib/osapi/agent/pending/&lt;job&gt;/</code>, and starts the unit
+<code>osapi-rescue@&lt;job&gt;</code>. Before the write, the unit copies the drop-in files of
+osapi and reads the value that the kernel has of the key. Root keeps both.</li>
+<li class="">The agent writes the drop-in file and sets the key with <code>sysctl -w</code>. The
+first result of the job is <code>pending</code>, with the time of the rescue. If a step
+fails, the agent rolls the change back at once, and the job returns the
+error.</li>
+<li class="">The controller confirms the change when it gets the pending result. The
+record of the file becomes managed, and the job gets its final result, <code>ok</code>.</li>
+<li class="">If no confirm comes before the rescue time, the unit puts the drop-in file
+back, or removes a new one, and sets the key to the value that it kept, with
+<code>sysctl -e -w</code>. When the agent reaches the controller again, the job fails
+with <code>rolled back</code>. Nothing sets the value again.</li>
+</ol>
+<p>The rescue comes 90 s after the change, or after <code>agent.pending.rescue_after</code>.
+<code>osapi client node pending list</code> shows each change that waits. While a drop-in
+file has a pending change, the same value again waits for that change, and a
+different value or a <code>delete</code> fails. A write that gives the key the value that
+its file and the kernel already have changes nothing, and is not pending.</p>
+<p>A key is pending when it changes the addresses or the routes of the host, or the
+packets and the neighbors that it answers, such as <code>rp_filter</code>, <code>disable_ipv6</code>
+or <code>accept_ra</code> of an interface. The hop limit of the packets of the host,
+<code>net.ipv6.conf.*.hop_limit</code> and <code>net.ipv4.ip_default_ttl</code>, is pending too: a
+value of <code>1</code> stops each packet at the first router. <code>create</code> on the
 <a class="" href="/osapi/sidebar/reference/behaviors/config/sysctl">reference page</a> has the
 list. A tuning key, such as <code>net.core.somaxconn</code> or
-<code>net.ipv4.tcp_keepalive_time</code>, is not in the list. <code>net.ipv4.ip_forward</code> is not
-in the list, because a host of containers sets it. <code>delete</code> refuses no key: it
-puts back the value that the host had before osapi set the key.</p>
-<p>To set such a key from osapi, add the flag:</p>
-<div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">sysctl</span><span class="token plain"> create </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--key</span><span class="token plain"> net.ipv6.conf.all.forwarding </span><span class="token parameter variable" style="color:#6b5cff">--value</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">1</span><span class="token plain"> --allow-disruptive</span><br></div></code></pre></div></div>
-<p>To set such a key by hand, use root and a different way into the host, such as a
-console. Keep the old value, and start a timer that puts it back:</p>
-<div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">key</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">net.ipv6.conf.all.forwarding</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token assign-left variable" style="color:#6b5cff">old</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token variable" style="color:#6b5cff">$(</span><span class="token variable function" style="color:#00d5ff">sysctl</span><span class="token variable" style="color:#6b5cff"> </span><span class="token variable parameter variable" style="color:#6b5cff">-n</span><span class="token variable" style="color:#6b5cff"> </span><span class="token variable string" style="color:#ffd100">&quot;</span><span class="token variable string variable" style="color:#6b5cff">$key</span><span class="token variable string" style="color:#ffd100">&quot;</span><span class="token variable" style="color:#6b5cff">)</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemd-run --on-active</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">5m </span><span class="token parameter variable" style="color:#6b5cff">--unit</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">undo-sysctl </span><span class="token function" style="color:#00d5ff">sysctl</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-w</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100">=</span><span class="token string variable" style="color:#6b5cff">$old</span><span class="token string" style="color:#ffd100">&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">sysctl</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-w</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100">=1&quot;</span><br></div></code></pre></div></div>
-<p>When osapi still reaches the host, stop the timer. Then keep the value in a file
-of your own. osapi reads the key, and does not manage it. Until the file exists,
-a reboot also puts the old value back.</p>
-<div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl stop undo-sysctl.timer</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token builtin class-name" style="color:#00d5ff">echo</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;</span><span class="token string variable" style="color:#6b5cff">$key</span><span class="token string" style="color:#ffd100"> = 1&quot;</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> /etc/sysctl.d/90-local.conf</span><br></div></code></pre></div></div>
+<code>net.ipv4.tcp_keepalive_time</code>, is not pending. <code>net.ipv4.ip_forward</code> is not
+pending, because a host of containers sets it. <code>delete</code> is not pending: it puts
+back the value that the host had before osapi set the key.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="permissions-and-platforms">Permissions and platforms<a href="#permissions-and-platforms" class="hash-link" aria-label="Direct link to Permissions and platforms" title="Direct link to Permissions and platforms" translate="no">​</a></h2>
 <p>The generated page of each behavior gives the permission, the platforms and the
 route of each method:

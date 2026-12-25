@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.6080ff05.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -550,10 +550,14 @@ bug in one of them cannot read the keys of the others.</p>
 <table><thead><tr><th>Component</th><th>User</th><th>Config</th><th>State</th></tr></thead><tbody><tr><td>NATS</td><td><code>osapi-nats</code></td><td><code>/etc/osapi/nats.yaml</code></td><td><code>/var/lib/osapi/nats</code></td></tr><tr><td>Controller</td><td><code>osapi-controller</code></td><td><code>/etc/osapi/controller.yaml</code></td><td><code>/var/lib/osapi/controller</code></td></tr></tbody></table>
 <p><code>osapi install</code> installs NATS first, then the controller. For each component it
 makes the user and its group, and the group <code>osapi-admin</code>. It writes the config,
-which the user owns with mode 0600, only when the host does not have it. It
-makes the state directory through descriptors. It refuses a link in the place of
-a directory. The unit has each line of the agent&#x27;s unit, with its own user. The
-unit of NATS has <code>StateDirectory=osapi/nats</code>. The unit of the controller has
+which the user owns with mode 0600, only when the host does not have it. With
+<code>--tls-credentials</code>, it also sets the TLS keys of the credentials in a config
+that the host has. The unit loads the certificate and the key with
+<code>LoadCredential=</code>, and systemd gives the copies in <code>/run/credentials/&lt;unit&gt;</code> to
+the user of the unit only. The install makes the state directory through
+descriptors. It refuses a link in the place of a directory. The unit has each
+line of the agent&#x27;s unit, with its own user. The unit of NATS has
+<code>StateDirectory=osapi/nats</code>. The unit of the controller has
 <code>ReadWritePaths=/var/lib/osapi/controller</code> and no <code>StateDirectory=</code>: at each
 start, systemd gives a state directory the mode of the unit. When the group of
 the directory is not the group of the unit, systemd also gives each file in it
@@ -657,9 +661,12 @@ netconfig behavior declares the three calls:</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl start osapi-rescue@&lt;job&gt;.service</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl stop osapi-rescue@&lt;job&gt;.service</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">systemctl start osapi-netplan-check@&lt;job&gt;.service</span><br></div></code></pre></div></div>
 <p>A job ID is a lowercase UUID, and the broker matches it exactly, so a call names
 one unit of the two templates and no other unit. dns, interface and route name
-the three calls with <code>UsesCalls</code>. On a host where <code>osapi install</code> did not run,
-the templates do not exist, and a netplan change fails before it changes
-anything.</p>
+the three calls with <code>UsesCalls</code>. The sysctl behavior declares the start and the
+stop for its own pending changes. The agent sends each call as a call of the
+behavior that made the change: netconfig for a change of the network config, and
+sysctl for a change of a kernel parameter. On a host where <code>osapi install</code> did
+not run, the templates do not exist, and a pending change fails before it
+changes anything.</p>
 <p>The rescue unit is <code>Type=notify</code>: it tells systemd that it is ready after it
 loaded the job, so <code>systemctl start</code> returns only for a rescue that waits, and a
 unit that ends at once fails the start and the change does not run. The template
@@ -668,21 +675,29 @@ rescue that was killed half way is finished by the next run of the unit, and by
 the boot unit.</p>
 <p>The rescue does not take the old content of a file from the agent. When the
 rescue unit starts, before it tells systemd that it is ready, root copies each
-<code>/etc/netplan/osapi-*.yaml</code> file to
+file of the behavior, such as <code>/etc/netplan/osapi-*.yaml</code>, to
 <code>/var/lib/osapi/privileged/rescue/&lt;job&gt;/before</code>, a directory that root owns with
 mode 0700. The agent changes the files only after that. The rescue puts back
 each file from that copy, with mode 0600, or removes a file that the copy does
-not have. The agent tells the rescue only which files the change touched,
-because two pending jobs can change different files. The rescue accepts only
-names that match <code>osapi-*.yaml</code> in <code>/etc/netplan</code>, or <code>osapi-*.nmconnection</code> in
+not have. A conf file of sysctl keeps mode 0644, because the agent reads it. The
+agent tells the rescue only which files the change touched, because two pending
+jobs can change different files. The rescue accepts only names that match
+<code>osapi-*.yaml</code> in <code>/etc/netplan</code>, or <code>osapi-*.nmconnection</code> in
 <code>/etc/NetworkManager/system-connections</code> on NetworkManager, the files that the
-netconfig behavior declares, and refuses a link and a file that is not a regular
-file. It writes its own files, which are the copy of the tried config and its
-outcome, in <code>/var/lib/osapi/privileged/rescue/&lt;job&gt;</code>. Root owns
-<code>/var/lib/osapi/privileged</code> with mode 0711, so the agent can read the outcome
-and cannot list or change the directory. The rescue refuses to write when a
-directory on the path is a link, is not owned by root, or a group or other users
-can write it.</p>
+netconfig behavior declares, or <code>osapi-*.conf</code> in the directory that
+<code>behaviors.sysctl.dir</code> names, <code>/etc/sysctl.d</code> by default, the files that the
+sysctl behavior declares. The rescue reads that setting from the config of the
+agent, not from the snapshot. It refuses a link and a file that is not a regular
+file. A conf file that the rescue removes does not change the kernel. Thus, for
+sysctl, root also reads the value that the kernel has of each key of the change,
+and keeps it in the same copy. After it puts the files back, the rescue sets
+each key to that value with <code>sysctl -e -w</code>. A key that the kernel did not give
+gets only its file back. The rescue writes its own files, which are the copy of
+the tried config and its outcome, in <code>/var/lib/osapi/privileged/rescue/&lt;job&gt;</code>.
+Root owns <code>/var/lib/osapi/privileged</code> with mode 0711, so the agent can read the
+outcome and cannot list or change the directory. The rescue refuses to write
+when a directory on the path is a link, is not owned by root, or a group or
+other users can write it.</p>
 <p>The check of a new config also runs as root, in the unit
 <code>osapi-netplan-check@&lt;job&gt;.service</code> (<code>Type=oneshot</code>,
 <code>osapi agent rescue --check --job %i</code>). The agent writes the request in its own
