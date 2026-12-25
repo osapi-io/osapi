@@ -27,15 +27,18 @@
   /* The system's own mono first: JetBrains Mono is not bundled, and a
      missing font fell back to a serif Courier. */
   --font-mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
-  /* Section headings take the logo's cyan, magenta and blue, as the CLI's
-     headings do (nextHeadingColor in internal/cli/theme.go). The logo's
-     yellow and green are not headings: they read as pending and ready. */
+  /* The logo's cyan, magenta and blue, the colors of the CLI's headings
+     (nextHeadingColor in internal/cli/theme.go), are accents, such as the
+     active item of the sidebar and a spinner. A section heading is text-text.
+     The logo's yellow and green are not accents: they read as pending and
+     ready. */
   --color-heading-1: #00d5ff; /* LogoCyan */
   --color-heading-2: #ff00ff; /* LogoMagenta */
   --color-heading-3: #6b5cff; /* LogoBlueText */
 
   /* The type scale. Each size of text is here one time, and each page uses
-     these names, so no page has a size of its own. Nothing is below 12px. */
+     these names. The Behaviors pages and some shared components keep
+     Tailwind sizes: docs/docs/sidebar/architecture/ui.md names them. */
   --text-title: 28px; /* the title of a page */
   --text-title--line-height: 36px;
   --text-title--font-weight: 600;

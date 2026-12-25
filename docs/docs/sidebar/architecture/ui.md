@@ -74,7 +74,7 @@ so each role sees it.
 ### Type scale
 
 The `@theme` block of `ui/src/index.css` gives each size of text one time. Each
-page and each shared component uses these names. No text is smaller than 12px.
+page and each shared component uses these names.
 
 | Class             | Size | Use                                            |
 | ----------------- | ---- | ---------------------------------------------- |
@@ -84,6 +84,15 @@ page and each shared component uses these names. No text is smaller than 12px.
 | `text-body`       | 14px | body text and the cells of a table             |
 | `text-code`       | 13px | monospace code and JSON                        |
 | `text-small`      | 12px | labels, table headers, badges and small values |
+
+The Behaviors pages keep the Tailwind sizes that they had before the redesign.
+Some shared components keep them too. They are the method card, the behavior
+list, its navigation, the step tree, the call tree, the pending changes and the
+TLS section. This command lists each size class that is not a token:
+
+```sh
+rg -nP '\btext-(xs|sm|base|lg|xl|[2-9]xl)\b(?!-)|\btext-\[\d+px\]' -g '*.tsx' ui/src
+```
 
 A class sets the size and the line height. `cn` in `ui/src/lib/cn.ts` knows the
 names. Thus a size and a color in one list of classes do not replace each other.
