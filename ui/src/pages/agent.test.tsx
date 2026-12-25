@@ -251,6 +251,8 @@ describe("AgentPage", () => {
     agent = {
       ...base,
       fips: "off · 1 TLS listener not approved",
+      fips_mode: "off",
+      fips_approved: false,
       crypto: { gaps: ["X25519 on :9090"] } as AgentInfo["crypto"],
     };
     allowed = ["GetAgentDetails", "ListPKICerts"];

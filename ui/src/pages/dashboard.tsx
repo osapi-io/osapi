@@ -115,9 +115,6 @@ function HealthLine({ row }: { row: HealthRow }) {
   );
 }
 
-/** The FIPS mode of a process, such as off of "off · 1 gap". */
-const fipsMode = (fips?: string) => fips?.split(" · ")[0];
-
 /** A version, short, with the full one on hover, or in full with details. */
 function version(v: string | undefined, details: boolean): ReactNode {
   if (!v) return null;
@@ -229,9 +226,9 @@ export function Dashboard() {
   const soonest = expiry.soonest?.days_left;
   const agentTone = toneOf((a) => a.kind === ComponentType.agent);
   const processes = [controllerEntry, natsEntry, ...fleet].filter(
-    (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips),
+    (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips_mode),
   );
-  const fipsOn = processes.filter((p) => fipsMode(p.fips) !== "off").length;
+  const fipsOn = processes.filter((p) => p.fips_mode !== "off").length;
   const healthRows: HealthRow[] = (
     [
       health &&
@@ -250,7 +247,7 @@ export function Dashboard() {
             controllerEntry.parts && `${controllerEntry.parts} parts`,
             `up ${formatUptime(health.uptime)}`,
             version(health.version, details),
-            controllerEntry.fips && `FIPS ${fipsMode(controllerEntry.fips)}`,
+            controllerEntry.fips_mode && `FIPS ${controllerEntry.fips_mode}`,
           ].filter(Boolean),
           to: controllerPage ?? "#controller",
         },
@@ -264,7 +261,7 @@ export function Dashboard() {
             natsEntry.parts && `${natsEntry.parts} parts`,
             natsEntry.age && `up ${formatUptime(natsEntry.age)}`,
             version(health.nats?.version ?? natsEntry.version, details),
-            natsEntry.fips && `FIPS ${fipsMode(natsEntry.fips)}`,
+            natsEntry.fips_mode && `FIPS ${natsEntry.fips_mode}`,
           ].filter(Boolean),
           to: natsPage ?? "#nats",
         },

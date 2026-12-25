@@ -1,21 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { FIPSLine, RegistryHeader } from "@/components/domain/registry-header";
+import type { CryptoReport } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
 describe("FIPSLine", () => {
-  test("an approved process is muted, with no title", () => {
-    render(<FIPSLine fips="on · approved" />);
+  test("a process that fips_approved says is muted, with no title", () => {
+    render(
+      <FIPSLine
+        process={{
+          fips: "on · approved",
+          fips_mode: "on",
+          fips_approved: true,
+        }}
+      />,
+    );
     const line = screen.getByText("FIPS on · approved");
     expect(line.className).toContain("text-text-muted");
     expect(line.getAttribute("title")).toBeNull();
   });
 
-  test("a process with what is not approved is pending, with each gap in its title", () => {
+  test("a process that is not fips_approved is pending, with each gap in its title", () => {
     render(
       <FIPSLine
-        fips="off · 1 algorithm not approved"
-        gaps={["mode off", "md5"]}
+        process={{
+          fips: "off · 1 algorithm not approved",
+          fips_mode: "off",
+          fips_approved: false,
+          crypto: { gaps: ["mode off", "md5"] } as CryptoReport,
+        }}
       />,
     );
     const line = screen.getByText("FIPS off · 1 algorithm not approved");

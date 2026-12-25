@@ -244,13 +244,14 @@ the certificate of an agent has no event.
 ### Crypto (`/crypto`)
 
 Whether each process of osapi uses approved algorithms in FIPS 140-3 mode, and
-why not. The line under the title counts the processes in FIPS mode and names
-the Go Cryptographic Module. The table has each process in groups by kind, with
-its mode, its module, its Go version and the reasons why it is not in FIPS mode.
-The chips select the processes in FIPS mode or not in FIPS mode. **Uses** has
-each use of crypto, with what it protects, its algorithm, where it runs and its
-status: approved, not in only mode, or not approved. **Show details** tells in
-four parts what FIPS 140-3 means for osapi. The page needs the permission of
+why not. The line under the title counts the processes that `fips_approved` says
+use approved algorithms in FIPS mode, and names the Go Cryptographic Module. The
+table has each process in groups by kind, with its `fips_mode`, its module, its
+Go version and the reasons why it is not in FIPS mode. The chips select the
+processes in FIPS mode or not in FIPS mode. **Uses** has each use of crypto,
+with the `verdict` of the API, what it protects, its algorithm, the `standard`
+that it meets and where it runs. **Show details** tells in four parts what FIPS
+140-3 means for osapi. The page needs the permission of
 `GET /api/health/status`.
 
 ### The controller and a NATS server (`/controller/<host>`, `/nats/<host>`)

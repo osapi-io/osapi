@@ -27,6 +27,8 @@ const base: StatusResponse = {
       status: "ok",
       parts: "1/1",
       fips: "off · 1 TLS listener not approved",
+      fips_mode: "off",
+      fips_approved: false,
       nats: {
         url: "tls://nats.example.com:4222",
         server_name: "nats-1",
@@ -217,7 +219,14 @@ describe("Dashboard", () => {
   test("the FIPS row is green only when each process is in FIPS mode", () => {
     health = {
       ...base,
-      registry: [{ ...base.registry![0], fips: "on · approved" }],
+      registry: [
+        {
+          ...base.registry![0],
+          fips: "on · approved",
+          fips_mode: "on",
+          fips_approved: true,
+        },
+      ],
     };
     show();
     const row = screen.getByRole("link", { name: /^FIPS\s*1\/1/ });

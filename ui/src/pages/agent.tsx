@@ -271,7 +271,7 @@ function Overview({ agent }: { agent: AgentInfo }) {
         <CopyField label="" value={agent.nats_cert_next} />
       ),
     ],
-    ["FIPS", <FIPSBadge fips={agent.fips} gaps={agent.crypto?.gaps} />],
+    ["FIPS", <FIPSBadge process={agent} />],
     ["Certificate", <SoonestCert hostname={agent.hostname} />],
     [
       "Missing programs",

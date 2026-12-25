@@ -165,7 +165,7 @@ export function Agents() {
         { header: "Memory", cell: (a) => <MemoryBar memory={a.memory} /> },
         {
           header: "FIPS",
-          cell: (a) => <FIPSBadge fips={a.fips} gaps={a.crypto?.gaps} />,
+          cell: (a) => <FIPSBadge process={a} />,
         },
         {
           header: "Pending",
