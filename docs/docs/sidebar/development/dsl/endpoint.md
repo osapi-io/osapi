@@ -608,7 +608,8 @@ records and the agents of the registry at each call. The name that an agent
 reports wins. A test gives a func that returns fixed names, or nil for none.
 
 Use: For the audit, job and reconciler groups, whose responses give the hostname
-next to each machine ID.
+next to each machine ID, and the timeline group, whose events give it in place
+of the machine ID.
 
 ### `Joiner`
 

@@ -217,7 +217,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 		ctx  context.Context
 		in   timeline.ListInput
 		// jobsOnly is a controller with no audit log and no reconcilers.
-		jobsOnly     bool
+		jobsOnly bool
+		// names is the hostname of each machine ID that the controller knows.
+		names        map[string]string
 		setup        func()
 		wantErr      error
 		validateFunc func(got timeline.ListResponse)
@@ -664,6 +666,50 @@ func (s *MethodsPublicTestSuite) TestList() {
 			wantErr: errBoom,
 		},
 		{
+			name:  "when a record names a machine ID that osapi knows, the event has its hostname",
+			ctx:   as(nil, types.PermJobRead, types.PermReconcilerRead),
+			names: map[string]string{"4c1f9e2a7b3d": "web-01"},
+			setup: func() {
+				s.failedJobs(&job.QueuedJob{
+					ID: "j2", Status: types.JobStatusFailed, Target: "4c1f9e2a7b3d",
+					UpdatedAt: at(7).Format(time.RFC3339Nano), Error: "locked",
+				})
+				s.recs.EXPECT().Results(gomock.Any()).Return([]reconciler.NamedResult{
+					{Name: "hostname", KeyResult: reconciler.KeyResult{
+						Key: "agents.4c1f9e2a7b3d", Host: "controller-01",
+						Outcome: reconciler.OutcomeError, Error: "boom", Time: at(8),
+					}},
+					{Name: "hostname", KeyResult: reconciler.KeyResult{
+						Key: "agents.0d9e8f7a6b5c", Host: "controller-01",
+						Outcome: reconciler.OutcomeEnded, Time: at(6),
+					}},
+				}, nil)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 3)
+				s.Equal("agents.web-01: boom", got.Items[0].Message)
+				s.Equal("web-01", got.Items[1].Host)
+				s.Equal("agents.0d9e8f7a6b5c", got.Items[2].Message)
+			},
+		},
+		{
+			name:  "when the host is the hostname of a machine ID, it keeps the events of the machine ID",
+			ctx:   as(nil, each...),
+			in:    timeline.ListInput{Kind: types.EventJob, Host: "web-01"},
+			names: map[string]string{"4c1f9e2a7b3d": "web-01"},
+			setup: func() {
+				s.failedJobs(
+					&job.QueuedJob{ID: "j2", Status: types.JobStatusFailed, Target: "4c1f9e2a7b3d"},
+					&job.QueuedJob{ID: "j3", Status: types.JobStatusFailed, Target: "db-01"},
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal("j2", got.Items[0].Object)
+				s.Equal("web-01", got.Items[0].Host)
+			},
+		},
+		{
 			name:     "when the controller has no audit log and no reconcilers, the list has the other kinds",
 			ctx:      as(nil, each...),
 			jobsOnly: true,
@@ -684,6 +730,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			d := s.deps()
 			if tc.jobsOnly {
 				d = timeline.Deps{Jobs: s.jobs}
+			}
+			if tc.names != nil {
+				d.Hostnames = func(context.Context) map[string]string { return tc.names }
 			}
 
 			got, err := timeline.List(tc.ctx, d, tc.in)

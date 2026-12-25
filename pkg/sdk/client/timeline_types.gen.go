@@ -14,7 +14,8 @@ type Event struct {
 	Actor EventActor `json:"actor,omitzero"`
 
 	// The hostname of an agent event, the target of a job or the agent that wrote
-	// its event, or the host that ran a reconciler. None for an audit entry.
+	// its event, or the host that ran a reconciler. A machine ID that osapi knows
+	// is its hostname. None for an audit entry.
 	Host string `json:"host,omitempty"`
 
 	// EventKind is the record of an event of a timeline. It is one of Values.
@@ -22,7 +23,8 @@ type Event struct {
 
 	// What happened: the message of an agent event or of a job event, the
 	// operation and the error of a failed job, the key and the error of a
-	// reconciler, or the words of an audit entry and its target.
+	// reconciler, with the hostname in place of the machine ID at the end of the
+	// key, or the words of an audit entry and its target.
 	Message string `json:"message"`
 
 	// What the event is about: the machine ID of an agent, the ID of a job, the

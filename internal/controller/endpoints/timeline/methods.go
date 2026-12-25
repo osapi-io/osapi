@@ -135,8 +135,14 @@ func list(
 	limit := cmp.Or(in.Limit, defaultLimit)
 	//nolint:errcheck // After is digits; past the int64 maximum it gives the maximum, the first page
 	before, _ := strconv.ParseInt(in.After, 10, 64)
+	var names map[string]string
+	if d.Hostnames != nil {
+		names = d.Hostnames(ctx)
+	}
+	// The scope sees the host as the record has it; --host is also its name.
 	keep := func(it Item) bool {
-		return (in.Host == "" || it.Host == in.Host) && authtoken.Sees(ctx, it.Host)
+		return (in.Host == "" || it.Host == in.Host || names[it.Host] == in.Host) &&
+			authtoken.Sees(ctx, it.Host)
 	}
 
 	var all []Item
@@ -152,7 +158,7 @@ func list(
 
 			continue
 		}
-		p := &page{limit: limit}
+		p := &page{limit: limit, names: names}
 		if err := r.read(ctx, d, in, before, p, keep); err != nil {
 			return ListResponse{}, endpoint.Internal(
 				"failed to read the "+string(r.kind)+" events",
@@ -169,6 +175,11 @@ func list(
 		cut++
 	}
 	out := ListResponse{Items: append([]Item{}, all[:cut]...)}
+	for i, it := range out.Items {
+		if name, ok := names[it.Host]; ok {
+			out.Items[i].Host = name
+		}
+	}
 	if cut < len(all) {
 		out.Next = strconv.FormatInt(all[cut-1].Time.UnixNano(), 10)
 	}
@@ -179,10 +190,12 @@ func list(
 // page is the events of one record for a page: the first limit events
 // that the record gives, newest first, each event after them with the time
 // of the last of them, and one event more, which tells that the record has
-// more.
+// more. names is the hostname of each machine ID, for the words of an
+// event.
 type page struct {
 	limit int
 	items []Item
+	names map[string]string
 }
 
 // add keeps it, and reports whether the page takes another event.
@@ -404,7 +417,7 @@ func fromReconcilers(
 			Kind:    types.EventReconciler,
 			Host:    res.Host,
 			Reason:  string(res.Outcome),
-			Message: withError(res.Key, res.Error),
+			Message: withError(keyName(res.Key, p.names), res.Error),
 			Object:  res.Name,
 			Actor:   Actor{Kind: job.ActorReconciler, Name: "reconciler:" + res.Name},
 		})
@@ -412,6 +425,21 @@ func fromReconcilers(
 	p.fill(items, before, keep)
 
 	return nil
+}
+
+// keyName is key with the hostname in place of the machine ID after its
+// last dot, slash or colon, such as agents.web-01 for agents.<machine ID>,
+// as key_name of a result of a reconciler.
+func keyName(
+	key string,
+	names map[string]string,
+) string {
+	head := key[:strings.LastIndexAny(key, "./:")+1]
+	if name, ok := names[key[len(head):]]; ok {
+		return head + name
+	}
+
+	return key
 }
 
 // fromAudit is each entry of the audit log that no request made, an entry
