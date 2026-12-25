@@ -93,6 +93,10 @@ type JobDetailResponse struct {
 	// Creation timestamp.
 	Created string `json:"created,omitempty"`
 
+	// Whether a dead letter carries the job: its delivery to an agent used up its
+	// retries, and job retry runs it again. Only job get answers it.
+	DeadLetter bool `json:"dead_letter,omitempty"`
+
 	// Error message if failed.
 	Error string `json:"error,omitempty"`
 

@@ -426,6 +426,33 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when a dead letter carries the job, it is a dead letter",
+			setup: func() {
+				qj := queued()
+				qj.Status = types.JobStatusSubmitted
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return([]job.DeadLetter{{Seq: 2, JobID: "other"}, {Seq: 1, JobID: jobID}}, 2, nil)
+			},
+			validateFunc: func(got jobgroup.DetailResponse, err error) {
+				s.Require().NoError(err)
+				s.True(got.DeadLetter)
+			},
+		},
+		{
+			name: "when the dead letters cannot be read, it is an error",
+			setup: func() {
+				qj := queued()
+				qj.Status = types.JobStatusFailed
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, 0, errors.New("nats down"))
+			},
+			validateFunc: func(_ jobgroup.DetailResponse, err error) {
+				s.Error(err)
+			},
+		},
+		{
 			name: "when the job has no agents and no timeline, those fields are absent",
 			setup: func() {
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
@@ -499,6 +526,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
+			// A row that reads no dead letter of its own finds none.
+			s.jobs.EXPECT().ListDeadLetters(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, 0, nil).AnyTimes()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
 			tc.validateFunc(
 				jobgroup.Get(ctx, s.deps(), jobgroup.GetInput{ID: jobID}),
