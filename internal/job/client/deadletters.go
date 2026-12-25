@@ -63,7 +63,8 @@ func (c *Client) ListDeadLetters(
 // listDeadLetters reads the dead letter stream from its last message back.
 // A sequence that the stream no longer has, such as one past its max age,
 // and an advisory that does not unmarshal, are skipped, and do not count in
-// the offset.
+// the offset or the total. Thus it reads each message of the stream, which
+// nats.dlq.max_age and nats.dlq.max_msgs bound.
 func (c *Client) listDeadLetters(
 	ctx context.Context,
 	limit int,
@@ -75,9 +76,9 @@ func (c *Client) listDeadLetters(
 		return nil, 0, fmt.Errorf("read the dead letter stream %s: %w", dlq, err)
 	}
 	out := []job.DeadLetter{}
-	skipped := 0
+	total := 0
 	first, last := info.State.FirstSeq, info.State.LastSeq
-	for seq := last; seq >= first && seq > 0 && len(out) < limit; seq-- {
+	for seq := last; seq >= first && seq > 0; seq-- {
 		msg, err := c.natsClient.StreamGetMsg(ctx, dlq, seq)
 		if errors.Is(err, jetstream.ErrMsgNotFound) {
 			continue
@@ -95,9 +96,8 @@ func (c *Client) listDeadLetters(
 
 			continue
 		}
-		if skipped < offset {
-			skipped++
-
+		total++
+		if total <= offset || len(out) >= limit {
 			continue
 		}
 		dl := job.DeadLetter{
@@ -112,5 +112,5 @@ func (c *Client) listDeadLetters(
 		out = append(out, dl)
 	}
 
-	return out, int(info.State.Msgs), nil
+	return out, total, nil
 }

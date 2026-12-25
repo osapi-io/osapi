@@ -84,6 +84,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.advisory(2, 20)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(20)).
 					Return(nil, jetstream.ErrMsgNotFound)
+				s.advisory(1, 10)
 
 				got, total, err := s.jobs.ListDeadLetters(context.Background(), 2, 0)
 				s.Require().NoError(err)
@@ -111,7 +112,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 
 				got, total, err := s.jobs.ListDeadLetters(context.Background(), 5, 2)
 				s.Require().NoError(err)
-				s.Equal(4, total)
+				s.Equal(3, total)
 				s.Require().Len(got, 1)
 				s.Equal(uint64(1), got[0].Seq)
 				s.Equal("job-1", got[0].JobID)
@@ -164,7 +165,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 			},
 		},
 		{
-			name: "a dead letter that is not an advisory is skipped, not the error",
+			name: "a dead letter that is not an advisory is skipped, and not in the total",
 			validateFunc: func() {
 				s.state(1, 2, 2)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(2)).
@@ -172,8 +173,9 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.advisory(1, 10)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
 					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
-				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.Require().NoError(err)
+				s.Equal(1, total)
 				s.Require().Len(got, 1)
 				s.Equal("job-1", got[0].JobID)
 			},
