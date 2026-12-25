@@ -1,11 +1,29 @@
-import { describe, expect, test } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { AgentCard } from "@/components/domain/agent-card";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
+
+const sdk =
+  "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
+const real = await import(sdk);
+
+let calls: string[] = [];
+void mock.module(sdk, () => ({
+  ...real,
+  drainAgent: async (hostname: string) => {
+    calls.push(`drain ${hostname}`);
+    return { status: 204, data: undefined };
+  },
+  undrainAgent: async (hostname: string) => {
+    calls.push(`undrain ${hostname}`);
+    return { status: 204, data: undefined };
+  },
+}));
+
+const { AgentCard } = await import("@/components/domain/agent-card");
 
 let allowed: string[] = [];
 const auth = {
@@ -70,14 +88,36 @@ describe("AgentCard", () => {
     expect(link.querySelector("svg")).toBeTruthy();
   });
 
-  test.each<[string, string[], string | null]>([
-    ["a role that may drain has Drain", ["DrainAgent"], "Drain"],
-    ["a role that may not has none", [], null],
-  ])("%s", (_, can, button) => {
+  test.each<[string, AgentState, string[], string | null, string[]]>([
+    [
+      "a drain asks first",
+      AgentState.Ready,
+      ["DrainAgent"],
+      "Drain",
+      ["drain web-01"],
+    ],
+    [
+      "an undrain does not ask",
+      AgentState.Cordoned,
+      ["DrainAgent"],
+      "Undrain",
+      ["undrain web-01"],
+    ],
+    ["a role that may not drain has none", AgentState.Ready, [], null, []],
+  ])("the action: %s", async (_, state, can, button, sent) => {
     allowed = can;
-    render(<AgentCard agent={agent} />, { wrapper: Wrapper });
-    expect(
-      screen.queryByRole("button", { name: /Drain/ })?.textContent ?? null,
-    ).toBe(button);
+    calls = [];
+    render(<AgentCard agent={{ ...agent, state }} />, { wrapper: Wrapper });
+    const found = screen.queryByRole("button", { name: /^(Drain|Undrain)$/ });
+    expect(found?.textContent ?? null).toBe(button);
+    if (button === null) return;
+    fireEvent.click(found!);
+    if (button === "Drain") {
+      const dialog = screen.getByRole("dialog", { name: "Drain web-01?" });
+      expect(calls).toEqual([]);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Drain" }));
+    }
+    await screen.findByText(/accepted/);
+    expect(calls).toEqual(sent);
   });
 });
