@@ -52,33 +52,53 @@ const entry = (
   ...fields,
 });
 
+// The writes of the certificates, newest first: 20 of the metrics
+// certificate are newer than each change of api and nats.
+const certLog = [
+  ...Array.from({ length: 20 }, (_, i) =>
+    entry(`m${i}`, `2026-12-21T10:${String(59 - i).padStart(2, "0")}:00Z`, {
+      actor: "system",
+      user: "controller",
+      action: "cert.rotate",
+      operation_id: "cert.rotate",
+      target: "controller-metrics",
+    }),
+  ),
+  entry("2", "2026-12-20T11:00:00Z", {
+    actor: "system",
+    user: "nats",
+    action: "cert.switch",
+    operation_id: "cert.switch",
+    target: "nats",
+    request_summary: "reason=trusted",
+  }),
+  entry("1", "2026-12-20T10:00:00Z", {
+    actor: "system",
+    user: "controller",
+    action: "cert.create",
+    operation_id: "cert.create",
+    target: "api",
+    request_summary: "file=/etc/osapi/api.crt",
+  }),
+];
+
 const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
 const realAudit = await import(auditPath);
+// The API filters by the target, then gives the newest limit entries.
 void mock.module(auditPath, () => ({
   ...realAudit,
-  getAuditLogs: async (params: { operation?: string }) => ({
+  getAuditLogs: async (params: {
+    operation?: string;
+    target?: string;
+    limit?: number;
+  }) => ({
     status: 200,
     data: {
       items:
         params.operation === "cert."
-          ? [
-              entry("1", "2026-12-20T10:00:00Z", {
-                actor: "system",
-                user: "controller",
-                action: "cert.create",
-                operation_id: "cert.create",
-                target: "api",
-                request_summary: "file=/etc/osapi/api.crt",
-              }),
-              entry("2", "2026-12-20T11:00:00Z", {
-                actor: "system",
-                user: "nats",
-                action: "cert.switch",
-                operation_id: "cert.switch",
-                target: "nats",
-                request_summary: "reason=trusted",
-              }),
-            ]
+          ? certLog
+              .filter((e) => !params.target || e.target === params.target)
+              .slice(0, params.limit)
           : [
               entry("3", "2026-12-20T09:00:00Z", {
                 user: "alice",
@@ -132,13 +152,14 @@ describe("CertificatePage", () => {
     ).toBe("/#controller");
   });
 
-  test("Timeline has the changes of this certificate only", async () => {
+  test("Timeline has the changes of this certificate only, also older ones", async () => {
     show("/certificates/hub/api");
     fireEvent.click(await screen.findByRole("tab", { name: /^Timeline/ }));
     expect(
       await screen.findByText("Made the certificate: file=/etc/osapi/api.crt"),
     ).toBeTruthy();
     expect(screen.queryByText(/Switched/)).toBeNull();
+    expect(screen.queryByText(/Rotated/)).toBeNull();
     expect(screen.queryByText(/Rotate p k i/i)).toBeNull();
   });
 

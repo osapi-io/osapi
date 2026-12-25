@@ -23,30 +23,21 @@ const actions: Record<string, string> = {
 
 /**
  * certItems is what happened to the certificate c, from the audit log:
- * each change that a process or a command on the host wrote, by the name
- * of the certificate, and each request of a person, such as a rotation of
- * the certificate of NATS. An agent host keeps no audit log, so the
- * certificate of an agent has none.
+ * each change that a process or a command on the host wrote, which the API
+ * reads by the name of the certificate, and each request of a person, such
+ * as a rotation of the certificate of NATS. An agent host keeps no audit
+ * log, so the certificate of an agent has none.
  */
 function certItems(c: PKICert, changes: TimelineItem[], asked: TimelineItem[]) {
-  const ofCert = changes
-    .filter((a) => {
-      const e = a.details as AuditEntry;
-      return (
-        e.target === c.name &&
-        // A change of a process names the process as its user.
-        (e.actor !== "system" || e.user === c.component)
-      );
-    })
-    .map((a) => {
-      const e = a.details as AuditEntry;
-      return {
-        ...a,
-        what: [actions[e.action ?? ""] ?? a.what, e.request_summary]
-          .filter(Boolean)
-          .join(": "),
-      };
-    });
+  const ofCert = changes.map((a) => {
+    const e = a.details as AuditEntry;
+    return {
+      ...a,
+      what: [actions[e.action ?? ""] ?? a.what, e.request_summary]
+        .filter(Boolean)
+        .join(": "),
+    };
+  });
   return [...ofCert, ...(c.component === "nats" ? asked : [])];
 }
 
@@ -59,7 +50,8 @@ export function CertificatePage() {
   const { host = "", name = "" } = useParams();
   const { canCall } = useAuth();
   const { certs, error } = useCerts();
-  const changes = useAuditTimeline("cert.");
+  // The audit log names the certificate as the target of each change.
+  const changes = useAuditTimeline("cert.", true, undefined, name);
   // A rotation of the certificate of NATS is a request to /api/pki/nats.
   const asked = useAuditTimeline("pki/nats");
 

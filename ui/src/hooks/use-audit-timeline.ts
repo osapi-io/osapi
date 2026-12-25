@@ -9,14 +9,16 @@ import { getAuditLogs } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit"
  * useAuditTimeline is what people and osapi did to one thing, as events of a
  * timeline: for each text of operations, the newest 20 writes of the audit
  * log whose path or operation has it, such as "reconciler/cluster/" or
- * "cert.", without a repeat. keep leaves out the entries of other things,
- * such as a cert.create of another target. A role without GetAuditLogs
- * reads nothing and gets no event.
+ * "cert.", without a repeat. target asks the API for only the entries of
+ * one target, such as the name of a certificate. keep leaves out the
+ * entries of other things that no filter of the API selects. A role
+ * without GetAuditLogs reads nothing and gets no event.
  */
 export function useAuditTimeline(
   operations: string | string[],
   enabled = true,
   keep: (e: AuditEntry) => boolean = () => true,
+  target?: string,
 ) {
   const { canCall } = useAuth();
   const ops = typeof operations === "string" ? [operations] : operations;
@@ -25,7 +27,7 @@ export function useAuditTimeline(
       const pages = await Promise.all(
         ops.map(async (operation) =>
           unwrap<ListAuditResponse>(
-            await getAuditLogs({ writes: true, operation, limit: 20 }),
+            await getAuditLogs({ writes: true, operation, target, limit: 20 }),
             "Failed to read the audit log",
           ),
         ),
@@ -35,7 +37,7 @@ export function useAuditTimeline(
       );
       return [...byID.values()];
     },
-    [ops.join("\n")],
+    [ops.join("\n"), target],
     { enabled: enabled && ops.length > 0 && canCall("GetAuditLogs") },
   );
   const items: TimelineItem[] = (polled.data ?? []).filter(keep).map(auditItem);
