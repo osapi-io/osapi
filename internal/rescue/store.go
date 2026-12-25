@@ -134,9 +134,9 @@ type rescuer struct {
 	perm fs.FileMode
 }
 
-// SysctlFiles is the pattern of the conf files that osapi writes in
-// /etc/sysctl.d. The sysctl behavior declares its writes with it, and the
-// rescue puts back only the files that match it.
+// SysctlFiles is the pattern of the conf files that osapi writes in the
+// directory of behaviors.sysctl.dir. The sysctl behavior declares its writes
+// with it, and the rescue puts back only the files that match it.
 const SysctlFiles = "osapi-*.conf"
 
 // SysctlProc is where the kernel shows its parameters, one file each, the
@@ -221,7 +221,8 @@ var rescuers = map[string]map[string]rescuer{
 	},
 	// sysctl has no command that loads a tree of files: the rescue puts the
 	// conf file back, or removes it, and sets the key to the value that the
-	// unit kept.
+	// unit kept. behaviors.sysctl.dir moves the conf files, and OnConfigDir
+	// moves the rescue with them.
 	"sysctl": {
 		"linux": {
 			configDir: "/etc/sysctl.d",
@@ -275,10 +276,13 @@ func (s *Store) rescuer(
 	if !ok {
 		return rescuer{}, false
 	}
-	if r, ok := byPlatform[s.platform]; ok {
-		return r, true
+	r, ok := byPlatform[s.platform]
+	if !ok {
+		r, ok = byPlatform[platformLinux]
 	}
-	r, ok := byPlatform[platformLinux]
+	if dir, moved := s.configDirs[behavior]; ok && moved {
+		r.configDir = dir
+	}
 
 	return r, ok
 }
@@ -335,6 +339,9 @@ type Store struct {
 	// platform is the platform of the host, as gohai's family.Detect names
 	// it, which picks the rescue of each behavior.
 	platform string
+	// configDirs is the config directory of the rescue of each behavior
+	// whose setting moves its files, such as behaviors.sysctl.dir.
+	configDirs map[string]string
 	// dial connects to NetworkManager, for a rescue that keeps a checkpoint.
 	dial func() (Checkpoints, func() error, error)
 	// broker runs the step that destroys the checkpoint of a confirmed
@@ -378,6 +385,26 @@ func (s *Store) OnPlatform(
 	platform string,
 ) *Store {
 	s.platform = platform
+
+	return s
+}
+
+// OnConfigDir sets the config directory of the rescue of behavior to dir,
+// the directory that the setting of the agent moves its files to, such as
+// behaviors.sysctl.dir, and returns the store. The rescue then accepts only
+// a file directly in dir. The directory comes from the config of the host,
+// not from the snapshot. A dir that is not absolute keeps the default.
+func (s *Store) OnConfigDir(
+	behavior string,
+	dir string,
+) *Store {
+	if !filepath.IsAbs(dir) {
+		return s
+	}
+	if s.configDirs == nil {
+		s.configDirs = map[string]string{}
+	}
+	s.configDirs[behavior] = filepath.Clean(dir)
 
 	return s
 }

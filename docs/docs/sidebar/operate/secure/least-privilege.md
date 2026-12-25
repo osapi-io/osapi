@@ -603,18 +603,20 @@ agent tells the rescue only which files the change touched, because two pending
 jobs can change different files. The rescue accepts only names that match
 `osapi-*.yaml` in `/etc/netplan`, or `osapi-*.nmconnection` in
 `/etc/NetworkManager/system-connections` on NetworkManager, the files that the
-netconfig behavior declares, or `osapi-*.conf` in `/etc/sysctl.d`, the files
-that the sysctl behavior declares. It refuses a link and a file that is not a
-regular file. A conf file that the rescue removes does not change the kernel.
-Thus, for sysctl, root also reads the value that the kernel has of each key of
-the change, and keeps it in the same copy. After it puts the files back, the
-rescue sets each key to that value with `sysctl -e -w`. A key that the kernel
-did not give gets only its file back. The rescue writes its own files, which are
-the copy of the tried config and its outcome, in
-`/var/lib/osapi/privileged/rescue/<job>`. Root owns `/var/lib/osapi/privileged`
-with mode 0711, so the agent can read the outcome and cannot list or change the
-directory. The rescue refuses to write when a directory on the path is a link,
-is not owned by root, or a group or other users can write it.
+netconfig behavior declares, or `osapi-*.conf` in the directory that
+`behaviors.sysctl.dir` names, `/etc/sysctl.d` by default, the files that the
+sysctl behavior declares. The rescue reads that setting from the config of the
+agent, not from the snapshot. It refuses a link and a file that is not a regular
+file. A conf file that the rescue removes does not change the kernel. Thus, for
+sysctl, root also reads the value that the kernel has of each key of the change,
+and keeps it in the same copy. After it puts the files back, the rescue sets
+each key to that value with `sysctl -e -w`. A key that the kernel did not give
+gets only its file back. The rescue writes its own files, which are the copy of
+the tried config and its outcome, in `/var/lib/osapi/privileged/rescue/<job>`.
+Root owns `/var/lib/osapi/privileged` with mode 0711, so the agent can read the
+outcome and cannot list or change the directory. The rescue refuses to write
+when a directory on the path is a link, is not owned by root, or a group or
+other users can write it.
 
 The check of a new config also runs as root, in the unit
 `osapi-netplan-check@<job>.service` (`Type=oneshot`,

@@ -32,6 +32,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -83,7 +85,10 @@ func rescueJobs(
 	d Deps,
 	in RescueInput,
 ) (RescueOutput, error) {
-	store := rescue.New(d.FS, d.Runner).OnPlatform(d.Platform)
+	// The rescue looks for the conf files of sysctl where the agent wrote
+	// them: the directory of behaviors.sysctl.dir in the config of the agent.
+	store := rescue.New(d.FS, d.Runner).OnPlatform(d.Platform).
+		OnConfigDir(sysctl.Name, behavior.Settings[sysctl.Settings](sysctl.Behavior).Dir)
 	if in.All {
 		jobs, err := store.RescueAll(ctx, bootReason)
 

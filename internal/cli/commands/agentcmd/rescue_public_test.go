@@ -24,7 +24,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -39,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
@@ -78,6 +81,28 @@ func (s *RescuePublicTestSuite) pending(
 	}
 }
 
+// movedConf is a conf file of sysctl in the directory that
+// behaviors.sysctl.dir moves the files to.
+const movedConf = "/srv/sysctl.d/osapi-net.ipv4.ip_forward.conf"
+
+// movedSysctl sets behaviors.sysctl.dir to the directory of movedConf, and
+// writes a pending change of sysctl that wrote movedConf, which did not
+// exist before it. The rescue unit kept its copy, which has no file.
+func (s *RescuePublicTestSuite) movedSysctl() {
+	sysctl.Behavior.SetSettings(sysctl.Settings{Dir: filepath.Dir(movedConf)})
+	s.T().Cleanup(func() { sysctl.Behavior.SetSettings(nil) })
+	s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+rescueJob, 0o700))
+	s.Require().NoError(s.fs.MkdirAll(rescue.RescueDir+"/"+rescueJob+"/before", 0o700))
+	s.Require().NoError(s.fs.MkdirAll(filepath.Dir(movedConf), 0o755))
+	s.Require().NoError(s.fs.WriteFile(movedConf, []byte("net.ipv4.ip_forward = 1\n"), 0o644))
+	data, err := json.Marshal(rescue.Change{
+		JobID: rescueJob, Behavior: "sysctl", Files: []rescue.File{{Path: movedConf}},
+	})
+	s.Require().NoError(err)
+	s.Require().NoError(s.fs.WriteFile(rescue.Dir+"/"+rescueJob+"/change.json", data, 0o600))
+	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).Return("", nil)
+}
+
 func (s *RescuePublicTestSuite) TestRescue() {
 	tests := []struct {
 		name    string
@@ -93,7 +118,9 @@ func (s *RescuePublicTestSuite) TestRescue() {
 		// notify is whether the command can tell systemd.
 		notify bool
 		// tracerErr is the error of the tracer of the agent.
-		tracerErr    error
+		tracerErr error
+		// setup puts more on the host before the rescue.
+		setup        func()
 		wantReady    bool
 		wantTarget   string
 		validateFunc func(agentcmd.RescueOutput, error)
@@ -117,6 +144,18 @@ func (s *RescuePublicTestSuite) TestRescue() {
 			validateFunc: func(got agentcmd.RescueOutput, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{rescueJob}, got.RolledBack)
+			},
+		},
+		{
+			name:       "when behaviors.sysctl.dir moved the conf files, the rescue removes the one that the change wrote there",
+			in:         agentcmd.RescueInput{Job: rescueJob},
+			setup:      s.movedSysctl,
+			wantTarget: rescueJob,
+			validateFunc: func(got agentcmd.RescueOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{rescueJob}, got.RolledBack)
+				_, err = s.fs.Stat(movedConf)
+				s.ErrorIs(err, fs.ErrNotExist)
 			},
 		},
 		{
@@ -237,6 +276,9 @@ func (s *RescuePublicTestSuite) TestRescue() {
 			}
 			if tc.pending {
 				s.pending(!tc.waits, due)
+			}
+			if tc.setup != nil {
+				tc.setup()
 			}
 			if tc.check {
 				s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))

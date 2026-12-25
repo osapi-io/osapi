@@ -28,6 +28,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,9 @@ const (
 	rpProc  = "/proc/sys/net/ipv4/conf/all/rp_filter"
 	fwdConf = "/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf"
 	fwdProc = "/proc/sys/net/ipv6/conf/all/forwarding"
+	// movedSysctl is the directory that behaviors.sysctl.dir moves the conf
+	// files to.
+	movedSysctl = "/srv/sysctl.d"
 )
 
 var start = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -143,22 +147,30 @@ func (s *StorePublicTestSuite) begun() *rescue.Store {
 // its conf file and in the kernel, forwarding was 0 in the kernel with no
 // file, the unit kept its copy, and the change set both.
 func (s *StorePublicTestSuite) sysctlBegun() *rescue.Store {
-	st := s.store()
+	return s.sysctlBegunIn(s.store(), filepath.Dir(rpConf))
+}
+
+// sysctlBegunIn is sysctlBegun with st, and the conf files in dir.
+func (s *StorePublicTestSuite) sysctlBegunIn(
+	st *rescue.Store,
+	dir string,
+) *rescue.Store {
+	rp, fwd := filepath.Join(dir, filepath.Base(rpConf)), filepath.Join(dir, filepath.Base(fwdConf))
 	s.arm().Return("", nil)
-	s.Require().NoError(s.fs.MkdirAll("/etc/sysctl.d", 0o755))
+	s.Require().NoError(s.fs.MkdirAll(dir, 0o755))
 	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv4/conf/all", 0o755))
 	s.Require().NoError(s.fs.MkdirAll("/proc/sys/net/ipv6/conf/all", 0o755))
-	s.Require().NoError(s.fs.WriteFile(rpConf, []byte("net.ipv4.conf.all.rp_filter = 1\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(rp, []byte("net.ipv4.conf.all.rp_filter = 1\n"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(rpProc, []byte("1\n"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(fwdProc, []byte("0\n"), 0o644))
 	s.Require().NoError(st.Begin(context.Background(), rescue.Change{
 		JobID: job, Hostname: "web-1", Behavior: "sysctl", Summary: "update",
 		Started: start, RescueAt: start.Add(90 * time.Second),
-		Files: []rescue.File{{Path: rpConf, Existed: true}, {Path: fwdConf}},
+		Files: []rescue.File{{Path: rp, Existed: true}, {Path: fwd}},
 	}))
 	s.Require().NoError(st.KeepBefore("sysctl", job))
-	s.Require().NoError(s.fs.WriteFile(rpConf, []byte("net.ipv4.conf.all.rp_filter = 2\n"), 0o644))
-	s.Require().NoError(s.fs.WriteFile(fwdConf,
+	s.Require().NoError(s.fs.WriteFile(rp, []byte("net.ipv4.conf.all.rp_filter = 2\n"), 0o644))
+	s.Require().NoError(s.fs.WriteFile(fwd,
 		[]byte("# Before: 0\nnet.ipv6.conf.all.forwarding = 1\n"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(rpProc, []byte("2\n"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(fwdProc, []byte("1\n"), 0o644))
@@ -855,6 +867,26 @@ func (s *StorePublicTestSuite) TestRescue() {
 				s.Require().NoError(err)
 				s.Equal("-rw-r--r--", info.Mode().Perm().String())
 				_, err = s.fs.Stat(fwdConf)
+				s.ErrorIs(err, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when behaviors.sysctl.dir moved the conf files, each goes back there and each key gets the value it had",
+			setup: func() *rescue.Store {
+				st := s.sysctlBegunIn(s.store().OnConfigDir("sysctl", movedSysctl), movedSysctl)
+				s.setsBack(nil)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+				data, err := s.fs.ReadFile(filepath.Join(movedSysctl, filepath.Base(rpConf)))
+				s.Require().NoError(err)
+				s.Equal("net.ipv4.conf.all.rp_filter = 1\n", string(data))
+				_, err = s.fs.Stat(filepath.Join(movedSysctl, filepath.Base(fwdConf)))
 				s.ErrorIs(err, fs.ErrNotExist)
 			},
 		},
@@ -1560,11 +1592,31 @@ func (s *StorePublicTestSuite) TestRescue() {
 	restoreConfinementTests := []struct {
 		name     string
 		behavior string
-		files    []rescue.File
-		setup    func()
-		want     string
-		validate func()
+		// sysctlDir is the directory of behaviors.sysctl.dir, or "" for the
+		// default.
+		sysctlDir string
+		files     []rescue.File
+		setup     func()
+		want      string
+		validate  func()
 	}{
+		{
+			name:      "when behaviors.sysctl.dir moved the conf files, a conf file in /etc/sysctl.d is refused and keeps its content",
+			behavior:  "sysctl",
+			sysctlDir: movedSysctl,
+			files:     []rescue.File{{Path: fwdConf}},
+			setup: func() {
+				s.Require().NoError(s.fs.MkdirAll(movedSysctl, 0o755))
+				s.Require().NoError(s.fs.MkdirAll(filepath.Dir(fwdConf), 0o755))
+				s.Require().NoError(s.fs.WriteFile(fwdConf, []byte("keep"), 0o644))
+			},
+			want: "refuse " + fwdConf + ": not a file directly in " + movedSysctl,
+			validate: func() {
+				data, err := s.fs.ReadFile(fwdConf)
+				s.Require().NoError(err)
+				s.Equal("keep", string(data))
+			},
+		},
 		{
 			name:     "when a file is outside the config directory, it is refused and not written",
 			behavior: "netconfig",
@@ -1758,7 +1810,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 			c.Behavior = tc.behavior
 			c.Files = tc.files
 			s.arm().Return("", nil)
-			st := s.store()
+			st := s.store().OnConfigDir("sysctl", tc.sysctlDir)
 			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 			s.Require().
 				NoError(st.Begin(context.Background(), c))
