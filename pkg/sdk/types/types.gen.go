@@ -107,6 +107,11 @@ func (ReconcilerOutcome) Doc() string {
 	return "ReconcilerOutcome is the outcome of one reconcile of a key."
 }
 
+// Doc is what ReconcilerState is, from its doc comment.
+func (ReconcilerState) Doc() string {
+	return "ReconcilerState is the state of a reconciler in one word."
+}
+
 // Doc is what RowStatus is, from its doc comment.
 func (RowStatus) Doc() string {
 	return "RowStatus is the status of one host in the answer of a behavior method: what happened on that host."
@@ -208,6 +213,10 @@ func All() []TypeSpec {
 		Doc:    ReconcilerOutcome("").Doc(),
 		Name:   "ReconcilerOutcome",
 		Values: names(ReconcilerOutcome("").Values()),
+	}, {
+		Doc:    ReconcilerState("").Doc(),
+		Name:   "ReconcilerState",
+		Values: names(ReconcilerState("").Values()),
 	}, {
 		Doc:    RowStatus("").Doc(),
 		Name:   "RowStatus",

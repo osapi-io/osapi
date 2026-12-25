@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The names of the samples: a reconciler, and the controller that leads.
@@ -40,7 +41,8 @@ var (
 	sampleTime = time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
 
 	sampleList = ListResponse{
-		TotalItems: 1,
+		TotalItems:   1,
+		StatusCounts: map[types.ReconcilerState]int{types.ReconcilerHealthy: 1},
 		Items: []Reconciler{
 			{
 				Name:        sampleReconciler,
@@ -48,6 +50,7 @@ var (
 				Kind:        "AgentHostname",
 				Process:     string(reconciler.ProcessController),
 				Mode:        string(reconciler.ModeLeader),
+				Status:      types.ReconcilerHealthy,
 				Leader:      sampleController,
 				RunsOn:      "the controller that holds the lease: " + sampleController,
 				Queue:       0,
@@ -64,6 +67,7 @@ var (
 		Kind:        "AgentHostname",
 		Process:     string(reconciler.ProcessController),
 		Mode:        string(reconciler.ModeLeader),
+		Status:      types.ReconcilerHealthy,
 		Leader:      sampleController,
 		RunsOn:      "the controller that holds the lease: " + sampleController,
 		Queue:       0,
@@ -95,6 +99,7 @@ var (
 		Kind:        "NATSRevocation",
 		Process:     string(reconciler.ProcessController),
 		Mode:        string(reconciler.ModeEach),
+		Status:      types.ReconcilerFailing,
 		Leader:      string(reconciler.ModeEach),
 		RunsOn:      "each controller: " + sampleController + ", controller-02",
 		Keys:        1,
@@ -135,6 +140,7 @@ var (
 		Kind:        "Cluster",
 		Process:     string(reconciler.ProcessController),
 		Mode:        string(reconciler.ModeLeader),
+		Status:      types.ReconcilerHealthy,
 		Leader:      sampleController,
 		RunsOn:      "the controller that holds the lease: " + sampleController,
 		Keys:        2,
@@ -185,6 +191,7 @@ var (
 		Kind:        "NATSRegistration",
 		Process:     string(reconciler.ProcessNATS),
 		Mode:        string(reconciler.ModeEach),
+		Status:      types.ReconcilerHealthy,
 		Leader:      string(reconciler.ModeEach),
 		RunsOn:      "each NATS server: " + sampleController,
 		NoPause:     true,

@@ -2,7 +2,11 @@
 
 package client
 
-import "time"
+import (
+	"time"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // ReconcilerDetail is the ReconcilerDetail of the spec.
 type ReconcilerDetail struct {
@@ -60,6 +64,9 @@ type ReconcilerDetail struct {
 	// controller, each agent or each NATS server, with the first three hosts by
 	// name.
 	RunsOn string `json:"runs_on"`
+
+	// ReconcilerState is the state of a reconciler in one word.
+	Status types.ReconcilerState `json:"status,omitzero"`
 }
 
 // ReconcilerHost is the ReconcilerHost of the spec.
@@ -119,6 +126,9 @@ type ReconcilerList struct {
 	// The reconcilers, by name.
 	Items []ReconcilerStatus `json:"items"`
 
+	// The count of the reconcilers of each status.
+	StatusCounts map[string]int `json:"status_counts,omitempty"`
+
 	// The number of reconcilers.
 	TotalItems int `json:"total_items"`
 }
@@ -172,6 +182,9 @@ type ReconcilerStatus struct {
 	// controller, each agent or each NATS server, with the first three hosts by
 	// name.
 	RunsOn string `json:"runs_on"`
+
+	// ReconcilerState is the state of a reconciler in one word.
+	Status types.ReconcilerState `json:"status,omitzero"`
 }
 
 // ReconcilerTimeline is the ReconcilerTimeline of the spec.

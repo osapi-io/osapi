@@ -47,3 +47,26 @@ func (ReconcilerOutcome) Values() []ReconcilerOutcome {
 func (o ReconcilerOutcome) Valid() bool {
 	return slices.Contains(o.Values(), o)
 }
+
+// ReconcilerState is the state of a reconciler in one word.
+type ReconcilerState string
+
+// The values of ReconcilerState.
+const (
+	// ReconcilerHealthy is a reconciler that runs, with no last error.
+	ReconcilerHealthy ReconcilerState = "healthy"
+	// ReconcilerPaused is a reconciler that a person paused.
+	ReconcilerPaused ReconcilerState = "paused"
+	// ReconcilerFailing is a reconciler that runs, with a last error.
+	ReconcilerFailing ReconcilerState = "error"
+)
+
+// Values are the states of a reconciler.
+func (ReconcilerState) Values() []ReconcilerState {
+	return []ReconcilerState{ReconcilerHealthy, ReconcilerPaused, ReconcilerFailing}
+}
+
+// Valid reports whether st is one of the values.
+func (st ReconcilerState) Valid() bool {
+	return slices.Contains(st.Values(), st)
+}

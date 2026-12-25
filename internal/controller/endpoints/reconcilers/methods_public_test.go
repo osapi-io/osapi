@@ -99,28 +99,37 @@ func (s *MethodsPublicTestSuite) TestList() {
 					},
 				}, nil)
 			},
-			want: reconcilers.ListResponse{TotalItems: 3, Items: []reconcilers.Reconciler{
-				{
-					Name:        "hostname",
-					Description: "Renames a host.",
-					Kind:        "AgentHostname",
-					Process:     "controller",
-					Mode:        "leader",
-					Leader:      "controller-01",
-					RunsOn:      "the controller that holds the lease: controller-01",
-					Keys:        3,
-					Ready:       2,
-					LastRun:     &runAt,
+			want: reconcilers.ListResponse{
+				TotalItems: 3,
+				StatusCounts: map[types.ReconcilerState]int{
+					types.ReconcilerHealthy: 2, types.ReconcilerPaused: 1,
 				},
-				{
-					Name: "cache", Process: "agent", Mode: "each", Leader: "each", Paused: true,
-					NoPause: true, LastError: "boom", RunsOn: "each agent: none yet",
+				Items: []reconcilers.Reconciler{
+					{
+						Name:        "hostname",
+						Description: "Renames a host.",
+						Kind:        "AgentHostname",
+						Process:     "controller",
+						Mode:        "leader",
+						Status:      types.ReconcilerHealthy,
+						Leader:      "controller-01",
+						RunsOn:      "the controller that holds the lease: controller-01",
+						Keys:        3,
+						Ready:       2,
+						LastRun:     &runAt,
+					},
+					{
+						Name: "cache", Process: "agent", Mode: "each", Leader: "each", Paused: true,
+						Status:  types.ReconcilerPaused,
+						NoPause: true, LastError: "boom", RunsOn: "each agent: none yet",
+					},
+					{
+						Name: "certs", Process: "nats", Mode: "each", Leader: "each",
+						Status: types.ReconcilerHealthy,
+						RunsOn: "each NATS server: nats-01, nats-02, nats-03 and 1 more",
+					},
 				},
-				{
-					Name: "certs", Process: "nats", Mode: "each", Leader: "each",
-					RunsOn: "each NATS server: nats-01, nats-02, nats-03 and 1 more",
-				},
-			}},
+			},
 		},
 		{
 			name:    "when the manager fails, it is an error",
@@ -193,6 +202,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Description: "Renames a host.",
 				Process:     "controller",
 				Mode:        "leader",
+				Status:      types.ReconcilerHealthy,
 				Leader:      "controller-01",
 				RunsOn:      "the controller that holds the lease: controller-01",
 				Results: []reconcilers.KeyResult{
@@ -237,6 +247,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			want: reconcilers.Detail{
 				Name: "hostname", Process: "controller", Mode: "each", Leader: "each", Queue: 1,
 				RunsOn:    "each controller: controller-01, controller-02",
+				Status:    types.ReconcilerFailing,
 				LastError: "controller-02: boom",
 				Hosts: []reconcilers.Host{
 					{Host: "controller-01", Keys: 2, Ready: 2},

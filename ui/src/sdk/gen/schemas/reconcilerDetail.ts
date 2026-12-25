@@ -6,6 +6,7 @@
  */
 import type { ReconcilerHost } from './reconcilerHost';
 import type { ReconcilerKeyResult } from './reconcilerKeyResult';
+import type { ReconcilerState } from './reconcilerState';
 
 export interface ReconcilerDetail {
   /** What it does, in one sentence. */
@@ -40,4 +41,5 @@ export interface ReconcilerDetail {
   results: ReconcilerKeyResult[];
   /** Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. */
   runs_on: string;
+  status?: ReconcilerState;
 }
