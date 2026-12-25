@@ -27,7 +27,7 @@ const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
 void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
 
 const { Timeline } = await import("@/components/domain/timeline");
-const { auditItem, requestWords, eventItem } = await import("@/lib/timeline");
+const { auditItem, eventItem } = await import("@/lib/timeline");
 type TimelineItem = import("@/components/domain/timeline").TimelineItem;
 
 const items: TimelineItem[] = [
@@ -131,7 +131,7 @@ describe("Timeline", () => {
     getAuditLogs.mockClear();
     renderTimeline({ auditPath: "/api/reconciler/cluster/" });
     await waitFor(() => expect(events()).toHaveLength(3));
-    expect(events()[1]).toContain("Ran it now");
+    expect(events()[1]).toContain("Ran reconciler cluster");
     expect(events()[1]).toContain("by osapi-cluster-apply");
     expect(events()[1]).not.toContain("/api/reconciler");
     expect(getAuditLogs.mock.calls[0][0]).toEqual({
@@ -155,51 +155,10 @@ describe("Timeline", () => {
   });
 });
 
-describe("requestWords", () => {
-  test.each<[string, string, string]>([
-    ["POST", "/api/reconciler/cluster/run", "Ran it now"],
-    ["POST", "/api/reconciler/cluster/pause", "Paused"],
-    ["POST", "/api/reconciler/cluster/resume", "Resumed"],
-    ["POST", "/api/admission/a1/admit", "Admitted"],
-    ["POST", "/api/admission/a1/reject", "Rejected"],
-    ["POST", "/api/admission/a1/revoke", "Revoked"],
-    ["DELETE", "/api/admission/a1", "Deleted"],
-    ["POST", "/api/agent/web-01/drain", "Drained"],
-    ["POST", "/api/agent/web-01/undrain", "Undrained"],
-    ["POST", "/api/job/j1/retry", "Retried"],
-    ["PUT", "/api/agent/config/web-01", "Updated"],
-    ["POST", "/api/pki/key", "Started the rotation of the key"],
-    ["POST", "/api/pki/nats", "Started the rotation of the certificate"],
-  ])("%s %s is %s", (method, path, want) => {
-    expect(requestWords({ ...entry, method, path })).toBe(want);
-  });
-
-  test.each<[string, string]>([
-    ["cert.create", "Made a certificate"],
-    ["cert.switch", "Switched the certificate"],
-    ["key.rotate", "Rotated the key"],
-    ["agent.key.forget", "Agent key forget"],
-  ])("a change with no request, %s, is %s", (action, want) => {
-    expect(
-      requestWords({ ...entry, method: "", path: "", operation_id: action }),
-    ).toBe(want);
-  });
-
-  test("another write is its operation in words", () => {
-    expect(
-      requestWords({
-        ...entry,
-        path: "/api/node/web-01/sysctl",
-        operation_id: "UpdateSysctl",
-      }),
-    ).toBe("Update sysctl");
-  });
-});
-
 describe("auditItem", () => {
-  test("a request is what it did, by whom, Done, and its path in the details", () => {
+  test("a request is the what of the API, by whom, Done, and its path in the details", () => {
     expect(auditItem(entry)).toMatchObject({
-      what: "Ran it now",
+      what: "Ran reconciler cluster",
       who: "osapi-cluster-apply",
       status: "done",
       label: "Done",

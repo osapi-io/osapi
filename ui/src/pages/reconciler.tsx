@@ -13,7 +13,7 @@ import {
   ReconcilerKeys,
 } from "@/components/domain/reconciler-detail";
 import { Timeline } from "@/components/domain/timeline";
-import { reconcilerItem, reconcilerStatus, runsOn } from "@/lib/reconciler";
+import { reconcilerItem } from "@/lib/reconciler";
 import type { ReconcilerDetail as Detail } from "@/sdk/gen/schemas";
 import {
   getReconciler,
@@ -152,7 +152,7 @@ export function ReconcilerPage() {
     <DetailPage
       parent={{ label: "Reconcilers", to: "/reconcilers" }}
       title={name}
-      status={d ? reconcilerStatus(d) : undefined}
+      status={d?.status}
       subtitle={
         d && (
           <>
@@ -165,7 +165,7 @@ export function ReconcilerPage() {
                     : undefined
                 }
               >
-                Runs on {runsOn(d)}
+                Runs on {d.runs_on}
                 {d.mode === "each" && ` ${healthy}/${hosts.length}`}
               </span>
               <span>

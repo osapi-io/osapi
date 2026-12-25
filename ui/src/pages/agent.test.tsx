@@ -61,6 +61,7 @@ void mock.module(auditPath, () => ({
             method: "POST",
             path: "/api/agent/web-01/drain",
             operation_id: "DrainAgent",
+            what: "Drained agent web-01",
             response_code: 202,
             source_ip: "192.0.2.5",
             duration_ms: 3,
@@ -279,7 +280,7 @@ describe("AgentPage", () => {
       "Raw",
     ]);
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
-    expect(await screen.findByText("Drained")).toBeTruthy();
+    expect(await screen.findByText("Drained agent web-01")).toBeTruthy();
     expect(screen.getByText("Started")).toBeTruthy();
     expect(auditCalls[0]).toMatchObject({ operation: "agent/web-01/" });
   });

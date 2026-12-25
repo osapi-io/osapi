@@ -10,7 +10,7 @@ import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
 import { useHostnames } from "@/hooks/use-hostnames";
 import { useJob } from "@/hooks/use-job";
-import { enumLabel, operationWords } from "@/lib/format";
+import { enumLabel } from "@/lib/format";
 import {
   deleteJobByID,
   retryJobByID,
@@ -126,7 +126,7 @@ export function JobPage() {
   return (
     <DetailPage
       parent={{ label: "Jobs", to: "/jobs" }}
-      title={j?.operation?.type ? operationWords(j.operation.type) : id}
+      title={j?.operation?.words || id}
       status={j?.status}
       subtitle={
         j && (

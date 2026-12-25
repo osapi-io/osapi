@@ -61,6 +61,7 @@ const certLog = [
       user: "controller",
       action: "cert.rotate",
       operation_id: "cert.rotate",
+      what: "Rotated a certificate",
       target: "controller-metrics",
     }),
   ),
@@ -69,6 +70,7 @@ const certLog = [
     user: "nats",
     action: "cert.switch",
     operation_id: "cert.switch",
+    what: "Switched a certificate",
     target: "nats",
     request_summary: "reason=trusted",
   }),
@@ -77,6 +79,7 @@ const certLog = [
     user: "controller",
     action: "cert.create",
     operation_id: "cert.create",
+    what: "Made a certificate",
     target: "api",
     request_summary: "file=/etc/osapi/api.crt",
   }),
@@ -156,7 +159,7 @@ describe("CertificatePage", () => {
     show("/certificates/hub/api");
     fireEvent.click(await screen.findByRole("tab", { name: /^Timeline/ }));
     expect(
-      await screen.findByText("Made the certificate: file=/etc/osapi/api.crt"),
+      await screen.findByText("Made a certificate: file=/etc/osapi/api.crt"),
     ).toBeTruthy();
     expect(screen.queryByText(/Switched/)).toBeNull();
     expect(screen.queryByText(/Rotated/)).toBeNull();
@@ -167,9 +170,7 @@ describe("CertificatePage", () => {
     show("/certificates/hub/nats");
     fireEvent.click(await screen.findByRole("tab", { name: /^Timeline/ }));
     expect(
-      await screen.findByText(
-        "Switched to the next certificate: reason=trusted",
-      ),
+      await screen.findByText("Switched a certificate: reason=trusted"),
     ).toBeTruthy();
     expect(screen.getByText("by alice")).toBeTruthy();
   });

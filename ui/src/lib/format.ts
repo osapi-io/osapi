@@ -143,14 +143,6 @@ export function operationType(operation?: { type: string }): string {
   return operation?.type || "Unknown";
 }
 
-/** An operation in plain words: sysctl · create for behavior.sysctl.create. */
-export function operationWords(type: string): string {
-  return type
-    .replace(/^behavior\./, "")
-    .split(".")
-    .join(" · ");
-}
-
 // formatLeft is the time until at, as 1m 05s, and 0s when it has passed.
 export function formatLeft(at: string | undefined, now: number): string {
   if (!at) return "-";

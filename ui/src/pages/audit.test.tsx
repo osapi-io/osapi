@@ -17,6 +17,7 @@ const entries = [
     roles: ["admin"],
     method: "POST",
     path: "/api/node/web-01/sysctl",
+    what: "Changed",
     response_code: 202,
     duration_ms: 12,
     source_ip: "192.0.2.1",
@@ -31,6 +32,7 @@ const entries = [
     roles: ["automation"],
     method: "GET",
     path: "/api/agent",
+    what: "Read",
     response_code: 200,
     duration_ms: 3,
     source_ip: "192.0.2.1",
@@ -44,6 +46,7 @@ const entries = [
     path: "",
     actor: "agent",
     action: "renew",
+    what: "Renewed",
     response_code: 200,
     duration_ms: 0,
     source_ip: "192.0.2.1",
@@ -78,7 +81,7 @@ void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
 
 const { Audit } = await import("@/pages/audit");
 const { AuditEntryPage } = await import("@/pages/audit-entry");
-const { auditOperation, auditResult } = await import("@/lib/audit");
+const { auditResult } = await import("@/lib/audit");
 
 const auth = {
   canCall: (op: string) =>
@@ -251,17 +254,15 @@ describe("Audit", () => {
     },
   );
 
-  test("a row opens its entry, with its result and Raw", async () => {
+  test("a row opens its entry, with its result, the what of the API and Raw", async () => {
     items = entries.slice(0, 1);
     renderAt("/audit");
     const row = (await screen.findByText("ops@example.com")).closest("tr")!;
-    expect(row.textContent).toStartWith("OkPOST /api/node/web-01/sysctl");
+    expect(row.textContent).toStartWith("OkChanged /api/node/web-01/sysctl");
     fireEvent.click(row);
     await waitFor(() => expect(getAuditLogByID).toHaveBeenCalledWith("e1"));
     expect(
-      await screen.findByRole("heading", {
-        name: "POST /api/node/web-01/sysctl",
-      }),
+      await screen.findByRole("heading", { name: "Changed" }),
     ).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Raw/ })).toBeTruthy();
   });
@@ -276,21 +277,5 @@ describe("auditResult", () => {
     [500, "failed"],
   ])("%d is %s", (code, want) => {
     expect(auditResult(code)).toBe(want);
-  });
-});
-
-describe("auditOperation", () => {
-  test.each<
-    [
-      string,
-      Partial<(typeof entries)[number]> & { operation_id?: string },
-      string,
-    ]
-  >([
-    ["an operation ID", { operation_id: "DeleteJobByID" }, "Delete job by ID"],
-    ["an action", { action: "agent.admit" }, "agent · admit"],
-    ["the path when it has neither", {}, "POST /api/node/web-01/sysctl"],
-  ])("%s", (_, more, want) => {
-    expect(auditOperation({ what: "", ...entries[0], ...more })).toBe(want);
   });
 });

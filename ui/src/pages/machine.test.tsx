@@ -79,6 +79,7 @@ const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
         method: "POST",
         path: "/api/admission/a1/admit",
         operation_id: "AdmitMachine",
+        what: "Admitted machine a1",
         response_code: 204,
         duration_ms: 3,
         roles: ["admin"],
@@ -141,7 +142,7 @@ describe("MachinePage", () => {
       return got;
     });
     expect(lines[0]).toContain("Admittedby system");
-    expect(lines[1]).toContain("Admittedby alice@example.com");
+    expect(lines[1]).toContain("Admitted machine a1by alice@example.com");
     expect(lines[1]).toContain("alice@example.com");
     expect(lines[2]).toContain("Enrollment requested");
     expect(screen.queryByText("version v1")).toBeNull();

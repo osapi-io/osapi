@@ -14,13 +14,6 @@ import { certSource, certStatus, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
 import type { AuditEntry, PKICert } from "@/sdk/gen/schemas";
 
-// The changes of a certificate that no request makes, in words.
-const actions: Record<string, string> = {
-  "cert.create": "Made the certificate",
-  "cert.switch": "Switched to the next certificate",
-  "cert.rotate": "Rotated the certificate",
-};
-
 /**
  * certItems is what happened to the certificate c, from the audit log:
  * each change that a process or a command on the host wrote, which the API
@@ -33,9 +26,7 @@ function certItems(c: PKICert, changes: TimelineItem[], asked: TimelineItem[]) {
     const e = a.details as AuditEntry;
     return {
       ...a,
-      what: [actions[e.action ?? ""] ?? a.what, e.request_summary]
-        .filter(Boolean)
-        .join(": "),
+      what: [a.what, e.request_summary].filter(Boolean).join(": "),
     };
   });
   return [...ofCert, ...(c.component === "nats" ? asked : [])];

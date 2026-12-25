@@ -2,25 +2,6 @@ import type { TimelineItem } from "@/components/domain/timeline";
 import { hostnameOf, type Hostnames } from "@/hooks/use-hostnames";
 import type { ReconcilerKeyResult } from "@/sdk/gen/schemas";
 
-/** Where a reconciler runs: on each of its processes, or on the leader. */
-export function runsOn(r: {
-  mode: string;
-  process: string;
-  leader?: string;
-}): string {
-  return r.mode === "each"
-    ? `each ${r.process}`
-    : `leader: ${r.leader || "none"}`;
-}
-
-/** The status of a reconciler: paused, error when a key failed, or healthy. */
-export function reconcilerStatus(r: {
-  paused: boolean;
-  last_error?: string;
-}): "paused" | "error" | "healthy" {
-  return r.paused ? "paused" : r.last_error ? "error" : "healthy";
-}
-
 /** The process of a reconciler, as the UI names it. */
 export function processLabel(p: string): string {
   return p === "nats" ? "NATS" : p.charAt(0).toUpperCase() + p.slice(1);

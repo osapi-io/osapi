@@ -20,6 +20,7 @@ const base: ReconcilerDetail = {
   mode: "leader",
   leader: "controller-01",
   runs_on: "the controller that holds the lease: controller-01",
+  status: "healthy",
   paused: false,
   no_pause: false,
   queue: 0,
@@ -61,6 +62,7 @@ const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
         method: "POST",
         path: "/api/reconciler/hostname/pause",
         operation_id: "PauseReconciler",
+        what: "Paused reconciler hostname",
         response_code: 204,
         duration_ms: 3,
         roles: ["admin"],
@@ -174,7 +176,7 @@ describe("ReconcilerPage", () => {
     renderPage();
     expect(await screen.findByText("Renames each machine.")).toBeTruthy();
     for (const want of [
-      "Runs on leader: controller-01",
+      "Runs on the controller that holds the lease: controller-01",
       "Ready 1/2",
       "Queue 2",
       "Errors 1",
@@ -191,6 +193,7 @@ describe("ReconcilerPage", () => {
       {
         mode: "each",
         process: "agent",
+        runs_on: "each agent: web-01, web-02",
         hosts: [
           { host: "web-01", queue: 0, keys: 1 },
           { host: "web-02", queue: 0, keys: 1, last_error: "boom" },
@@ -207,7 +210,9 @@ describe("ReconcilerPage", () => {
       screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "")),
     ).toEqual(want);
     if (change.mode === "each") {
-      expect(screen.getByText(/Runs on each agent 1\/2/)).toBeTruthy();
+      expect(
+        screen.getByText(/Runs on each agent: web-01, web-02 1\/2/),
+      ).toBeTruthy();
     }
   });
 
@@ -216,7 +221,7 @@ describe("ReconcilerPage", () => {
     allowed = ["GetReconciler", "GetAuditLogs"];
     getAuditLogs.mockClear();
     renderPage();
-    expect(await screen.findByText("Paused")).toBeTruthy();
+    expect(await screen.findByText("Paused reconciler hostname")).toBeTruthy();
     expect(getAuditLogs.mock.calls[0][0]).toEqual({
       writes: true,
       operation: "/api/reconciler/hostname/",

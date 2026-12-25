@@ -7,7 +7,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useHostnames } from "@/hooks/use-hostnames";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { operationWords } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
 import { jobDone } from "@/lib/steps";
 import {
@@ -26,13 +25,9 @@ type Job = NonNullable<ListJobsResponse["items"]>[number];
 
 const PAGE_SIZE = 20;
 
-/** The operation of a job in plain words, with its name in the tooltip. */
-function Operation({ type }: { type?: string }) {
-  return (
-    <span title={type}>
-      {type ? operationWords(type) : "Unknown operation"}
-    </span>
-  );
+/** The operation of a job in the words of the API, with its type in the tooltip. */
+function Operation({ op }: { op?: { type: string; words: string } }) {
+  return <span title={op?.type}>{op?.words || "Unknown operation"}</span>;
 }
 
 /**
@@ -129,7 +124,7 @@ export function Jobs() {
         status={() => "failed"}
         statusTitle={(dl) => dl.error}
         nameHeader="Operation"
-        name={(dl) => <Operation type={dl.operation?.type} />}
+        name={(dl) => <Operation op={dl.operation} />}
         to={(dl) => (dl.job_id ? `/jobs/${dl.job_id}` : undefined)}
         empty="No dead letters: each job reached an agent."
         columns={[
@@ -179,7 +174,7 @@ export function Jobs() {
       getRowKey={(job) => job.id ?? ""}
       status={(job) => job.status ?? "unknown"}
       nameHeader="Operation"
-      name={(job) => <Operation type={job.operation?.type} />}
+      name={(job) => <Operation op={job.operation} />}
       to={(job) => (job.id ? `/jobs/${job.id}` : undefined)}
       columns={[
         // The target the request gave; a job stored before targets were

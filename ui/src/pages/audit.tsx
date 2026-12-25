@@ -17,7 +17,7 @@ import {
 } from "@/hooks/use-hostnames";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { auditOperation, auditResult } from "@/lib/audit";
+import { auditResult } from "@/lib/audit";
 import { patchParams } from "@/lib/search-params";
 import {
   getAuditExport,
@@ -238,12 +238,10 @@ export function Audit() {
       nameHeader="Operation"
       name={(e) => (
         <>
-          {auditOperation(e)}{" "}
-          {e.operation_id && (
-            <span className="text-small font-normal text-text-muted">
-              {e.path || e.target}
-            </span>
-          )}
+          {e.what}{" "}
+          <span className="text-small font-normal text-text-muted">
+            {e.path || e.target}
+          </span>
         </>
       )}
       to={(e) => `/audit/${encodeURIComponent(e.id)}`}

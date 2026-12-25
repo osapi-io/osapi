@@ -94,10 +94,16 @@ const entries = [
   entry({
     id: "api",
     operation_id: "cert.create",
+    what: "Made a certificate",
     target: "api",
     timestamp: "2026-12-20T10:03:00Z",
   }),
-  entry({ id: "nats", operation_id: "cert.switch", target: "nats" }),
+  entry({
+    id: "nats",
+    operation_id: "cert.switch",
+    what: "Switched a certificate",
+    target: "nats",
+  }),
   entry({
     id: "person",
     actor: "user",
@@ -105,6 +111,7 @@ const entries = [
     method: "POST",
     path: "/api/pki/key",
     operation_id: "RotatePKIKey",
+    what: "Started the rotation of the key",
     response_code: 202,
     timestamp: "2026-12-20T10:01:00Z",
   }),
@@ -251,6 +258,6 @@ describe("ProcessPage", () => {
       expect(got).toHaveLength(1);
       return got;
     });
-    expect(lines[0]).toContain("Switched the certificate");
+    expect(lines[0]).toContain("Switched a certificate");
   });
 });
