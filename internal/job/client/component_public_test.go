@@ -148,3 +148,130 @@ func (s *ComponentPublicTestSuite) TestListComponents() {
 		})
 	}
 }
+
+func (s *ComponentPublicTestSuite) TestComponentTimeline() {
+	at := time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
+	event := func(host string, sec int) string {
+		return `{"timestamp":"` + at.Add(time.Duration(sec)*time.Second).Format(time.RFC3339) +
+			`","component":"controller","hostname":"` + host + `","event":"started"}`
+	}
+	tests := []struct {
+		name         string
+		state        string
+		component    string
+		host         string
+		setup        func()
+		validateFunc func([]job.ComponentEvent, error)
+	}{
+		{
+			name:  "with no filter, each event of each component, newest first, without one that is gone or does not decode",
+			state: "state",
+			setup: func() {
+				s.nc.EXPECT().KVKeys(gomock.Any(), "state", "component.*.*.>").
+					Return([]string{"component.a", "component.b", "component.gone", "component.bad"}, nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.a").
+					Return(s.entry(event("hub", 1)), nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.b").
+					Return(s.entry(event("web-01", 2)), nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.gone").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().
+					KVGet(gomock.Any(), "state", "component.bad").
+					Return(s.entry(`{`), nil)
+			},
+			validateFunc: func(got []job.ComponentEvent, err error) {
+				s.Require().NoError(err)
+				s.Equal([]job.ComponentEvent{
+					{
+						Timestamp: at.Add(2 * time.Second),
+						Component: "controller",
+						Hostname:  "web-01",
+						Event:     "started",
+					},
+					{
+						Timestamp: at.Add(time.Second),
+						Component: "controller",
+						Hostname:  "hub",
+						Event:     "started",
+					},
+				}, got)
+			},
+		},
+		{
+			name:      "with a type and a host, the keys of that component only",
+			state:     "state",
+			component: "nats",
+			host:      "web-01.example.ts.net",
+			setup: func() {
+				s.nc.EXPECT().
+					KVKeys(gomock.Any(), "state", "component.nats.web_01_example_ts_net.>").
+					Return(nil, jetstream.ErrNoKeysFound)
+			},
+			validateFunc: func(got []job.ComponentEvent, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
+				s.NotNil(got)
+			},
+		},
+		{
+			name:  "with a host, not the events of a host with the same sanitized name",
+			state: "state",
+			host:  "web-01",
+			setup: func() {
+				s.nc.EXPECT().KVKeys(gomock.Any(), "state", "component.*.web_01.>").
+					Return([]string{"component.a", "component.b"}, nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.a").
+					Return(s.entry(event("web-01", 1)), nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.b").
+					Return(s.entry(event("web.01", 2)), nil)
+			},
+			validateFunc: func(got []job.ComponentEvent, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Equal("web-01", got[0].Hostname)
+			},
+		},
+		{
+			name:  "keys that cannot be listed are the error",
+			state: "state",
+			setup: func() {
+				s.nc.EXPECT().KVKeys(gomock.Any(), "state", "component.*.*.>").
+					Return(nil, errors.New("kv down"))
+			},
+			validateFunc: func(_ []job.ComponentEvent, err error) {
+				s.ErrorContains(err, "list the timeline of the components: kv down")
+			},
+		},
+		{
+			name:  "an event that cannot be read is the error",
+			state: "state",
+			setup: func() {
+				s.nc.EXPECT().KVKeys(gomock.Any(), "state", "component.*.*.>").
+					Return([]string{"component.a"}, nil)
+				s.nc.EXPECT().KVGet(gomock.Any(), "state", "component.a").
+					Return(nil, errors.New("kv down"))
+			},
+			validateFunc: func(_ []job.ComponentEvent, err error) {
+				s.ErrorContains(err, "component.a: kv down")
+			},
+		},
+		{
+			name:  "with no state bucket it is an error",
+			setup: func() {},
+			validateFunc: func(_ []job.ComponentEvent, err error) {
+				s.ErrorContains(err, "agent state bucket not configured")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			c, err := client.New(slog.Default(), s.nc, &client.Options{
+				Timeout: time.Second, JobsBucket: "jobs", StateBucket: tc.state,
+			})
+			s.Require().NoError(err)
+			tc.setup()
+
+			tc.validateFunc(c.ComponentTimeline(context.Background(), tc.component, tc.host))
+		})
+	}
+}

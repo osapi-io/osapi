@@ -17,18 +17,20 @@ the same.
 | Description | Check the health of the controller |
 | Area        | fleet                              |
 
-### Methods (3)
+### Methods (4)
 
-| NAME     | VERB | PATH               | PERMISSION    | OPERATION ID    |
-| -------- | ---- | ------------------ | ------------- | --------------- |
-| liveness | GET  | /api/health        | none (public) | GetHealth       |
-| ready    | GET  | /api/health/ready  | none (public) | GetHealthReady  |
-| status   | GET  | /api/health/status | health:read   | GetHealthStatus |
+| NAME     | VERB | PATH                 | PERMISSION    | OPERATION ID      |
+| -------- | ---- | -------------------- | ------------- | ----------------- |
+| liveness | GET  | /api/health          | none (public) | GetHealth         |
+| ready    | GET  | /api/health/ready    | none (public) | GetHealthReady    |
+| status   | GET  | /api/health/status   | health:read   | GetHealthStatus   |
+| timeline | GET  | /api/health/timeline | health:read   | GetHealthTimeline |
 
-### Types (3)
+### Types (4)
 
-| NAME     | INPUT                               | OUTPUT                                                                                                                                    |
-| -------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| liveness | LivenessInput                       | Response &#123; status &#125;                                                                                                             |
-| ready    | ReadyInput                          | ReadyResponse &#123; status, error &#125;                                                                                                 |
-| status   | StatusInput &#123; component &#125; | StatusResponse &#123; status, version, uptime, checks, registry, jobs, streams, kv_buckets, object_stores, consumers, nats, agents &#125; |
+| NAME     | INPUT                                                     | OUTPUT                                                                                                                                    |
+| -------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| liveness | LivenessInput                                             | Response &#123; status &#125;                                                                                                             |
+| ready    | ReadyInput                                                | ReadyResponse &#123; status, error &#125;                                                                                                 |
+| status   | StatusInput &#123; component &#125;                       | StatusResponse &#123; status, version, uptime, checks, registry, jobs, streams, kv_buckets, object_stores, consumers, nats, agents &#125; |
+| timeline | TimelineInput &#123; component, host, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                |

@@ -327,6 +327,7 @@ const (
 	OperationIDGetFileStale             OperationID = "GetFileStale"
 	OperationIDGetFiles                 OperationID = "GetFiles"
 	OperationIDGetHealthStatus          OperationID = "GetHealthStatus"
+	OperationIDGetHealthTimeline        OperationID = "GetHealthTimeline"
 	OperationIDGetJobByID               OperationID = "GetJobByID"
 	OperationIDGetJobs                  OperationID = "GetJobs"
 	OperationIDGetNodeCertificate       OperationID = "GetNodeCertificate"

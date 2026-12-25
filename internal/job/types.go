@@ -225,6 +225,18 @@ type TimelineEvent struct {
 	MachineID string `json:"-"`
 }
 
+// ComponentEvent is an event of the timeline of a controller or of a NATS
+// server. The process writes it to the state bucket, as an agent writes its
+// TimelineEvent, under ComponentEventKey.
+type ComponentEvent struct {
+	Timestamp time.Time `json:"timestamp"`
+	// Component is controller or nats.
+	Component string `json:"component"`
+	Hostname  string `json:"hostname"`
+	Event     string `json:"event"`
+	Message   string `json:"message,omitempty"`
+}
+
 // QueueStats represents statistics about the job queue.
 type QueueStats struct {
 	TotalJobs    int                     `json:"total_jobs"`

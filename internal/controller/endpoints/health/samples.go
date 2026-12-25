@@ -20,7 +20,12 @@
 
 package health
 
-import "github.com/osapi-io/osapi/internal/natsconn"
+import (
+	"time"
+
+	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // The version, the uptime and the host of the samples.
 const (
@@ -30,10 +35,43 @@ const (
 )
 
 // The sample answers of the examples, which the docs page of each command
-// shows as the CLI prints them.
+// shows as the CLI prints them. Their times are relative to the time that the
+// docs generator fixes, 2026-01-15 10:00 UTC.
 var (
+	sampleAt = time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
+
 	sampleLiveness = Response{Status: "ok"}
 	sampleReady    = ReadyResponse{Status: "ready"}
+
+	// sampleTimeline is a controller that took a lease after its start, with
+	// a part that failed.
+	sampleTimeline = TimelineResponse{Items: []ComponentEvent{
+		{
+			Time:      sampleAt,
+			Component: string(types.ComponentController),
+			Host:      sampleHost,
+			Event:     "health_changed",
+			Message:   "controller.pki: ok → error: authcallout: no account",
+		},
+		{
+			Time: sampleAt.Add(
+				-time.Minute,
+			),
+			Component: string(types.ComponentController),
+			Host:      sampleHost,
+			Event:     "lease_taken",
+			Message:   "hostname",
+		},
+		{
+			Time: sampleAt.Add(
+				-time.Minute,
+			),
+			Component: string(types.ComponentController),
+			Host:      sampleHost,
+			Event:     "started",
+			Message:   "Started version " + sampleVersion,
+		},
+	}}
 
 	sampleStatus = StatusResponse{
 		Status:  "ok",

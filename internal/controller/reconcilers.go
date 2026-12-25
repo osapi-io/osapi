@@ -98,7 +98,8 @@ func provide(
 }
 
 // newReconcilers makes the reconcile bucket, gives each reconciler its deps, or
-// its step of steps, and makes the manager, which Start runs.
+// its step of steps, and makes the manager, which Start runs. event writes the
+// lease that the controller takes or loses to its timeline.
 // The controller does not start when the bucket does not open: the API's
 // reconciler group reads it. With no store of the Cluster spec, the Cluster
 // reconciler does not run.
@@ -113,6 +114,7 @@ func newReconcilers(
 	enrolled enrollment,
 	clusterStore *clusterspec.Store,
 	steps map[*reconciler.Definition]reconciler.Step,
+	event func(ctx context.Context, event string, message string),
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
@@ -199,5 +201,6 @@ func newReconcilers(
 		Log:         log,
 		Host:        host,
 		Loops:       conn.Jobs.ListLoops,
+		Event:       event,
 	})
 }

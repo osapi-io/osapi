@@ -69,8 +69,10 @@ type Server struct {
 	server *natsembedded.Server
 	nc     *natsclient.Client
 	// registryBucket is the KV bucket of the registry, or "" when the config
-	// names none.
+	// names none, and stateBucket the state bucket, which gets the timeline of
+	// the server, or "" for none.
 	registryBucket string
+	stateBucket    string
 	// loops runs the loops of the server, or is nil before StartLoops, and
 	// heartbeat writes its registration, or is nil for none.
 	loops     *reconciler.Manager
@@ -224,6 +226,7 @@ func New(
 		server:         s,
 		nc:             nc,
 		registryBucket: registryBucket(sc.Namespace, cfg),
+		stateBucket:    stateBucket(sc.Namespace, cfg),
 		follower:       follower,
 		followKey:      followKey,
 		certs:          certs,
@@ -283,6 +286,18 @@ func registryBucket(
 	}
 
 	return bus.RegistryKV(namespace, cfg.Registry).Bucket
+}
+
+// stateBucket is the state bucket of the config, or "" when it names none.
+func stateBucket(
+	namespace string,
+	cfg config.NATS,
+) string {
+	if cfg.State.Bucket == "" {
+		return ""
+	}
+
+	return bus.StateKV(namespace, cfg.State).Bucket
 }
 
 // selfMadeOperator is the operator auth of the credentials in

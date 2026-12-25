@@ -20,13 +20,32 @@
 
 package health
 
-import "context"
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/job"
+)
 
 // Deps is what the health group's handlers use.
 type Deps struct {
 	// Health checks the controller's dependencies and reports the status
 	// of each component.
 	Health Reporter
+	// Timeline reads the timeline of the controllers and the NATS servers:
+	// the job client.
+	Timeline TimelineReader
+}
+
+// TimelineReader reads the events that the controllers and the NATS servers write to
+// the state bucket.
+type TimelineReader interface {
+	// ComponentTimeline is the timeline, newest first, of the type component
+	// and the host hostname, or of each one that is "".
+	ComponentTimeline(
+		ctx context.Context,
+		component string,
+		hostname string,
+	) ([]job.ComponentEvent, error)
 }
 
 // Reporter checks the controller's health. internal/controller/health is

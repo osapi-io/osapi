@@ -33,6 +33,8 @@ var examples = []struct {
 	{"ready", "Readiness probe", runReady},
 	{"status", "System status and component health", runStatus},
 	{"status-2", "System status and component health, with --component agent", runStatus2},
+	{"timeline", "The timeline of the controllers and the NATS servers", runTimeline},
+	{"timeline-2", "The timeline of the controllers and the NATS servers, with --component nats --host osapi-01 --json", runTimeline2},
 }
 
 // runLiveness runs the example liveness: liveness probe.
@@ -80,6 +82,35 @@ func runStatus2(
 	c *client.Client,
 ) error {
 	resp, err := c.Health.Status(ctx, client.HealthStatusParams{Component: types.ComponentType("agent")})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runTimeline runs the example timeline: the timeline of the controllers and the NATS servers.
+func runTimeline(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Health.Timeline(ctx, client.HealthTimelineParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runTimeline2 runs the example timeline-2: the timeline of the controllers and the NATS servers, with --component nats --host osapi-01 --json.
+func runTimeline2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Health.Timeline(ctx, client.HealthTimelineParams{
+		Component: types.ComponentType("nats"),
+		Host:      "osapi-01",
+	})
 	if err != nil {
 		return err
 	}

@@ -52,6 +52,7 @@ export const OperationID = {
   GetFileStale: 'GetFileStale',
   GetFiles: 'GetFiles',
   GetHealthStatus: 'GetHealthStatus',
+  GetHealthTimeline: 'GetHealthTimeline',
   GetJobByID: 'GetJobByID',
   GetJobs: 'GetJobs',
   GetNodeCertificate: 'GetNodeCertificate',

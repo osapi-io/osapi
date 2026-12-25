@@ -78,6 +78,21 @@ func (mr *MockJobClientMockRecorder) CheckDrainFlag(ctx, hostname any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckDrainFlag", reflect.TypeOf((*MockJobClient)(nil).CheckDrainFlag), ctx, hostname)
 }
 
+// ComponentTimeline mocks base method.
+func (m *MockJobClient) ComponentTimeline(ctx context.Context, component, hostname string) ([]job.ComponentEvent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ComponentTimeline", ctx, component, hostname)
+	ret0, _ := ret[0].([]job.ComponentEvent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ComponentTimeline indicates an expected call of ComponentTimeline.
+func (mr *MockJobClientMockRecorder) ComponentTimeline(ctx, component, hostname any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComponentTimeline", reflect.TypeOf((*MockJobClient)(nil).ComponentTimeline), ctx, component, hostname)
+}
+
 // ConsumeJobs mocks base method.
 func (m *MockJobClient) ConsumeJobs(ctx context.Context, streamName, consumerName string, handler client.JetStreamMessageHandler, opts *client.ConsumeOptions) error {
 	m.ctrl.T.Helper()

@@ -254,6 +254,13 @@ type JobClient interface {
 	ListComponents(
 		ctx context.Context,
 	) ([]job.ComponentRegistration, error)
+	// ComponentTimeline is the timeline of the controllers and the NATS
+	// servers, newest first, of one type and one host, or of each.
+	ComponentTimeline(
+		ctx context.Context,
+		component string,
+		hostname string,
+	) ([]job.ComponentEvent, error)
 
 	// Agent config, which the controller holds for each agent.
 	GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error)

@@ -5,8 +5,10 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  ComponentTimeline,
   ErrorResponse,
   GetHealthStatusParams,
+  GetHealthTimelineParams,
   HealthResponse,
   ReadyResponse,
   StatusResponse
@@ -161,6 +163,71 @@ export const getGetHealthStatusUrl = (params?: GetHealthStatusParams,) => {
 export const getHealthStatus = async (params?: GetHealthStatusParams, options?: Parameters<typeof apiFetch>[1]): Promise<getHealthStatusResponse> => {
 
   return apiFetch<getHealthStatusResponse>(getGetHealthStatusUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getHealthTimelineResponse200 = {
+  data: ComponentTimeline
+  status: 200
+}
+
+export type getHealthTimelineResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getHealthTimelineResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getHealthTimelineResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getHealthTimelineResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getHealthTimelineResponseSuccess = (getHealthTimelineResponse200) & {
+  headers: Headers;
+};
+export type getHealthTimelineResponseError = (getHealthTimelineResponse400 | getHealthTimelineResponse401 | getHealthTimelineResponse403 | getHealthTimelineResponse500) & {
+  headers: Headers;
+};
+
+export type getHealthTimelineResponse = (getHealthTimelineResponseSuccess | getHealthTimelineResponseError)
+
+export const getGetHealthTimelineUrl = (params?: GetHealthTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/health/timeline?${stringifiedParams}` : `/api/health/timeline`
+}
+
+/**
+ * Returns the events of each controller and each NATS server, newest first, a page at a time: at most limit events, 100 when the request names none. Each process writes its own events: started, stopped, health_changed for a part whose status changed, lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch of the certificate of NATS. next is the after of the page that follows, and it is empty on the last page. A token with a target scope gets only the events of its hosts.
+ * @summary The timeline of the controllers and the NATS servers
+ */
+export const getHealthTimeline = async (params?: GetHealthTimelineParams, options?: Parameters<typeof apiFetch>[1]): Promise<getHealthTimelineResponse> => {
+
+  return apiFetch<getHealthTimelineResponse>(getGetHealthTimelineUrl(params),
   {
     ...options,
     method: 'GET'

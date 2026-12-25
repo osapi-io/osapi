@@ -14,8 +14,48 @@ import (
 	reflect "reflect"
 
 	health "github.com/osapi-io/osapi/internal/controller/endpoints/health"
+	job "github.com/osapi-io/osapi/internal/job"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockTimelineReader is a mock of TimelineReader interface.
+type MockTimelineReader struct {
+	ctrl     *gomock.Controller
+	recorder *MockTimelineReaderMockRecorder
+	isgomock struct{}
+}
+
+// MockTimelineReaderMockRecorder is the mock recorder for MockTimelineReader.
+type MockTimelineReaderMockRecorder struct {
+	mock *MockTimelineReader
+}
+
+// NewMockTimelineReader creates a new mock instance.
+func NewMockTimelineReader(ctrl *gomock.Controller) *MockTimelineReader {
+	mock := &MockTimelineReader{ctrl: ctrl}
+	mock.recorder = &MockTimelineReaderMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockTimelineReader) EXPECT() *MockTimelineReaderMockRecorder {
+	return m.recorder
+}
+
+// ComponentTimeline mocks base method.
+func (m *MockTimelineReader) ComponentTimeline(ctx context.Context, component, hostname string) ([]job.ComponentEvent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ComponentTimeline", ctx, component, hostname)
+	ret0, _ := ret[0].([]job.ComponentEvent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ComponentTimeline indicates an expected call of ComponentTimeline.
+func (mr *MockTimelineReaderMockRecorder) ComponentTimeline(ctx, component, hostname any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComponentTimeline", reflect.TypeOf((*MockTimelineReader)(nil).ComponentTimeline), ctx, component, hostname)
+}
 
 // MockReporter is a mock of Reporter interface.
 type MockReporter struct {

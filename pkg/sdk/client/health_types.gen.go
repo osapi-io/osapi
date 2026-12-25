@@ -2,7 +2,11 @@
 
 package client
 
-import types "github.com/osapi-io/osapi/pkg/sdk/types"
+import (
+	"time"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // AgentDetail is the AgentDetail of the spec.
 type AgentDetail struct {
@@ -98,6 +102,35 @@ type ComponentEntry struct {
 
 	// Build version of the component's binary.
 	Version string `json:"version,omitempty"`
+}
+
+// ComponentEvent is the ComponentEvent of the spec.
+type ComponentEvent struct {
+	// controller or nats.
+	Component string `json:"component"`
+
+	// What happened: started, stopped, health_changed, lease_taken, lease_lost or
+	// cert_rotated.
+	Event string `json:"event"`
+
+	// The host of the component.
+	Host string `json:"host"`
+
+	// What the event tells: the version, the reconciler of a lease, the old and
+	// the new status of a part, or the fingerprints of a certificate.
+	Message string `json:"message,omitempty"`
+
+	// When it happened.
+	Time time.Time `json:"time"`
+}
+
+// ComponentTimeline is the ComponentTimeline of the spec.
+type ComponentTimeline struct {
+	// The events of the page, newest first.
+	Items []ComponentEvent `json:"items"`
+
+	// The after of the next page. Empty on the last page.
+	Next string `json:"next,omitempty"`
 }
 
 // HealthResponse is the HealthResponse of the spec.

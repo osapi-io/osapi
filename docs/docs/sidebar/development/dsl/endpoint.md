@@ -583,6 +583,15 @@ parts, for the health, controller, nats and agent groups.
 
 Use: For a group that reports whether a part of osapi is up.
 
+### `Timeline`
+
+The job client, as the reader of the events that each controller and NATS server
+writes to the state bucket: started, stopped, a part that changed its health, a
+lease and a certificate.
+
+Use: For the health group's timeline. The timeline of an agent comes with the
+agent, from the agent group.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token

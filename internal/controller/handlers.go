@@ -125,7 +125,7 @@ func handlers(
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
 			auditEndpoint.Deps{Store: d.auditStore},
 			jobEndpoint.Deps{Jobs: d.jobs},
-			healthEndpoint.Deps{Health: reporter},
+			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),

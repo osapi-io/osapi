@@ -19,23 +19,32 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package heartbeat writes the registration of a component that is not an agent,
-// for example the controller or the NATS server, to the registry KV bucket.
+// for example the controller or the NATS server, to the registry KV bucket, and
+// the events of its timeline to the state bucket.
 package heartbeat
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
+
+// tracerName is the tracer of the heartbeat.
+const tracerName = "osapi-heartbeat"
 
 // heartbeatMarshalFn is the JSON marshal function (injectable for testing).
 var heartbeatMarshalFn = json.Marshal
@@ -59,6 +68,10 @@ type Heartbeat struct {
 	crypto          *cryptoreport.Report
 	// registered is true after the first registration that NATS took.
 	registered bool
+	// stateBucket gets the events of the timeline, or is "" for none.
+	stateBucket string
+	// health is each sub-component at the last write, or nil before it.
+	health map[string]job.SubComponentInfo
 }
 
 // RegistryStore writes and removes a registration in a KV bucket, and gives
@@ -96,6 +109,9 @@ type Options struct {
 	Loops func() []job.Loop
 	// Crypto is the crypto of the component's process.
 	Crypto *cryptoreport.Report
+	// StateBucket is the state bucket, which gets the events of the timeline
+	// of the component. Empty, the component writes no timeline.
+	StateBucket string
 }
 
 // deregisterTimeout is the longest wait for the delete of the registration
@@ -121,14 +137,19 @@ func New(
 		subComponents:   opts.SubComponents,
 		loops:           opts.Loops,
 		crypto:          opts.Crypto,
+		stateBucket:     opts.StateBucket,
 	}
 }
 
 // Write writes one registration. A read of the process that fails leaves its
-// part out: the registration still shows that the component runs.
+// part out: the registration still shows that the component runs. The first
+// registration that NATS takes is the event started, and a sub-component whose
+// status changed since the last write is the event health_changed.
 func (h *Heartbeat) Write(
 	ctx context.Context,
 ) error {
+	subs := h.subComponents()
+	h.noteHealth(ctx, subs)
 	reg := job.ComponentRegistration{
 		Type:          h.componentType,
 		Hostname:      h.hostname,
@@ -136,7 +157,7 @@ func (h *Heartbeat) Write(
 		RegisteredAt:  time.Now(),
 		StartedAt:     h.startedAt,
 		Version:       h.version,
-		SubComponents: h.subComponents(),
+		SubComponents: subs,
 		Crypto:        h.crypto,
 		NATS:          natsconn.From(h.kv.Connection()),
 	}
@@ -169,6 +190,7 @@ func (h *Heartbeat) Write(
 	if !h.registered {
 		h.registered = true
 		msg = "registered in component registry"
+		h.Event(ctx, "started", "Started version "+h.version)
 	}
 	h.logger.Info(
 		msg,
@@ -189,6 +211,7 @@ func (h *Heartbeat) Deregister(
 	ctx, cancel := context.WithTimeout(ctx, deregisterTimeout)
 	defer cancel()
 
+	h.Event(ctx, "stopped", "Stopped")
 	key := h.registryKey()
 	if err := h.kv.KVDelete(ctx, h.registryBucket, key); err != nil {
 		h.logger.Warn(
@@ -207,6 +230,62 @@ func (h *Heartbeat) Deregister(
 		slog.String("type", h.componentType),
 		slog.String("key", key),
 	)
+}
+
+// Event writes an event of the timeline of the component to the state bucket,
+// in a component.event span, as an agent writes its own. The span is a root
+// when ctx has none: a lease, a timer or a stop starts no trace. With no state
+// bucket it writes nothing. A write that fails is logged: the component runs
+// on, and the event is lost.
+func (h *Heartbeat) Event(
+	ctx context.Context,
+	event string,
+	message string,
+) {
+	if h.stateBucket == "" {
+		return
+	}
+	ctx, span := opspan.Root(ctx, tracerName, "component.event",
+		attribute.String("osapi.component.type", h.componentType),
+		attribute.String("osapi.component.event", event))
+	now := time.Now()
+	//nolint:errcheck // an event of strings and a time always marshals
+	data, _ := json.Marshal(job.ComponentEvent{
+		Timestamp: now, Component: h.componentType, Hostname: h.hostname,
+		Event: event, Message: message,
+	})
+	_, err := h.kv.KVPut(ctx, h.stateBucket,
+		job.ComponentEventKey(h.componentType, h.hostname, event, now), data)
+	if err = opspan.End(span, err); err != nil {
+		h.logger.Warn("failed to write an event of the timeline",
+			slog.String("event", event), slog.String("error", err.Error()))
+	}
+}
+
+// noteHealth writes the event health_changed for each sub-component of subs
+// whose status is not the one of the last write, with the old and the new
+// status and the error. The first write is the start, and has no change.
+func (h *Heartbeat) noteHealth(
+	ctx context.Context,
+	subs map[string]job.SubComponentInfo,
+) {
+	if h.health != nil {
+		for _, name := range slices.Sorted(maps.Keys(subs)) {
+			was, now := h.health[name], subs[name]
+			if was.Status == now.Status {
+				continue
+			}
+			msg := name + ": " + cmp.Or(was.Status, "none") + " → " + now.Status
+			if now.Error != "" {
+				msg += ": " + now.Error
+			}
+			h.Event(ctx, "health_changed", msg)
+		}
+	}
+	h.health = maps.Clone(subs)
+	if h.health == nil {
+		h.health = map[string]job.SubComponentInfo{}
+	}
 }
 
 // registryKey returns the KV key for this component's registration entry.

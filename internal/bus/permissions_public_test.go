@@ -312,7 +312,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			},
 		},
 		{
-			name:      "setup makes and updates each stream, reads the records of the state bucket, writes the offer of its certificate and an audit entry, and nothing else",
+			name:      "setup makes and updates each stream, reads the records of the state bucket, writes the offer of its certificate, its timeline and an audit entry, and nothing else",
 			role:      bus.RoleSetup,
 			namespace: "osapi",
 			validateFunc: func(p bus.Permissions, err error) {
@@ -326,11 +326,14 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$KV.osapi-agent-registry.agents.server",
 					"$JS.API.DIRECT.GET.KV_osapi-agent-state.$KV.osapi-agent-state.pki.controller",
 					"$KV.osapi-agent-state.pki.cert.nats.offer",
+					"$KV.osapi-agent-state.component.nats.hub.started.1797798665123456789",
 					"osapi.audit.e1",
 				))
 				s.Empty(granted(p.Publish,
 					"$KV.osapi-agent-state.pki.cert.nats",
 					"$KV.osapi-agent-state.pki.controller",
+					"$KV.osapi-agent-state.component.controller.hub.started.1797798665123456789",
+					"$KV.osapi-agent-state.timeline.m1.started.1797798665123456789",
 					"$JS.API.STREAM.DELETE.osapi-JOBS",
 					"$KV.osapi-secrets.x",
 					"osapi.jobs.modify._all",

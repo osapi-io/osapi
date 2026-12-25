@@ -514,6 +514,13 @@ func Services() []ServiceSpec {
 			Name:       "Status",
 			Permission: "health:read",
 			Result:     "StatusResponse",
+		}, {
+			Doc:        "The timeline of the controllers and the NATS servers",
+			Examples:   2,
+			HTTP:       "GET /api/health/timeline",
+			Name:       "Timeline",
+			Permission: "health:read",
+			Result:     "ComponentTimeline",
 		}},
 		Name: "Health",
 		Node: false,
