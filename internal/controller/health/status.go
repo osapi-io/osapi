@@ -486,6 +486,9 @@ func (h *Health) populateMetrics(
 			}
 			if e.Crypto != nil {
 				entry.FIPS = e.Crypto.Verdict()
+				entry.FIPSMode = e.Crypto.Mode
+				approved := e.Crypto.Approved()
+				entry.FIPSApproved = &approved
 			}
 			if len(e.Conditions) > 0 {
 				entry.Conditions = append([]types.ConditionType(nil), e.Conditions...)

@@ -56,6 +56,8 @@ With `--json`, the API's response:
       },
       "version": "v1.4.0",
       "fips": "off",
+      "fips_mode": "off",
+      "fips_approved": false,
       "crypto": {
         "go": "go1.27.3",
         "module": "v1.0.0",

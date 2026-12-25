@@ -8,6 +8,7 @@ import type { AgentInfoFacts } from './agentInfoFacts';
 import type { AgentInfoLabels } from './agentInfoLabels';
 import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
+import type { FIPSMode } from './fIPSMode';
 import type { LoadAverageResponse } from './loadAverageResponse';
 import type { MemoryResponse } from './memoryResponse';
 import type { NATSConnection } from './nATSConnection';
@@ -41,6 +42,9 @@ export interface AgentInfo {
   fingerprint?: string;
   /** The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. */
   fips?: string;
+  /** Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. */
+  fips_approved?: boolean;
+  fips_mode?: FIPSMode;
   /** Fully qualified domain name. */
   fqdn?: string;
   /** The hostname of the agent. */

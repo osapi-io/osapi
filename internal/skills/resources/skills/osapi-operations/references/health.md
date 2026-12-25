@@ -22,6 +22,12 @@ condition, and a sub-component that is not ok. Each line has `tone` (`err` or
 has `health`, the worst tone of its status, its conditions and its
 sub-components, and `parts`, such as `2/3` of its sub-components ok.
 
+Each component of `.registry`, and each agent of `agent list` and `agent get`,
+has `fips` in words, such as `off · 1 TLS listener not approved`, with
+`fips_mode` (`off`, `on` or `only`) and `fips_approved`: true when the mode is
+on or only and each TLS listener and each algorithm is approved. `fips_approved`
+is absent for a process that reports no crypto.
+
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.
 

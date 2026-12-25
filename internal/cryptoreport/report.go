@@ -208,6 +208,14 @@ func (r Report) Verdict() string {
 	}
 }
 
+// Approved reports whether r is in FIPS 140-3 mode, on or only, and each TLS
+// listener and each algorithm of r is approved: the verdict that ends in
+// approved.
+func (r Report) Approved() bool {
+	return r.Mode != types.FIPSOff && r.notApprovedListeners() == 0 &&
+		r.notApprovedAlgorithms() == 0
+}
+
 // Reasons are, as sentences, each reason that r is not in FIPS 140-3 mode
 // with only approved algorithms, with what closes it: the gaps, then each
 // approved algorithm that FIPS 140-3 only mode still refuses, with the

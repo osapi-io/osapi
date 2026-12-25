@@ -78,6 +78,14 @@ type AgentInfo struct {
 	// the section, with each reason.
 	Fips string `json:"fips,omitempty"`
 
+	// Whether the agent's process is in FIPS 140-3 mode and each TLS listener and
+	// each algorithm is approved: the FIPS verdict that ends in approved.
+	FipsApproved bool `json:"fips_approved,omitempty"`
+
+	// FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
+	// once, at the start of the process, from GODEBUG=fips140.
+	FipsMode types.FIPSMode `json:"fips_mode,omitzero"`
+
 	// Fully qualified domain name.
 	FQDN string `json:"fqdn,omitempty"`
 

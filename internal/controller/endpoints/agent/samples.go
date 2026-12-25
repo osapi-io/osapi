@@ -62,6 +62,8 @@ var (
 		PackageMgr:       "apt",
 		PrimaryInterface: "eth0",
 		FIPS:             "off",
+		FIPSMode:         types.FIPSOff,
+		FIPSApproved:     &sampleNotApproved,
 		Crypto:           &sampleCrypto,
 		NATS: &natsconn.Connection{
 			Configured: []string{"tls://nats.example.com:4222"},
@@ -115,3 +117,7 @@ var sampleCrypto = cryptoreport.Report{
 		"metrics: crypto/tls may negotiate a suite or group that is not approved",
 	},
 }
+
+// sampleNotApproved is the FIPS approval of a sample process that is not in
+// FIPS 140-3 mode.
+var sampleNotApproved = false
