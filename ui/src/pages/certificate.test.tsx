@@ -172,7 +172,7 @@ describe("CertificatePage", () => {
     expect(
       await screen.findByText("Switched a certificate: reason=trusted"),
     ).toBeTruthy();
-    expect(screen.getByText("by alice")).toBeTruthy();
+    expect(screen.getByText("by user alice")).toBeTruthy();
   });
 
   test("an agent host keeps no audit log, and the page says so", async () => {

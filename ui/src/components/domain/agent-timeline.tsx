@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { TimelineEvent } from "@/sdk/gen/schemas";
 import { Time } from "@/components/ui/time";
 import { cn } from "@/lib/cn";
+import { actorWords } from "@/lib/timeline";
 
 // shown is how many events the page shows before "Show all".
 const shown = 8;
@@ -81,13 +82,11 @@ function rows(events: TimelineEvent[]): Row[] {
   return out;
 }
 
-// by is who made the event, as "by ops@example.com". The agent's own events
-// name nobody: the rail is the agent's.
+// by is who made the event, as "by user ops@example.com". The agent's own
+// events name nobody: the rail is the agent's.
 function by(ev: TimelineEvent): string {
   const a = ev.actor;
-  if (!a || a.kind === "agent") return "";
-  if (a.kind === "join-token") return `by join token ${a.name}`;
-  return `by ${a.name || a.kind}`;
+  return !a || a.kind === "agent" ? "" : `by ${actorWords(a)}`;
 }
 
 // detail is the message without the event's own name at its start, as in

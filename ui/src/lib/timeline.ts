@@ -1,6 +1,18 @@
 import type { TimelineItem } from "@/components/domain/timeline";
 import { enumLabel } from "@/lib/format";
-import type { AuditEntry, TimelineEvent } from "@/sdk/gen/schemas";
+import type {
+  AuditEntry,
+  TimelineActor,
+  TimelineEvent,
+} from "@/sdk/gen/schemas";
+
+/**
+ * actorWords is who made an event, from its actor, as the By column of the
+ * CLI prints it: the kind, then the name, such as join-token t1.
+ */
+export function actorWords(a?: TimelineActor): string {
+  return [a?.kind, a?.name].filter(Boolean).join(" ");
+}
 
 /**
  * auditItem is an entry of the audit log as an event of a timeline: what
@@ -14,7 +26,7 @@ export function auditItem(e: AuditEntry): TimelineItem {
     id: e.id,
     at: e.timestamp,
     what: e.what,
-    who: request ? e.user : `${e.actor ?? ""} ${e.user}`.trim(),
+    who: actorWords({ kind: e.actor ?? "user", name: e.user }),
     // The target of a change with no request, such as nats or api.
     note: request ? undefined : e.target,
     status: code >= 400 ? "error" : "done",
@@ -24,18 +36,6 @@ export function auditItem(e: AuditEntry): TimelineItem {
     details: e,
   };
 }
-
-// The events that the controller writes in the timeline of an agent; the
-// agent writes the others.
-const controllerEvents = new Set([
-  "hostname_changed",
-  "enrollment_requested",
-  "admitted",
-  "rejected",
-  "revoked",
-  "deleted",
-  "refused",
-]);
 
 // The names of the events that are not their own name.
 const eventLabels: Record<string, string> = {
@@ -49,21 +49,19 @@ const eventLabels: Record<string, string> = {
 
 /**
  * eventItem is an event of the timeline of an agent as an event of a
- * timeline: the event in words, the system for an event of the controller
- * and else the agent, the message without the name of the event as the
- * note, and Error when it failed.
+ * timeline: the event in words, its actor, the message without the name of
+ * the event as the note, and Error when it failed.
  */
 export function eventItem(ev: TimelineEvent): TimelineItem {
   const text = ev.message ?? "";
   const note = text.startsWith(ev.event)
     ? text.slice(ev.event.length).replace(/^[,:\s]+/, "")
     : text;
-  const system = controllerEvents.has(ev.event) || text.endsWith("via API");
   return {
     id: `${ev.timestamp} ${ev.event}`,
     at: ev.timestamp,
     what: enumLabel(eventLabels[ev.event] ?? ev.event),
-    who: system ? "system" : `agent ${ev.hostname ?? ""}`.trim(),
+    who: actorWords(ev.actor) || undefined,
     status: ev.error ? "error" : undefined,
     label: ev.error ? "Error" : undefined,
     note: note || undefined,

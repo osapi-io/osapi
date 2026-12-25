@@ -82,7 +82,7 @@ describe("AgentTimeline", () => {
     expect(screen.getByText("version v2")).toBeTruthy();
     expect(screen.getByText("renamed")).toBeTruthy();
     expect(
-      screen.getByText("ubuntu-1 → web-01, by ops@example.com"),
+      screen.getByText("ubuntu-1 → web-01, by user ops@example.com"),
     ).toBeTruthy();
   });
 
@@ -133,9 +133,11 @@ describe("AgentTimeline", () => {
         ]}
       />,
     );
-    expect(screen.getByText("unknown host, by ops@example.com")).toBeTruthy();
-    expect(screen.getByText("by join token 1a2b3c4d")).toBeTruthy();
-    expect(screen.getByText("by reconciler:cluster")).toBeTruthy();
+    expect(
+      screen.getByText("unknown host, by user ops@example.com"),
+    ).toBeTruthy();
+    expect(screen.getByText("by join-token 1a2b3c4d")).toBeTruthy();
+    expect(screen.getByText("by reconciler reconciler:cluster")).toBeTruthy();
     expect(screen.getByText("All jobs completed")).toBeTruthy();
   });
 
