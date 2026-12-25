@@ -133,7 +133,11 @@ The report of a process has:
 
 - **Each algorithm that the process uses**, with `approved` and `only_mode`. An
   approved algorithm can still fail in only mode, as the JetStream store does.
-  `only_mode` says so, and `reason` says why.
+  `only_mode` says so, and `reason` says why. `standard` is the standard that an
+  approved algorithm meets, such as `FIPS 186-5, FIPS 204` for Ed25519 and
+  ML-DSA-65. `verdict` is `approved` and `only_mode` in words:
+  `approved in FIPS mode`, `approved in FIPS mode but refused in only mode`, or
+  `not approved in FIPS mode`.
 - **The gaps:** each reason that the process is not in FIPS 140-3 mode with only
   approved algorithms. When the mode is off, the gap says why: `GODEBUG` of the
   process sets `fips140=off`, or the build is not one with the `GOFIPS140` of

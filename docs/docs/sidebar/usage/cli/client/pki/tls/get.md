@@ -42,9 +42,9 @@ $ osapi client pki tls get --component controller
   [1mapi[0m   yes  TLS 1.2      TLS_AES_128_GCM_SHA256, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256  SecP256r1MLKEM768, CurveP256  yes
 
 [1;38;2;69;174;23mAlgorithms (2):[0m
-  [38;2;58;143;20mNAME                      [0m[38;2;58;143;20mALGORITHM                             [0m[38;2;58;143;20mAPPROVED  [0m[38;2;58;143;20mONLY MODE[0m
-  [1msecrets sealed to agents[0m  HPKE MLKEM768-P256, then AES-256-GCM  yes       yes
-  [1mcontroller vault[0m          AES-256-GCM                           yes       yes
+  [38;2;58;143;20mNAME                      [0m[38;2;58;143;20mALGORITHM                             [0m[38;2;58;143;20mSTANDARD                                      [0m[38;2;58;143;20mVERDICT[0m
+  [1msecrets sealed to agents[0m  HPKE MLKEM768-P256, then AES-256-GCM  FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D  approved in FIPS mode
+  [1mcontroller vault[0m          AES-256-GCM                           FIPS 197, SP 800-38D                          approved in FIPS mode
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -96,14 +96,18 @@ With `--json`, the API's response:
     {
       "name": "secrets sealed to agents",
       "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
+      "standard": "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
       "approved": true,
-      "only_mode": true
+      "only_mode": true,
+      "verdict": "approved in FIPS mode"
     },
     {
       "name": "controller vault",
       "algorithm": "AES-256-GCM",
+      "standard": "FIPS 197, SP 800-38D",
       "approved": true,
-      "only_mode": true
+      "only_mode": true,
+      "verdict": "approved in FIPS mode"
     }
   ]
 }

@@ -326,6 +326,8 @@ A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 | `Name`      | `string` | What the process uses it for.                                                                                                                        |
 | `OnlyMode`  | `bool`   | Whether it works in FIPS 140-3 only mode. An approved algorithm can still fail there, when its code calls the module in a way that the mode refuses. |
 | `Reason`    | `string` | Why it is not approved, or why it fails in FIPS 140-3 only mode.                                                                                     |
+| `Standard`  | `string` | The standard that the algorithm meets, such as FIPS 186-5, FIPS 204 for Ed25519 and ML-DSA-65. None when it is not approved.                         |
+| `Verdict`   | `string` | approved and only_mode in words: approved in FIPS mode, approved in FIPS mode but refused in only mode, or not approved in FIPS mode.                |
 
 ### CryptoListener
 

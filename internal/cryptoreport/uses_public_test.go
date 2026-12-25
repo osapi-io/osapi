@@ -120,6 +120,47 @@ func (s *UsesPublicTestSuite) TestProbes() {
 
 // TestOnlyModeIsTested: each use that claims to work in only mode is in a
 // package that the fips140=only CI job tests.
+func (s *UsesPublicTestSuite) TestUses() {
+	tests := []struct {
+		name         string
+		use          cryptoreport.Algorithm
+		wantStandard string
+		wantVerdict  string
+	}{
+		{
+			name: "when a use is approved and works in only mode, it is approved in FIPS mode",
+			use:  cryptoreport.APITokens, wantStandard: "FIPS 198-1, FIPS 180-4",
+			wantVerdict: cryptoreport.VerdictApproved,
+		},
+		{
+			name: "when a use signs with the suite, it has the standard of each part",
+			use:  cryptoreport.Signatures, wantStandard: "FIPS 186-5, FIPS 204",
+			wantVerdict: cryptoreport.VerdictApproved,
+		},
+		{
+			name: "when a use seals with the suite, it has the standards of the seal",
+			use:  cryptoreport.Seal, wantStandard: "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
+			wantVerdict: cryptoreport.VerdictApproved,
+		},
+		{
+			name: "when a use signs NATS JWTs, it has the standard of Ed25519",
+			use:  cryptoreport.NATSAuth, wantStandard: "FIPS 186-5",
+			wantVerdict: cryptoreport.VerdictApproved,
+		},
+		{
+			name: "when an approved use fails in only mode, only mode refuses it",
+			use:  cryptoreport.Store, wantStandard: "FIPS 197, SP 800-38D",
+			wantVerdict: cryptoreport.VerdictNotOnlyMode,
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.wantStandard, tc.use.Standard)
+			s.Equal(tc.wantVerdict, tc.use.Verdict)
+		})
+	}
+}
+
 func (s *UsesPublicTestSuite) TestOnlyModeIsTested() {
 	data, err := os.ReadFile("../../justfile")
 	s.Require().NoError(err)

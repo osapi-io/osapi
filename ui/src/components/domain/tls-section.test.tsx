@@ -49,6 +49,7 @@ const nats: PKITLSSection = {
       approved: true,
       only_mode: false,
       reason: "osapi#1549",
+      verdict: "approved in FIPS mode but refused in only mode",
     },
   ],
 };
