@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // sampleKey is a public encryption key of the samples: of the hybrid suite,
@@ -59,6 +60,10 @@ var (
 
 	sampleList = ListAdmissionResponse{
 		TotalItems: 2,
+		StateCounts: map[types.AdmissionState]int{
+			types.AdmissionPending:  1,
+			types.AdmissionAdmitted: 1,
+		},
 		Items: []Admission{
 			samplePending,
 			{

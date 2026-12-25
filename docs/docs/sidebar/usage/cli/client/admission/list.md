@@ -27,6 +27,7 @@ $ osapi client admission list
   [38;2;10;143;176mMACHINE ID                        [0m[38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mONLINE  [0m[38;2;10;143;176mLAST SEEN  [0m[38;2;10;143;176mFINGERPRINT[0m
   [38;2;138;138;138meccbc87e4b5ce2fe28308fd9f2a7baf3[0m  [1mweb-03[0m    pending   yes     8s         SHA256:1f53dea6dba17...
   [38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5[0m  [1mweb-01[0m    admitted  yes     8s         SHA256:4b2a7c6d5e8f9...
+  [38;2;10;143;176mState counts:[0m  admitted:1, pending:1
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -36,6 +37,10 @@ With `--json`, the API's response:
 ```json
 {
   "total_items": 2,
+  "state_counts": {
+    "admitted": 1,
+    "pending": 1
+  },
   "items": [
     {
       "machine_id": "eccbc87e4b5ce2fe28308fd9f2a7baf3",

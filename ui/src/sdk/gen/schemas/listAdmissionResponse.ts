@@ -5,10 +5,13 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Admission } from './admission';
+import type { ListAdmissionResponseStateCounts } from './listAdmissionResponseStateCounts';
 
 export interface ListAdmissionResponse {
   /** The admission records, in hostname order. */
   items: Admission[];
+  /** The count of the records in each state, of all states: the state filter does not change it. */
+  state_counts?: ListAdmissionResponseStateCounts;
   /** The number of records. */
   total_items: number;
 }

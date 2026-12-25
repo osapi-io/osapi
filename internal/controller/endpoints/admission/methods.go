@@ -48,15 +48,20 @@ func List(
 	seen := lastSeen(ctx, d)
 
 	items := make([]Admission, 0, len(records))
+	counts := map[types.AdmissionState]int{}
 	for _, r := range records {
 		r, err := scoped(ctx, r)
-		if err != nil || (in.State != "" && r.State != in.State) {
+		if err != nil {
+			continue
+		}
+		counts[r.State]++
+		if in.State != "" && r.State != in.State {
 			continue
 		}
 		items = append(items, admissionOf(r, seen))
 	}
 
-	return ListAdmissionResponse{TotalItems: len(items), Items: items}, nil
+	return ListAdmissionResponse{TotalItems: len(items), StateCounts: counts, Items: items}, nil
 }
 
 // Get returns one machine's admission record.

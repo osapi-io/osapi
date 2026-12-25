@@ -63,6 +63,10 @@ type ListAdmissionResponse struct {
 	// The admission records, in hostname order.
 	Items []Admission `json:"items"`
 
+	// The count of the records in each state, of all states: the state filter does
+	// not change it.
+	StateCounts map[string]int `json:"state_counts,omitempty"`
+
 	// The number of records.
 	TotalItems int `json:"total_items"`
 }

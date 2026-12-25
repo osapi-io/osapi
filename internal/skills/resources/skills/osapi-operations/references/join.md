@@ -80,6 +80,9 @@ osapi client admission list --state pending --json
 osapi client admission admit --machine-id <id> --fingerprint <fp>
 ```
 
+`state_counts` of the list has the count of each state, such as
+`.state_counts.pending`. The `--state` filter does not change it.
+
 A host whose hostname a different admitted host has, online or offline, is
 refused, and its join token keeps its use. The error names the host that has the
 name. Give the new host a different hostname, or delete the admission of the old

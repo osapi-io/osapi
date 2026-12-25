@@ -111,6 +111,11 @@ components:
           items:
             $ref: '#/components/schemas/Admission'
           type: array
+        state_counts:
+          additionalProperties:
+            type: integer
+          description: 'The count of the records in each state, of all states: the state filter does not change it.'
+          type: object
         total_items:
           description: The number of records.
           example: 3
