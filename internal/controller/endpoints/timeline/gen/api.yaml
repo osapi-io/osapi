@@ -45,7 +45,7 @@ components:
           example: 4c1f9e2a7b3d4e5f8a9b0c1d2e3f4a5b
           type: string
         reason:
-          description: The event of an agent, the status of a job or its status event, the outcome of a reconciler, the action of a change that no request made, or done, refused or failed for a request.
+          description: 'The event of an agent, the status of a job or its status event, the outcome of a reconciler, the action of a change that no request made, or the result of a request: ok, refused for 401 and 403, rejected for another 4xx, or failed for a 5xx.'
           example: drain
           type: string
         time:

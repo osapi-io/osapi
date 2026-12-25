@@ -267,13 +267,13 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
-			name: "when an agent is named, it is the events of the agent and the writes on it",
+			name: "when an agent is named, it is the events of the agent and the writes on it, each with its result",
 			ctx:  as(nil, each...),
 			in:   timeline.ListInput{Agent: "web-01"},
 			setup: func() {
 				s.timeline(0, drain, started)
 				s.audit(
-					write("a5", 12, "PUT", "/api/agent/config/web-01", 200),
+					write("a5", 12, "PUT", "/api/agent/config/web-01", 400),
 					write("a4", 11, "GET", "/api/agent/web-01", 200),
 					write("a3", 10, "POST", "/api/agent/web-01/drain", 202),
 					write("a6", 4, "POST", "/api/agent/db-01/drain", 202),
@@ -282,11 +282,11 @@ func (s *MethodsPublicTestSuite) TestList() {
 			validateFunc: func(got timeline.ListResponse) {
 				s.Equal([]timeline.Item{
 					{
-						Time: at(12), Kind: types.EventAudit, Reason: "done",
+						Time: at(12), Kind: types.EventAudit, Reason: "rejected",
 						Message: "Updated", Object: "a5", Actor: ops,
 					},
 					{
-						Time: at(10), Kind: types.EventAudit, Reason: "done",
+						Time: at(10), Kind: types.EventAudit, Reason: "ok",
 						Message: "Drained agent web-01", Object: "a3", Actor: ops,
 					},
 					{
@@ -370,7 +370,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 						Actor: Actor("system", "controller"),
 					},
 					{
-						Time: at(0), Kind: types.EventAudit, Reason: "done",
+						Time: at(0), Kind: types.EventAudit, Reason: "ok",
 						Message: "Post node package", Object: "b0", Actor: ops,
 					},
 				}, got.Items)
@@ -433,7 +433,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			validateFunc: func(got timeline.ListResponse) {
 				s.Equal([]timeline.Item{
 					{
-						Time: at(6), Kind: types.EventAudit, Reason: "done",
+						Time: at(6), Kind: types.EventAudit, Reason: "ok",
 						Message: "Paused reconciler cluster", Object: "c2", Actor: ops,
 					},
 					{
@@ -489,7 +489,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					{
 						Time:    at(7),
 						Kind:    types.EventAudit,
-						Reason:  "done",
+						Reason:  "ok",
 						Message: "Started the rotation of the certificate",
 						Object:  "d3",
 						Actor:   ops,

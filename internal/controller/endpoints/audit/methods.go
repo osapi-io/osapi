@@ -68,7 +68,8 @@ func List(
 		attribute.String("osapi.audit.target", in.Target),
 	)
 	out := ListAuditResponse{ResultCounts: map[string]int{
-		resultOK: 0, resultRefused: 0, resultRejected: 0, resultFailed: 0,
+		auditstore.ResultOK: 0, auditstore.ResultRefused: 0,
+		auditstore.ResultRejected: 0, auditstore.ResultFailed: 0,
 	}}
 	page := make([]auditstore.Entry, 0, limit)
 	err := d.Store.Scan(ctx, 0, func(e auditstore.Entry) bool {
@@ -86,7 +87,7 @@ func List(
 		if in.Writes && read {
 			return true
 		}
-		out.ResultCounts[result(e.ResponseCode)]++
+		out.ResultCounts[e.Result()]++
 		if out.TotalItems >= in.Offset && len(page) < limit {
 			page = append(page, e)
 		}
@@ -100,31 +101,6 @@ func List(
 	out.Items = named(ctx, d, toEntries(page))
 
 	return out, nil
-}
-
-// The results of a request, from its HTTP status.
-const (
-	resultOK       = "ok"
-	resultRefused  = "refused"
-	resultRejected = "rejected"
-	resultFailed   = "failed"
-)
-
-// result is the result of a request with the HTTP status code: refused for
-// 401 and 403, rejected for another 4xx, failed for a 5xx, else ok.
-func result(
-	code int,
-) string {
-	switch {
-	case code == http.StatusUnauthorized || code == http.StatusForbidden:
-		return resultRefused
-	case code >= http.StatusInternalServerError:
-		return resultFailed
-	case code >= http.StatusBadRequest:
-		return resultRejected
-	default:
-		return resultOK
-	}
 }
 
 // matches reports whether e matches each filter of in but writes, which

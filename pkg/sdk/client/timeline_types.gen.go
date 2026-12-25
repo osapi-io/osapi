@@ -30,8 +30,9 @@ type Event struct {
 	Object string `json:"object"`
 
 	// The event of an agent, the status of a job or its status event, the outcome
-	// of a reconciler, the action of a change that no request made, or done,
-	// refused or failed for a request.
+	// of a reconciler, the action of a change that no request made, or the result
+	// of a request: ok, refused for 401 and 403, rejected for another 4xx, or
+	// failed for a 5xx.
 	Reason string `json:"reason"`
 
 	// When it happened.

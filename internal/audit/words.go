@@ -181,3 +181,27 @@ func capital(
 
 	return string(r)
 }
+
+// The results of a request, from its HTTP status.
+const (
+	ResultOK       = "ok"
+	ResultRefused  = "refused"
+	ResultRejected = "rejected"
+	ResultFailed   = "failed"
+)
+
+// Result is the result of the request of e in a word, from its HTTP status:
+// refused for 401 and 403, rejected for another 4xx, failed for a 5xx, else
+// ok. The audit list counts by it, and the timeline gives it as the reason.
+func (e Entry) Result() string {
+	switch code := e.ResponseCode; {
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return ResultRefused
+	case code >= http.StatusInternalServerError:
+		return ResultFailed
+	case code >= http.StatusBadRequest:
+		return ResultRejected
+	default:
+		return ResultOK
+	}
+}
