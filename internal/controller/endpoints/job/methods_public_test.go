@@ -848,7 +848,7 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 		{
 			name: "each dead letter, with its job when the job is there",
 			setup: func() {
-				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 20).Return(dls, 654, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 20, 0).Return(dls, 654, nil)
 				jobs()
 			},
 			validateFunc: func(got jobgroup.DeadLetterList, err error) {
@@ -863,11 +863,61 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			},
 		},
 		{
+			name: "an offset reads the page after it",
+			in:   jobgroup.DeadLetterListInput{Limit: 2, Offset: 1},
+			setup: func() {
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 2, 1).Return(dls[1:], 3, nil)
+				jobs()
+			},
+			validateFunc: func(got jobgroup.DeadLetterList, err error) {
+				s.Require().NoError(err)
+				s.Equal(3, got.TotalItems)
+				s.Require().Len(got.Items, 2)
+				s.Equal(uint64(2), got.Items[0].Seq)
+			},
+		},
+		{
+			name:  "a scoped token pages its own dead letters with the offset",
+			in:    jobgroup.DeadLetterListInput{Limit: 1, Offset: 1},
+			scope: []string{"web-01"},
+			setup: func() {
+				two := []job.DeadLetter{
+					{Seq: 5, JobID: "job-web", Deliveries: 5},
+					{Seq: 4, JobID: "job-db", Deliveries: 5},
+					{Seq: 3, JobID: "job-web", Deliveries: 5},
+				}
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1, 0).Return(two[:1], 3, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 3, 0).Return(two, 3, nil)
+				jobs()
+			},
+			validateFunc: func(got jobgroup.DeadLetterList, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, got.TotalItems)
+				s.Require().Len(got.Items, 1)
+				s.Equal(uint64(3), got.Items[0].Seq)
+			},
+		},
+		{
+			name:  "a scoped token's offset past its own is an empty page",
+			in:    jobgroup.DeadLetterListInput{Limit: 1, Offset: 5},
+			scope: []string{"web-01"},
+			setup: func() {
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1, 0).Return(dls[:1], 3, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 3, 0).Return(dls, 3, nil)
+				jobs()
+			},
+			validateFunc: func(got jobgroup.DeadLetterList, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, got.TotalItems)
+				s.Empty(got.Items)
+			},
+		},
+		{
 			name:  "a scoped token sees only the dead letters of its targets",
 			in:    jobgroup.DeadLetterListInput{Limit: 5},
 			scope: []string{"web-01"},
 			setup: func() {
-				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 5).Return(dls, 3, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 5, 0).Return(dls, 3, nil)
 				jobs()
 			},
 			validateFunc: func(got jobgroup.DeadLetterList, err error) {
@@ -885,8 +935,8 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 				newest := job.DeadLetter{Seq: 4, JobID: "job-db", Deliveries: 5}
 				all := append([]job.DeadLetter{newest}, dls...)
 				gomock.InOrder(
-					s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1).Return(all[:1], 4, nil),
-					s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 4).Return(all, 4, nil),
+					s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1, 0).Return(all[:1], 4, nil),
+					s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 4, 0).Return(all, 4, nil),
 				)
 				jobs()
 			},
@@ -905,8 +955,8 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 					{Seq: 5, JobID: "job-web", Deliveries: 5},
 					{Seq: 4, JobID: "job-web", Deliveries: 5},
 				}
-				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1).Return(two[:1], 2, nil)
-				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 2).Return(two, 2, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1, 0).Return(two[:1], 2, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 2, 0).Return(two, 2, nil)
 				jobs()
 			},
 			validateFunc: func(got jobgroup.DeadLetterList, err error) {
@@ -921,9 +971,9 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			in:    jobgroup.DeadLetterListInput{Limit: 1},
 			scope: []string{"web-01"},
 			setup: func() {
-				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1).Return(dls[:1], 3, nil)
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 1, 0).Return(dls[:1], 3, nil)
 				s.jobs.EXPECT().
-					ListDeadLetters(gomock.Any(), 3).
+					ListDeadLetters(gomock.Any(), 3, 0).
 					Return(nil, 0, errors.New("nats down"))
 			},
 			validateFunc: func(_ jobgroup.DeadLetterList, err error) {
@@ -934,7 +984,7 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			name: "a stream that cannot be read is a 500",
 			setup: func() {
 				s.jobs.EXPECT().
-					ListDeadLetters(gomock.Any(), 20).
+					ListDeadLetters(gomock.Any(), 20, 0).
 					Return(nil, 0, errors.New("nats down"))
 			},
 			validateFunc: func(_ jobgroup.DeadLetterList, err error) {

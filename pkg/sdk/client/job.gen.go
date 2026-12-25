@@ -73,14 +73,19 @@ type JobDeadlettersParams struct {
 	// Limit is the limit of the query: the most dead letters to list, the newest
 	// first (1-100). The zero value leaves it out.
 	Limit int
+
+	// Offset is the offset of the query: number of dead letters to skip for
+	// pagination. The zero value leaves it out.
+	Offset int
 }
 
 // Deadletters is the operation ListDeadLetters: list the dead letters.
 //
-// Lists the newest jobs whose delivery to an agent used up its retries, from
-// the dead letter stream, each with its job's operation, target and error. A
-// job goes back to the queue with retry. A token with a target scope gets only
-// the dead letters of the jobs whose target is in its scope.
+// Lists a page of the jobs whose delivery to an agent used up its retries,
+// newest first, from the dead letter stream, each with its job's operation,
+// target and error, and the count of them all. A job goes back to the queue
+// with retry. A token with a target scope gets only the dead letters of the
+// jobs whose target is in its scope, and the total counts only those.
 //
 // It sends GET /api/job/deadletter, and needs the permission job:read.
 func (s *JobService) Deadletters(
@@ -90,6 +95,9 @@ func (s *JobService) Deadletters(
 	q := url.Values{}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	if params.Offset != 0 {
+		q.Set("offset", strconv.Itoa(params.Offset))
 	}
 	return send[DeadLetterList](ctx, s.client, http.MethodGet, "/api/job/deadletter", q, nil)
 }

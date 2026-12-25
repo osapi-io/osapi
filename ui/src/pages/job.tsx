@@ -58,7 +58,8 @@ export function JobPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const job = useJob(id);
   // A dead letter can go back to the queue whatever the status of its job.
-  // shortcut: the newest 100 dead letters; page them when the API can.
+  // shortcut: only the newest 100 dead letters; read the dead letter of
+  // the job when the API has that read.
   const dead = usePolling(
     async () =>
       unwrap<DeadLetterList>(

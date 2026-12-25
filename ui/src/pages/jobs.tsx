@@ -24,9 +24,6 @@ import type {
 type Job = NonNullable<ListJobsResponse["items"]>[number];
 
 const PAGE_SIZE = 20;
-// shortcut: the API pages no dead letters, so the tab shows the newest 100;
-// page them when the API takes an offset.
-const DEAD_LETTERS = 100;
 
 /** The operation of a job in plain words, with its name in the tooltip. */
 function Operation({ type }: { type?: string }) {
@@ -68,10 +65,10 @@ export function Jobs() {
   const deadLetters = usePolling(
     async () =>
       unwrap<DeadLetterList>(
-        await listDeadLetters({ limit: DEAD_LETTERS }),
+        await listDeadLetters({ limit: PAGE_SIZE, offset }),
         "Failed to fetch the dead letters",
       ),
-    [],
+    [offset],
     { enabled: canCall("ListDeadLetters") },
   );
 
@@ -132,6 +129,7 @@ export function Jobs() {
           },
           { header: "Time", cell: (dl) => <Time value={dl.time} /> },
         ]}
+        page={{ limit: PAGE_SIZE, total: deadLetters.data?.total_items ?? 0 }}
       />
     );
   }

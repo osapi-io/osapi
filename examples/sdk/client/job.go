@@ -34,6 +34,7 @@ var examples = []struct {
 	{"list-3", "List jobs, with --writes --json", runList3},
 	{"deadletters", "List the dead letters", runDeadletters},
 	{"deadletters-2", "List the dead letters, with --limit 5", runDeadletters2},
+	{"deadletters-3", "List the dead letters, with --limit 5 --offset 5", runDeadletters3},
 	{"get", "Get job detail", runGet},
 	{"delete", "Delete a job", runDelete},
 	{"retry", "Retry a job", runRetry},
@@ -100,6 +101,22 @@ func runDeadletters2(
 	c *client.Client,
 ) error {
 	resp, err := c.Job.Deadletters(ctx, client.JobDeadlettersParams{Limit: 5})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runDeadletters3 runs the example deadletters-3: list the dead letters, with --limit 5 --offset 5.
+func runDeadletters3(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Job.Deadletters(ctx, client.JobDeadlettersParams{
+		Limit:  5,
+		Offset: 5,
+	})
 	if err != nil {
 		return err
 	}

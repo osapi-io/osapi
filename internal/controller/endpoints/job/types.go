@@ -130,12 +130,13 @@ type TimelineEvent = struct {
 	Error     string               `json:"error,omitempty"     doc:"Error details if applicable."`
 }
 
-// DeadLetterListInput limits the dead letters.
+// DeadLetterListInput is a page of the dead letters.
 type DeadLetterListInput struct {
-	Limit int `json:"limit" in:"query" validate:"omitempty,min=1,max=100" doc:"The most dead letters to list, the newest first (1-100)." default:"20"`
+	Limit  int `json:"limit"  in:"query" validate:"omitempty,min=1,max=100" doc:"The most dead letters to list, the newest first (1-100)." default:"20"`
+	Offset int `json:"offset" in:"query" validate:"omitempty,min=0"         doc:"Number of dead letters to skip for pagination."           default:"0"`
 }
 
-// DeadLetterList is the newest dead letters, with the count of them all.
+// DeadLetterList is a page of the dead letters, with the count of them all.
 type DeadLetterList struct {
 	_          struct{}     `title:"Dead letters"`
 	TotalItems int          `                     json:"total_items" doc:"The number of dead letters that the stream holds."`

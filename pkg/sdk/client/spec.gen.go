@@ -696,7 +696,7 @@ func Services() []ServiceSpec {
 			Result:     "ListJobsResponse",
 		}, {
 			Doc:        "List the dead letters",
-			Examples:   2,
+			Examples:   3,
 			HTTP:       "GET /api/job/deadletter",
 			Name:       "Deadletters",
 			Permission: "job:read",

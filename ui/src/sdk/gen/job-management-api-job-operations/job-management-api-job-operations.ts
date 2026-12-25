@@ -347,7 +347,7 @@ export const getListDeadLettersUrl = (params?: ListDeadLettersParams,) => {
 }
 
 /**
- * Lists the newest jobs whose delivery to an agent used up its retries, from the dead letter stream, each with its job's operation, target and error. A job goes back to the queue with retry. A token with a target scope gets only the dead letters of the jobs whose target is in its scope.
+ * Lists a page of the jobs whose delivery to an agent used up its retries, newest first, from the dead letter stream, each with its job's operation, target and error, and the count of them all. A job goes back to the queue with retry. A token with a target scope gets only the dead letters of the jobs whose target is in its scope, and the total counts only those.
  * @summary List the dead letters
  */
 export const listDeadLetters = async (params?: ListDeadLettersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDeadLettersResponse> => {

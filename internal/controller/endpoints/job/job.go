@@ -93,22 +93,26 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Get[DeadLetterListInput, DeadLetterList]("deadletters").
 		Fails("a limit below 1", DeadLetterListInput{Limit: -1}).
 		Fails("a limit over 100", DeadLetterListInput{Limit: 101}).
+		Fails("a negative offset", DeadLetterListInput{Offset: -1}).
 		Handle(DeadLetters).
 		Sub("deadletter").
 		Use("list").
 		ID("ListDeadLetters").
 		Describe("List the dead letters").
-		Explain("Lists the newest jobs whose delivery to an agent used up its retries, from "+
-			"the dead letter stream, each with its job's operation, target and error. A job "+
-			"goes back to the queue with retry. A token with a target scope gets only the "+
-			"dead letters of the jobs whose target is in its scope.").
-		Returns("The newest dead letters.").
+		Explain("Lists a page of the jobs whose delivery to an agent used up its retries, "+
+			"newest first, from the dead letter stream, each with its job's operation, target "+
+			"and error, and the count of them all. A job goes back to the queue with retry. A "+
+			"token with a target scope gets only the dead letters of the jobs whose target is "+
+			"in its scope, and the total counts only those.").
+		Returns("A page of the dead letters.").
 		Command("List the dead letters",
 			"Lists the jobs whose delivery to an agent used up its retries, the newest\n"+
-				"first. Send one back to the queue with osapi client job retry --id.").
+				"first, a page at a time with --limit and --offset. Send one back to the\n"+
+				"queue with osapi client job retry --id.").
 		Example("").
 		Prints(sampleDeadLetters).
-		Example("--limit 5"),
+		Example("--limit 5").
+		Example("--limit 5 --offset 5"),
 	endpoint.Get[GetInput, DetailResponse]("get").
 		Fails("an ID that is not a UUID", GetInput{ID: invalidID}).
 		Handle(Get).

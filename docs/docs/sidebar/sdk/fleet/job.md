@@ -74,10 +74,11 @@ func (s *JobService) Deadletters(
 
 List the dead letters.
 
-Lists the newest jobs whose delivery to an agent used up its retries, from the
-dead letter stream, each with its job's operation, target and error. A job goes
-back to the queue with retry. A token with a target scope gets only the dead
-letters of the jobs whose target is in its scope.
+Lists a page of the jobs whose delivery to an agent used up its retries, newest
+first, from the dead letter stream, each with its job's operation, target and
+error, and the count of them all. A job goes back to the queue with retry. A
+token with a target scope gets only the dead letters of the jobs whose target is
+in its scope, and the total counts only those.
 
 It sends `GET /api/job/deadletter`, and needs the permission `job:read`.
 
@@ -93,6 +94,15 @@ List the dead letters, with --limit 5, `go run job.go deadletters-2`:
 
 ```go
 resp, err := c.Job.Deadletters(ctx, client.JobDeadlettersParams{Limit: 5})
+```
+
+List the dead letters, with --limit 5 --offset 5, `go run job.go deadletters-3`:
+
+```go
+resp, err := c.Job.Deadletters(ctx, client.JobDeadlettersParams{
+	Limit:  5,
+	Offset: 5,
+})
 ```
 
 ### Get

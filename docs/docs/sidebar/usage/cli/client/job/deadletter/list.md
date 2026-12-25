@@ -2,8 +2,9 @@
 
 List the dead letters.
 
-Lists the jobs whose delivery to an agent used up its retries, the newest first.
-Send one back to the queue with osapi client job retry --id.
+Lists the jobs whose delivery to an agent used up its retries, the newest first,
+a page at a time with --limit and --offset. Send one back to the queue with
+osapi client job retry --id.
 
 ```bash
 osapi client job deadletter list [flags]
@@ -14,6 +15,7 @@ osapi client job deadletter list [flags]
 ```bash
 osapi client job deadletter list
 osapi client job deadletter list --limit 5
+osapi client job deadletter list --limit 5 --offset 5
 ```
 
 ## Result
@@ -58,9 +60,10 @@ shows what a role grants.
 
 ## Flags
 
-| Flag      | Description                                             | Default |
-| --------- | ------------------------------------------------------- | ------- |
-| `--limit` | The most dead letters to list, the newest first (1-100) | `20`    |
+| Flag       | Description                                             | Default |
+| ---------- | ------------------------------------------------------- | ------- |
+| `--limit`  | The most dead letters to list, the newest first (1-100) | `20`    |
+| `--offset` | Number of dead letters to skip for pagination           |         |
 
 ## Global flags
 
