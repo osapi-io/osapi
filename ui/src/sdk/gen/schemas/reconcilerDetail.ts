@@ -38,4 +38,6 @@ export interface ReconcilerDetail {
   ready?: number;
   /** The result of the last reconcile of each key, by key. In mode each, the result of each key on each host. */
   results: ReconcilerKeyResult[];
+  /** Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. */
+  runs_on: string;
 }

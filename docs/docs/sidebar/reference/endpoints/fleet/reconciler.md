@@ -30,11 +30,11 @@ same.
 
 ### Types (6)
 
-| NAME     | INPUT                                                          | OUTPUT                                                                                                                                          |
-| -------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| list     | ListInput                                                      | ListResponse &#123; total_items, items &#125;                                                                                                   |
-| get      | NameInput &#123; name\* &#125;                                 | Detail &#123; name, description, kind, process, mode, leader, paused, no_pause, queue, keys, ready, last_run, last_error, hosts, results &#125; |
-| timeline | TimelineInput &#123; name\*, key, outcome, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                      |
-| pause    | NameInput &#123; name\* &#125;                                 |                                                                                                                                                 |
-| resume   | NameInput &#123; name\* &#125;                                 |                                                                                                                                                 |
-| run      | RunInput &#123; name\* &#125;                                  |                                                                                                                                                 |
+| NAME     | INPUT                                                          | OUTPUT                                                                                                                                                   |
+| -------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| list     | ListInput                                                      | ListResponse &#123; total_items, items &#125;                                                                                                            |
+| get      | NameInput &#123; name\* &#125;                                 | Detail &#123; name, description, kind, process, mode, leader, runs_on, paused, no_pause, queue, keys, ready, last_run, last_error, hosts, results &#125; |
+| timeline | TimelineInput &#123; name\*, key, outcome, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                               |
+| pause    | NameInput &#123; name\* &#125;                                 |                                                                                                                                                          |
+| resume   | NameInput &#123; name\* &#125;                                 |                                                                                                                                                          |
+| run      | RunInput &#123; name\* &#125;                                  |                                                                                                                                                          |

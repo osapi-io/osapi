@@ -14,6 +14,7 @@ const leader: Detail = {
   process: "controller",
   mode: "leader",
   leader: "controller-01",
+  runs_on: "the controller that holds the lease: controller-01",
   paused: false,
   no_pause: false,
   queue: 0,
