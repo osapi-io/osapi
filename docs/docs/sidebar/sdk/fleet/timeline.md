@@ -11,9 +11,9 @@ one thing, from the records that osapi already keeps.
 
 ## Methods
 
-| Method                       | Returns               | Permission   | Description                                      |
-| ---------------------------- | --------------------- | ------------ | ------------------------------------------------ |
-| [`List(ctx, params)`](#list) | `*Response[Timeline]` | `agent:read` | List the timeline of the fleet, or of one thing. |
+| Method                       | Returns               | Permission      | Description                                      |
+| ---------------------------- | --------------------- | --------------- | ------------------------------------------------ |
+| [`List(ctx, params)`](#list) | `*Response[Timeline]` | `timeline:read` | List the timeline of the fleet, or of one thing. |
 
 ### List
 
@@ -32,16 +32,16 @@ whose last outcome is error or ended; and audit, the audit entries of the
 changes that no request made. agent, machine, job, reconciler and certificate
 make it the timeline of one thing: the events of its agent, its job or its
 reconciler, and each change of it in the audit log, also by a request. Each
-filter that is set narrows the page. Each event has its actor: who made it. Each
-kind needs the read permission of its record: agent:read, job:read,
-reconciler:read and audit:read. The list leaves out a kind that the token cannot
-read, and a request for such a kind is a 403. next is the after of the page that
-follows, and it is empty on the last page. A page does not end between two
-events with the same time. A token with a target scope gets only the events of
-the hosts in its scope, and no audit event. Each event stays as long as its
-record keeps it.
+filter that is set narrows the page. Each event has its actor: who made it. The
+list needs timeline:read, and each kind needs the read permission of its record:
+agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind
+that the token cannot read, and a request for such a kind is a 403. next is the
+after of the page that follows, and it is empty on the last page. A page does
+not end between two events with the same time. A token with a target scope gets
+only the events of the hosts in its scope, and no audit event. Each event stays
+as long as its record keeps it.
 
-It sends `GET /api/timeline`, and needs the permission `agent:read`.
+It sends `GET /api/timeline`, and needs the permission `timeline:read`.
 
 The examples of the method's definition:
 

@@ -698,6 +698,7 @@ components:
         - reconciler:write
         - secret:read
         - secret:write
+        - timeline:read
       type: string
   securitySchemes:
     BearerAuth:

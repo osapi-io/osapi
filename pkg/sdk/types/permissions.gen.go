@@ -79,6 +79,7 @@ const (
 	PermReconcilerWrite     Permission = "reconciler:write"
 	PermSecretRead          Permission = "secret:read"
 	PermSecretWrite         Permission = "secret:write"
+	PermTimelineRead        Permission = "timeline:read"
 )
 
 // Values are each permission that osapi knows.
@@ -156,6 +157,7 @@ func (Permission) Values() []Permission {
 		PermReconcilerWrite,
 		PermSecretRead,
 		PermSecretWrite,
+		PermTimelineRead,
 	}
 }
 

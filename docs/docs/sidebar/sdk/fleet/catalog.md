@@ -273,7 +273,7 @@ A `string`, one of `health:read`, `trace:read`, `secret:use`, `secret:reveal`,
 `user:read`, `user:write`, `admission:read`, `admission:write`, `agent:read`,
 `agent:write`, `audit:read`, `catalog:read`, `cluster:read`, `cluster:write`,
 `job:read`, `job:write`, `pki:read`, `pki:write`, `reconciler:read`,
-`reconciler:write`, `secret:read`, `secret:write`.
+`reconciler:write`, `secret:read`, `secret:write`, `timeline:read`.
 
 ## Example
 

@@ -169,12 +169,15 @@ func Roles() []Role {
 }
 
 // auditorPermissions and observerPermissions are the roles that a list
-// defines, not a verb: what an auditor and an observer read.
+// defines, not a verb: what an auditor and an observer read. timeline:read
+// lists the events of each record that the role reads.
 var (
 	auditorPermissions = []Permission{
-		"audit:read", "trace:read", "job:read", healthRead, "catalog:read",
+		"audit:read", "trace:read", "job:read", healthRead, "catalog:read", "timeline:read",
 	}
-	observerPermissions = []Permission{healthRead, "status:read", "agent:read", "catalog:read"}
+	observerPermissions = []Permission{
+		healthRead, "status:read", "agent:read", "catalog:read", "timeline:read",
+	}
 )
 
 // Privileged are the permissions of perms that only the admin role grants

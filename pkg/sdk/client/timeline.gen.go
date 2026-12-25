@@ -73,15 +73,16 @@ type TimelineListParams struct {
 // certificate make it the timeline of one thing: the events of its agent, its
 // job or its reconciler, and each change of it in the audit log, also by a
 // request. Each filter that is set narrows the page. Each event has its actor:
-// who made it. Each kind needs the read permission of its record: agent:read,
-// job:read, reconciler:read and audit:read. The list leaves out a kind that
-// the token cannot read, and a request for such a kind is a 403. next is the
-// after of the page that follows, and it is empty on the last page. A page
-// does not end between two events with the same time. A token with a target
-// scope gets only the events of the hosts in its scope, and no audit event.
-// Each event stays as long as its record keeps it.
+// who made it. The list needs timeline:read, and each kind needs the read
+// permission of its record: agent:read, job:read, reconciler:read and
+// audit:read. The list leaves out a kind that the token cannot read, and a
+// request for such a kind is a 403. next is the after of the page that
+// follows, and it is empty on the last page. A page does not end between two
+// events with the same time. A token with a target scope gets only the events
+// of the hosts in its scope, and no audit event. Each event stays as long as
+// its record keeps it.
 //
-// It sends GET /api/timeline, and needs the permission agent:read.
+// It sends GET /api/timeline, and needs the permission timeline:read.
 func (s *TimelineService) List(
 	ctx context.Context,
 	params TimelineListParams,

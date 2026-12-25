@@ -84,4 +84,5 @@ export const Permission = {
   'reconciler:write': 'reconciler:write',
   'secret:read': 'secret:read',
   'secret:write': 'secret:write',
+  'timeline:read': 'timeline:read',
 } as const;
