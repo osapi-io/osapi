@@ -22,7 +22,11 @@ const row = (r: Partial<ReconcilerStatus>): ReconcilerStatus => ({
 
 const items = [
   row({ name: "nats-cert", process: "nats", mode: "each", paused: true }),
-  row({ name: "hostname", last_error: "web-02: the hostname is held" }),
+  row({
+    name: "hostname",
+    ready: 1,
+    last_error: "web-02: the hostname is held",
+  }),
   row({ name: "agent-config", process: "agent", mode: "each", keys: 0 }),
 ];
 
@@ -101,15 +105,17 @@ describe("Reconcilers", () => {
     expect(within(r).getAllByRole("cell")[0].textContent).toBe(status);
   });
 
-  test("a row has the kind with the name, where it runs and no keys", async () => {
+  test("a row has the kind with the name, where it runs and its keys ready", async () => {
     renderList();
     const r = (await screen.findByText("hostname")).closest("tr")!;
     expect(r.textContent).toContain("AgentHostname");
     expect(r.textContent).toContain("leader: controller-01");
+    expect(r.textContent).toContain("1/2");
     const each = screen.getByText("nats-cert").closest("tr")!;
     expect(each.textContent).toContain("each nats");
-    // The list has no count of the keys done, so it has no Keys column.
-    expect(screen.queryByText("Keys")).toBeNull();
+    // The API leaves out a ready of 0.
+    expect(each.textContent).toContain("0/2");
+    expect(screen.getByRole("columnheader", { name: "Ready" })).toBeTruthy();
   });
 
   test("a status chip, with its count, filters in the URL", async () => {

@@ -44,7 +44,7 @@ const each: Detail = {
   mode: "each",
   leader: "each",
   hosts: [
-    { host: "controller-01", queue: 0, keys: 1 },
+    { host: "controller-01", queue: 0, keys: 1, ready: 1 },
     {
       host: "controller-02",
       queue: 0,
@@ -85,6 +85,12 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
   test("shows the table of the hosts of a reconciler in mode each", () => {
     render(<ReconcilerHosts hosts={each.hosts!} />, { wrapper: WithCatalog });
     expect(screen.getByText("controller-02")).toBeTruthy();
+    // The keys ready of the keys on each host; the API leaves out a 0.
+    const ready = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[2].textContent);
+    expect(ready).toEqual(["1/1", "0/1"]);
     expect(
       screen.getByTitle("read the account: file does not exist"),
     ).toBeTruthy();

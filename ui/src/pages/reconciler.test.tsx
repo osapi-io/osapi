@@ -163,6 +163,8 @@ describe("ReconcilerPage", () => {
     detail = {
       ...base,
       queue: 2,
+      keys: 2,
+      ready: 1,
       results: [
         ...base.results,
         { ...base.results[0], key: "agents.web-02", outcome: "ended" },
@@ -173,7 +175,7 @@ describe("ReconcilerPage", () => {
     expect(await screen.findByText("Renames each machine.")).toBeTruthy();
     for (const want of [
       "Runs on leader: controller-01",
-      "Keys 1",
+      "Ready 1/2",
       "Queue 2",
       "Errors 1",
     ]) {

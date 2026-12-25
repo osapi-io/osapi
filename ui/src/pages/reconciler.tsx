@@ -168,7 +168,9 @@ export function ReconcilerPage() {
                 Runs on {runsOn(d)}
                 {d.mode === "each" && ` ${healthy}/${hosts.length}`}
               </span>
-              <span>Keys {d.keys}</span>
+              <span>
+                Ready {d.ready ?? 0}/{d.keys}
+              </span>
               <span>Queue {d.queue}</span>
               <span>
                 Last sync {d.last_run ? <Time value={d.last_run} /> : "never"}

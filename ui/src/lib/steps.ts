@@ -65,3 +65,13 @@ export function jobHosts(job: JobDetailResponse): string[] {
   if (hosts.size === 0 && job.hostname) hosts.add(job.hostname);
   return [...hosts].sort();
 }
+
+/**
+ * jobDone is the hosts of a job that are done of the hosts that it expects,
+ * such as 2/3, as the job API counts them; the API leaves out a count of 0.
+ */
+export function jobDone(job: JobDetailResponse): string | undefined {
+  return job.hosts_expected === undefined
+    ? undefined
+    : `${job.hosts_done ?? 0}/${job.hosts_expected}`;
+}
