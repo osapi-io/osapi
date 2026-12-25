@@ -229,7 +229,8 @@ export function Dashboard() {
   const processes = [controllerEntry, natsEntry, ...fleet].filter(
     (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips_mode),
   );
-  const fipsOn = processes.filter((p) => p.fips_mode !== "off").length;
+  // fips_approved, as the Crypto page and the FIPS badge read it.
+  const fipsApproved = processes.filter((p) => p.fips_approved).length;
   const healthRows: HealthRow[] = (
     [
       health &&
@@ -307,10 +308,12 @@ export function Dashboard() {
       processes.length > 0 &&
         canCall("ListPKITLS") && {
           key: "fips",
-          // A process that is not in FIPS mode needs a look, not a fix.
-          tone: fipsOn < processes.length ? "warn" : "ok",
+          // A process that is not approved needs a look, not a fix.
+          tone: fipsApproved < processes.length ? "warn" : "ok",
           name: "FIPS",
-          values: [`${fipsOn}/${processes.length} processes in FIPS mode`],
+          values: [
+            `${fipsApproved}/${processes.length} processes approved in FIPS mode`,
+          ],
           to: "/crypto",
         },
     ].filter((r) => !!r) as HealthRow[]

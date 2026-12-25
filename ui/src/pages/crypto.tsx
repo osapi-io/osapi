@@ -8,6 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/hooks/use-auth";
+import { useStatus } from "@/hooks/use-status";
 import { useTLS } from "@/hooks/use-tls";
 import { processLabel } from "@/lib/reconciler";
 import type { CryptoAlgorithm, PKITLSSection } from "@/sdk/gen/schemas";
@@ -20,18 +21,21 @@ interface Use extends CryptoAlgorithm {
   where: Process[];
 }
 
-/** The filter of a process: in FIPS mode, or not. */
-const fipsOf = (p: Process) => (p.fips_mode === "off" ? "off" : "on");
-
-/** The tone of a use: not approved, refused in only mode, or approved. */
-const toneOfUse = (u: CryptoAlgorithm) =>
-  !u.approved ? "error" : !u.only_mode ? "paused" : "ready";
+/**
+ * The filter of a process: approved in FIPS mode, or not, as fips_approved
+ * says, so a process in mode on with a listener that is not approved is not.
+ */
+const fipsOf = (p: Process) => (p.fips_approved ? "approved" : "not_approved");
 
 /**
  * usesOf puts the same use of each process in one row: the same name,
- * algorithm, standard and verdict, which the API gives.
+ * algorithm, standard and verdict, which the API gives. The uses in the red
+ * tone of their verdict are first, then the amber, then the rest.
  */
-function usesOf(processes: Process[]): Use[] {
+function usesOf(
+  processes: Process[],
+  variant: (verdict: string) => string,
+): Use[] {
   const uses = new Map<string, Use>();
   for (const p of processes) {
     for (const a of p.algorithms ?? []) {
@@ -41,10 +45,9 @@ function usesOf(processes: Process[]): Use[] {
       uses.set(key, u);
     }
   }
-  const rank = { error: 0, paused: 1, ready: 2 };
-  return [...uses.values()].sort(
-    (a, b) => rank[toneOfUse(a)] - rank[toneOfUse(b)],
-  );
+  const rank: Record<string, number> = { error: 0, pending: 1 };
+  const of = (u: Use) => rank[variant(u.verdict)] ?? 2;
+  return [...uses.values()].sort((a, b) => of(a) - of(b));
 }
 
 /** Where a use runs, short: the controller and NATS by name, the agents counted. */
@@ -128,6 +131,7 @@ export function Crypto() {
   const { sections, error, loading, refresh } = useTLS();
   const [params] = useSearchParams();
   const [details, setDetails] = useState(false);
+  const statusColor = useStatus();
 
   if (!canCall("ListPKITLS")) {
     return <PermissionDenied title="Crypto" what="the TLS of each component" />;
@@ -136,22 +140,22 @@ export function Crypto() {
   // A process that reports no crypto has no FIPS mode.
   const all = sections.filter((s) => s.fips_mode);
   const filter = params.get("status");
-  // In groups by kind; in a group, a process not in FIPS mode first.
+  // In groups by kind; in a group, a process not approved first.
   const rows = all
     .filter((p) => !filter || fipsOf(p) === filter)
     .sort(
       (a, b) =>
         kinds.indexOf(a.component) - kinds.indexOf(b.component) ||
-        Number(a.fips_mode !== "off") - Number(b.fips_mode !== "off") ||
+        Number(!!a.fips_approved) - Number(!!b.fips_approved) ||
         a.hostname.localeCompare(b.hostname),
     );
   const count = (f: string) => all.filter((p) => fipsOf(p) === f).length;
-  const approved = all.filter((p) => p.fips_approved).length;
+  const approved = count("approved");
   const inGroup = (t: string) => rows.filter((p) => p.component === t).length;
   const modules = [
     ...new Set(all.map((p) => p.module).filter((m) => m !== undefined)),
   ];
-  const uses = usesOf(all);
+  const uses = usesOf(all, statusColor.variant);
 
   return (
     <ListPage<Process>
@@ -176,8 +180,16 @@ export function Crypto() {
       notice={details && <About />}
       filter={{
         options: [
-          { value: "on", label: "In FIPS mode", count: count("on") },
-          { value: "off", label: "Not in FIPS mode", count: count("off") },
+          {
+            value: "approved",
+            label: "Approved in FIPS mode",
+            count: approved,
+          },
+          {
+            value: "not_approved",
+            label: "Not approved in FIPS mode",
+            count: count("not_approved"),
+          },
         ],
         total: all.length,
       }}
@@ -228,7 +240,7 @@ export function Crypto() {
               header: "Status",
               cell: (u) => (
                 <StatusBadge
-                  status={toneOfUse(u)}
+                  status={u.verdict}
                   label={u.verdict}
                   title={u.reason}
                 />

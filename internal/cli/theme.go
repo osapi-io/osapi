@@ -33,6 +33,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/osapi-io/osapi/internal/cli/termtext"
+	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/pattern"
 )
 
@@ -94,8 +95,9 @@ const (
 )
 
 // StatusTones maps a status word to its tone: green for ok, amber for
-// attention, red for wrong. The word is the first one in the cell,
-// lowercased, so "ok nats://localhost:4222" and "Ready" both match. A word
+// attention, red for wrong. The key is the whole cell or its first word,
+// lowercased, so "ok nats://localhost:4222" and "Ready" both match, and a
+// verdict of several words has its own tone. A word
 // that is not here is plain, such as requeue, the outcome of a reconcile
 // that waits in normal work. An ended reconcile is red: it does not run
 // again until its key changes, so a person must act on it. The catalog
@@ -136,6 +138,10 @@ var StatusTones = map[string]string{
 	"revoked":         ToneErr,
 	"refused":         ToneErr,
 	"ended":           ToneErr,
+	// The verdicts of a use of crypto, whole: two start with approved.
+	strings.ToLower(cryptoreport.VerdictApproved):    ToneOK,
+	strings.ToLower(cryptoreport.VerdictNotOnlyMode): ToneWarn,
+	strings.ToLower(cryptoreport.VerdictNotApproved): ToneErr,
 }
 
 // A 4xx code leads the status of a trace's HTTP span, as in 404 not found:
@@ -175,14 +181,18 @@ func statusStyle(
 	return ValueStyle
 }
 
-// ToneOf is the tone of the status word that starts cell: ToneOK, ToneWarn
-// or ToneErr, or "" when the word has no tone.
+// ToneOf is the tone of cell, whole, or of the status word that starts it:
+// ToneOK, ToneWarn or ToneErr, or "" when neither has a tone.
 func ToneOf(
 	cell string,
 ) string {
-	word, _, _ := strings.Cut(strings.TrimSpace(cell), " ")
+	cell = strings.ToLower(strings.TrimSpace(cell))
+	if tone, ok := StatusTones[cell]; ok {
+		return tone
+	}
+	word, _, _ := strings.Cut(cell, " ")
 
-	return StatusTones[strings.ToLower(word)]
+	return StatusTones[word]
 }
 
 // CountTones maps what a count counts to the tone it takes when above zero.

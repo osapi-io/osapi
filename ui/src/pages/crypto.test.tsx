@@ -62,9 +62,28 @@ void mock.module(pkiPath, () => ({
     data: {
       items: [
         section("controller", "hub", "on", true),
-        section("nats", "hub", "on", true),
+        {
+          ...section("nats", "hub", "on", true),
+          algorithms: [
+            ...algorithms(true),
+            {
+              name: "JetStream store",
+              algorithm: "AES-256-GCM (nats-server)",
+              approved: true,
+              only_mode: false,
+              standard: "FIPS 197, SP 800-38D",
+              verdict: "approved in FIPS mode but refused in only mode",
+            },
+          ],
+        },
         section("agent", "web-01", "off", false, ["mode off"]),
         { ...section("agent", "web-02", "on", true), module: "latest" },
+        // In mode on, a listener that is not approved: not approved.
+        {
+          ...section("agent", "web-04", "on", true),
+          fips_approved: false,
+          reasons: ["the api listener is not approved"],
+        },
         // A process that reports no crypto has no FIPS mode, and no row.
         {
           component: "agent",
@@ -111,7 +130,7 @@ describe("Crypto", () => {
     show();
     expect(
       await screen.findByText(
-        "3 of 4 processes use approved algorithms in FIPS mode · Go Cryptographic Module v1.26.0, and the toolchain's, not frozen",
+        "3 of 5 processes use approved algorithms in FIPS mode · Go Cryptographic Module v1.26.0, and the toolchain's, not frozen",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/certified/i)).toBeNull();
@@ -119,32 +138,40 @@ describe("Crypto", () => {
     expect(screen.getByText("toolchain module (not frozen)")).toBeTruthy();
   });
 
-  test("the processes first, in groups by kind, a process not in FIPS mode first", async () => {
+  test("the processes first, in groups by kind, a process not approved first", async () => {
     show();
-    await screen.findByText(/3 of 4 processes/);
+    await screen.findByText(/3 of 5 processes/);
     const [processes] = screen.getAllByRole("table");
     expect(cells(processes).map((r) => r.slice(0, 2))).toEqual([
       ["Controller · 1"],
       ["FIPS on", "hub"],
       ["NATS · 1"],
       ["FIPS on", "hub"],
-      ["Agent · 2"],
+      ["Agent · 3"],
       ["FIPS off", "web-01"],
+      ["FIPS on", "web-04"],
       ["FIPS on", "web-02"],
     ]);
   });
 
-  test("a chip filters the processes in FIPS mode, or not", async () => {
+  test("a chip filters the processes that fips_approved says are approved, or not", async () => {
     show();
-    await screen.findByText(/3 of 4 processes/);
+    await screen.findByText(/3 of 5 processes/);
     expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe(
-      "All4",
+      "All5",
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Not in FIPS mode/ }));
+    expect(
+      screen.getByRole("button", { name: /^Approved in FIPS mode/ })
+        .textContent,
+    ).toBe("Approved in FIPS mode3");
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Not approved in FIPS mode/ }),
+    );
     const [processes] = screen.getAllByRole("table");
     expect(cells(processes).map((r) => r[1] ?? r[0])).toEqual([
-      "Agent · 1",
+      "Agent · 2",
       "web-01",
+      "web-04",
     ]);
     // Why not in FIPS mode is the reasons of the section of pki tls.
     expect(cells(processes)[1].slice(0, 5)).toEqual([
@@ -156,9 +183,9 @@ describe("Crypto", () => {
     ]);
   });
 
-  test("then each use with the verdict and the standard of the API, the ones not approved first", async () => {
+  test("then each use with the verdict and the standard of the API, in the tone of its verdict, red first", async () => {
     show();
-    await screen.findByText(/3 of 4 processes/);
+    await screen.findByText(/3 of 5 processes/);
     const [, uses] = screen.getAllByRole("table");
     expect(cells(uses)).toEqual([
       [
@@ -169,25 +196,39 @@ describe("Crypto", () => {
         "1 agent",
       ],
       [
+        "approved in FIPS mode but refused in only mode",
+        "JetStream store",
+        "AES-256-GCM (nats-server)",
+        "FIPS 197, SP 800-38D",
+        "NATS on hub",
+      ],
+      [
         "approved in FIPS mode",
         "Certificates",
         "ECDSA P-256",
         "FIPS 186-5",
-        "Controller on hub, NATS on hub, 2 agents",
+        "Controller on hub, NATS on hub, 3 agents",
       ],
       [
         "approved in FIPS mode",
         "TLS key exchange",
         "SecP256r1MLKEM768",
         "FIPS 203, SP 800-56A",
-        "Controller on hub, NATS on hub, 1 agent",
+        "Controller on hub, NATS on hub, 2 agents",
       ],
     ]);
+    const tone = (verdict: string) =>
+      within(uses).getAllByText(verdict)[0].className;
+    expect(tone("not approved in FIPS mode")).toContain("text-status-error");
+    expect(tone("approved in FIPS mode but refused in only mode")).toContain(
+      "text-status-pending",
+    );
+    expect(tone("approved in FIPS mode")).toContain("text-primary");
   });
 
   test("Show details opens the four parts that explain the page", async () => {
     show();
-    await screen.findByText(/3 of 4 processes/);
+    await screen.findByText(/3 of 5 processes/);
     expect(screen.queryByText(/NATS runs inside/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show details" }));
     for (const title of [

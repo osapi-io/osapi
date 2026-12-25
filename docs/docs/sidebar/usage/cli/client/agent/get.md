@@ -65,9 +65,9 @@ $ osapi client agent get --hostname web-01
 
 [1;38;2;0;213;255mAlgorithms (3):[0m
   [38;2;10;143;176mNAME                                  [0m[38;2;10;143;176mALGORITHM                             [0m[38;2;10;143;176mSTANDARD                                      [0m[38;2;10;143;176mVERDICT[0m
-  [1mjob, join and admission signatures[0m    Ed25519 and ML-DSA-65                 FIPS 186-5, FIPS 204                          approved in FIPS mode
-  [1msecrets sealed to agents[0m              HPKE MLKEM768-P256, then AES-256-GCM  FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D  approved in FIPS mode
-  [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       FIPS 186-5                                    approved in FIPS mode
+  [1mjob, join and admission signatures[0m    Ed25519 and ML-DSA-65                 FIPS 186-5, FIPS 204                          [38;2;103;234;147mapproved in FIPS mode[0m
+  [1msecrets sealed to agents[0m              HPKE MLKEM768-P256, then AES-256-GCM  FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D  [38;2;103;234;147mapproved in FIPS mode[0m
+  [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       FIPS 186-5                                    [38;2;103;234;147mapproved in FIPS mode[0m
 
 [1;38;2;255;0;255mNATS:[0m
   [38;2;176;143;0mConfigured:[0m  tls://nats.example.com:4222

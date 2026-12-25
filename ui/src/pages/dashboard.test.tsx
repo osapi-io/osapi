@@ -6,6 +6,7 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 import {
   AgentState,
   Expiry,
+  FIPSMode,
   type AgentInfo,
   type Attention,
   type PKICert,
@@ -200,10 +201,10 @@ describe("Dashboard", () => {
     reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
     certs = [cert(89, Expiry.ok)];
     show();
-    // A process that is not in FIPS mode is amber, so FIPS moves up.
+    // A process that is not approved in FIPS mode is amber, so FIPS moves up.
     expect(healthRows()).toEqual([
       ["Agents5/6 Ready", "/agents"],
-      ["FIPS0/1 processes in FIPS mode", "/crypto"],
+      ["FIPS0/1 processes approved in FIPS mode", "/crypto"],
       [
         "Controllercontroller-11/1 parts· age 1h 20m· v0.3.1· FIPS off",
         "/controller/controller-1",
@@ -225,22 +226,29 @@ describe("Dashboard", () => {
     expect(row.textContent).toBe("Certificatesone expired");
   });
 
-  test("the FIPS row is green only when each process is in FIPS mode", () => {
+  test.each<[string, boolean, string, string]>([
+    ["on · approved", true, "1/1", "bg-primary"],
+    // In mode on, a process with a listener that is not approved is amber.
+    ["on · 1 TLS listener not approved", false, "0/1", "bg-status-pending"],
+  ])("the FIPS row counts fips_approved: %s", (fips, approved, count, dot) => {
     allowed = ["ListPKITLS"];
     health = {
       ...base,
       registry: [
         {
           ...base.registry![0],
-          fips: "on · approved",
-          fips_mode: "on",
-          fips_approved: true,
+          fips,
+          fips_mode: FIPSMode.on,
+          fips_approved: approved,
         },
       ],
     };
     show();
-    const row = screen.getByRole("link", { name: /^FIPS\s*1\/1/ });
-    expect(row.querySelector("span")!.className).toContain("bg-primary");
+    const row = screen.getByRole("link", { name: /^FIPS/ });
+    expect(row.textContent).toBe(
+      `FIPS${count} processes approved in FIPS mode`,
+    );
+    expect(row.querySelector("span")!.className).toContain(dot);
   });
 
   test("no FIPS row without the pki read of the Crypto page", () => {
