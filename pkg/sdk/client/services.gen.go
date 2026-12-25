@@ -50,10 +50,6 @@ type services struct {
 	// Docker calls the API's Docker group: the Docker containers of the host.
 	Docker *DockerService
 
-	// Event calls the API's Event group: what happened on the fleet, from the
-	// records that osapi already keeps.
-	Event *EventService
-
 	// File calls the API's File group: object Store file management operations.
 	File *FileService
 
@@ -156,6 +152,10 @@ type services struct {
 	// such as the spans of a trace.
 	Telemetry *TelemetryService
 
+	// Timeline calls the API's Timeline group: what happened on the fleet, or to
+	// one thing, from the records that osapi already keeps.
+	Timeline *TimelineService
+
 	// Timezone calls the API's Timezone group: the timezone of the host.
 	Timezone *TimezoneService
 
@@ -187,7 +187,6 @@ func (s *services) wire(c *Client) {
 	s.Directory = &DirectoryService{client: c}
 	s.Disk = &DiskService{client: c}
 	s.Docker = &DockerService{client: c}
-	s.Event = &EventService{client: c}
 	s.File = &FileService{client: c}
 	s.Group = &GroupService{client: c}
 	s.Health = &HealthService{client: c}
@@ -217,6 +216,7 @@ func (s *services) wire(c *Client) {
 	s.Status = &StatusService{client: c}
 	s.Sysctl = &SysctlService{client: c}
 	s.Telemetry = &TelemetryService{client: c}
+	s.Timeline = &TimelineService{client: c}
 	s.Timezone = &TimezoneService{client: c}
 	s.Uptime = &UptimeService{client: c}
 	s.User = &UserService{client: c}

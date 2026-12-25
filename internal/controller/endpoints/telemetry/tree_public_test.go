@@ -288,9 +288,9 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "entries=1",
 		},
 		{
-			name:  "when event.list counts the events it says so",
-			span:  "event.list",
-			attrs: map[string]string{"osapi.event.kind": "agent", "osapi.event.count": "12"},
+			name:  "when timeline.list counts the events it says so",
+			span:  "timeline.list",
+			attrs: map[string]string{"osapi.timeline.kind": "agent", "osapi.timeline.count": "12"},
 			want:  "events=12",
 		},
 		{

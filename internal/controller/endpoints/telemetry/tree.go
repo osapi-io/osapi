@@ -266,7 +266,7 @@ var opCounts = []struct{ attr, key string }{
 	{"job.count", "jobs"},
 	{"osapi.agent.count", "agents"},
 	{"osapi.audit.count", "entries"},
-	{"osapi.event.count", "events"},
+	{"osapi.timeline.count", "events"},
 	{"osapi.trace.spans", "spans"},
 	{"osapi.reconciler.count", "reconcilers"},
 	{"osapi.reconciler.results", "results"},

@@ -388,19 +388,6 @@ func Services() []ServiceSpec {
 		Name: "Docker",
 		Node: true,
 	}, {
-		Area: "fleet",
-		Doc:  "What happened on the fleet, from the records that osapi already keeps.",
-		Methods: []MethodSpec{{
-			Doc:        "List the events of the fleet",
-			Examples:   2,
-			HTTP:       "GET /api/event",
-			Name:       "List",
-			Permission: "agent:read",
-			Result:     "EventList",
-		}},
-		Name: "Event",
-		Node: false,
-	}, {
 		Area: "objectstore",
 		Doc:  "Object Store file management operations.",
 		Methods: []MethodSpec{{
@@ -1333,6 +1320,19 @@ func Services() []ServiceSpec {
 			Result:     "TraceResponse",
 		}},
 		Name: "Telemetry",
+		Node: false,
+	}, {
+		Area: "fleet",
+		Doc:  "What happened on the fleet, or to one thing, from the records that osapi already keeps.",
+		Methods: []MethodSpec{{
+			Doc:        "List the timeline of the fleet, or of one thing",
+			Examples:   4,
+			HTTP:       "GET /api/timeline",
+			Name:       "List",
+			Permission: "agent:read",
+			Result:     "Timeline",
+		}},
+		Name: "Timeline",
 		Node: false,
 	}, {
 		Area: "config",

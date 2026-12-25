@@ -49,7 +49,7 @@ func (ContentType) Doc() string {
 
 // Doc is what EventKind is, from its doc comment.
 func (EventKind) Doc() string {
-	return "EventKind is the record of an event of the fleet. It is one of Values."
+	return "EventKind is the record of an event of a timeline. It is one of Values."
 }
 
 // Doc is what FIPSMode is, from its doc comment.

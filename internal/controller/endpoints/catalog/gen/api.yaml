@@ -499,7 +499,6 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
-        - GetEvents
         - GetFileByName
         - GetFileStale
         - GetFiles
@@ -559,6 +558,7 @@ components:
         - GetSecretValue
         - GetSecretVaults
         - GetSecrets
+        - GetTimeline
         - GetTrace
         - ListDeadLetters
         - ListPKICerts

@@ -45,13 +45,13 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
-	"github.com/osapi-io/osapi/internal/controller/endpoints/event"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
 	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
@@ -131,7 +131,7 @@ func handlers(
 			secretDeps(d),
 			pkiDeps(d),
 			reconcilerDeps(d),
-			eventDeps(d),
+			timelineDeps(d),
 			clusterDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
@@ -277,13 +277,13 @@ func secretDeps(
 	return deps
 }
 
-// eventDeps is what the event group uses: the audit log, the job client
-// and the reconciler manager. A controller with no manager gives no
+// timelineDeps is what the timeline group uses: the audit log, the job
+// client and the reconciler manager. A controller with no manager gives no
 // Reconcilers, not an interface that holds a nil pointer.
-func eventDeps(
+func timelineDeps(
 	d handlerDeps,
-) event.Deps {
-	deps := event.Deps{Store: d.auditStore, Jobs: d.jobs}
+) timeline.Deps {
+	deps := timeline.Deps{Store: d.auditStore, Jobs: d.jobs}
 	if d.reconcilers != nil {
 		deps.Reconcilers = d.reconcilers
 	}

@@ -38,7 +38,7 @@ func (s *EventPublicTestSuite) TestEventKind() {
 		kind types.EventKind
 		want bool
 	}{
-		{name: "when the kind is of a record, it is valid", kind: types.EventSystem, want: true},
+		{name: "when the kind is of a record, it is valid", kind: types.EventAudit, want: true},
 		{name: "when the kind is not of a record, it is not valid", kind: "pod"},
 	}
 

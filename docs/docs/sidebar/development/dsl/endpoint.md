@@ -1060,8 +1060,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 ### `types.EventKind`
 
-EventKind is the record of an event of the fleet. It is one of Values. Values:
-agent, job, reconciler, system.
+EventKind is the record of an event of a timeline. It is one of Values. Values:
+agent, job, reconciler, audit.
 
 Use: A field that takes one of these values: types.EventKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

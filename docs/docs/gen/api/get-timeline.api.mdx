@@ -1,0 +1,69 @@
+---
+id: get-timeline
+title: "List the timeline of the fleet, or of one thing"
+description: "Returns a page of the timeline, newest first. The kinds are agent, the timeline of each agent; job, the failed and partly failed jobs; reconciler, the keys whose last outcome is error or ended; and audit, the audit entries of the changes that no request made. agent, machine, job, reconciler and certificate make it the timeline of one thing: the events of its agent, its job or its reconciler, and each change of it in the audit log, also by a request. Each filter that is set narrows the page. Each event has its actor: who made it. Each kind needs the read permission of its record: agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind that the token cannot read, and a request for such a kind is a 403. next is the after of the page that follows, and it is empty on the last page. A page does not end between two events with the same time. A token with a target scope gets only the events of the hosts in its scope, and no audit event. Each event stays as long as its record keeps it."
+sidebar_label: "List the timeline of the fleet, or of one thing"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the timeline of the fleet, or of one thing"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/timeline"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns a page of the timeline, newest first. The kinds are agent, the timeline of each agent; job, the failed and partly failed jobs; reconciler, the keys whose last outcome is error or ended; and audit, the audit entries of the changes that no request made. agent, machine, job, reconciler and certificate make it the timeline of one thing: the events of its agent, its job or its reconciler, and each change of it in the audit log, also by a request. Each filter that is set narrows the page. Each event has its actor: who made it. Each kind needs the read permission of its record: agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind that the token cannot read, and a request for such a kind is a 403. next is the after of the page that follows, and it is empty on the last page. A page does not end between two events with the same time. A token with a target scope gets only the events of the hosts in its scope, and no audit event. Each event stays as long as its record keeps it.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-timeline.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-timeline.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-timeline.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

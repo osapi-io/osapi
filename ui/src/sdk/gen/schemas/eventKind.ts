@@ -6,7 +6,7 @@
  */
 
 /**
- * EventKind is the record of an event of the fleet. It is one of Values.
+ * EventKind is the record of an event of a timeline. It is one of Values.
  */
 export type EventKind = typeof EventKind[keyof typeof EventKind];
 
@@ -15,5 +15,5 @@ export const EventKind = {
   agent: 'agent',
   job: 'job',
   reconciler: 'reconciler',
-  system: 'system',
+  audit: 'audit',
 } as const;
