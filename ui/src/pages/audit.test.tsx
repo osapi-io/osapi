@@ -52,7 +52,7 @@ const entries = [
 let items: typeof entries = [];
 const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
   status: 200,
-  data: { items, total_items: 60 },
+  data: { items, total_items: 60, writes: 60, reads: 340 },
 }));
 const getAuditLogByID = mock(async (id: string) => ({
   status: 200,
@@ -234,10 +234,10 @@ describe("Audit", () => {
   });
 
   test.each<[string, string, string, string]>([
-    ["the changes", "", "Changes60", "With reads"],
-    ["the reads too", "?reads=true", "Changes", "With reads60"],
+    ["the changes", "", "Changes60", "With reads400"],
+    ["the reads too", "?reads=true", "Changes60", "With reads400"],
   ])(
-    "only the chip of the list that shows has a count: %s",
+    "each chip has the count of the API: %s",
     async (_, query, changes, reads) => {
       renderAt(`/audit${query}`);
       await screen.findByText(/^Page \d of 3$/);
