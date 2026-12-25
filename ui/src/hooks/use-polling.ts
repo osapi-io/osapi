@@ -45,7 +45,8 @@ export function unwrap<T>(res: Response, fallback: string, ok = 200): T {
  * Calls fetch at once and then each intervalMs, while enabled. It drops the
  * answer of a call that ends after the page unmounts, or after deps change,
  * so a slow answer never replaces a newer one. A new value of deps calls
- * again at once.
+ * again at once. A failed call keeps the last answer only when that answer
+ * is for the same inputs.
  */
 export function usePolling<T>(
   fetch: () => Promise<T>,
@@ -55,6 +56,8 @@ export function usePolling<T>(
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  // The generation of the call whose answer data holds.
+  const dataGeneration = useRef(0);
   const fetchRef = useRef(fetch);
   // The latest fetch, with the latest values of the page, for the next call.
   useLayoutEffect(() => {
@@ -66,10 +69,13 @@ export function usePolling<T>(
     try {
       const next = await fetchRef.current();
       if (mine !== generation.current) return;
+      dataGeneration.current = mine;
       setData(next);
       setError(null);
     } catch (e) {
       if (mine !== generation.current) return;
+      // An answer to other inputs is not an answer to these.
+      if (dataGeneration.current !== mine) setData(null);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, []);

@@ -55,7 +55,7 @@ export function StepForm({
   const secrets = useSecretRefs();
   if (method.fields.length === 0) {
     return (
-      <Text variant="muted" size="sm" as="p">
+      <Text variant="muted" as="p">
         It takes no input.
       </Text>
     );

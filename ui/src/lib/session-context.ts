@@ -14,6 +14,8 @@ export interface SessionState {
   tokenRoles: string[];
   /** Hosts the token may act on, from JWT; empty is each host */
   tokenTargets: string[];
+  /** What the sign-in page says first, such as that the session expired */
+  notice: string | null;
   /** Set the JWT token */
   setToken: (token: string) => void;
   /** Clear the token */

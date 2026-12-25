@@ -1,195 +1,176 @@
-import { useState, useRef, useCallback } from "react";
-import { Link, useLocation } from "react-router-dom";
-import {
-  Activity,
-  BookOpen,
-  ListChecks,
-  ShieldCheck,
-  LogOut,
-  FileText,
-  Briefcase,
-  Shield,
-  ShieldAlert,
-  GitBranch,
-  KeyRound,
-  Repeat,
-} from "lucide-react";
-import { cn } from "@/lib/cn";
-import { IconButton } from "@/components/ui/icon-button";
+import { useCallback, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ChevronDown, LogOut, Search } from "lucide-react";
+import { features } from "@/lib/features";
+import { readOnly } from "@/lib/permissions";
+import { Kbd } from "@/components/ui/kbd";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dropdown } from "@/components/ui/dropdown";
+import { useNavGroups } from "@/hooks/use-nav-groups";
 import { useAuth } from "@/hooks/use-auth";
 import { useCatalog } from "@/hooks/use-catalog";
-import type { OperationID } from "@/sdk/gen/schemas";
-import { Badge } from "@/components/ui/badge";
-import { Dropdown } from "@/components/ui/dropdown";
+import { useCommandRegistry, useCommands } from "@/hooks/use-commands";
+import { useHostnames } from "@/hooks/use-hostnames";
 import { useOutsideClick } from "@/hooks/use-outside-click";
+import { unwrap, usePolling } from "@/hooks/use-polling";
+import { getReconcilers } from "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
+import type { ReconcilerList } from "@/sdk/gen/schemas";
 
-const navItems = [
-  { to: "/", label: "Dashboard", icon: Activity },
-  { to: "/behaviors", label: "Behaviors", icon: BookOpen },
-  { to: "/plans/new", label: "Plans", icon: ListChecks },
-];
-
-// Each link shows to a user who may call the operation that its page reads,
-// the same check that the page makes. A link without an operation calls no
-// API, such as Roles, which shows the generated role table.
-const adminLinks: {
-  to: string;
-  label: string;
-  icon: typeof FileText;
-  operation?: OperationID;
-}[] = [
-  {
-    to: "/admin/audit",
-    label: "Audit Log",
-    icon: FileText,
-    operation: "GetAuditLogs",
-  },
-  {
-    to: "/admin/admission",
-    label: "Admission",
-    icon: ShieldAlert,
-    operation: "GetAdmissions",
-  },
-  { to: "/admin/jobs", label: "Jobs", icon: Briefcase, operation: "GetJobs" },
-  {
-    to: "/admin/secrets",
-    label: "Secrets",
-    icon: KeyRound,
-    operation: "GetSecretVaults",
-  },
-  {
-    to: "/admin/reconcilers",
-    label: "Reconcilers",
-    icon: Repeat,
-    operation: "GetReconcilers",
-  },
-  { to: "/admin/roles", label: "Roles", icon: Shield },
-  {
-    to: "/admin/traces",
-    label: "Traces",
-    icon: GitBranch,
-    operation: "GetTrace",
-  },
-];
-
-export function Navbar() {
-  const location = useLocation();
-  const {
-    role,
-    roleOverride,
-    setRoleOverride,
-    clearToken,
-    canCall,
-    tokenRoles,
-  } = useAuth();
+/**
+ * UserMenu is the role of the session, with a "read only" badge for a role
+ * that may change nothing. It opens the role selector, for a token of the
+ * admin role, and Sign out.
+ */
+function UserMenu() {
+  const { role, roleOverride, setRoleOverride, clearToken, tokenRoles } =
+    useAuth();
   const { roles } = useCatalog();
-  const isTokenAdmin = tokenRoles.includes("admin");
-  const visibleLinks = adminLinks.filter(
-    (link) => !link.operation || canCall(link.operation),
-  );
-  const showAdmin = visibleLinks.length > 0;
-  const [adminOpen, setAdminOpen] = useState(false);
-  const adminRef = useRef<HTMLDivElement>(null);
-
-  const closeAdmin = useCallback(() => setAdminOpen(false), []);
-  useOutsideClick(adminRef, closeAdmin, adminOpen);
-
-  const isAdminPath = location.pathname.startsWith("/admin");
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useOutsideClick(ref, close, open);
 
   return (
-    <nav className="sticky top-0 z-50 flex h-16 items-center border-b border-border bg-card px-6 backdrop-blur-xl">
-      <Link to="/" className="mr-8 flex items-center gap-2">
-        <img src="/logo.svg" alt="OSAPI" className="h-8 w-auto" />
+    <div
+      ref={ref}
+      className="relative ml-auto"
+      onKeyDown={(e) => e.key === "Escape" && close()}
+    >
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 rounded-full border border-border/60 py-1 pl-1 pr-3 text-body text-text-muted transition-colors hover:border-border hover:text-text"
+      >
+        <span
+          aria-hidden
+          className="grid h-6 w-6 place-items-center rounded-full bg-white/10 text-small text-text"
+        >
+          {role.label.charAt(0).toUpperCase()}
+        </span>
+        {role.label}
+        {readOnly(role) && <Badge variant="pending">read only</Badge>}
+        <ChevronDown aria-hidden className="h-4 w-4" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1 w-64 space-y-3 rounded-md border border-border/60 bg-card p-3 shadow-xl">
+          {role.description && (
+            <p className="text-small text-text-muted">{role.description}</p>
+          )}
+          {tokenRoles.includes("admin") && (
+            <Dropdown
+              label="View as role"
+              value={roleOverride ?? ""}
+              onChange={(v) => setRoleOverride(v || null)}
+              placeholder="Auto (from token)"
+              options={[
+                { value: "", label: "Auto (from token)" },
+                ...roles.map((r) => ({ value: r.name, label: r.label })),
+              ]}
+            />
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-status-error hover:text-status-error"
+            onClick={clearToken}
+          >
+            <LogOut aria-hidden className="h-4 w-4" />
+            Sign out
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Navbar is the top bar: the logo, the search and the user menu. */
+export function Navbar() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { canCall } = useAuth();
+  const { sections } = useCatalog();
+  const pages = useNavGroups().flatMap((g) => g.pages);
+
+  // The palette finds each page that the role can open, each host, which
+  // opens the page of its agent, each behavior and each reconciler. It reads
+  // the hosts and the reconcilers only while it is open.
+  const { open, setOpen } = useCommandRegistry();
+  const { hosts } = useHostnames(open);
+  const reconcilers = usePolling(
+    async () =>
+      unwrap<ReconcilerList>(
+        await getReconcilers(),
+        "Failed to fetch the reconcilers",
+      ).items.map((r) => r.name),
+    [],
+    { enabled: open && canCall("GetReconcilers"), intervalMs: 0 },
+  );
+  useCommands(
+    [
+      ...pages
+        .filter((p) => p.to !== pathname)
+        .map((p) => ({
+          id: `page:${p.to}`,
+          name: p.label.toLowerCase(),
+          description: `Go to ${p.label}`,
+          category: "pages",
+          action: () => void navigate(p.to),
+        })),
+      ...sections
+        .flatMap((sec) => sec.behaviors)
+        .map((b) => ({
+          id: `behavior:${b.name}`,
+          name: b.name,
+          description: b.title,
+          category: "behaviors",
+          action: () => void navigate(`/behaviors/${b.name}`),
+        })),
+      ...(reconcilers.data ?? []).map((name) => ({
+        id: `reconciler:${name}`,
+        name,
+        description: "Open the reconciler",
+        category: "reconcilers",
+        action: () => void navigate(`/reconcilers/${encodeURIComponent(name)}`),
+      })),
+      ...hosts.map((h) => ({
+        id: `host:${h}`,
+        name: h,
+        description: "Open the agent of the host",
+        category: "hosts",
+        action: () => void navigate(`/agents/${encodeURIComponent(h)}`),
+      })),
+    ],
+    [
+      pathname,
+      navigate,
+      sections,
+      pages.map((p) => p.to).join(" "),
+      hosts.join(" "),
+      reconcilers.data,
+    ],
+  );
+
+  return (
+    <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b border-border bg-card px-4">
+      <Link to="/" className="flex items-center">
+        <img src="/logo.svg" alt="OSAPI" className="h-7 w-auto" />
       </Link>
-      <div className="flex gap-1">
-        {navItems.map((item) => {
-          // A behavior's page is under Behaviors, and each plan under Plans.
-          const active =
-            item.to === "/"
-              ? location.pathname === "/"
-              : location.pathname.startsWith(item.to.replace(/\/new$/, ""));
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-4 py-2 text-base font-medium transition-colors",
-                active ? "text-text" : "text-text-muted hover:text-text",
-              )}
-            >
-              <item.icon className="h-5 w-5" />
-              {item.label}
-            </Link>
-          );
-        })}
-
-        {/* Admin dropdown: visible based on the effective role */}
-        {showAdmin && (
-          <div className="relative" ref={adminRef}>
-            <button
-              type="button"
-              onClick={() => setAdminOpen(!adminOpen)}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-4 py-2 text-base font-medium transition-colors",
-                isAdminPath ? "text-text" : "text-text-muted hover:text-text",
-              )}
-            >
-              <ShieldCheck className="h-5 w-5" />
-              Admin
-            </button>
-            {adminOpen && (
-              <div className="absolute left-0 top-full mt-1 w-44 rounded-md border border-border/60 bg-card py-1 shadow-xl">
-                {visibleLinks.map((link) => {
-                  const active = location.pathname.startsWith(link.to);
-                  return (
-                    <Link
-                      key={link.to}
-                      to={link.to}
-                      onClick={() => setAdminOpen(false)}
-                      className={cn(
-                        "flex items-center gap-2 px-4 py-2 text-sm transition-colors",
-                        active
-                          ? "bg-white/10 text-text"
-                          : "text-text-muted hover:bg-white/5 hover:text-text",
-                      )}
-                    >
-                      <link.icon className="h-4 w-4" />
-                      {link.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Role selector */}
-      <div className="ml-auto flex items-center gap-3">
-        <Badge variant="muted">
-          <Shield className="h-3 w-3" />
-          {role.label}
-        </Badge>
-        {isTokenAdmin && (
-          <Dropdown
-            value={roleOverride ?? ""}
-            onChange={(v) => setRoleOverride(v || null)}
-            placeholder="Auto (from token)"
-            options={[
-              { value: "", label: "Auto (from token)" },
-              ...roles.map((r) => ({ value: r.name, label: r.label })),
-            ]}
-            className="w-40"
-          />
-        )}
-        <IconButton
-          icon={LogOut}
-          variant="danger"
-          size="md"
-          onClick={clearToken}
-          title="Sign out"
-        />
-      </div>
-    </nav>
+      {features.keyboard && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title="Search pages, hosts, behaviors and reconcilers"
+          className="ml-4 flex w-full max-w-sm items-center gap-2 rounded-md border border-border/60 px-3 py-1.5 text-body text-text-muted transition-colors hover:border-border hover:text-text"
+        >
+          <Search aria-hidden className="h-4 w-4" />
+          Search
+          <Kbd className="ml-auto">:</Kbd>
+        </button>
+      )}
+      <UserMenu />
+    </header>
   );
 }

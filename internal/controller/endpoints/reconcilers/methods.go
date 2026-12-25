@@ -64,18 +64,19 @@ func Get(
 	}
 	r := reconcilerOf(got.Status)
 	out := Detail{
-		Name:      r.Name,
-		Kind:      r.Kind,
-		Process:   r.Process,
-		Mode:      r.Mode,
-		Leader:    r.Leader,
-		Paused:    r.Paused,
-		NoPause:   r.NoPause,
-		Queue:     r.Queue,
-		Keys:      r.Keys,
-		LastRun:   r.LastRun,
-		LastError: r.LastError,
-		Results:   make([]KeyResult, 0, len(got.Results)),
+		Name:        r.Name,
+		Description: r.Description,
+		Kind:        r.Kind,
+		Process:     r.Process,
+		Mode:        r.Mode,
+		Leader:      r.Leader,
+		Paused:      r.Paused,
+		NoPause:     r.NoPause,
+		Queue:       r.Queue,
+		Keys:        r.Keys,
+		LastRun:     r.LastRun,
+		LastError:   r.LastError,
+		Results:     make([]KeyResult, 0, len(got.Results)),
 	}
 	for _, h := range got.Status.Hosts {
 		hr := reconcilerOf(h)
@@ -170,16 +171,17 @@ func reconcilerOf(
 	st reconciler.Status,
 ) Reconciler {
 	out := Reconciler{
-		Name:      st.Name,
-		Kind:      st.Kind,
-		Process:   string(st.Process),
-		Mode:      string(st.Mode),
-		Leader:    st.Leader,
-		NoPause:   st.NoPause,
-		Paused:    st.Paused,
-		Queue:     st.Queue,
-		Keys:      st.Keys,
-		LastError: st.LastErr,
+		Name:        st.Name,
+		Description: st.Does,
+		Kind:        st.Kind,
+		Process:     string(st.Process),
+		Mode:        string(st.Mode),
+		Leader:      st.Leader,
+		NoPause:     st.NoPause,
+		Paused:      st.Paused,
+		Queue:       st.Queue,
+		Keys:        st.Keys,
+		LastError:   st.LastErr,
 	}
 	if st.Mode == reconciler.ModeEach {
 		out.Leader = string(reconciler.ModeEach)

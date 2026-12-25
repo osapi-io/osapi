@@ -15,6 +15,13 @@ const letters: Record<MethodKind, string> = {
   action: "A",
 };
 
+/** What each kind does to a host: the tooltip of its mark. */
+const kindMeanings: Record<MethodKind, string> = {
+  read: "Read: changes nothing on the host",
+  write: "Write: changes what the host is configured to be",
+  action: "Action: makes something happen, such as a restart",
+};
+
 /**
  * KindMark marks a method as a read (R), a write (W) or an action (A): what
  * it does to a host. A locked mark is faint, for a method that the viewer's
@@ -28,7 +35,7 @@ export function KindMark({
 }: {
   kind: MethodKind;
   locked?: boolean;
-  /** The tooltip, such as the method's name; the kind when not given. */
+  /** The tooltip, such as the method's name; the kind's meaning when not given. */
   title?: string;
   className?: string;
 }) {
@@ -36,9 +43,9 @@ export function KindMark({
     <span
       role="img"
       aria-label={title ?? methodKindLabels[kind]}
-      title={title ?? methodKindLabels[kind]}
+      title={title ?? kindMeanings[kind]}
       className={cn(
-        "inline-grid h-4 w-4 shrink-0 place-items-center rounded-[3px] border font-mono text-[10px] font-bold leading-none",
+        "inline-grid h-5 w-5 shrink-0 place-items-center rounded-[3px] border font-mono text-small font-bold leading-none",
         tones[kind],
         locked && "opacity-30",
         className,
@@ -49,12 +56,26 @@ export function KindMark({
   );
 }
 
-/** KindLabel is a mark with its word: R Read. */
+/** KindLabel is a mark with its word, R Read, and its meaning as a tooltip. */
 export function KindLabel({ kind }: { kind: MethodKind }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-      <KindMark kind={kind} />
+    <span
+      className="inline-flex items-center gap-1.5 text-small text-text-muted"
+      title={kindMeanings[kind]}
+    >
+      <KindMark kind={kind} title={kindMeanings[kind]} />
       {methodKindLabels[kind]}
     </span>
+  );
+}
+
+/** KindLegend tells what R, W and A mean, on each page that shows them. */
+export function KindLegend() {
+  return (
+    <div className="flex items-center gap-4">
+      <KindLabel kind="read" />
+      <KindLabel kind="write" />
+      <KindLabel kind="action" />
+    </div>
   );
 }

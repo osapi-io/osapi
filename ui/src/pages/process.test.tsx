@@ -1,0 +1,197 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { AuthContext, type AuthState } from "@/lib/auth-context";
+import { WithCatalog } from "@/test/with-catalog";
+import type { AuditEntry, StatusResponse } from "@/sdk/gen/schemas";
+
+const health: StatusResponse = {
+  status: "ok",
+  version: "v0.2.1-0.20261119003517-f6bc5af55ceb",
+  uptime: "3h",
+  consumers: 0,
+  checks: [{ name: "reconcilers", status: "ok" }],
+  nats: { url: "tls://hub:4222", version: "2.12.1" },
+  registry: [
+    {
+      type: "controller",
+      hostname: "hub",
+      status: "ok",
+      age: "3h",
+      version: "v0.2.1-0.20261119003517-f6bc5af55ceb",
+      fips: "off",
+      components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
+    },
+    {
+      type: "nats",
+      hostname: "hub",
+      status: "ok",
+      age: "3h",
+      components: [
+        { type: "server", status: "error", error: "no route to the leaf" },
+      ],
+    },
+  ],
+};
+
+// bun keeps a module mock for the whole run, so the fake calls the real one
+// outside the tests of this file.
+let faking = false;
+const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
+const healthApi = await import(healthPath);
+void mock.module(healthPath, () => ({
+  ...healthApi,
+  getHealthStatus: (...args: unknown[]) =>
+    faking
+      ? Promise.resolve({ status: 200, data: health })
+      : (healthApi.getHealthStatus as (...a: unknown[]) => unknown)(...args),
+}));
+
+const entry = (e: Partial<AuditEntry>): AuditEntry => ({
+  id: "e",
+  user: "controller",
+  actor: "system",
+  method: "",
+  path: "",
+  response_code: 200,
+  duration_ms: 0,
+  roles: [],
+  source_ip: "",
+  timestamp: "2026-12-20T10:00:00Z",
+  ...e,
+});
+const entries = [
+  entry({
+    id: "api",
+    operation_id: "cert.create",
+    target: "api",
+    timestamp: "2026-12-20T10:03:00Z",
+  }),
+  entry({ id: "nats", operation_id: "cert.switch", target: "nats" }),
+  entry({
+    id: "person",
+    actor: undefined,
+    user: "alice@example.com",
+    method: "POST",
+    path: "/api/pki/key",
+    operation_id: "RotatePKIKey",
+    response_code: 202,
+    timestamp: "2026-12-20T10:01:00Z",
+  }),
+];
+const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
+const audit = await import(auditPath);
+// The filter of the API: the text of the operation ID or of the path.
+const getAuditLogs = mock(async (params?: { operation?: string }) => {
+  const op = params?.operation ?? "";
+  const items = entries.filter(
+    (e) => (e.operation_id ?? "").includes(op) || e.path.includes(op),
+  );
+  return { status: 200, data: { total_items: items.length, items } };
+});
+void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
+
+const { ProcessPage } = await import("@/pages/process");
+
+let allowed: string[] = [];
+const auth = {
+  canCall: (op: string) => allowed.includes(op),
+} as unknown as AuthState;
+
+function renderPage(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthContext.Provider value={auth}>
+        <WithCatalog>
+          <Routes>
+            <Route
+              path="/controller/:host"
+              element={<ProcessPage kind="controller" />}
+            />
+            <Route path="/nats/:host" element={<ProcessPage kind="nats" />} />
+          </Routes>
+        </WithCatalog>
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+const tabs = () => screen.getAllByRole("tab").map((t) => t.textContent);
+
+describe("ProcessPage", () => {
+  afterAll(() => {
+    faking = false;
+  });
+
+  test("the controller: its card in full, and the short version with the full one on hover", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetReconcilers"];
+    renderPage("/controller/hub");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "hub" }),
+    ).toBeTruthy();
+    const short = await screen.findAllByText("v0.2.1");
+    expect(short[0].getAttribute("title")).toBe(
+      "v0.2.1-0.20261119003517-f6bc5af55ceb",
+    );
+    expect(screen.getByText("0.0.0.0:8080")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /reconcilers/ }).getAttribute("href"),
+    ).toBe("/reconcilers");
+    expect(tabs()).toEqual(["Overview", "Raw"]);
+  });
+
+  test("a NATS server shows each part with its error", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus"];
+    renderPage("/nats/hub");
+    expect(await screen.findByText("no route to the leaf")).toBeTruthy();
+    expect(screen.getByText(/2\.12\.1/)).toBeTruthy();
+    expect(screen.getByText("tls://hub:4222")).toBeTruthy();
+  });
+
+  test("a host with no such process says so", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus"];
+    renderPage("/nats/web-01");
+    expect(
+      await screen.findByText("No NATS on web-01 reports now"),
+    ).toBeTruthy();
+  });
+
+  test("Timeline has the audit entries of the controller, in words", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetAuditLogs"];
+    getAuditLogs.mockClear();
+    renderPage("/controller/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    const lines = await waitFor(() => {
+      const got = screen.getAllByRole("listitem").map((l) => l.textContent);
+      expect(got).toHaveLength(2);
+      return got;
+    });
+    expect(lines[0]).toContain("Made a certificate");
+    expect(lines[0]).toContain("by system controller");
+    expect(lines[0]).toContain("api");
+    expect(lines[1]).toContain("Started the rotation of the key");
+    expect(lines[1]).toContain("by alice@example.com");
+    expect(
+      getAuditLogs.mock.calls.map(
+        (c) => (c[0] as { operation: string }).operation,
+      ),
+    ).toEqual(["/api/pki/key", "cert.", "key.rotate"]);
+  });
+
+  test("Timeline of NATS keeps the entries of NATS", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetAuditLogs"];
+    renderPage("/nats/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    const lines = await waitFor(() => {
+      const got = screen.getAllByRole("listitem").map((l) => l.textContent);
+      expect(got).toHaveLength(1);
+      return got;
+    });
+    expect(lines[0]).toContain("Switched the certificate");
+  });
+});

@@ -1,0 +1,138 @@
+import { describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { AuthContext, type AuthState } from "@/lib/auth-context";
+import { WithCatalog } from "@/test/with-catalog";
+import type { ReconcilerStatus } from "@/sdk/gen/schemas";
+
+const row = (r: Partial<ReconcilerStatus>): ReconcilerStatus => ({
+  name: "hostname",
+  description: "Renames each machine.",
+  kind: "AgentHostname",
+  process: "controller",
+  mode: "leader",
+  leader: "controller-01",
+  paused: false,
+  no_pause: false,
+  queue: 0,
+  keys: 2,
+  ...r,
+});
+
+const items = [
+  row({ name: "nats-cert", process: "nats", mode: "each", paused: true }),
+  row({ name: "hostname", last_error: "web-02: the hostname is held" }),
+  row({ name: "agent-config", process: "agent", mode: "each", keys: 0 }),
+];
+
+const path = "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
+const real = await import(path);
+void mock.module(path, () => ({
+  ...real,
+  getReconcilers: async () => ({ status: 200, data: { items } }),
+}));
+
+const { Reconcilers } = await import("@/pages/reconcilers");
+
+const auth = {
+  canCall: (op: string) =>
+    op.endsWith("Reconcilers") || op.endsWith("Reconciler"),
+} as unknown as AuthState;
+
+function Path() {
+  const l = useLocation();
+  return <p data-testid="path">{l.pathname + l.search}</p>;
+}
+
+function renderList() {
+  render(
+    <MemoryRouter initialEntries={["/reconcilers"]}>
+      <AuthContext.Provider value={auth}>
+        <WithCatalog>
+          <Routes>
+            <Route
+              path="*"
+              element={
+                <>
+                  <Reconcilers />
+                  <Path />
+                </>
+              }
+            />
+          </Routes>
+        </WithCatalog>
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+describe("Reconcilers", () => {
+  test("the rows are in groups by process, each group under its heading", async () => {
+    renderList();
+    await screen.findByText("nats-cert");
+    // A group row is one cell; a row of a loop has its name second.
+    const order = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => {
+        const cells = within(r).getAllByRole("cell");
+        return cells.length === 1
+          ? cells[0].textContent
+          : cells[1].textContent?.split(" ")[0];
+      });
+    expect(order).toEqual([
+      "Agent · 1",
+      "agent-config",
+      "Controller · 1",
+      "hostname",
+      "NATS · 1",
+      "nats-cert",
+    ]);
+  });
+
+  test.each<[string, string, string]>([
+    ["a paused loop is amber", "nats-cert", "Paused"],
+    ["a loop with an error is red", "hostname", "Error"],
+    ["a loop with neither is healthy", "agent-config", "Healthy"],
+  ])("the status column: %s", async (_, name, status) => {
+    renderList();
+    const r = (await screen.findByText(name)).closest("tr")!;
+    expect(within(r).getAllByRole("cell")[0].textContent).toBe(status);
+  });
+
+  test("a row has the kind with the name, where it runs and no keys", async () => {
+    renderList();
+    const r = (await screen.findByText("hostname")).closest("tr")!;
+    expect(r.textContent).toContain("AgentHostname");
+    expect(r.textContent).toContain("leader: controller-01");
+    const each = screen.getByText("nats-cert").closest("tr")!;
+    expect(each.textContent).toContain("each nats");
+    // The list has no count of the keys done, so it has no Keys column.
+    expect(screen.queryByText("Keys")).toBeNull();
+  });
+
+  test("a status chip, with its count, filters in the URL", async () => {
+    renderList();
+    await screen.findByText("nats-cert");
+    const paused = screen.getByRole("button", { name: /^Paused/ });
+    expect(paused.textContent).toBe("Paused1");
+    fireEvent.click(paused);
+    expect(screen.getByTestId("path").textContent).toBe(
+      "/reconcilers?status=paused",
+    );
+    expect(screen.queryByText("hostname")).toBeNull();
+    expect(screen.getByText("nats-cert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    expect(screen.getByText("hostname")).toBeTruthy();
+  });
+
+  test("a row has no button, and opens the page of its reconciler", async () => {
+    renderList();
+    const r = (await screen.findByText("hostname")).closest("tr")!;
+    expect(r.querySelector("button")).toBeNull();
+    fireEvent.click(r);
+    expect(screen.getByTestId("path").textContent).toBe(
+      "/reconcilers/hostname",
+    );
+  });
+});

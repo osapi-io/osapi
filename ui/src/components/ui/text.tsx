@@ -13,7 +13,8 @@ type TextVariant =
   | "primary"
   | "accent";
 
-type TextSize = "xs" | "sm" | "base";
+// The body size and the small size of the type scale in index.css.
+type TextSize = "body" | "small";
 
 interface TextProps extends HTMLAttributes<HTMLElement> {
   variant?: TextVariant;
@@ -36,14 +37,13 @@ const variantClasses: Record<TextVariant, string> = {
 };
 
 const sizeClasses: Record<TextSize, string> = {
-  xs: "text-xs",
-  sm: "text-sm",
-  base: "text-base",
+  body: "text-body",
+  small: "text-small",
 };
 
 export function Text({
   variant = "default",
-  size = "xs",
+  size = "body",
   as: Component = "span",
   truncate,
   className,

@@ -87,7 +87,7 @@ export function MethodCard({
               {methodKindLabels[m.kind]}
             </span>
           </div>
-          <Text as="p" size="sm" className="mt-0.5">
+          <Text as="p" size="body" className="mt-0.5">
             {m.doc}
           </Text>
         </div>
@@ -95,7 +95,7 @@ export function MethodCard({
           <div className="flex items-center gap-2">
             {added > 0 && (
               <Link
-                to="/plans/new"
+                to="/plans"
                 className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-text"
               >
                 <Check className="h-3.5 w-3.5" />
@@ -210,7 +210,7 @@ export function MethodCard({
             <div className="space-y-3 px-3 pb-2">
               {m.examples.map((ex) => (
                 <div key={ex.doc}>
-                  <Text as="p" size="sm" className="mb-1">
+                  <Text as="p" size="body" className="mb-1">
                     {ex.doc}
                   </Text>
                   <div className="grid gap-2 lg:grid-cols-2">

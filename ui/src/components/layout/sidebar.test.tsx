@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { AuthContext, type AuthState } from "@/lib/auth-context";
+
+const admissionPath =
+  "@/sdk/gen/admission-api-admission/admission-api-admission";
+const realAdmission = await import(admissionPath);
+let pending: unknown[] = [];
+void mock.module(admissionPath, () => ({
+  ...realAdmission,
+  getAdmissions: async () => ({ status: 200, data: { items: pending } }),
+}));
+
+const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
+const realHealth = await import(healthPath);
+let failed = 0;
+void mock.module(healthPath, () => ({
+  ...realHealth,
+  getHealthStatus: async () => ({
+    status: 200,
+    data: { status: "ok", jobs: { failed } },
+  }),
+}));
+
+const { Sidebar } = await import("@/components/layout/sidebar");
+
+let allowed: string[] = [];
+let permissions: string[] = [];
+const auth = () =>
+  ({
+    role: { name: "r", label: "r", permissions: new Set(permissions) },
+    canCall: (operation: string) => allowed.includes(operation),
+  }) as unknown as AuthState;
+
+function renderAt(path: string) {
+  const a = auth();
+  return render(<Sidebar />, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={[path]}>
+        <AuthContext.Provider value={a}>{children}</AuthContext.Provider>
+      </MemoryRouter>
+    ),
+  });
+}
+
+const links = () =>
+  screen.getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""));
+
+describe("Sidebar", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    pending = [];
+    failed = 0;
+  });
+
+  test("a link shows when the role may call the operation of its page", () => {
+    allowed = ["GetJobs", "GetAuditLogs"];
+    permissions = ["job:read", "job:write"];
+    renderAt("/");
+    expect(links()).toEqual([
+      "Dashboard",
+      "Jobs",
+      "Plans",
+      "Behaviors",
+      "Audit Log",
+      "Roles",
+    ]);
+    // A group with no page goes, with its heading.
+    expect(screen.queryByText("Fleet")).toBeNull();
+    expect(screen.queryByText("Diagnostics")).toBeNull();
+  });
+
+  test("a read-only role does not see Plans", () => {
+    allowed = ["GetJobs"];
+    permissions = ["job:read"];
+    renderAt("/");
+    expect(links()).not.toContain("Plans");
+  });
+
+  test("the current page is marked, also under its path", () => {
+    allowed = ["GetJobs"];
+    permissions = ["job:read"];
+    renderAt("/jobs/42");
+    expect(
+      screen.getByRole("link", { name: "Jobs" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen
+        .getByRole("link", { name: "Dashboard" })
+        .getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  test("Admission and Jobs count what needs a person, and nothing at zero", async () => {
+    allowed = ["GetJobs", "GetAdmissions", "GetHealthStatus"];
+    permissions = ["job:read"];
+    pending = [{}, {}];
+    failed = 3;
+    renderAt("/");
+    const text = (name: RegExp) =>
+      screen.getByRole("link", { name }).textContent;
+    await waitFor(() => expect(text(/Admission/)).toBe("Admission2"));
+    await waitFor(() => expect(text(/Jobs/)).toBe("Jobs3"));
+  });
+
+  test("no count at zero", async () => {
+    allowed = ["GetJobs", "GetAdmissions", "GetHealthStatus"];
+    permissions = ["job:read"];
+    renderAt("/");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole("link", { name: /Admission/ }).textContent).toBe(
+      "Admission",
+    );
+    expect(screen.getByRole("link", { name: /Jobs/ }).textContent).toBe("Jobs");
+  });
+
+  test("Collapse folds the side bar to icons, and keeps it", () => {
+    allowed = [];
+    permissions = [];
+    const { unmount } = renderAt("/");
+    expect(screen.getByText("Overview")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Collapse/ }));
+    expect(screen.queryByText("Overview")).toBeNull();
+    expect(screen.getByText("Dashboard").className).toContain("sr-only");
+    unmount();
+    renderAt("/");
+    expect(screen.queryByText("Overview")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Expand/ }));
+    expect(screen.getByText("Overview")).toBeTruthy();
+  });
+});

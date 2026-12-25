@@ -6,6 +6,8 @@
  */
 
 export interface ReconcilerStatus {
+  /** What it does, in one sentence. */
+  description: string;
   /** The keys that its sources saw. */
   keys: number;
   /** The thing that it owns. */
