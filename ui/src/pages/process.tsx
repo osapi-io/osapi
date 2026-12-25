@@ -3,6 +3,7 @@ import {
   getPKIKeyRotation,
   getPKINATSCertRotation,
 } from "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
+import { useAuditTimeline } from "@/hooks/use-audit-timeline";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
 import { unwrap, usePolling } from "@/hooks/use-polling";
@@ -73,6 +74,13 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
   const { data: health, error, loading, refresh } = useHealth();
   const tls = useTLS();
   const k = kinds[kind];
+  // A system entry is of this process by its target; a request of a user
+  // is by its path.
+  const history = useAuditTimeline(
+    [...k.audit],
+    true,
+    (e: AuditEntry) => e.actor === "user" || k.target(e.target ?? ""),
+  );
 
   if (!canCall("GetHealthStatus")) {
     return <PermissionDenied title={host} what="the health of osapi" />;
@@ -88,10 +96,6 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
   const version =
     entry?.version ?? (kind === "controller" ? health?.version : undefined);
   const section = tls.find(kind, host);
-  // A system entry is of this process by its target; a request of a user
-  // is by its path.
-  const keep = (e: AuditEntry) =>
-    e.actor === "user" || k.target(e.target ?? "");
 
   return (
     <DetailPage
@@ -215,9 +219,8 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                         // builds it. Pass its events as items here when its
                         // API lands, and show the tab to each role.
                         <Timeline
-                          items={[]}
-                          auditPath={[...k.audit]}
-                          auditKeep={keep}
+                          items={history.items}
+                          error={history.error}
                           caption={k.caption}
                           empty="No events yet"
                         />

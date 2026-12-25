@@ -49,30 +49,44 @@ void mock.module(path, () => ({
   runReconciler,
 }));
 
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const audit = await import(auditPath);
-const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
+// The timeline of the reconciler: each result of a key, also the older
+// ones, and a pause of a person.
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const timelineApi = await import(timelinePath);
+const getTimeline = mock(async (_params?: Record<string, unknown>) => ({
   status: 200,
   data: {
-    total_items: 1,
     items: [
       {
-        id: "a1",
-        user: "alice",
-        method: "POST",
-        path: "/api/reconciler/hostname/pause",
-        operation_id: "PauseReconciler",
-        what: "Paused reconciler hostname",
-        response_code: 204,
-        duration_ms: 3,
-        roles: ["admin"],
-        source_ip: "192.0.2.1",
-        timestamp: "2026-12-20T10:02:00Z",
+        time: "2026-12-20T10:02:00Z",
+        kind: "audit",
+        reason: "ok",
+        message: "Paused reconciler hostname",
+        object: "a1",
+        actor: { kind: "user", name: "alice" },
+      },
+      {
+        time: "2026-12-20T10:00:00Z",
+        kind: "reconciler",
+        host: "controller-01",
+        reason: "done",
+        message: "agents.web-01",
+        object: "hostname",
+        actor: { kind: "reconciler", name: "reconciler:hostname" },
+      },
+      {
+        time: "2026-12-20T09:00:00Z",
+        kind: "reconciler",
+        host: "controller-01",
+        reason: "error",
+        message: "agents.web-01: the job timed out",
+        object: "hostname",
+        actor: { kind: "reconciler", name: "reconciler:hostname" },
       },
     ],
   },
 }));
-void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
+void mock.module(timelinePath, () => ({ ...timelineApi, getTimeline }));
 
 const { ReconcilerPage } = await import("@/pages/reconciler");
 
@@ -216,27 +230,26 @@ describe("ReconcilerPage", () => {
     }
   });
 
-  test("Timeline merges the actions of people from the audit log", async () => {
+  test("Timeline is each result of the reconciler, also the older ones, and its changes", async () => {
     detail = base;
-    allowed = ["GetReconciler", "GetAuditLogs"];
-    getAuditLogs.mockClear();
+    allowed = ["GetReconciler", "GetTimeline"];
+    getTimeline.mockClear();
     renderPage();
     expect(await screen.findByText("Paused reconciler hostname")).toBeTruthy();
-    expect(getAuditLogs.mock.calls[0][0]).toEqual({
-      writes: true,
-      operation: "/api/reconciler/hostname/",
-      limit: 20,
-    });
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("agents.web-01")).toBeTruthy();
+    expect(screen.getByText("agents.web-01: the job timed out")).toBeTruthy();
+    expect(getTimeline.mock.calls[0][0]).toEqual({ reconciler: "hostname" });
   });
 
-  test("Timeline reads no audit log for a role that may not", async () => {
+  test("Timeline reads nothing for a role that may not", async () => {
     detail = base;
     allowed = ["GetReconciler"];
-    getAuditLogs.mockClear();
+    getTimeline.mockClear();
     renderPage();
     await screen.findByRole("tab", { name: "Timeline" });
-    expect(screen.getByText("agents.web-01")).toBeTruthy();
-    expect(getAuditLogs).not.toHaveBeenCalled();
+    expect(screen.getByText("No events yet")).toBeTruthy();
+    expect(getTimeline).not.toHaveBeenCalled();
   });
 
   test("Keys shows the result of each key", async () => {

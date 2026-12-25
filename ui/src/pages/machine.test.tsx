@@ -33,64 +33,42 @@ void mock.module(admissionPath, () => ({
   revokeMachine,
 }));
 
-const agentPath =
-  "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
-const agentApi = await import(agentPath);
-void mock.module(agentPath, () => ({
-  ...agentApi,
-  getAgentDetails: async () => ({
-    status: 200,
-    data: {
-      hostname: "web-01",
-      timeline: [
-        {
-          event: "enrollment_requested",
-          hostname: "web-01",
-          message: "enrollment_requested",
-          timestamp: "2026-12-20T09:00:00Z",
-        },
-        {
-          event: "admitted",
-          hostname: "web-01",
-          message: "admitted",
-          timestamp: "2026-12-20T09:01:00Z",
-          actor: { kind: "join-token", name: "t1" },
-        },
-        {
-          event: "started",
-          hostname: "web-01",
-          message: "started, version v1",
-          timestamp: "2026-12-20T09:02:00Z",
-        },
-      ],
-    },
-  }),
-}));
-
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const audit = await import(auditPath);
-const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const timelineApi = await import(timelinePath);
+const getTimeline = mock(async (_params?: Record<string, unknown>) => ({
   status: 200,
   data: {
-    total_items: 1,
     items: [
       {
-        id: "e1",
-        user: "alice@example.com",
-        method: "POST",
-        path: "/api/admission/a1/admit",
-        operation_id: "AdmitMachine",
-        what: "Admitted machine a1",
-        response_code: 204,
-        duration_ms: 3,
-        roles: ["admin"],
-        source_ip: "192.0.2.1",
-        timestamp: "2026-12-20T09:00:30Z",
+        time: "2026-12-20T09:01:00Z",
+        kind: "agent",
+        host: "web-01",
+        reason: "admitted",
+        message: "admitted",
+        object: "a1",
+        actor: { kind: "join-token", name: "t1" },
+      },
+      {
+        time: "2026-12-20T09:00:30Z",
+        kind: "audit",
+        reason: "ok",
+        message: "Admitted machine a1",
+        object: "e1",
+        actor: { kind: "user", name: "alice@example.com" },
+      },
+      {
+        time: "2026-12-20T09:00:00Z",
+        kind: "agent",
+        host: "web-01",
+        reason: "enrollment_requested",
+        message: "asked to be admitted, fingerprint SHA256:abc",
+        object: "a1",
+        actor: { kind: "agent", name: "a1" },
       },
     ],
   },
 }));
-void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
+void mock.module(timelinePath, () => ({ ...timelineApi, getTimeline }));
 
 const { MachinePage } = await import("@/pages/machine");
 
@@ -115,7 +93,7 @@ function renderPage(r: Partial<Admission> = {}) {
   );
 }
 
-const all = ["GetAdmission", "GetAgentDetails", "GetAuditLogs", "AdmitMachine"];
+const all = ["GetAdmission", "GetTimeline", "AdmitMachine"];
 
 describe("MachinePage", () => {
   test("the header has the hostname, the state and the machine ID", async () => {
@@ -132,9 +110,9 @@ describe("MachinePage", () => {
     ]);
   });
 
-  test("Timeline has the admission events of the agent and the actions of people", async () => {
+  test("Timeline is the timeline of the machine from the API", async () => {
     allowed = all;
-    getAuditLogs.mockClear();
+    getTimeline.mockClear();
     renderPage();
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     const lines = await waitFor(() => {
@@ -144,23 +122,17 @@ describe("MachinePage", () => {
     });
     expect(lines[0]).toContain("Admittedby join-token t1");
     expect(lines[1]).toContain("Admitted machine a1by user alice@example.com");
-    expect(lines[1]).toContain("alice@example.com");
-    expect(lines[2]).toContain("Enrollment requested");
-    expect(screen.queryByText("version v1")).toBeNull();
-    expect(getAuditLogs.mock.calls[0][0]).toEqual({
-      writes: true,
-      operation: "/api/admission/a1",
-      limit: 20,
-    });
+    expect(lines[2]).toContain("asked to be admitted");
+    expect(getTimeline.mock.calls[0][0]).toEqual({ machine: "a1" });
   });
 
-  test("a role without the audit log reads no audit entry", async () => {
+  test("a role that may not read the timeline reads none", async () => {
     allowed = ["GetAdmission"];
-    getAuditLogs.mockClear();
+    getTimeline.mockClear();
     renderPage();
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     expect(screen.getByText("No events yet")).toBeTruthy();
-    expect(getAuditLogs).not.toHaveBeenCalled();
+    expect(getTimeline).not.toHaveBeenCalled();
   });
 
   test("Delete asks first, and goes back to the list", async () => {

@@ -181,8 +181,9 @@ opens the page of its agent. The palette reads the hosts only when it opens.
 The UI calls a computer a host. A machine ID shows as the hostname of its host,
 with the machine ID in its tooltip and a copy button. The API gives the hostname
 next to each machine ID: `hostname` of an audit entry, `target_host` of a job
-and of a dead letter, and `key_name` of a result of a reconciler. A machine ID
-that osapi does not know shows as the ID.
+and of a dead letter, and `key_name` of a result of a reconciler. An event of
+the timeline has the hostname in place of the machine ID, in its host and in the
+key of a reconciler. A machine ID that osapi does not know shows as the ID.
 
 Each filter of a list is a parameter of the URL, such as `/jobs?status=failed`.
 Thus Back, a reload and a shared link keep the filter and the page of the list.
@@ -235,10 +236,10 @@ and the next NATS certificate. Drain and Undrain are in the header of the page.
 Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
 first. A chip for each status sets `?status=`. A row opens
 `/certificates/<host>/<name>`: **Overview**, **Timeline** and **Raw**. Timeline
-has the changes of the certificate from the audit log. The page reads them with
-`GET /api/audit?target=<name>`, so an old change stays when other certificates
-change. An agent host keeps no audit log, so the certificate of an agent has no
-event.
+has the changes of the certificate in the audit log, from
+`GET /api/timeline?certificate=<name>`. For `nats`, it also has the rotations
+that people asked (`POST /api/pki/nats`). An agent host keeps no audit log, so
+the certificate of an agent has no event.
 
 ### Crypto (`/crypto`)
 
@@ -377,14 +378,12 @@ menu of the page has Revoke for an admitted host, and Delete. Each asks first,
 and a Delete goes back to the list.
 
 - **Overview** has the record. You admit or reject a pending host here.
-- **Timeline** has the events of the admission, newest first: the events of the
-  timeline of its agent that the controller writes for the admission
-  (`enrollment_requested`, `admitted`, `rejected`, `revoked`, `deleted` and
-  `refused`). With `audit:read`, it also has each admit, reject, revoke and
-  delete that a person did, from the audit log. A machine that no agent
-  registers now, such as a revoked host, shows no event of the agent. **Problems
-  only** shows only the events with an error. **Details** on an event shows the
-  fields of its record.
+- **Timeline** has the timeline of the machine, newest first, from
+  `GET /api/timeline?machine=<machine id>`: the events of its agent, such as
+  `enrollment_requested`, `admitted`, `rejected`, `revoked`, `deleted` and
+  `refused`. With `audit:read`, it also has each admit, reject, revoke and
+  delete that a person did, from the audit log. **Problems only** shows only the
+  events with an error. **Details** on an event shows the fields of its record.
 - **Raw** shows the JSON that the API returned.
 
 ### Jobs (`/jobs`)
@@ -398,10 +397,11 @@ with its type in the tooltip. **Done** shows the hosts that finished the job of
 the hosts that it expects, such as `2/3`, from `hosts_done` and
 `hosts_expected`. A row opens `/jobs/<id>`, the page of the job, as
 `osapi client job get` prints it: **Overview**, with the target of the job, such
-as `_all` or a label, Done, and each host that answered; **Timeline**, from the
-events of the job and the audit log; and **Raw**. The result of a step on the
-Plans page links to it. The header of the page has Retry, for a job that failed
-or a dead letter, and Delete, for a job that failed. Each asks first.
+as `_all` or a label, Done, and each host that answered; **Timeline**, from
+`GET /api/timeline?job=<id>`: the events of the job, the request that made it,
+and its changes in the audit log; and **Raw**. The result of a step on the Plans
+page links to it. The header of the page has Retry, for a job that failed or a
+dead letter, and Delete, for a job that failed. Each asks first.
 
 ### Secrets (`/secrets`)
 
@@ -449,13 +449,12 @@ that a release adds shows with no change to the UI.
   where it runs, its ready keys of its keys, such as `Ready 6/6`, its queue, its
   last sync and its errors. The list has the same Ready column. In mode `each`,
   the summary also tells how many of its hosts have no error.
-- **Timeline** has the events of the reconciler, newest first. It has the last
-  reconcile of each key: the reconciler and the host that ran it, the note, the
-  revision, the retries, the outcome, the key and the error. A key that names an
-  agent links to the page of the agent. With `audit:read`, the timeline also has
-  each pause, resume and run that a person did, from the audit log. **Problems
-  only** shows only the events with an error. **Details** on an event shows the
-  fields of its record.
+- **Timeline** has the timeline of the reconciler, newest first, from
+  `GET /api/timeline?reconciler=<name>`: each reconcile of a key, with the host
+  that ran it, the outcome, the key and the error. With `audit:read`, the
+  timeline also has each pause, resume and run that a person did, from the audit
+  log. **Problems only** shows only the events with an error. **Details** on an
+  event shows the fields of its record.
 - **Hosts**, only in mode `each`, has the status on each host. **Keys** has the
   result of each key, as
   [`osapi client reconciler get`](../usage/cli/client/reconciler/get.md) prints

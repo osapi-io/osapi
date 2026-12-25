@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
+import { useTimeline } from "@/hooks/use-timeline";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Timeline } from "@/components/domain/timeline";
@@ -11,28 +12,15 @@ import {
 } from "@/components/domain/admission-card";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
-import { eventItem } from "@/lib/timeline";
 import { shortFingerprint } from "@/lib/format";
-import type { Admission, AgentInfo } from "@/sdk/gen/schemas";
+import type { Admission } from "@/sdk/gen/schemas";
 import { getAdmission } from "@/sdk/gen/admission-api-admission/admission-api-admission";
-import { getAgentDetails } from "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
-
-// The events of the timeline of an agent that the controller writes when it
-// decides the admission of its machine.
-const admissionEvents = new Set([
-  "enrollment_requested",
-  "admitted",
-  "rejected",
-  "revoked",
-  "deleted",
-  "refused",
-]);
 
 /**
  * MachinePage is one admission record at /admission/<machine id>: the
  * record, with Admit and Reject for a pending host and Revoke and Delete in
- * the menu; Timeline, the admission events of the timeline of its agent and
- * the admission actions of people from the audit log; and Raw.
+ * the menu; Timeline, the timeline of the machine from GET /api/timeline;
+ * and Raw.
  */
 export function MachinePage() {
   const { machineId = "" } = useParams();
@@ -49,18 +37,7 @@ export function MachinePage() {
     [machineId],
     { enabled: canCall("GetAdmission") },
   );
-  // The timeline of the agent of the machine. A machine that no agent
-  // registers now, such as a revoked one, has none: the read fails, and
-  // the page shows no event of it.
-  const agent = usePolling(
-    async () =>
-      unwrap<AgentInfo>(
-        await getAgentDetails(machineId),
-        "Failed to fetch the agent",
-      ),
-    [machineId],
-    { enabled: canCall("GetAdmission") && canCall("GetAgentDetails") },
-  );
+  const timeline = useTimeline({ machine: machineId });
 
   if (!canCall("GetAdmission")) {
     return <PermissionDenied title={machineId} what="admission records" />;
@@ -69,11 +46,8 @@ export function MachinePage() {
   const r = record.data;
   const refresh = () => {
     void record.refresh();
-    void agent.refresh();
+    void timeline.refresh();
   };
-  const events = (agent.data?.timeline ?? [])
-    .filter((ev) => admissionEvents.has(ev.event))
-    .map(eventItem);
 
   return (
     <DetailPage
@@ -130,9 +104,9 @@ export function MachinePage() {
                 label: "Timeline",
                 content: (
                   <Timeline
-                    items={events}
-                    auditPath={`/api/admission/${machineId}`}
-                    caption="The admission events of the agent, and the actions of people"
+                    items={timeline.items}
+                    error={timeline.error}
+                    caption="The events of the agent of the machine, and its admission in the audit log"
                     empty="No events yet"
                   />
                 ),

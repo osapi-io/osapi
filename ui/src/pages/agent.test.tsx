@@ -43,32 +43,35 @@ void mock.module(pkiPath, () => ({
   }),
 }));
 
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const realAudit = await import(auditPath);
-const auditCalls: unknown[] = [];
-void mock.module(auditPath, () => ({
-  ...realAudit,
-  getAuditLogs: async (params: unknown) => {
-    auditCalls.push(params);
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+const timelineCalls: unknown[] = [];
+void mock.module(timelinePath, () => ({
+  ...realTimeline,
+  getTimeline: async (params: unknown) => {
+    timelineCalls.push(params);
     return {
       status: 200,
       data: {
         items: [
           {
-            id: "a1",
-            timestamp: "2026-12-20T11:00:00Z",
-            user: "alice",
-            method: "POST",
-            path: "/api/agent/web-01/drain",
-            operation_id: "DrainAgent",
-            what: "Drained agent web-01",
-            response_code: 202,
-            source_ip: "192.0.2.5",
-            duration_ms: 3,
-            roles: ["admin"],
+            time: "2026-12-20T11:00:00Z",
+            kind: "audit",
+            reason: "ok",
+            message: "Drained agent web-01",
+            object: "a1",
+            actor: { kind: "user", name: "alice" },
+          },
+          {
+            time: "2026-12-20T09:00:00Z",
+            kind: "agent",
+            host: "web-01",
+            reason: "started",
+            message: "started",
+            object: "0123456789abcdef",
+            actor: { kind: "agent", name: "web-01" },
           },
         ],
-        total_items: 1,
       },
     };
   },
@@ -180,11 +183,6 @@ describe("AgentPage", () => {
       },
     ],
     [
-      "Timeline",
-      "the timeline of the agent",
-      () => expect(screen.getByText("Started")).toBeTruthy(),
-    ],
-    [
       "Raw",
       "the JSON of the answer",
       () => {
@@ -267,9 +265,9 @@ describe("AgentPage", () => {
       screen.getByRole("link", { name: "Certificates" }).getAttribute("href"),
     ).toBe("/certificates");
   });
-  test("Timeline is the events of the agent and what people did from the audit log", async () => {
-    allowed = ["GetAgentDetails", "GetAuditLogs"];
-    auditCalls.length = 0;
+  test("Timeline is the timeline of the agent from the API", async () => {
+    allowed = ["GetAgentDetails", "GetTimeline"];
+    timelineCalls.length = 0;
     show();
     await loaded();
     // Overview first, then Timeline.
@@ -281,7 +279,8 @@ describe("AgentPage", () => {
     ]);
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     expect(await screen.findByText("Drained agent web-01")).toBeTruthy();
+    expect(screen.getByText("by user alice")).toBeTruthy();
     expect(screen.getByText("Started")).toBeTruthy();
-    expect(auditCalls[0]).toMatchObject({ operation: "agent/web-01/" });
+    expect(timelineCalls).toEqual([{ agent: "web-01" }]);
   });
 });
