@@ -164,12 +164,33 @@ components:
           items:
             $ref: '#/components/schemas/AuditEntry'
           type: array
+        reads:
+          description: The number of GET requests that match each filter but writes. With writes set, the list does not have them.
+          example: 110
+          type: integer
+        result_counts:
+          additionalProperties:
+            type: integer
+          description: 'The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items.'
+          example:
+            failed: 1
+            ok: 140
+            refused: 6
+            rejected: 3
+          type: object
         total_items:
-          description: Total number of audit entries.
+          description: The number of audit entries that match each filter.
           example: 150
+          type: integer
+        writes:
+          description: The number of requests that change something (each method but GET) that match each filter but writes.
+          example: 40
           type: integer
       required:
         - total_items
+        - writes
+        - reads
+        - result_counts
         - items
       type: object
     Step:
@@ -212,7 +233,7 @@ openapi: 3.0.0
 paths:
   /api/audit:
     get:
-      description: Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
+      description: 'Returns a paginated list of audit log entries, newest first, with the counts of the entries that match the filters: the writes and the reads, and each result. The list reads the whole log to count them. A token with a target scope gets only the entries of requests to a target in its scope, and the total and the counts include only those entries. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.'
       operationId: GetAuditLogs
       parameters:
         - description: Maximum number of entries to return.

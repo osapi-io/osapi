@@ -5,10 +5,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AuditEntry } from './auditEntry';
+import type { ListAuditResponseResultCounts } from './listAuditResponseResultCounts';
 
 export interface ListAuditResponse {
   /** The audit entries for this page. */
   items: AuditEntry[];
-  /** Total number of audit entries. */
+  /** The number of GET requests that match each filter but writes. With writes set, the list does not have them. */
+  reads: number;
+  /** The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items. */
+  result_counts: ListAuditResponseResultCounts;
+  /** The number of audit entries that match each filter. */
   total_items: number;
+  /** The number of requests that change something (each method but GET) that match each filter but writes. */
+  writes: number;
 }

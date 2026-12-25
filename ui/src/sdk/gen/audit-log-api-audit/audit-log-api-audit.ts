@@ -70,7 +70,7 @@ export const getGetAuditLogsUrl = (params?: GetAuditLogsParams,) => {
 }
 
 /**
- * Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
+ * Returns a paginated list of audit log entries, newest first, with the counts of the entries that match the filters: the writes and the reads, and each result. The list reads the whole log to count them. A token with a target scope gets only the entries of requests to a target in its scope, and the total and the counts include only those entries. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
  * @summary List audit log entries
  */
 export const getAuditLogs = async (params?: GetAuditLogsParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditLogsResponse> => {

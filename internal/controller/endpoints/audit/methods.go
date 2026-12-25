@@ -39,7 +39,12 @@ import (
 // defaultLimit is the page size when the caller gives none.
 const defaultLimit = 20
 
-// List is a page of the audit log, newest first.
+// List is a page of the audit log, newest first, with the counts of the
+// entries that match. The store pages by sequence, so it cannot skip or
+// count the entries that do not match: List reads the whole log, counts
+// each entry that matches, and keeps only the ones of the page. A scoped
+// token sees only the entries whose target is in its scope, so its scope
+// filters the log as a filter of the caller does.
 func List(
 	ctx context.Context,
 	d Deps,
@@ -53,21 +58,7 @@ func List(
 		limit = defaultLimit
 	}
 
-	// A scoped token sees only the entries whose target is in its scope, so
-	// its scope filters the log as a filter of the caller does.
-	if !in.filtered() && len(authtoken.TargetsFrom(ctx)) == 0 {
-		entries, total, err := d.Store.List(ctx, limit, in.Offset)
-		if err != nil {
-			return ListAuditResponse{}, endpoint.Internal("failed to list audit entries", err)
-		}
-
-		return ListAuditResponse{TotalItems: total, Items: toEntries(entries)}, nil
-	}
-
-	// A filter scans the whole log, newest first, to count the entries that
-	// match, and keeps only the ones of the page. The store pages by
-	// sequence, so it cannot skip the entries that do not match. The span of
-	// the request says what the audit.scan under it filters on.
+	// The span of the request says what the audit.scan under it filters on.
 	trace.SpanFromContext(ctx).SetAttributes(
 		attribute.Bool("osapi.audit.writes", in.Writes),
 		attribute.String("osapi.audit.user", in.User),
@@ -75,38 +66,72 @@ func List(
 		attribute.Int("osapi.audit.status", in.Status),
 		attribute.String("osapi.audit.target", in.Target),
 	)
-	matched := 0
+	out := ListAuditResponse{ResultCounts: map[string]int{
+		resultOK: 0, resultRefused: 0, resultRejected: 0, resultFailed: 0,
+	}}
 	page := make([]auditstore.Entry, 0, limit)
 	err := d.Store.Scan(ctx, 0, func(e auditstore.Entry) bool {
 		if !in.matches(e) || !authtoken.Sees(ctx, target(e)) {
 			return true
 		}
-		if matched >= in.Offset && len(page) < limit {
+		// writes and reads leave out the writes filter, so the caller
+		// gets the count of each.
+		read := e.Method == http.MethodGet
+		if read {
+			out.Reads++
+		} else {
+			out.Writes++
+		}
+		if in.Writes && read {
+			return true
+		}
+		out.ResultCounts[result(e.ResponseCode)]++
+		if out.TotalItems >= in.Offset && len(page) < limit {
 			page = append(page, e)
 		}
-		matched++
+		out.TotalItems++
 
 		return true
 	})
 	if err != nil {
 		return ListAuditResponse{}, endpoint.Internal("failed to list audit entries", err)
 	}
+	out.Items = toEntries(page)
 
-	return ListAuditResponse{TotalItems: matched, Items: toEntries(page)}, nil
+	return out, nil
 }
 
-// filtered reports whether in sets a filter.
-func (in ListInput) filtered() bool {
-	return in.Writes || in.User != "" || in.Operation != "" || in.Status != 0 || in.Target != ""
+// The results of a request, from its HTTP status.
+const (
+	resultOK       = "ok"
+	resultRefused  = "refused"
+	resultRejected = "rejected"
+	resultFailed   = "failed"
+)
+
+// result is the result of a request with the HTTP status code: refused for
+// 401 and 403, rejected for another 4xx, failed for a 5xx, else ok.
+func result(
+	code int,
+) string {
+	switch {
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return resultRefused
+	case code >= http.StatusInternalServerError:
+		return resultFailed
+	case code >= http.StatusBadRequest:
+		return resultRejected
+	default:
+		return resultOK
+	}
 }
 
-// matches reports whether e matches each filter that in sets.
+// matches reports whether e matches each filter of in but writes, which
+// List applies after it counts the writes and the reads.
 func (in ListInput) matches(
 	e auditstore.Entry,
 ) bool {
 	switch {
-	case in.Writes && e.Method == http.MethodGet:
-		return false
 	case in.User != "" && e.User != in.User:
 		return false
 	case in.Operation != "" &&

@@ -129,51 +129,6 @@ func (s *StreamStore) get(
 	return &entry, nil
 }
 
-// List retrieves audit entries with pagination, newest-first.
-// Returns the entries, total count, and any error.
-func (s *StreamStore) list(
-	ctx context.Context,
-	limit int,
-	offset int,
-) ([]Entry, int, error) {
-	info, err := s.nc.StreamInfo(ctx, s.stream)
-	if err != nil {
-		return nil, 0, fmt.Errorf("get stream info: %w", err)
-	}
-
-	total := int(info.State.Msgs)
-	if total == 0 {
-		return []Entry{}, 0, nil
-	}
-
-	if offset >= total {
-		return []Entry{}, total, nil
-	}
-
-	// For newest-first pagination, fetch the page that ends offset
-	// entries before the newest. The newest is LastSeq, not
-	// FirstSeq+Msgs-1: a deleted entry leaves a gap in the sequences, and
-	// then the two differ. A page that spans a gap has fewer entries.
-	count := limit
-	if offset+count > total {
-		count = total - offset
-	}
-
-	startSeq := info.State.LastSeq - uint64(offset) - uint64(count) + 1
-
-	entries, err := s.read(ctx, startSeq, info.State.LastSeq, count)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	// Reverse for newest-first ordering.
-	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
-		entries[i], entries[j] = entries[j], entries[i]
-	}
-
-	return entries, total, nil
-}
-
 // scan gives each entry of the stream older than the sequence before to
 // fn, newest first, until fn returns false, and returns the number that it
 // gave. It reads backward from the last entry when it began, or from the
@@ -305,22 +260,6 @@ func (s *StreamStore) Get(
 	entry, err := s.get(ctx, id)
 
 	return entry, opspan.End(span, err)
-}
-
-// List returns a page of audit entries and the total, in an audit.list
-// span.
-func (s *StreamStore) List(
-	ctx context.Context,
-	limit int,
-	offset int,
-) ([]Entry, int, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "audit.list")
-	entries, total, err := s.list(ctx, limit, offset)
-	if err == nil {
-		span.SetAttributes(attribute.Int("osapi.audit.count", len(entries)))
-	}
-
-	return entries, total, opspan.End(span, err)
 }
 
 // Scan gives each audit entry to fn, newest first, until fn returns false,

@@ -57,7 +57,10 @@ var (
 	sampleChanged = true
 
 	sampleList = ListAuditResponse{
-		TotalItems: 2,
+		TotalItems:   2,
+		Writes:       1,
+		Reads:        1,
+		ResultCounts: map[string]int{"ok": 2, "refused": 0, "rejected": 0, "failed": 0},
 		Items: []Entry{
 			sampleEntry,
 			{

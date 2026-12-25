@@ -28,9 +28,11 @@ func (s *AuditService) List(
 
 List audit log entries.
 
-Returns a paginated list of audit log entries, newest first. A token with a
-target scope gets only the entries of requests to a target in its scope, and the
-total includes only those entries. The arguments of command exec, the command
+Returns a paginated list of audit log entries, newest first, with the counts of
+the entries that match the filters: the writes and the reads, and each result.
+The list reads the whole log to count them. A token with a target scope gets
+only the entries of requests to a target in its scope, and the total and the
+counts include only those entries. The arguments of command exec, the command
 line of command shell and the command of docker exec and docker create are only
 their length and their SHA-256.
 
@@ -191,10 +193,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ListAuditResponse
 
-| Field        | Type           | Description                      |
-| ------------ | -------------- | -------------------------------- |
-| `Items`      | `[]AuditEntry` | The audit entries for this page. |
-| `TotalItems` | `int`          | Total number of audit entries.   |
+| Field          | Type             | Description                                                                                                                                                      |
+| -------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Items`        | `[]AuditEntry`   | The audit entries for this page.                                                                                                                                 |
+| `Reads`        | `int`            | The number of GET requests that match each filter but writes. With writes set, the list does not have them.                                                      |
+| `ResultCounts` | `map[string]int` | The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items. |
+| `TotalItems`   | `int`            | The number of audit entries that match each filter.                                                                                                              |
+| `Writes`       | `int`            | The number of requests that change something (each method but GET) that match each filter but writes.                                                            |
 
 ### Step
 

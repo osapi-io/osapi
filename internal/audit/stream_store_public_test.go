@@ -255,251 +255,6 @@ func (s *StreamStorePublicTestSuite) TestGet() {
 	}
 }
 
-func (s *StreamStorePublicTestSuite) TestList() {
-	data := func(id string) []byte {
-		b, err := json.Marshal(s.newEntry(id))
-		s.Require().NoError(err)
-
-		return b
-	}
-
-	tests := []struct {
-		name         string
-		limit        int
-		offset       int
-		setupMock    func()
-		validateFunc func([]audit.Entry, int, error)
-	}{
-		{
-			name:   "returns entries newest-first within limit",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(3, 1), nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(1), 3).
-					Return([]jetstream.Msg{
-						s.msgAt(1, data("aaa")),
-						s.msgAt(2, data("bbb")),
-						s.msgAt(3, data("ccc")),
-					}, nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(3, total)
-				s.Len(entries, 3)
-				s.Equal("ccc", entries[0].ID)
-				s.Equal("bbb", entries[1].ID)
-				s.Equal("aaa", entries[2].ID)
-			},
-		},
-		{
-			name:   "applies pagination offset and limit",
-			limit:  1,
-			offset: 1,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(3, 1), nil)
-				// last=3, offset=1, count=1, so the page starts at 2.
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(2), 1).
-					Return([]jetstream.Msg{s.msgAt(2, data("bbb"))}, nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(3, total)
-				s.Len(entries, 1)
-				s.Equal("bbb", entries[0].ID)
-			},
-		},
-		{
-			name:   "the first page ends at the newest entry when a deleted entry left a gap",
-			limit:  2,
-			offset: 0,
-			setupMock: func() {
-				// Sequences 1, 3 and 4: 2 was deleted. FirstSeq+Msgs-1 is 3,
-				// but the newest is 4.
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(&jetstream.StreamInfo{State: jetstream.StreamState{
-						Msgs: 3, FirstSeq: 1, LastSeq: 4,
-					}}, nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(3), 2).
-					Return([]jetstream.Msg{
-						s.msgAt(3, data("ccc")),
-						s.msgAt(4, data("ddd")),
-					}, nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(3, total)
-				s.Len(entries, 2)
-				s.Equal("ddd", entries[0].ID)
-				s.Equal("ccc", entries[1].ID)
-			},
-		},
-		{
-			name:   "returns empty when offset exceeds total",
-			limit:  10,
-			offset: 100,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(3, 1), nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(3, total)
-				s.Empty(entries)
-			},
-		},
-		{
-			name:   "returns empty for empty stream",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(0, 0), nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(0, total)
-				s.Empty(entries)
-			},
-		},
-		{
-			name:   "returns error when Info fails",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(nil, fmt.Errorf("connection error"))
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Equal(0, total)
-				s.Contains(err.Error(), "get stream info")
-			},
-		},
-		{
-			name:   "returns error when the read fails",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(3, 1), nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", gomock.Any(), gomock.Any()).
-					Return(nil, fmt.Errorf("read error"))
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Equal(0, total)
-				s.Contains(err.Error(), "fetch audit entries")
-			},
-		},
-		{
-			name:   "returns error when the read stops before the last entry",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(3, 1), nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(1), 3).
-					Return([]jetstream.Msg{s.msgAt(1, data("aaa"))},
-						fmt.Errorf("batch timeout"))
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Equal(0, total)
-				s.Contains(err.Error(), "stopped at sequence 1 of 3")
-			},
-		},
-		{
-			name:   "returns error when a message has no metadata",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(1, 1), nil)
-				msg := mocks.NewMockMsg(s.ctrl)
-				msg.EXPECT().Metadata().Return(nil, fmt.Errorf("not a JetStream message"))
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(1), 1).
-					Return([]jetstream.Msg{msg}, nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.Error(err)
-				s.Nil(entries)
-				s.Equal(0, total)
-				s.Contains(err.Error(), "not a JetStream message")
-			},
-		},
-		{
-			name:   "skips entries when unmarshal fails",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(2, 1), nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
-					Return([]jetstream.Msg{
-						s.msgAt(1, []byte("not-json")),
-						s.msgAt(2, data("aaa")),
-					}, nil)
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(2, total)
-				s.Len(entries, 1)
-				s.Equal("aaa", entries[0].ID)
-			},
-		},
-		{
-			name:   "a batch error after the last entry is not an error",
-			limit:  10,
-			offset: 0,
-			setupMock: func() {
-				s.mockStream.EXPECT().
-					StreamInfo(gomock.Any(), "AUDIT").
-					Return(s.newStreamInfo(1, 1), nil)
-				s.mockStream.EXPECT().
-					StreamRead(gomock.Any(), "AUDIT", uint64(1), 1).
-					Return([]jetstream.Msg{s.msgAt(1, data("aaa"))},
-						fmt.Errorf("batch timeout"))
-			},
-			validateFunc: func(entries []audit.Entry, total int, err error) {
-				s.NoError(err)
-				s.Equal(1, total)
-				s.Len(entries, 1)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			tt.setupMock()
-			entries, total, err := s.store.List(context.Background(), tt.limit, tt.offset)
-			tt.validateFunc(entries, total, err)
-		})
-	}
-}
-
 func (s *StreamStorePublicTestSuite) TestScan() {
 	data := func(id string) []byte {
 		b, err := json.Marshal(s.newEntry(id))
@@ -776,6 +531,39 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 			},
 		},
 		{
+			name: "returns error when a message has no metadata",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(1, 1), nil)
+				msg := mocks.NewMockMsg(s.ctrl)
+				msg.EXPECT().Metadata().Return(nil, fmt.Errorf("not a JetStream message"))
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(1), 1).
+					Return([]jetstream.Msg{msg}, nil)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.Empty(entries)
+				s.ErrorContains(err, "not a JetStream message")
+			},
+		},
+		{
+			name: "a batch error after the last entry is not an error",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(1, 1), nil)
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(1), 1).
+					Return([]jetstream.Msg{s.msgAt(1, data("aaa"))},
+						fmt.Errorf("batch timeout"))
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 1)
+			},
+		},
+		{
 			name: "skips entries when unmarshal fails",
 			setupMock: func() {
 				s.mockStream.EXPECT().
@@ -823,14 +611,6 @@ func (s *StreamStorePublicTestSuite) TestReads() {
 		span string
 		call func(st *audit.StreamStore, ctx context.Context) error
 	}{
-		{
-			name: "when a page is listed opens audit.list",
-			span: "audit.list",
-			call: func(st *audit.StreamStore, ctx context.Context) error {
-				_, _, err := st.List(ctx, 10, 0)
-				return err
-			},
-		},
 		{
 			name: "when one entry is read opens audit.get",
 			span: "audit.get",
