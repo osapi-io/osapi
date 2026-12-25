@@ -199,9 +199,9 @@ The answer has the summary of the trace, then each root span with its children.
 Each span has its ON, STATUS and DETAIL, and the span as the backend has it,
 with its attributes. `Spans (1)` counts the root spans.
 
-The **Traces** page of the UI, in the Admin menu, shows the same tree with a
-timing bar for each span, and a check box that shows the NATS calls.
-`/admin/traces/<id>` opens one trace.
+The **Traces** page of the UI, in the Diagnostics group, shows the same tree
+with a timing bar for each span, and a check box that shows the NATS calls.
+`/traces/<id>` opens one trace.
 
 The controller reads the trace from the query API of Jaeger at
 `telemetry.tracing.url`, the address where a person opens Jaeger. For a cluster

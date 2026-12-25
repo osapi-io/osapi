@@ -49,6 +49,7 @@ export function PendingBadge({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
+        title={`Pending changes on ${hostname}`}
         className="max-h-[85vh] max-w-3xl overflow-y-auto"
       >
         <PendingList hostname={hostname} changes={changes} now={now} />
@@ -81,15 +82,10 @@ export function PendingList({
   };
   return (
     <div className="space-y-4 text-xs">
-      <div>
-        <h2 className="text-sm font-medium text-text">
-          Pending changes on {hostname}
-        </h2>
-        <p className="mt-1 text-text-muted">
-          Each change waits for the controller's confirm. The rescue on the host
-          rolls it back at its time, and its job fails.
-        </p>
-      </div>
+      <p className="text-text-muted">
+        Each change waits for the controller's confirm. The rescue on the host
+        rolls it back at its time, and its job fails.
+      </p>
       <table className="w-full text-left">
         <thead className="text-text-muted">
           <tr>

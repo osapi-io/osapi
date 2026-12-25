@@ -19,7 +19,7 @@ export function PlanPreflight({
   const missing = check.permissions.filter((p) => !p.allowed);
   return (
     <Card className="mb-4 space-y-2 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-small">
         <span className="w-20 shrink-0 text-text-muted">Needs</span>
         {check.permissions.length === 0 && (
           <span className="text-text-muted">no permission</span>
@@ -45,7 +45,7 @@ export function PlanPreflight({
         </span>
       </div>
       {check.skips.length > 0 && (
-        <div className="flex gap-x-2 text-xs">
+        <div className="flex gap-x-2 text-small">
           <span className="w-20 shrink-0 text-text-muted">Skips</span>
           <ul className="space-y-0.5">
             {check.skips.map((s) => (

@@ -122,7 +122,7 @@ export function FactInput({
           data-1p-ignore
           data-lpignore="true"
           className={cn(
-            "flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 pr-8 text-sm text-text",
+            "flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 pr-8 text-body text-text",
             "placeholder:text-text-muted",
             "focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20",
             isFact && "text-accent-light",
@@ -155,13 +155,13 @@ export function FactInput({
             }}
           >
             <div className="sticky top-0 border-b border-border/30 bg-card px-3 py-1.5">
-              <p className="text-xs font-semibold text-text-muted">
+              <p className="text-small font-semibold text-text-muted">
                 @fact references
               </p>
             </div>
             <div ref={listRef}>
               {filtered.length === 0 ? (
-                <p className="px-3 py-2 text-xs text-text-muted">
+                <p className="px-3 py-2 text-small text-text-muted">
                   No matching facts
                 </p>
               ) : (
@@ -173,10 +173,10 @@ export function FactInput({
                     onClick={() => handleSelect(f.key)}
                     className="flex-col items-start gap-0"
                   >
-                    <span className="text-xs font-medium text-accent-light">
+                    <span className="text-body font-medium text-accent-light">
                       @fact.{f.key}
                     </span>
-                    <span className="text-xs text-text-muted">
+                    <span className="text-small text-text-muted">
                       {f.description}
                     </span>
                   </PopoverItem>

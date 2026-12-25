@@ -77,14 +77,34 @@ const goUnits: Record<string, number> = {
   h: 3_600_000,
 };
 
+/** A Go duration string, such as "1h20m16s", in milliseconds, or undefined. */
+export function parseGoDuration(s?: string): number | undefined {
+  if (!s) return undefined;
+  const parts = [...s.matchAll(/(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g)];
+  if (parts.length === 0 || parts.map((p) => p[0]).join("") !== s)
+    return undefined;
+  return parts.reduce((ms, [, n, unit]) => ms + Number(n) * goUnits[unit], 0);
+}
+
 /** A Go duration string, such as "6.168625ms" or "1m2.5s", as FormatDuration prints it. */
 export function formatDuration(s?: string): string {
   if (!s) return "";
-  const parts = [...s.matchAll(/(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g)];
-  if (parts.length === 0 || parts.map((p) => p[0]).join("") !== s) return s;
-  return formatDurationMs(
-    parts.reduce((ms, [, n, unit]) => ms + Number(n) * goUnits[unit], 0),
-  );
+  const ms = parseGoDuration(s);
+  return ms === undefined ? s : formatDurationMs(ms);
+}
+
+/** An uptime as a Go duration, such as "1h20m16s", in two units: "1h 20m". */
+export function formatUptime(s?: string): string {
+  const ms = parseGoDuration(s);
+  return ms === undefined ? (s ?? "") : formatAge(ms);
+}
+
+/**
+ * The release of a version, such as v0.3.1 of
+ * v0.3.1-0.20261221025352-abcdef; the full version goes in a tooltip.
+ */
+export function shortVersion(v?: string): string {
+  return (v ?? "").split("-")[0];
 }
 
 /** A byte count as "5.2 KB" or "1.0 MB", as FormatBytes prints it. */
@@ -121,6 +141,14 @@ export function summarize(v: unknown): string {
 /** The type of a job's operation, as osapi client job list prints it. */
 export function operationType(operation?: { type: string }): string {
   return operation?.type || "Unknown";
+}
+
+/** An operation in plain words: sysctl · create for behavior.sysctl.create. */
+export function operationWords(type: string): string {
+  return type
+    .replace(/^behavior\./, "")
+    .split(".")
+    .join(" · ");
 }
 
 // formatLeft is the time until at, as 1m 05s, and 0s when it has passed.

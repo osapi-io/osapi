@@ -15769,6 +15769,10 @@ components:
       type: object
     ReconcilerDetail:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         hosts:
           description: 'In mode each, the status on each host that runs it: of each controller, each agent or each NATS server.'
           items:
@@ -15822,6 +15826,7 @@ components:
           type: array
       required:
         - name
+        - description
         - kind
         - process
         - mode
@@ -15922,6 +15927,10 @@ components:
       type: object
     ReconcilerStatus:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         keys:
           description: The keys that its sources saw.
           example: 3
@@ -15965,6 +15974,7 @@ components:
           type: integer
       required:
         - name
+        - description
         - kind
         - process
         - mode

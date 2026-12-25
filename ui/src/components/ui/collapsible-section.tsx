@@ -25,7 +25,7 @@ export function CollapsibleSection({
     <div className={cn("border-t border-border/30", className)}>
       <button
         onClick={onToggle}
-        className="flex w-full items-center gap-1.5 px-4 py-1.5 text-left text-xs text-text-muted hover:text-text"
+        className="flex w-full items-center gap-1.5 px-4 py-1.5 text-left text-small text-text-muted hover:text-text"
       >
         {Icon && <Icon className="h-3 w-3" />}
         {label}

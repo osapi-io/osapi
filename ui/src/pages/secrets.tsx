@@ -1,21 +1,14 @@
 import { useState } from "react";
-import { KeyRound, Trash2 } from "lucide-react";
-import { unwrap, usePolling } from "@/hooks/use-polling";
-import { useAuth } from "@/hooks/use-auth";
-import { formatTime } from "@/lib/format";
-import { ContentArea } from "@/components/layout/content-area";
-import { PermissionDenied } from "@/components/layout/permission-denied";
-import { PageHeader } from "@/components/ui/page-header";
-import { Picker } from "@/components/ui/popover";
-import { DataTable } from "@/components/ui/data-table";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { SectionLabel } from "@/components/ui/section-label";
-import { Spinner } from "@/components/ui/spinner";
-import { IconButton } from "@/components/ui/icon-button";
-import { ConfirmModal } from "@/components/ui/confirm-modal";
-import { Text } from "@/components/ui/text";
+import { useSearchParams } from "react-router-dom";
 import { SecretForm } from "@/components/domain/secret-form";
+import { ListPage } from "@/components/layout/list-page";
+import { PermissionDenied } from "@/components/layout/permission-denied";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Picker } from "@/components/ui/popover";
+import { SectionLabel } from "@/components/ui/section-label";
+import { Time } from "@/components/ui/time";
+import { useAuth } from "@/hooks/use-auth";
+import { unwrap, usePolling } from "@/hooks/use-polling";
 import type {
   SecretInfo,
   SecretListResponse,
@@ -23,25 +16,31 @@ import type {
   VaultListResponse,
 } from "@/sdk/gen/schemas";
 import {
-  deleteSecret,
   getSecretVaults,
   getSecrets,
   postSecret,
   putSecret,
 } from "@/sdk/gen/secret-management-api-secret-operations/secret-management-api-secret-operations";
 
+/** The status of a key: ready when its vault answers, else unknown. */
+const keyStatus = (vaults: VaultInfo[], k: SecretInfo) =>
+  vaults.find((v) => v.name === k.vault)?.answers === false
+    ? "unknown"
+    : "ready";
+
 /**
- * Secrets lists the keys of a vault, with the columns of osapi client
- * secret list, writes a value and deletes a key. It calls no method that
- * answers a value, so it has none to show: only secret reveal, with
- * secret:reveal, gives one.
+ * Secrets is the keys of each vault of the controller, in the shape of
+ * Reconcilers: in groups by vault, with the columns of osapi client secret
+ * list. A row opens the page of the key, which has its delete and its
+ * timeline. The form after the table writes a value. The page calls no
+ * method that answers a value, so it has none to show: only secret
+ * reveal, with secret:reveal, gives one.
  */
 export function Secrets() {
   const { canCall } = useAuth();
+  const [params] = useSearchParams();
   const [picked, setPicked] = useState("");
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   const vaults = usePolling(
     async () =>
@@ -53,34 +52,51 @@ export function Secrets() {
     { enabled: canCall("GetSecretVaults") },
   );
   const vaultList: VaultInfo[] = vaults.data ?? [];
-  const vault = picked || vaultList[0]?.name || "";
+  const names = vaultList.map((v) => v.name).join(",");
 
+  // The keys of each vault; a vault that fails does not hide the others.
   const keys = usePolling(
-    async () =>
-      vault === ""
-        ? []
-        : (unwrap<SecretListResponse>(
-            await getSecrets(vault),
-            "Failed to fetch the keys of the vault",
-          ).items ?? []),
-    [vault],
-    { enabled: canCall("GetSecrets") },
+    async () => {
+      const lists = await Promise.allSettled(
+        vaultList.map(async (v) =>
+          unwrap<SecretListResponse>(
+            await getSecrets(v.name),
+            `Failed to fetch the keys of vault ${v.name}`,
+          ),
+        ),
+      );
+      const failed = lists.flatMap((l) =>
+        l.status === "rejected" ? [String(l.reason?.message ?? l.reason)] : [],
+      );
+      if (failed.length === lists.length && failed.length > 0) {
+        throw new Error(failed.join("; "));
+      }
+      return {
+        items: lists.flatMap((l) =>
+          l.status === "fulfilled" ? (l.value.items ?? []) : [],
+        ),
+        failed,
+      };
+    },
+    [names],
+    { enabled: canCall("GetSecrets") && vaultList.length > 0 },
   );
-  const rows: SecretInfo[] = keys.data ?? [];
+  const all: SecretInfo[] = keys.data?.items ?? [];
 
   if (!canCall("GetSecretVaults")) {
     return <PermissionDenied title="Secrets" what="the vaults" />;
   }
 
+  const vault = picked || vaultList[0]?.name || "";
   const write = async (key: string, value: string) => {
-    setActionError(null);
-    // A key in the list gets a new version; a new key is created.
-    const exists = rows.some((r) => r.key === key);
+    setWriteError(null);
+    // A key in the vault gets a new version; a new key is created.
+    const exists = all.some((r) => r.vault === vault && r.key === key);
     const res = exists
       ? await putSecret(vault, key, { value })
       : await postSecret(vault, { key, value });
     if (res.status !== 200 && res.status !== 201) {
-      setActionError(
+      setWriteError(
         (res.data as { error?: string } | undefined)?.error ??
           "Failed to write the key",
       );
@@ -90,122 +106,90 @@ export function Secrets() {
     return true;
   };
 
-  const remove = async (key: string) => {
-    setDeleting(true);
-    setActionError(null);
-    const res = await deleteSecret(vault, key);
-    if (res.status !== 204) {
-      setActionError(
-        (res.data as { error?: string } | undefined)?.error ??
-          "Failed to delete the key",
-      );
-    }
-    setDeleting(false);
-    setConfirmDelete(null);
-    await keys.refresh();
-  };
-
-  const selected = vaultList.find((v) => v.name === vault);
+  const status = params.get("status");
+  const statusOf = (k: SecretInfo) => keyStatus(vaultList, k);
+  const count = (s: string) => all.filter((k) => statusOf(k) === s).length;
+  // The keys of one vault are together, so each group has one heading.
+  const rows = all
+    .filter((k) => !status || statusOf(k) === status)
+    .sort(
+      (a, b) => a.vault.localeCompare(b.vault) || a.key.localeCompare(b.key),
+    );
+  const inGroup = (v: string) => rows.filter((k) => k.vault === v).length;
+  const writes = canCall("PostSecret") || canCall("PutSecret");
 
   return (
-    <ContentArea>
-      <PageHeader
-        title="Secrets"
-        subtitle="The keys of the vaults of the controller. No page shows a value."
-      />
-
-      {vaults.loading && <Spinner />}
-      {vaults.error && <ErrorBanner message={vaults.error} />}
-      {actionError && <ErrorBanner message={actionError} />}
-
-      {!vaults.loading && !vaults.error && vaultList.length === 0 && (
-        <EmptyState
-          icon={<KeyRound className="h-8 w-8 text-text-muted" />}
-          message="The controller has no vault. Add one to controller.secrets.vaults."
-        />
-      )}
-
-      {vaultList.length > 0 && (
+    <ListPage<SecretInfo>
+      title="Secrets"
+      description="The keys of the vaults of the controller. No page shows a value."
+      filter={{
+        options: ["ready", "unknown"]
+          .map((s) => ({ value: s, count: count(s) }))
+          .filter((o) => o.count > 0),
+        total: all.length,
+      }}
+      loading={vaults.loading}
+      error={vaults.error ?? keys.error ?? keys.data?.failed.join("; ")}
+      onRetry={vaults.error ? vaults.refresh : keys.refresh}
+      rows={rows}
+      getRowKey={(k) => `${k.vault}/${k.key}`}
+      status={statusOf}
+      statusTitle={(k) =>
+        statusOf(k) === "unknown"
+          ? `Vault ${k.vault} does not answer`
+          : undefined
+      }
+      nameHeader="Key"
+      name={(k) => (
         <>
-          <div className="mb-6 max-w-sm">
+          {k.key}{" "}
+          <span className="text-small font-normal text-text-muted">
+            version {k.version}
+          </span>
+        </>
+      )}
+      to={(k) =>
+        `/secrets/${encodeURIComponent(k.vault)}/${encodeURIComponent(k.key)}`
+      }
+      group={(k) => `${k.vault} · ${inGroup(k.vault)}`}
+      empty={
+        vaultList.length === 0
+          ? "A vault keeps the secrets, such as a password, that a request names by reference. The controller has no vault: add one under controller.secrets.vaults."
+          : writes
+            ? "No vault has a key. Write a value below, and a request names it by its reference."
+            : "No vault has a key. osapi client secret create writes one."
+      }
+      columns={[
+        {
+          header: "Changed",
+          cell: (k) => <Time value={k.changed} />,
+        },
+        { header: "By", cell: (k) => k.by || "-" },
+      ]}
+    >
+      {vaultList.length > 0 && writes && (
+        <section className="mt-8">
+          <SectionLabel>Write a value</SectionLabel>
+          {writeError && <ErrorBanner message={writeError} className="mb-4" />}
+          <div className="flex flex-wrap items-end gap-3">
             <Picker
               id="secret-vault"
               label="Vault"
               value={vault}
               onChange={setPicked}
               placeholder="Pick a vault"
+              className="w-48"
               options={vaultList.map((v) => ({
                 value: v.name,
                 meta: v.answers ? v.type : `${v.type}, does not answer`,
               }))}
-            >
-              {selected && (
-                <Text variant="muted" as="p" className="mt-1 text-xs">
-                  Targets:{" "}
-                  {selected.targets.length > 0
-                    ? selected.targets.join(", ")
-                    : "each host"}
-                </Text>
-              )}
-            </Picker>
-          </div>
-
-          {(canCall("PostSecret") || canCall("PutSecret")) && (
-            <section className="mb-6">
-              <SectionLabel>Write a value</SectionLabel>
+            />
+            <div className="min-w-0 flex-1">
               <SecretForm key={vault} onWrite={write} />
-            </section>
-          )}
-
-          <SectionLabel>Keys</SectionLabel>
-          {keys.error && <ErrorBanner message={keys.error} />}
-          <DataTable
-            columns={[
-              {
-                header: "Key",
-                cell: (r: SecretInfo) => <Text variant="mono">{r.key}</Text>,
-              },
-              { header: "Version", cell: (r: SecretInfo) => r.version },
-              {
-                header: "Changed",
-                cell: (r: SecretInfo) => formatTime(r.changed),
-              },
-              { header: "By", cell: (r: SecretInfo) => r.by || "-" },
-              ...(canCall("DeleteSecret")
-                ? [
-                    {
-                      header: "",
-                      align: "right" as const,
-                      cell: (r: SecretInfo) => (
-                        <IconButton
-                          icon={Trash2}
-                          variant="danger"
-                          title="Delete key"
-                          onClick={() => setConfirmDelete(r.key)}
-                        />
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-            rows={rows}
-            getRowKey={(r) => r.key}
-          />
-        </>
+            </div>
+          </div>
+        </section>
       )}
-
-      <ConfirmModal
-        open={confirmDelete !== null}
-        title="Delete key"
-        action="Delete"
-        busy={deleting}
-        onConfirm={() => confirmDelete && remove(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
-      >
-        Delete key <Text variant="mono">{confirmDelete}</Text> from vault{" "}
-        <Text variant="mono">{vault}</Text>? A request that uses its reference
-        then fails.
-      </ConfirmModal>
-    </ContentArea>
+    </ListPage>
   );
 }

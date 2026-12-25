@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { MethodKind } from "@/lib/catalog";
+import type { StepDef } from "@/lib/catalog-index";
 
 void mock.module("@/hooks/use-targets", () => ({
   useTargets: () => ({ options: [] }),
@@ -34,5 +35,38 @@ describe("StepCard", () => {
     expect(
       screen.getByText(`${text} It does not run until it has a target.`),
     ).toBeTruthy();
+  });
+
+  test.each<[string, boolean]>([
+    ["the signature is hidden at first", false],
+    ["Developer details shows the signature", true],
+  ])("%s", (_, developer) => {
+    render(
+      <StepCard
+        index={1}
+        def={{
+          run: "dns.get",
+          title: "DNS",
+          label: "Get",
+          kind: MethodKind.read,
+          doc: "Reads the DNS servers.",
+          area: "network",
+          controller: false,
+          method: {
+            input: "GetInput {}",
+            output: "[]Server {}",
+            calls: [],
+          } as unknown as StepDef["method"],
+        }}
+        status="ready"
+        target="_all"
+        onTargetChange={() => {}}
+        onRemove={() => {}}
+        developer={developer}
+      />,
+    );
+    expect(screen.queryByText("GetInput {} → []Server {}") !== null).toBe(
+      developer,
+    );
   });
 });

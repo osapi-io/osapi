@@ -2,6 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 import type { HTMLAttributes } from "react";
 
+// A card has no hover change of its own: only a card that is a link, such as
+// a StatCard with to, changes on hover.
 const cardVariants = cva(
   "rounded-lg border bg-card p-4 transition-all duration-200",
   {
@@ -10,7 +12,6 @@ const cardVariants = cva(
         default: [
           "border-border",
           "shadow-[0_1px_2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.03)]",
-          "hover:border-white/20",
         ],
         active: "border-white/15",
         pending: "border-accent/40 shadow-[0_4px_16px_rgba(35,0,253,0.12)]",
@@ -54,10 +55,7 @@ export function CardTitle({
   ...props
 }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3
-      className={cn("text-sm font-semibold text-white", className)}
-      {...props}
-    />
+    <h3 className={cn("text-card-title text-white", className)} {...props} />
   );
 }
 
@@ -65,5 +63,5 @@ export function CardContent({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("text-sm text-text", className)} {...props} />;
+  return <div className={cn("text-body text-text", className)} {...props} />;
 }

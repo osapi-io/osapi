@@ -1,4 +1,6 @@
 import { AgentJobStatus } from "@/sdk/gen/schemas";
+import { Host } from "@/components/domain/host";
+import type { Hostnames } from "@/hooks/use-hostnames";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
 import { Badge } from "@/components/ui/badge";
 import { IdBadge } from "@/components/ui/id-badge";
@@ -83,7 +85,17 @@ function ObjectKV({ v }: { v: unknown }) {
  * host, the timeline and the result.
  * The Jobs page and the job panel of a step's result on the Plans page both show it.
  */
-export function JobView({ job }: { job: JobDetailResponse }) {
+export function JobView({
+  job,
+  names = new Map(),
+  timeline = true,
+}: {
+  job: JobDetailResponse;
+  /** The hostname of each machine ID, for the target. */
+  names?: Hostnames;
+  /** The Timeline table; the job page has the events in its Timeline tab. */
+  timeline?: boolean;
+}) {
   const statusColor = useStatus();
   // The API sorts both by hostname.
   const states = job.agent_states ?? [];
@@ -106,7 +118,7 @@ export function JobView({ job }: { job: JobDetailResponse }) {
                 {job.status}
               </Badge>,
             ],
-            ["Target", job.target],
+            ["Target", job.target && <Host id={job.target} names={names} />],
             ["Hosts", jobHosts(job).join(", ")],
             ["Created", job.created && formatTime(job.created)],
             ["Updated", job.updated_at && formatTime(job.updated_at)],
@@ -197,35 +209,41 @@ export function JobView({ job }: { job: JobDetailResponse }) {
         </div>
       )}
 
-      <div>
-        <SectionLabel>Timeline</SectionLabel>
-        <DataTable
-          rows={job.timeline ?? []}
-          getRowKey={(e) => `${e.timestamp}-${e.event}-${e.hostname ?? ""}`}
-          columns={[
-            {
-              header: "Timestamp",
-              cell: (e) => (
-                <span className="text-text-muted">
-                  {formatTime(e.timestamp)}
-                </span>
-              ),
-            },
-            {
-              header: "Event",
-              cell: (e) => (
-                <Badge variant={statusColor.variant(e.event)}>{e.event}</Badge>
-              ),
-            },
-            { header: "Hostname", cell: (e) => e.hostname },
-            { header: "Message", cell: (e) => e.message },
-            {
-              header: "Error",
-              cell: (e) => <span className="text-status-error">{e.error}</span>,
-            },
-          ]}
-        />
-      </div>
+      {timeline && (
+        <div>
+          <SectionLabel>Timeline</SectionLabel>
+          <DataTable
+            rows={job.timeline ?? []}
+            getRowKey={(e) => `${e.timestamp}-${e.event}-${e.hostname ?? ""}`}
+            columns={[
+              {
+                header: "Timestamp",
+                cell: (e) => (
+                  <span className="text-text-muted">
+                    {formatTime(e.timestamp)}
+                  </span>
+                ),
+              },
+              {
+                header: "Event",
+                cell: (e) => (
+                  <Badge variant={statusColor.variant(e.event)}>
+                    {e.event}
+                  </Badge>
+                ),
+              },
+              { header: "Hostname", cell: (e) => e.hostname },
+              { header: "Message", cell: (e) => e.message },
+              {
+                header: "Error",
+                cell: (e) => (
+                  <span className="text-status-error">{e.error}</span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
 
       {job.result !== undefined && job.result !== null && (
         <div>

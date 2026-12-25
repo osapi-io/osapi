@@ -192,7 +192,7 @@ export function GenericRowsResult({
               </div>
             ))}
             {host.truncated && (
-              <p data-truncated className="px-4 py-2 pl-9 text-sm">
+              <p data-truncated className="px-4 py-2 pl-9 text-body">
                 <Text variant="warn" as="span">
                   truncated
                 </Text>{" "}
