@@ -19,9 +19,9 @@ The timeline of the fleet, or of one thing.
 
 ### Methods (1)
 
-| NAME | VERB | PATH          | PERMISSION | OPERATION ID |
-| ---- | ---- | ------------- | ---------- | ------------ |
-| list | GET  | /api/timeline | agent:read | GetTimeline  |
+| NAME | VERB | PATH          | PERMISSION    | OPERATION ID |
+| ---- | ---- | ------------- | ------------- | ------------ |
+| list | GET  | /api/timeline | timeline:read | GetTimeline  |
 
 ### Types (1)
 

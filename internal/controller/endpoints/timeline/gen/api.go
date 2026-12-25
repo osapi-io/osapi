@@ -17,7 +17,7 @@ func Routes(
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/timeline",
-			Permission: "agent:read",
+			Permission: "timeline:read",
 			Handler:    server.Serve(s, timeline.Group, "list", timeline.List, decodeList),
 		},
 	}

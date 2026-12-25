@@ -29,7 +29,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrKindNotPermitted is a kind of event whose record the token cannot
@@ -45,7 +44,6 @@ var Group = endpoint.Register(endpoint.Define(
 		"What happened on the fleet, or to one thing, from the records that osapi already keeps."),
 	endpoint.Uses[Deps](),
 	endpoint.Get[ListInput, ListResponse]("list").
-		Permission(types.PermAgentRead).
 		Pages("after", "next").
 		Fails("a kind that is not a kind of event", ListInput{Kind: "pod"}).
 		Fails("a host over 255 characters", ListInput{Host: strings.Repeat("a", 256)}).
@@ -67,8 +65,9 @@ var Group = endpoint.Register(endpoint.Define(
 			"no request made. agent, machine, job, reconciler and certificate make it the "+
 			"timeline of one thing: the events of its agent, its job or its reconciler, and "+
 			"each change of it in the audit log, also by a request. Each filter that is set "+
-			"narrows the page. Each event has its actor: who made it. Each kind needs the read "+
-			"permission of its record: agent:read, job:read, reconciler:read and audit:read. "+
+			"narrows the page. Each event has its actor: who made it. The list needs "+
+			"timeline:read, and each kind needs the read permission of its record: agent:read, "+
+			"job:read, reconciler:read and audit:read. "+
 			"The list leaves out a kind that the token cannot read, and a request for such a "+
 			"kind is a 403. next is the after of the page that follows, and it is empty on the "+
 			"last page. A page does not end between two events with the same time. A token "+
@@ -88,6 +87,6 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--reconciler cluster").
 		Example("--job 550e8400-e29b-41d4-a716-446655440000 --json").
 		Errors(endpoint.Forbidden(ErrKindNotPermitted,
-			"The token does not have the read permission of the kind: job:read, "+
-				"reconciler:read or audit:read.")),
+			"The token does not have the read permission of the kind: agent:read, "+
+				"job:read, reconciler:read or audit:read.")),
 ))

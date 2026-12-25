@@ -103,7 +103,7 @@ openapi: 3.0.0
 paths:
   /api/timeline:
     get:
-      description: 'Returns a page of the timeline, newest first. The kinds are agent, the timeline of each agent; job, the failed and partly failed jobs; reconciler, the keys whose last outcome is error or ended; and audit, the audit entries of the changes that no request made. agent, machine, job, reconciler and certificate make it the timeline of one thing: the events of its agent, its job or its reconciler, and each change of it in the audit log, also by a request. Each filter that is set narrows the page. Each event has its actor: who made it. Each kind needs the read permission of its record: agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind that the token cannot read, and a request for such a kind is a 403. next is the after of the page that follows, and it is empty on the last page. A page does not end between two events with the same time. A token with a target scope gets only the events of the hosts in its scope, and no audit event. Each event stays as long as its record keeps it.'
+      description: 'Returns a page of the timeline, newest first. The kinds are agent, the timeline of each agent; job, the failed and partly failed jobs; reconciler, the keys whose last outcome is error or ended; and audit, the audit entries of the changes that no request made. agent, machine, job, reconciler and certificate make it the timeline of one thing: the events of its agent, its job or its reconciler, and each change of it in the audit log, also by a request. Each filter that is set narrows the page. Each event has its actor: who made it. The list needs timeline:read, and each kind needs the read permission of its record: agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind that the token cannot read, and a request for such a kind is a 403. next is the after of the page that follows, and it is empty on the last page. A page does not end between two events with the same time. A token with a target scope gets only the events of the hosts in its scope, and no audit event. Each event stays as long as its record keeps it.'
       operationId: GetTimeline
       parameters:
         - description: 'Only the events of one kind: agent, job, reconciler or audit.'
@@ -215,7 +215,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The token does not have the read permission of the kind: job:read, reconciler:read or audit:read.'
+          description: 'The token does not have the read permission of the kind: agent:read, job:read, reconciler:read or audit:read.'
         "500":
           content:
             application/json:
@@ -224,7 +224,7 @@ paths:
           description: An error on the controller.
       security:
         - BearerAuth:
-            - agent:read
+            - timeline:read
       summary: List the timeline of the fleet, or of one thing
       tags:
         - timeline

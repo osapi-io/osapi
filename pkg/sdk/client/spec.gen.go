@@ -1329,7 +1329,7 @@ func Services() []ServiceSpec {
 			Examples:   4,
 			HTTP:       "GET /api/timeline",
 			Name:       "List",
-			Permission: "agent:read",
+			Permission: "timeline:read",
 			Result:     "Timeline",
 		}},
 		Name: "Timeline",

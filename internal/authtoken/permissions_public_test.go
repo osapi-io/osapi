@@ -434,7 +434,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			},
 		},
 		{
-			name: "when auditor, it gets the audit log, the traces, the jobs, the health and the catalog",
+			name: "when auditor, it gets the audit log, the traces, the jobs, the health, the catalog and the timeline",
 			role: types.RoleAuditor,
 			validateFunc: func(perms []authtoken.Permission, ok bool) {
 				s.True(ok)
@@ -444,17 +444,18 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					types.PermJobRead,
 					types.PermHealthRead,
 					types.PermCatalogRead,
+					types.PermTimelineRead,
 				}, perms)
 			},
 		},
 		{
-			name: "when observer, it gets the health, the status, the agents and the catalog only",
+			name: "when observer, it gets the health, the status, the agents, the catalog and the timeline only",
 			role: types.RoleObserver,
 			validateFunc: func(perms []authtoken.Permission, ok bool) {
 				s.True(ok)
 				s.ElementsMatch([]authtoken.Permission{
 					types.PermHealthRead, types.PermStatusRead, types.PermAgentRead,
-					types.PermCatalogRead,
+					types.PermCatalogRead, types.PermTimelineRead,
 				}, perms)
 			},
 		},

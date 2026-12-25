@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -77,7 +78,11 @@ func token(
 
 // operator is a token with the read permissions of the operator, the
 // automation and the read roles: no audit:read.
-var operator = token("agent:read", "job:read", "reconciler:read")
+var operator = token("timeline:read", "agent:read", "job:read", "reconciler:read")
+
+// auditor is a token with the read permissions of the auditor that a list
+// uses: no agent:read and no reconciler:read.
+var auditor = token("timeline:read", "audit:read", "job:read")
 
 func (s *TimelinePublicTestSuite) TestRoutes() {
 	noJobs := func() {
@@ -127,11 +132,24 @@ func (s *TimelinePublicTestSuite) TestRoutes() {
 			wantBody: "audit:read",
 		},
 		{
-			name:     "when a token with no agent:read lists the events, it is a 403",
+			name:     "when a token with no timeline:read lists the events, it is a 403",
 			path:     "/api/timeline",
-			token:    token("audit:read", "job:read"),
+			token:    token("agent:read", "audit:read", "job:read"),
 			setup:    func() {},
 			wantCode: http.StatusForbidden,
+			wantBody: "timeline:read",
+		},
+		{
+			name:  "when an auditor lists the timeline of a job, it is a 200",
+			path:  "/api/timeline?job=550e8400-e29b-41d4-a716-446655440000",
+			token: auditor,
+			setup: func() {
+				s.jobs.EXPECT().
+					GetJobStatus(gomock.Any(), "550e8400-e29b-41d4-a716-446655440000").
+					Return(&job.QueuedJob{ID: "550e8400-e29b-41d4-a716-446655440000"}, nil)
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"items":[]}`,
 		},
 		{
 			name:     "when the kind is not a kind of event, it is a 400",
