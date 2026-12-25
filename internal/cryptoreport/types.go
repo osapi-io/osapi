@@ -48,9 +48,11 @@ type Listener struct {
 // Algorithm is a use of crypto in a process.
 type Algorithm struct {
 	_         struct{} `schema:"CryptoAlgorithm"`
-	Name      string   `                         json:"name"             doc:"What the process uses it for."                                                                                                                        example:"secrets sealed to agents"`
-	Algorithm string   `                         json:"algorithm"        doc:"The algorithm, with its key size or curve."                                                                                                           example:"ECDH P-256, HKDF-SHA256, AES-256-GCM"`
-	Approved  bool     `                         json:"approved"         doc:"Whether FIPS 140-3 approves the algorithm."`
-	OnlyMode  bool     `                         json:"only_mode"        doc:"Whether it works in FIPS 140-3 only mode. An approved algorithm can still fail there, when its code calls the module in a way that the mode refuses."`
-	Reason    string   `                         json:"reason,omitempty" doc:"Why it is not approved, or why it fails in FIPS 140-3 only mode."`
+	Name      string   `                         json:"name"               doc:"What the process uses it for."                                                                                                                        example:"secrets sealed to agents"`
+	Algorithm string   `                         json:"algorithm"          doc:"The algorithm, with its key size or curve."                                                                                                           example:"ECDH P-256, HKDF-SHA256, AES-256-GCM"`
+	Standard  string   `                         json:"standard,omitempty" doc:"The standard that the algorithm meets, such as FIPS 186-5, FIPS 204 for Ed25519 and ML-DSA-65. None when it is not approved."`
+	Approved  bool     `                         json:"approved"           doc:"Whether FIPS 140-3 approves the algorithm."                                                                                                                                                          table:"-"`
+	OnlyMode  bool     `                         json:"only_mode"          doc:"Whether it works in FIPS 140-3 only mode. An approved algorithm can still fail there, when its code calls the module in a way that the mode refuses."                                                table:"-"`
+	Verdict   string   `                         json:"verdict"            doc:"approved and only_mode in words: approved in FIPS mode, approved in FIPS mode but refused in only mode, or not approved in FIPS mode."`
+	Reason    string   `                         json:"reason,omitempty"   doc:"Why it is not approved, or why it fails in FIPS 140-3 only mode."`
 }

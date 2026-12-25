@@ -57,7 +57,10 @@ A section has:
   `not_before`, `expires` and `expiry`. The expiry is `ok`, `soon` at 30 days or
   less, `expired`, or `unknown`.
 - `listeners`, with their suites and groups.
-- `go`, `module` and `algorithms`.
+- `go`, `module` and `algorithms`. Each algorithm has `standard`, the standard
+  that it meets, such as `FIPS 186-5, FIPS 204`, and `verdict`:
+  `approved in FIPS mode`, `approved in FIPS mode but refused in only mode`, or
+  `not approved in FIPS mode`.
 
 Read `expiry` to find a certificate that needs a new one, and `reasons` to find
 what keeps a component out of FIPS 140-3 mode.

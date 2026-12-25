@@ -44,6 +44,10 @@ const DefaultSuite = "hybrid"
 // algEd25519 is the name of Ed25519.
 const algEd25519 = "Ed25519"
 
+// stdEdDSA is the standard of Ed25519: the digital signatures of FIPS
+// 186-5.
+const stdEdDSA = "FIPS 186-5"
+
 // signContext is the ML-DSA context of each signature of osapi.
 const signContext = "osapi-sign-v1"
 
@@ -64,15 +68,20 @@ type Suite struct {
 	EncSize int
 	// KEMSeedSize is the size of the private key of KEM in its file.
 	KEMSeedSize int
-	// SealName, Certificate and NATSKey name the algorithms for the report.
-	SealName    string
-	Certificate string
-	NATSKey     string
+	// SealName, Certificate and NATSKey name the algorithms for the report,
+	// and SealStandard and NATSStandard the standards that they meet.
+	SealName     string
+	Certificate  string
+	NATSKey      string
+	SealStandard string
+	NATSStandard string
 }
 
 // SignPart is one algorithm of a signing key of a suite.
 type SignPart struct {
-	Name          string
+	Name string
+	// Standard is the standard that the algorithm meets, for the report.
+	Standard      string
 	SeedSize      int
 	PublicSize    int
 	SignatureSize int
@@ -85,6 +94,7 @@ type SignPart struct {
 // part do not fail.
 var ed25519Part = SignPart{
 	Name:          algEd25519,
+	Standard:      stdEdDSA,
 	SeedSize:      ed25519.SeedSize,
 	PublicSize:    ed25519.PublicKeySize,
 	SignatureSize: ed25519.SignatureSize,
@@ -105,6 +115,7 @@ var ed25519Part = SignPart{
 // finds one that the current key signed.
 var mldsa65Part = SignPart{
 	Name:          "ML-DSA-65",
+	Standard:      "FIPS 204",
 	SeedSize:      mldsa.PrivateKeySize,
 	PublicSize:    mldsa.MLDSA65PublicKeySize,
 	SignatureSize: mldsa.MLDSA65SignatureSize,
@@ -144,6 +155,9 @@ var suites = []Suite{{
 	SealName:    "HPKE MLKEM768-P256, then AES-256-GCM",
 	Certificate: "ECDSA P-256",
 	NATSKey:     algEd25519,
+	// ML-KEM, the P-256 key agreement, HKDF, then AES-GCM.
+	SealStandard: "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
+	NATSStandard: stdEdDSA,
 }}
 
 // current is the suite of each key that the process makes: crypto.suite.
@@ -223,6 +237,17 @@ func (s *Suite) SignName() string {
 	}
 
 	return strings.Join(names, " and ")
+}
+
+// SignStandard names the standards of the algorithms of a signing key of
+// the suite.
+func (s *Suite) SignStandard() string {
+	stds := make([]string, 0, len(s.Signs))
+	for _, p := range s.Signs {
+		stds = append(stds, p.Standard)
+	}
+
+	return strings.Join(stds, ", ")
 }
 
 // seedSize is the size of the seeds of a private signing key of the suite.

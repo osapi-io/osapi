@@ -240,7 +240,8 @@ func (s *ReportPublicTestSuite) TestCertificates() {
 			},
 			want: []cryptoreport.Algorithm{{
 				Name: "certificate api", Algorithm: "ECDSA P-256, ECDSA-SHA256",
-				Approved: true, OnlyMode: true,
+				Standard: "FIPS 186-5", Approved: true, OnlyMode: true,
+				Verdict: cryptoreport.VerdictApproved,
 			}},
 		},
 		{
@@ -250,7 +251,8 @@ func (s *ReportPublicTestSuite) TestCertificates() {
 			}},
 			want: []cryptoreport.Algorithm{{
 				Name: "certificate old", Algorithm: "RSA 1024, SHA1-RSA",
-				Reason: "the key or the signature algorithm is not approved",
+				Reason:  "the key or the signature algorithm is not approved",
+				Verdict: cryptoreport.VerdictNotApproved,
 			}},
 		},
 		{

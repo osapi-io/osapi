@@ -123,6 +123,7 @@ func (s *SuitePublicTestSuite) TestSuiteByName() {
 			s.Equal(tt.wantID, got.ID)
 			s.Equal(pki.DefaultSuite, got.Name)
 			s.Equal("Ed25519 and ML-DSA-65", got.SignName())
+			s.Equal("FIPS 186-5, FIPS 204", got.SignStandard())
 			s.Equal("HPKE MLKEM768-P256, then AES-256-GCM", got.SealName)
 			s.Equal(1985, got.PublicKeySize())
 			s.Equal(3374, got.SignatureSize())

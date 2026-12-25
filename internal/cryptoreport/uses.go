@@ -22,6 +22,16 @@ package cryptoreport
 
 import "github.com/osapi-io/osapi/internal/pki"
 
+// The verdicts of a use of crypto, in words.
+const (
+	VerdictApproved    = "approved in FIPS mode"
+	VerdictNotOnlyMode = "approved in FIPS mode but refused in only mode"
+	VerdictNotApproved = "not approved in FIPS mode"
+)
+
+// aesGCM is the standard of AES-256-GCM: AES, and its GCM mode.
+const aesGCM = "FIPS 197, SP 800-38D"
+
 // The uses of crypto in osapi. OnlyMode is a claim that a check holds: a
 // use that works in FIPS 140-3 only mode is in a package that the
 // fips140=only CI job tests (go_fips_packages in the justfile), and a use
@@ -30,43 +40,62 @@ import "github.com/osapi-io/osapi/internal/pki"
 var (
 	// APITokens sign and verify the API's bearer tokens.
 	APITokens = Algorithm{
-		Name: "API tokens", Algorithm: "HMAC-SHA256 (HS256)", Approved: true, OnlyMode: true,
-	}
+		Name: "API tokens", Algorithm: "HMAC-SHA256 (HS256)", Standard: "FIPS 198-1, FIPS 180-4",
+		Approved: true, OnlyMode: true,
+	}.judged()
 	// Signatures sign and verify jobs, joins, admissions and registrations,
 	// with the signing key of the suite of the process.
 	Signatures = Algorithm{
 		Name: "job, join and admission signatures", Algorithm: pki.CurrentSuite().SignName(),
-		Approved: true, OnlyMode: true,
-	}
+		Standard: pki.CurrentSuite().SignStandard(), Approved: true, OnlyMode: true,
+	}.judged()
 	// Seal seals each secret of a job to the agents that run it, with the
 	// encryption key of the suite of the process.
 	Seal = Algorithm{
 		Name: "secrets sealed to agents", Algorithm: pki.CurrentSuite().SealName,
-		Approved: true, OnlyMode: true,
-	}
+		Standard: pki.CurrentSuite().SealStandard, Approved: true, OnlyMode: true,
+	}.judged()
 	// Vault encrypts the values of the controller's vault.
 	Vault = Algorithm{
-		Name: "controller vault", Algorithm: "AES-256-GCM", Approved: true, OnlyMode: true,
-	}
+		Name: "controller vault", Algorithm: "AES-256-GCM", Standard: aesGCM,
+		Approved: true, OnlyMode: true,
+	}.judged()
 	// NATSAuth signs and verifies the NATS operator, account and user JWTs.
 	NATSAuth = Algorithm{
 		Name:      "NATS operator, account and user JWTs",
 		Algorithm: pki.CurrentSuite().NATSKey + " (nkeys)",
+		Standard:  pki.CurrentSuite().NATSStandard,
 		Approved:  true,
 		OnlyMode:  true,
-	}
+	}.judged()
 	// Store encrypts the JetStream store of the NATS server.
 	Store = Algorithm{
 		Name:      "JetStream store",
 		Algorithm: "AES-256-GCM (nats-server)",
+		Standard:  aesGCM,
 		Approved:  true,
 		Reason: "nats-server picks its own GCM nonce, which FIPS 140-3 only mode refuses; " +
 			"in that mode osapi refuses nats.server.jetstream.key_file",
-	}
+	}.judged()
 )
 
+// judged is a with its verdict.
+func (a Algorithm) judged() Algorithm {
+	switch {
+	case !a.Approved:
+		a.Verdict = VerdictNotApproved
+	case !a.OnlyMode:
+		a.Verdict = VerdictNotOnlyMode
+	default:
+		a.Verdict = VerdictApproved
+	}
+
+	return a
+}
+
 // Certificates are the uses of the certificates that a process serves: each
-// with its key and signature algorithms, approved when pki approves both.
+// with its key and signature algorithms, approved when pki approves both,
+// and then of the digital signatures of FIPS 186-5.
 func Certificates(
 	certs []pki.Cert,
 ) []Algorithm {
@@ -81,10 +110,12 @@ func Certificates(
 			Algorithm: c.Key + ", " + c.Signature,
 			Approved:  ok, OnlyMode: ok,
 		}
-		if !ok {
+		if ok {
+			a.Standard = "FIPS 186-5"
+		} else {
 			a.Reason = "the key or the signature algorithm is not approved"
 		}
-		out = append(out, a)
+		out = append(out, a.judged())
 	}
 
 	return out

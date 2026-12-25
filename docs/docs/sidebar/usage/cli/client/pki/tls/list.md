@@ -81,14 +81,18 @@ With `--json`, the API's response:
         {
           "name": "secrets sealed to agents",
           "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
+          "standard": "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
           "approved": true,
-          "only_mode": true
+          "only_mode": true,
+          "verdict": "approved in FIPS mode"
         },
         {
           "name": "controller vault",
           "algorithm": "AES-256-GCM",
+          "standard": "FIPS 197, SP 800-38D",
           "approved": true,
-          "only_mode": true
+          "only_mode": true,
+          "verdict": "approved in FIPS mode"
         }
       ]
     }

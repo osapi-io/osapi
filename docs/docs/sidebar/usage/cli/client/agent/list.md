@@ -77,20 +77,26 @@ With `--json`, the API's response:
           {
             "name": "job, join and admission signatures",
             "algorithm": "Ed25519 and ML-DSA-65",
+            "standard": "FIPS 186-5, FIPS 204",
             "approved": true,
-            "only_mode": true
+            "only_mode": true,
+            "verdict": "approved in FIPS mode"
           },
           {
             "name": "secrets sealed to agents",
             "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
+            "standard": "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
             "approved": true,
-            "only_mode": true
+            "only_mode": true,
+            "verdict": "approved in FIPS mode"
           },
           {
             "name": "NATS operator, account and user JWTs",
             "algorithm": "Ed25519 (nkeys)",
+            "standard": "FIPS 186-5",
             "approved": true,
-            "only_mode": true
+            "only_mode": true,
+            "verdict": "approved in FIPS mode"
           }
         ],
         "gaps": [
