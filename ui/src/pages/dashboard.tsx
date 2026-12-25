@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import {
   AgentState,
   ComponentType,
+  Expiry,
   type AgentInfo,
   type ComponentEntry,
   type PKICert,
@@ -88,7 +89,7 @@ function problemsOf(p: {
       action: "Show",
     });
   for (const c of p.certs)
-    if (c.state === "ok" && (c.days_left ?? Infinity) < CERT_WARN_DAYS)
+    if (c.expiry === Expiry.soon || c.expiry === Expiry.expired)
       out.push({
         tone: "error",
         text: (

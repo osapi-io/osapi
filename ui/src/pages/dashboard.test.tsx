@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import {
   AgentState,
+  Expiry,
   type AgentInfo,
   type PKICert,
   type ReconcilerStatus,
@@ -119,7 +120,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 
 const show = () => render(<Dashboard />, { wrapper: Wrapper });
 
-const cert = (days: number): PKICert => ({
+const cert = (days: number, expiry: Expiry): PKICert => ({
   component: "controller",
   hostname: "hub",
   name: "api",
@@ -127,6 +128,7 @@ const cert = (days: number): PKICert => ({
   source: "self-signed",
   state: "ok",
   days_left: days,
+  expiry,
 });
 
 const reconciler = (
@@ -210,7 +212,7 @@ describe("Dashboard", () => {
     // A host that stopped reporting is not in total, and stays in admitted.
     health = { ...base, agents: { ready: 5, total: 5, admitted: 6 } };
     reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
-    certs = [cert(89)];
+    certs = [cert(89, Expiry.ok)];
     show();
     // A process that is not in FIPS mode is amber, so FIPS moves up.
     expect(healthRows()).toEqual([
@@ -289,7 +291,7 @@ describe("Dashboard", () => {
       { hostname: "web-02", state: AgentState.Draining },
       { hostname: "new-01", state: AgentState.Pending },
     ];
-    certs = [cert(5)];
+    certs = [cert(5, Expiry.soon)];
     show();
     // Failed jobs and the host that asks to join are tiles of Needs you.
     expect(screen.getByText("3 things need attention")).toBeTruthy();

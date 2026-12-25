@@ -34,6 +34,19 @@ type Deps struct {
 	// Timeline reads the timeline of the controllers and the NATS servers:
 	// the job client.
 	Timeline TimelineReader
+	// Certs are the certificates that expire soon or that expired, of each
+	// host that the token of the request sees: the pki group's list. Nil,
+	// as in a test, gives none.
+	Certs func(ctx context.Context) ([]Cert, error)
+}
+
+// Cert is a certificate that expires soon or that expired, for its line in
+// the attention.
+type Cert struct {
+	Hostname string
+	Name     string
+	DaysLeft int
+	Expired  bool
 }
 
 // TimelineReader reads the events that the controllers and the NATS servers write to

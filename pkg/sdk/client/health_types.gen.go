@@ -39,15 +39,15 @@ type AgentStats struct {
 
 // Attention is the Attention of the spec.
 type Attention struct {
-	// The host of the component. Absent for a check.
+	// The host of the component or of the certificate. Absent for a check.
 	Hostname string `json:"hostname,omitempty"`
 
-	// What it is: check, a check of the controller that answered; or the type of a
-	// component: controller, nats or agent.
+	// What it is: check, a check of the controller that answered; cert, a
+	// certificate; or the type of a component: controller, nats or agent.
 	Kind string `json:"kind"`
 
-	// The name of the check or of the sub-component. Absent for the component
-	// itself.
+	// The name of the check, of the sub-component or of the certificate. Absent
+	// for the component itself.
 	Name string `json:"name,omitempty"`
 
 	// What is wrong, in words.
@@ -238,8 +238,10 @@ type StatusResponse struct {
 	Agents AgentStats `json:"agents,omitzero"`
 
 	// Each thing that needs a person, the worst first: a check that is not ok, a
-	// component that is not Ready or has a condition, and a sub-component that is
-	// not ok. A scoped token gets the components of its hosts only.
+	// component that is not Ready or has a condition, a sub-component that is not
+	// ok, and a certificate that expires in 30 days or less or that expired, for a
+	// token with pki:read. A scoped token gets the components and the certificates
+	// of its hosts only.
 	Attention []Attention `json:"attention,omitempty"`
 
 	// What the controller that answered checked for this answer: its connection to

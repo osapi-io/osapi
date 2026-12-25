@@ -473,6 +473,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Certs",
+			Does: "The certificates that expire soon or that expired, of each host that the token of the request sees, which handlers.go takes from the pki group's list at each call. A test gives a func that returns fixed ones, or nil for none.",
+			When: "For the health group, whose status has a line of attention for each one, for a token with pki:read.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Joiner",
 			Does: "The admission watcher, which admits the machine of a join request whose token admits, and gives the controller's public key.",
 			When: "For the agent group's join. A controller with no watcher gives none, and join answers 503.",

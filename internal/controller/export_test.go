@@ -43,6 +43,7 @@ import (
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	clusterEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
+	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
@@ -150,6 +151,15 @@ func ExportPKIDeps(
 	jobs jobclient.JobClient,
 ) pkiEndpoint.Deps {
 	return pkiDeps(handlerDeps{cfg: cfg, jobs: jobs})
+}
+
+// ExportExpiring calls expiring with the pki deps of cfg and the job client
+// jobs.
+func ExportExpiring(
+	cfg config.Config,
+	jobs jobclient.JobClient,
+) func(context.Context) ([]healthEndpoint.Cert, error) {
+	return expiring(pkiDeps(handlerDeps{cfg: cfg, jobs: jobs}))
 }
 
 // ExportMakeVaultKeys calls makeVaultKeys.
