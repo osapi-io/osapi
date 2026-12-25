@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -222,9 +223,39 @@ func (suite *LinuxPublicTestSuite) pendingOn(
 	return j
 }
 
+// agentJob puts a job of the agent in suite.ctx, whose start of the rescue
+// unit gives startErr, and gives the job.
+func (suite *LinuxPublicTestSuite) agentJob(
+	startErr error,
+) *rescue.Job {
+	run := rescuemocks.NewMockRunner(suite.ctrl)
+	run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl",
+		[]string{"start", rescue.Unit(pendingJob)}).Return("", startErr).MaxTimes(1)
+	j := &rescue.Job{
+		ID:    pendingJob,
+		Delay: time.Minute,
+		Store: rescue.NewAt(suite.memFs, run, rescue.Dir, time.Now),
+	}
+	suite.ctx = rescue.WithJob(context.Background(), j)
+
+	return j
+}
+
+// rolledBack is the rescue unit that rolled the change of pendingJob back,
+// as Abort waits for it.
+func (suite *LinuxPublicTestSuite) rolledBack() {
+	suite.Require().NoError(suite.memFs.MkdirAll(rescue.Dir+"/"+pendingJob+".rolled-back", 0o700))
+}
+
 func (suite *LinuxPublicTestSuite) TestCreate() {
-	const forwardConf = "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"
-	var j *rescue.Job
+	const (
+		forwardConf = "/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"
+		v6Conf      = "/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf"
+		v6Proc      = "/proc/sys/net/ipv6/conf/all/forwarding"
+	)
+	v6 := sysctl.Entry{Key: "net.ipv6.conf.all.forwarding", Value: "1"}
+	var j, other *rescue.Job
+	var second chan error
 	tests := []struct {
 		name         string
 		entry        sysctl.Entry
@@ -260,6 +291,224 @@ func (suite *LinuxPublicTestSuite) TestCreate() {
 				content, readErr := suite.memFs.ReadFile(forwardConf)
 				suite.Require().NoError(readErr)
 				suite.Equal("net.ipv4.ip_forward = 1\n", string(content))
+			},
+		},
+		{
+			name:  "when the key can cut the host off, the write is a pending change",
+			entry: v6,
+			setup: func() {
+				suite.kernel(map[string]string{v6Proc: "0\n"})
+				j = suite.agentJob(nil)
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Cond(func(v []byte) bool {
+						return strings.Contains(string(v), `"pending":{`) &&
+							strings.Contains(string(v), pendingJob)
+					})).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply",
+						sysctl.ApplyInput{Key: v6.Key, Value: "1"}).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.True(result.Changed)
+				suite.True(j.Began())
+				c, err := j.Store.Get(pendingJob)
+				suite.Require().NoError(err)
+				suite.Equal(sysctl.Name, c.Behavior)
+				suite.Equal("create "+v6Conf, c.Summary)
+				suite.Equal([]rescue.File{{Path: v6Conf}}, c.Files)
+				content, readErr := suite.memFs.ReadFile(v6Conf)
+				suite.Require().NoError(readErr)
+				suite.Equal("# Before: 0\nnet.ipv6.conf.all.forwarding = 1\n", string(content))
+			},
+		},
+		{
+			name:  "when another job writes the same key at once, it waits for the first and is refused",
+			entry: v6,
+			setup: func() {
+				suite.kernel(map[string]string{v6Proc: "0\n"})
+				run := rescuemocks.NewMockRunner(suite.ctrl)
+				run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
+					Return("", nil).AnyTimes()
+				other = &rescue.Job{
+					ID:    holderJob,
+					Delay: time.Minute,
+					Store: rescue.NewAt(suite.memFs, run, rescue.Dir, time.Now),
+				}
+				second = make(chan error, 1)
+				var once sync.Once
+				// The clock of the first job runs in its Begin, after the check
+				// of the hold and before the snapshot: it starts the second job
+				// there, and gives it the time to begin when nothing holds it.
+				clock := func() time.Time {
+					once.Do(func() {
+						go func() {
+							_, err := suite.provider.Create(
+								rescue.WithJob(context.Background(), other),
+								sysctl.Entry{Key: v6.Key, Value: "0"},
+							)
+							second <- err
+						}()
+						time.Sleep(50 * time.Millisecond)
+					})
+
+					return time.Now()
+				}
+				j = &rescue.Job{
+					ID:    pendingJob,
+					Delay: time.Minute,
+					Store: rescue.NewAt(suite.memFs, run, rescue.Dir, clock),
+				}
+				suite.ctx = rescue.WithJob(context.Background(), j)
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", sysctl.ApplyInput{Key: v6.Key, Value: "1"}).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.True(result.Changed)
+				select {
+				case err := <-second:
+					suite.ErrorContains(err, v6Conf+" has a pending change from job "+pendingJob)
+				case <-time.After(5 * time.Second):
+					suite.Fail("the second job did not return")
+				}
+				suite.False(other.Began())
+			},
+		},
+		{
+			name:  "when the key cannot cut the host off, the write is not pending",
+			entry: sysctl.Entry{Key: "net.ipv4.ip_forward", Value: "1"},
+			setup: func() {
+				j = suite.agentJob(nil)
+				suite.firstWrite()
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.True(result.Changed)
+				suite.False(j.Began())
+			},
+		},
+		{
+			name:  "when the file and the kernel hold the value of a key that can cut the host off, nothing is pending",
+			entry: sysctl.Entry{Key: "net.ipv4.conf.all.rp_filter", Value: "1"},
+			setup: func() {
+				suite.manage("net.ipv4.conf.all.rp_filter", "1")
+				suite.kernel(map[string]string{"/proc/sys/net/ipv4/conf/all/rp_filter": "1\n"})
+				j = suite.agentJob(nil)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.False(result.Changed)
+				suite.False(j.Began())
+			},
+		},
+		{
+			name:  "when the kernel lost the managed value of a key that can cut the host off, the write is a pending change",
+			entry: sysctl.Entry{Key: "net.ipv4.conf.all.rp_filter", Value: "1"},
+			setup: func() {
+				suite.manage("net.ipv4.conf.all.rp_filter", "1")
+				suite.kernel(map[string]string{"/proc/sys/net/ipv4/conf/all/rp_filter": "0\n"})
+				j = suite.agentJob(nil)
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).
+					AnyTimes()
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply",
+						sysctl.ApplyInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1"}).
+					Return([]byte("{}"), nil)
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Require().NoError(err)
+				suite.True(result.Changed)
+				suite.True(j.Began())
+				c, err := j.Store.Get(pendingJob)
+				suite.Require().NoError(err)
+				suite.Equal([]rescue.File{
+					{Path: "/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf", Existed: true},
+				}, c.Files)
+			},
+		},
+		{
+			name:  "when the rescue unit does not start, nothing is written",
+			entry: v6,
+			setup: func() {
+				j = suite.agentJob(errors.New("unit not found"))
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err, "sysctl create: make the change pending")
+				_, statErr := suite.memFs.Stat(v6Conf)
+				suite.Error(statErr)
+			},
+		},
+		{
+			name:  "when the file of a pending change is not written, the change is rolled back",
+			entry: v6,
+			setup: func() {
+				j = suite.agentJob(nil)
+				suite.rolledBack()
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, errors.New("kv down"))
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err, "kv down, so the change was rolled back")
+			},
+		},
+		{
+			name:  "when the apply of a pending change fails, the change is rolled back",
+			entry: v6,
+			setup: func() {
+				j = suite.agentJob(nil)
+				suite.rolledBack()
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					Return(nil, jetstream.ErrKeyNotFound)
+				suite.mockStateKV.EXPECT().
+					KVPut(gomock.Any(), "file-state", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				suite.mockEsc.EXPECT().
+					Escalate(gomock.Any(), "sysctl", "apply", gomock.Any()).
+					Return(nil, errors.New("sysctl failed"))
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err,
+					"sysctl create: apply "+v6Conf+": sysctl failed, so the change was rolled back")
+			},
+		},
+		{
+			name:  "when the roll back of a pending change fails, the error says so",
+			entry: v6,
+			setup: func() {
+				j = suite.agentJob(nil)
+				suite.mockStateKV.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string) (jetstream.KeyValueEntry, error) {
+						suite.Require().
+							NoError(suite.memFs.RemoveAll(rescue.Dir + "/" + pendingJob))
+
+						return nil, errors.New("kv down")
+					})
+			},
+			validateFunc: func(result *sysctl.CreateResult, err error) {
+				suite.Nil(result)
+				suite.ErrorContains(err, "kv down, and the roll back failed: no pending change")
 			},
 		},
 		{

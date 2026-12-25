@@ -31,12 +31,12 @@ var examples = []struct {
 }{
 	{"list", "Every parameter, and which osapi manages", runList},
 	{"create", "Turn on IP forwarding", runCreate},
-	{"create-2", "A network parameter that can cut the host off, with allow_disruptive", runCreate2},
+	{"create-2", "A network parameter that can cut the host off", runCreate2},
 	{"get", "A parameter osapi manages", runGet},
 	{"get-2", "A value of several fields", runGet2},
 	{"get-3", "A managed parameter the kernel does not have right now", runGet3},
 	{"update", "Lower swappiness", runUpdate},
-	{"update-2", "A network parameter that can cut the host off, with allow_disruptive", runUpdate2},
+	{"update-2", "A network parameter that can cut the host off", runUpdate2},
 	{"delete", "Remove a parameter", runDelete},
 }
 
@@ -71,16 +71,15 @@ func runCreate(
 	return show(resp.Data)
 }
 
-// runCreate2 runs the example create-2: a network parameter that can cut the host off, with allow_disruptive.
+// runCreate2 runs the example create-2: a network parameter that can cut the host off.
 func runCreate2(
 	ctx context.Context,
 	c *client.Client,
 	target string,
 ) error {
 	resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
-		AllowDisruptive: true,
-		Key:             "net.ipv6.conf.all.forwarding",
-		Value:           "1",
+		Key:   "net.ipv6.conf.all.forwarding",
+		Value: "1",
 	}, client.SysctlCreateParams{})
 	if err != nil {
 		return err
@@ -148,16 +147,15 @@ func runUpdate(
 	return show(resp.Data)
 }
 
-// runUpdate2 runs the example update-2: a network parameter that can cut the host off, with allow_disruptive.
+// runUpdate2 runs the example update-2: a network parameter that can cut the host off.
 func runUpdate2(
 	ctx context.Context,
 	c *client.Client,
 	target string,
 ) error {
 	resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
-		AllowDisruptive: true,
-		Key:             "net.ipv4.conf.all.rp_filter",
-		Value:           "2",
+		Key:   "net.ipv4.conf.all.rp_filter",
+		Value: "2",
 	}, client.SysctlUpdateParams{})
 	if err != nil {
 		return err

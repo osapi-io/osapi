@@ -75,164 +75,118 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	}
 }
 
-// TestNetwork: create and update refuse a key under net. that can cut the
-// host off from osapi without allow_disruptive, and let each tuning key
-// through. delete refuses none.
+// TestNetwork: a create or an update of a key under net. that can cut the
+// host off from osapi is a pending change, and of a tuning key is not. A
+// spelling of a key with two dots together, which the patterns do not
+// match, is not a key: the API refuses it.
 func (s *BehaviorPublicTestSuite) TestNetwork() {
 	tests := []struct {
-		name    string
+		name string
+		// method is the method whose request check refuses the key; a row with
+		// no method checks only whether a write of the key is pending.
 		method  string
 		key     string
-		allow   bool
+		pending bool
 		wantErr string
 	}{
 		{
-			name:    "when create sets a refused key of an IPv4 interface",
-			method:  "create",
+			name:    "when the key is a key of the routes of an IPv4 interface",
 			key:     "net.ipv4.conf.eth0.rp_filter",
-			wantErr: "the addresses or the routes of the host",
+			pending: true,
 		},
 		{
-			name:    "when create sets an arp key of each IPv4 interface",
-			method:  "create",
+			name:    "when the key is an arp key of each IPv4 interface",
 			key:     "net.ipv4.conf.all.arp_ignore",
-			wantErr: "by hand with a timer that puts the old value back",
+			pending: true,
 		},
 		{
-			name:    "when create sets the forwarding of an IPv4 interface",
-			method:  "create",
+			name:    "when the key is the forwarding of an IPv4 interface",
 			key:     "net.ipv4.conf.default.forwarding",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:   "when create sets an allowed key of an IPv4 interface",
-			method: "create",
-			key:    "net.ipv4.conf.eth0.log_martians",
+			name: "when the key is a key of an IPv4 interface that cannot cut the host off",
+			key:  "net.ipv4.conf.eth0.log_martians",
 		},
 		{
-			name:   "when create sets a key that ends in forwarding but is not it",
-			method: "create",
-			key:    "net.ipv4.conf.all.bc_forwarding",
+			name: "when the key ends in forwarding but is not it",
+			key:  "net.ipv4.conf.all.bc_forwarding",
 		},
 		{
-			name:    "when create sets disable_ipv6 of each IPv6 interface",
-			method:  "create",
+			name:    "when the key is disable_ipv6 of each IPv6 interface",
 			key:     "net.ipv6.conf.all.disable_ipv6",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:    "when update sets disable_ipv6 of a new IPv6 interface",
-			method:  "update",
+			name:    "when the key is disable_ipv6 of a new IPv6 interface",
 			key:     "net.ipv6.conf.default.disable_ipv6",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:    "when update sets an accept_ra key of an IPv6 interface",
-			method:  "update",
+			name:    "when the key is an accept_ra key of an IPv6 interface",
 			key:     "net.ipv6.conf.eth0.accept_ra_defrtr",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:    "when update sets the hop limit of an IPv6 interface",
-			method:  "update",
+			name:    "when the key is the hop limit of an IPv6 interface",
 			key:     "net.ipv6.conf.all.hop_limit",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:    "when create sets the TTL of IPv4 packets",
-			method:  "create",
+			name:    "when the key is the TTL of IPv4 packets",
 			key:     "net.ipv4.ip_default_ttl",
-			wantErr: "Set allow_disruptive (--allow-disruptive)",
+			pending: true,
 		},
 		{
-			name:    "when create sets a refused key with two dots together",
+			name: "when the key is a key of an IPv6 interface that cannot cut the host off",
+			key:  "net.ipv6.conf.all.keep_addr_on_down",
+		},
+		{
+			name: "when the key is a tuning key of the core",
+			key:  "net.core.somaxconn",
+		},
+		{
+			name: "when the key is a tuning key of TCP",
+			key:  "net.ipv4.tcp_keepalive_time",
+		},
+		{
+			name: "when the key is a global key that cannot cut the host off",
+			key:  "net.ipv4.ip_nonlocal_bind",
+		},
+		{
+			name: "when the key is IP forwarding for containers",
+			key:  "net.ipv4.ip_forward",
+		},
+		{
+			name: "when the key is the bridge firewall key of containers",
+			key:  "net.bridge.bridge-nf-call-ip6tables",
+		},
+		{
+			name:    "when create sets a key with two dots together",
 			method:  "create",
 			key:     "net..ipv4.ip_default_ttl",
 			wantErr: "not a valid sysctl key",
 		},
 		{
-			name:    "when update sets a refused key with two dots together",
+			name:    "when update sets a key with two dots together",
 			method:  "update",
 			key:     "net.ipv4..conf.all.rp_filter",
-			wantErr: "not a valid sysctl key",
-		},
-		{
-			name:   "when update sets an allowed key of an IPv6 interface",
-			method: "update",
-			key:    "net.ipv6.conf.all.keep_addr_on_down",
-		},
-		{
-			name:   "when create sets a tuning key of the core",
-			method: "create",
-			key:    "net.core.somaxconn",
-		},
-		{
-			name:   "when update sets a tuning key of TCP",
-			method: "update",
-			key:    "net.ipv4.tcp_keepalive_time",
-		},
-		{
-			name:   "when create sets a global key that cannot cut the host off",
-			method: "create",
-			key:    "net.ipv4.ip_nonlocal_bind",
-		},
-		{
-			name:   "when create sets IP forwarding for containers",
-			method: "create",
-			key:    "net.ipv4.ip_forward",
-		},
-		{
-			name:   "when create sets the bridge firewall key of containers",
-			method: "create",
-			key:    "net.bridge.bridge-nf-call-ip6tables",
-		},
-		{
-			name:   "when delete puts back a refused key",
-			method: "delete",
-			key:    "net.ipv6.conf.all.forwarding",
-		},
-		{
-			name:   "when create sets a refused key with allow_disruptive",
-			method: "create",
-			key:    "net.ipv6.conf.all.forwarding",
-			allow:  true,
-		},
-		{
-			name:   "when update sets a refused key with allow_disruptive",
-			method: "update",
-			key:    "net.ipv4.conf.all.rp_filter",
-			allow:  true,
-		},
-		{
-			name:    "when create sets a key that runs a program as root with allow_disruptive",
-			method:  "create",
-			key:     "kernel.core_pattern",
-			allow:   true,
-			wantErr: "osapi refuses to set",
-		},
-		{
-			name:    "when create sets a key that is not a parameter name with allow_disruptive",
-			method:  "create",
-			key:     "net..ipv4.ip_default_ttl",
-			allow:   true,
 			wantErr: "not a valid sysctl key",
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			m := sysctl.Behavior.Method(tt.method)
-			s.Require().NotNil(m)
-			err := m.Check(s.T().Context(), fmt.Appendf(nil,
-				`{"key":%q,"value":"1","allow_disruptive":%t}`, tt.key, tt.allow))
-			if tt.wantErr == "" {
-				s.NoError(err)
+			if tt.method != "" {
+				m := sysctl.Behavior.Method(tt.method)
+				s.Require().NotNil(m)
+				err := m.Check(s.T().Context(),
+					fmt.Appendf(nil, `{"key":%q,"value":"1"}`, tt.key))
+				s.ErrorContains(err, tt.wantErr)
 
 				return
 			}
-			s.Require().Error(err)
-			s.Contains(err.Error(), tt.key)
-			s.Contains(err.Error(), tt.wantErr)
+			s.Equal(!tt.pending, sysctl.NetworkSafe(tt.key))
 		})
 	}
 }

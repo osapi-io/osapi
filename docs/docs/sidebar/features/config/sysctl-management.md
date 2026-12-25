@@ -73,49 +73,41 @@ when you do not give it.
 A write of some keys under `net.` can cut the host off from osapi. For example,
 `net.ipv6.conf.all.forwarding = 1` makes the kernel ignore router
 advertisements. Then the IPv6 default route that the host learned from them
-expires. Thus `create` and `update` refuse such a key with a 400, and osapi
-queues no job, unless the request sets `allow_disruptive` (`--allow-disruptive`
-in the CLI). The rule `sysctl_network=AllowDisruptive` of the `key` field makes
-the check. With the flag, the write runs as each other write. The audit entry of
-the request keeps `"allow_disruptive":true`.
+expires. Thus a `create` or an `update` of such a key is a pending change, as an
+interface, route or DNS write is
+([A change is pending until the controller confirms it](../networking/network-interface-management.md#a-change-is-pending-until-the-controller-confirms-it)):
 
-The rule refuses a key of a network interface that changes the addresses or the
-routes of the host, or the packets and the neighbors that it answers, such as
-`rp_filter`, `disable_ipv6` or `accept_ra`. It also refuses the hop limit of the
-packets of the host, `net.ipv6.conf.*.hop_limit` and `net.ipv4.ip_default_ttl`:
-a value of `1` stops each packet at the first router. The `key` field of
-`create` on the
+1. The agent keeps a snapshot of the drop-in file in
+   `/var/lib/osapi/agent/pending/<job>/`, and starts the unit
+   `osapi-rescue@<job>`. Before the write, the unit copies the drop-in files of
+   osapi and reads the value that the kernel has of the key. Root keeps both.
+2. The agent writes the drop-in file and sets the key with `sysctl -w`. The
+   first result of the job is `pending`, with the time of the rescue. If a step
+   fails, the agent rolls the change back at once, and the job returns the
+   error.
+3. The controller confirms the change when it gets the pending result. The
+   record of the file becomes managed, and the job gets its final result, `ok`.
+4. If no confirm comes before the rescue time, the unit puts the drop-in file
+   back, or removes a new one, and sets the key to the value that it kept, with
+   `sysctl -e -w`. When the agent reaches the controller again, the job fails
+   with `rolled back`. Nothing sets the value again.
+
+The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
+`osapi client node pending list` shows each change that waits. While a drop-in
+file has a pending change, the same value again waits for that change, and a
+different value or a `delete` fails. A write that gives the key the value that
+its file and the kernel already have changes nothing, and is not pending.
+
+A key is pending when it changes the addresses or the routes of the host, or the
+packets and the neighbors that it answers, such as `rp_filter`, `disable_ipv6`
+or `accept_ra` of an interface. The hop limit of the packets of the host,
+`net.ipv6.conf.*.hop_limit` and `net.ipv4.ip_default_ttl`, is pending too: a
+value of `1` stops each packet at the first router. `create` on the
 [reference page](../../reference/behaviors/config/sysctl/sysctl.md) has the
 list. A tuning key, such as `net.core.somaxconn` or
-`net.ipv4.tcp_keepalive_time`, is not in the list. `net.ipv4.ip_forward` is not
-in the list, because a host of containers sets it. `delete` refuses no key: it
-puts back the value that the host had before osapi set the key.
-
-To set such a key from osapi, add the flag:
-
-```sh
-osapi client node sysctl create --target web-01 \
-  --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
-```
-
-To set such a key by hand, use root and a different way into the host, such as a
-console. Keep the old value, and start a timer that puts it back:
-
-```sh
-key=net.ipv6.conf.all.forwarding
-old=$(sysctl -n "$key")
-systemd-run --on-active=5m --unit=undo-sysctl sysctl -w "$key=$old"
-sysctl -w "$key=1"
-```
-
-When osapi still reaches the host, stop the timer. Then keep the value in a file
-of your own. osapi reads the key, and does not manage it. Until the file exists,
-a reboot also puts the old value back.
-
-```sh
-systemctl stop undo-sysctl.timer
-echo "$key = 1" > /etc/sysctl.d/90-local.conf
-```
+`net.ipv4.tcp_keepalive_time`, is not pending. `net.ipv4.ip_forward` is not
+pending, because a host of containers sets it. `delete` is not pending: it puts
+back the value that the host had before osapi set the key.
 
 ## Permissions and platforms
 

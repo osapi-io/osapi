@@ -65,14 +65,20 @@ Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to
 behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root
 does both, in the privileged steps of sysctl, which refuse the parameters that
 make the kernel run a program as root, such as kernel.core_pattern. To set a
-kernel parameter is root equivalent. The API refuses a network parameter that
-can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless
-allow_disruptive is set. The file keeps the value that the kernel had before
-osapi first set the parameter, on a # Before: line. A delete puts that value
-back. It fails when sysctl -w fails, because the value is not set. A second run
-with the same value changes nothing and reports changed: false. If the kernel
-has a different value, for example after a failed apply, it applies the value
-again.
+kernel parameter is root equivalent. A network parameter that can cut the host
+off from osapi, such as net.ipv6.conf.all.forwarding, is a pending change: when
+the controller does not confirm it in time, the rescue puts back the file and
+the value of the kernel. These keys are pending: net.ipv[46].conf._.forwarding,
+net.ipv[46].conf._.accept_redirects, net.ipv4.conf._.secure_redirects,
+net.ipv4.conf._.send_redirects, net.ipv4.conf._.rp_filter,
+net.ipv4.conf._.arp__, net.ipv6.conf._.disable_ipv6, net.ipv6.conf._.accept_ra_,
+net.ipv6.conf._.autoconf, net.ipv6.conf._.addr_gen_mode,
+net.ipv6.conf.*.hop_limit, net.ipv4.ip_default_ttl. The file keeps the value
+that the kernel had before osapi first set the parameter, on a # Before: line. A
+delete puts that value back. It fails when sysctl -w fails, because the value is
+not set. A second run with the same value changes nothing and reports changed:
+false. If the kernel has a different value, for example after a failed apply, it
+applies the value again.
 
 It sends `POST /api/node/{hostname}/sysctl`, and needs the permission
 `sysctl:write`.
@@ -88,14 +94,12 @@ resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
 }, client.SysctlCreateParams{})
 ```
 
-A network parameter that can cut the host off, with allow_disruptive,
-`go run sysctl.go create-2`:
+A network parameter that can cut the host off, `go run sysctl.go create-2`:
 
 ```go
 resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
-	AllowDisruptive: true,
-	Key:             "net.ipv6.conf.all.forwarding",
-	Value:           "1",
+	Key:   "net.ipv6.conf.all.forwarding",
+	Value: "1",
 }, client.SysctlCreateParams{})
 ```
 
@@ -168,14 +172,12 @@ resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
 }, client.SysctlUpdateParams{})
 ```
 
-A network parameter that can cut the host off, with allow_disruptive,
-`go run sysctl.go update-2`:
+A network parameter that can cut the host off, `go run sysctl.go update-2`:
 
 ```go
 resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
-	AllowDisruptive: true,
-	Key:             "net.ipv4.conf.all.rp_filter",
-	Value:           "2",
+	Key:   "net.ipv4.conf.all.rp_filter",
+	Value: "2",
 }, client.SysctlUpdateParams{})
 ```
 
@@ -226,11 +228,10 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### SysctlCreateInput
 
-| Field             | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AllowDisruptive` | `bool`   | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `Key`             | `string` | Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper._, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc._, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected__, fs.suid_dumpable. Without allow_disruptive, osapi does not set a network parameter that can cut the host off from osapi: net.ipv[46].conf._.forwarding, net.ipv[46].conf._.accept_redirects, net.ipv4.conf._.secure_redirects, net.ipv4.conf._.send_redirects, net.ipv4.conf._.rp_filter, net.ipv4.conf._.arp__, net.ipv6.conf._.disable_ipv6, net.ipv6.conf._.accept_ra*, net.ipv6.conf._.autoconf, net.ipv6.conf._.addr_gen_mode, net.ipv6.conf.*.hop_limit, net.ipv4.ip_default_ttl. |
-| `Value`           | `string` | Value to set.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Field   | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Key`   | `string` | Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper._, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc._, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable. |
+| `Value` | `string` | Value to set.                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### SysctlEntry
 
@@ -256,11 +257,10 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### SysctlUpdateInput
 
-| Field             | Type     | Description                                                                                              |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `Key`             | `string` | The key of the path. Parameter name, such as net.ipv4.ip_forward.                                        |
-| `AllowDisruptive` | `bool`   | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding. |
-| `Value`           | `string` | Value to set.                                                                                            |
+| Field   | Type     | Description                                                       |
+| ------- | -------- | ----------------------------------------------------------------- |
+| `Key`   | `string` | The key of the path. Parameter name, such as net.ipv4.ip_forward. |
+| `Value` | `string` | Value to set.                                                     |
 
 ## Example
 

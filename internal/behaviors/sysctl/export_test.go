@@ -35,3 +35,7 @@ func ResetRefused() {
 
 // origRefused are the patterns of the package, which ResetRefused puts back.
 var origRefused = refused
+
+// NetworkSafe reports whether a create or an update of key is not a pending
+// change.
+var NetworkSafe = networkSafe

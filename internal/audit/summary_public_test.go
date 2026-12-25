@@ -98,12 +98,12 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 			},
 		},
 		{
-			name:        "a flag of a write, such as allow_disruptive of sysctl, stays in the entry",
-			body:        `{"key":"net.ipv6.conf.all.forwarding","value":"1","allow_disruptive":true}`,
+			name:        "a flag of a write, such as recursive of directory, stays in the entry",
+			body:        `{"path":"/srv/app","recursive":true}`,
 			contentType: "application/json",
 			validateFunc: func(got string) {
-				s.Contains(got, `"allow_disruptive":true`)
-				s.Contains(got, `"key":"net.ipv6.conf.all.forwarding"`)
+				s.Contains(got, `"recursive":true`)
+				s.Contains(got, `"path":"/srv/app"`)
 			},
 		},
 		{
