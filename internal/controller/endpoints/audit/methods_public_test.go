@@ -22,6 +22,7 @@ package audit_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -124,15 +125,15 @@ func (s *MethodsPublicTestSuite) TestList() {
 		wantAttrs []attribute.KeyValue
 	}{
 		{
-			name: "when the caller gives no limit, it reads a page of 20 and maps each field",
+			name: "when the caller gives no limit, it keeps a page of 20 and maps each field",
 			setup: func() {
-				s.store.EXPECT().List(gomock.Any(), 20, 0).
-					Return([]auditstore.Entry{full, bare}, 150, nil)
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(append([]auditstore.Entry{full, bare}, many(148)...), nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
 				s.Equal(150, got.TotalItems)
-				s.Require().Len(got.Items, 2)
+				s.Require().Len(got.Items, 20)
 				s.Equal(audit.Entry{
 					ID:             entryID,
 					Timestamp:      when,
@@ -164,14 +165,54 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
-			name: "when the caller gives a limit and an offset, it reads that page",
+			name: "when the caller gives a limit and an offset, it keeps that page",
 			in:   audit.ListInput{Limit: 10, Offset: 20},
 			setup: func() {
-				s.store.EXPECT().List(gomock.Any(), 10, 20).Return(nil, 0, nil)
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(many(35), nil))
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
-				s.Equal(audit.ListAuditResponse{TotalItems: 0, Items: []audit.Entry{}}, got)
+				s.Equal(35, got.TotalItems)
+				s.Require().Len(got.Items, 10)
+				s.Equal("e-20", got.Items[0].ID)
+				s.Equal("e-29", got.Items[9].ID)
+			},
+		},
+		{
+			name: "when the log is empty, the counts are zero and the page is empty",
+			setup: func() {
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(nil, nil))
+			},
+			validateFunc: func(got audit.ListAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(audit.ListAuditResponse{
+					ResultCounts: map[string]int{"ok": 0, "refused": 0, "rejected": 0, "failed": 0},
+					Items:        []audit.Entry{},
+				}, got)
+			},
+		},
+		{
+			name: "when no filter is set, it counts the writes, the reads and each result",
+			setup: func() {
+				refused, rejected, failed := full, full, bare
+				refused.ResponseCode, rejected.ResponseCode = 403, 400
+				failed.ResponseCode = 503
+				unauthorized := bare
+				unauthorized.ResponseCode = 401
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{
+						full, bare, refused, rejected, failed, unauthorized,
+					}, nil))
+			},
+			validateFunc: func(got audit.ListAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(6, got.TotalItems)
+				s.Equal(3, got.Writes)
+				s.Equal(3, got.Reads)
+				s.Equal(map[string]int{"ok": 2, "refused": 2, "rejected": 1, "failed": 1},
+					got.ResultCounts)
 			},
 		},
 		{
@@ -188,6 +229,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Equal(2, got.TotalItems, "the GET is not a write")
 				s.Require().Len(got.Items, 1)
 				s.Equal(entryID, got.Items[0].ID)
+				s.Equal(2, got.Writes)
+				s.Equal(1, got.Reads)
+				s.Equal(map[string]int{"ok": 2, "refused": 0, "rejected": 0, "failed": 0},
+					got.ResultCounts)
 			},
 		},
 		{
@@ -246,7 +291,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got audit.ListAuditResponse, err error) {
 				s.Require().NoError(err)
-				s.Equal(audit.ListAuditResponse{TotalItems: 0, Items: []audit.Entry{}}, got)
+				s.Zero(got.TotalItems)
+				s.Empty(got.Items)
 			},
 		},
 		{
@@ -274,8 +320,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the store fails, the caller gets a message without the store's error",
 			setup: func() {
 				s.store.EXPECT().
-					List(gomock.Any(), 20, 0).
-					Return(nil, 0, errors.New("nats: timeout"))
+					Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(nil, errors.New("nats: timeout")))
 			},
 			validateFunc: func(_ audit.ListAuditResponse, err error) {
 				s.EqualError(err, "failed to list audit entries")
@@ -596,17 +642,20 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:  "/api/audit",
 			token: token("audit:read"),
 			setup: func() {
-				s.store.EXPECT().List(gomock.Any(), 20, 0).Return(nil, 0, nil)
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(nil, nil))
 			},
 			wantCode: http.StatusOK,
-			wantBody: `{"total_items":0,"items":[]}`,
+			wantBody: `{"total_items":0,"writes":0,"reads":0,` +
+				`"result_counts":{"failed":0,"ok":0,"refused":0,"rejected":0},"items":[]}`,
 		},
 		{
-			name:  "when the caller gives a limit and an offset, list reads that page",
+			name:  "when the caller gives a limit and an offset, list keeps that page",
 			path:  "/api/audit?limit=10&offset=20",
 			token: token("audit:read"),
 			setup: func() {
-				s.store.EXPECT().List(gomock.Any(), 10, 20).Return(nil, 0, nil)
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf(nil, nil))
 			},
 			wantCode: http.StatusOK,
 		},
@@ -619,7 +668,8 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 					DoAndReturn(scanOf([]auditstore.Entry{{ID: "web", Target: "web"}}, nil))
 			},
 			wantCode: http.StatusOK,
-			wantBody: `{"total_items":0,"items":[]}`,
+			wantBody: `{"total_items":0,"writes":0,"reads":0,` +
+				`"result_counts":{"failed":0,"ok":0,"refused":0,"rejected":0},"items":[]}`,
 		},
 		{
 			name:     "when the limit is over 100, it is a 400",
@@ -727,6 +777,19 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
+}
+
+// many is n entries of reads, newest first, with the IDs e-0 to e-<n-1>.
+func many(
+	n int,
+) []auditstore.Entry {
+	out := make([]auditstore.Entry, n)
+	for i := range out {
+		out[i] = bare
+		out[i].ID = fmt.Sprintf("e-%d", i)
+	}
+
+	return out
 }
 
 // scanOf is a Scan of the store that gives each of entries, in order, then

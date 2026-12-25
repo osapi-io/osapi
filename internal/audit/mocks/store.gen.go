@@ -56,22 +56,6 @@ func (mr *MockStoreMockRecorder) Get(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockStore)(nil).Get), ctx, id)
 }
 
-// List mocks base method.
-func (m *MockStore) List(ctx context.Context, limit, offset int) ([]audit.Entry, int, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", ctx, limit, offset)
-	ret0, _ := ret[0].([]audit.Entry)
-	ret1, _ := ret[1].(int)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// List indicates an expected call of List.
-func (mr *MockStoreMockRecorder) List(ctx, limit, offset any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockStore)(nil).List), ctx, limit, offset)
-}
-
 // Scan mocks base method.
 func (m *MockStore) Scan(ctx context.Context, before uint64, fn func(audit.Entry) bool) error {
 	m.ctrl.T.Helper()

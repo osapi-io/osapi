@@ -109,6 +109,19 @@ type ListAuditResponse struct {
 	// The audit entries for this page.
 	Items []AuditEntry `json:"items"`
 
-	// Total number of audit entries.
+	// The number of GET requests that match each filter but writes. With writes
+	// set, the list does not have them.
+	Reads int `json:"reads"`
+
+	// The number of the entries that match each filter, by result: ok, refused for
+	// 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is
+	// total_items.
+	ResultCounts map[string]int `json:"result_counts"`
+
+	// The number of audit entries that match each filter.
 	TotalItems int `json:"total_items"`
+
+	// The number of requests that change something (each method but GET) that
+	// match each filter but writes.
+	Writes int `json:"writes"`
 }

@@ -282,8 +282,8 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "agents=3",
 		},
 		{
-			name:  "when audit.list counts one entry it counts it",
-			span:  "audit.list",
+			name:  "when audit.scan counts one entry it counts it",
+			span:  "audit.scan",
 			attrs: map[string]string{"osapi.audit.count": "1"},
 			want:  "entries=1",
 		},

@@ -31,8 +31,7 @@ type ListInput struct {
 	Limit  int `json:"limit"  in:"query" validate:"omitempty,min=1,max=100" default:"20" doc:"Maximum number of entries to return."`
 	Offset int `json:"offset" in:"query" validate:"omitempty,min=0"         default:"0"  doc:"Number of entries to skip."`
 	// The filters. An entry is listed when it matches each filter that is
-	// set. With a filter, the list reads the whole log and counts the
-	// entries that match.
+	// set. The list reads the whole log and counts the entries that match.
 	Writes    bool   `json:"writes,omitempty"    in:"query" validate:"omitempty"                 doc:"Only the requests that change something: each method but GET."`
 	User      string `json:"user,omitempty"      in:"query" validate:"omitempty,max=256"         doc:"Only the entries of this user, the subject of the token."`
 	Operation string `json:"operation,omitempty" in:"query" validate:"omitempty,max=256"         doc:"Only the entries whose operation ID or path has this text, such as hostname."`
@@ -52,11 +51,15 @@ type GetInput struct {
 	ID string `json:"id" in:"path" validate:"uuid" doc:"The audit entry ID."`
 }
 
-// ListAuditResponse is a page of the audit log, or all of it.
+// ListAuditResponse is a page of the audit log, or all of it, with the
+// counts of the entries that match the filters.
 type ListAuditResponse struct {
-	_          struct{} `title:"Audit entries"`
-	TotalItems int      `                      json:"total_items" doc:"Total number of audit entries."   example:"150"`
-	Items      []Entry  `                      json:"items"       doc:"The audit entries for this page."`
+	_            struct{}       `title:"Audit entries"`
+	TotalItems   int            `                      json:"total_items"   doc:"The number of audit entries that match each filter."                                                                                                              example:"150"`
+	Writes       int            `                      json:"writes"        doc:"The number of requests that change something (each method but GET) that match each filter but writes."                                                            example:"40"`
+	Reads        int            `                      json:"reads"         doc:"The number of GET requests that match each filter but writes. With writes set, the list does not have them."                                                      example:"110"`
+	ResultCounts map[string]int `                      json:"result_counts" doc:"The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items."`
+	Items        []Entry        `                      json:"items"         doc:"The audit entries for this page."`
 }
 
 // ExportAuditResponse is a page of the export of the audit log.

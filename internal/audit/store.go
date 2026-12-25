@@ -44,14 +44,6 @@ type Store interface {
 		id string,
 	) (*Entry, error)
 
-	// List retrieves audit entries with pagination.
-	// Returns the entries, total count, and any error.
-	List(
-		ctx context.Context,
-		limit int,
-		offset int,
-	) ([]Entry, int, error)
-
 	// Scan gives each audit entry older than the sequence before to fn,
 	// newest first, until fn returns false. A before of 0 starts at the
 	// newest entry. It reads the log one page at a time, so a read of the

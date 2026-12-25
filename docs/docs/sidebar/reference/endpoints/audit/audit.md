@@ -26,8 +26,8 @@ Read the audit log. `osapi dsl endpoint get --name audit` shows the same.
 
 ### Types (3)
 
-| NAME   | INPUT                                                                          | OUTPUT                                             |
-| ------ | ------------------------------------------------------------------------------ | -------------------------------------------------- |
-| list   | ListInput &#123; limit, offset, writes, user, operation, status, target &#125; | ListAuditResponse &#123; total_items, items &#125; |
-| export | ExportInput &#123; after, limit &#125;                                         | ExportAuditResponse &#123; items, next &#125;      |
-| get    | GetInput &#123; id &#125;                                                      | EntryResponse &#123; entry &#125;                  |
+| NAME   | INPUT                                                                          | OUTPUT                                                                           |
+| ------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| list   | ListInput &#123; limit, offset, writes, user, operation, status, target &#125; | ListAuditResponse &#123; total_items, writes, reads, result_counts, items &#125; |
+| export | ExportInput &#123; after, limit &#125;                                         | ExportAuditResponse &#123; items, next &#125;                                    |
+| get    | GetInput &#123; id &#125;                                                      | EntryResponse &#123; entry &#125;                                                |

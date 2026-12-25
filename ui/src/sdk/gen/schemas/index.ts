@@ -278,6 +278,7 @@ export * from './kVBucketInfo';
 export * from './listAdmissionResponse';
 export * from './listAgentsResponse';
 export * from './listAuditResponse';
+export * from './listAuditResponseResultCounts';
 export * from './listDeadLettersParams';
 export * from './listJobsResponse';
 export * from './listJobsResponseStatusCounts';

@@ -53,6 +53,10 @@ var Group = endpoint.Register(endpoint.Define(
 		"request_summary",
 		`{"command":"systemctl","args":["restart","nginx"]}`,
 	),
+	endpoint.Example[ListAuditResponse](
+		"result_counts",
+		`{"ok":140,"refused":6,"rejected":3,"failed":1}`,
+	),
 	endpoint.Get[ListInput, ListAuditResponse]("list").
 		AdminOnly().
 		Fails("a limit below 1", ListInput{Limit: -1}).
@@ -66,20 +70,24 @@ var Group = endpoint.Register(endpoint.Define(
 		Handle(List).
 		ID("GetAuditLogs").
 		Describe("List audit log entries").
-		Explain("Returns a paginated list of audit log entries, newest first. A token with a "+
-			"target scope gets only the entries of requests to a target in its scope, and the "+
-			"total includes only those entries. The arguments of command exec, the command "+
-			"line of command shell and the command of docker exec and docker create are only "+
-			"their length and their SHA-256.").
+		Explain("Returns a paginated list of audit log entries, newest first, with the counts "+
+			"of the entries that match the filters: the writes and the reads, and each result. "+
+			"The list reads the whole log to count them. A token with a target scope gets only "+
+			"the entries of requests to a target in its scope, and the total and the counts "+
+			"include only those entries. The arguments of command exec, the command line of "+
+			"command shell and the command of docker exec and docker create are only their "+
+			"length and their SHA-256.").
 		Returns("List of audit entries.").
 		Command("List audit log entries",
 			"The list shows recent API activity: the user, the HTTP method, the path,\n"+
 				"the response status and the duration. The filters narrow it: --writes\n"+
 				"for the requests that change something, --user, --operation for text of\n"+
 				"the operation ID or the path, --status, and --target for the exact target\n"+
-				"of an entry, such as the name of a certificate. The arguments of command\n"+
-				"exec, the command line of command shell and the command of docker exec\n"+
-				"and docker create are only their length and their SHA-256.").
+				"of an entry, such as the name of a certificate. Under the table, the\n"+
+				"command prints the counts of the entries that match: the writes, the\n"+
+				"reads and each result (ok, refused, rejected and failed). The arguments\n"+
+				"of command exec, the command line of command shell and the command of\n"+
+				"docker exec and docker create are only their length and their SHA-256.").
 		Example("").
 		Prints(sampleList).
 		Example("--limit 10 --offset 20").

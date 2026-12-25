@@ -6,9 +6,11 @@ The list shows recent API activity: the user, the HTTP method, the path, the
 response status and the duration. The filters narrow it: --writes for the
 requests that change something, --user, --operation for text of the operation ID
 or the path, --status, and --target for the exact target of an entry, such as
-the name of a certificate. The arguments of command exec, the command line of
-command shell and the command of docker exec and docker create are only their
-length and their SHA-256.
+the name of a certificate. Under the table, the command prints the counts of the
+entries that match: the writes, the reads and each result (ok, refused, rejected
+and failed). The arguments of command exec, the command line of command shell
+and the command of docker exec and docker create are only their length and their
+SHA-256.
 
 ```bash
 osapi client audit list [flags]
@@ -35,6 +37,9 @@ $ osapi client audit list
   [38;2;10;143;176mID                                    [0m[38;2;10;143;176mTIMESTAMP            [0m[38;2;10;143;176mUSER             [0m[38;2;10;143;176mMETHOD  [0m[38;2;10;143;176mPATH                                         [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mDURATION  [0m[38;2;10;143;176mOPERATION     [0m[38;2;10;143;176mTRACE ID[0m
   [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  [38;2;138;138;138m2026-01-15 09:58:12[0m  ops@example.com  [1mPUT[0m     /api/node/web-01/sysctl/net.ipv4.ip_forward  200     184ms     UpdateSysctl  [38;2;138;138;138m26e448c9dbe1c4a8...[0m
   [38;2;138;138;138m6ba7b810-9dad-11d1-80b4-00c04fd430c8[0m  [38;2;138;138;138m2026-01-15 09:41:03[0m  ci@example.com   [1mGET[0m     /api/agent                                   200     12ms      GetAgents     [38;2;138;138;138m[0m
+  [38;2;10;143;176mWrites:[0m         1
+  [38;2;10;143;176mReads:[0m          1
+  [38;2;10;143;176mResult counts:[0m  failed:0, ok:2, refused:0, rejected:0
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -44,6 +49,14 @@ With `--json`, the API's response:
 ```json
 {
   "total_items": 2,
+  "writes": 1,
+  "reads": 1,
+  "result_counts": {
+    "failed": 0,
+    "ok": 2,
+    "refused": 0,
+    "rejected": 0
+  },
   "items": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
