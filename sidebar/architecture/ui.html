@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">UI architecture | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/ui"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="UI architecture | OSAPI"><meta data-rh="true" name="description" content="osapi has an embedded management dashboard. It is a React single-page"><meta data-rh="true" property="og:description" content="osapi has an embedded management dashboard. It is a React single-page"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/ui" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"UI architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/ui"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.cc758c0a.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -208,9 +208,13 @@ newest first. <strong>Problems only</strong> shows only the events with an error
 finds each page that the role can open, each host and each behavior. A host
 opens the page of its agent. The palette reads the hosts only when it opens.</p>
 <p>The UI calls a computer a host. A machine ID shows as the hostname of its host,
-with the machine ID in its tooltip and a copy button. The UI gets the hostnames
-from the agents and from the admission records, one time for each page and again
-each minute. A machine ID that it does not know shows as the ID.</p>
+with the machine ID in its tooltip and a copy button. The API gives the hostname
+next to each machine ID: <code>hostname</code> of an audit entry, <code>target_host</code> of a job
+and of a dead letter, and <code>key_name</code> of a result of a reconciler. An event of
+the timeline has the hostname in place of the machine ID, in its host and in the
+key of a reconciler. An event of a reconciler whose key names an agent has its
+<code>agent</code>, and links to the page of that agent. A machine ID that osapi does not
+know shows as the ID.</p>
 <p>Each filter of a list is a parameter of the URL, such as <code>/jobs?status=failed</code>.
 Thus Back, a reload and a shared link keep the filter and the page of the list.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dashboard-">Dashboard (<code>/</code>)<a href="#dashboard-" class="hash-link" aria-label="Direct link to dashboard-" title="Direct link to dashboard-" translate="no">​</a></h3>
@@ -223,10 +227,19 @@ its list, such as <code>/jobs?status=failed</code>.</li>
 agents, the reconcilers, the certificates and FIPS. A row that is not healthy
 is first. Each row opens its page. The row of the agents shows the ready
 agents of the admitted machines, such as <code>5/6 Ready</code>. A machine that stopped
-reporting stays in the admitted count of <code>GET /api/health/status</code>.</li>
-<li class=""><strong>Needs attention</strong> has one line for each problem, the worst first: a
-reconciler with an error or a pause, a part of the controller or NATS that
-failed, a certificate that expires soon, and an agent that is not ready.</li>
+reporting stays in the admitted count of <code>GET /api/health/status</code>. The color
+of the rows of the agents, the certificates and FIPS is the <code>tone</code> of
+<code>agents</code>, <code>certificates</code> and <code>fips</code> of that answer. The row of FIPS shows the
+counts of <code>fips</code>: the processes that <code>fips_approved</code> says are approved in FIPS
+mode, as the Crypto page and the FIPS badge show. The row of the certificates
+shows the <code>soonest</code> certificate of <code>GET /api/pki/cert</code>.</li>
+<li class=""><strong>Needs attention</strong> has the <code>attention</code> lines of <code>GET /api/health/status</code>, the
+worst first: a check of the controller that is not ok, a component that is not
+Ready or has a condition, a part of a component that is not ok, and a
+certificate that expires in 30 days or less. Each line opens the page of its
+thing. The color of the Controller and Reconcilers rows is the color of the
+worst line of their things, and the Controller and NATS rows show the <code>parts</code>
+of the component, such as <code>2/3 parts</code>.</li>
 <li class="">the health of the controller and the NATS server, with hostnames and resource
 use. The controller card and each agent card have a NATS line: the name and
 the address of the NATS server that the process is on. Its tooltip has the
@@ -244,41 +257,57 @@ its agent.</li>
 <p>The agents of the fleet, as <code>osapi client agent list</code> prints them: a table, or a
 card for each agent. The page keeps the choice in the browser. A chip for each
 state, with its count, sets <code>?status=</code>, and a label sets <code>?label=</code>. A row opens
-<code>/agents/&lt;hostname&gt;</code>, the page of the agent: <strong>Overview</strong> (the fields, the
-network and the facts), <strong>Timeline</strong>, <strong>Conditions</strong> and <strong>Raw</strong>. Drain and
-Undrain are in the header of the page.</p>
+<code>/agents/&lt;hostname&gt;</code>, the page of the agent: <strong>Overview</strong> (the fields, the TLS
+listeners, the network and the facts), <strong>Timeline</strong>, <strong>Conditions</strong> and <strong>Raw</strong>.
+The fields are the ones that <code>osapi client agent get</code> prints, with the OS
+family, the time the agent was last seen, the controller key and the next one,
+and the next NATS certificate. Drain and Undrain are in the header of the page.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="certificates-certificates">Certificates (<code>/certificates</code>)<a href="#certificates-certificates" class="hash-link" aria-label="Direct link to certificates-certificates" title="Direct link to certificates-certificates" translate="no">​</a></h3>
 <p>Each certificate of the fleet, from <code>GET /api/pki/cert</code>, the first to expire
-first. A chip for each status sets <code>?status=</code>. A row opens
-<code>/certificates/&lt;host&gt;/&lt;name&gt;</code>: <strong>Overview</strong>, <strong>Timeline</strong> and <strong>Raw</strong>. Timeline
-has the changes of the certificate from the audit log. The page reads them with
-<code>GET /api/audit?target=&lt;name&gt;</code>, so an old change stays when other certificates
-change. An agent host keeps no audit log, so the certificate of an agent has no
-event.</p>
+first, in the order of the API. The status of a certificate is its <code>expiry</code> from
+the API: <code>ok</code>, <code>soon</code> at 30 days or less, <code>expired</code>, or <code>unknown</code>. A chip for
+each expiry, with its count from <code>expiry_counts</code>, sets <code>?status=</code>. A row opens
+<code>/certificates/&lt;host&gt;/&lt;name&gt;</code>, which reads
+<code>GET /api/pki/cert/&lt;name&gt;?hostname=&lt;host&gt;</code>, as <code>osapi client pki cert get</code> does:
+<strong>Overview</strong>, <strong>Timeline</strong> and <strong>Raw</strong>. Timeline has the changes of the
+certificate in the audit log, from <code>GET /api/timeline?certificate=&lt;name&gt;</code>. For
+<code>nats</code>, it also has the rotations that people asked (<code>POST /api/pki/nats</code>). An
+agent host keeps no audit log, so the certificate of an agent has no event.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="crypto-crypto">Crypto (<code>/crypto</code>)<a href="#crypto-crypto" class="hash-link" aria-label="Direct link to crypto-crypto" title="Direct link to crypto-crypto" translate="no">​</a></h3>
 <p>Whether each process of osapi uses approved algorithms in FIPS 140-3 mode, and
-why not. The line under the title counts the processes in FIPS mode and names
-the Go Cryptographic Module. The table has each process in groups by kind, with
-its mode, its module, its Go version and the reasons why it is not in FIPS mode.
-The chips select the processes in FIPS mode or not in FIPS mode. <strong>Uses</strong> has
-each use of crypto, with what it protects, its algorithm, where it runs and its
-status: approved, not in only mode, or not approved. <strong>Show details</strong> tells in
-four parts what FIPS 140-3 means for osapi. The page needs the permission of
-<code>GET /api/health/status</code>.</p>
+why not. The line under the title counts the processes that <code>fips_approved</code> says
+use approved algorithms in FIPS mode, and names the Go Cryptographic Module. The
+table has each process in groups by kind, with its <code>fips_mode</code>, its module, its
+Go version and the reasons why it is not in FIPS mode. The chips select the
+processes that <code>fips_approved</code> says are approved in FIPS mode, or not. Thus a
+process in mode <code>on</code> with a listener that is not approved is not approved.
+<strong>Uses</strong> has each use of crypto, with the <code>verdict</code> of the API in the tone that
+<code>status_tones</code> of the catalog gives it, what it protects, its algorithm, the
+<code>standard</code> that it meets and where it runs. <strong>Show details</strong> tells in four parts
+what FIPS 140-3 means for osapi, with the <code>module</code> that the processes report.
+The page reads the sections of <code>GET /api/pki/tls</code>, which
+<code>osapi client pki tls list</code> prints, and needs its permission. A process that
+reports no crypto has no <code>fips_mode</code>, and no row.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-controller-and-a-nats-server-controllerhost-natshost">The controller and a NATS server (<code>/controller/&lt;host&gt;</code>, <code>/nats/&lt;host&gt;</code>)<a href="#the-controller-and-a-nats-server-controllerhost-natshost" class="hash-link" aria-label="Direct link to the-controller-and-a-nats-server-controllerhost-natshost" title="Direct link to the-controller-and-a-nats-server-controllerhost-natshost" translate="no">​</a></h3>
 <p>The page of one process, from <code>GET /api/health/status</code>. The header has the host,
-the status, the uptime, and the version: short, with the full version in the
-tooltip.</p>
+the status, the age of the process, and the version: short, with the full
+version in the tooltip.</p>
 <ul>
 <li class=""><strong>Overview</strong> has the card of the Dashboard in full: the status and the
-conditions, the uptime, the version, FIPS, CPU, memory, the NATS line, the TLS
-summary, and each component with its dot, its address, its URL and its error.</li>
-<li class=""><strong>Timeline</strong> has the events of the process from the audit log, for a role with
+conditions, the age, the version, FIPS, CPU, memory, the NATS line, the TLS
+summary, and each component with its dot, its address, its URL and its error.
+It also has the rotation, from <code>GET /api/pki/key</code> for the controller and
+<code>GET /api/pki/nats</code> for NATS: the current and the next fingerprint, the times,
+and each agent that the switch waits for, with whether it has the next one.</li>
+<li class=""><strong>Timeline</strong> has two lists. Events has the events that the process wrote, from
+<code>GET /api/health/timeline</code> for the process and its host, for a role with
+<code>health:read</code>: a start, a stop, a change of health, a lease and a rotation of
+a certificate. Changes has the changes of the audit log, from
+<code>GET /api/timeline?component=&lt;controller or nats&gt;</code>, for a role with
 <code>audit:read</code>. For the controller, it has the certificates and the keys that
 osapi made or rotated, and the key rotations of people (<code>POST /api/pki/key</code>).
 For NATS, it has the certificates that osapi made, switched or rotated, and
-the rotations of people (<code>POST /api/pki/nats</code>). The events of the process
-itself, such as a start or a stop, are not in it yet.</li>
+the rotations of people (<code>POST /api/pki/nats</code>).</li>
 <li class=""><strong>Raw</strong> shows the entry of the registry that the API returned.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="behaviors-behaviors">Behaviors (<code>/behaviors</code>)<a href="#behaviors-behaviors" class="hash-link" aria-label="Direct link to behaviors-behaviors" title="Direct link to behaviors-behaviors" translate="no">​</a></h3>
@@ -351,24 +380,26 @@ page of each behavior, then open Plans. The header of the page has the legend of
 <code>R</code>, <code>W</code> and <code>A</code>. <strong>Developer details</strong> shows the input and output types of the
 method of each step.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="audit-log-audit">Audit Log (<code>/audit</code>)<a href="#audit-log-audit" class="hash-link" aria-label="Direct link to audit-log-audit" title="Direct link to audit-log-audit" translate="no">​</a></h3>
-<p>The history of the API requests: who sent each request, the operation, the
-status and the duration. Filters select by user, operation or path, and status,
-and the reads show only when you ask for them. The time of an entry has its age
-and the time zone in its tooltip. A badge tells the kind of who made the entry:
-<code>person</code> for a token whose subject is an email address, <code>token</code> for another
-token, or the actor of a change that did not go through the API, such as <code>agent</code>
-or <code>reconciler</code>. Each row links to the job, the trace and the agent of the
-entry, when it has them. An entry opens in full, with the chain of calls that
-its job made on each host. <code>/audit/&lt;id&gt;</code> is the page of one entry, and each
+<p>The history of the API requests: who sent each request, what it did, the status
+and the duration. What it did is the <code>what</code> of the entry, the words that
+<code>osapi client audit list</code> prints. Filters select by user, operation or path, and
+status, and the reads show only when you ask for them. The time of an entry has
+its age and the time zone in its tooltip. A badge tells the kind of who made the
+entry: <code>person</code> for a token whose subject is an email address, <code>token</code> for
+another token, or the actor of a change that did not go through the API, such as
+<code>agent</code> or <code>reconciler</code>. Each row links to the job, the trace and the agent of
+the entry, when it has them. An entry opens in full, with the chain of calls
+that its job made on each host. <code>/audit/&lt;id&gt;</code> is the page of one entry, and each
 event of a timeline that comes from the audit log links to it. The page needs
 <code>audit:read</code>, which only the admin role has.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="admission-admission">Admission (<code>/admission</code>)<a href="#admission-admission" class="hash-link" aria-label="Direct link to admission-admission" title="Direct link to admission-admission" translate="no">​</a></h3>
 <p>The hosts that ask to join the fleet, in one table: the status, the hostname,
 the age of the last report and the start of the fingerprint. The pending hosts
 are first, then the admitted, the rejected and the revoked hosts. Under the
-title, a chip for each state has its count. The count of Admitted comes from
-<code>GET /api/health/status</code>, as on the Dashboard. A click on a chip shows only the
-hosts in that state.</p>
+title, a chip for each state has its count from <code>state_counts</code> of
+<code>GET /api/admission</code>, as <code>osapi client admission list</code> prints it. The Pending
+admission count of the Dashboard and the count of the side bar are the same
+pending count. A click on a chip shows only the hosts in that state.</p>
 <p>A row opens <code>/admission/&lt;machine id&gt;</code>, the page of the machine. The list has no
 action. The header of the page has the hostname, the status, the machine ID, the
 start of the fingerprint, and a link to the agent when the host is online. The
@@ -376,14 +407,12 @@ menu of the page has Revoke for an admitted host, and Delete. Each asks first,
 and a Delete goes back to the list.</p>
 <ul>
 <li class=""><strong>Overview</strong> has the record. You admit or reject a pending host here.</li>
-<li class=""><strong>Timeline</strong> has the events of the admission, newest first: the events of the
-timeline of its agent that the controller writes for the admission
-(<code>enrollment_requested</code>, <code>admitted</code>, <code>rejected</code>, <code>revoked</code>, <code>deleted</code> and
-<code>refused</code>). With <code>audit:read</code>, it also has each admit, reject, revoke and
-delete that a person did, from the audit log. A machine that no agent
-registers now, such as a revoked host, shows no event of the agent. <strong>Problems
-only</strong> shows only the events with an error. <strong>Details</strong> on an event shows the
-fields of its record.</li>
+<li class=""><strong>Timeline</strong> has the timeline of the machine, newest first, from
+<code>GET /api/timeline?machine=&lt;machine id&gt;</code>: the events of its agent, such as
+<code>enrollment_requested</code>, <code>admitted</code>, <code>rejected</code>, <code>revoked</code>, <code>deleted</code> and
+<code>refused</code>. With <code>audit:read</code>, it also has each admit, reject, revoke and
+delete that a person did, from the audit log. <strong>Problems only</strong> shows only the
+events with an error. <strong>Details</strong> on an event shows the fields of its record.</li>
 <li class=""><strong>Raw</strong> shows the JSON that the API returned.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="jobs-jobs">Jobs (<code>/jobs</code>)<a href="#jobs-jobs" class="hash-link" aria-label="Direct link to jobs-jobs" title="Direct link to jobs-jobs" translate="no">​</a></h3>
@@ -391,15 +420,16 @@ fields of its record.</li>
 their count. <strong>Writes</strong> (<code>?view=writes</code>) shows only the jobs that change a host,
 as <code>osapi client job list --writes</code> does. Under the title, a chip for each
 status has its count. A click on a chip shows only the jobs with that status.
-The operation of a job shows in plain words, such as <code>sysctl · create</code>, with its
-name in the tooltip. <strong>Done</strong> shows the hosts that finished the job of the hosts
-that it expects, such as <code>2/3</code>, from <code>hosts_done</code> and <code>hosts_expected</code>. A row
-opens <code>/jobs/&lt;id&gt;</code>, the page of the job, as <code>osapi client job get</code> prints it:
-<strong>Overview</strong>, with the target of the job, such as <code>_all</code> or a label, Done, and
-each host that answered; <strong>Timeline</strong>, from the events of the job and the audit
-log; and <strong>Raw</strong>. The result of a step on the Plans page links to it. The header
-of the page has Retry, for a job that failed or a dead letter, and Delete, for a
-job that failed. Each asks first.</p>
+The operation of a job shows in the words of the API, such as <code>sysctl · create</code>,
+with its type in the tooltip. <strong>Done</strong> shows the hosts that finished the job of
+the hosts that it expects, such as <code>2/3</code>, from <code>hosts_done</code> and
+<code>hosts_expected</code>. A row opens <code>/jobs/&lt;id&gt;</code>, the page of the job, as
+<code>osapi client job get</code> prints it: <strong>Overview</strong>, with the target of the job, such
+as <code>_all</code> or a label, Done, and each host that answered; <strong>Timeline</strong>, from
+<code>GET /api/timeline?job=&lt;id&gt;</code>: the events of the job, the request that made it,
+and its changes in the audit log; and <strong>Raw</strong>. The result of a step on the Plans
+page links to it. The header of the page has Retry, for a job that failed or a
+dead letter, and Delete, for a job that failed. Each asks first.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="secrets-secrets">Secrets (<code>/secrets</code>)<a href="#secrets-secrets" class="hash-link" aria-label="Direct link to secrets-secrets" title="Direct link to secrets-secrets" translate="no">​</a></h3>
 <p>The keys of the vaults of the controller. The page writes a value, and it never
 shows a value, because it calls no method that answers a value. Only
@@ -420,9 +450,10 @@ is a password field, and it is empty again after each write.</li>
 <li class="">A row opens <code>/secrets/&lt;vault&gt;/&lt;key&gt;</code>, the page of the key. <strong>Overview</strong> has
 the key, the vault and its type, the targets of the vault or &quot;each host&quot;, the
 version, when it changed and who changed it. With <code>audit:read</code>, <strong>Timeline</strong>
-has the writes and the deletes of the key, from the audit log. <strong>Raw</strong> shows
-the JSON that the API returned. The header of the page has Delete, which asks
-first. A request that uses the reference of the key then fails.</li>
+has the creation, the writes and the deletes of the key, from
+<code>GET /api/timeline?secret=&lt;vault&gt;/&lt;key&gt;</code>. <strong>Raw</strong> shows the JSON that the API
+returned. The header of the page has Delete, which asks first. A request that
+uses the reference of the key then fails.</li>
 </ul>
 <p>The page needs <code>secret:read</code>. The form and Delete need <code>secret:write</code>.
 <a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tells how osapi keeps a secret, and
@@ -436,19 +467,19 @@ reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.</p>
 <ul>
 <li class="">The rows are in groups by the process that runs them. The status of a row is
-<code>paused</code>, <code>error</code> when a key failed, or <code>healthy</code>.</li>
+the <code>status</code> of the API: <code>paused</code>, <code>error</code> when a key failed, or <code>healthy</code>.
+The chips count them from <code>status_counts</code>, and <strong>Runs on</strong> is <code>runs_on</code>.</li>
 <li class="">A click on a row opens <code>/reconcilers/&lt;name&gt;</code>, the page of the reconciler.
 Under the name, the page tells what the reconciler does. A summary line tells
 where it runs, its ready keys of its keys, such as <code>Ready 6/6</code>, its queue, its
 last sync and its errors. The list has the same Ready column. In mode <code>each</code>,
 the summary also tells how many of its hosts have no error.</li>
-<li class=""><strong>Timeline</strong> has the events of the reconciler, newest first. It has the last
-reconcile of each key: the reconciler and the host that ran it, the note, the
-revision, the retries, the outcome, the key and the error. A key that names an
-agent links to the page of the agent. With <code>audit:read</code>, the timeline also has
-each pause, resume and run that a person did, from the audit log. <strong>Problems
-only</strong> shows only the events with an error. <strong>Details</strong> on an event shows the
-fields of its record.</li>
+<li class=""><strong>Timeline</strong> has the timeline of the reconciler, newest first, from
+<code>GET /api/timeline?reconciler=&lt;name&gt;</code>: each reconcile of a key, with the host
+that ran it, the outcome, the key and the error. With <code>audit:read</code>, the
+timeline also has each pause, resume and run that a person did, from the audit
+log. <strong>Problems only</strong> shows only the events with an error. <strong>Details</strong> on an
+event shows the fields of its record.</li>
 <li class=""><strong>Hosts</strong>, only in mode <code>each</code>, has the status on each host. <strong>Keys</strong> has the
 result of each key, as
 <a class="" href="/osapi/sidebar/usage/cli/client/reconciler/get"><code>osapi client reconciler get</code></a> prints

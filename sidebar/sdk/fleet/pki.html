@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Pki | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Pki | OSAPI"><meta data-rh="true" name="description" content="c.Pki calls the API&#x27;s Pki group. The certificates of the fleet, and the"><meta data-rh="true" property="og:description" content="c.Pki calls the API&#x27;s Pki group. The certificates of the fleet, and the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Pki","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/pki"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.cc758c0a.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ffd12ed8.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0c6b9b3b.js" defer="defer"></script>
 </head>
 <body>
@@ -281,6 +281,10 @@ each algorithm.</p>
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Approved</code></td><td><code>bool</code></td><td>Whether the listener negotiates only approved versions, suites and groups: true in FIPS 140-3 mode, where crypto/tls restricts them.</td></tr><tr><td><code>Groups</code></td><td><code>[]string</code></td><td>The key exchange groups that the listener can negotiate: the configured ones, or those of crypto/tls for the process&#x27;s mode.</td></tr><tr><td><code>MinVersion</code></td><td><code>string</code></td><td>The lowest TLS version that the listener accepts.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The listener, such as api, nats or metrics.</td></tr><tr><td><code>Suites</code></td><td><code>[]string</code></td><td>The cipher suites that the listener can negotiate: the configured ones, or those of crypto/tls for the process&#x27;s mode.</td></tr><tr><td><code>Tls</code></td><td><code>bool</code></td><td>Whether the listener serves TLS. A listener with no TLS has no other fields.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="expiry">Expiry<a href="#expiry" class="hash-link" aria-label="Direct link to Expiry" title="Direct link to Expiry" translate="no">​</a></h3>
 <p>A <code>string</code>, one of <code>ok</code>, <code>soon</code>, <code>expired</code>, <code>unknown</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fipsmode">FIPSMode<a href="#fipsmode" class="hash-link" aria-label="Direct link to FIPSMode" title="Direct link to FIPSMode" translate="no">​</a></h3>
+<p>FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
+once, at the start of the process, from GODEBUG=fips140.</p>
+<p>A <code>string</code>, one of <code>off</code>, <code>on</code>, <code>only</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkicert">PKICert<a href="#pkicert" class="hash-link" aria-label="Direct link to PKICert" title="Direct link to PKICert" translate="no">​</a></h3>
 
 
@@ -399,7 +403,17 @@ each algorithm.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Items</code></td><td><code>[]PKICert</code></td><td></td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of certificates.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>ExpiryCounts</code></td><td><code>map[string]int</code></td><td>The number of the certificates by expiry: ok, soon, expired and unknown. The sum is total_items.</td></tr><tr><td><code>Items</code></td><td><code>[]PKICert</code></td><td>The certificates, the first to expire first. A certificate with no days left, which osapi could not read, is last.</td></tr><tr><td><code>Soonest</code></td><td><code>PKISoonestCert</code></td><td></td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of certificates.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkikeyrotation">PKIKeyRotation<a href="#pkikeyrotation" class="hash-link" aria-label="Direct link to PKIKeyRotation" title="Direct link to PKIKeyRotation" translate="no">​</a></h3>
 
 
@@ -538,6 +552,38 @@ each algorithm.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>HasNext</code></td><td><code>bool</code></td><td>Whether the agent reports that it trusts the next certificate.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The hostname of the agent.</td></tr><tr><td><code>MachineID</code></td><td><code>string</code></td><td>The machine ID of the agent.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkisoonestcert">PKISoonestCert<a href="#pkisoonestcert" class="hash-link" aria-label="Direct link to PKISoonestCert" title="Direct link to PKISoonestCert" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until it expires, less than 0 when it expired.</td></tr><tr><td><code>Expiry</code></td><td><code>Expiry</code></td><td></td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host that serves the certificate.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the certificate, such as api or agent-metrics.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="pkitlscert">PKITLSCert<a href="#pkitlscert" class="hash-link" aria-label="Direct link to PKITLSCert" title="Direct link to PKITLSCert" translate="no">​</a></h3>
 
 
@@ -703,9 +749,19 @@ each algorithm.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Algorithms</code></td><td><code>[]CryptoAlgorithm</code></td><td>Each algorithm that the component uses, with whether FIPS 140-3 approves it.</td></tr><tr><td><code>Certificates</code></td><td><code>[]PKITLSCert</code></td><td>Each certificate that the component serves, from the certificates of pki cert list.</td></tr><tr><td><code>Component</code></td><td><code>Component</code></td><td></td></tr><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.</td></tr><tr><td><code>Expiry</code></td><td><code>Expiry</code></td><td></td></tr><tr><td><code>Fips</code></td><td><code>string</code></td><td>The FIPS 140-3 mode, then what is not approved, by kind, or approved.</td></tr><tr><td><code>Go</code></td><td><code>string</code></td><td>The Go version that built the component.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host of the component.</td></tr><tr><td><code>Listeners</code></td><td><code>[]CryptoListener</code></td><td>Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The version of the Go Cryptographic Module in the component.</td></tr><tr><td><code>Reasons</code></td><td><code>[]string</code></td><td>Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.</td></tr><tr><td><code>Summary</code></td><td><code>string</code></td><td>The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Algorithms</code></td><td><code>[]CryptoAlgorithm</code></td><td>Each algorithm that the component uses, with whether FIPS 140-3 approves it.</td></tr><tr><td><code>Certificates</code></td><td><code>[]PKITLSCert</code></td><td>Each certificate that the component serves, from the certificates of pki cert list.</td></tr><tr><td><code>Component</code></td><td><code>Component</code></td><td></td></tr><tr><td><code>DaysLeft</code></td><td><code>int</code></td><td>The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.</td></tr><tr><td><code>Expiry</code></td><td><code>Expiry</code></td><td></td></tr><tr><td><code>Fips</code></td><td><code>string</code></td><td>The FIPS 140-3 mode, then what is not approved, by kind, or approved.</td></tr><tr><td><code>FipsApproved</code></td><td><code>bool</code></td><td>Whether the component&#x27;s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto.</td></tr><tr><td><code>FipsMode</code></td><td><code>FIPSMode</code></td><td>FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.</td></tr><tr><td><code>Go</code></td><td><code>string</code></td><td>The Go version that built the component.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The host of the component.</td></tr><tr><td><code>Listeners</code></td><td><code>[]CryptoListener</code></td><td>Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The version of the Go Cryptographic Module in the component.</td></tr><tr><td><code>Reasons</code></td><td><code>[]string</code></td><td>Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.</td></tr><tr><td><code>Summary</code></td><td><code>string</code></td><td>The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/pki.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/pki.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/reconciler"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Reconciler</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#rotation" class="table-of-contents__link toc-highlight">Rotation</a></li><li><a href="#rotate" class="table-of-contents__link toc-highlight">Rotate</a></li><li><a href="#natscertrotation" class="table-of-contents__link toc-highlight">Natscertrotation</a></li><li><a href="#natscertrotate" class="table-of-contents__link toc-highlight">Natscertrotate</a></li><li><a href="#tls" class="table-of-contents__link toc-highlight">Tls</a></li><li><a href="#tlsget" class="table-of-contents__link toc-highlight">Tlsget</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#component" class="table-of-contents__link toc-highlight">Component</a></li><li><a href="#cryptoalgorithm" class="table-of-contents__link toc-highlight">CryptoAlgorithm</a></li><li><a href="#cryptolistener" class="table-of-contents__link toc-highlight">CryptoListener</a></li><li><a href="#expiry" class="table-of-contents__link toc-highlight">Expiry</a></li><li><a href="#pkicert" class="table-of-contents__link toc-highlight">PKICert</a></li><li><a href="#pkicertlist" class="table-of-contents__link toc-highlight">PKICertList</a></li><li><a href="#pkikeyrotation" class="table-of-contents__link toc-highlight">PKIKeyRotation</a></li><li><a href="#pkikeyrotationagent" class="table-of-contents__link toc-highlight">PKIKeyRotationAgent</a></li><li><a href="#pkinatscertrotation" class="table-of-contents__link toc-highlight">PKINATSCertRotation</a></li><li><a href="#pkinatscertrotationagent" class="table-of-contents__link toc-highlight">PKINATSCertRotationAgent</a></li><li><a href="#pkitlscert" class="table-of-contents__link toc-highlight">PKITLSCert</a></li><li><a href="#pkitlslist" class="table-of-contents__link toc-highlight">PKITLSList</a></li><li><a href="#pkitlssection" class="table-of-contents__link toc-highlight">PKITLSSection</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/job"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Job</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/reconciler"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Reconciler</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#rotation" class="table-of-contents__link toc-highlight">Rotation</a></li><li><a href="#rotate" class="table-of-contents__link toc-highlight">Rotate</a></li><li><a href="#natscertrotation" class="table-of-contents__link toc-highlight">Natscertrotation</a></li><li><a href="#natscertrotate" class="table-of-contents__link toc-highlight">Natscertrotate</a></li><li><a href="#tls" class="table-of-contents__link toc-highlight">Tls</a></li><li><a href="#tlsget" class="table-of-contents__link toc-highlight">Tlsget</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#component" class="table-of-contents__link toc-highlight">Component</a></li><li><a href="#cryptoalgorithm" class="table-of-contents__link toc-highlight">CryptoAlgorithm</a></li><li><a href="#cryptolistener" class="table-of-contents__link toc-highlight">CryptoListener</a></li><li><a href="#expiry" class="table-of-contents__link toc-highlight">Expiry</a></li><li><a href="#fipsmode" class="table-of-contents__link toc-highlight">FIPSMode</a></li><li><a href="#pkicert" class="table-of-contents__link toc-highlight">PKICert</a></li><li><a href="#pkicertlist" class="table-of-contents__link toc-highlight">PKICertList</a></li><li><a href="#pkikeyrotation" class="table-of-contents__link toc-highlight">PKIKeyRotation</a></li><li><a href="#pkikeyrotationagent" class="table-of-contents__link toc-highlight">PKIKeyRotationAgent</a></li><li><a href="#pkinatscertrotation" class="table-of-contents__link toc-highlight">PKINATSCertRotation</a></li><li><a href="#pkinatscertrotationagent" class="table-of-contents__link toc-highlight">PKINATSCertRotationAgent</a></li><li><a href="#pkisoonestcert" class="table-of-contents__link toc-highlight">PKISoonestCert</a></li><li><a href="#pkitlscert" class="table-of-contents__link toc-highlight">PKITLSCert</a></li><li><a href="#pkitlslist" class="table-of-contents__link toc-highlight">PKITLSList</a></li><li><a href="#pkitlssection" class="table-of-contents__link toc-highlight">PKITLSSection</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
