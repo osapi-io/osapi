@@ -10,6 +10,7 @@ const nats: PKITLSSection = {
   summary: "FIPS off · cert 12d",
   fips: "off",
   expiry: "soon",
+  days_left: 12,
   reasons: [
     "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
     "FIPS 140-3 only mode refuses JetStream store: nats-server picks its own GCM nonce (osapi#1549)",
@@ -77,18 +78,24 @@ describe("TLSSummary", () => {
     expect(summary().querySelector("svg")).toBeTruthy();
   });
 
-  test("an expired certificate is an error", () => {
-    render(
-      <TLSSummary
-        section={{
-          ...nats,
-          expiry: "expired",
-          summary: "FIPS off · cert expired",
-        }}
-      />,
-    );
-    expect(summary().className).toContain("text-status-error");
-  });
+  // The summary is the FIPS line alone: the words are of expiry and days_left.
+  test.each<[PKITLSSection["expiry"], number | undefined, string, string]>([
+    ["ok", 62, "cert 62d", "text-text-muted"],
+    ["soon", 12, "cert 12d", "text-status-pending"],
+    ["expired", -1, "cert expired", "text-status-error"],
+    ["unknown", undefined, "no certificate", "text-text-muted"],
+  ])(
+    "a certificate with expiry %s and days_left %p is %s",
+    (expiry, days, words, tone) => {
+      render(
+        <TLSSummary
+          section={{ ...nats, summary: "FIPS off", expiry, days_left: days }}
+        />,
+      );
+      expect(summary().textContent).toBe(words);
+      expect(summary().className).toContain(tone);
+    },
+  );
 });
 
 describe("TLSSection", () => {
