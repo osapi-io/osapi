@@ -31,10 +31,12 @@ each part is, and what comes next.
 ## Install
 
 ```bash
-go install github.com/osapi-io/osapi@latest
+GOFIPS140=v1.26.0 go install github.com/osapi-io/osapi@latest
 ```
 
-Or download a prebuilt binary from the [releases][] page.
+Or download a prebuilt binary from the [releases][] page. Each binary starts in
+[FIPS 140-3 mode](operate/secure/fips.md#the-binary). `GOFIPS140` gives
+`go install` the same build.
 
 ## Get started
 

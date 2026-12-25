@@ -31,6 +31,7 @@ var examples = []struct {
 }{
 	{"list", "List jobs", runList},
 	{"list-2", "List jobs, with --status completed --limit 3", runList2},
+	{"list-3", "List jobs, with --writes --json", runList3},
 	{"deadletters", "List the dead letters", runDeadletters},
 	{"deadletters-2", "List the dead letters, with --limit 5", runDeadletters2},
 	{"get", "Get job detail", runGet},
@@ -60,6 +61,19 @@ func runList2(
 		Limit:  3,
 		Status: types.JobStatus("completed"),
 	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runList3 runs the example list-3: list jobs, with --writes --json.
+func runList3(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Job.List(ctx, client.JobListParams{Writes: true})
 	if err != nil {
 		return err
 	}

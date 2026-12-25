@@ -50,6 +50,11 @@ export function hasAllPermissions(
   return permissions.every((p) => role.permissions.has(p));
 }
 
+/** Whether the role may change nothing: each of its permissions reads. */
+export function readOnly(role: RoleDefinition): boolean {
+  return [...role.permissions].every((p) => p.endsWith(":read"));
+}
+
 // ---------------------------------------------------------------------------
 // A step's permission
 // ---------------------------------------------------------------------------

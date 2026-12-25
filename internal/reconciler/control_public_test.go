@@ -170,13 +170,13 @@ func (s *ControlPublicTestSuite) TestList() {
 						"status.web.gone", "status.web.stopped", "status.web.bad",
 					}, nil)
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-01").
-					Return(s.status("controller-01", now, `,"queue":1,"keys":3,"last_run":"`+
+					Return(s.status("controller-01", now, `,"queue":1,"keys":3,"ready":3,"last_run":"`+
 						ran.Add(-time.Hour).Format(time.RFC3339)+`"`), nil)
 				// The clock of controller-02 is an hour behind: the server
 				// stored its status 100 ms before the newest, so it runs.
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-02").
 					Return(s.status("controller-02", now.Add(-100*time.Millisecond),
-						`,"queue":2,"keys":2,"last_run":"`+ran.Format(time.RFC3339)+
+						`,"queue":2,"keys":2,"ready":1,"last_run":"`+ran.Format(time.RFC3339)+
 							`","last_error":"no account","updated":"`+
 							now.Add(-time.Hour).UTC().Format(time.RFC3339)+`"`), nil)
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.gone").
@@ -194,6 +194,7 @@ func (s *ControlPublicTestSuite) TestList() {
 				s.Equal("each", got[0].Leader)
 				s.Equal(3, got[0].Queue)
 				s.Equal(3, got[0].Keys)
+				s.Equal(1, got[0].Ready)
 				s.Equal(ran, got[0].LastRun)
 				s.Equal("controller-02: no account", got[0].LastErr)
 				s.Require().Len(got[0].Hosts, 2)
@@ -234,7 +235,7 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got []reconciler.Status) {
 				s.Equal([]reconciler.Status{{
-					Name: "web", Process: reconciler.ProcessController,
+					Name: "web", Does: "Does a thing.", Process: reconciler.ProcessController,
 					Mode: reconciler.ModeLeader, Leader: "controller-01",
 					Paused: true, Queue: 2, Keys: 3,
 				}}, got)
@@ -248,7 +249,8 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got []reconciler.Status) {
 				s.Equal([]reconciler.Status{{
-					Name: "web", Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
+					Name: "web", Does: "Does a thing.", Process: reconciler.ProcessController,
+					Mode: reconciler.ModeLeader,
 				}}, got)
 			},
 		},
@@ -259,9 +261,10 @@ func (s *ControlPublicTestSuite) TestList() {
 					Return(nil, jetstream.ErrKeyNotFound).Times(3)
 			},
 			validateFunc: func([]reconciler.Status) {
-				sp, _ := s.span("reconciler.list")
+				sp, attrs := s.span("reconciler.list")
 				s.Require().NotNil(sp)
 				s.True(sp.Parent().IsValid())
+				s.Equal("1", attrs["osapi.reconciler.count"])
 			},
 		},
 		{
@@ -481,6 +484,242 @@ func (s *ControlPublicTestSuite) TestGet() {
 	}
 }
 
+func (s *ControlPublicTestSuite) TestResults() {
+	errBoom := errors.New("boom")
+	tests := []struct {
+		name         string
+		setup        func()
+		reporting    bool
+		wantErr      error
+		validateFunc func(got []reconciler.NamedResult)
+	}{
+		{
+			name: "when the bucket has results, each is a result of its reconciler, in a span",
+			setup: func() {
+				results := map[string]string{
+					"result.web.a": `{"key":"a","host":"controller-01","outcome":"error","error":"boom"}`,
+					"result.web.b": `{"key":"b","host":"controller-01","outcome":"done"}`,
+				}
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return([]string{"result.web.a", "result.web.b"}, nil)
+				for k, v := range results {
+					s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, k).Return(s.entry(v), nil)
+				}
+			},
+			validateFunc: func(got []reconciler.NamedResult) {
+				s.Require().Len(got, 2)
+				s.Equal("web", got[0].Name)
+				s.Equal("a", got[0].Key)
+				s.Equal(reconciler.OutcomeError, got[0].Outcome)
+				s.Equal("boom", got[0].Error)
+				s.Equal("web", got[1].Name)
+				s.Equal(reconciler.OutcomeDone, got[1].Outcome)
+				sp, _ := s.span("reconciler.results")
+				s.Require().NotNil(sp)
+			},
+		},
+		{
+			name: "when the results do not list, it is the error",
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return(nil, errBoom)
+			},
+			wantErr: errBoom,
+		},
+		{
+			name:      "when the reconcilers run in the agents and NATS, it has no results",
+			setup:     func() {},
+			reporting: true,
+			validateFunc: func(got []reconciler.NamedResult) {
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			m := s.mocked(false)
+			if tc.reporting {
+				m = s.reporting(nil)
+			}
+
+			got, err := m.Results(s.request())
+
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+				sp, _ := s.span("reconciler.results")
+				s.Require().NotNil(sp)
+
+				return
+			}
+			s.Require().NoError(err)
+			tc.validateFunc(got)
+		})
+	}
+}
+
+func (s *ControlPublicTestSuite) TestTimeline() {
+	errBoom := errors.New("boom")
+	ran := time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
+	stamp := func(sec int) string { return ran.Add(time.Duration(sec) * time.Second).Format(time.RFC3339) }
+	tests := []struct {
+		name         string
+		reconciler   string
+		reporting    bool
+		setup        func()
+		wantErr      error
+		validateFunc func(got []reconciler.KeyResult)
+	}{
+		{
+			name:       "when it has a timeline, it is each result of each controller, newest first, with no entry that is gone or not JSON",
+			reconciler: "web",
+			setup: func() {
+				results := map[string]string{
+					"timeline.web.000": `{"key":"a","outcome":"done","time":"` + stamp(
+						1,
+					) + `"}`,
+					"timeline.web.001": `{"key":"b","outcome":"error","time":"` + stamp(
+						3,
+					) + `"}`,
+					"timeline.web.controller-02.000": `{"key":"a","host":"controller-02","outcome":"done","time":"` + stamp(
+						3,
+					) + `"}`,
+					"timeline.web.bad": "{",
+				}
+				keys := make([]string, 0, len(results)+1)
+				keys = append(keys, "timeline.web.gone")
+				for k, v := range results {
+					keys = append(keys, k)
+					s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, k).Return(s.entry(v), nil)
+				}
+				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "timeline.web.gone").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().
+					KVKeys(gomock.Any(), reconcileBucket, "timeline.web.>").
+					Return(keys, nil)
+			},
+			validateFunc: func(got []reconciler.KeyResult) {
+				s.Equal([]reconciler.KeyResult{
+					{Key: "b", Outcome: reconciler.OutcomeError, Time: ran.Add(3 * time.Second)},
+					{
+						Key:     "a",
+						Host:    "controller-02",
+						Outcome: reconciler.OutcomeDone,
+						Time:    ran.Add(3 * time.Second),
+					},
+					{Key: "a", Outcome: reconciler.OutcomeDone, Time: ran.Add(time.Second)},
+				}, got)
+			},
+		},
+		{
+			name:       "when it has no timeline, it is empty",
+			reconciler: "web",
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "timeline.web.>").
+					Return(nil, jetstream.ErrNoKeysFound)
+			},
+			validateFunc: func(got []reconciler.KeyResult) {
+				s.Empty(got)
+				s.NotNil(got)
+			},
+		},
+		{
+			name:       "when an agent runs it, it is the last result of each host that reports it, newest first",
+			reconciler: "agent-facts",
+			reporting:  true,
+			setup:      func() {},
+			validateFunc: func(got []reconciler.KeyResult) {
+				s.Equal([]reconciler.KeyResult{
+					{
+						Key:     reconciler.Tick,
+						Host:    "web-02",
+						Outcome: reconciler.OutcomeError,
+						Error:   "no bucket",
+						Time:    ran,
+					},
+					{
+						Key:     reconciler.Tick,
+						Host:    "web-01",
+						Outcome: reconciler.OutcomeDone,
+						Time:    ran.Add(-time.Minute),
+					},
+				}, got)
+			},
+		},
+		{
+			name:       "when it reads, the read is a reconciler.timeline span that names the reconciler",
+			reconciler: "web",
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "timeline.web.>").
+					Return(nil, jetstream.ErrNoKeysFound)
+			},
+			validateFunc: func([]reconciler.KeyResult) {
+				sp, attrs := s.span("reconciler.timeline")
+				s.Require().NotNil(sp)
+				s.True(sp.Parent().IsValid())
+				s.Equal(map[string]string{"osapi.reconciler.name": "web"}, attrs)
+			},
+		},
+		{
+			name:       "when no reconciler has the name, it is ErrNoReconciler",
+			reconciler: "nosuch",
+			setup:      func() {},
+			wantErr:    reconciler.ErrNoReconciler,
+		},
+		{
+			name:       "when the timeline cannot be listed, it is the error",
+			reconciler: "web",
+			setup: func() {
+				s.kv.EXPECT().
+					KVKeys(gomock.Any(), reconcileBucket, "timeline.web.>").
+					Return(nil, errBoom)
+			},
+			wantErr: errBoom,
+		},
+		{
+			name:       "when the loops of the agents do not read, it is the error",
+			reconciler: "agent-facts",
+			reporting:  true,
+			setup:      func() {},
+			wantErr:    errBoom,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			m := s.mocked(false)
+			if tc.reporting {
+				m = s.reporting(func(context.Context) ([]job.ProcessLoops, error) {
+					if tc.wantErr != nil {
+						return nil, tc.wantErr
+					}
+
+					return []job.ProcessLoops{
+						{Process: "agent", Hostname: "web-01", Loops: []job.Loop{
+							{Name: "agent-facts", LastRun: ran.Add(-time.Minute)},
+						}},
+						{Process: "agent", Hostname: "web-02", Loops: []job.Loop{
+							{Name: "agent-facts", LastRun: ran, LastErr: "no bucket"},
+						}},
+					}, nil
+				})
+			}
+
+			got, err := m.Timeline(s.request(), tc.reconciler)
+
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			tc.validateFunc(got)
+		})
+	}
+}
+
 // reporting is a manager of the reconciler agent-facts, which the agents run,
 // and of nats-follow, which NATS runs, whose processes report loops.
 func (s *ControlPublicTestSuite) reporting(
@@ -522,7 +761,7 @@ func (s *ControlPublicTestSuite) TestReported() {
 		}},
 	}
 	facts := reconciler.Status{
-		Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
+		Name: "agent-facts", Does: "Does a thing.", Kind: "Facts", Process: reconciler.ProcessAgent,
 		Mode: reconciler.ModeEach, NoPause: true,
 	}
 	host := func(name string, at time.Time, lastErr string) reconciler.Status {
@@ -570,9 +809,10 @@ func (s *ControlPublicTestSuite) TestReported() {
 		{
 			name: "when no process reports, each loop has its definition",
 			wantFacts: reconciler.Status{
-				Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
-				Mode: reconciler.ModeEach, NoPause: true, Leader: "each",
-				Hosts: []reconciler.Status{},
+				Name: "agent-facts", Does: "Does a thing.", Kind: "Facts",
+				Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach, NoPause: true,
+				Leader: "each",
+				Hosts:  []reconciler.Status{},
 			},
 			wantResults: []reconciler.KeyResult{},
 		},

@@ -6,6 +6,8 @@
  */
 
 export interface ReconcilerStatus {
+  /** What it does, in one sentence. */
+  description: string;
   /** The keys that its sources saw. */
   keys: number;
   /** The thing that it owns. */
@@ -28,4 +30,6 @@ export interface ReconcilerStatus {
   process: string;
   /** The keys that wait in its queue. */
   queue: number;
+  /** The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts. */
+  ready?: number;
 }

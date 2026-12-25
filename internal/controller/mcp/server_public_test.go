@@ -78,6 +78,7 @@ type got struct {
 // sysctl and user:write, read only sysctl:read, and follow the permissions
 // of the resources.
 func auth(
+	_ context.Context,
 	header string,
 ) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
 	switch header {
@@ -302,7 +303,7 @@ func (s *ServerPublicTestSuite) TestMount() {
 					"osapi://agent/{hostname}",
 					"osapi://job{?status,limit,offset}",
 					"osapi://job/{id}",
-					"osapi://audit{?limit,offset,writes,user,operation,status}",
+					"osapi://audit{?limit,offset,writes,user,operation,status,target}",
 					"osapi://audit/{id}",
 				}, uris)
 			},

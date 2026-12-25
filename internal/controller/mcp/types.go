@@ -25,6 +25,7 @@
 package mcp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -37,8 +38,12 @@ import (
 
 // Authenticator checks the Authorization header of a request to /mcp, as
 // ScopeMiddleware checks the header of a route: its subject and the
-// permissions that it resolves to, or the body of a 401.
-type Authenticator func(header string) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse)
+// permissions that it resolves to, or the body of a 401. ctx has the span
+// of the request, which gets who made it.
+type Authenticator func(
+	ctx context.Context,
+	header string,
+) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse)
 
 // Server serves /mcp: the tools that it made from the registry when the
 // controller started, for each token.

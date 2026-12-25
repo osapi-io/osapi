@@ -70,6 +70,8 @@ func (s *Server) StartLoops(
 	} else {
 		s.heartbeat = heartbeat.New(s.log, s.registration(version, conditions, crypto))
 		steps[natsheartbeat.Reconciler] = s.heartbeat.Write
+		// A switch of the certificate is an event of the timeline of the server.
+		s.certs.Event = s.heartbeat.Event
 	}
 	if s.followKey {
 		steps[natsfollow.Reconciler] = s.followControllerKey
@@ -138,6 +140,7 @@ func (s *Server) registration(
 		SubComponents: func() map[string]job.SubComponentInfo { return SubComponents(s.cfg) },
 		Loops:         func() []job.Loop { return s.loops.Loops() },
 		Crypto:        crypto,
+		StateBucket:   s.stateBucket,
 	}
 }
 

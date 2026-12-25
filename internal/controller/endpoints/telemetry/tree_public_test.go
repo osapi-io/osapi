@@ -288,6 +288,39 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "entries=1",
 		},
 		{
+			name:  "when event.list counts the events it says so",
+			span:  "event.list",
+			attrs: map[string]string{"osapi.event.kind": "agent", "osapi.event.count": "12"},
+			want:  "events=12",
+		},
+		{
+			name:  "when reconciler.list counts the reconcilers it says so",
+			span:  "reconciler.list",
+			attrs: map[string]string{"osapi.reconciler.count": "9"},
+			want:  "reconcilers=9",
+		},
+		{
+			name:  "when loop.list counts the loops it says so",
+			span:  "loop.list",
+			attrs: map[string]string{"osapi.loop.count": "12"},
+			want:  "loops=12",
+		},
+		{
+			name:  "when component.list counts the components it says so",
+			span:  "component.list",
+			attrs: map[string]string{"osapi.component.count": "2"},
+			want:  "components=2",
+		},
+		{
+			name: "when response.encode counts its items it says so",
+			span: "response.encode",
+			attrs: map[string]string{
+				"osapi.response.items":              "6",
+				"http.response.header.content-type": "application/json",
+			},
+			want: "items=6",
+		},
+		{
 			name:  "when admission.admit has a machine ID it shows it",
 			span:  "admission.admit",
 			attrs: map[string]string{"osapi.agent.machine_id": "m-1"},
@@ -436,6 +469,80 @@ func (s *TracePublicTestSuite) TestSpanOn() {
 	s.Equal("host=web-01", detail["job.process"], "the host is a key=value in DETAIL")
 	s.Equal("cli", on["osapi client node hostname get"])
 	s.Equal("jaeger", on["other"], "a service that is not osapi's keeps its name")
+}
+
+// TestSpanStatus: the status of a span is what its work came to. An HTTP
+// span's comes from its code, also when the error is only on its child.
+func (s *TracePublicTestSuite) TestSpanStatus() {
+	tests := []struct {
+		name  string
+		span  telemetry.TraceSpan
+		wants string
+	}{
+		{
+			name: "when a request answered 200 is ok",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "200",
+			}},
+			wants: "ok",
+		},
+		{
+			name: "when a request answered 404 is the code and its words",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "404",
+			}},
+			wants: "404 not found",
+		},
+		{
+			name: "when a client span of a 403 failed is the code and its words",
+			span: telemetry.TraceSpan{Status: "error", Attributes: map[string]string{
+				"http.response.status_code": "403",
+			}},
+			wants: "403 forbidden",
+		},
+		{
+			name: "when a request answered a code with no words is the code",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "499",
+			}},
+			wants: "499",
+		},
+		{
+			name: "when a request answered 503 is an error",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "503",
+			}},
+			wants: "error",
+		},
+		{
+			name: "when a job.process has the job's status is that status",
+			span: telemetry.TraceSpan{Name: "job.process", Attributes: map[string]string{
+				"job.status": "completed",
+			}},
+			wants: "completed",
+		},
+		{
+			name: "when a behavior write changed nothing is unchanged",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"osapi.behavior.changed": "false",
+			}},
+			wants: "unchanged",
+		},
+		{
+			name:  "when a span failed is an error",
+			span:  telemetry.TraceSpan{Status: "error", Attributes: map[string]string{}},
+			wants: "error",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.span.SpanID = "a"
+			rows := telemetry.ExportRows([]telemetry.TraceSpan{tc.span}, true)
+
+			s.Equal(tc.wants, rows[0][3])
+		})
+	}
 }
 
 func (s *TracePublicTestSuite) TestKeyMeanings() {

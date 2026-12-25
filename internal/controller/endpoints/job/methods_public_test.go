@@ -158,7 +158,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the caller gives no limit, it reads the default page and masks secrets",
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{
 						Jobs: []*job.QueuedJob{
 							queued(),
@@ -198,7 +198,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					"data": map[string]any{"command": "curl", "args": []any{"marker"}},
 				}
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
 			},
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
@@ -218,7 +218,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the caller gives a status, a limit and an offset, it reads that page",
 			in:   jobgroup.ListInput{Status: "failed", Limit: 3, Offset: 6},
 			setup: func() {
-				s.jobs.EXPECT().ListJobs(gomock.Any(), types.JobStatusFailed, 3, 6, gomock.Nil()).
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatusFailed, false, 3, 6, gomock.Nil()).
 					Return(&client.ListJobsResult{}, nil)
 			},
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
@@ -230,7 +231,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the job client fails, the caller gets a message without its error",
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
 					Return(nil, errors.New("nats: timeout"))
 			},
 			validateFunc: func(_ jobgroup.ListJobsResponse, err error) {
@@ -242,9 +243,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			scope: []string{"group:web"},
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), client.DefaultPageSize, 0, gomock.Not(gomock.Nil())).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Not(gomock.Nil())).
 					DoAndReturn(func(
-						_ context.Context, _ types.JobStatus, _ int, _ int, keep func(string) bool,
+						_ context.Context, _ types.JobStatus, _ bool, _ int, _ int, keep func(string) bool,
 					) (*client.ListJobsResult, error) {
 						s.True(keep("group:web.dev"))
 						s.True(keep("web-01"), "a host whose agent has a label in the scope")
@@ -259,6 +260,35 @@ func (s *MethodsPublicTestSuite) TestList() {
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
 				s.Require().NoError(err)
 				s.Equal(1, got.TotalItems)
+			},
+		},
+		{
+			name: "when the caller asks for the writes, the job client lists only the writes",
+			in:   jobgroup.ListInput{Writes: true},
+			setup: func() {
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatus(""), true, client.DefaultPageSize, 0, gomock.Nil()).
+					Return(&client.ListJobsResult{TotalCount: 2}, nil)
+			},
+			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, got.TotalItems)
+			},
+		},
+		{
+			name: "when a job has hosts that are done, the item has the two counts",
+			setup: func() {
+				j := queued()
+				j.HostsDone, j.HostsExpected = 2, 3
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
+					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
+			},
+			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal(2, got.Items[0].HostsDone)
+				s.Equal(3, got.Items[0].HostsExpected)
 			},
 		},
 	}
@@ -940,7 +970,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("job:read"),
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatusCompleted, 5, 10, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatusCompleted, false, 5, 10, gomock.Nil()).
 					Return(&client.ListJobsResult{TotalCount: 0}, nil)
 			},
 			wantCode: http.StatusOK,
@@ -950,6 +980,26 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:     "when the status is not one of the five, it is a 400",
 			method:   http.MethodGet,
 			path:     "/api/job?status=lost",
+			token:    token("job:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:   "when writes is true, list is a 200 of the writes",
+			method: http.MethodGet,
+			path:   "/api/job?writes=true",
+			token:  token("job:read"),
+			setup: func() {
+				s.jobs.EXPECT().
+					ListJobs(gomock.Any(), types.JobStatus(""), true, client.DefaultPageSize, 0, gomock.Nil()).
+					Return(&client.ListJobsResult{TotalCount: 0}, nil)
+			},
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "when writes is not a boolean, it is a 400",
+			method:   http.MethodGet,
+			path:     "/api/job?writes=maybe",
 			token:    token("job:read"),
 			setup:    func() {},
 			wantCode: http.StatusBadRequest,

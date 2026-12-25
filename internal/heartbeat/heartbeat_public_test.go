@@ -26,10 +26,17 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
@@ -91,6 +98,23 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 
 		return 1, nil
 	}
+	// event and eventKey are the last event of the timeline that a write put.
+	var event job.ComponentEvent
+	var eventKey string
+	captureEvent := func(_ context.Context, _ string, key string, data []byte) (uint64, error) {
+		eventKey = key
+		s.Require().NoError(json.Unmarshal(data, &event))
+
+		return 1, nil
+	}
+	// parts are the sub-components of timelined, which a row changes between
+	// two writes.
+	var parts map[string]job.SubComponentInfo
+	timelined := heartbeat.New(slog.Default(), heartbeat.Options{
+		KV: s.mockKV, RegistryBucket: "registry", StateBucket: "state",
+		Hostname: "web-server-01", Component: "controller", Process: s.mockProcess,
+		SubComponents: func() map[string]job.SubComponentInfo { return parts },
+	})
 
 	tests := []struct {
 		name string
@@ -278,6 +302,61 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			},
 		},
 		{
+			name: "when the heartbeat has a state bucket, its first registration is the event started",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", StateBucket: "state",
+				Hostname: "web-server-01", Version: "0.1.0", Component: "nats",
+				Process: s.mockProcess, SubComponents: none,
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "state", gomock.Any(), gomock.Any()).
+					DoAndReturn(captureEvent)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.True(strings.HasPrefix(eventKey, "component.nats.web_server_01.started."))
+				s.Equal("nats", event.Component)
+				s.Equal("web-server-01", event.Hostname)
+				s.Equal("Started version 0.1.0", event.Message)
+			},
+		},
+		{
+			name:      "when a part changes its status, it is the event health_changed with the old and the new status and the error",
+			heartbeat: timelined,
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics")).Times(2)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "controller.web_server_01", gomock.Any()).
+					DoAndReturn(capture).Times(2)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "state", gomock.Any(), gomock.Any()).
+					DoAndReturn(captureEvent).Times(2)
+				parts = map[string]job.SubComponentInfo{
+					"controller.api": {Status: "ok"}, "controller.pki": {Status: "ok"},
+				}
+				s.Require().NoError(timelined.Write(context.Background()))
+				// The api keeps its status, so it is no event.
+				parts = map[string]job.SubComponentInfo{
+					"controller.api": {Status: "ok"},
+					"controller.pki": {Status: "error", Error: "authcallout: no account"},
+				}
+			},
+			validateFunc: func(*job.ComponentRegistration) {
+				s.True(
+					strings.HasPrefix(
+						eventKey,
+						"component.controller.web_server_01.health_changed.",
+					),
+				)
+				s.Equal("controller.pki: ok → error: authcallout: no account", event.Message)
+			},
+		},
+		{
 			name: "when the put fails, it is the error",
 			setupMock: func() {
 				s.mockProcess.EXPECT().
@@ -344,10 +423,18 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 		name    string
 		err     error
 		wantLog string
+		// state is the state bucket of the heartbeat, which gets the event
+		// stopped, or "" for none.
+		state string
 	}{
 		{
 			name:    "when the delete succeeds, it logs it",
 			wantLog: "component deregistered",
+		},
+		{
+			name:    "when the heartbeat has a state bucket, the stop is the event stopped",
+			wantLog: "component deregistered",
+			state:   "state",
 		},
 		{
 			name:    "when the delete fails, it logs the error",
@@ -358,6 +445,15 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			if tt.state != "" {
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), tt.state, gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, key string, _ []byte) (uint64, error) {
+						s.True(strings.HasPrefix(key, "component.api.web_server_01.stopped."))
+
+						return 1, nil
+					})
+			}
 			s.mockKV.EXPECT().
 				KVDelete(gomock.Any(), "registry", "api.web_server_01").
 				DoAndReturn(func(ctx context.Context, _, _ string) error {
@@ -369,13 +465,118 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 				})
 			var logs bytes.Buffer
 			hb := heartbeat.New(slog.New(slog.NewTextHandler(&logs, nil)), heartbeat.Options{
-				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
-				Component: "api", Process: s.mockProcess, SubComponents: none,
+				KV: s.mockKV, RegistryBucket: "registry", StateBucket: tt.state,
+				Hostname: "web-server-01", Component: "api", Process: s.mockProcess,
+				SubComponents: none,
 			})
 
 			hb.Deregister(context.Background())
 
 			s.Contains(logs.String(), tt.wantLog)
+		})
+	}
+}
+
+func (s *HeartbeatPublicTestSuite) TestEvent() {
+	tests := []struct {
+		name string
+		// state is the state bucket of the heartbeat, or "" for none.
+		state   string
+		err     error
+		wantPut bool
+		wantLog string
+		// inTrace is true when the caller has a span, such as a reconcile.
+		inTrace bool
+		// wantCode is the status of the span component.event.
+		wantCode codes.Code
+	}{
+		{
+			name:    "when the heartbeat has a state bucket, the event is under its key, with its fields",
+			state:   "state",
+			wantPut: true,
+		},
+		{
+			name:    "when the caller has a span, the event span is its child",
+			state:   "state",
+			wantPut: true,
+			inTrace: true,
+		},
+		{
+			name: "when the heartbeat has no state bucket, it writes nothing",
+		},
+		{
+			name:     "when the put fails, it logs the error, and the component runs on",
+			state:    "state",
+			err:      errors.New("no bucket"),
+			wantPut:  true,
+			wantLog:  "failed to write an event of the timeline",
+			wantCode: codes.Error,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			var key string
+			var got job.ComponentEvent
+			var putSpan trace.SpanContext
+			if tt.wantPut {
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), tt.state, gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _, k string, data []byte) (uint64, error) {
+						key = k
+						putSpan = trace.SpanContextFromContext(ctx)
+						s.Require().NoError(json.Unmarshal(data, &got))
+
+						return 1, tt.err
+					})
+			}
+			var logs bytes.Buffer
+			hb := heartbeat.New(slog.New(slog.NewTextHandler(&logs, nil)), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", StateBucket: tt.state,
+				Hostname: "web-server-01", Component: "controller", Process: s.mockProcess,
+				SubComponents: none,
+			})
+
+			// A lease, a timer or a stop has no span of the caller.
+			ctx := context.Background()
+			var caller trace.Span
+			if tt.inTrace {
+				ctx, caller = otel.Tracer("test").Start(ctx, "reconcile")
+				defer caller.End()
+			}
+
+			hb.Event(ctx, "lease_taken", "hostname")
+
+			if !tt.wantPut {
+				s.Empty(recorder.Ended())
+
+				return
+			}
+			s.Require().Len(recorder.Ended(), 1)
+			span := recorder.Ended()[0]
+			s.Equal("component.event", span.Name())
+			if tt.inTrace {
+				s.Equal(caller.SpanContext().SpanID(), span.Parent().SpanID())
+			} else {
+				s.False(span.Parent().IsValid())
+			}
+			s.Equal(span.SpanContext().SpanID(), putSpan.SpanID())
+			s.Contains(span.Attributes(), attribute.String("osapi.component.type", "controller"))
+			s.Contains(span.Attributes(), attribute.String("osapi.component.event", "lease_taken"))
+			s.Equal(tt.wantCode, span.Status().Code)
+			s.True(strings.HasPrefix(key, "component.controller.web_server_01.lease_taken."))
+			s.Equal("controller", got.Component)
+			s.Equal("web-server-01", got.Hostname)
+			s.Equal("lease_taken", got.Event)
+			s.Equal("hostname", got.Message)
+			s.False(got.Timestamp.IsZero())
+			if tt.wantLog != "" {
+				s.Contains(logs.String(), tt.wantLog)
+			}
 		})
 	}
 }

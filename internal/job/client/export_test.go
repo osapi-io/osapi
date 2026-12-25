@@ -198,3 +198,10 @@ func ExportPutJob(
 ) (uint64, error) {
 	return c.putJob(ctx, key, value)
 }
+
+func ExportCountHosts(
+	qj *job.QueuedJob,
+	data map[string]interface{},
+) {
+	countHosts(qj, data)
+}

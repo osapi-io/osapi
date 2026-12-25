@@ -91,8 +91,8 @@ osapi client secret vault list
 with 409, whatever its value. `update` writes the next version of a key that
 exists, and a key that is not there is refused with 404.
 `osapi client secret delete` deletes a key. The Secrets page of the UI, in the
-Admin menu, lists the keys of a vault, writes a value with a password field and
-deletes a key.
+Security group, lists the keys of a vault, writes a value with a password field
+and deletes a key.
 
 The permissions:
 
@@ -141,7 +141,7 @@ the job, and that has an encryption key:
   tells.
 
 The seal uses only FIPS 140-3 approved algorithms. [FIPS 140-3 mode](fips.md)
-tells which algorithms, and the FIPS build.
+tells which algorithms, and how the binary starts in FIPS 140-3 mode.
 
 A password is not sealed: the controller hashes it, and the job has only the
 hash.

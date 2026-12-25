@@ -214,6 +214,7 @@ func (m *Manager) List(
 		}
 		out = append(out, st)
 	}
+	span.SetAttributes(attribute.Int("osapi.reconciler.count", len(out)))
 
 	return out, nil
 }
@@ -265,6 +266,69 @@ func (m *Manager) Get(
 	return out, nil
 }
 
+// NamedResult is the last result of one key of the reconciler Name.
+type NamedResult struct {
+	Name string
+	KeyResult
+}
+
+// Results is the last result of each key of each reconciler of the
+// controller, as the reconcile bucket keeps them, in a reconciler.results
+// span. In ModeEach, it has the result of each key on each host.
+func (m *Manager) Results(
+	ctx context.Context,
+) (_ []NamedResult, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.results")
+	defer func() { err = opspan.End(span, err) }()
+	var out []NamedResult
+	for _, d := range m.cfg.Definitions {
+		if d.Process != ProcessController {
+			continue
+		}
+		results, err := m.results(ctx, keyResult+d.Name+".>")
+		if err != nil {
+			return nil, err
+		}
+		for _, res := range results {
+			out = append(out, NamedResult{Name: d.Name, KeyResult: res})
+		}
+	}
+
+	return out, nil
+}
+
+// Timeline is the timeline of the reconciler name, newest first: the last
+// results of each controller that ran it, as many as the timeline keeps. A reconciler of an agent
+// or of NATS keeps no timeline in the bucket, so its timeline is the last result
+// on each host that reports it.
+func (m *Manager) Timeline(
+	ctx context.Context,
+	name string,
+) (_ []KeyResult, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.timeline",
+		attribute.String("osapi.reconciler.name", name))
+	defer func() { err = opspan.End(span, err) }()
+	d, err := m.lookup(name)
+	if err != nil {
+		return nil, err
+	}
+	var out []KeyResult
+	if d.Process != ProcessController {
+		reported, err := m.reported(ctx)
+		if err != nil {
+			return nil, err
+		}
+		_, out = remote(d, reported)
+	} else if out, err = m.results(ctx, keyTimeline+d.Name+".>"); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(a, b KeyResult) int {
+		return cmp.Or(b.Time.Compare(a.Time), strings.Compare(a.Host, b.Host))
+	})
+
+	return append([]KeyResult{}, out...), nil
+}
+
 // results are the stored results whose keys match filter. A result that does
 // not parse is left out.
 func (m *Manager) results(
@@ -312,7 +376,9 @@ func remote(
 	d *Definition,
 	reported []job.ProcessLoops,
 ) (Status, []KeyResult) {
-	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode, NoPause: true}
+	st := Status{
+		Name: d.Name, Does: d.Does, Kind: d.Kind, Process: d.Process, Mode: d.Mode, NoPause: true,
+	}
 	each, results := []Status{}, []KeyResult{}
 	for _, p := range reported {
 		for _, l := range p.Loops {
@@ -430,7 +496,7 @@ func (m *Manager) status(
 	ctx context.Context,
 	d *Definition,
 ) (Status, error) {
-	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode}
+	st := Status{Name: d.Name, Does: d.Does, Kind: d.Kind, Process: d.Process, Mode: d.Mode}
 	if d.Mode == ModeEach {
 		each, err := m.controllers(ctx, d)
 		if err != nil {
@@ -517,16 +583,19 @@ func (m *Manager) controllers(
 }
 
 // merged is st with the status on each host of a ModeEach reconciler: the
-// keys that wait in each queue, the most keys that one saw, the last run,
-// and the error of the first host that has one.
+// keys that wait in each queue, the most keys that one saw, the smallest
+// ready, the last run, and the error of the first host that has one.
 func merged(
 	st Status,
 	each []Status,
 ) Status {
 	st.Leader, st.Hosts = string(ModeEach), each
-	for _, c := range each {
+	for i, c := range each {
 		st.Queue += c.Queue
 		st.Keys = max(st.Keys, c.Keys)
+		if i == 0 || c.Ready < st.Ready {
+			st.Ready = c.Ready
+		}
 		if c.LastRun.After(st.LastRun) {
 			st.LastRun = c.LastRun
 		}

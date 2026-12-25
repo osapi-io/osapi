@@ -30,6 +30,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -61,11 +62,17 @@ var (
 
 // The keys of the reconcile bucket.
 const (
-	keyLease   = "lease."
-	keyStatus  = "status."
-	keyResult  = "result."
-	keyControl = "control."
+	keyLease    = "lease."
+	keyStatus   = "status."
+	keyResult   = "result."
+	keyControl  = "control."
+	keyTimeline = "timeline."
 )
+
+// timelineKeep is how many results the timeline of a reconciler keeps, in each
+// controller in ModeEach. The timeline is a ring of slots, so it never grows and
+// leaves no delete marker.
+var timelineKeep = 200
 
 // The last tokens of the control keys of a reconciler: control.<name>.pause
 // and control.<name>.run.
@@ -103,6 +110,9 @@ type Config struct {
 	// Definitions are the reconcilers. Nil is each registered one. List and
 	// Get also know the ones of the other processes.
 	Definitions []*Definition
+	// Event writes an event of the timeline of the process, such as a lease
+	// that the controller takes or loses, or is nil.
+	Event func(ctx context.Context, event string, message string)
 }
 
 // Manager runs the reconcilers of one process. In the controller it also
@@ -117,6 +127,8 @@ type Manager struct {
 	renew, expire, rewatch, pending, stop time.Duration
 	first, most                           time.Duration
 	now                                   func() time.Time
+	// keep is the size of the timeline of a reconciler.
+	keep int
 	// cancel ends the context of each reconciler, or is nil before Start.
 	// running counts what Stop waits for.
 	cancel  context.CancelFunc
@@ -148,6 +160,7 @@ func New(
 		first:   backoffFirst,
 		most:    backoffMost,
 		now:     nowFn,
+		keep:    timelineKeep,
 	}
 	for _, d := range cfg.Definitions {
 		if d.Process != cfg.Process {
@@ -278,6 +291,18 @@ func (m *Manager) Loops() []job.Loop {
 	return out
 }
 
+// event writes an event of the timeline of the process, when the config has a
+// writer.
+func (m *Manager) event(
+	ctx context.Context,
+	event string,
+	message string,
+) {
+	if m.cfg.Event != nil {
+		m.cfg.Event(ctx, event, message)
+	}
+}
+
 // local tells whether the manager runs in an agent or in NATS: it holds no
 // lease, and never reads or writes the reconcile bucket.
 func (m *Manager) local() bool {
@@ -337,7 +362,9 @@ type runner struct {
 	fresh map[string]bool
 	// failed is the last result of each key whose last outcome is error or
 	// ended.
-	failed  map[string]KeyResult
+	failed map[string]KeyResult
+	// done is each key whose last outcome is done.
+	done    map[string]bool
 	paused  bool
 	gate    chan struct{}
 	lastRun time.Time
@@ -348,6 +375,8 @@ type runner struct {
 	// status holds each write of the status from its read to its put, so
 	// an older status never lands after a newer one.
 	status sync.Mutex
+	// slot is the slot of the timeline that the next result goes in.
+	slot int
 }
 
 // wake puts Tick in the queue, and waits for a run that starts after the call,
@@ -457,14 +486,17 @@ func (r *runner) run(
 		switch {
 		case held && stop == nil:
 			r.m.cfg.Log.Info("took the lease of a reconciler", slog.String("name", r.def.Name))
+			r.m.event(ctx, "lease_taken", r.def.Name)
 			var termCtx context.Context
 			termCtx, stop = context.WithCancel(ctx)
 			r.m.running.Go(func() { r.term(termCtx, r.m.cfg.Host) })
 		case !held && stop != nil:
-			// Another controller can take the lease soon: stop now.
+			// Another controller can take the lease soon: stop now, before the
+			// event, whose write can wait on the NATS that lost the lease.
 			r.m.cfg.Log.Warn("lost the lease of a reconciler", slog.String("name", r.def.Name))
 			stop()
 			stop = nil
+			r.m.event(ctx, "lease_lost", r.def.Name)
 		}
 		select {
 		case <-ctx.Done():
@@ -487,6 +519,7 @@ func (r *runner) term(
 	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
 	r.q, r.known, r.fresh, r.failed = q, map[string]bool{}, map[string]bool{}, map[string]KeyResult{}
+	r.done = map[string]bool{}
 	r.mu.Unlock()
 	defer func() {
 		q.stop()
@@ -496,6 +529,7 @@ func (r *runner) term(
 	}()
 
 	r.stored(ctx, q)
+	r.nextSlot(ctx)
 	for _, src := range r.def.Sources {
 		if src.Bucket != "" {
 			go r.watch(ctx, q, r.m.cfg.Buckets[src.Bucket], src.Pattern, src.Keys)
@@ -545,18 +579,36 @@ func (r *runner) stored(
 }
 
 // record keeps res for the error of the status, until its key has a result that
-// is not a failure.
+// is not a failure, and keeps its key as ready while its outcome is done.
 func (r *runner) record(
 	res KeyResult,
 ) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if res.Outcome == OutcomeDone {
+		r.done[res.Key] = true
+	} else {
+		delete(r.done, res.Key)
+	}
 	if res.Outcome == OutcomeError || res.Outcome == OutcomeEnded {
 		r.failed[res.Key] = res
 
 		return
 	}
 	delete(r.failed, res.Key)
+}
+
+// ready is the keys of known whose last outcome is done, so it is never more
+// than the keys. A tick is not a key. The caller holds r.mu.
+func (r *runner) ready() int {
+	n := 0
+	for key := range r.done {
+		if _, ok := r.known[key]; ok {
+			n++
+		}
+	}
+
+	return n
 }
 
 // every runs fn at each interval until ctx ends.
@@ -702,7 +754,9 @@ func (r *runner) work(
 
 // reconcile runs the handler on key, puts the key in the queue again as
 // its result asks, and writes the result. It is a reconciler.reconcile
-// span of its own: a watch, a timer or a resync starts it, not a request. The
+// span of its own: a watch, a timer or a resync starts it, not a request.
+// The span has the outcome, the revision of the desired state that the
+// handler read and the retries, and the error of a failed run. The
 // handler gets a ctx that ends at the deadline of the reconciler.
 func (r *runner) reconcile(
 	ctx context.Context,
@@ -729,7 +783,8 @@ func (r *runner) reconcile(
 		// the key again.
 		return
 	}
-	if !known && key != Tick && errors.Is(err, jetstream.ErrInvalidKey) {
+	invalid := !known && key != Tick && errors.Is(err, jetstream.ErrInvalidKey)
+	if invalid {
 		// A person ran a key that no bucket can hold. Each run of it fails, so
 		// it ends here: no run comes after it, and it has no result.
 		r.m.cfg.Log.Warn("a reconcile ran a key that no bucket can hold",
@@ -762,6 +817,11 @@ func (r *runner) reconcile(
 		q.forget(key)
 		out.Outcome = OutcomeDone
 	}
+	span.SetAttributes(
+		attribute.String("osapi.reconciler.outcome", string(out.Outcome)),
+		attribute.Int64("osapi.reconciler.revision", int64(out.Revision)),
+		attribute.Int("osapi.reconciler.retries", out.Retries),
+	)
 	if err != nil {
 		r.m.cfg.Log.Warn("a reconcile failed", slog.String("name", r.def.Name),
 			slog.String("key", key), slog.String("outcome", string(out.Outcome)),
@@ -771,6 +831,9 @@ func (r *runner) reconcile(
 	r.mu.Lock()
 	r.lastRun = out.Time
 	r.mu.Unlock()
+	if !invalid {
+		r.remember(ctx, out)
+	}
 	// The result of a key ends with the key: with a delete marker, with a TTL
 	// that ended, which leaves no marker, and with a Forget of the handler. A
 	// run that the handler asked for after that writes no result either.
@@ -788,6 +851,60 @@ func (r *runner) reconcile(
 		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
 		r.m.cfg.Log.Warn("write the result of a reconcile", slog.String("name", r.def.Name),
 			slog.String("error", werr.Error()))
+	}
+}
+
+// nextSlot sets the slot of the timeline after the newest stored result, so a
+// new holder of the lease writes over the oldest one. A read that fails starts
+// at the first slot.
+func (r *runner) nextSlot(
+	ctx context.Context,
+) {
+	if r.m.local() {
+		return
+	}
+	prefix := keyTimeline + r.def.Name + r.own() + "."
+	keys, err := r.m.cfg.KV.KVKeys(ctx, r.m.cfg.Bucket, prefix+"*")
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		r.m.cfg.Log.Warn("read the timeline of a reconciler",
+			slog.String("name", r.def.Name), slog.String("error", err.Error()))
+	}
+	slot, newest := 0, time.Time{}
+	for _, k := range keys {
+		// A slot that does not read or parse is skipped.
+		var res KeyResult
+		entry, err := r.m.read(ctx, k)
+		n, nerr := strconv.Atoi(strings.TrimPrefix(k, prefix))
+		if err == nil && entry != nil && nerr == nil &&
+			json.Unmarshal(entry.Value(), &res) == nil &&
+			res.Time.After(newest) {
+			slot, newest = (n+1)%r.m.keep, res.Time
+		}
+	}
+	r.mu.Lock()
+	r.slot = slot
+	r.mu.Unlock()
+}
+
+// remember writes res in the next slot of the timeline, over the oldest result
+// when the timeline is full. In an agent or in NATS it writes nothing.
+func (r *runner) remember(
+	ctx context.Context,
+	res KeyResult,
+) {
+	if r.m.local() {
+		return
+	}
+	r.mu.Lock()
+	slot := r.slot
+	r.slot = (slot + 1) % r.m.keep
+	r.mu.Unlock()
+	//nolint:errcheck // a result of strings, a count and a time always marshals
+	data, _ := json.Marshal(res)
+	if _, err := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
+		fmt.Sprintf("%s%s%s.%03d", keyTimeline, r.def.Name, r.own(), slot), data); err != nil {
+		r.m.cfg.Log.Warn("write the timeline of a reconciler", slog.String("name", r.def.Name),
+			slog.String("error", err.Error()))
 	}
 }
 
@@ -854,6 +971,7 @@ func (r *runner) forget(
 	if !r.fresh[key] {
 		delete(r.known, key)
 	}
+	delete(r.done, key)
 	r.mu.Unlock()
 	if r.m.local() {
 		return
@@ -880,7 +998,7 @@ func (r *runner) writeStatus(
 	r.mu.Lock()
 	st := Status{
 		Name: r.def.Name, Kind: r.def.Kind, Process: r.def.Process, Mode: r.def.Mode,
-		Leader: leader, Paused: r.paused, Keys: len(r.known), LastRun: r.lastRun,
+		Leader: leader, Paused: r.paused, Keys: len(r.known), Ready: r.ready(), LastRun: r.lastRun,
 		LastErr: r.lastError(),
 		Updated: r.m.now().UTC(), Host: r.m.cfg.Host,
 	}

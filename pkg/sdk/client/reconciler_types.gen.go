@@ -6,6 +6,9 @@ import "time"
 
 // ReconcilerDetail is the ReconcilerDetail of the spec.
 type ReconcilerDetail struct {
+	// What it does, in one sentence.
+	Description string `json:"description"`
+
 	// In mode each, the status on each host that runs it: of each controller, each
 	// agent or each NATS server.
 	Hosts []ReconcilerHost `json:"hosts,omitempty"`
@@ -45,6 +48,10 @@ type ReconcilerDetail struct {
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
 
+	// The keys whose last outcome is done, at most keys. In mode each, the
+	// smallest of the hosts.
+	Ready int `json:"ready,omitempty"`
+
 	// The result of the last reconcile of each key, by key. In mode each, the
 	// result of each key on each host.
 	Results []ReconcilerKeyResult `json:"results"`
@@ -66,6 +73,9 @@ type ReconcilerHost struct {
 
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
+
+	// The keys whose last outcome is done, at most keys.
+	Ready int `json:"ready,omitempty"`
 }
 
 // ReconcilerKeyResult is the ReconcilerKeyResult of the spec.
@@ -110,6 +120,9 @@ type ReconcilerList struct {
 
 // ReconcilerStatus is the ReconcilerStatus of the spec.
 type ReconcilerStatus struct {
+	// What it does, in one sentence.
+	Description string `json:"description"`
+
 	// The keys that its sources saw.
 	Keys int `json:"keys"`
 
@@ -145,4 +158,17 @@ type ReconcilerStatus struct {
 
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
+
+	// The keys whose last outcome is done, at most keys. In mode each, the
+	// smallest of the hosts.
+	Ready int `json:"ready,omitempty"`
+}
+
+// ReconcilerTimeline is the ReconcilerTimeline of the spec.
+type ReconcilerTimeline struct {
+	// The results of the page, newest first.
+	Items []ReconcilerKeyResult `json:"items"`
+
+	// The after of the next page. Empty on the last page.
+	Next string `json:"next,omitempty"`
 }

@@ -41,3 +41,27 @@ func decodeStatus(
 
 	return in, "", true
 }
+
+// decodeTimeline reads the timeline method's input from the request.
+func decodeTimeline(
+	c *echo.Context,
+) (health.TimelineInput, string, bool) {
+	var in health.TimelineInput
+	if msg, ok := server.Query(c, "component", &in.Component); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "host", &in.Host); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "after", &in.After); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

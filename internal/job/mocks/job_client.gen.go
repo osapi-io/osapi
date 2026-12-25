@@ -78,6 +78,21 @@ func (mr *MockJobClientMockRecorder) CheckDrainFlag(ctx, hostname any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckDrainFlag", reflect.TypeOf((*MockJobClient)(nil).CheckDrainFlag), ctx, hostname)
 }
 
+// ComponentTimeline mocks base method.
+func (m *MockJobClient) ComponentTimeline(ctx context.Context, component, hostname string) ([]job.ComponentEvent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ComponentTimeline", ctx, component, hostname)
+	ret0, _ := ret[0].([]job.ComponentEvent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ComponentTimeline indicates an expected call of ComponentTimeline.
+func (mr *MockJobClientMockRecorder) ComponentTimeline(ctx, component, hostname any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComponentTimeline", reflect.TypeOf((*MockJobClient)(nil).ComponentTimeline), ctx, component, hostname)
+}
+
 // ConsumeJobs mocks base method.
 func (m *MockJobClient) ConsumeJobs(ctx context.Context, streamName, consumerName string, handler client.JetStreamMessageHandler, opts *client.ConsumeOptions) error {
 	m.ctrl.T.Helper()
@@ -166,18 +181,18 @@ func (mr *MockJobClientMockRecorder) GetAgent(ctx, hostname any) *gomock.Call {
 }
 
 // GetAgentConfig mocks base method.
-func (m *MockJobClient) GetAgentConfig(ctx context.Context, machineID string) (job.AgentConfig, error) {
+func (m *MockJobClient) GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAgentConfig", ctx, machineID)
+	ret := m.ctrl.Call(m, "GetAgentConfig", ctx, machineID, hostname)
 	ret0, _ := ret[0].(job.AgentConfig)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAgentConfig indicates an expected call of GetAgentConfig.
-func (mr *MockJobClientMockRecorder) GetAgentConfig(ctx, machineID any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) GetAgentConfig(ctx, machineID, hostname any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgentConfig", reflect.TypeOf((*MockJobClient)(nil).GetAgentConfig), ctx, machineID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgentConfig", reflect.TypeOf((*MockJobClient)(nil).GetAgentConfig), ctx, machineID, hostname)
 }
 
 // GetAgentTimeline mocks base method.
@@ -302,18 +317,18 @@ func (mr *MockJobClientMockRecorder) ListDeadLetters(ctx, limit any) *gomock.Cal
 }
 
 // ListJobs mocks base method.
-func (m *MockJobClient) ListJobs(ctx context.Context, statusFilter types.JobStatus, limit, offset int, keep func(string) bool) (*client0.ListJobsResult, error) {
+func (m *MockJobClient) ListJobs(ctx context.Context, statusFilter types.JobStatus, writes bool, limit, offset int, keep func(string) bool) (*client0.ListJobsResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListJobs", ctx, statusFilter, limit, offset, keep)
+	ret := m.ctrl.Call(m, "ListJobs", ctx, statusFilter, writes, limit, offset, keep)
 	ret0, _ := ret[0].(*client0.ListJobsResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListJobs indicates an expected call of ListJobs.
-func (mr *MockJobClientMockRecorder) ListJobs(ctx, statusFilter, limit, offset, keep any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) ListJobs(ctx, statusFilter, writes, limit, offset, keep any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListJobs", reflect.TypeOf((*MockJobClient)(nil).ListJobs), ctx, statusFilter, limit, offset, keep)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListJobs", reflect.TypeOf((*MockJobClient)(nil).ListJobs), ctx, statusFilter, writes, limit, offset, keep)
 }
 
 // Modify mocks base method.
@@ -503,6 +518,20 @@ func (mr *MockJobClientMockRecorder) SetPKISigner(signer any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetPKISigner", reflect.TypeOf((*MockJobClient)(nil).SetPKISigner), signer)
 }
 
+// TimelineEvents mocks base method.
+func (m *MockJobClient) TimelineEvents(ctx context.Context, before int64, fn func(job.TimelineEvent) bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TimelineEvents", ctx, before, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// TimelineEvents indicates an expected call of TimelineEvents.
+func (mr *MockJobClientMockRecorder) TimelineEvents(ctx, before, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TimelineEvents", reflect.TypeOf((*MockJobClient)(nil).TimelineEvents), ctx, before, fn)
+}
+
 // WriteAgentSeen mocks base method.
 func (m *MockJobClient) WriteAgentSeen(ctx context.Context, machineID string) error {
 	m.ctrl.T.Helper()
@@ -518,17 +547,17 @@ func (mr *MockJobClientMockRecorder) WriteAgentSeen(ctx, machineID any) *gomock.
 }
 
 // WriteAgentTimelineEvent mocks base method.
-func (m *MockJobClient) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string) error {
+func (m *MockJobClient) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string, actor job.Actor) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message)
+	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message, actor)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // WriteAgentTimelineEvent indicates an expected call of WriteAgentTimelineEvent.
-func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message, actor any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockJobClient)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockJobClient)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message, actor)
 }
 
 // WriteJobResponse mocks base method.

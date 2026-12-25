@@ -212,7 +212,7 @@ func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 			if tt.noSigner {
 				c.SetPKISigner(nil)
 			}
-			got, err := c.GetAgentConfig(ctx, "m-1")
+			got, err := c.GetAgentConfig(ctx, "m-1", "web-01")
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 				return
@@ -238,7 +238,7 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 					Timeout: time.Second, JobsBucket: "jobs", ConfigBucket: "reconcile",
 				})
 				s.Require().NoError(err)
-				got, err := c.GetAgentConfig(ctx, "m-1")
+				got, err := c.GetAgentConfig(ctx, "m-1", "web-01")
 				s.Require().NoError(err)
 				s.Equal(version, got.Version)
 				s.Equal(labels, got.Labels)
@@ -457,7 +457,7 @@ func (s *AgentConfigPublicTestSuite) TestSignAgentConfigs() {
 		c.SetPKISigner(keys)
 		get("agent-config.m-1", value)
 
-		return c.GetAgentConfig(ctx, "m-1")
+		return c.GetAgentConfig(ctx, "m-1", "web-01")
 	}
 	tests := []struct {
 		name         string

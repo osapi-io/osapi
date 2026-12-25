@@ -29,6 +29,10 @@ components:
       type: object
     ReconcilerDetail:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         hosts:
           description: 'In mode each, the status on each host that runs it: of each controller, each agent or each NATS server.'
           items:
@@ -75,6 +79,10 @@ components:
           description: The keys that wait in its queue.
           example: 0
           type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
+          type: integer
         results:
           description: The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.
           items:
@@ -82,6 +90,7 @@ components:
           type: array
       required:
         - name
+        - description
         - kind
         - process
         - mode
@@ -111,6 +120,10 @@ components:
         queue:
           description: The keys that wait in its queue.
           example: 0
+          type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys.
+          example: 3
           type: integer
       required:
         - host
@@ -170,6 +183,14 @@ components:
         - total_items
         - items
       type: object
+    ReconcilerOutcome:
+      description: ReconcilerOutcome is the outcome of one reconcile of a key.
+      enum:
+        - done
+        - requeue
+        - error
+        - ended
+      type: string
     ReconcilerRunRequest:
       properties:
         key:
@@ -182,6 +203,10 @@ components:
       type: object
     ReconcilerStatus:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         keys:
           description: The keys that its sources saw.
           example: 3
@@ -223,8 +248,13 @@ components:
           description: The keys that wait in its queue.
           example: 0
           type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
+          type: integer
       required:
         - name
+        - description
         - kind
         - process
         - mode
@@ -232,6 +262,19 @@ components:
         - no_pause
         - queue
         - keys
+      type: object
+    ReconcilerTimeline:
+      properties:
+        items:
+          description: The results of the page, newest first.
+          items:
+            $ref: '#/components/schemas/ReconcilerKeyResult'
+          type: array
+        next:
+          description: The after of the next page. Empty on the last page.
+          type: string
+      required:
+        - items
       type: object
   securitySchemes:
     BearerAuth:
@@ -546,6 +589,112 @@ paths:
             key: agents.web-01
             name: hostname
       x-osapi-method: run
+  /api/reconciler/{name}/timeline:
+    get:
+      description: 'Returns the results of the reconciler, newest first, a page at a time: at most limit results, 100 when the request names none. Each controller keeps the last 200 results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so its timeline is the last result on each host. next is the after of the page that follows, and it is empty on the last page.'
+      operationId: GetReconcilerTimeline
+      parameters:
+        - description: The reconciler, from osapi client reconciler list.
+          in: path
+          name: name
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=64
+        - description: Only the results of this key, such as agents.web-01.
+          in: query
+          name: key
+          schema:
+            maxLength: 1024
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=1024
+        - description: 'Only the results with this outcome: done, requeue, error or ended.'
+          in: query
+          name: outcome
+          schema:
+            $ref: '#/components/schemas/ReconcilerOutcome'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+        - description: 'The next of the page before: the page has the results older than it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 19
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=19
+        - description: The most results of the page.
+          in: query
+          name: limit
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=500
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcilerTimeline'
+          description: A page of the results.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No reconciler with the name.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - reconciler:read
+      summary: List the timeline of a reconciler
+      tags:
+        - reconciler
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the timeline of a reconciler
+          input:
+            name: hostname
+        - doc: List the timeline of a reconciler, with --name hostname --outcome error --json
+          input:
+            name: hostname
+            outcome: error
+        - doc: List the timeline of a reconciler, with --name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46
+          input:
+            key: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46
+            name: cluster
+      x-osapi-method: timeline
 tags:
   - description: Show the background loops of osapi, and pause, resume and run those of the controller.
     name: reconciler

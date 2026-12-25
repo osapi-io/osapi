@@ -8,11 +8,12 @@ health of all of the deployment from one endpoint.
 
 ## Endpoints
 
-| Endpoint             | Auth Required | Description                                   |
-| -------------------- | ------------- | --------------------------------------------- |
-| `/api/health`        | No            | Liveness probe: does the process run?         |
-| `/api/health/ready`  | No            | Readiness probe: is it ready for traffic?     |
-| `/api/health/status` | Yes           | Detailed status with component health metrics |
+| Endpoint               | Auth Required | Description                                   |
+| ---------------------- | ------------- | --------------------------------------------- |
+| `/api/health`          | No            | Liveness probe: does the process run?         |
+| `/api/health/ready`    | No            | Readiness probe: is it ready for traffic?     |
+| `/api/health/status`   | Yes           | Detailed status with component health metrics |
+| `/api/health/timeline` | Yes           | The events of each controller and NATS server |
 
 ### Liveness (`/api/health`)
 
@@ -109,6 +110,31 @@ Its `error` has the counts and the names, such as
 error of a reconciler. `osapi client reconciler get --name cluster` shows that,
 with the result of each key. The readiness probe does not read this check, so a
 reconciler with an error does not stop the traffic to the controller.
+
+## The timeline of a component
+
+Each controller and each NATS server writes the events of its own process to the
+state bucket, as an agent writes its timeline. `/api/health/timeline` and
+`osapi client health timeline list` read them, newest first, a page at a time.
+They need the `health:read` permission. `--component` and `--host` show the
+events of one type or of one host. A token with a target scope gets only the
+events of its hosts.
+
+| Event            | When                                               | Message                                     |
+| ---------------- | -------------------------------------------------- | ------------------------------------------- |
+| `started`        | The first registration of the process              | The version                                 |
+| `stopped`        | The process stops                                  |                                             |
+| `health_changed` | A sub-component has a new status                   | The part, the old and new status, the error |
+| `lease_taken`    | The controller takes the lease of a reconciler     | The reconciler                              |
+| `lease_lost`     | Another controller takes the lease of a reconciler | The reconciler                              |
+| `cert_rotated`   | NATS serves its next certificate                   | The previous and current fingerprints       |
+
+The key of an event is `component.<type>.<host>.<event>.<unix nanoseconds>`. The
+bucket has no TTL, and nothing deletes an event. The controller and NATS read
+their config at the start, so a new config is a `stopped` and a `started`. The
+Cluster reconciler applies the config of each host, and
+`osapi client reconciler timeline list --name cluster` shows each apply. A write
+that fails is in the log of the process: the process runs on.
 
 ## Metrics server health probes
 

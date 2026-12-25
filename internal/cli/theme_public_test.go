@@ -393,6 +393,18 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name: "when a span status leads with a 4xx code colors it as a warning",
+			validateFunc: func() {
+				withColor()
+
+				suite.Equal(
+					cli.WarnStyle.Render("404 not found"),
+					cli.ExportRenderCell("STATUS", "404 not found"),
+				)
+				suite.Equal(cli.ValueStyle.Render("200"), cli.RenderStatus("200"))
+			},
+		},
+		{
 			name: "when a styled cell fits by visible width the table does not cut it",
 			validateFunc: func() {
 				withColor()

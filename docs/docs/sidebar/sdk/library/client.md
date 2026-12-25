@@ -169,6 +169,7 @@ the spec.
 | [Agent](../fleet/agent.md)           | Operations related to agent discovery and details.                                                            |
 | [Catalog](../fleet/catalog.md)       | The behaviors, the permissions and the roles that the controller serves, for the UI.                          |
 | [Cluster](../fleet/cluster.md)       | Read and write the Cluster spec, which the Cluster reconciler makes true on each host.                        |
+| [Event](../fleet/event.md)           | What happened on the fleet, from the records that osapi already keeps.                                        |
 | [Health](../fleet/health.md)         | Health check endpoints for liveness, readiness, and detailed status.                                          |
 | [Job](../fleet/job.md)               | Operations related to the job queue.                                                                          |
 | [Pki](../fleet/pki.md)               | The certificates of the fleet, and the rotation of the controller's key and of the NATS server's certificate. |

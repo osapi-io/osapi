@@ -25,7 +25,9 @@ import (
 
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // timelineLog keeps the events that the watcher writes.
@@ -41,9 +43,10 @@ func (l *timelineLog) timeline(
 ) *admissionMocks.MockTimeline {
 	m := admissionMocks.NewMockTimeline(ctrl)
 	m.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, machineID, hostname, event, message string) error {
-			l.events = append(l.events, machineID+" "+hostname+" "+event+": "+message)
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, machineID, hostname, event, message string, actor job.Actor) error {
+			l.events = append(l.events,
+				machineID+" "+hostname+" "+event+" by "+actor.Kind+" "+actor.Name+": "+message)
 
 			return l.err
 		}).
@@ -53,12 +56,13 @@ func (l *timelineLog) timeline(
 }
 
 // TestTimeline: each decision of admission writes one event to the
-// machine's timeline, with its hostname (osapi-io/osapi#1424).
+// machine's timeline, with its hostname (osapi-io/osapi#1424), and who made
+// it: the user of the request, or the join token by its ID, never its secret.
 func (s *StorePublicTestSuite) TestTimeline() {
 	log := &timelineLog{}
 	s.watcher.SetTimeline(log.timeline(gomock.NewController(s.T())))
 	defer s.watcher.SetTimeline(nil)
-	ctx := context.Background()
+	ctx := authtoken.WithSubject(context.Background(), "ops@example.com")
 
 	s.pending("m-1", "web-01")
 	s.Require().NoError(s.watcher.Admit(ctx, "m-1", s.fp))
@@ -67,17 +71,23 @@ func (s *StorePublicTestSuite) TestTimeline() {
 	s.Require().NoError(s.watcher.Reject(ctx, "m-2", "unknown host"))
 	s.pending("m-3", "web-03")
 	s.Require().NoError(s.watcher.Delete(ctx, "m-3"))
+	s.pending("m-5", "web-05")
+	s.Require().NoError(s.watcher.DeleteBy(ctx, "reconciler:cluster", "m-5"))
 	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 	_, err := s.watcher.Join(ctx, joinRequest("osapi_jt_t1.secret"))
 	s.Require().NoError(err)
 
 	s.Equal([]string{
-		"m-1 web-01 admitted: admitted by an operator",
-		"m-1 web-01 revoked: revoked by an operator",
-		"m-2 web-02 rejected: rejected by an operator: unknown host",
-		"m-3 web-03 deleted: deleted by an operator",
-		"m-1 web-01 admitted: admitted by join token t1",
+		"m-1 web-01 admitted by user ops@example.com: admitted",
+		"m-1 web-01 revoked by user ops@example.com: revoked",
+		"m-2 web-02 rejected by user ops@example.com: rejected: unknown host",
+		"m-3 web-03 deleted by user ops@example.com: deleted",
+		"m-5 web-05 deleted by reconciler reconciler:cluster: deleted",
+		"m-1 web-01 admitted by join-token t1: admitted",
 	}, log.events)
+	for _, e := range log.events {
+		s.NotContains(e, "secret")
+	}
 
 	// A decision that fails writes no event.
 	log.events = nil

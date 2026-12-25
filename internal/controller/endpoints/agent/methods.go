@@ -124,7 +124,7 @@ func withConfig(
 	d Deps,
 	info Info,
 ) Info {
-	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID)
+	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID, info.Hostname)
 	if err != nil || cfg.Version == 0 {
 		return info
 	}
@@ -153,7 +153,7 @@ func Drain(
 		return struct{}{}, fmt.Errorf("failed to set drain flag: %w", err)
 	}
 	if err := d.Jobs.WriteAgentTimelineEvent(
-		ctx, info.MachineID, in.Hostname, "drain", "Drain initiated via API",
+		ctx, info.MachineID, in.Hostname, "drain", "drain requested", job.UserActor(ctx),
 	); err != nil {
 		return struct{}{}, err
 	}
@@ -180,7 +180,7 @@ func Undrain(
 		return struct{}{}, fmt.Errorf("failed to delete drain flag: %w", err)
 	}
 	if err := d.Jobs.WriteAgentTimelineEvent(
-		ctx, info.MachineID, in.Hostname, "undrain", "Undrain initiated via API",
+		ctx, info.MachineID, in.Hostname, "undrain", "undrain requested", job.UserActor(ctx),
 	); err != nil {
 		return struct{}{}, err
 	}
@@ -301,8 +301,8 @@ func buildAgentInfo(
 	}
 	for _, te := range a.Timeline {
 		info.Timeline = append(info.Timeline, TimelineEvent{
-			Timestamp: te.Timestamp, Event: te.Event, Hostname: te.Hostname,
-			Message: te.Message, Error: te.Error,
+			Timestamp: te.Timestamp, Event: te.Event, Actor: TimelineActor(te.Actor),
+			Hostname: te.Hostname, Message: te.Message, Error: te.Error,
 		})
 	}
 
@@ -385,7 +385,7 @@ func GetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
-	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID)
+	cfg, err := d.Jobs.GetAgentConfig(ctx, info.MachineID, info.Hostname)
 	if err != nil {
 		return ConfigResponse{}, err
 	}

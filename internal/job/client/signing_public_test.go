@@ -30,6 +30,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -750,6 +751,8 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 		resp      *job.Response
 		registry  func(*jobmocks.MockNATSClient)
 		setupMock func(*jobmocks.MockAgentKeyStore)
+		// timeline checks the event that a rename writes.
+		timeline func(data []byte)
 	}{
 		{
 			name:     "when a hostname update completes and the agent registers the new name, the record takes it",
@@ -758,6 +761,12 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			registry: registers("db-01"),
 			setupMock: func(m *jobmocks.MockAgentKeyStore) {
 				m.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "db-01").Return(nil)
+			},
+			timeline: func(data []byte) {
+				var ev job.TimelineEvent
+				s.Require().NoError(json.Unmarshal(data, &ev))
+				s.Equal("hostname_changed", ev.Event)
+				s.Equal(job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}, ev.Actor)
 			},
 		},
 		{
@@ -827,14 +836,23 @@ func (s *SigningPublicTestSuite) TestFollowRename() {
 			if tt.registry != nil {
 				tt.registry(nc)
 			}
+			if tt.timeline != nil {
+				nc.EXPECT().KVPut(gomock.Any(), "state", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+						tt.timeline(data)
+
+						return 1, nil
+					})
+			}
 			c, err := newTrusted(nc, &client.Options{
 				Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS",
-				RegistryBucket: "registry",
+				RegistryBucket: "registry", StateBucket: "state",
 			})
 			s.Require().NoError(err)
 			c.SetAgentKeyStore(store)
 
-			client.ExportFollowRename(context.Background(), c, tt.req, tt.resp)
+			ctx := authtoken.WithSubject(context.Background(), "ops@example.com")
+			client.ExportFollowRename(ctx, c, tt.req, tt.resp)
 		})
 	}
 }

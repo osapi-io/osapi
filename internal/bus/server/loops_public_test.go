@@ -160,6 +160,7 @@ func (s *LoopsPublicTestSuite) TestStartLoops() {
 				return
 			}
 			s.Require().NoError(err)
+			s.Equal(tc.wantKey != "", server.ExportCerts(srv).Event != nil)
 			if tc.wantKey == "" {
 				return
 			}

@@ -32,6 +32,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -117,7 +118,7 @@ func (w *Watcher) List(
 }
 
 // Get returns the admission record of a machine, or ErrNotFound, in an
-// admission.get span.
+// admission.get span, with the hostname of the record that it read.
 func (w *Watcher) Get(
 	ctx context.Context,
 	machineID string,
@@ -126,6 +127,9 @@ func (w *Watcher) Get(
 		attribute.String("osapi.agent.machine_id", machineID),
 	)
 	record, err := w.get(ctx, machineID)
+	if err == nil {
+		span.SetAttributes(attribute.String("osapi.agent.hostname", record.Hostname))
+	}
 
 	return record, opspan.End(span, err)
 }
@@ -147,7 +151,7 @@ func (w *Watcher) Admit(
 	if err := w.admit(ctx, machineID, fingerprint); err != nil {
 		return opspan.End(span, err)
 	}
-	w.event(ctx, machineID, hostname, "admitted", "admitted by an operator")
+	w.event(ctx, machineID, hostname, "admitted", "admitted", job.UserActor(ctx))
 
 	return opspan.End(span, nil)
 }
@@ -167,7 +171,7 @@ func (w *Watcher) Reject(
 	if err := w.reject(ctx, machineID, reason); err != nil {
 		return opspan.End(span, err)
 	}
-	w.event(ctx, machineID, hostname, "rejected", "rejected by an operator: "+reason)
+	w.event(ctx, machineID, hostname, "rejected", "rejected: "+reason, job.UserActor(ctx))
 
 	return opspan.End(span, nil)
 }
@@ -187,7 +191,7 @@ func (w *Watcher) Revoke(
 	if err := w.revoke(ctx, machineID); err != nil {
 		return opspan.End(span, err)
 	}
-	w.event(ctx, machineID, hostname, "revoked", "revoked by an operator")
+	w.event(ctx, machineID, hostname, "revoked", "revoked", job.UserActor(ctx))
 
 	return opspan.End(span, nil)
 }

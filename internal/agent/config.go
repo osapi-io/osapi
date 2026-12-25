@@ -59,7 +59,7 @@ const ConfigVersionFile = "config.version"
 func (a *Agent) applyConfig(
 	ctx context.Context,
 ) error {
-	cfg, err := a.jobClient.GetAgentConfig(ctx, a.machineID)
+	cfg, err := a.jobClient.GetAgentConfig(ctx, a.machineID, a.currentHostname())
 	if err != nil {
 		return fmt.Errorf("read the agent's config: %w", err)
 	}

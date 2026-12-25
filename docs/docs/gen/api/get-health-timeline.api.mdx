@@ -1,0 +1,69 @@
+---
+id: get-health-timeline
+title: "The timeline of the controllers and the NATS servers"
+description: "Returns the events of each controller and each NATS server, newest first, a page at a time: at most limit events, 100 when the request names none. Each process writes its own events: started, stopped, health_changed for a part whose status changed, lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch of the certificate of NATS. next is the after of the page that follows, and it is empty on the last page. A token with a target scope gets only the events of its hosts."
+sidebar_label: "The timeline of the controllers and the NATS servers"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"The timeline of the controllers and the NATS servers"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/health/timeline"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the events of each controller and each NATS server, newest first, a page at a time: at most limit events, 100 when the request names none. Each process writes its own events: started, stopped, health_changed for a part whose status changed, lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch of the certificate of NATS. next is the after of the page that follows, and it is empty on the last page. A token with a target scope gets only the events of its hosts.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-health-timeline.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-health-timeline.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-health-timeline.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

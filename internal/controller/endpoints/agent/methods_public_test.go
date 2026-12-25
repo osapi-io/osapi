@@ -60,7 +60,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.jobs = mocks.NewMockJobs(s.ctrl)
 	// List and Get read the controller's config of each agent.
-	s.jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any()).
+	s.jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
 	s.ctx = context.Background()
 }
@@ -203,6 +203,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				}},
 				Timeline: []job.TimelineEvent{{
 					Timestamp: at, Event: "drain", Hostname: "server1", Message: "m", Error: "e",
+					Actor: job.Actor{Kind: job.ActorUser, Name: "ops@example.com"},
 				}},
 				KeyStored: true,
 				Verified:  true,
@@ -243,6 +244,10 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 					"a condition that does not hold is left out",
 				)
 				s.Equal("e", got.Timeline[0].Error)
+				s.Equal(
+					agent.TimelineActor{Kind: job.ActorUser, Name: "ops@example.com"},
+					got.Timeline[0].Actor,
+				)
 				s.True(*got.KeyStored)
 				s.True(*got.Verified)
 			},
@@ -444,7 +449,8 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "drain",
-						"Drain initiated via API").
+						"drain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -494,7 +500,8 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "drain",
-						"Drain initiated via API").
+						"drain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(errBoom)
 			},
 			wantErr: errBoom,
@@ -505,7 +512,11 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			_, err := agent.Drain(s.ctx, s.deps(), agent.DrainInput{Hostname: "server1"})
+			_, err := agent.Drain(
+				authtoken.WithSubject(s.ctx, "ops@example.com"),
+				s.deps(),
+				agent.DrainInput{Hostname: "server1"},
+			)
 
 			s.check(err, tc.wantErr, tc.wantErrMsg)
 		})
@@ -530,7 +541,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -541,7 +553,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -576,7 +589,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(errBoom)
 			},
 			wantErr: errBoom,
@@ -587,7 +601,11 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			_, err := agent.Undrain(s.ctx, s.deps(), agent.UndrainInput{Hostname: "server1"})
+			_, err := agent.Undrain(
+				authtoken.WithSubject(s.ctx, "ops@example.com"),
+				s.deps(),
+				agent.UndrainInput{Hostname: "server1"},
+			)
 
 			s.check(err, tc.wantErr, tc.wantErrMsg)
 		})
@@ -684,7 +702,9 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.jobs = mocks.NewMockJobs(s.ctrl)
 		s.jobs.EXPECT().ListAgents(gomock.Any()).
 			Return([]job.AgentInfo{{MachineID: "m-1", Hostname: "server1", ConfigVersion: 2}}, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(job.AgentConfig{Version: 3}, nil)
+		s.jobs.EXPECT().
+			GetAgentConfig(gomock.Any(), "m-1", "server1").
+			Return(job.AgentConfig{Version: 3}, nil)
 		got, err := agent.List(context.Background(), s.deps(), agent.ListInput{})
 		s.Require().NoError(err)
 		s.Equal(3, got.Items[0].ConfigWanted)
@@ -692,14 +712,18 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 
 		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").
 			Return(&job.AgentInfo{MachineID: "m-1", Hostname: "server1", ConfigVersion: 3}, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(job.AgentConfig{Version: 3}, nil)
+		s.jobs.EXPECT().
+			GetAgentConfig(gomock.Any(), "m-1", "server1").
+			Return(job.AgentConfig{Version: 3}, nil)
 		one, err := agent.Get(context.Background(), s.deps(), agent.GetInput{Hostname: "server1"})
 		s.Require().NoError(err)
 		s.False(one.ConfigBehind)
 
 		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").
 			Return(&job.AgentInfo{MachineID: "m-1", Hostname: "server1"}, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(job.AgentConfig{}, errBoom)
+		s.jobs.EXPECT().
+			GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
+			Return(job.AgentConfig{}, errBoom)
 		one, err = agent.Get(context.Background(), s.deps(), agent.GetInput{Hostname: "server1"})
 		s.Require().NoError(err, "a config that cannot be read leaves it out")
 		s.Zero(one.ConfigWanted)
@@ -713,7 +737,7 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		// A mock with no default read of the config.
 		s.jobs = mocks.NewMockJobs(s.ctrl)
 		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").
+		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 			Return(job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}, UpdatedAt: at}, nil)
 		got, err := agent.GetConfig(ctx, s.deps(), agent.ConfigGetInput{Hostname: "server1"})
 		s.Require().NoError(err)
@@ -724,7 +748,9 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		// A mock with no default read of the config.
 		s.jobs = mocks.NewMockJobs(s.ctrl)
 		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(job.AgentConfig{}, nil)
+		s.jobs.EXPECT().
+			GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
+			Return(job.AgentConfig{}, nil)
 		got, err := agent.GetConfig(ctx, s.deps(), agent.ConfigGetInput{Hostname: "server1"})
 		s.Require().NoError(err)
 		s.Zero(got.Version)
@@ -741,7 +767,9 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		// A mock with no default read of the config.
 		s.jobs = mocks.NewMockJobs(s.ctrl)
 		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
-		s.jobs.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(job.AgentConfig{}, errBoom)
+		s.jobs.EXPECT().
+			GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
+			Return(job.AgentConfig{}, errBoom)
 		_, err := agent.GetConfig(ctx, s.deps(), agent.ConfigGetInput{Hostname: "server1"})
 		s.ErrorIs(err, errBoom)
 	})

@@ -47,6 +47,11 @@ func (ContentType) Doc() string {
 	return "ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts."
 }
 
+// Doc is what EventKind is, from its doc comment.
+func (EventKind) Doc() string {
+	return "EventKind is the record of an event of the fleet. It is one of Values."
+}
+
 // Doc is what FIPSMode is, from its doc comment.
 func (FIPSMode) Doc() string {
 	return "FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140."
@@ -95,6 +100,11 @@ func (Permission) Doc() string {
 // Doc is what Reason is, from its doc comment.
 func (Reason) Doc() string {
 	return "Reason is the reason of an error answer, one of its Values. A program branches on it, so a reason outside the list breaks the contract of the spec's ErrorResponse."
+}
+
+// Doc is what ReconcilerOutcome is, from its doc comment.
+func (ReconcilerOutcome) Doc() string {
+	return "ReconcilerOutcome is the outcome of one reconcile of a key."
 }
 
 // Doc is what RowStatus is, from its doc comment.
@@ -151,6 +161,10 @@ func All() []TypeSpec {
 		Name:   "ContentType",
 		Values: names(ContentType("").Values()),
 	}, {
+		Doc:    EventKind("").Doc(),
+		Name:   "EventKind",
+		Values: names(EventKind("").Values()),
+	}, {
 		Doc:    FIPSMode("").Doc(),
 		Name:   "FIPSMode",
 		Values: names(FIPSMode("").Values()),
@@ -190,6 +204,10 @@ func All() []TypeSpec {
 		Doc:    Reason("").Doc(),
 		Name:   "Reason",
 		Values: names(Reason("").Values()),
+	}, {
+		Doc:    ReconcilerOutcome("").Doc(),
+		Name:   "ReconcilerOutcome",
+		Values: names(ReconcilerOutcome("").Values()),
 	}, {
 		Doc:    RowStatus("").Doc(),
 		Name:   "RowStatus",

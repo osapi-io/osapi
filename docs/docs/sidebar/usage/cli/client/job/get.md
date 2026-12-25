@@ -28,6 +28,8 @@ $ osapi client job get --id 550e8400-e29b-41d4-a716-446655440000
   [38;2;176;48;176mStatus:[0m    [38;2;103;234;147mcompleted[0m
   [38;2;176;48;176mCreated:[0m   2026-01-15 09:58:12
   [38;2;176;48;176mTarget:[0m    web-01
+  [38;2;176;48;176mDone:[0m      1
+  [38;2;176;48;176mExpected:[0m  1
   [38;2;176;48;176mHostname:[0m  web-01
   [38;2;176;48;176mUpdated:[0m   2026-01-15 09:58:13
   [38;2;176;48;176mChanged:[0m   yes
@@ -72,6 +74,8 @@ With `--json`, the API's response:
       "value": "1"
     }
   },
+  "hosts_done": 1,
+  "hosts_expected": 1,
   "hostname": "web-01",
   "updated_at": "2026-01-15T09:58:13Z",
   "changed": true,

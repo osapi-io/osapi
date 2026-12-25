@@ -23,7 +23,6 @@ tmp/
 # UI
 ui/dist/
 ui/node_modules/
-ui/.just/remote/
 
 # Compiled example binaries
 examples/**

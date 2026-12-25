@@ -38,10 +38,10 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 	// expect expects cfg, and its timeline event config_applied with the text
 	// event, when event is not "".
 	expect := func(cfg job.AgentConfig, event string) {
-		s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1").Return(cfg, nil)
+		s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).Return(cfg, nil)
 		if event != "" {
 			s.mockJobClient.EXPECT().
-				WriteAgentTimelineEvent(gomock.Any(), "m-1", gomock.Any(), "config_applied", event).
+				WriteAgentTimelineEvent(gomock.Any(), "m-1", gomock.Any(), "config_applied", event, gomock.Any()).
 				Return(nil)
 		}
 	}
@@ -157,7 +157,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			labels: map[string]string{"group": "db"},
 			setup: func(*agent.Agent) {
 				s.mockJobClient.EXPECT().
-					GetAgentConfig(gomock.Any(), "m-1").
+					GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 					Return(job.AgentConfig{}, errors.New("nats down"))
 			},
 			wantErr: "read the agent's config: nats down",
@@ -326,10 +326,10 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 		{
 			name: "when the agent has no labels of its own, it takes the config's",
 			setup: func(*agent.Agent) {
-				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1").
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, Labels: web}, nil)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(_ *agent.Agent, labels map[string]string, _ int) {
@@ -348,10 +348,10 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				var consumerCancel context.CancelFunc
 				consumerCtx, consumerCancel = context.WithCancel(ctx)
 				agent.SetAgentLifecycle(ctx, consumerCtx, a, cancel, consumerCancel)
-				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1").
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, Labels: web}, nil)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).

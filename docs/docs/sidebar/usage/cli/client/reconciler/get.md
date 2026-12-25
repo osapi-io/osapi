@@ -28,16 +28,18 @@ The command prints:
 ```ansi
 $ osapi client reconciler get --name hostname
 [1;38;2;0;213;255mReconciler:[0m
-  [38;2;176;48;176mName:[0m      hostname
-  [38;2;176;48;176mKind:[0m      AgentHostname
-  [38;2;176;48;176mProcess:[0m   controller
-  [38;2;176;48;176mMode:[0m      leader
-  [38;2;176;48;176mLeader:[0m    controller-01
-  [38;2;176;48;176mPaused:[0m    no
-  [38;2;176;48;176mNo pause:[0m  no
-  [38;2;176;48;176mQueue:[0m     0
-  [38;2;176;48;176mKeys:[0m      2
-  [38;2;176;48;176mLast run:[0m  30s
+  [38;2;176;48;176mName:[0m         hostname
+  [38;2;176;48;176mDescription:[0m  Renames the record of each admitted machine to the hostname that its signed registration reports.
+  [38;2;176;48;176mKind:[0m         AgentHostname
+  [38;2;176;48;176mProcess:[0m      controller
+  [38;2;176;48;176mMode:[0m         leader
+  [38;2;176;48;176mLeader:[0m       controller-01
+  [38;2;176;48;176mPaused:[0m       no
+  [38;2;176;48;176mNo pause:[0m     no
+  [38;2;176;48;176mQueue:[0m        0
+  [38;2;176;48;176mKeys:[0m         2
+  [38;2;176;48;176mReady:[0m        1
+  [38;2;176;48;176mLast run:[0m     30s
 
 [1;38;2;255;0;255magents.web-01:[0m
   [38;2;176;143;0mHost:[0m      controller-01
@@ -65,6 +67,7 @@ With `--json`, the API's response:
 ```json
 {
   "name": "hostname",
+  "description": "Renames the record of each admitted machine to the hostname that its signed registration reports.",
   "kind": "AgentHostname",
   "process": "controller",
   "mode": "leader",
@@ -73,6 +76,7 @@ With `--json`, the API's response:
   "no_pause": false,
   "queue": 0,
   "keys": 2,
+  "ready": 1,
   "last_run": "2026-01-15T09:59:30Z",
   "results": [
     {
@@ -99,22 +103,24 @@ The command prints:
 ```ansi
 $ osapi client reconciler get --name revocation
 [1;38;2;0;213;255mReconciler:[0m
-  [38;2;10;143;176mName:[0m        revocation
-  [38;2;10;143;176mKind:[0m        NATSRevocation
-  [38;2;10;143;176mProcess:[0m     controller
-  [38;2;10;143;176mMode:[0m        each
-  [38;2;10;143;176mLeader:[0m      each
-  [38;2;10;143;176mPaused:[0m      no
-  [38;2;10;143;176mNo pause:[0m    no
-  [38;2;10;143;176mQueue:[0m       0
-  [38;2;10;143;176mKeys:[0m        1
-  [38;2;10;143;176mLast run:[0m    30s
-  [38;2;10;143;176mLast error:[0m  controller-02: read the account: file does not exist
+  [38;2;10;143;176mName:[0m         revocation
+  [38;2;10;143;176mDescription:[0m  Sends the revoked NATS users of the agents to the NATS server each minute, so a server that started again has them.
+  [38;2;10;143;176mKind:[0m         NATSRevocation
+  [38;2;10;143;176mProcess:[0m      controller
+  [38;2;10;143;176mMode:[0m         each
+  [38;2;10;143;176mLeader:[0m       each
+  [38;2;10;143;176mPaused:[0m       no
+  [38;2;10;143;176mNo pause:[0m     no
+  [38;2;10;143;176mQueue:[0m        0
+  [38;2;10;143;176mKeys:[0m         1
+  [38;2;10;143;176mReady:[0m        0
+  [38;2;10;143;176mLast run:[0m     30s
+  [38;2;10;143;176mLast error:[0m   controller-02: read the account: file does not exist
 
 [1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mLAST RUN  [0m[38;2;176;48;176mLAST ERROR[0m
-  controller-01  0      1     30s
-  controller-02  0      1     30s       read the account: file does not exist
+  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mREADY  [0m[38;2;176;48;176mLAST RUN  [0m[38;2;176;48;176mLAST ERROR[0m
+  controller-01  0      1     1      30s
+  controller-02  0      1     0      30s       read the account: file does not exist
 
 [1;38;2;255;209;0mtick:[0m
   [38;2;58;143;20mHost:[0m      controller-01
@@ -142,6 +148,7 @@ With `--json`, the API's response:
 ```json
 {
   "name": "revocation",
+  "description": "Sends the revoked NATS users of the agents to the NATS server each minute, so a server that started again has them.",
   "kind": "NATSRevocation",
   "process": "controller",
   "mode": "each",
@@ -157,6 +164,7 @@ With `--json`, the API's response:
       "host": "controller-01",
       "queue": 0,
       "keys": 1,
+      "ready": 1,
       "last_run": "2026-01-15T09:59:30Z"
     },
     {
@@ -192,16 +200,18 @@ The command prints:
 ```ansi
 $ osapi client reconciler get --name cluster
 [1;38;2;0;213;255mReconciler:[0m
-  [38;2;176;48;176mName:[0m      cluster
-  [38;2;176;48;176mKind:[0m      Cluster
-  [38;2;176;48;176mProcess:[0m   controller
-  [38;2;176;48;176mMode:[0m      leader
-  [38;2;176;48;176mLeader:[0m    controller-01
-  [38;2;176;48;176mPaused:[0m    no
-  [38;2;176;48;176mNo pause:[0m  no
-  [38;2;176;48;176mQueue:[0m     0
-  [38;2;176;48;176mKeys:[0m      2
-  [38;2;176;48;176mLast run:[0m  30s
+  [38;2;176;48;176mName:[0m         cluster
+  [38;2;176;48;176mDescription:[0m  Makes each host of the Cluster spec run the components, the version and the enabled list that the spec gives it, and removes osapi from a host with remove.
+  [38;2;176;48;176mKind:[0m         Cluster
+  [38;2;176;48;176mProcess:[0m      controller
+  [38;2;176;48;176mMode:[0m         leader
+  [38;2;176;48;176mLeader:[0m       controller-01
+  [38;2;176;48;176mPaused:[0m       no
+  [38;2;176;48;176mNo pause:[0m     no
+  [38;2;176;48;176mQueue:[0m        0
+  [38;2;176;48;176mKeys:[0m         2
+  [38;2;176;48;176mReady:[0m        0
+  [38;2;176;48;176mLast run:[0m     30s
 
 [1;38;2;255;0;255m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46:[0m
   [38;2;176;143;0mHost:[0m      controller-01
@@ -229,6 +239,7 @@ With `--json`, the API's response:
 ```json
 {
   "name": "cluster",
+  "description": "Makes each host of the Cluster spec run the components, the version and the enabled list that the spec gives it, and removes osapi from a host with remove.",
   "kind": "Cluster",
   "process": "controller",
   "mode": "leader",
@@ -266,20 +277,22 @@ The command prints:
 ```ansi
 $ osapi client reconciler get --name nats-heartbeat
 [1;38;2;0;213;255mReconciler:[0m
-  [38;2;10;143;176mName:[0m      nats-heartbeat
-  [38;2;10;143;176mKind:[0m      NATSRegistration
-  [38;2;10;143;176mProcess:[0m   nats
-  [38;2;10;143;176mMode:[0m      each
-  [38;2;10;143;176mLeader:[0m    each
-  [38;2;10;143;176mPaused:[0m    no
-  [38;2;10;143;176mNo pause:[0m  yes
-  [38;2;10;143;176mQueue:[0m     0
-  [38;2;10;143;176mKeys:[0m      0
-  [38;2;10;143;176mLast run:[0m  30s
+  [38;2;10;143;176mName:[0m         nats-heartbeat
+  [38;2;10;143;176mDescription:[0m  Writes the registration of the NATS server to the registry.
+  [38;2;10;143;176mKind:[0m         NATSRegistration
+  [38;2;10;143;176mProcess:[0m      nats
+  [38;2;10;143;176mMode:[0m         each
+  [38;2;10;143;176mLeader:[0m       each
+  [38;2;10;143;176mPaused:[0m       no
+  [38;2;10;143;176mNo pause:[0m     yes
+  [38;2;10;143;176mQueue:[0m        0
+  [38;2;10;143;176mKeys:[0m         0
+  [38;2;10;143;176mReady:[0m        0
+  [38;2;10;143;176mLast run:[0m     30s
 
 [1;38;2;255;0;255mHosts (1):[0m
-  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mLAST RUN[0m
-  controller-01  0      0     30s
+  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mREADY  [0m[38;2;176;48;176mLAST RUN[0m
+  controller-01  0      0     0      30s
 
 [1;38;2;255;209;0mtick:[0m
   [38;2;176;143;0mHost:[0m      controller-01
@@ -298,6 +311,7 @@ With `--json`, the API's response:
 ```json
 {
   "name": "nats-heartbeat",
+  "description": "Writes the registration of the NATS server to the registry.",
   "kind": "NATSRegistration",
   "process": "nats",
   "mode": "each",

@@ -26,6 +26,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -134,6 +135,14 @@ var StatusTones = map[string]string{
 	"revoked":         ToneErr,
 	"refused":         ToneErr,
 	"ended":           ToneErr,
+}
+
+// A 4xx code leads the status of a trace's HTTP span, as in 404 not found:
+// the client asked for something wrong, which needs attention.
+func init() {
+	for code := 400; code < 500; code++ {
+		StatusTones[strconv.Itoa(code)] = ToneWarn
+	}
 }
 
 // toneStyles is the style of each tone.

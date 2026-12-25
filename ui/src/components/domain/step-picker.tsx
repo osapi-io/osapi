@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
+import { TextLink } from "@/components/ui/text-link";
 import type { Permission } from "@/lib/permissions";
 import { ListBox } from "@/components/ui/list-box";
-import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, Info, Lock, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, Plus } from "lucide-react";
 import { SearchBox } from "@/components/ui/search-box";
 import { Text } from "@/components/ui/text";
 import { KindMark } from "@/components/domain/method-kind";
+import { methodKindLabels, type MethodKind } from "@/lib/catalog";
 import { useCatalog } from "@/hooks/use-catalog";
 import { stepMatches, type StepDef } from "@/lib/catalog-index";
 
@@ -74,7 +75,7 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
         value={query}
         onChange={setQuery}
         onClose={() => setQuery("")}
-        placeholder="Find a method, such as dns update"
+        placeholder="Find a behavior or a method"
         autoFocus={false}
         inputClassName="min-w-0 flex-1"
       />
@@ -85,7 +86,7 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
       )}
       {areas.map((a) => (
         <div key={a.name}>
-          <h3 className="mb-1 px-1 text-xs font-semibold text-text-muted">
+          <h3 className="mb-1 px-1 text-small font-semibold text-text-muted">
             {a.label}
           </h3>
           <ListBox>
@@ -107,19 +108,10 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
                     ) : (
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                     )}
-                    <span className="flex-1 truncate text-sm font-medium text-white">
+                    <span className="min-w-0 flex-1 break-words text-body font-medium text-white">
                       {g.title}
                     </span>
-                    <span className="flex gap-0.5">
-                      {g.steps.map((s) => (
-                        <KindMark
-                          key={s.run}
-                          kind={s.kind}
-                          locked={!allowed(s.permission)}
-                          title={s.run}
-                        />
-                      ))}
-                    </span>
+                    <KindCounts steps={g.steps} allowed={allowed} />
                   </button>
                   {isOpen && (
                     <ul className="border-t border-border/60 bg-surface py-1">
@@ -133,13 +125,12 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
                       ))}
                       {g.behavior && (
                         <li className="px-3 pb-1 pt-0.5">
-                          <Link
+                          <TextLink
                             to={`/behaviors/${g.behavior}`}
-                            className="inline-flex items-center gap-1 pl-5 text-xs text-text-muted hover:text-text"
+                            className="pl-5 text-small"
                           >
-                            <Info className="h-3 w-3" />
                             About {g.title}
-                          </Link>
+                          </TextLink>
                         </li>
                       )}
                     </ul>
@@ -151,6 +142,43 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+const kinds: MethodKind[] = ["read", "write", "action"];
+
+/**
+ * KindCounts is how many reads, writes and actions a behavior has, as R 2
+ * W 3 A 5, so that a behavior with many methods keeps its whole name. The
+ * tooltip of a mark names its methods; a mark is faint when the role can
+ * run none of them.
+ */
+function KindCounts({
+  steps,
+  allowed,
+}: {
+  steps: StepDef[];
+  allowed: (permission: Permission | undefined) => boolean;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      {kinds.map((k) => {
+        const of = steps.filter((s) => s.kind === k);
+        if (of.length === 0) return null;
+        return (
+          <span key={k} className="inline-flex items-center gap-1">
+            <KindMark
+              kind={k}
+              locked={!of.some((s) => allowed(s.permission))}
+              title={`${of.length} ${methodKindLabels[k].toLowerCase()}: ${of
+                .map((s) => s.run)
+                .join(", ")}`}
+            />
+            <span className="text-small text-text-muted">{of.length}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -177,10 +205,12 @@ function MethodRow({
         className="group flex w-full items-center gap-2 py-1.5 pl-8 pr-3 text-left transition-colors hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <KindMark kind={s.kind} />
-        <span className="font-mono text-xs text-text">
+        <span className="font-mono text-code text-text">
           {s.label.toLowerCase()}
         </span>
-        <span className="flex-1 truncate text-xs text-text-muted">{s.doc}</span>
+        <span className="flex-1 truncate text-small text-text-muted">
+          {s.doc}
+        </span>
         {allowed ? (
           <Plus className="h-3.5 w-3.5 shrink-0 text-text-muted/40 group-hover:text-text" />
         ) : (

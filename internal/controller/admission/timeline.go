@@ -23,12 +23,21 @@ package admission
 import (
 	"context"
 	"log/slog"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // Timeline is where the watcher writes the lifecycle events of a machine:
 // the timeline of the agent, under its machine ID. The job client is one.
 type Timeline interface {
-	WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string) error
+	WriteAgentTimelineEvent(
+		ctx context.Context,
+		machineID, hostname, event, message string,
+		actor job.Actor,
+	) error
 }
 
 // SetTimeline gives the watcher the timeline of the agents, which each
@@ -40,20 +49,21 @@ func (w *Watcher) SetTimeline(
 	w.timeline = t
 }
 
-// event writes the lifecycle event of machineID to its timeline. A failed
-// write is logged: the decision stands without it.
+// event writes the lifecycle event of machineID to its timeline, made by
+// actor. A failed write is logged: the decision stands without it.
 func (w *Watcher) event(
 	ctx context.Context,
 	machineID string,
 	hostname string,
 	event string,
 	message string,
+	actor job.Actor,
 ) {
 	if w.timeline == nil {
 		return
 	}
 	if err := w.timeline.WriteAgentTimelineEvent(
-		context.WithoutCancel(ctx), machineID, hostname, event, message,
+		context.WithoutCancel(ctx), machineID, hostname, event, message, actor,
 	); err != nil {
 		w.logger.Warn("failed to write a timeline event",
 			slog.String("machine_id", machineID),
@@ -63,7 +73,8 @@ func (w *Watcher) event(
 	}
 }
 
-// hostnameOf is the hostname of machineID's record, or "".
+// hostnameOf is the hostname of machineID's record, or "". It names the
+// host on the span of ctx, the span of the admission operation.
 func (w *Watcher) hostnameOf(
 	ctx context.Context,
 	machineID string,
@@ -72,6 +83,7 @@ func (w *Watcher) hostnameOf(
 	if err != nil {
 		return ""
 	}
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("osapi.agent.hostname", r.Hostname))
 
 	return r.Hostname
 }

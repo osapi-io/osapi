@@ -35,7 +35,8 @@ type TraceNode struct {
 	Span TraceSpan `json:"span"`
 
 	// The job's status on a job.process, changed or unchanged on a behavior write,
-	// and ok or error on other spans.
+	// the code and its words on an HTTP request that the client got wrong, such as
+	// 404 not found, and ok or error on other spans.
 	Status string `json:"status"`
 }
 

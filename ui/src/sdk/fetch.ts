@@ -2,6 +2,13 @@ import { getAuthToken } from "@/lib/auth-token";
 
 const API_BASE_URL = import.meta.env.OSAPI_API_URL || "";
 
+/**
+ * The event that apiFetch sends on window when the API refuses the token of
+ * the session with a 401: the token expired, or the controller does not
+ * accept it now. SessionProvider then shows the sign-in page.
+ */
+export const SESSION_EXPIRED = "osapi:session-expired";
+
 export const apiFetch = async <T>(
   url: string,
   options?: RequestInit,
@@ -19,13 +26,20 @@ export const apiFetch = async <T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
+  const own = options?.headers as Record<string, string> | undefined;
   const res = await fetch(`${API_BASE_URL}${url}`, {
     ...options,
     headers: {
       ...headers,
-      ...(options?.headers as Record<string, string>),
+      ...own,
     },
   });
+
+  // The sign-in page sends its own token to check it, and reads the 401
+  // itself.
+  if (res.status === 401 && token && !own?.Authorization) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED));
+  }
 
   return {
     data: await body(res),

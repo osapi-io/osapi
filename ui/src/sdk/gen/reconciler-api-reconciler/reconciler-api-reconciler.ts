@@ -6,9 +6,11 @@
  */
 import type {
   ErrorResponse,
+  GetReconcilerTimelineParams,
   ReconcilerDetail,
   ReconcilerList,
-  ReconcilerRunRequest
+  ReconcilerRunRequest,
+  ReconcilerTimeline
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -335,6 +337,78 @@ export const runReconciler = async (name: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(reconcilerRunRequest)
+  }
+);}
+
+
+export type getReconcilerTimelineResponse200 = {
+  data: ReconcilerTimeline
+  status: 200
+}
+
+export type getReconcilerTimelineResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getReconcilerTimelineResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getReconcilerTimelineResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getReconcilerTimelineResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getReconcilerTimelineResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getReconcilerTimelineResponseSuccess = (getReconcilerTimelineResponse200) & {
+  headers: Headers;
+};
+export type getReconcilerTimelineResponseError = (getReconcilerTimelineResponse400 | getReconcilerTimelineResponse401 | getReconcilerTimelineResponse403 | getReconcilerTimelineResponse404 | getReconcilerTimelineResponse500) & {
+  headers: Headers;
+};
+
+export type getReconcilerTimelineResponse = (getReconcilerTimelineResponseSuccess | getReconcilerTimelineResponseError)
+
+export const getGetReconcilerTimelineUrl = (name: string,
+    params?: GetReconcilerTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reconciler/${name}/timeline?${stringifiedParams}` : `/api/reconciler/${name}/timeline`
+}
+
+/**
+ * Returns the results of the reconciler, newest first, a page at a time: at most limit results, 100 when the request names none. Each controller keeps the last 200 results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so its timeline is the last result on each host. next is the after of the page that follows, and it is empty on the last page.
+ * @summary List the timeline of a reconciler
+ */
+export const getReconcilerTimeline = async (name: string,
+    params?: GetReconcilerTimelineParams, options?: Parameters<typeof apiFetch>[1]): Promise<getReconcilerTimelineResponse> => {
+
+  return apiFetch<getReconcilerTimelineResponse>(getGetReconcilerTimelineUrl(name,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

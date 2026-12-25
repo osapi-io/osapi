@@ -72,13 +72,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # This job is not the build of the minimum, which go.yml runs: it takes
       # the Go of .mise.toml, as a developer does. setup-go cannot read that
-      # file.
-      - name: Read the Go version
+      # file. GOFIPS140 of its [env] makes the binary under test the FIPS
+      # build.
+      - name: Read the Go version and GOFIPS140
         id: go
         run: |
           version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
           [ -n "$version" ]
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          fips=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$fips" ]
+          echo "GOFIPS140=$fips" >> "$GITHUB_ENV"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

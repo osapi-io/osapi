@@ -11,9 +11,9 @@ import { getHealthStatus } from "@/sdk/gen/health-check-api-health/health-check-
 import { Key, LogIn } from "lucide-react";
 
 export function SignIn() {
-  const { setToken } = useSession();
+  const { setToken, notice } = useSession();
   const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(notice);
 
   const [checking, setChecking] = useState(false);
 
@@ -64,8 +64,8 @@ export function SignIn() {
             alt="OSAPI"
             className="mx-auto mb-4 h-12 w-auto"
           />
-          <h1 className="text-2xl font-bold text-white">Sign in to OSAPI</h1>
-          <p className="mt-2 text-sm text-text-muted">
+          <h1 className="text-title text-white">Sign in to OSAPI</h1>
+          <p className="mt-2 text-body text-text-muted">
             Paste a JWT token to authenticate
           </p>
         </div>

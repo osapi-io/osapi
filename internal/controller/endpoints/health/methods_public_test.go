@@ -25,7 +25,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
@@ -37,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -216,6 +219,112 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 
 			s.Require().NoError(err)
 			tc.validateFunc(got)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestTimeline() {
+	base := time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
+	at := func(sec int) time.Time { return base.Add(time.Duration(sec) * time.Second) }
+	events := []job.ComponentEvent{
+		{
+			Timestamp: at(4),
+			Component: "controller",
+			Hostname:  "hub",
+			Event:     "lease_taken",
+			Message:   "hostname",
+		},
+		{Timestamp: at(3), Component: "nats", Hostname: "web-01", Event: "started"},
+		{Timestamp: at(3), Component: "controller", Hostname: "hub", Event: "started"},
+		{Timestamp: at(1), Component: "controller", Hostname: "hub", Event: "stopped"},
+	}
+	cursor := func(sec int) string { return strconv.FormatInt(at(sec).UnixNano(), 10) }
+	tests := []struct {
+		name    string
+		none    bool
+		in      health.TimelineInput
+		scope   []string
+		err     error
+		want    health.TimelineResponse
+		wantErr bool
+	}{
+		{
+			name: "when it has no limit, the page is each event, newest first, and no next",
+			want: health.TimelineResponse{Items: []health.ComponentEvent{
+				{
+					Time:      at(4),
+					Component: "controller",
+					Host:      "hub",
+					Event:     "lease_taken",
+					Message:   "hostname",
+				},
+				{Time: at(3), Component: "nats", Host: "web-01", Event: "started"},
+				{Time: at(3), Component: "controller", Host: "hub", Event: "started"},
+				{Time: at(1), Component: "controller", Host: "hub", Event: "stopped"},
+			}},
+		},
+		{
+			name: "when the limit ends the page between two events with one time, the page holds both",
+			in:   health.TimelineInput{Component: types.ComponentController, Host: "hub", Limit: 2},
+			want: health.TimelineResponse{Items: []health.ComponentEvent{
+				{
+					Time:      at(4),
+					Component: "controller",
+					Host:      "hub",
+					Event:     "lease_taken",
+					Message:   "hostname",
+				},
+				{Time: at(3), Component: "nats", Host: "web-01", Event: "started"},
+				{Time: at(3), Component: "controller", Host: "hub", Event: "started"},
+			}, Next: cursor(3)},
+		},
+		{
+			name: "when it has an after, the page is the events older than it",
+			in:   health.TimelineInput{After: cursor(3)},
+			want: health.TimelineResponse{Items: []health.ComponentEvent{
+				{Time: at(1), Component: "controller", Host: "hub", Event: "stopped"},
+			}},
+		},
+		{
+			name:  "when the token has a scope, it gets only the events of its hosts",
+			scope: []string{"web-01"},
+			want: health.TimelineResponse{Items: []health.ComponentEvent{
+				{Time: at(3), Component: "nats", Host: "web-01", Event: "started"},
+			}},
+		},
+		{
+			name:    "when the timeline does not read, it is an error",
+			err:     errors.New("kv down"),
+			wantErr: true,
+		},
+		{name: "when the controller has no reader, it is an error", none: true, wantErr: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			timeline := mocks.NewMockTimelineReader(s.ctrl)
+			d := health.Deps{Health: s.reporter, Timeline: timeline}
+			if tc.none {
+				d.Timeline = nil
+			} else {
+				timeline.EXPECT().
+					ComponentTimeline(gomock.Any(), string(tc.in.Component), tc.in.Host).
+					Return(events, tc.err)
+			}
+
+			got, err := health.Timeline(
+				authtoken.WithTargets(context.Background(), tc.scope),
+				d,
+				tc.in,
+			)
+
+			if tc.wantErr {
+				s.Error(err)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
 		})
 	}
 }

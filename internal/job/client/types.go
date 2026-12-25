@@ -235,6 +235,7 @@ type JobClient interface {
 	ListJobs(
 		ctx context.Context,
 		statusFilter types.JobStatus,
+		writes bool,
 		limit int,
 		offset int,
 		keep func(target string) bool,
@@ -253,9 +254,16 @@ type JobClient interface {
 	ListComponents(
 		ctx context.Context,
 	) ([]job.ComponentRegistration, error)
+	// ComponentTimeline is the timeline of the controllers and the NATS
+	// servers, newest first, of one type and one host, or of each.
+	ComponentTimeline(
+		ctx context.Context,
+		component string,
+		hostname string,
+	) ([]job.ComponentEvent, error)
 
 	// Agent config, which the controller holds for each agent.
-	GetAgentConfig(ctx context.Context, machineID string) (job.AgentConfig, error)
+	GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error)
 	SetAgentConfig(
 		ctx context.Context,
 		machineID string,
@@ -273,12 +281,18 @@ type JobClient interface {
 	WriteAgentTimelineEvent(
 		ctx context.Context,
 		machineID, hostname, event, message string,
+		actor job.Actor,
 	) error
 	GetAgentTimeline(
 		ctx context.Context,
 		machineID string,
 		hostname string,
 	) ([]job.TimelineEvent, error)
+	TimelineEvents(
+		ctx context.Context,
+		before int64,
+		fn func(job.TimelineEvent) bool,
+	) error
 
 	// Agent last seen, for admission: an admitted agent that is offline
 	// keeps when it last reported, which its registry entry does not.

@@ -48,7 +48,7 @@ osapi controller token generate --roles read --subject agent@example.com \
 - The agents, the jobs and the audit log are resources: `osapi://agent`,
   `osapi://agent/{hostname}`, `osapi://job{?status,limit,offset}`,
   `osapi://job/{id}`,
-  `osapi://audit{?limit,offset,writes,user,operation,status}` and
+  `osapi://audit{?limit,offset,writes,user,operation,status,target}` and
   `osapi://audit/{id}`. A read is the `GET` of the route under `/api`, with its
   permission: `agent:read`, `job:read` or `audit:read`, which only `admin` and
   `auditor` have. The lists give only the resources of the permissions of the

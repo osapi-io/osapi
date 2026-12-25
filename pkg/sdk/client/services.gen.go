@@ -50,6 +50,10 @@ type services struct {
 	// Docker calls the API's Docker group: the Docker containers of the host.
 	Docker *DockerService
 
+	// Event calls the API's Event group: what happened on the fleet, from the
+	// records that osapi already keeps.
+	Event *EventService
+
 	// File calls the API's File group: object Store file management operations.
 	File *FileService
 
@@ -183,6 +187,7 @@ func (s *services) wire(c *Client) {
 	s.Directory = &DirectoryService{client: c}
 	s.Disk = &DiskService{client: c}
 	s.Docker = &DockerService{client: c}
+	s.Event = &EventService{client: c}
 	s.File = &FileService{client: c}
 	s.Group = &GroupService{client: c}
 	s.Health = &HealthService{client: c}

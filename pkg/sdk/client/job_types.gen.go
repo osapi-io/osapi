@@ -96,6 +96,15 @@ type JobDetailResponse struct {
 	// Agent hostname that processed the job.
 	Hostname string `json:"hostname,omitempty"`
 
+	// The hosts that finished the job: each host whose state is final, such as
+	// completed, failed, skipped, not found or refused.
+	HostsDone int `json:"hosts_done,omitempty"`
+
+	// The hosts that the job expects: the agents that a broadcast or a label
+	// target expected when the job was stored, 1 for one host or _any, or the
+	// hosts that answered a broadcast with no expected.
+	HostsExpected int `json:"hosts_expected,omitempty"`
+
 	// Unique identifier of the job.
 	ID string `json:"id,omitempty"`
 

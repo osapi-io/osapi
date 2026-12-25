@@ -464,15 +464,23 @@ A network routing table entry.
 | `Mask`        | `string` | Network mask in CIDR notation. |
 | `Metric`      | `int`    | Route metric.                  |
 
+### TimelineActor
+
+| Field  | Type     | Description                                                                                                                                                                                                       |
+| ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Kind` | `string` | user: a request through the API. join-token: a join token that admitted the machine. system: osapi itself. reconciler: a reconciler of the controller. agent: the machine itself.                                 |
+| `Name` | `string` | The subject of the token of a user, the ID of a join token, what acted for system, such as auto_admit or delete_after, the principal of a reconciler, such as reconciler:cluster, and the machine ID of an agent. |
+
 ### TimelineEvent
 
-| Field       | Type        | Description |
-| ----------- | ----------- | ----------- |
-| `Error`     | `string`    |             |
-| `Event`     | `string`    |             |
-| `Hostname`  | `string`    |             |
-| `Message`   | `string`    |             |
-| `Timestamp` | `time.Time` |             |
+| Field       | Type            | Description                                                             |
+| ----------- | --------------- | ----------------------------------------------------------------------- |
+| `Actor`     | `TimelineActor` |                                                                         |
+| `Error`     | `string`        |                                                                         |
+| `Event`     | `string`        |                                                                         |
+| `Hostname`  | `string`        |                                                                         |
+| `Message`   | `string`        | What happened, such as rejected: unknown host. Who did it is the actor. |
+| `Timestamp` | `time.Time`     |                                                                         |
 
 ## Example
 

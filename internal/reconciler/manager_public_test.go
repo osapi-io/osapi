@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -199,6 +200,9 @@ func run(
 	if r.Key == "gone" {
 		return reconciler.Result{Forget: true}, nil
 	}
+	if r.Key == "agents.rev" {
+		return reconciler.Result{Revision: 7}, nil
+	}
 
 	return reconciler.Result{}, d.answer[r.Key]
 }
@@ -310,6 +314,7 @@ func (s *ManagerPublicTestSuite) SetupSuite() {
 // them only in New.
 func (s *ManagerPublicTestSuite) TearDownSubTest() {
 	reconciler.ResetStopWait()
+	reconciler.ResetTimelineKeep()
 	reconciler.SetBackoff(50*time.Millisecond, time.Minute)
 }
 
@@ -958,7 +963,14 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			name: "when the handler answers, the outcome of each key is its answer",
 			validateFunc: func(nc *natsclient.Client) {
 				c := &calls{}
-				for _, k := range []string{"agents.err", "agents.end", "agents.pend", "agents.again"} {
+				keys := []string{
+					"agents.err",
+					"agents.end",
+					"agents.pend",
+					"agents.again",
+					"agents.ok",
+				}
+				for _, k := range keys {
 					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
 					s.Require().NoError(err)
 				}
@@ -1000,6 +1012,13 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					wait, 10*time.Millisecond)
 				s.Never(func() bool { return !refused() },
 					200*time.Millisecond, 10*time.Millisecond)
+				// Only the done key is ready: an error, an end and a requeue
+				// are not.
+				s.Eventually(func() bool {
+					st := statusOf(m, "web")
+
+					return st.Keys == 5 && st.Ready == 1
+				}, wait, 10*time.Millisecond)
 			},
 		},
 		{
@@ -1011,7 +1030,7 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
 				)
 				defer otel.SetTracerProvider(previous)
-				for _, k := range []string{"agents.web-01", "agents.err"} {
+				for _, k := range []string{"agents.web-01", "agents.err", "agents.rev"} {
 					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
 					s.Require().NoError(err)
 				}
@@ -1022,7 +1041,8 @@ func (s *ManagerPublicTestSuite) TestStart() {
 
 				s.Eventually(func() bool {
 					return reconcileSpan(recorder, "agents.web-01") != nil &&
-						reconcileSpan(recorder, "agents.err") != nil
+						reconcileSpan(recorder, "agents.err") != nil &&
+						reconcileSpan(recorder, "agents.rev") != nil
 				}, wait, 10*time.Millisecond)
 				done := reconcileSpan(recorder, "agents.web-01")
 				s.False(done.Parent().IsValid())
@@ -1035,9 +1055,21 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					done.Attributes(),
 					attribute.String("osapi.reconciler.process", "controller"),
 				)
+				s.Contains(
+					done.Attributes(),
+					attribute.String("osapi.reconciler.outcome", "done"),
+				)
+				s.Contains(done.Attributes(), attribute.Int("osapi.reconciler.retries", 0))
+				read := reconcileSpan(recorder, "agents.rev")
+				s.Contains(read.Attributes(), attribute.Int64("osapi.reconciler.revision", 7))
 				failed := reconcileSpan(recorder, "agents.err")
 				s.Equal(codes.Error, failed.Status().Code)
 				s.Equal("boom", failed.Status().Description)
+				s.Contains(
+					failed.Attributes(),
+					attribute.String("osapi.reconciler.outcome", "error"),
+				)
+				s.Contains(failed.Attributes(), attribute.Int("osapi.reconciler.retries", 1))
 			},
 		},
 		{
@@ -1398,6 +1430,107 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the controller takes the lease and another takes it, each is an event of its timeline",
+			validateFunc: func(nc *natsclient.Client) {
+				var mu sync.Mutex
+				var events []string
+				got := func() []string {
+					mu.Lock()
+					defer mu.Unlock()
+
+					return slices.Clone(events)
+				}
+				m, err := reconciler.New(reconciler.Config{
+					KV: nc, Bucket: reconcileBucket, Host: "controller-01",
+					Log: slog.New(slog.DiscardHandler),
+					Definitions: []*reconciler.Definition{
+						define(&s.Suite, "web", &calls{}, reconciler.Every(time.Hour)),
+					},
+					Event: func(_ context.Context, event string, message string) {
+						mu.Lock()
+						defer mu.Unlock()
+						events = append(events, event+" "+message)
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				m.Start(ctx)
+				s.Eventually(
+					func() bool { return slices.Equal(got(), []string{"lease_taken web"}) },
+					wait,
+					10*time.Millisecond,
+				)
+
+				go func() {
+					for n := 0; ctx.Err() == nil; n++ {
+						data := fmt.Appendf(nil,
+							`{"holder":"other","host":"controller-09","count":%d}`, n)
+						if _, err := nc.KVPut(ctx, reconcileBucket, "lease.web", data); err != nil {
+							return
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+
+				s.Eventually(func() bool {
+					return slices.Equal(got(), []string{"lease_taken web", "lease_lost web"})
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when the controller loses the lease, the reconciles stop before the event lease_lost",
+			validateFunc: func(nc *natsclient.Client) {
+				running := make(chan context.Context, 1)
+				stopped := make(chan bool, 1)
+				m, err := reconciler.New(reconciler.Config{
+					KV: nc, Bucket: reconcileBucket, Host: "controller-01",
+					Log: slog.New(slog.DiscardHandler),
+					Definitions: []*reconciler.Definition{
+						reconciler.Define(
+							"web",
+							"Does a thing.",
+							func(ctx context.Context, _ struct{}, _ reconciler.Request) (reconciler.Result, error) {
+								running <- ctx
+								<-ctx.Done()
+
+								return reconciler.Result{}, nil
+							},
+							reconciler.Every(time.Hour),
+						),
+					},
+					Event: func(_ context.Context, event string, _ string) {
+						if event == "lease_lost" {
+							stopped <- (<-running).Err() != nil
+						}
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				m.Start(ctx)
+				s.Eventually(func() bool { return len(running) == 1 }, wait, 10*time.Millisecond)
+
+				go func() {
+					for n := 0; ctx.Err() == nil; n++ {
+						data := fmt.Appendf(nil,
+							`{"holder":"other","host":"controller-09","count":%d}`, n)
+						if _, err := nc.KVPut(ctx, reconcileBucket, "lease.web", data); err != nil {
+							return
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+
+				select {
+				case got := <-stopped:
+					s.True(got)
+				case <-time.After(wait):
+					s.Fail("no event lease_lost")
+				}
+			},
+		},
+		{
 			name: "when a key waits for its backoff, each tick of Every still runs it",
 			validateFunc: func(nc *natsclient.Client) {
 				reconciler.SetBackoff(time.Hour, time.Hour)
@@ -1471,6 +1604,51 @@ func (s *ManagerPublicTestSuite) TestStart() {
 						got.Results[0].Note == "pending removal" && got.Results[0].Error == "boom" &&
 						got.Results[0].Revision == 3
 				}, wait, 5*time.Millisecond)
+			},
+		},
+		{
+			name: "when a key reconciles more times than the timeline keeps, the timeline has the newest results, also after a new leader",
+			validateFunc: func(nc *natsclient.Client) {
+				reconciler.SetTimelineKeep(3)
+				var runs atomic.Int32
+				define := func() *reconciler.Definition {
+					return reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							n := runs.Add(1)
+							if n < 5 {
+								return reconciler.Result{
+									Note:         strconv.Itoa(int(n)),
+									RequeueAfter: time.Millisecond,
+								}, nil
+							}
+
+							return reconciler.Result{Note: strconv.Itoa(int(n))}, nil
+						},
+						reconciler.Once(),
+						reconciler.Resync(0),
+					)
+				}
+				notes := func(m *reconciler.Manager) []string {
+					got, err := m.Timeline(context.Background(), "web")
+					s.Require().NoError(err)
+					out := make([]string, 0, len(got))
+					for _, r := range got {
+						out = append(out, r.Note)
+					}
+
+					return out
+				}
+				m, stop := startManager(&s.Suite, nc, reconcileBucket, "controller-01", define())
+				s.Eventually(func() bool { return slices.Equal(notes(m), []string{"5", "4", "3"}) },
+					wait, 5*time.Millisecond)
+				stop()
+
+				// The next leader writes over the oldest result, not over the first slot.
+				m, _ = startManager(&s.Suite, nc, reconcileBucket, "controller-02", define())
+				s.Eventually(func() bool { return slices.Equal(notes(m), []string{"6", "5", "4"}) },
+					wait, 5*time.Millisecond)
 			},
 		},
 		{

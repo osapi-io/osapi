@@ -168,7 +168,8 @@ func (c *Client) firstRefusal(
 	r *RefusedError,
 	msg string,
 ) {
-	if err := c.WriteAgentTimelineEvent(ctx, r.MachineID, r.Hostname, "refused", msg); err != nil {
+	if err := c.WriteAgentTimelineEvent(ctx, r.MachineID, r.Hostname, "refused", msg,
+		job.Actor{Kind: job.ActorSystem, Name: "controller"}); err != nil {
 		c.logger.WarnContext(ctx, "failed to write a timeline event",
 			slog.String(keyEvent, "refused"), slog.String("error", err.Error()))
 	}
@@ -338,5 +339,6 @@ func (c *Client) followRename(
 	}
 	//nolint:errcheck // the timeline is a note: the rename is done
 	_ = c.WriteAgentTimelineEvent(ctx, r.MachineID, out.Name, "hostname_changed",
-		fmt.Sprintf("hostname changed from %s to %s", r.Hostname, out.Name))
+		fmt.Sprintf("hostname changed from %s to %s", r.Hostname, out.Name),
+		job.UserActor(ctx))
 }

@@ -62,6 +62,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("an operation over 256 characters", ListInput{Operation: strings.Repeat("o", 257)}).
 		Fails("a status below 100", ListInput{Status: 99}).
 		Fails("a status over 599", ListInput{Status: 600}).
+		Fails("a target over 256 characters", ListInput{Target: strings.Repeat("t", 257)}).
 		Handle(List).
 		ID("GetAuditLogs").
 		Describe("List audit log entries").
@@ -75,14 +76,16 @@ var Group = endpoint.Register(endpoint.Define(
 			"The list shows recent API activity: the user, the HTTP method, the path,\n"+
 				"the response status and the duration. The filters narrow it: --writes\n"+
 				"for the requests that change something, --user, --operation for text of\n"+
-				"the operation ID or the path, and --status. The arguments of command exec,\n"+
-				"the command line of command shell and the command of docker exec and\n"+
-				"docker create are only their length and their SHA-256.").
+				"the operation ID or the path, --status, and --target for the exact target\n"+
+				"of an entry, such as the name of a certificate. The arguments of command\n"+
+				"exec, the command line of command shell and the command of docker exec\n"+
+				"and docker create are only their length and their SHA-256.").
 		Example("").
 		Prints(sampleList).
 		Example("--limit 10 --offset 20").
 		Example("--writes --user ops@example.com").
 		Example("--operation hostname --status 403").
+		Example("--target api").
 		Example("--json").
 		Errors(notConfigured503),
 	endpoint.Get[ExportInput, ExportAuditResponse]("export").

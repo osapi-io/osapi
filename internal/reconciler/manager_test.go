@@ -52,13 +52,15 @@ func runnerOf(
 			return Result{}, nil
 		})
 	m := &Manager{
-		cfg: Config{Process: ProcessController, Log: slog.New(slog.DiscardHandler)},
-		now: time.Now,
+		cfg:  Config{Process: ProcessController, Log: slog.New(slog.DiscardHandler)},
+		now:  time.Now,
+		keep: timelineKeep,
 	}
 
 	return &runner{
 		m: m, def: d, deps: struct{}{}, gate: closed(),
 		known: map[string]bool{}, fresh: map[string]bool{}, failed: map[string]KeyResult{},
+		done: map[string]bool{},
 	}
 }
 
@@ -156,13 +158,16 @@ func (s *ManagerTestSuite) TestReconcile() {
 		unknown bool
 		mapped  bool
 		// requeue is a handler that puts the key in the queue again.
-		requeue      bool
+		requeue bool
+		// noTimeline is a reconcile that writes no result in the timeline.
+		noTimeline   bool
 		setup        func(kv *mocks.MockKV)
 		validateFunc func(r *runner)
 	}{
 		{
-			name:   "when ctx ends in the handler, no result is written",
-			cancel: true,
+			name:       "when ctx ends in the handler, no result is written",
+			cancel:     true,
+			noTimeline: true,
 			validateFunc: func(r *runner) {
 				s.True(r.lastRun.IsZero())
 			},
@@ -256,10 +261,11 @@ func (s *ManagerTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name:    "when the handler fails on a key that no bucket can hold, its result is removed and it does not run again",
-			key:     "a b",
-			err:     fmt.Errorf("read the registration a b: %w", jetstream.ErrInvalidKey),
-			unknown: true,
+			name:       "when the handler fails on a key that no bucket can hold, its result is removed and it does not run again",
+			key:        "a b",
+			err:        fmt.Errorf("read the registration a b: %w", jetstream.ErrInvalidKey),
+			unknown:    true,
+			noTimeline: true,
 			setup: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVDelete(gomock.Any(), "reconcile", "result.web.a_b").Return(nil)
 			},
@@ -349,6 +355,10 @@ func (s *ManagerTestSuite) TestReconcile() {
 			if tc.setup != nil {
 				tc.setup(kv)
 			}
+			if !tc.noTimeline {
+				kv.EXPECT().KVPut(gomock.Any(), "reconcile", "timeline.web.000", gomock.Any()).
+					Return(uint64(1), nil)
+			}
 			q := newQueue()
 			defer q.stop()
 			d := Define("web", "Does a thing.",
@@ -371,11 +381,11 @@ func (s *ManagerTestSuite) TestReconcile() {
 				Bucket:  "reconcile",
 				Buckets: map[Bucket]string{BucketRegistry: "registry"},
 				Log:     slog.New(slog.DiscardHandler),
-			}, now: time.Now}
+			}, now: time.Now, keep: timelineKeep}
 			r := &runner{
 				m: m, def: d, deps: struct{}{}, gate: closed(),
 				known: map[string]bool{}, fresh: map[string]bool{key: tc.fresh},
-				failed: map[string]KeyResult{},
+				failed: map[string]KeyResult{}, done: map[string]bool{},
 			}
 			if !tc.unknown {
 				r.known[key] = !tc.mapped

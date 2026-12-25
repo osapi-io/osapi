@@ -5,12 +5,11 @@ import { features } from "@/lib/features";
 import { Kbd } from "@/components/ui/kbd";
 
 export function CommandBar() {
-  const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { commands } = useCommandRegistry();
+  const { commands, open, setOpen } = useCommandRegistry();
 
   const filtered = input
     ? commands
@@ -43,7 +42,7 @@ export function CommandBar() {
     setOpen(false);
     setInput("");
     setActiveIndex(0);
-  }, []);
+  }, [setOpen]);
 
   const execute = useCallback(
     (idx: number) => {
@@ -64,11 +63,15 @@ export function CommandBar() {
       if (e.key === ":" && !inInput && !open) {
         e.preventDefault();
         setOpen(true);
-        setTimeout(() => inputRef.current?.focus(), 0);
       }
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
+  }, [open, setOpen]);
+
+  // The input takes the focus however the palette opens.
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
   }, [open]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -110,7 +113,7 @@ export function CommandBar() {
       <div className="absolute inset-0 bg-black/60" onClick={close} />
       <div className="relative w-full max-w-md rounded-lg border border-border/60 bg-card shadow-2xl">
         <div className="flex items-center border-b border-border/30 px-4">
-          <span className="font-mono text-sm text-primary">:</span>
+          <span className="font-mono text-body text-primary">:</span>
           <input
             ref={inputRef}
             value={input}
@@ -119,15 +122,15 @@ export function CommandBar() {
               setActiveIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Type a command..."
+            placeholder="Search pages, hosts and commands"
             autoComplete="off"
-            className="flex-1 bg-transparent px-2 py-3 font-mono text-sm text-text placeholder:text-text-muted focus:outline-none"
+            className="flex-1 bg-transparent px-2 py-3 font-mono text-body text-text placeholder:text-text-muted focus:outline-none"
           />
           <Kbd>esc</Kbd>
         </div>
         <div ref={listRef} className="max-h-72 overflow-auto py-1">
           {filtered.length === 0 ? (
-            <p className="px-4 py-3 font-mono text-xs text-text-muted">
+            <p className="px-4 py-3 font-mono text-small text-text-muted">
               No matching commands
             </p>
           ) : (
@@ -145,8 +148,10 @@ export function CommandBar() {
                         : "text-text hover:bg-white/5 border-l-2 border-transparent",
                     )}
                   >
-                    <span className="font-mono text-xs text-primary/70">:</span>
-                    <span className="font-mono text-sm">
+                    <span className="font-mono text-small text-primary/70">
+                      :
+                    </span>
+                    <span className="font-mono text-body">
                       {cmd.name.includes(" ") ? (
                         <>
                           <span className="text-text-muted/60">
@@ -158,7 +163,7 @@ export function CommandBar() {
                         cmd.name
                       )}
                     </span>
-                    <span className="ml-auto text-xs text-text-muted">
+                    <span className="ml-auto text-small text-text-muted">
                       {cmd.description}
                     </span>
                   </button>
@@ -169,7 +174,7 @@ export function CommandBar() {
                 <div key={category || "__none"}>
                   {category && (
                     <div className="px-4 pb-1 pt-2">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-text-muted/60">
+                      <span className="font-mono text-small uppercase tracking-wider text-text-muted/60">
                         {category}
                       </span>
                     </div>

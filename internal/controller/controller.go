@@ -216,6 +216,7 @@ func newController(
 		conn.Jobs,
 		conn.RegistryBucket,
 		host,
+		enrolled.watcher,
 	)
 
 	// The controller's sub-components come to the health answer with its
@@ -225,13 +226,14 @@ func newController(
 	subs := func() map[string]job.SubComponentInfo {
 		return withLoops(subComponents(cfg), reconcilers.Loops())
 	}
-	hb := newHeartbeat(log, host, conn.NATS, conn.RegistryBucket, o.version, subs, cfg)
+	hb := newHeartbeat(log, host, conn, o.version, subs, cfg)
 	reconcilers, err = newReconcilers(
 		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
 		map[*reconciler.Definition]reconciler.Step{
 			healthmetrics.Reconciler:       reporter.RefreshMetrics,
 			controllerheartbeat.Reconciler: hb.Write,
 		},
+		hb.Event,
 	)
 	if err != nil {
 		return nil, err

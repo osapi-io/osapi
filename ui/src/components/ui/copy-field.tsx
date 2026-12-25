@@ -23,14 +23,14 @@ export function CopyField({ label, value, display }: CopyFieldProps) {
       <Text
         variant="label"
         as="span"
-        className="shrink-0 text-[10px] text-text-muted"
+        className="shrink-0 text-small text-text-muted"
       >
         {label}
       </Text>
       <Text
         variant="muted"
         as="span"
-        className="truncate font-mono text-[10px]"
+        className="truncate font-mono text-small"
         title={value}
       >
         {display ?? value}

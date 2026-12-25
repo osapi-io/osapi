@@ -189,12 +189,13 @@ func (s *SpanPublicTestSuite) TestReads() {
 			name: "when the list reads its page records how many jobs it has",
 			span: "job.list",
 			call: func(c *client.Client, ctx context.Context) error {
-				_, err := c.ListJobs(ctx, "failed", 10, 0, nil)
+				_, err := c.ListJobs(ctx, "failed", false, 10, 0, nil)
 				return err
 			},
 			validate: func(span sdktrace.ReadOnlySpan) {
 				s.Contains(attrMap(span), "job.count=0")
 				s.Contains(attrMap(span), "job.status_filter=failed")
+				s.Contains(attrMap(span), "job.writes=false")
 				s.Equal(codes.Unset, span.Status().Code)
 			},
 		},
@@ -203,11 +204,23 @@ func (s *SpanPublicTestSuite) TestReads() {
 			span:    "job.list",
 			keysErr: errKV,
 			call: func(c *client.Client, ctx context.Context) error {
-				_, err := c.ListJobs(ctx, "", 10, 0, nil)
+				_, err := c.ListJobs(ctx, "", false, 10, 0, nil)
 				return err
 			},
 			validate: func(span sdktrace.ReadOnlySpan) {
 				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+		{
+			name: "when an agent's config is read names the agent by machine ID and hostname",
+			span: "agent.config.get",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.GetAgentConfig(ctx, "m-1", "web-01")
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.agent.machine_id=m-1")
+				s.Contains(attrMap(span), "osapi.agent.hostname=web-01")
 			},
 		},
 		{
@@ -235,11 +248,60 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when the components are listed records how many there are",
+			span: "component.list",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListComponents(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.component.count=0")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name: "when the loops are listed records how many there are",
+			span: "loop.list",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListLoops(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.loop.count=0")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
 			name:    "when the components cannot be listed marks component.list as an error",
 			span:    "component.list",
 			keysErr: errKV,
 			call: func(c *client.Client, ctx context.Context) error {
 				_, err := c.ListComponents(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+		{
+			name: "when the timeline of the components is read records its filter",
+			span: "component.timeline",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ComponentTimeline(ctx, "nats", "web-01")
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.component.type=nats")
+				s.Contains(attrMap(span), "osapi.component.hostname=web-01")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name:    "when the timeline of the components cannot be read marks component.timeline as an error",
+			span:    "component.timeline",
+			keysErr: errKV,
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ComponentTimeline(ctx, "", "")
 				return err
 			},
 			validate: func(span sdktrace.ReadOnlySpan) {
@@ -298,8 +360,9 @@ func (s *SpanPublicTestSuite) TestReads() {
 		s.Run(tc.name, func() {
 			jobs, err := newTrusted(s.nats, &client.Options{
 				Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS",
-				// One bucket for the jobs and the registry, so one mock serves both.
-				RegistryBucket: "jobs",
+				// One bucket for the jobs, the registry, the agent configs and the
+				// state, so one mock serves each.
+				RegistryBucket: "jobs", ConfigBucket: "jobs", StateBucket: "jobs",
 			})
 			s.Require().NoError(err)
 
@@ -367,6 +430,42 @@ func (s *SpanPublicTestSuite) TestEndCollectSpan() {
 				)
 				s.Require().Len(got.Events(), 1)
 				s.Equal("job.timeout", got.Events()[0].Name)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *SpanPublicTestSuite) TestTimelineEvents() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the timelines of each agent are read, agent.timeline has no machine ID",
+			validateFunc: func() {
+				jobs, err := newTrusted(s.nats, &client.Options{
+					Timeout:     time.Second,
+					JobsBucket:  "jobs",
+					StreamName:  "JOBS",
+					StateBucket: "state",
+				})
+				s.Require().NoError(err)
+				s.nats.EXPECT().KVKeys(gomock.Any(), "state", "timeline.>").Return(nil, nil)
+
+				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
+
+				s.Require().NoError(jobs.TimelineEvents(ctx, 0,
+					func(job.TimelineEvent) bool { return true }))
+				request.End()
+
+				span := s.spans()["agent.timeline"]
+				s.Require().NotNil(span)
+				s.Empty(attrMap(span))
+				s.Equal(codes.Unset, span.Status().Code)
 			},
 		},
 	}

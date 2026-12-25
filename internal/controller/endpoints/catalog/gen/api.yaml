@@ -499,10 +499,12 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
+        - GetEvents
         - GetFileByName
         - GetFileStale
         - GetFiles
         - GetHealthStatus
+        - GetHealthTimeline
         - GetJobByID
         - GetJobs
         - GetNodeCertificate
@@ -551,6 +553,7 @@ components:
         - GetPKINATSCertRotation
         - GetPKITLS
         - GetReconciler
+        - GetReconcilerTimeline
         - GetReconcilers
         - GetSecret
         - GetSecretValue

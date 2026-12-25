@@ -27,32 +27,33 @@
   /* The system's own mono first: JetBrains Mono is not bundled, and a
      missing font fell back to a serif Courier. */
   --font-mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
-  /* Section headings rotate through the logo, as the CLI's headings do
-     (nextHeadingColor in internal/cli/theme.go). */
+  /* The logo's cyan, magenta and blue, the colors of the CLI's headings
+     (nextHeadingColor in internal/cli/theme.go), are accents, such as the
+     active item of the sidebar and a spinner. A section heading is text-text.
+     The logo's yellow and green are not accents: they read as pending and
+     ready. */
   --color-heading-1: #00d5ff; /* LogoCyan */
   --color-heading-2: #ff00ff; /* LogoMagenta */
-  --color-heading-3: #ffd100; /* LogoYellow */
-  --color-heading-4: #45ae17; /* LogoGreen, darker than the ok green */
-  --color-heading-5: #6b5cff; /* LogoBlueText */
-}
+  --color-heading-3: #6b5cff; /* LogoBlueText */
 
-/* Set by PageLayout in page order; see the heading tokens above. Only the
-   heading takes the color: a label under it is gray, so the color of a
-   section does not mix with the status colors of its content. */
-[data-heading-color="1"] {
-  color: var(--color-heading-1);
-}
-[data-heading-color="2"] {
-  color: var(--color-heading-2);
-}
-[data-heading-color="3"] {
-  color: var(--color-heading-3);
-}
-[data-heading-color="4"] {
-  color: var(--color-heading-4);
-}
-[data-heading-color="5"] {
-  color: var(--color-heading-5);
+  /* The type scale. Each size of text is here one time, and each page uses
+     these names. The Behaviors pages and some shared components keep
+     Tailwind sizes: docs/docs/sidebar/architecture/ui.md names them. */
+  --text-title: 28px; /* the title of a page */
+  --text-title--line-height: 36px;
+  --text-title--font-weight: 600;
+  --text-section: 18px; /* a section heading */
+  --text-section--line-height: 28px;
+  --text-section--font-weight: 600;
+  --text-card-title: 16px; /* the title of a card */
+  --text-card-title--line-height: 24px;
+  --text-card-title--font-weight: 600;
+  --text-body: 14px; /* body text and table cells */
+  --text-body--line-height: 20px;
+  --text-code: 13px; /* monospace code and JSON */
+  --text-code--line-height: 20px;
+  --text-small: 12px; /* labels, table headers and badges */
+  --text-small--line-height: 16px;
 }
 
 /* The UI is dark only. Without this the browser draws its light scroll bars. */

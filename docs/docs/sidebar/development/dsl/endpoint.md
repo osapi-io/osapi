@@ -583,6 +583,15 @@ parts, for the health, controller, nats and agent groups.
 
 Use: For a group that reports whether a part of osapi is up.
 
+### `Timeline`
+
+The job client, as the reader of the events that each controller and NATS server
+writes to the state bucket: started, stopped, a part that changed its health, a
+lease and a certificate.
+
+Use: For the health group's timeline. The timeline of an agent comes with the
+agent, from the agent group.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token
@@ -1049,6 +1058,15 @@ Use: A field that takes one of these values: types.ContentType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.EventKind`
+
+EventKind is the record of an event of the fleet. It is one of Values. Values:
+agent, job, reconciler, system.
+
+Use: A field that takes one of these values: types.EventKind with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.FIPSMode`
 
 FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
@@ -1155,6 +1173,15 @@ not_managed, not_installed, conflict, unavailable, job_store_full, server_error.
 Use: A field that takes one of these values: types.Reason with validate:"enum".
 A closed set that pkg/sdk/types does not have is a named type with Values and
 Valid in the package's types.go; validate refuses oneof.
+
+### `types.ReconcilerOutcome`
+
+ReconcilerOutcome is the outcome of one reconcile of a key. Values: done,
+requeue, error, ended.
+
+Use: A field that takes one of these values: types.ReconcilerOutcome with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
 
 ### `types.RowStatus`
 

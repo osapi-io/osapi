@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -292,7 +293,8 @@ func (w *Watcher) handleEnrollmentRequest(
 
 	if first {
 		w.event(ctx, req.MachineID, req.Hostname, "enrollment_requested",
-			"asked to be admitted, fingerprint "+pending.Fingerprint)
+			"asked to be admitted, fingerprint "+pending.Fingerprint,
+			job.Actor{Kind: job.ActorAgent, Name: req.MachineID})
 		w.record(ctx, audit.Change(ctx, audit.ActorAgent, req.MachineID,
 			"agent.enroll.request", req.MachineID, http.StatusAccepted,
 			"hostname="+req.Hostname+" fingerprint="+pending.Fingerprint))
@@ -318,7 +320,8 @@ func (w *Watcher) handleEnrollmentRequest(
 
 			return
 		}
-		w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted by auto_admit")
+		w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted",
+			job.Actor{Kind: job.ActorSystem, Name: "auto_admit"})
 		w.record(ctx, audit.Change(
 			ctx,
 			audit.ActorSystem,

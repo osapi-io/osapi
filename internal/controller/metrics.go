@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
@@ -51,6 +52,12 @@ type natsStatus interface {
 	KVKeys(ctx context.Context, bucket string, filters ...string) ([]string, error)
 	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
 	ObjectStoreStatus(ctx context.Context, bucket string) (jetstream.ObjectStoreStatus, error)
+}
+
+// admissionLister lists the admission record of each machine, for the
+// count of the admitted machines.
+type admissionLister interface {
+	List(ctx context.Context) ([]admission.Record, error)
 }
 
 // newHealthChecker checks that NATS is connected and that the jobs bucket
@@ -173,6 +180,7 @@ func newMetricsProvider(
 	jc jobclient.JobClient,
 	registryBucket string,
 	host string,
+	admissions admissionLister,
 ) *health.ClosureMetricsProvider {
 	return &health.ClosureMetricsProvider{
 		NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
@@ -275,10 +283,26 @@ func newMetricsProvider(
 				})
 			}
 
+			// The admitted machines are the count that the fleet must have,
+			// with a machine that stopped reporting.
+			admitted := 0
+			if admissions != nil {
+				records, err := admissions.List(fnCtx)
+				if err != nil {
+					return nil, fmt.Errorf("agent stats: %w", err)
+				}
+				for _, r := range records {
+					if r.State == types.AdmissionAdmitted {
+						admitted++
+					}
+				}
+			}
+
 			return &health.AgentMetrics{
-				Total:  len(agents),
-				Ready:  ready,
-				Agents: details,
+				Total:    len(agents),
+				Ready:    ready,
+				Admitted: admitted,
+				Agents:   details,
 			}, nil
 		},
 		ComponentRegistryFn: func(fnCtx context.Context) ([]health.ComponentEntry, error) {

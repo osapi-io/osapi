@@ -118,7 +118,7 @@ func Services() []ServiceSpec {
 		Doc:  "Audit log endpoints for viewing API activity.",
 		Methods: []MethodSpec{{
 			Doc:        "List audit log entries",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "GET /api/audit",
 			Name:       "List",
 			Permission: "audit:read",
@@ -388,6 +388,19 @@ func Services() []ServiceSpec {
 		Name: "Docker",
 		Node: true,
 	}, {
+		Area: "fleet",
+		Doc:  "What happened on the fleet, from the records that osapi already keeps.",
+		Methods: []MethodSpec{{
+			Doc:        "List the events of the fleet",
+			Examples:   2,
+			HTTP:       "GET /api/event",
+			Name:       "List",
+			Permission: "agent:read",
+			Result:     "EventList",
+		}},
+		Name: "Event",
+		Node: false,
+	}, {
 		Area: "objectstore",
 		Doc:  "Object Store file management operations.",
 		Methods: []MethodSpec{{
@@ -501,6 +514,13 @@ func Services() []ServiceSpec {
 			Name:       "Status",
 			Permission: "health:read",
 			Result:     "StatusResponse",
+		}, {
+			Doc:        "The timeline of the controllers and the NATS servers",
+			Examples:   2,
+			HTTP:       "GET /api/health/timeline",
+			Name:       "Timeline",
+			Permission: "health:read",
+			Result:     "ComponentTimeline",
 		}},
 		Name: "Health",
 		Node: false,
@@ -669,7 +689,7 @@ func Services() []ServiceSpec {
 		Doc:  "Operations related to the job queue.",
 		Methods: []MethodSpec{{
 			Doc:        "List jobs",
-			Examples:   2,
+			Examples:   3,
 			HTTP:       "GET /api/job",
 			Name:       "List",
 			Permission: "job:read",
@@ -1058,6 +1078,13 @@ func Services() []ServiceSpec {
 			Input:      "ReconcilerRunInput",
 			Name:       "Run",
 			Permission: "reconciler:write",
+		}, {
+			Doc:        "List the timeline of a reconciler",
+			Examples:   3,
+			HTTP:       "GET /api/reconciler/{name}/timeline",
+			Name:       "Timeline",
+			Permission: "reconciler:read",
+			Result:     "ReconcilerTimeline",
 		}},
 		Name: "Reconciler",
 		Node: false,

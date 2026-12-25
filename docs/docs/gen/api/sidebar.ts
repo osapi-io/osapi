@@ -1587,6 +1587,24 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Event",
+          key: "fleet-event",
+          link: {
+            type: "doc",
+            id: "gen/api/event-api-event",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-events",
+              label: "List the events of the fleet",
+              className: "api-method get",
+              key: "fleet-event-api-event-gen-api-get-events",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {
@@ -1614,6 +1632,13 @@ const sidebar: SidebarsConfig = {
               label: "System status and component health",
               className: "api-method get",
               key: "fleet-health-check-api-health-gen-api-get-health-status",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-health-timeline",
+              label: "The timeline of the controllers and the NATS servers",
+              className: "api-method get",
+              key: "fleet-health-check-api-health-gen-api-get-health-timeline",
             },
           ],
         },
@@ -1773,6 +1798,13 @@ const sidebar: SidebarsConfig = {
               label: "Run a reconciler now",
               className: "api-method post",
               key: "fleet-reconciler-api-reconciler-gen-api-run-reconciler",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-reconciler-timeline",
+              label: "List the timeline of a reconciler",
+              className: "api-method get",
+              key: "fleet-reconciler-api-reconciler-gen-api-get-reconciler-timeline",
             },
           ],
         },

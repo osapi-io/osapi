@@ -223,6 +223,11 @@ tags:
     x-displayName: Cluster
     x-osapi-area: fleet
     x-osapi-group: cluster
+  - description: What happened on the fleet, from the records that osapi already keeps.
+    name: Event_API_event
+    x-displayName: Event
+    x-osapi-area: fleet
+    x-osapi-group: event
   - description: Health check endpoints for liveness, readiness, and detailed status.
     name: Health_Check_API_health
     x-displayName: Health
@@ -1154,6 +1159,14 @@ paths:
             type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=100,max=599
+        - description: Only the entries whose target is exactly this, such as a machine ID or the name of a certificate.
+          in: query
+          name: target
+          schema:
+            maxLength: 256
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=256
       responses:
         "200":
           content:
@@ -1213,6 +1226,9 @@ paths:
           input:
             operation: hostname
             status: 403
+        - doc: List audit log entries, with --target api
+          input:
+            target: api
       x-osapi-method: list
   /api/audit/{id}:
     get:
@@ -1592,6 +1608,93 @@ paths:
             file: cluster.yaml
             revision: 3
       x-osapi-method: update
+  /api/event:
+    get:
+      description: 'Returns a page of the events of the fleet, newest first. The kinds are agent, the timeline of each agent; job, the failed and partly failed jobs; reconciler, the keys whose last outcome is error or ended; and system, the audit entries of the changes that no request made. Each kind needs the read permission of its record: agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind that the token cannot read, and a request for such a kind is a 403. next is the after of the page that follows, and it is empty on the last page. A page does not end between two events with the same time. A token with a target scope gets only the events of the hosts in its scope, and no system event. Each event stays as long as its record keeps it.'
+      operationId: GetEvents
+      parameters:
+        - description: 'Only the events of one kind: agent, job, reconciler or system.'
+          in: query
+          name: kind
+          schema:
+            $ref: '#/components/schemas/EventKind'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+        - description: Only the events of one host.
+          in: query
+          name: host
+          schema:
+            example: web-01
+            maxLength: 255
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=255
+        - description: The most events of the page (1-500).
+          in: query
+          name: limit
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=500
+        - description: 'The next of the page before: the page has the events older than it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 20
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+          description: A page of the events.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The token does not have the read permission of the kind: job:read, reconciler:read or audit:read.'
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - agent:read
+      summary: List the events of the fleet
+      tags:
+        - Event_API_event
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the events of the fleet
+          input: {}
+        - doc: List the events of the fleet, with --kind agent --host web-01
+          input:
+            host: web-01
+            kind: agent
+      x-osapi-method: list
   /api/file:
     get:
       description: List all files stored in the Object Store.
@@ -2124,9 +2227,95 @@ paths:
           input:
             component: agent
       x-osapi-method: status
+  /api/health/timeline:
+    get:
+      description: 'Returns the events of each controller and each NATS server, newest first, a page at a time: at most limit events, 100 when the request names none. Each process writes its own events: started, stopped, health_changed for a part whose status changed, lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch of the certificate of NATS. next is the after of the page that follows, and it is empty on the last page. A token with a target scope gets only the events of its hosts.'
+      operationId: GetHealthTimeline
+      parameters:
+        - description: 'Only the events of this type of component: controller or nats. An agent writes its timeline to its own record, which osapi client agent get shows.'
+          in: query
+          name: component
+          schema:
+            $ref: '#/components/schemas/ComponentType'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+        - description: Only the events of the component on this host.
+          in: query
+          name: host
+          schema:
+            maxLength: 255
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=255
+        - description: 'The next of the page before: the page has the events older than it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 19
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=19
+        - description: The most events of the page.
+          in: query
+          name: limit
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=500
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentTimeline'
+          description: A page of the events.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - health:read
+      summary: The timeline of the controllers and the NATS servers
+      tags:
+        - Health_Check_API_health
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: The timeline of the controllers and the NATS servers
+          input: {}
+        - doc: The timeline of the controllers and the NATS servers, with --component nats --host osapi-01 --json
+          input:
+            component: nats
+            host: osapi-01
+      x-osapi-method: timeline
   /api/job:
     get:
-      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
+      description: Retrieve jobs, optionally filtered by status. writes=true lists only the jobs that change a host, the jobs on the modify queue. A token with a target scope gets only the jobs whose target is in its scope. The counts include only the jobs that the list keeps. Each item has the hosts that the job expects and the hosts that are done, such as 2 of 3. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobs
       parameters:
         - description: Filter jobs by status.
@@ -2136,6 +2325,13 @@ paths:
             $ref: '#/components/schemas/JobStatus'
           x-oapi-codegen-extra-tags:
             validate: omitempty,enum
+        - description: 'Only the jobs that change a host: the jobs on the modify queue.'
+          in: query
+          name: writes
+          schema:
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
         - description: Maximum number of jobs per page (1-100).
           in: query
           name: limit
@@ -2200,6 +2396,9 @@ paths:
           input:
             limit: 3
             status: completed
+        - doc: List jobs, with --writes --json
+          input:
+            writes: true
       x-osapi-method: list
   /api/job/{id}:
     delete:
@@ -3209,6 +3408,112 @@ paths:
             key: agents.web-01
             name: hostname
       x-osapi-method: run
+  /api/reconciler/{name}/timeline:
+    get:
+      description: 'Returns the results of the reconciler, newest first, a page at a time: at most limit results, 100 when the request names none. Each controller keeps the last 200 results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so its timeline is the last result on each host. next is the after of the page that follows, and it is empty on the last page.'
+      operationId: GetReconcilerTimeline
+      parameters:
+        - description: The reconciler, from osapi client reconciler list.
+          in: path
+          name: name
+          required: true
+          schema:
+            maxLength: 64
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=64
+        - description: Only the results of this key, such as agents.web-01.
+          in: query
+          name: key
+          schema:
+            maxLength: 1024
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=1024
+        - description: 'Only the results with this outcome: done, requeue, error or ended.'
+          in: query
+          name: outcome
+          schema:
+            $ref: '#/components/schemas/ReconcilerOutcome'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+        - description: 'The next of the page before: the page has the results older than it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 19
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=19
+        - description: The most results of the page.
+          in: query
+          name: limit
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=500
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcilerTimeline'
+          description: A page of the results.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No reconciler with the name.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - reconciler:read
+      summary: List the timeline of a reconciler
+      tags:
+        - Reconciler_API_reconciler
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the timeline of a reconciler
+          input:
+            name: hostname
+        - doc: List the timeline of a reconciler, with --name hostname --outcome error --json
+          input:
+            name: hostname
+            outcome: error
+        - doc: List the timeline of a reconciler, with --name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46
+          input:
+            key: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46
+            name: cluster
+      x-osapi-method: timeline
   /api/secret:
     get:
       description: List each vault of controller.secrets.vaults, with its type, its targets and whether it answers.
@@ -13726,8 +14031,21 @@ components:
         - gateway
         - interface
       type: object
+    TimelineActor:
+      properties:
+        kind:
+          description: 'user: a request through the API. join-token: a join token that admitted the machine. system: osapi itself. reconciler: a reconciler of the controller. agent: the machine itself.'
+          type: string
+        name:
+          description: The subject of the token of a user, the ID of a join token, what acted for system, such as auto_admit or delete_after, the principal of a reconciler, such as reconciler:cluster, and the machine ID of an agent.
+          type: string
+      required:
+        - kind
+      type: object
     TimelineEvent:
       properties:
+        actor:
+          $ref: '#/components/schemas/TimelineActor'
         error:
           type: string
         event:
@@ -13735,6 +14053,7 @@ components:
         hostname:
           type: string
         message:
+          description: 'What happened, such as rejected: unknown host. Who did it is the actor.'
           type: string
         timestamp:
           format: date-time
@@ -14388,10 +14707,12 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
+        - GetEvents
         - GetFileByName
         - GetFileStale
         - GetFiles
         - GetHealthStatus
+        - GetHealthTimeline
         - GetJobByID
         - GetJobs
         - GetNodeCertificate
@@ -14440,6 +14761,7 @@ components:
         - GetPKINATSCertRotation
         - GetPKITLS
         - GetReconciler
+        - GetReconcilerTimeline
         - GetReconcilers
         - GetSecret
         - GetSecretValue
@@ -14764,6 +15086,57 @@ components:
         - linux/amd64
         - linux/arm64
       type: string
+    EventKind:
+      description: EventKind is the record of an event of the fleet. It is one of Values.
+      enum:
+        - agent
+        - job
+        - reconciler
+        - system
+      type: string
+    EventList:
+      properties:
+        items:
+          description: The events of the page, newest first.
+          items:
+            $ref: '#/components/schemas/FleetEvent'
+          type: array
+        next:
+          description: 'The after of the next page: the time of the last event of the page, in unix nanoseconds. Empty on the last page.'
+          type: string
+      required:
+        - items
+      type: object
+    FleetEvent:
+      properties:
+        host:
+          description: The hostname of an agent event, the target of a job, or the host that ran a reconciler. None for a system event.
+          example: web-01
+          type: string
+        kind:
+          $ref: '#/components/schemas/EventKind'
+        message:
+          description: 'What happened: the message of an agent event, the operation and the error of a job, the key and the error of a reconciler, or the user and the target of a system entry.'
+          type: string
+        object:
+          description: 'What the event is about: the machine ID of an agent, the ID of a job, the name of a reconciler, or the ID of an audit entry.'
+          example: 4c1f9e2a7b3d4e5f8a9b0c1d2e3f4a5b
+          type: string
+        reason:
+          description: The event of an agent, the status of a job, the outcome of a reconciler, or the action of a system entry.
+          example: drain
+          type: string
+        time:
+          description: When it happened.
+          format: date-time
+          type: string
+      required:
+        - time
+        - kind
+        - reason
+        - message
+        - object
+      type: object
     ContentType:
       description: 'ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent''s facts.'
       enum:
@@ -14934,6 +15307,10 @@ components:
       type: object
     AgentStats:
       properties:
+        admitted:
+          description: 'Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it.'
+          example: 6
+          type: integer
         agents:
           description: Per-agent registration details.
           items:
@@ -15026,6 +15403,46 @@ components:
           description: Build version of the component's binary.
           example: v0.2.1-0.20261119003517-f6bc5af55ceb
           type: string
+      type: object
+    ComponentEvent:
+      properties:
+        component:
+          description: controller or nats.
+          example: controller
+          type: string
+        event:
+          description: 'What happened: started, stopped, health_changed, lease_taken, lease_lost or cert_rotated.'
+          example: started
+          type: string
+        host:
+          description: The host of the component.
+          example: osapi-01
+          type: string
+        message:
+          description: 'What the event tells: the version, the reconciler of a lease, the old and the new status of a part, or the fingerprints of a certificate.'
+          type: string
+        time:
+          description: When it happened.
+          format: date-time
+          type: string
+      required:
+        - time
+        - component
+        - host
+        - event
+      type: object
+    ComponentTimeline:
+      properties:
+        items:
+          description: The events of the page, newest first.
+          items:
+            $ref: '#/components/schemas/ComponentEvent'
+          type: array
+        next:
+          description: The after of the next page. Empty on the last page.
+          type: string
+      required:
+        - items
       type: object
     ComponentType:
       description: ComponentType is the type of a part of osapi that reports its health.
@@ -15343,6 +15760,12 @@ components:
         hostname:
           description: Agent hostname that processed the job.
           type: string
+        hosts_done:
+          description: 'The hosts that finished the job: each host whose state is final, such as completed, failed, skipped, not found or refused.'
+          type: integer
+        hosts_expected:
+          description: 'The hosts that the job expects: the agents that a broadcast or a label target expected when the job was stored, 1 for one host or _any, or the hosts that answered a broadcast with no expected.'
+          type: integer
         id:
           description: Unique identifier of the job.
           format: uuid
@@ -15769,6 +16192,10 @@ components:
       type: object
     ReconcilerDetail:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         hosts:
           description: 'In mode each, the status on each host that runs it: of each controller, each agent or each NATS server.'
           items:
@@ -15815,6 +16242,10 @@ components:
           description: The keys that wait in its queue.
           example: 0
           type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
+          type: integer
         results:
           description: The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.
           items:
@@ -15822,6 +16253,7 @@ components:
           type: array
       required:
         - name
+        - description
         - kind
         - process
         - mode
@@ -15851,6 +16283,10 @@ components:
         queue:
           description: The keys that wait in its queue.
           example: 0
+          type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys.
+          example: 3
           type: integer
       required:
         - host
@@ -15910,6 +16346,14 @@ components:
         - total_items
         - items
       type: object
+    ReconcilerOutcome:
+      description: ReconcilerOutcome is the outcome of one reconcile of a key.
+      enum:
+        - done
+        - requeue
+        - error
+        - ended
+      type: string
     ReconcilerRunRequest:
       properties:
         key:
@@ -15922,6 +16366,10 @@ components:
       type: object
     ReconcilerStatus:
       properties:
+        description:
+          description: What it does, in one sentence.
+          example: Renames the record of each admitted machine to the hostname that its signed registration reports.
+          type: string
         keys:
           description: The keys that its sources saw.
           example: 3
@@ -15963,8 +16411,13 @@ components:
           description: The keys that wait in its queue.
           example: 0
           type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
+          type: integer
       required:
         - name
+        - description
         - kind
         - process
         - mode
@@ -15972,6 +16425,19 @@ components:
         - no_pause
         - queue
         - keys
+      type: object
+    ReconcilerTimeline:
+      properties:
+        items:
+          description: The results of the page, newest first.
+          items:
+            $ref: '#/components/schemas/ReconcilerKeyResult'
+          type: array
+        next:
+          description: The after of the next page. Empty on the last page.
+          type: string
+      required:
+        - items
       type: object
     SecretCreateRequest:
       properties:
@@ -16136,7 +16602,7 @@ components:
         span:
           $ref: '#/components/schemas/TraceSpan'
         status:
-          description: The job's status on a job.process, changed or unchanged on a behavior write, and ok or error on other spans.
+          description: The job's status on a job.process, changed or unchanged on a behavior write, the code and its words on an HTTP request that the client got wrong, such as 404 not found, and ok or error on other spans.
           type: string
       required:
         - name
@@ -21173,6 +21639,7 @@ x-tagGroups:
       - Agent_Management_API_agent_operations
       - Catalog_API_catalog
       - Cluster_API_cluster
+      - Event_API_event
       - Health_Check_API_health
       - Job_Management_API_job_operations
       - PKI_API_pki_operations

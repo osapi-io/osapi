@@ -23,6 +23,7 @@ package reconcilers_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers/mocks"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var runAt = time.Date(2026, time.January, 15, 9, 59, 30, 0, time.UTC)
@@ -76,9 +78,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.recs.EXPECT().List(gomock.Any()).Return([]reconciler.Status{
 					{
-						Name: "hostname", Kind: "AgentHostname",
+						Name: "hostname", Does: "Renames a host.", Kind: "AgentHostname",
 						Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
-						Leader: "controller-01", Keys: 3, LastRun: runAt,
+						Leader: "controller-01", Keys: 3, Ready: 2, LastRun: runAt,
 					},
 					{
 						Name: "cache", Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach,
@@ -88,13 +90,15 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 			want: reconcilers.ListResponse{TotalItems: 2, Items: []reconcilers.Reconciler{
 				{
-					Name:    "hostname",
-					Kind:    "AgentHostname",
-					Process: "controller",
-					Mode:    "leader",
-					Leader:  "controller-01",
-					Keys:    3,
-					LastRun: &runAt,
+					Name:        "hostname",
+					Description: "Renames a host.",
+					Kind:        "AgentHostname",
+					Process:     "controller",
+					Mode:        "leader",
+					Leader:      "controller-01",
+					Keys:        3,
+					Ready:       2,
+					LastRun:     &runAt,
 				},
 				{
 					Name: "cache", Process: "agent", Mode: "each", Leader: "each", Paused: true,
@@ -151,6 +155,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
 					Status: reconciler.Status{
 						Name:   "hostname",
+						Does:   "Renames a host.",
 						Mode:   reconciler.ModeLeader,
 						Leader: "controller-01",
 					},
@@ -167,7 +172,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				}, nil)
 			},
 			want: reconcilers.Detail{
-				Name: "hostname", Mode: "leader", Leader: "controller-01",
+				Name: "hostname", Description: "Renames a host.", Mode: "leader",
+				Leader: "controller-01",
 				Results: []reconcilers.KeyResult{
 					{
 						Key:      "agents.web-01",
@@ -188,7 +194,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 						Name: "hostname", Mode: reconciler.ModeEach, Queue: 1,
 						LastErr: "controller-02: boom",
 						Hosts: []reconciler.Status{
-							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2},
+							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2, Ready: 2},
 							{
 								Host: "controller-02", Mode: reconciler.ModeEach, Queue: 1,
 								LastRun: runAt, LastErr: "boom",
@@ -208,7 +214,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Name: "hostname", Mode: "each", Leader: "each", Queue: 1,
 				LastError: "controller-02: boom",
 				Hosts: []reconcilers.Host{
-					{Host: "controller-01", Keys: 2},
+					{Host: "controller-01", Keys: 2, Ready: 2},
 					{Host: "controller-02", Queue: 1, LastRun: &runAt, LastError: "boom"},
 				},
 				Results: []reconcilers.KeyResult{
@@ -251,6 +257,102 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.deps(tc.none),
 				reconcilers.NameInput{Name: "hostname"},
 			)
+
+			switch {
+			case tc.wantErr != nil:
+				s.ErrorIs(err, tc.wantErr)
+			case tc.wantAny:
+				s.Error(err)
+			default:
+				s.Require().NoError(err)
+				s.Equal(tc.want, got)
+			}
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestTimeline() {
+	at := func(sec int) time.Time { return runAt.Add(time.Duration(sec) * time.Second) }
+	timeline := []reconciler.KeyResult{
+		{Key: "agents.web-01", Outcome: reconciler.OutcomeDone, Time: at(4)},
+		{Key: "agents.web-02", Outcome: reconciler.OutcomeError, Error: "boom", Time: at(3)},
+		{
+			Key:     "agents.web-01",
+			Outcome: reconciler.OutcomeError,
+			Error:   "boom",
+			Retries: 1,
+			Time:    at(3),
+		},
+		{Key: "agents.web-01", Outcome: reconciler.OutcomeDone, Revision: 2, Time: at(1)},
+	}
+	cursor := func(sec int) string { return strconv.FormatInt(at(sec).UnixNano(), 10) }
+	tests := []struct {
+		name    string
+		none    bool
+		in      reconcilers.TimelineInput
+		err     error
+		want    reconcilers.TimelineResponse
+		wantErr error
+		wantAny bool
+	}{
+		{
+			name: "when it has no limit, the page is each result, newest first, and no next",
+			want: reconcilers.TimelineResponse{Items: []reconcilers.KeyResult{
+				{Key: "agents.web-01", Outcome: "done", Time: at(4)},
+				{Key: "agents.web-02", Outcome: "error", Error: "boom", Time: at(3)},
+				{Key: "agents.web-01", Outcome: "error", Error: "boom", Retries: 1, Time: at(3)},
+				{Key: "agents.web-01", Outcome: "done", Revision: 2, Time: at(1)},
+			}},
+		},
+		{
+			name: "when the limit ends the page between two results with one time, the page holds both",
+			in:   reconcilers.TimelineInput{Limit: 2},
+			want: reconcilers.TimelineResponse{Items: []reconcilers.KeyResult{
+				{Key: "agents.web-01", Outcome: "done", Time: at(4)},
+				{Key: "agents.web-02", Outcome: "error", Error: "boom", Time: at(3)},
+				{Key: "agents.web-01", Outcome: "error", Error: "boom", Retries: 1, Time: at(3)},
+			}, Next: cursor(3)},
+		},
+		{
+			name: "when it has an after, the page is the results older than it",
+			in:   reconcilers.TimelineInput{After: cursor(3)},
+			want: reconcilers.TimelineResponse{Items: []reconcilers.KeyResult{
+				{Key: "agents.web-01", Outcome: "done", Revision: 2, Time: at(1)},
+			}},
+		},
+		{
+			name: "when it has a key and an outcome, the page is only the results of both",
+			in: reconcilers.TimelineInput{
+				Key:     "agents.web-01",
+				Outcome: types.ReconcilerDone,
+				Limit:   1,
+			},
+			want: reconcilers.TimelineResponse{Items: []reconcilers.KeyResult{
+				{Key: "agents.web-01", Outcome: "done", Time: at(4)},
+			}, Next: cursor(4)},
+		},
+		{
+			name: "when no result matches, the page is empty",
+			in:   reconcilers.TimelineInput{Outcome: types.ReconcilerEnded},
+			want: reconcilers.TimelineResponse{Items: []reconcilers.KeyResult{}},
+		},
+		{
+			name:    "when no reconciler has the name, it is ErrNotFound",
+			err:     reconciler.ErrNoReconciler,
+			wantErr: reconcilers.ErrNotFound,
+		},
+		{name: "when the manager fails, it is an error", err: errors.New("boom"), wantAny: true},
+		{name: "when the controller has no manager, it is an error", none: true, wantAny: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if !tc.none {
+				s.recs.EXPECT().Timeline(gomock.Any(), "hostname").Return(timeline, tc.err)
+			}
+			tc.in.Name = "hostname"
+
+			got, err := reconcilers.Timeline(context.Background(), s.deps(tc.none), tc.in)
 
 			switch {
 			case tc.wantErr != nil:

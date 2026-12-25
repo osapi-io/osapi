@@ -19,6 +19,7 @@ import (
 	client "github.com/osapi-io/nats-client/pkg/client"
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	jointoken "github.com/osapi-io/osapi/internal/controller/jointoken"
+	job "github.com/osapi-io/osapi/internal/job"
 	pki "github.com/osapi-io/osapi/internal/pki"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -469,17 +470,17 @@ func (m *MockTimeline) EXPECT() *MockTimelineMockRecorder {
 }
 
 // WriteAgentTimelineEvent mocks base method.
-func (m *MockTimeline) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string) error {
+func (m *MockTimeline) WriteAgentTimelineEvent(ctx context.Context, machineID, hostname, event, message string, actor job.Actor) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message)
+	ret := m.ctrl.Call(m, "WriteAgentTimelineEvent", ctx, machineID, hostname, event, message, actor)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // WriteAgentTimelineEvent indicates an expected call of WriteAgentTimelineEvent.
-func (mr *MockTimelineMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message any) *gomock.Call {
+func (mr *MockTimelineMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hostname, event, message, actor any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockTimeline)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteAgentTimelineEvent", reflect.TypeOf((*MockTimeline)(nil).WriteAgentTimelineEvent), ctx, machineID, hostname, event, message, actor)
 }
 
 // MockSeen is a mock of Seen interface.

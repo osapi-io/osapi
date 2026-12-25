@@ -13,6 +13,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StepCard } from "@/components/domain/step-card";
+import { KindLegend } from "@/components/domain/method-kind";
+import { SectionLabel } from "@/components/ui/section-label";
+import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StepPicker } from "@/components/domain/step-picker";
 import { PlanPreflight } from "@/components/domain/plan-preflight";
 import { PlanYAML } from "@/components/domain/plan-yaml";
@@ -74,6 +79,9 @@ export function Plan() {
   const [running, setRunning] = useState(false);
   const [yamlOpen, setYamlOpen] = useState(false);
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  // The signatures of the methods are for a developer, so they are hidden
+  // at first.
+  const [developer, setDeveloper] = useState(false);
   const stepRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const resultRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const focusStep = useStepFocus(stepRefs);
@@ -213,6 +221,7 @@ export function Plan() {
         first={i === 0}
         last={i === steps.length - 1}
         onFocusCard={() => setFocusedId(step.id)}
+        developer={developer}
       >
         <StepInputs
           step={step}
@@ -266,19 +275,26 @@ export function Plan() {
   return (
     <ContentArea>
       <PageHeader
-        title="New plan"
-        subtitle="Steps run in order. A read starts on each agent; a write or an action runs only on the hosts that you pick."
+        title="Plans"
+        subtitle="A plan runs its steps in order. A read starts on each agent; a write or an action runs only on the hosts that you pick."
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="border border-border"
-            disabled={steps.length === 0}
-            onClick={() => setYamlOpen(true)}
-          >
-            <FileCode className="h-4 w-4" />
-            Export YAML
-          </Button>
+          <>
+            <Checkbox
+              id="developer-details"
+              label="Developer details"
+              checked={developer}
+              onChange={(e) => setDeveloper(e.target.checked)}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={steps.length === 0}
+              onClick={() => setYamlOpen(true)}
+            >
+              <FileCode className="h-4 w-4" />
+              Export YAML
+            </Button>
+          </>
         }
       />
 
@@ -286,12 +302,22 @@ export function Plan() {
         {/* The list stays in view as the plan grows, and scrolls on its own
             when it is taller than the window, so each method is reachable. */}
         <aside className="col-span-12 self-start md:sticky md:top-20 md:col-span-4 md:max-h-[calc(100vh-6rem)] md:overflow-y-auto md:pr-1">
+          <SectionLabel>
+            <TextLink to="/behaviors">Behaviors</TextLink>
+          </SectionLabel>
+          <Text variant="muted" as="p" className="mb-2">
+            Pick a method of a behavior to add it as a step.
+          </Text>
+          <div className="mb-3">
+            <KindLegend />
+          </div>
           <StepPicker steps={defs} allowed={allowed} onAdd={add} />
         </aside>
 
-        <main className="col-span-12 md:col-span-8">
+        <div className="col-span-12 md:col-span-8">
+          <SectionLabel>Steps</SectionLabel>
           {steps.length === 0 ? (
-            <EmptyState message="Add a step from the list. Open Behaviors to read what each method does first." />
+            <EmptyState message="A plan is the steps of one change, each a method of a behavior or of the controller. Pick a method in the list of the behaviors to add it as a step." />
           ) : (
             <>
               <PlanPreflight check={check} role={role.label} />
@@ -308,7 +334,7 @@ export function Plan() {
               <div className="h-24" />
             </>
           )}
-        </main>
+        </div>
       </div>
 
       <PlanYAML

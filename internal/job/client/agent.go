@@ -645,7 +645,8 @@ func (c *Client) followHostname(
 	)
 	//nolint:errcheck // the timeline is a note: the rename is done
 	_ = c.WriteAgentTimelineEvent(ctx, reg.MachineID, reg.Hostname, "hostname_changed",
-		fmt.Sprintf("hostname changed from %s to %s", was, reg.Hostname))
+		fmt.Sprintf("hostname changed from %s to %s", was, reg.Hostname),
+		job.Actor{Kind: job.ActorAgent, Name: reg.MachineID})
 	// No request made this rename: the agent reported it, such as after a
 	// rename by hand. A rename through the API has the request's entry.
 	if c.auditLog != nil {

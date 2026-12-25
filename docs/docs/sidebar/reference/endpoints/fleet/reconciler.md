@@ -17,22 +17,24 @@ same.
 | Description | The reconcilers of osapi |
 | Area        | fleet                    |
 
-### Methods (5)
+### Methods (6)
 
-| NAME   | VERB | PATH                                    | PERMISSION       | OPERATION ID     |
-| ------ | ---- | --------------------------------------- | ---------------- | ---------------- |
-| list   | GET  | /api/reconciler                         | reconciler:read  | GetReconcilers   |
-| get    | GET  | /api/reconciler/&#123;name&#125;        | reconciler:read  | GetReconciler    |
-| pause  | POST | /api/reconciler/&#123;name&#125;/pause  | reconciler:write | PauseReconciler  |
-| resume | POST | /api/reconciler/&#123;name&#125;/resume | reconciler:write | ResumeReconciler |
-| run    | POST | /api/reconciler/&#123;name&#125;/run    | reconciler:write | RunReconciler    |
+| NAME     | VERB | PATH                                      | PERMISSION       | OPERATION ID          |
+| -------- | ---- | ----------------------------------------- | ---------------- | --------------------- |
+| list     | GET  | /api/reconciler                           | reconciler:read  | GetReconcilers        |
+| get      | GET  | /api/reconciler/&#123;name&#125;          | reconciler:read  | GetReconciler         |
+| timeline | GET  | /api/reconciler/&#123;name&#125;/timeline | reconciler:read  | GetReconcilerTimeline |
+| pause    | POST | /api/reconciler/&#123;name&#125;/pause    | reconciler:write | PauseReconciler       |
+| resume   | POST | /api/reconciler/&#123;name&#125;/resume   | reconciler:write | ResumeReconciler      |
+| run      | POST | /api/reconciler/&#123;name&#125;/run      | reconciler:write | RunReconciler         |
 
-### Types (5)
+### Types (6)
 
-| NAME   | INPUT                          | OUTPUT                                                                                                                      |
-| ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| list   | ListInput                      | ListResponse &#123; total_items, items &#125;                                                                               |
-| get    | NameInput &#123; name\* &#125; | Detail &#123; name, kind, process, mode, leader, paused, no_pause, queue, keys, last_run, last_error, hosts, results &#125; |
-| pause  | NameInput &#123; name\* &#125; |                                                                                                                             |
-| resume | NameInput &#123; name\* &#125; |                                                                                                                             |
-| run    | RunInput &#123; name\* &#125;  |                                                                                                                             |
+| NAME     | INPUT                                                          | OUTPUT                                                                                                                                          |
+| -------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| list     | ListInput                                                      | ListResponse &#123; total_items, items &#125;                                                                                                   |
+| get      | NameInput &#123; name\* &#125;                                 | Detail &#123; name, description, kind, process, mode, leader, paused, no_pause, queue, keys, ready, last_run, last_error, hosts, results &#125; |
+| timeline | TimelineInput &#123; name\*, key, outcome, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                      |
+| pause    | NameInput &#123; name\* &#125;                                 |                                                                                                                                                 |
+| resume   | NameInput &#123; name\* &#125;                                 |                                                                                                                                                 |
+| run      | RunInput &#123; name\* &#125;                                  |                                                                                                                                                 |

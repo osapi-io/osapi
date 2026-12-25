@@ -61,9 +61,10 @@ func (s *JobsPublicTestSuite) SetupTest() {
 	s.ctx = context.Background()
 
 	opts := &client.Options{
-		Timeout:    30 * time.Second,
-		JobsBucket: "jobs",
-		StreamName: "JOBS",
+		Timeout:        30 * time.Second,
+		JobsBucket:     "jobs",
+		StreamName:     "JOBS",
+		RegistryBucket: "registry",
 		TargetResolver: func(_ context.Context, target string) string {
 			if target == "app-01" {
 				return "m-1"
@@ -1504,6 +1505,9 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 	tests := []struct {
 		name         string
 		statusFilter types.JobStatus
+		writes       bool
+		// namespace, when set, is the namespace of the subjects.
+		namespace    string
 		limit        int
 		offset       int
 		keep         func(string) bool
@@ -1558,6 +1562,73 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 				s.Equal(1, result.TotalCount)
 				s.Equal(1, result.StatusCounts["submitted"], "job-3 and job-4 are not counted")
 				s.Equal(0, result.StatusCounts["failed"], "job-2 is not counted")
+			},
+		},
+		{
+			name:   "when writes is true, a read is not in the page or the counts",
+			writes: true,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
+					[]string{"jobs.job-1", "jobs.job-2", "jobs.job-3"},
+					nil,
+				)
+				write := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				write.EXPECT().Value().Return([]byte(
+					`{"id":"job-1","subject":"jobs.modify._all","created":"2024-01-01T00:00:00Z"}`,
+				)).Times(2)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-1").
+					Return(write, nil).Times(2)
+				read := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				read.EXPECT().Value().Return([]byte(
+					`{"id":"job-2","subject":"jobs.query._all","created":"2024-01-01T00:00:00Z"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-2").
+					Return(read, nil)
+				none := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				none.EXPECT().Value().Return([]byte(`{"id":"job-3","subject":"other"}`))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-3").
+					Return(none, nil)
+			},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
+				s.Equal("job-1", result.Jobs[0].ID)
+				s.Equal(1, result.TotalCount)
+				s.Equal(1, result.StatusCounts["submitted"])
+			},
+		},
+		{
+			name:      "when writes is true with a namespace, the modify queue of the namespace is a write",
+			writes:    true,
+			namespace: "osapi",
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
+					[]string{"jobs.job-1", "jobs.job-2"},
+					nil,
+				)
+				write := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				write.EXPECT().Value().Return([]byte(
+					`{"id":"job-1","subject":"osapi.jobs.modify._all","created":"2024-01-01T00:00:00Z"}`,
+				)).Times(2)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-1").
+					Return(write, nil).Times(2)
+				read := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				read.EXPECT().Value().Return([]byte(
+					`{"id":"job-2","subject":"osapi.jobs.query._all","created":"2024-01-01T00:00:00Z"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-2").
+					Return(read, nil)
+			},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
+				s.Equal("job-1", result.Jobs[0].ID)
+				s.Equal(1, result.TotalCount)
 			},
 		},
 		{
@@ -2003,11 +2074,14 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			job.Init(tt.namespace)
+			defer job.Init("")
 			tt.setupMocks()
 
 			tt.validateFunc(s.jobsClient.ListJobs(
 				s.ctx,
 				tt.statusFilter,
+				tt.writes,
 				tt.limit,
 				tt.offset,
 				tt.keep,
@@ -2268,6 +2342,29 @@ func (s *JobsPublicTestSuite) TestRetriedEventInTimeline() {
 }
 
 func (s *JobsPublicTestSuite) TestCreateJob() {
+	// expected is the expected of the definition that record stored.
+	var expected []string
+	record := func() {
+		expected = nil
+		s.mockNATSClient.EXPECT().
+			KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, key string, data []byte) (uint64, error) {
+				if strings.HasPrefix(key, "jobs.") {
+					var envelope job.SignedEnvelope
+					s.Require().NoError(json.Unmarshal(data, &envelope))
+					var definition struct {
+						Expected []string `json:"expected"`
+					}
+					s.Require().NoError(json.Unmarshal(envelope.Payload, &definition))
+					expected = definition.Expected
+				}
+
+				return uint64(1), nil
+			}).
+			Times(2)
+		s.mockNATSClient.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+	}
+
 	tests := []struct {
 		name       string
 		jobType    types.JobType
@@ -2427,6 +2524,29 @@ func (s *JobsPublicTestSuite) TestCreateJob() {
 				s.Contains(err.Error(), "failed to send notification")
 			},
 		},
+		{
+			name:   "when a retry goes to _all, its definition has the agents that it expects",
+			opData: map[string]interface{}{"type": "node.hostname.get"},
+			target: "_all",
+			setupMocks: func() {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"web-01", "web-02"})
+				record()
+			},
+			validateFunc: func(_ *client.CreateJobResult, _ string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"web-01", "web-02"}, expected)
+			},
+		},
+		{
+			name:       "when a retry goes to one host, its definition has no expected",
+			opData:     map[string]interface{}{"type": "node.hostname.get"},
+			target:     "web-01",
+			setupMocks: record,
+			validateFunc: func(_ *client.CreateJobResult, _ string, err error) {
+				s.Require().NoError(err)
+				s.Nil(expected)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -2512,6 +2632,83 @@ func (s *JobsPublicTestSuite) TestCreateJob() {
 			s.Require().NoError(err)
 
 			tt.validateFunc(c.CreateJob(s.ctx, types.JobTypeModify, tt.opData, tt.target))
+		})
+	}
+}
+
+func (s *JobsPublicTestSuite) TestCountHosts() {
+	done := func(statuses ...types.AgentJobStatus) map[string]job.AgentState {
+		states := map[string]job.AgentState{}
+		for i, st := range statuses {
+			states[fmt.Sprintf("web-%02d", i+1)] = job.AgentState{Status: st}
+		}
+
+		return states
+	}
+	expected := []interface{}{"web-01", "web-02", "web-03"}
+
+	tests := []struct {
+		name         string
+		target       string
+		data         map[string]interface{}
+		states       map[string]job.AgentState
+		wantDone     int
+		wantExpected int
+	}{
+		{
+			name:         "when one host answered, it is 1 of 1",
+			target:       "web-01",
+			states:       done(types.AgentJobStatusCompleted),
+			wantDone:     1,
+			wantExpected: 1,
+		},
+		{
+			name:         "when _any has no answer yet, it expects one host",
+			target:       "_any",
+			wantExpected: 1,
+		},
+		{
+			name:   "when a host timed out, it is not done",
+			target: "_all",
+			data:   map[string]interface{}{"expected": expected},
+			states: done(types.AgentJobStatusCompleted, types.AgentJobStatusFailed,
+				types.AgentJobStatusStarted),
+			wantDone:     2,
+			wantExpected: 3,
+		},
+		{
+			name:         "when the controller refused a host, the host is done",
+			target:       "_all",
+			data:         map[string]interface{}{"expected": expected[:2]},
+			states:       done(types.AgentJobStatusCompleted, types.AgentJobStatusRefused),
+			wantDone:     2,
+			wantExpected: 2,
+		},
+		{
+			name:         "when a label target expects three hosts, one answer is 1 of 3",
+			target:       "group:web",
+			data:         map[string]interface{}{"expected": expected},
+			states:       done(types.AgentJobStatusSkipped),
+			wantDone:     1,
+			wantExpected: 3,
+		},
+		{
+			name:         "when a broadcast has no expected, it expects the hosts with a state",
+			target:       "_all",
+			states:       done(types.AgentJobStatusNotFound, types.AgentJobStatusAcknowledged),
+			wantDone:     1,
+			wantExpected: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			qj := &job.QueuedJob{Target: tt.target, AgentStates: tt.states}
+
+			client.ExportCountHosts(qj, tt.data)
+
+			s.Equal(tt.wantDone, qj.HostsDone)
+			s.Equal(tt.wantExpected, qj.HostsExpected)
 		})
 	}
 }
@@ -2884,7 +3081,7 @@ func (s *JobsPublicTestSuite) TestJobKeys() {
 	var wg sync.WaitGroup
 	for range calls {
 		wg.Go(func() {
-			_, err := s.jobsClient.ListJobs(s.ctx, "", 10, 0, nil)
+			_, err := s.jobsClient.ListJobs(s.ctx, "", false, 10, 0, nil)
 			s.NoError(err)
 		})
 		wg.Go(func() {

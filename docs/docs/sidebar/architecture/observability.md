@@ -20,8 +20,10 @@ graph LR
 ```
 
 1. The CLI starts a span and sends `traceparent` with the request.
-1. The HTTP middleware of the controller continues the trace. The NATS client
-   puts the trace context in the headers of the job notification.
+1. The HTTP middleware of the controller continues the trace. The request span
+   tells who made the request: `enduser.id` is the subject of the token, and
+   `osapi.auth.roles` is its roles. It never has the token. The NATS client puts
+   the trace context in the headers of the job notification.
 1. The agent continues the trace in a `job.process` span. A method of a behavior
    adds a `behavior.<name>.<method>` span below it. That span has the behavior,
    the method, the result, whether the host changed, and the input fields that

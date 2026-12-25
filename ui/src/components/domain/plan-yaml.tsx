@@ -25,9 +25,13 @@ export function PlanYAML({
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <Modal open={open} onClose={onClose} className="max-w-2xl">
-      <h2 className="text-lg font-semibold text-white">The plan as YAML</h2>
-      <Text variant="muted" as="p" className="mb-3 mt-1">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="The plan as YAML"
+      className="max-w-2xl"
+    >
+      <Text variant="muted" as="p" className="mb-3">
         The steps in the shape of a workflow file. The UI does not save a plan,
         so copy it to keep it.
       </Text>

@@ -6,11 +6,11 @@ import { unwrap, usePolling } from "@/hooks/use-polling";
 /** The health of each component, each intervalMs. */
 export function useHealth(intervalMs = 10000) {
   const { canCall } = useAuth();
-  const { data, error, loading } = usePolling(
+  const { data, error, loading, refresh } = usePolling(
     async () =>
       unwrap<StatusResponse>(await getHealthStatus(), "Failed to fetch health"),
     [],
     { enabled: canCall("GetHealthStatus"), intervalMs },
   );
-  return { data, error, loading };
+  return { data, error, loading, refresh };
 }

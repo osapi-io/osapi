@@ -6,6 +6,9 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ReconcilerService calls the API's Reconciler group: show the background
@@ -95,4 +98,57 @@ func (s *ReconcilerService) Run(
 	input ReconcilerRunInput,
 ) error {
 	return sendEmpty(ctx, s.client, http.MethodPost, "/api/reconciler/"+url.PathEscape(input.Name)+"/run", nil, input)
+}
+
+// ReconcilerTimelineParams are the parameters of ReconcilerService.Timeline
+// that a request can leave out.
+type ReconcilerTimelineParams struct {
+	// Key is the key of the query: only the results of this key, such as
+	// agents.web-01. The zero value leaves it out.
+	Key string
+
+	// Outcome is the outcome of the query: only the results with this outcome:
+	// done, requeue, error or ended. The zero value leaves it out.
+	Outcome types.ReconcilerOutcome
+
+	// After is the after of the query: the next of the page before: the page has
+	// the results older than it. Empty for the first page. The zero value leaves
+	// it out.
+	After string
+
+	// Limit is the limit of the query: the most results of the page. The zero
+	// value leaves it out.
+	Limit int
+}
+
+// Timeline is the operation GetReconcilerTimeline: list the timeline of a
+// reconciler.
+//
+// Returns the results of the reconciler, newest first, a page at a time: at
+// most limit results, 100 when the request names none. Each controller keeps
+// the last 200 results of each reconciler that it runs. A loop of an agent or
+// of NATS keeps none, so its timeline is the last result on each host. next is
+// the after of the page that follows, and it is empty on the last page.
+//
+// It sends GET /api/reconciler/{name}/timeline, and needs the permission
+// reconciler:read.
+func (s *ReconcilerService) Timeline(
+	ctx context.Context,
+	name string,
+	params ReconcilerTimelineParams,
+) (*Response[ReconcilerTimeline], error) {
+	q := url.Values{}
+	if params.Key != "" {
+		q.Set("key", params.Key)
+	}
+	if params.Outcome != "" {
+		q.Set("outcome", string(params.Outcome))
+	}
+	if params.After != "" {
+		q.Set("after", params.After)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[ReconcilerTimeline](ctx, s.client, http.MethodGet, "/api/reconciler/"+url.PathEscape(name)+"/timeline", q, nil)
 }

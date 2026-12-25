@@ -10,6 +10,7 @@ export * from './directory-api-directory-operations/directory-api-directory-oper
 export * from './disk-api-disk-operations/disk-api-disk-operations';
 export * from './dns-api-dns-operations/dns-api-dns-operations';
 export * from './docker-api-docker-operations/docker-api-docker-operations';
+export * from './event-api-event/event-api-event';
 export * from './file-api-file-operations/file-api-file-operations';
 export * from './file-management-api-file-operations/file-management-api-file-operations';
 export * from './group-api-group-operations/group-api-group-operations';

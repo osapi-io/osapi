@@ -31,6 +31,7 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -38,22 +39,23 @@ import (
 type Actor string
 
 // The actors of a change that did not go through the API. A request
-// through the API has none: its User is the subject of its token.
+// through the API has none: its User is the subject of its token. The
+// kinds of an agent's timeline are the same values.
 const (
 	// ActorSystem is osapi itself: auto_admit, delete_after.
-	ActorSystem Actor = "system"
+	ActorSystem Actor = job.ActorSystem
 	// ActorJoinToken is a join token that admitted a machine.
-	ActorJoinToken Actor = "join-token"
+	ActorJoinToken Actor = job.ActorJoinToken
 	// ActorLocal is a person who ran a command on the controller's host,
 	// named by the user of the operating system.
 	ActorLocal Actor = "local"
 	// ActorAgent is a machine that asked for a change itself, named by its
 	// machine ID: an enrollment request, a renewal of its NATS user, or a
 	// hostname that it reported.
-	ActorAgent Actor = "agent"
+	ActorAgent Actor = job.ActorAgent
 	// ActorReconciler is a reconciler of the controller, named by its
 	// principal, reconciler:<name>: a fix that it ran.
-	ActorReconciler Actor = "reconciler"
+	ActorReconciler Actor = job.ActorReconciler
 )
 
 // Writer is where an entry goes: the audit stream. A *StreamStore is one.

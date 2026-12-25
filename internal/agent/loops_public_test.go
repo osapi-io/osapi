@@ -160,7 +160,7 @@ func (s *AgentPublicTestSuite) loopAgent(
 		}).AnyTimes()
 	// A heartbeat can find that a condition started, and writes its event.
 	m.jobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
-		gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+		gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	a := s.registryAgent(m)
 	agent.SetAgentState(a, types.AgentReady)
 	agent.SetAgentMachineID(a, "test-machine-id")
@@ -289,8 +289,8 @@ func (s *AgentPublicTestSuite) TestWake() {
 				// The end of the drain is written with the ctx of the agent: the
 				// ctx of the run that started it ended.
 				m.jobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
-					gomock.Any(), "cordoned", gomock.Any()).
-					DoAndReturn(func(ctx context.Context, _, _, _, _ string) error {
+					gomock.Any(), "cordoned", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _, _, _, _ string, _ job.Actor) error {
 						s.NoError(ctx.Err())
 
 						return nil
@@ -377,8 +377,8 @@ func (s *AgentPublicTestSuite) TestWake() {
 
 					return agent.FakeFacts(ctx)
 				})
-				m.jobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string) (job.AgentConfig, error) {
+				m.jobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string) (job.AgentConfig, error) {
 						// The first facts come before the new interval.
 						<-first
 
@@ -479,10 +479,10 @@ func (s *AgentPublicTestSuite) TestFollowConfig() {
 			agent.SetAgentPKIManager(a, nil)
 			agent.SetAgentMachineID(a, "m-1")
 			s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "m-1").Return(false, tc.drainErr)
-			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1").
+			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 				Return(job.AgentConfig{Version: 1, MaxJobs: 2}, nil)
 			s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
-				gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 			err := agent.ExportFollowConfig(context.Background(), a)
 

@@ -39,6 +39,7 @@ type Jobs interface {
 	ListJobs(
 		ctx context.Context,
 		statusFilter types.JobStatus,
+		writes bool,
 		limit int,
 		offset int,
 		keep func(target string) bool,

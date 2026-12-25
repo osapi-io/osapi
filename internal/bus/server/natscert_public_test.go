@@ -69,6 +69,7 @@ type CertFollowerPublicTestSuite struct {
 	store            map[string][]byte
 	putErr           error
 	entries          []audit.Entry
+	events           []string
 	spans            *tracetest.SpanRecorder
 	previousProvider func()
 }
@@ -88,7 +89,7 @@ func (s *CertFollowerPublicTestSuite) SetupSubTest() {
 	s.Require().NoError(err)
 	s.write("nats.crt", s.current)
 	s.write("nats.key", s.curKey)
-	s.store, s.putErr, s.entries = map[string][]byte{}, nil, nil
+	s.store, s.putErr, s.entries, s.events = map[string][]byte{}, nil, nil, nil
 	s.spans = tracetest.NewSpanRecorder()
 	previous := otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
@@ -351,6 +352,21 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 					s.entries[0].RequestSummary)
 				s.Contains(s.spanNames(), "nats.tls_cert.switch")
 				s.nothingHolds()
+			},
+		},
+		{
+			name: "on a switch, the follower writes the event cert_rotated with the two fingerprints",
+			setup: func(f *server.CertFollower) {
+				f.Event = func(_ context.Context, event string, message string) {
+					s.events = append(s.events, event+" "+message)
+				}
+				s.write("nats.next.crt", s.next)
+				s.write("nats.next.key", s.nextKey)
+				s.record(switchTo(s.next))
+			},
+			validateFunc: func() {
+				s.Equal([]string{fmt.Sprintf("cert_rotated previous=%s current=%s",
+					pki.CertFingerprint(s.current), pki.CertFingerprint(s.next))}, s.events)
 			},
 		},
 		{

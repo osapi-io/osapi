@@ -57,7 +57,7 @@ func List(
 		keep = func(target string) bool { return authtoken.Sees(ctx, target) }
 	}
 
-	result, err := d.Jobs.ListJobs(ctx, in.Status, limit, in.Offset, keep)
+	result, err := d.Jobs.ListJobs(ctx, in.Status, in.Writes, limit, in.Offset, keep)
 	if err != nil {
 		return ListJobsResponse{}, endpoint.Internal("failed to list jobs", err)
 	}
@@ -257,11 +257,14 @@ func summary(
 		Created:   qj.Created,
 		Target:    target,
 		Operation: operation(qj.Operation),
+		HostsDone: qj.HostsDone,
 		Hostname:  qj.Hostname,
 		UpdatedAt: qj.UpdatedAt,
 		Changed:   qj.Changed,
 		Error:     qj.Error,
 		Result:    decode(qj.Result),
+
+		HostsExpected: qj.HostsExpected,
 	}
 }
 

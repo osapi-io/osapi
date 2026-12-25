@@ -94,7 +94,7 @@ export function ResultCard({
                 icon={Trash2}
                 variant="danger"
                 onClick={() => onAction("objectstore.delete", f.name)}
-                title={`Delete ${f.name}`}
+                label={`Delete ${f.name}`}
                 className="ml-auto"
               />
             )}

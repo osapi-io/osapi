@@ -236,8 +236,9 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				},
 				AgentStatsFn: func(_ context.Context) (*health.AgentMetrics, error) {
 					return &health.AgentMetrics{
-						Total: 3,
-						Ready: 3,
+						Total:    3,
+						Ready:    3,
+						Admitted: 4,
 						Agents: []health.AgentDetail{
 							{Hostname: "web-01", Labels: "group=web.prod", Registered: "15s ago"},
 							{Hostname: "web-02", Labels: "group=web.prod", Registered: "8s ago"},
@@ -283,6 +284,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Require().NotNil(r.Agents)
 				s.Equal(3, r.Agents.Total)
 				s.Equal(3, r.Agents.Ready)
+				s.Equal(4, r.Agents.Admitted)
 				s.Require().NotNil(r.Agents.Agents)
 				s.Len(r.Agents.Agents, 3)
 				s.Equal("web-01", r.Agents.Agents[0].Hostname)

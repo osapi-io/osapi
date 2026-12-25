@@ -21,9 +21,45 @@ through it, with an actor (`system`, `join-token`, `agent`, `local`,
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
+osapi client audit list --target <name> --json  # the entries of one thing: its exact target
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```
+
+## The events
+
+`event list` is what happened on the fleet, newest first. It reads four records
+that osapi keeps: `agent`, the timeline of each agent, such as a drain or a
+join; `job`, the failed jobs; `reconciler`, the keys whose last outcome is
+`error` or `ended`; and `system`, the changes of the audit log that no request
+made. Each kind needs the read permission of its record (`agent:read`,
+`job:read`, `reconciler:read`, `audit:read`), and the list leaves out a kind
+that the token cannot read. Each event stays as long as its record keeps it: a
+failed job leaves after the TTL of the job store.
+
+```sh
+osapi client event list --json                         # each page is one JSON document: items and next
+osapi client event list --kind agent --host web-01 --json
+osapi client event list --kind job --limit 20 --json
+```
+
+[`osapi client event list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/event/list)
+has each flag.
+
+## The jobs
+
+`job list` shows the jobs, newest first. The poll of the UI is a read on each
+host, so the reads fill the list. `--writes` lists only the jobs that change a
+host. `hosts_done` of `hosts_expected` is how far a job got, such as 2 of 3. A
+host that timed out is not done.
+
+```sh
+osapi client job list --writes --json           # the changes only; the columns DONE and EXPECTED
+osapi client job list --status failed --json
+```
+
+[`osapi client job list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/list)
+has each flag.
 
 ## The reconcilers
 
@@ -43,6 +79,11 @@ A key whose outcome is `ended` runs again only when the key changes. A
 reconciler in mode `each` runs in each controller, in each agent or in each NATS
 server. `reconciler get` shows the status of each one in `hosts`, and each
 result names its `host`. A host whose agent does not answer reports no loop.
+`reconciler get` has only the last result of each key.
+`reconciler timeline list` has the last 200 results of a reconciler of the
+controller, newest first, a page at a time, with `--key` and `--outcome`. Use it
+to see when a key started to fail. With `--json`, each page is one JSON
+document.
 
 A pause stops each fix until a resume, in each controller. `pause`, `resume` and
 `run` operate only on a reconciler of the controller. The API answers 400 for a
@@ -50,10 +91,11 @@ loop of an agent or of NATS, and for a pause of a reconciler with `no_pause`,
 such as a heartbeat.
 
 ```sh
-osapi client reconciler list --json               # each loop: process, mode, leader, paused, queue, last_error
+osapi client reconciler list --json               # each loop: process, mode, leader, paused, queue, ready of keys, last_error
 osapi client reconciler get --name hostname --json # the result of each key
 osapi client reconciler get --name revocation --json # mode each: hosts, and the host of each result
 osapi client reconciler get --name nats-follow --json # a loop of NATS, from its registration
+osapi client reconciler timeline list --name hostname --outcome error --json # the last 200 results, newest first
 osapi client reconciler pause --name hostname     # admin only; resume to continue
 osapi client reconciler run --name hostname --key agents.web-01
 osapi dsl reconciler list --json                  # the reconcilers this binary defines

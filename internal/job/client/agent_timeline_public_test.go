@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -109,6 +110,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 						s.Equal("drain", te.Event)
 						s.Equal("server1", te.Hostname)
 						s.Equal("node marked for drain", te.Message)
+						s.Equal(job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}, te.Actor)
 						s.NotZero(te.Timestamp)
 
 						return 1, nil
@@ -186,6 +188,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 				tt.hostname,
 				tt.event,
 				tt.message,
+				job.Actor{Kind: job.ActorUser, Name: "ops@example.com"},
 			))
 		})
 	}
@@ -408,6 +411,160 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 					tt.validateFunc(events)
 				}
 			}
+		})
+	}
+}
+
+func (s *AgentTimelinePublicTestSuite) TestTimelineEvents() {
+	now := time.Date(2026, time.January, 15, 9, 0, 0, 0, time.UTC)
+	event := func(name string, at time.Time) []byte {
+		data, err := json.Marshal(job.TimelineEvent{Timestamp: at, Event: name, Hostname: "web-01"})
+		s.Require().NoError(err)
+
+		return data
+	}
+	// read makes the value of key the event name at at.
+	read := func(key, name string, at time.Time) {
+		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return(event(name, at))
+		s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "state", key).Return(entry, nil)
+	}
+	keys := []string{"timeline.m1.started.100", "timeline.m2.drain.300", "timeline.m1.stopped.200"}
+
+	tests := []struct {
+		name       string
+		noState    bool
+		before     int64
+		take       int
+		setupMocks func()
+		wantErr    string
+		want       []job.TimelineEvent
+	}{
+		{
+			name: "when each agent has events, each comes newest first with its machine ID",
+			take: 3,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return(keys, nil)
+				read("timeline.m2.drain.300", "drain", now.Add(2*time.Minute))
+				read("timeline.m1.stopped.200", "stopped", now.Add(time.Minute))
+				read("timeline.m1.started.100", "started", now)
+			},
+			want: []job.TimelineEvent{
+				{
+					Timestamp: now.Add(2 * time.Minute),
+					Event:     "drain",
+					Hostname:  "web-01",
+					MachineID: "m2",
+				},
+				{
+					Timestamp: now.Add(time.Minute),
+					Event:     "stopped",
+					Hostname:  "web-01",
+					MachineID: "m1",
+				},
+				{Timestamp: now, Event: "started", Hostname: "web-01", MachineID: "m1"},
+			},
+		},
+		{
+			name:   "when before is set, it reads only the older events, and stops when fn stops",
+			before: 300,
+			take:   1,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return(keys, nil)
+				read("timeline.m1.stopped.200", "stopped", now.Add(time.Minute))
+			},
+			want: []job.TimelineEvent{
+				{
+					Timestamp: now.Add(time.Minute),
+					Event:     "stopped",
+					Hostname:  "web-01",
+					MachineID: "m1",
+				},
+			},
+		},
+		{
+			name: "when an event is gone since the list, it is skipped",
+			take: 3,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return([]string{"timeline.m1.started.100", "timeline.m1.bad", "timeline.m2.x.y"}, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "timeline.m1.started.100").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+		},
+		{
+			name: "when an event is not JSON, it is skipped",
+			take: 3,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return([]string{"timeline.m1.started.100"}, nil)
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte("{"))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "timeline.m1.started.100").
+					Return(entry, nil)
+			},
+		},
+		{
+			name: "when an event does not read, it is the error",
+			take: 3,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return([]string{"timeline.m1.started.100"}, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "timeline.m1.started.100").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "read the timeline event timeline.m1.started.100: nats down",
+		},
+		{
+			name: "when the keys do not read, it is the error",
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.>").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "list the timeline keys: nats down",
+		},
+		{
+			name:    "when the client has no state bucket, it is an error",
+			noState: true,
+			wantErr: "agent state bucket not configured",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			c := s.newClientWithState()
+			if tt.noState {
+				c = s.newClientWithoutState()
+			}
+			if tt.setupMocks != nil {
+				tt.setupMocks()
+			}
+
+			var got []job.TimelineEvent
+			err := c.TimelineEvents(s.ctx, tt.before, func(te job.TimelineEvent) bool {
+				got = append(got, te)
+
+				return len(got) < tt.take
+			})
+
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tt.want, got)
 		})
 	}
 }

@@ -16,4 +16,6 @@ export interface ReconcilerHost {
   last_run?: string;
   /** The keys that wait in its queue. */
   queue: number;
+  /** The keys whose last outcome is done, at most keys. */
+  ready?: number;
 }

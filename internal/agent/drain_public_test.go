@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
 	hostMocks "github.com/osapi-io/osapi/internal/provider/node/host/mocks"
@@ -117,7 +118,7 @@ func (s *DrainPublicTestSuite) consumers(
 		}).
 		AnyTimes()
 	s.mockJobClient.EXPECT().
-		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil).
 		AnyTimes()
 }
@@ -147,6 +148,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 						"test-agent",
 						"drain",
 						"Drain initiated",
+						gomock.Any(),
 					).
 					Return(nil)
 				s.mockJobClient.EXPECT().
@@ -156,8 +158,9 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 						"test-agent",
 						"cordoned",
 						"All jobs completed",
+						gomock.Any(),
 					).
-					DoAndReturn(func(context.Context, string, string, string, string) error {
+					DoAndReturn(func(context.Context, string, string, string, string, job.Actor) error {
 						close(s.cordoned)
 						return nil
 					})
@@ -202,6 +205,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 						"test-agent",
 						"undrain",
 						"Resumed accepting jobs",
+						gomock.Any(),
 					).
 					Return(nil)
 				// startConsumers re-creates consumers
