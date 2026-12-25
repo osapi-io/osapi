@@ -9,6 +9,7 @@ import { HealthDot } from "@/components/ui/health-dot";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
 import { ConditionAlert } from "@/components/ui/condition-alert";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { FIPSLine } from "@/components/domain/registry-header";
 import { TLSSummary } from "@/components/domain/tls-section";
 import { PendingBadge } from "@/components/domain/pending-changes";
@@ -104,6 +105,9 @@ export function AgentCard({
   const activeConditions = agent.conditions ?? [];
 
   const { pending, acting, note, act } = useDrain(agent, onRefresh);
+  // A drain asks first, as on the page of the agent. An undrain undoes a
+  // drain, so it does not ask.
+  const [asking, setAsking] = useState(false);
 
   // What the badge shows: the request while the agent has not acted on it,
   // else the state the agent reports.
@@ -321,7 +325,7 @@ export function AgentCard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => act("drain")}
+                  onClick={() => setAsking(true)}
                   disabled={acting || pending !== null}
                 >
                   {acting || pending ? (
@@ -332,6 +336,18 @@ export function AgentCard({
                   {pending === "undrain" ? "Undraining" : "Drain"}
                 </Button>
               )}
+              <ConfirmModal
+                open={asking}
+                title={`Drain ${agent.hostname}?`}
+                action="Drain"
+                danger={false}
+                busy={acting}
+                onConfirm={() => void act("drain").then(() => setAsking(false))}
+                onClose={() => setAsking(false)}
+              >
+                {agent.hostname} stops taking new jobs, and its running jobs
+                finish. Undrain takes it back.
+              </ConfirmModal>
               {note && (
                 <Text
                   variant={note.error ? "warn" : "muted"}
