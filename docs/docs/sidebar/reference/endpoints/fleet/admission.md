@@ -32,7 +32,7 @@ same.
 
 | NAME   | INPUT                                   | OUTPUT                                                                                                                                                                                         |
 | ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| list   | ListInput &#123; state &#125;           | ListAdmissionResponse &#123; total_items, items &#125;                                                                                                                                         |
+| list   | ListInput &#123; state &#125;           | ListAdmissionResponse &#123; total_items, state_counts, items &#125;                                                                                                                           |
 | get    | MachineInput &#123; machine_id\* &#125; | Admission &#123; machine_id, hostname, state, online, last_seen, fingerprint, encryption_key, requested_at, admitted_at, decided_at, reason, previous, previous_fingerprint, join_token &#125; |
 | admit  | AdmitInput &#123; machine_id\* &#125;   |                                                                                                                                                                                                |
 | reject | RejectInput &#123; machine_id\* &#125;  |                                                                                                                                                                                                |

@@ -229,10 +229,11 @@ A `string`, one of `pending`, `admitted`, `rejected`, `revoked`.
 
 ### ListAdmissionResponse
 
-| Field        | Type          | Description                               |
-| ------------ | ------------- | ----------------------------------------- |
-| `Items`      | `[]Admission` | The admission records, in hostname order. |
-| `TotalItems` | `int`         | The number of records.                    |
+| Field         | Type             | Description                                                                                 |
+| ------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| `Items`       | `[]Admission`    | The admission records, in hostname order.                                                   |
+| `StateCounts` | `map[string]int` | The count of the records in each state, of all states: the state filter does not change it. |
+| `TotalItems`  | `int`            | The number of records.                                                                      |
 
 ## Example
 

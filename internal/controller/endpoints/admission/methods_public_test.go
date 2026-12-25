@@ -196,6 +196,13 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Require().NoError(err)
 				s.Equal(1, got.TotalItems)
 				s.Equal("m-new", got.Items[0].MachineID)
+				s.Equal(
+					map[types.AdmissionState]int{
+						types.AdmissionAdmitted: 2,
+						types.AdmissionPending:  1,
+					},
+					got.StateCounts,
+				)
 			},
 		},
 		{

@@ -276,6 +276,7 @@ export * from './joinRequest';
 export * from './joinResponse';
 export * from './kVBucketInfo';
 export * from './listAdmissionResponse';
+export * from './listAdmissionResponseStateCounts';
 export * from './listAgentsResponse';
 export * from './listAuditResponse';
 export * from './listAuditResponseResultCounts';

@@ -898,6 +898,7 @@ schema KVBucketInfo.keys! = integer
 schema KVBucketInfo.max_bytes! = integer
 schema KVBucketInfo.name! = string
 schema ListAdmissionResponse.items! = [Admission]
+schema ListAdmissionResponse.state_counts = map[integer]
 schema ListAdmissionResponse.total_items! = integer
 schema ListAgentsResponse.items! = [AgentInfo]
 schema ListAgentsResponse.total_items! = integer

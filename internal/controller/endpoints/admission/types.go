@@ -61,8 +61,9 @@ type RejectRequest struct {
 
 // ListAdmissionResponse is the admission records.
 type ListAdmissionResponse struct {
-	TotalItems int         `json:"total_items" doc:"The number of records."                    example:"3"`
-	Items      []Admission `json:"items"       doc:"The admission records, in hostname order."`
+	TotalItems  int                          `json:"total_items"            doc:"The number of records."                                                                      example:"3"`
+	StateCounts map[types.AdmissionState]int `json:"state_counts,omitempty" doc:"The count of the records in each state, of all states: the state filter does not change it."`
+	Items       []Admission                  `json:"items"                  doc:"The admission records, in hostname order."`
 }
 
 // Admission is one machine's admission record.
