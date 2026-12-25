@@ -142,6 +142,30 @@ func (s *WordsPublicTestSuite) TestWords() {
 	}
 }
 
+func (s *WordsPublicTestSuite) TestResult() {
+	tests := []struct {
+		name string
+		code int
+		want string
+	}{
+		{name: "when the request is done, it is ok", code: 200, want: audit.ResultOK},
+		{name: "when no token is given, it is refused", code: 401, want: audit.ResultRefused},
+		{
+			name: "when the token lacks a permission, it is refused",
+			code: 403,
+			want: audit.ResultRefused,
+		},
+		{name: "when another 4xx answers, it is rejected", code: 400, want: audit.ResultRejected},
+		{name: "when a 5xx answers, it is failed", code: 503, want: audit.ResultFailed},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, audit.Entry{ResponseCode: tt.code}.Result())
+		})
+	}
+}
+
 // In order for `go test` to run this suite, we need to create
 // a normal test function and pass our suite to suite.Run.
 func TestWordsPublicTestSuite(t *testing.T) {

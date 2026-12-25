@@ -440,26 +440,11 @@ func fromAudit(
 			Actor: Actor{Kind: cmp.Or(string(e.Actor), job.ActorUser), Name: e.User},
 		}
 		if e.Actor == "" {
-			it.Reason, it.Message = outcome(e.ResponseCode), e.Words()
+			it.Reason, it.Message = e.Result(), e.Words()
 		}
 
 		return !older(it, before) || !keep(it) || p.add(it)
 	})
-}
-
-// outcome is the status of a request in a word: done, refused for a code
-// of 400 or more, and failed for 500 or more.
-func outcome(
-	code int,
-) string {
-	switch {
-	case code >= http.StatusInternalServerError:
-		return "failed"
-	case code >= http.StatusBadRequest:
-		return "refused"
-	default:
-		return "done"
-	}
 }
 
 // about reports whether e is a change of each thing that in names: a write

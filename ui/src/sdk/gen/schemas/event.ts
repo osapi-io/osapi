@@ -16,7 +16,7 @@ export interface Event {
   message: string;
   /** What the event is about: the machine ID of an agent, the ID of a job, the name of a reconciler, or the ID of an audit entry. */
   object: string;
-  /** The event of an agent, the status of a job or its status event, the outcome of a reconciler, the action of a change that no request made, or done, refused or failed for a request. */
+  /** The event of an agent, the status of a job or its status event, the outcome of a reconciler, the action of a change that no request made, or the result of a request: ok, refused for 401 and 403, rejected for another 4xx, or failed for a 5xx. */
   reason: string;
   /** When it happened. */
   time: string;
