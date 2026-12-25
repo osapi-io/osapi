@@ -33,6 +33,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
@@ -186,6 +187,7 @@ func (s *HandlersPublicTestSuite) TestExpiring() {
 	day := 24 * time.Hour
 	tests := []struct {
 		name    string
+		targets []string
 		agents  []job.AgentInfo
 		listErr error
 		want    []healthEndpoint.Cert
@@ -210,6 +212,21 @@ func (s *HandlersPublicTestSuite) TestExpiring() {
 			},
 		},
 		{
+			name:    "a scoped token gets only those of its hosts",
+			targets: []string{"web-01"},
+			agents: []job.AgentInfo{
+				{
+					Hostname:     "web-01",
+					Certificates: []pki.Cert{cert("api", 5*day+time.Hour, new(5))},
+				},
+				{
+					Hostname:     "web-02",
+					Certificates: []pki.Cert{cert("api", 5*day+time.Hour, new(5))},
+				},
+			},
+			want: []healthEndpoint.Cert{{Hostname: "web-01", Name: "api", DaysLeft: 5}},
+		},
+		{
 			name:    "a registry that cannot be read is the error",
 			listErr: errors.New("kv down"),
 			wantErr: "kv down",
@@ -223,7 +240,12 @@ func (s *HandlersPublicTestSuite) TestExpiring() {
 			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
 			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr)
 
-			got, err := controller.ExportExpiring(cfg, jobs)(context.Background())
+			ctx := context.Background()
+			if tc.targets != nil {
+				ctx = authtoken.WithTargets(ctx, tc.targets)
+			}
+
+			got, err := controller.ExportExpiring(cfg, jobs)(ctx)
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)

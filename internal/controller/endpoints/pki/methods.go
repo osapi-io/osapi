@@ -44,7 +44,7 @@ func List(
 	d Deps,
 	in ListInput,
 ) (CertList, error) {
-	all, err := certs(ctx, d)
+	all, err := Certs(ctx, d)
 	if err != nil {
 		return CertList{}, err
 	}
@@ -71,7 +71,7 @@ func Get(
 	if host == "" {
 		host = d.Hostname
 	}
-	all, err := certs(ctx, d)
+	all, err := Certs(ctx, d)
 	if err != nil {
 		return Cert{}, err
 	}
@@ -85,9 +85,9 @@ func Get(
 		"host %q has no certificate %q: osapi client pki cert list shows each", host, in.Name)
 }
 
-// certs are the controller's certificates, then each agent's, in the order
-// of the agents.
-func certs(
+// Certs are the controller's certificates, then each agent's, in the order
+// of the agents. It does not scope them to a token: a caller does.
+func Certs(
 	ctx context.Context,
 	d Deps,
 ) ([]Cert, error) {
