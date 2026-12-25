@@ -5,6 +5,7 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
 import type {
   AuditEntry,
+  ComponentEvent,
   PKINATSCertRotation,
   StatusResponse,
 } from "@/sdk/gen/schemas";
@@ -43,12 +44,46 @@ const health: StatusResponse = {
 let faking = false;
 const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
 const healthApi = await import(healthPath);
+// The timeline of each process, as the API filters it by component.
+const events: ComponentEvent[] = [
+  {
+    time: "2026-12-20T10:03:00Z",
+    component: "controller",
+    host: "hub",
+    event: "lease_taken",
+    message: "hostname",
+  },
+  {
+    time: "2026-12-20T10:01:00Z",
+    component: "controller",
+    host: "hub",
+    event: "started",
+    message: "Started version v1.4.0",
+  },
+  {
+    time: "2026-12-20T10:00:00Z",
+    component: "nats",
+    host: "hub",
+    event: "cert_rotated",
+    message: "previous=ab12 current=cd34",
+  },
+];
+const getHealthTimeline = mock(
+  async (params?: { component?: string; host?: string }) => ({
+    status: 200,
+    data: { items: events.filter((e) => e.component === params?.component) },
+  }),
+);
 void mock.module(healthPath, () => ({
   ...healthApi,
   getHealthStatus: (...args: unknown[]) =>
     faking
       ? Promise.resolve({ status: 200, data: health })
       : (healthApi.getHealthStatus as (...a: unknown[]) => unknown)(...args),
+  getHealthTimeline: (...args: unknown[]) =>
+    faking
+      ? getHealthTimeline(...(args as [{ component?: string }]))
+      : (healthApi.getHealthTimeline as (...a: unknown[]) => unknown)(...args),
 }));
 
 const rotation: PKINATSCertRotation = {
@@ -259,5 +294,65 @@ describe("ProcessPage", () => {
       return got;
     });
     expect(lines[0]).toContain("Switched a certificate");
+  });
+
+  test("Timeline is the timeline of the controller, from the API", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetHealthTimeline"];
+    getHealthTimeline.mockClear();
+    renderPage("/controller/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    const lines = await waitFor(() => {
+      const got = screen.getAllByRole("listitem").map((l) => l.textContent);
+      expect(got).toHaveLength(2);
+      return got;
+    });
+    expect(lines[0]).toContain("Lease taken");
+    expect(lines[0]).toContain("hostname");
+    expect(lines[1]).toContain("Started version v1.4.0");
+    expect(getHealthTimeline.mock.calls[0][0]).toEqual({
+      component: "controller",
+      host: "hub",
+    });
+  });
+
+  test("Timeline of NATS is the timeline of NATS", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetHealthTimeline"];
+    renderPage("/nats/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    const lines = await waitFor(() => {
+      const got = screen.getAllByRole("listitem").map((l) => l.textContent);
+      expect(got).toHaveLength(1);
+      return got;
+    });
+    expect(lines[0]).toContain("Cert rotated");
+    expect(lines[0]).toContain("previous=ab12 current=cd34");
+  });
+
+  test("a role that may not read the timeline has no Timeline", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus"];
+    renderPage("/nats/hub");
+    await screen.findByRole("tab", { name: "Overview" });
+    expect(screen.queryByRole("tab", { name: "Timeline" })).toBeNull();
+  });
+
+  test("Timeline has the events and the changes of the controller, each in its list", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetHealthTimeline", "GetAuditLogs"];
+    renderPage("/controller/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    const lists = await waitFor(() => {
+      const got = screen
+        .getAllByRole("list")
+        .map((l) => [...l.querySelectorAll("li")].map((i) => i.textContent));
+      expect(got).toHaveLength(2);
+      return got;
+    });
+    expect(screen.getByText("Events")).toBeTruthy();
+    expect(screen.getByText("Changes")).toBeTruthy();
+    expect(lists[0][0]).toContain("Lease taken");
+    expect(lists[1][1]).toContain("Started the rotation of the key");
   });
 });
