@@ -199,7 +199,9 @@ The Dashboard tells whether something is wrong, and where:
   agents, the reconcilers, the certificates and FIPS. A row that is not healthy
   is first. Each row opens its page. The row of the agents shows the ready
   agents of the admitted machines, such as `5/6 Ready`. A machine that stopped
-  reporting stays in the admitted count of `GET /api/health/status`.
+  reporting stays in the admitted count of `GET /api/health/status`. The row of
+  FIPS counts the processes that `fips_approved` says are approved in FIPS mode,
+  as the Crypto page and the FIPS badge do.
 - **Needs attention** has the `attention` lines of `GET /api/health/status`, the
   worst first: a check of the controller that is not ok, a component that is not
   Ready or has a condition, a part of a component that is not ok, and a
@@ -250,12 +252,14 @@ why not. The line under the title counts the processes that `fips_approved` says
 use approved algorithms in FIPS mode, and names the Go Cryptographic Module. The
 table has each process in groups by kind, with its `fips_mode`, its module, its
 Go version and the reasons why it is not in FIPS mode. The chips select the
-processes in FIPS mode or not in FIPS mode. **Uses** has each use of crypto,
-with the `verdict` of the API, what it protects, its algorithm, the `standard`
-that it meets and where it runs. **Show details** tells in four parts what FIPS
-140-3 means for osapi. The page reads the sections of `GET /api/pki/tls`, which
-`osapi client pki tls list` prints, and needs its permission. A process that
-reports no crypto has no `fips_mode`, and no row.
+processes that `fips_approved` says are approved in FIPS mode, or not. Thus a
+process in mode `on` with a listener that is not approved is not approved.
+**Uses** has each use of crypto, with the `verdict` of the API in the tone that
+`status_tones` of the catalog gives it, what it protects, its algorithm, the
+`standard` that it meets and where it runs. **Show details** tells in four parts
+what FIPS 140-3 means for osapi. The page reads the sections of
+`GET /api/pki/tls`, which `osapi client pki tls list` prints, and needs its
+permission. A process that reports no crypto has no `fips_mode`, and no row.
 
 ### The controller and a NATS server (`/controller/<host>`, `/nats/<host>`)
 

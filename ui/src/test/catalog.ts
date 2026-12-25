@@ -196,6 +196,9 @@ export const testCatalog: CatalogResponse = {
     "404": "warn",
     failed: "err",
     error: "err",
+    "approved in fips mode": "ok",
+    "approved in fips mode but refused in only mode": "warn",
+    "not approved in fips mode": "err",
   },
   count_tones: {
     completed: "ok",

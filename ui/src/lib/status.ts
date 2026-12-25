@@ -16,17 +16,17 @@ const variants: Record<Tone, StatusVariant> = {
 /**
  * statusVariant is the badge variant of a status word, in the color the CLI
  * prints it in: green for ok, amber for attention, red for wrong. As the CLI
- * does, it reads the first word of the text, lowercased, so "Ready" and
- * "ok nats://..." both match. A word the CLI does not color is muted. The
- * tones are the CLI's StatusTones, which the catalog serves; useStatus gives
- * them.
+ * does, it reads the whole text, lowercased, then its first word, so a
+ * verdict such as "not approved in FIPS mode", "Ready" and "ok nats://..."
+ * all match. A word the CLI does not color is muted. The tones are the CLI's
+ * StatusTones, which the catalog serves; useStatus gives them.
  */
 export function statusVariant(
   tones: Tones,
   status?: string | null,
 ): StatusVariant {
-  const word = (status ?? "").trim().split(/\s+/)[0].toLowerCase();
-  const tone = tones[word];
+  const text = (status ?? "").trim().toLowerCase();
+  const tone = tones[text] ?? tones[text.split(/\s+/)[0]];
 
   return tone ? variants[tone] : "muted";
 }

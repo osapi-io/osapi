@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/cryptoreport"
 )
 
 type ThemePublicTestSuite struct {
@@ -467,6 +468,13 @@ func (suite *ThemePublicTestSuite) TestToneOf() {
 		{name: "the warn tone is its own word", cell: "warn", want: cli.ToneWarn},
 		{name: "a wrong word, the first of the cell", cell: "error nats down", want: cli.ToneErr},
 		{name: "a word with no tone", cell: "requeue", want: ""},
+		{
+			name: "a verdict whole, not by its first word",
+			cell: cryptoreport.VerdictNotOnlyMode,
+			want: cli.ToneWarn,
+		},
+		{name: "an approved verdict", cell: cryptoreport.VerdictApproved, want: cli.ToneOK},
+		{name: "a verdict not approved", cell: cryptoreport.VerdictNotApproved, want: cli.ToneErr},
 	}
 
 	for _, tc := range tests {
