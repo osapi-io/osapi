@@ -68,10 +68,10 @@ type Suite struct {
 	EncSize int
 	// KEMSeedSize is the size of the private key of KEM in its file.
 	KEMSeedSize int
-	// SealName, Certificate and NATSKey name the algorithms for the report,
-	// and SealStandard and NATSStandard the standards that they meet.
+	// SealName and NATSKey name the algorithms for the report, and
+	// SealStandard and NATSStandard the standards that they meet. The report
+	// reads the algorithms of a certificate from each certificate it serves.
 	SealName     string
-	Certificate  string
 	NATSKey      string
 	SealStandard string
 	NATSStandard string
@@ -153,7 +153,6 @@ var suites = []Suite{{
 	EncSize:     1088 + 65,
 	KEMSeedSize: 32,
 	SealName:    "HPKE MLKEM768-P256, then AES-256-GCM",
-	Certificate: "ECDSA P-256",
 	NATSKey:     algEd25519,
 	// ML-KEM, the P-256 key agreement, HKDF, then AES-GCM.
 	SealStandard: "FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D",
