@@ -137,12 +137,13 @@ func ExportSecretDeps(
 	return secretDeps(handlerDeps{vaults: vaults})
 }
 
-// ExportHostnames calls hostnames with the job client jobs and no admission
-// watcher.
+// ExportHostnames calls hostnames with the admission watcher admissions and
+// the job client jobs.
 func ExportHostnames(
+	admissions *admission.Watcher,
 	jobs jobclient.JobClient,
 ) func(ctx context.Context) map[string]string {
-	return hostnames(handlerDeps{jobs: jobs})
+	return hostnames(handlerDeps{admission: admissions, jobs: jobs})
 }
 
 // ExportPKIDeps calls pkiDeps with cfg and the job client jobs.
