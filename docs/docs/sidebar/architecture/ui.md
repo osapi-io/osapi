@@ -183,7 +183,9 @@ with the machine ID in its tooltip and a copy button. The API gives the hostname
 next to each machine ID: `hostname` of an audit entry, `target_host` of a job
 and of a dead letter, and `key_name` of a result of a reconciler. An event of
 the timeline has the hostname in place of the machine ID, in its host and in the
-key of a reconciler. A machine ID that osapi does not know shows as the ID.
+key of a reconciler. An event of a reconciler whose key names an agent has its
+`agent`, and links to the page of that agent. A machine ID that osapi does not
+know shows as the ID.
 
 Each filter of a list is a parameter of the URL, such as `/jobs?status=failed`.
 Thus Back, a reload and a shared link keep the filter and the page of the list.

@@ -166,6 +166,24 @@ describe("timelineItem", () => {
     });
   });
 
+  test("a reconciler event whose key names an agent links its page", () => {
+    const result: Event = {
+      time: "2026-12-20T10:00:00Z",
+      kind: "reconciler",
+      host: "controller-01",
+      reason: "error",
+      message: "agents.web-01: boom",
+      object: "hostname",
+      agent: "web-01",
+      actor: { kind: "reconciler", name: "reconciler:hostname" },
+    };
+    expect(timelineItem(result).link).toEqual({
+      label: "agent",
+      to: "/agents/web-01",
+    });
+    expect(timelineItem({ ...result, agent: undefined }).link).toBeUndefined();
+  });
+
   test("a failed job is its operation and error, in red", () => {
     allowed = [];
     renderTimeline({

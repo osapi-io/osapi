@@ -791,8 +791,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 			validateFunc: func(got timeline.ListResponse) {
 				s.Require().Len(got.Items, 3)
 				s.Equal("agents.web-01: boom", got.Items[0].Message)
+				s.Equal("web-01", got.Items[0].Agent)
 				s.Equal("web-01", got.Items[1].Host)
 				s.Equal("agents.0d9e8f7a6b5c", got.Items[2].Message)
+				s.Empty(got.Items[2].Agent)
 			},
 		},
 		{

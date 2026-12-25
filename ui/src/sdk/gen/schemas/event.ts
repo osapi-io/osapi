@@ -9,6 +9,8 @@ import type { EventKind } from './eventKind';
 
 export interface Event {
   actor?: EventActor;
+  /** The hostname of the agent that the key of a reconciler names by the machine ID at its end, when osapi knows the machine ID. Its page is the page of the agent. */
+  agent?: string;
   /** The hostname of an agent event, the target of a job or the agent that wrote its event, or the host that ran a reconciler. A machine ID that osapi knows is its hostname. None for an audit entry. */
   host?: string;
   kind: EventKind;
