@@ -116,6 +116,61 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "the first to expire is first, with the counts by expiry and the first that osapi read",
+			validateFunc: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				d := s.deps()
+				now := time.Now()
+				days := func(n int) *int { return &n }
+				d.Local = func() []pki.Cert {
+					return []pki.Cert{
+						{Name: "agent", State: pki.CertNotMade},
+						{
+							Name: "api", State: pki.CertOK,
+							Expires: now.AddDate(0, 0, 90), DaysLeft: days(90),
+						},
+						{
+							Name: "nats", State: pki.CertOK,
+							Expires: now.AddDate(0, 0, 10), DaysLeft: days(10),
+						},
+						{
+							Name: "metrics", State: pki.CertOK,
+							Expires: now.AddDate(0, 0, -1), DaysLeft: days(-1),
+						},
+					}
+				}
+				got, err := pkiEndpoint.List(context.Background(), d, pkiEndpoint.ListInput{})
+				s.Require().NoError(err)
+				names := make([]string, 0, len(got.Items))
+				for _, c := range got.Items {
+					names = append(names, c.Name)
+				}
+				s.Equal([]string{"metrics", "nats", "api", "agent"}, names)
+				s.Equal(
+					map[string]int{"ok": 1, "soon": 1, "expired": 1, "unknown": 1},
+					got.ExpiryCounts,
+				)
+				s.Equal(&pkiEndpoint.SoonestCert{
+					Hostname: "hub", Name: "metrics", DaysLeft: -1,
+					Expiry: pkiEndpoint.ExpiryExpired,
+				}, got.Soonest)
+			},
+		},
+		{
+			name: "when osapi read no certificate, none is the first to expire",
+			validateFunc: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				d := s.deps()
+				d.Local = func() []pki.Cert {
+					return []pki.Cert{{Name: "agent", State: pki.CertNotMade}}
+				}
+				got, err := pkiEndpoint.List(context.Background(), d, pkiEndpoint.ListInput{})
+				s.Require().NoError(err)
+				s.Nil(got.Soonest)
+				s.Equal(1, got.ExpiryCounts["unknown"])
+			},
+		},
+		{
 			name: "only the host that the input names",
 			validateFunc: func() {
 				s.fleet()

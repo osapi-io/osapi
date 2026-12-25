@@ -6,10 +6,11 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 import {
   AgentState,
   Expiry,
-  FIPSMode,
+  type FIPSStats,
   type AgentInfo,
   type Attention,
   type PKICert,
+  type PKISoonestCert,
   type StatusResponse,
 } from "@/sdk/gen/schemas";
 import type { ReconcilerCounts } from "@/hooks/use-reconciler-counts";
@@ -38,7 +39,7 @@ const base: StatusResponse = {
       components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
     },
   ],
-  agents: { ready: 2, total: 2, admitted: 2 },
+  agents: { ready: 2, total: 2, admitted: 2, tone: "ok" },
   jobs: {
     total: 3,
     submitted: 0,
@@ -55,6 +56,7 @@ let healthError: string | null;
 const refreshHealth = mock(async () => {});
 let agents: AgentInfo[];
 let certs: PKICert[];
+let soonest: PKISoonestCert | undefined;
 let admissions: number | null;
 let reconcilers: ReconcilerCounts | null;
 
@@ -83,7 +85,11 @@ await fake("@/hooks/use-agents", "useAgents", () => ({
   loading: false,
   refresh: () => {},
 }));
-await fake("@/hooks/use-certs", "useCerts", () => ({ certs, error: null }));
+await fake("@/hooks/use-certs", "useCerts", () => ({
+  certs,
+  soonest,
+  error: null,
+}));
 await fake("@/hooks/use-tls", "useTLS", () => ({
   sections: [],
   find: () => undefined,
@@ -149,6 +155,7 @@ describe("Dashboard", () => {
     healthError = null;
     agents = [];
     certs = [];
+    soonest = undefined;
     admissions = null;
     reconcilers = null;
     allowed = [];
@@ -192,11 +199,22 @@ describe("Dashboard", () => {
   test("Health has one row for each part, each a link, the ones that are not fine first", () => {
     allowed = ["GetAgents", "ListPKICerts", "ListPKITLS"];
     // A host that stopped reporting is not in total, and stays in admitted.
-    health = { ...base, agents: { ready: 5, total: 5, admitted: 6 } };
+    health = {
+      ...base,
+      agents: { ready: 5, total: 5, admitted: 6, tone: "warn" },
+      fips: { approved: 0, total: 1, tone: "warn" },
+      certificates: { tone: "ok" },
+    };
     reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
     certs = [cert(89, Expiry.ok)];
+    soonest = {
+      hostname: "hub",
+      name: "api",
+      days_left: 89,
+      expiry: Expiry.ok,
+    };
     show();
-    // A process that is not approved in FIPS mode is amber, so FIPS moves up.
+    // The rows whose tone is amber move up.
     expect(healthRows()).toEqual([
       ["Agents5/6 Ready", "/agents"],
       ["FIPS0/1 processes approved in FIPS mode", "/crypto"],
@@ -216,38 +234,37 @@ describe("Dashboard", () => {
     allowed = ["ListPKICerts"];
     // Less than a day after it expired, days_left is 0.
     certs = [cert(0, Expiry.expired)];
+    soonest = {
+      hostname: "hub",
+      name: "api",
+      days_left: 0,
+      expiry: Expiry.expired,
+    };
     show();
     const row = screen.getByRole("link", { name: /^Certificates/ });
     expect(row.textContent).toBe("Certificatesone expired");
   });
 
-  test.each<[string, boolean, string, string]>([
-    ["on · approved", true, "1/1", "bg-primary"],
-    // In mode on, a process with a listener that is not approved is amber.
-    ["on · 1 TLS listener not approved", false, "0/1", "bg-status-pending"],
-  ])("the FIPS row counts fips_approved: %s", (fips, approved, count, dot) => {
-    allowed = ["ListPKITLS"];
-    health = {
-      ...base,
-      registry: [
-        {
-          ...base.registry![0],
-          fips,
-          fips_mode: FIPSMode.on,
-          fips_approved: approved,
-        },
-      ],
-    };
-    show();
-    const row = screen.getByRole("link", { name: /^FIPS/ });
-    expect(row.textContent).toBe(
-      `FIPS${count} processes approved in FIPS mode`,
-    );
-    expect(row.querySelector("span")!.className).toContain(dot);
-  });
+  test.each<[FIPSStats, string, string]>([
+    [{ approved: 1, total: 1, tone: "ok" }, "1/1", "bg-primary"],
+    [{ approved: 0, total: 1, tone: "warn" }, "0/1", "bg-status-pending"],
+  ])(
+    "the FIPS row has the counts and the tone of the API: %o",
+    (fips, count, dot) => {
+      allowed = ["ListPKITLS"];
+      health = { ...base, fips };
+      show();
+      const row = screen.getByRole("link", { name: /^FIPS/ });
+      expect(row.textContent).toBe(
+        `FIPS${count} processes approved in FIPS mode`,
+      );
+      expect(row.querySelector("span")!.className).toContain(dot);
+    },
+  );
 
   test("no FIPS row without the pki read of the Crypto page", () => {
     allowed = ["GetHealthStatus"];
+    health = { ...base, fips: { approved: 1, total: 1, tone: "ok" } };
     show();
     expect(screen.queryByRole("link", { name: /^FIPS/ })).toBeNull();
   });
@@ -369,27 +386,6 @@ describe("Dashboard", () => {
       },
       "bg-status-pending",
     ],
-    [
-      "Agents",
-      {
-        tone: "warn",
-        kind: "agent",
-        hostname: "web-02",
-        text: "web-02 has HighLoad",
-      },
-      "bg-status-pending",
-    ],
-    [
-      "Certificates",
-      {
-        tone: "err",
-        kind: "cert",
-        hostname: "hub",
-        name: "api",
-        text: "Certificate api on hub expired",
-      },
-      "bg-status-error",
-    ],
   ])(
     "the Health row %s has the tone of the worst line of the API",
     (name, line, dot) => {
@@ -404,6 +400,29 @@ describe("Dashboard", () => {
       expect(row.querySelector("span")!.className).toContain(dot);
     },
   );
+
+  test.each<[string, Partial<StatusResponse>, string]>([
+    [
+      "Agents",
+      { agents: { ready: 2, total: 2, admitted: 2, tone: "warn" } },
+      "bg-status-pending",
+    ],
+    ["Certificates", { certificates: { tone: "err" } }, "bg-status-error"],
+    [
+      "FIPS",
+      { fips: { approved: 1, total: 2, tone: "warn" } },
+      "bg-status-pending",
+    ],
+  ])("the Health row %s has the tone of the API", (name, part, dot) => {
+    allowed = ["GetAgents", "ListPKICerts", "ListPKITLS"];
+    health = { ...base, ...part };
+    certs = [cert(89, Expiry.ok)];
+    show();
+    const row = screen
+      .getAllByRole("link")
+      .find((a) => a.querySelector("b")?.textContent === name)!;
+    expect(row.querySelector("span")!.className).toContain(dot);
+  });
 
   test("the Health rows and the cards of the controller and NATS link to their pages", () => {
     health = {

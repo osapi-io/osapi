@@ -34,6 +34,10 @@ components:
           description: Number of agents with Ready status.
           example: 5
           type: integer
+        tone:
+          description: 'How the agents are: the worst tone of an agent that needs attention, else warn when fewer agents are Ready than admitted, else ok.'
+          example: ok
+          type: string
         total:
           description: Total number of registered agents.
           example: 5
@@ -41,6 +45,7 @@ components:
       required:
         - total
         - ready
+        - tone
       type: object
     Attention:
       properties:
@@ -68,6 +73,15 @@ components:
         - tone
         - kind
         - text
+      type: object
+    CertStats:
+      properties:
+        tone:
+          description: err when a certificate expires in 30 days or less, or expired; warn when the certificates could not be read; else ok.
+          example: ok
+          type: string
+      required:
+        - tone
       type: object
     Check:
       properties:
@@ -349,6 +363,25 @@ components:
         - "on"
         - only
       type: string
+    FIPSStats:
+      properties:
+        approved:
+          description: 'The number of the processes that are approved in FIPS 140-3 mode: fips_approved of each is true.'
+          example: 2
+          type: integer
+        tone:
+          description: 'ok when each process is approved in FIPS 140-3 mode, else warn: a process that is not approved needs a look, not a fix.'
+          example: warn
+          type: string
+        total:
+          description: The number of the processes that report a FIPS 140-3 mode. A host that asks to join is not one.
+          example: 3
+          type: integer
+      required:
+        - approved
+        - total
+        - tone
+      type: object
     HealthResponse:
       properties:
         status:
@@ -488,6 +521,8 @@ components:
           items:
             $ref: '#/components/schemas/Attention'
           type: array
+        certificates:
+          $ref: '#/components/schemas/CertStats'
         checks:
           description: 'What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old.'
           items:
@@ -496,6 +531,8 @@ components:
         consumers:
           description: 'Total number of JetStream consumers: the sum of the consumers of each stream.'
           type: integer
+        fips:
+          $ref: '#/components/schemas/FIPSStats'
         jobs:
           $ref: '#/components/schemas/JobStats'
         kv_buckets:

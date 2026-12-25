@@ -88,8 +88,16 @@ type PKICert struct {
 
 // PKICertList is the PKICertList of the spec.
 type PKICertList struct {
-	// Items is the property items.
+	// The number of the certificates by expiry: ok, soon, expired and unknown. The
+	// sum is total_items.
+	ExpiryCounts map[string]int `json:"expiry_counts"`
+
+	// The certificates, the first to expire first. A certificate with no days
+	// left, which osapi could not read, is last.
 	Items []PKICert `json:"items"`
+
+	// Soonest is the property soonest.
+	Soonest PKISoonestCert `json:"soonest,omitzero"`
 
 	// The number of certificates.
 	TotalItems int `json:"total_items"`
@@ -168,6 +176,21 @@ type PKINATSCertRotationAgent struct {
 
 	// The machine ID of the agent.
 	MachineID string `json:"machine_id"`
+}
+
+// PKISoonestCert is the PKISoonestCert of the spec.
+type PKISoonestCert struct {
+	// The days that are left until it expires, less than 0 when it expired.
+	DaysLeft int `json:"days_left"`
+
+	// Expiry is the property expiry.
+	Expiry Expiry `json:"expiry"`
+
+	// The host that serves the certificate.
+	Hostname string `json:"hostname"`
+
+	// The name of the certificate, such as api or agent-metrics.
+	Name string `json:"name"`
 }
 
 // PKITLSCert is the PKITLSCert of the spec.

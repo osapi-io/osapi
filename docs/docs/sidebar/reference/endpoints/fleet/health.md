@@ -28,9 +28,9 @@ the same.
 
 ### Types (4)
 
-| NAME     | INPUT                                                     | OUTPUT                                                                                                                                               |
-| -------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| liveness | LivenessInput                                             | Response &#123; status &#125;                                                                                                                        |
-| ready    | ReadyInput                                                | ReadyResponse &#123; status, error &#125;                                                                                                            |
-| status   | StatusInput &#123; component &#125;                       | StatusResponse &#123; status, version, uptime, checks, attention, registry, jobs, streams, kv_buckets, object_stores, consumers, nats, agents &#125; |
-| timeline | TimelineInput &#123; component, host, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                           |
+| NAME     | INPUT                                                     | OUTPUT                                                                                                                                                                   |
+| -------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| liveness | LivenessInput                                             | Response &#123; status &#125;                                                                                                                                            |
+| ready    | ReadyInput                                                | ReadyResponse &#123; status, error &#125;                                                                                                                                |
+| status   | StatusInput &#123; component &#125;                       | StatusResponse &#123; status, version, uptime, checks, attention, registry, jobs, streams, kv_buckets, object_stores, consumers, nats, agents, fips, certificates &#125; |
+| timeline | TimelineInput &#123; component, host, after, limit &#125; | TimelineResponse &#123; items, next &#125;                                                                                                                               |

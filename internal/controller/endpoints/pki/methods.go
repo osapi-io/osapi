@@ -21,9 +21,12 @@
 package pki
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"slices"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
@@ -37,8 +40,9 @@ import (
 var ErrNotFound = errors.New("certificate not found")
 
 // List is each certificate of the controller's host and of each agent, or
-// of the host that the input names. A scoped token gets only the
-// certificates of its hosts.
+// of the host that the input names, the first to expire first, with the
+// counts by expiry and the one that osapi read that expires first. A scoped
+// token gets only the certificates of its hosts.
 func List(
 	ctx context.Context,
 	d Deps,
@@ -48,15 +52,43 @@ func List(
 	if err != nil {
 		return CertList{}, err
 	}
-	out := CertList{Items: []Cert{}}
+	out := CertList{Items: []Cert{}, ExpiryCounts: map[string]int{}}
+	for _, e := range ExpiryOK.Values() {
+		out.ExpiryCounts[string(e)] = 0
+	}
 	for _, c := range all {
 		if (in.Hostname == "" || c.Hostname == in.Hostname) && authtoken.Sees(ctx, c.Hostname) {
 			out.Items = append(out.Items, c)
+			out.ExpiryCounts[string(c.Expiry)]++
 		}
 	}
+	slices.SortStableFunc(out.Items, func(a, b Cert) int {
+		return cmp.Compare(daysLeft(a), daysLeft(b))
+	})
 	out.Total = len(out.Items)
+	for _, c := range out.Items {
+		if c.State == pki.CertOK && c.DaysLeft != nil {
+			out.Soonest = &SoonestCert{
+				Hostname: c.Hostname, Name: c.Name, DaysLeft: *c.DaysLeft, Expiry: c.Expiry,
+			}
+
+			break
+		}
+	}
 
 	return out, nil
+}
+
+// daysLeft is the days left of c, or the most an int holds when osapi
+// could not read it, so it sorts last.
+func daysLeft(
+	c Cert,
+) int {
+	if c.DaysLeft == nil {
+		return math.MaxInt
+	}
+
+	return *c.DaysLeft
 }
 
 // Get is the certificate with the name on the host, the controller's host

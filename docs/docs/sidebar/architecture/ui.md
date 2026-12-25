@@ -201,16 +201,19 @@ The Dashboard tells whether something is wrong, and where:
   agents, the reconcilers, the certificates and FIPS. A row that is not healthy
   is first. Each row opens its page. The row of the agents shows the ready
   agents of the admitted machines, such as `5/6 Ready`. A machine that stopped
-  reporting stays in the admitted count of `GET /api/health/status`. The row of
-  FIPS counts the processes that `fips_approved` says are approved in FIPS mode,
-  as the Crypto page and the FIPS badge do.
+  reporting stays in the admitted count of `GET /api/health/status`. The color
+  of the rows of the agents, the certificates and FIPS is the `tone` of
+  `agents`, `certificates` and `fips` of that answer. The row of FIPS shows the
+  counts of `fips`: the processes that `fips_approved` says are approved in FIPS
+  mode, as the Crypto page and the FIPS badge show. The row of the certificates
+  shows the `soonest` certificate of `GET /api/pki/cert`.
 - **Needs attention** has the `attention` lines of `GET /api/health/status`, the
   worst first: a check of the controller that is not ok, a component that is not
   Ready or has a condition, a part of a component that is not ok, and a
   certificate that expires in 30 days or less. Each line opens the page of its
-  thing. The color of a Health row is the color of the worst line of its things,
-  and the Controller and NATS rows show the `parts` of the component, such as
-  `2/3 parts`.
+  thing. The color of the Controller and Reconcilers rows is the color of the
+  worst line of their things, and the Controller and NATS rows show the `parts`
+  of the component, such as `2/3 parts`.
 - the health of the controller and the NATS server, with hostnames and resource
   use. The controller card and each agent card have a NATS line: the name and
   the address of the NATS server that the process is on. Its tooltip has the
@@ -238,9 +241,10 @@ and the next NATS certificate. Drain and Undrain are in the header of the page.
 ### Certificates (`/certificates`)
 
 Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
-first. The status of a certificate is its `expiry` from the API: `ok`, `soon` at
-30 days or less, `expired`, or `unknown`. A chip for each expiry sets
-`?status=`. A row opens `/certificates/<host>/<name>`, which reads
+first, in the order of the API. The status of a certificate is its `expiry` from
+the API: `ok`, `soon` at 30 days or less, `expired`, or `unknown`. A chip for
+each expiry, with its count from `expiry_counts`, sets `?status=`. A row opens
+`/certificates/<host>/<name>`, which reads
 `GET /api/pki/cert/<name>?hostname=<host>`, as `osapi client pki cert get` does:
 **Overview**, **Timeline** and **Raw**. Timeline has the changes of the
 certificate in the audit log, from `GET /api/timeline?certificate=<name>`. For

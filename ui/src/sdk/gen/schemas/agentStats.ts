@@ -13,6 +13,8 @@ export interface AgentStats {
   agents?: AgentDetail[];
   /** Number of agents with Ready status. */
   ready: number;
+  /** How the agents are: the worst tone of an agent that needs attention, else warn when fewer agents are Ready than admitted, else ok. */
+  tone: string;
   /** Total number of registered agents. */
   total: number;
 }

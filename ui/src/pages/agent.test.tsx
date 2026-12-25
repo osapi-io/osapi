@@ -31,33 +31,30 @@ const pkiPath = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
 const realPki = await import(pkiPath);
 void mock.module(pkiPath, () => ({
   ...realPki,
-  listPKICerts: async () => ({
+  // The API answers the certificates of the host that the call names, and
+  // the one of them that expires first.
+  listPKICerts: async (params?: { hostname?: string }) => ({
     status: 200,
-    data: {
-      items: [
-        {
-          hostname: "web-01",
-          name: "agent",
-          state: "ok",
-          days_left: 12,
-          expiry: "soon",
-        },
-        {
-          hostname: "web-01",
-          name: "metrics",
-          state: "ok",
-          days_left: 80,
-          expiry: "ok",
-        },
-        {
-          hostname: "web-02",
-          name: "agent",
-          state: "ok",
-          days_left: 3,
-          expiry: "soon",
-        },
-      ],
-    },
+    data:
+      params?.hostname === "web-01"
+        ? {
+            items: [],
+            soonest: {
+              hostname: "web-01",
+              name: "agent",
+              days_left: 12,
+              expiry: "soon",
+            },
+          }
+        : {
+            items: [],
+            soonest: {
+              hostname: "web-02",
+              name: "agent",
+              days_left: 3,
+              expiry: "soon",
+            },
+          },
   }),
 }));
 

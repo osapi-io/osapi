@@ -5,9 +5,7 @@ import {
   AgentState,
   ComponentType,
   Expiry,
-  type AgentInfo,
   type Attention,
-  type ComponentEntry,
 } from "@/sdk/gen/schemas";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
 import { ContentArea } from "@/components/layout/content-area";
@@ -32,7 +30,6 @@ import { useHealth } from "@/hooks/use-health";
 import { usePendingAdmissions } from "@/hooks/use-pending-admissions";
 import { useReconcilerCounts } from "@/hooks/use-reconciler-counts";
 import { useTLS } from "@/hooks/use-tls";
-import { certSummary } from "@/lib/certs";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
 import { controllerRows, subRows } from "@/lib/registry";
@@ -145,11 +142,10 @@ export function Dashboard() {
     loading: agentLoading,
     refresh: refreshAgents,
   } = useAgents();
-  const { certs } = useCerts();
+  const { certs, soonest } = useCerts();
   const tls = useTLS();
   const admissions = usePendingAdmissions();
   const reconcilers = useReconcilerCounts();
-  const expiry = certSummary(certs);
   const seesReconcilers = canCall("GetReconcilers");
   const [details, setDetails] = useState(false);
 
@@ -223,14 +219,8 @@ export function Dashboard() {
   ].filter((t) => !!t);
 
   // Health: one row for each part of the system, the ones that are not
-  // fine first.
-  const soonest = expiry.soonest;
-  const agentTone = toneOf((a) => a.kind === ComponentType.agent);
-  const processes = [controllerEntry, natsEntry, ...fleet].filter(
-    (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips_mode),
-  );
-  // fips_approved, as the Crypto page and the FIPS badge read it.
-  const fipsApproved = processes.filter((p) => p.fips_approved).length;
+  // fine first. The tones of the agents, the certificates and FIPS are of
+  // the API.
   const healthRows: HealthRow[] = (
     [
       health &&
@@ -273,11 +263,7 @@ export function Dashboard() {
       health?.agents &&
         canCall("GetAgents") && {
           key: "agents",
-          tone:
-            agentTone === "ok" &&
-            health.agents.ready < (health.agents.admitted ?? 0)
-              ? "warn"
-              : agentTone,
+          tone: dotOf(health.agents.tone),
           name: "Agents",
           values: [
             `${health.agents.ready}/${health.agents.admitted ?? 0} Ready`,
@@ -294,7 +280,7 @@ export function Dashboard() {
       canCall("ListPKICerts") &&
         certs.length > 0 && {
           key: "certificates",
-          tone: toneOf((a) => a.kind === "cert"),
+          tone: dotOf(health?.certificates?.tone),
           name: "Certificates",
           values: [
             soonest === undefined
@@ -305,14 +291,13 @@ export function Dashboard() {
           ],
           to: "/certificates",
         },
-      processes.length > 0 &&
+      health?.fips &&
         canCall("ListPKITLS") && {
           key: "fips",
-          // A process that is not approved needs a look, not a fix.
-          tone: fipsApproved < processes.length ? "warn" : "ok",
+          tone: dotOf(health.fips.tone),
           name: "FIPS",
           values: [
-            `${fipsApproved}/${processes.length} processes approved in FIPS mode`,
+            `${health.fips.approved}/${health.fips.total} processes approved in FIPS mode`,
           ],
           to: "/crypto",
         },
