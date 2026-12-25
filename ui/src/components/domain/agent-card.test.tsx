@@ -23,6 +23,31 @@ void mock.module(sdk, () => ({
   },
 }));
 
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+let timelineCalls: unknown[] = [];
+void mock.module(timelinePath, () => ({
+  ...realTimeline,
+  getTimeline: async (params: unknown) => {
+    timelineCalls.push(params);
+    return {
+      status: 200,
+      data: {
+        items: [
+          {
+            time: "2026-12-20T11:00:00Z",
+            kind: "audit",
+            reason: "ok",
+            message: "Drained agent web-01",
+            object: "a1",
+            actor: { kind: "user", name: "alice" },
+          },
+        ],
+      },
+    };
+  },
+}));
+
 const { AgentCard } = await import("@/components/domain/agent-card");
 
 let allowed: string[] = [];
@@ -78,6 +103,16 @@ describe("AgentCard", () => {
     expect(screen.getByText("metrics")).toBeTruthy();
     expect(screen.getByText("Identity")).toBeTruthy();
     expect(screen.getByText("Timeline")).toBeTruthy();
+  });
+
+  test("the Timeline reads GET /api/timeline for the agent when it opens", async () => {
+    allowed = ["GetTimeline"];
+    timelineCalls = [];
+    render(<AgentCard agent={agent} />, { wrapper: Wrapper });
+    expect(timelineCalls).toEqual([]);
+    fireEvent.click(screen.getByText("Timeline"));
+    expect(await screen.findByText("Drained agent web-01")).toBeTruthy();
+    expect(timelineCalls).toEqual([{ agent: "web-01" }]);
   });
 
   test("the hostname links the page of the agent, with →", () => {
