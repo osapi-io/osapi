@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
@@ -28,10 +28,23 @@ void mock.module(path, () => ({
   getAdmissions: async () => ({ status: 200, data: { items } }),
 }));
 
+// The health API counts the admitted machines: more than the list has, so
+// a count of the list shows.
+const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
+const realHealth = await import(healthPath);
+void mock.module(healthPath, () => ({
+  ...realHealth,
+  getHealthStatus: async () => ({
+    status: 200,
+    data: { status: "ok", agents: { ready: 5, total: 5, admitted: 6 } },
+  }),
+}));
+
 const { Admission } = await import("@/pages/admission");
 
 const auth = {
-  canCall: (op: string) => ["GetAdmissions", "AdmitMachine"].includes(op),
+  canCall: (op: string) =>
+    ["GetAdmissions", "AdmitMachine", "GetHealthStatus"].includes(op),
 } as unknown as AuthState;
 
 /** The page of a machine, as the route gives it its machine ID. */
@@ -77,13 +90,18 @@ describe("Admission", () => {
   test("a chip for each state has its count, and shows only its hosts", async () => {
     renderPage();
     await screen.findByText("web-02");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /^Admitted/ }).textContent,
+      ).toBe("Admitted6"),
+    );
     const chips = screen
       .getAllByRole("button", { pressed: false })
       .concat(screen.getAllByRole("button", { pressed: true }))
       .map((c) => c.textContent)
       .sort();
     expect(chips).toEqual(
-      ["All3", "Pending1", "Admitted1", "Rejected0", "Revoked1"].sort(),
+      ["All3", "Pending1", "Admitted6", "Rejected0", "Revoked1"].sort(),
     );
     fireEvent.click(screen.getByRole("button", { name: /Revoked/ }));
     expect(hosts()).toEqual(["web-03"]);

@@ -195,7 +195,9 @@ The Dashboard tells whether something is wrong, and where:
   its list, such as `/jobs?status=failed`.
 - **Health** has one row for each part of the system: the controller, NATS, the
   agents, the reconcilers, the certificates and FIPS. A row that is not healthy
-  is first. Each row opens its page.
+  is first. Each row opens its page. The row of the agents shows the ready
+  agents of the admitted machines, such as `5/6 Ready`. A machine that stopped
+  reporting stays in the admitted count of `GET /api/health/status`.
 - **Needs attention** has one line for each problem, the worst first: a
   reconciler with an error or a pause, a part of the controller or NATS that
   failed, a certificate that expires soon, and an agent that is not ready.
@@ -351,7 +353,8 @@ event of a timeline that comes from the audit log links to it. The page needs
 The hosts that ask to join the fleet, in one table: the status, the hostname,
 the age of the last report and the start of the fingerprint. The pending hosts
 are first, then the admitted, the rejected and the revoked hosts. Under the
-title, a chip for each state has its count. A click on a chip shows only the
+title, a chip for each state has its count. The count of Admitted comes from
+`GET /api/health/status`, as on the Dashboard. A click on a chip shows only the
 hosts in that state.
 
 A row opens `/admission/<machine id>`, the page of the machine. The list has no
@@ -373,15 +376,18 @@ and a Delete goes back to the list.
 
 ### Jobs (`/jobs`)
 
-The job queue and its history. The tabs Jobs and Dead letters each have their
-count. Under the title, a chip for each status has its count. A click on a chip
-shows only the jobs with that status. The operation of a job shows in plain
-words, such as `sysctl · create`, with its name in the tooltip. A row opens
-`/jobs/<id>`, the page of the job, as `osapi client job get` prints it:
-**Overview**, with the target of the job, such as `_all` or a label, and each
-host that answered; **Timeline**, from the events of the job and the audit log;
-and **Raw**. The result of a step on the Plans page links to it. The header of
-the page has Retry, for a job that failed or a dead letter, and Delete, for a
+The job queue and its history. The tabs Jobs, Writes and Dead letters each have
+their count. **Writes** (`?view=writes`) shows only the jobs that change a host,
+as `osapi client job list --writes` does. Under the title, a chip for each
+status has its count. A click on a chip shows only the jobs with that status.
+The operation of a job shows in plain words, such as `sysctl · create`, with its
+name in the tooltip. **Done** shows the hosts that finished the job of the hosts
+that it expects, such as `2/3`, from `hosts_done` and `hosts_expected`. A row
+opens `/jobs/<id>`, the page of the job, as `osapi client job get` prints it:
+**Overview**, with the target of the job, such as `_all` or a label, Done, and
+each host that answered; **Timeline**, from the events of the job and the audit
+log; and **Raw**. The result of a step on the Plans page links to it. The header
+of the page has Retry, for a job that failed or a dead letter, and Delete, for a
 job that failed. Each asks first.
 
 ### Secrets (`/secrets`)
@@ -426,8 +432,9 @@ that a release adds shows with no change to the UI.
   `paused`, `error` when a key failed, or `healthy`.
 - A click on a row opens `/reconcilers/<name>`, the page of the reconciler.
   Under the name, the page tells what the reconciler does. A summary line tells
-  where it runs, its keys, its queue, its last sync and its errors. In mode
-  `each`, the summary also tells how many of its hosts have no error.
+  where it runs, its ready keys of its keys, such as `Ready 6/6`, its queue, its
+  last sync and its errors. The list has the same Ready column. In mode `each`,
+  the summary also tells how many of its hosts have no error.
 - **Timeline** has the events of the reconciler, newest first. It has the last
   reconcile of each key: the reconciler and the host that ran it, the note, the
   revision, the retries, the outcome, the key and the error. A key that names an

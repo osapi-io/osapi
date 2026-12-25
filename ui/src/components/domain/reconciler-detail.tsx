@@ -31,7 +31,7 @@ export function ReconcilerHosts({ hosts }: { hosts: ReconcilerHost[] }) {
       columns={[
         { header: "Host", cell: (h) => h.host },
         { header: "Queue", cell: (h) => h.queue },
-        { header: "Keys", cell: (h) => h.keys },
+        { header: "Ready", cell: (h) => `${h.ready ?? 0}/${h.keys}` },
         {
           header: "Last run",
           cell: (h) => (h.last_run ? <Time value={h.last_run} /> : "never"),

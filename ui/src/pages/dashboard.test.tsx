@@ -33,7 +33,7 @@ const base: StatusResponse = {
       components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
     },
   ],
-  agents: { ready: 2, total: 2 },
+  agents: { ready: 2, total: 2, admitted: 2 },
   jobs: {
     total: 3,
     submitted: 0,
@@ -207,7 +207,8 @@ describe("Dashboard", () => {
 
   test("Health has one row for each part, each a link, the ones that are not fine first", () => {
     allowed = ["GetAgents", "ListPKICerts"];
-    health = { ...base, agents: { ready: 5, total: 6 } };
+    // A host that stopped reporting is not in total, and stays in admitted.
+    health = { ...base, agents: { ready: 5, total: 5, admitted: 6 } };
     reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
     certs = [cert(89)];
     show();

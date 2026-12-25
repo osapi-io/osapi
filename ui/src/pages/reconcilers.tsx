@@ -72,6 +72,8 @@ export function Reconcilers() {
       empty="No process runs a reconciler."
       columns={[
         { header: "Runs on", cell: (r) => runsOn(r) },
+        // The API leaves out a ready of 0.
+        { header: "Ready", cell: (r) => `${r.ready ?? 0}/${r.keys}` },
         {
           header: "Last sync",
           cell: (r) => (r.last_run ? <Time value={r.last_run} /> : "never"),

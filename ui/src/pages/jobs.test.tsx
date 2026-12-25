@@ -10,6 +10,8 @@ const job = {
   created: "2026-12-20T10:00:00Z",
   target: "_all",
   operation: { type: "behavior.sysctl.create" },
+  hosts_done: 2,
+  hosts_expected: 3,
 };
 
 const jobsPath =
@@ -80,6 +82,11 @@ describe("Jobs", () => {
       "?status=failed&offset=20",
       { limit: 20, offset: 20, status: "failed" },
     ],
+    [
+      "the Writes tab lists only the writes",
+      "?view=writes&status=failed",
+      { limit: 20, offset: 0, status: "failed", writes: true },
+    ],
   ])("the URL to the request: %s", async (_, query, want) => {
     getJobs.mockClear();
     renderAt(`/jobs${query}`);
@@ -123,6 +130,13 @@ describe("Jobs", () => {
       /^Dead letters/,
       "?view=deadletters",
     ],
+    [
+      "the Writes tab writes the view",
+      "?offset=20",
+      "tab",
+      /^Writes/,
+      "?view=writes",
+    ],
     ["the Jobs tab clears the view", "?view=deadletters", "tab", /^Jobs/, ""],
   ])("the control to the URL: %s", async (_, query, role, name, want) => {
     renderAt(`/jobs${query}`);
@@ -163,6 +177,13 @@ describe("Jobs", () => {
     renderAt("/jobs");
     const op = await screen.findByText("sysctl · create");
     expect(op.getAttribute("title")).toBe("behavior.sysctl.create");
+  });
+
+  test("a row has the hosts done of the hosts that the job expects", async () => {
+    renderAt("/jobs");
+    const row = (await screen.findByText("sysctl · create")).closest("tr")!;
+    expect(row.textContent).toContain("2/3");
+    expect(screen.getByRole("columnheader", { name: "Done" })).toBeTruthy();
   });
 
   test("a row opens the page of its job, and the status is first", async () => {

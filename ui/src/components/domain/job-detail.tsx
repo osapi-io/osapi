@@ -1,4 +1,3 @@
-import { AgentJobStatus } from "@/sdk/gen/schemas";
 import { Host } from "@/components/domain/host";
 import type { Hostnames } from "@/hooks/use-hostnames";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
@@ -9,7 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { formatDuration, formatTime, summarize } from "@/lib/format";
-import { hostSteps, jobHosts } from "@/lib/steps";
+import { hostSteps, jobDone, jobHosts } from "@/lib/steps";
 import { ChainSection } from "@/components/domain/step-tree";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { useStatus } from "@/hooks/use-status";
@@ -100,10 +99,6 @@ export function JobView({
   // The API sorts both by hostname.
   const states = job.agent_states ?? [];
   const responses = job.responses ?? [];
-  const count = (status: AgentJobStatus) =>
-    states.filter((s) => s.status === status).length;
-  const S = AgentJobStatus;
-  const skipped = count(S.skipped);
 
   return (
     <div className="space-y-3">
@@ -119,6 +114,7 @@ export function JobView({
               </Badge>,
             ],
             ["Target", job.target && <Host id={job.target} names={names} />],
+            ["Done", jobDone(job)],
             ["Hosts", jobHosts(job).join(", ")],
             ["Created", job.created && formatTime(job.created)],
             ["Updated", job.updated_at && formatTime(job.updated_at)],
@@ -127,11 +123,6 @@ export function JobView({
               job.error && (
                 <span className="text-status-error">{job.error}</span>
               ),
-            ],
-            [
-              "Agents",
-              states.length > 1 &&
-                `${states.length} total (${count(S.completed)} completed, ${count(S.failed)} failed, ${count(S.started)} processing${skipped > 0 ? `, ${skipped} skipped` : ""})`,
             ],
           ]}
         />

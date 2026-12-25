@@ -148,6 +148,24 @@ describe("JobPage", () => {
     await waitFor(() => expect(actions()).toEqual(want));
   });
 
+  test("Overview has the hosts done of the hosts that the job expects", async () => {
+    job = {
+      ...job,
+      hosts_done: 2,
+      hosts_expected: 3,
+      agent_states: [
+        { hostname: "web-01", status: "completed" },
+        { hostname: "web-02", status: "failed" },
+      ],
+    };
+    allowed = ["GetJobByID"];
+    show();
+    await screen.findByRole("tab", { name: "Overview" });
+    expect(screen.getByText("2/3")).toBeTruthy();
+    // The page counts no host itself.
+    expect(screen.queryByText(/total \(/)).toBeNull();
+  });
+
   test("a role that may only read has no action", async () => {
     allowed = ["GetJobByID"];
     show();

@@ -9,6 +9,7 @@ import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
 import { operationWords } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
+import { jobDone } from "@/lib/steps";
 import {
   getJobs,
   listDeadLetters,
@@ -35,9 +36,10 @@ function Operation({ type }: { type?: string }) {
 }
 
 /**
- * Jobs is the job queue and its history, and the dead letters as a tab. A
- * chip for each status, with its count, sets ?status=; ?view=deadletters
- * opens the tab. A row opens the page of the job, which has its actions.
+ * Jobs is the job queue and its history, the writes and the dead letters as
+ * tabs. A chip for each status, with its count, sets ?status=;
+ * ?view=writes and ?view=deadletters open the tabs. A row opens the page of
+ * the job, which has its actions.
  */
 export function Jobs() {
   useVimScroll();
@@ -45,7 +47,11 @@ export function Jobs() {
   const { names } = useHostnames();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
-  const view = params.get("view") === "deadletters" ? "deadletters" : "jobs";
+  const v = params.get("view");
+  const view = v === "writes" || v === "deadletters" ? v : "jobs";
+  // Writes lists only the jobs that change a host, as job list --writes
+  // does: the reads of the pending changes of each host fill the list.
+  const writes = view === "writes";
   const offset = Number(params.get("offset")) || 0;
 
   const jobs = usePolling(
@@ -55,10 +61,11 @@ export function Jobs() {
           limit: PAGE_SIZE,
           offset,
           ...(status ? { status: status as JobStatus } : {}),
+          ...(writes ? { writes } : {}),
         }),
         "Failed to fetch jobs",
       ),
-    [offset, status],
+    [offset, status, writes],
     { enabled: canCall("GetJobs") },
   );
   // The dead letters are read on each view, for the count of their tab.
@@ -77,26 +84,38 @@ export function Jobs() {
   }
 
   const total = jobs.data?.total_items ?? 0;
-  const tabs = canCall("ListDeadLetters")
-    ? {
-        tabs: [
-          { id: "jobs", label: "Jobs", count: jobs.data ? total : undefined },
-          {
-            id: "deadletters",
-            label: "Dead letters",
-            count: deadLetters.data?.total_items,
-          },
-        ],
-        active: view,
-        onChange: (id: string) =>
-          setParams((p) =>
-            patchParams(p, { view: id === "jobs" ? "" : id, offset: 0 }),
-          ),
-      }
-    : undefined;
+  const deadTab = canCall("ListDeadLetters");
+  const tabs = {
+    tabs: [
+      {
+        id: "jobs",
+        label: "Jobs",
+        count: jobs.data && !writes ? total : undefined,
+      },
+      {
+        id: "writes",
+        label: "Writes",
+        count: jobs.data && writes ? total : undefined,
+      },
+      ...(deadTab
+        ? [
+            {
+              id: "deadletters",
+              label: "Dead letters",
+              count: deadLetters.data?.total_items,
+            },
+          ]
+        : []),
+    ],
+    active: view,
+    onChange: (id: string) =>
+      setParams((p) =>
+        patchParams(p, { view: id === "jobs" ? "" : id, offset: 0 }),
+      ),
+  };
   const target = (id?: string) => <Host id={id || "-"} names={names} />;
 
-  if (view === "deadletters" && tabs) {
+  if (view === "deadletters" && deadTab) {
     return (
       <ListPage<DeadLetter>
         title="Jobs"
@@ -137,7 +156,11 @@ export function Jobs() {
   return (
     <ListPage<Job>
       title="Jobs"
-      description="The job queue and its history, the newest first."
+      description={
+        writes
+          ? "The jobs that change a host, the newest first."
+          : "The job queue and its history, the newest first."
+      }
       filter={{
         options: Object.entries(jobs.data?.status_counts ?? {}).map(
           ([value, count]) => ({ value, count }),
@@ -162,6 +185,7 @@ export function Jobs() {
         // The target the request gave; a job stored before targets were
         // kept has only the host that answered.
         { header: "Target", cell: (job) => target(job.target ?? job.hostname) },
+        { header: "Done", cell: (job) => jobDone(job) ?? "-" },
         { header: "Created", cell: (job) => <Time value={job.created} /> },
         {
           header: "Job",

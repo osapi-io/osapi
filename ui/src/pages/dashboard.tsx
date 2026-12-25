@@ -339,12 +339,17 @@ export function Dashboard() {
           ].filter(Boolean),
           to: natsPage ?? "#nats",
         },
+      // Ready of admitted: a host that stopped reporting is not in total,
+      // and stays in admitted. The API leaves out an admitted of 0.
       health?.agents &&
         canCall("GetAgents") && {
           key: "agents",
-          tone: health.agents.ready < health.agents.total ? "warn" : "ok",
+          tone:
+            health.agents.ready < (health.agents.admitted ?? 0) ? "warn" : "ok",
           name: "Agents",
-          values: [`${health.agents.ready}/${health.agents.total} Ready`],
+          values: [
+            `${health.agents.ready}/${health.agents.admitted ?? 0} Ready`,
+          ],
           to: "/agents",
         },
       reconcilers && {
