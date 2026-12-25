@@ -101,8 +101,8 @@ export function Audit() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [typed, filters.user, filters.operation, filters.status]);
 
-  // One call for each poll: each call writes a read entry to the log, so
-  // the page reads no count of the chip that does not show.
+  // One call for each poll: each call writes a read entry to the log. The
+  // answer counts the writes and the reads whatever the chip, for the two.
   const logs = usePolling(
     async () => {
       const status = Number(applied.status);
@@ -167,8 +167,6 @@ export function Audit() {
   }
 
   const total = logs.data?.total_items ?? 0;
-  // The list counts only the chip that shows.
-  const count = logs.data ? total : undefined;
 
   return (
     <ListPage<AuditEntry>
@@ -223,10 +221,11 @@ export function Audit() {
           {
             value: "true",
             label: "With reads",
-            count: applied.reads ? count : undefined,
+            // Each entry is a write or a read.
+            count: logs.data ? logs.data.writes + logs.data.reads : undefined,
           },
         ],
-        total: applied.reads ? undefined : count,
+        total: logs.data?.writes,
         allLabel: "Changes",
       }}
       loading={logs.loading}
