@@ -149,6 +149,9 @@ error status, and `job.status` is `failed`.
 
 The health endpoints and the files of the UI have no spans. A probe and the UI
 call them each few seconds, and their traces would hide the traces of the jobs.
+`GET /api/health/timeline` is the exception: a person asks for it, and its
+`component.timeline` span and the NATS reads under it are in the trace of the
+request.
 
 ## Read a trace from the CLI or the UI
 
