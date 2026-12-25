@@ -111,7 +111,7 @@ var sampleCrypto = cryptoreport.Report{
 		cryptoreport.Signatures, cryptoreport.Seal, cryptoreport.NATSAuth,
 	},
 	Gaps: []string{
-		"FIPS 140-3 mode is off: set GODEBUG=fips140=on",
+		"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
 		"metrics: crypto/tls may negotiate a suite or group that is not approved",
 	},
 }

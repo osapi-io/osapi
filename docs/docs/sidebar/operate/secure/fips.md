@@ -135,7 +135,10 @@ The report of a process has:
   approved algorithm can still fail in only mode, as the JetStream store does.
   `only_mode` says so, and `reason` says why.
 - **The gaps:** each reason that the process is not in FIPS 140-3 mode with only
-  approved algorithms.
+  approved algorithms. When the mode is off, the gap says why: `GODEBUG` of the
+  process sets `fips140=off`, or the build is not one with the `GOFIPS140` of
+  `.mise.toml`, so it does not start in the mode. The CLI and the UI show this
+  text.
 
 The FIPS line is the mode, then what is not approved, by kind. With nothing that
 is not approved, it is the mode alone (`off`), or the mode with `approved`:

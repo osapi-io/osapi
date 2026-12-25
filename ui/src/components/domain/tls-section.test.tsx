@@ -11,7 +11,7 @@ const nats: PKITLSSection = {
   fips: "off",
   expiry: "soon",
   reasons: [
-    "FIPS 140-3 mode is off: set GODEBUG=fips140=on",
+    "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
     "FIPS 140-3 only mode refuses JetStream store: nats-server picks its own GCM nonce (osapi#1549)",
   ],
   certificates: [

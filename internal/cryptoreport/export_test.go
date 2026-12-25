@@ -33,3 +33,6 @@ func SetMode(
 func ResetMode() {
 	mode = realMode
 }
+
+// OffGap is why a process in mode off is out of FIPS 140-3 mode, from env.
+var OffGap = offGap

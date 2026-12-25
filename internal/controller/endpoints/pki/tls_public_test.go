@@ -65,7 +65,9 @@ var off = &cryptoreport.Report{
 	Go:     "go1.27.3",
 	Module: "v1.0.0",
 	Mode:   types.FIPSOff,
-	Gaps:   []string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"},
+	Gaps: []string{
+		"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
+	},
 	Listeners: []cryptoreport.Listener{
 		{Name: "api", TLS: true, MinVersion: "TLS 1.2", Approved: true},
 	},

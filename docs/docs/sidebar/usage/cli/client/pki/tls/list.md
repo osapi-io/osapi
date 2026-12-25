@@ -43,7 +43,9 @@ With `--json`, the API's response:
       "summary": "FIPS off · cert 78d",
       "fips": "off",
       "expiry": "ok",
-      "reasons": ["FIPS 140-3 mode is off: set GODEBUG=fips140=on"],
+      "reasons": [
+        "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it"
+      ],
       "certificates": [
         {
           "name": "api",
