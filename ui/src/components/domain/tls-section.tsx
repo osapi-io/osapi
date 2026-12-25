@@ -19,15 +19,13 @@ function tone(section: PKITLSSection): string {
   return "text-text-muted";
 }
 
-// certOf is the certificate part of a summary, such as cert 62d of
-// "FIPS off · cert 62d": the FIPS line beside it has the mode.
-function certOf(summary: string): string {
-  return (
-    summary
-      .split(" · ")
-      .filter((p) => p.startsWith("cert"))
-      .join(" · ") || "no certificate"
-  );
+// certWords is the certificate that expires first, from the expiry and the
+// days_left of the section, such as cert 62d: the FIPS line beside it has
+// the mode.
+function certWords(section: PKITLSSection): string {
+  if (section.expiry === "expired") return "cert expired";
+  if (section.days_left === undefined) return "no certificate";
+  return `cert ${section.days_left}d`;
 }
 
 function expiryTone(cert: PKITLSCert): string {
@@ -54,7 +52,7 @@ export function TLSSummary({ section }: { section: PKITLSSection }) {
         onClick={() => setOpen(true)}
         title="Show the TLS of this component"
       >
-        <span>{certOf(section.summary)}</span>
+        <span>{certWords(section)}</span>
         <Info aria-hidden className="h-3 w-3 shrink-0" />
       </button>
       <Modal
