@@ -274,7 +274,7 @@ type NamedResult struct {
 
 // Results is the last result of each key of each reconciler of the
 // controller, as the reconcile bucket keeps them, in a reconciler.results
-// span. In ModeEach, it has the result of each key on each host.
+// span with their count. In ModeEach, it has the result of each key on each host.
 func (m *Manager) Results(
 	ctx context.Context,
 ) (_ []NamedResult, err error) {
@@ -293,6 +293,7 @@ func (m *Manager) Results(
 			out = append(out, NamedResult{Name: d.Name, KeyResult: res})
 		}
 	}
+	span.SetAttributes(attribute.Int("osapi.reconciler.results", len(out)))
 
 	return out, nil
 }
