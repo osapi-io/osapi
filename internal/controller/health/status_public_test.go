@@ -372,6 +372,9 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Empty(first.Conditions)
 				s.Equal("on · approved", first.FIPS)
 				s.Equal(types.FIPSOn, first.Crypto.Mode)
+				s.Equal(types.FIPSOn, first.FIPSMode)
+				s.Require().NotNil(first.FIPSApproved)
+				s.True(*first.FIPSApproved)
 				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, first.NATS)
 
 				second := r.Registry[1]

@@ -322,6 +322,50 @@ func (s *ReportPublicTestSuite) TestVerdict() {
 	}
 }
 
+func (s *ReportPublicTestSuite) TestApproved() {
+	open := cryptoreport.Listener{Name: "api", TLS: true}
+	md5 := cryptoreport.Algorithm{Name: "ssh", Algorithm: "MD5"}
+	tests := []struct {
+		name   string
+		report cryptoreport.Report
+		want   bool
+	}{
+		{
+			name:   "when the mode is off, it is not approved",
+			report: cryptoreport.Report{Mode: types.FIPSOff},
+		},
+		{
+			name:   "when the mode is on with nothing not approved, it is approved",
+			report: cryptoreport.Report{Mode: types.FIPSOn},
+			want:   true,
+		},
+		{
+			name:   "when the mode is only with nothing not approved, it is approved",
+			report: cryptoreport.Report{Mode: types.FIPSOnly},
+			want:   true,
+		},
+		{
+			name: "when a listener is not approved, it is not approved",
+			report: cryptoreport.Report{
+				Mode:      types.FIPSOn,
+				Listeners: []cryptoreport.Listener{open},
+			},
+		},
+		{
+			name: "when an algorithm is not approved, it is not approved",
+			report: cryptoreport.Report{
+				Mode:       types.FIPSOn,
+				Algorithms: []cryptoreport.Algorithm{md5},
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.report.Approved())
+		})
+	}
+}
+
 func (s *ReportPublicTestSuite) TestReasons() {
 	tests := []struct {
 		name         string

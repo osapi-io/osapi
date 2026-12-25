@@ -281,6 +281,9 @@ func buildAgentInfo(
 	}
 	if a.Crypto != nil {
 		info.FIPS = a.Crypto.Verdict()
+		info.FIPSMode = a.Crypto.Mode
+		approved := a.Crypto.Approved()
+		info.FIPSApproved = &approved
 	}
 	if a.OSInfo != nil {
 		info.OSInfo = &OSInfoResponse{

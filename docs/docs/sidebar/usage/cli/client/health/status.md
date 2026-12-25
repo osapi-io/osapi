@@ -115,6 +115,8 @@ With `--json`, the API's response:
       "mem_bytes": 52428800,
       "version": "v1.4.0",
       "fips": "off",
+      "fips_mode": "off",
+      "fips_approved": false,
       "nats": {
         "configured": ["tls://localhost:4222"],
         "url": "tls://localhost:4222",
@@ -133,6 +135,8 @@ With `--json`, the API's response:
       "age": "51h3m",
       "version": "2.11.4",
       "fips": "off",
+      "fips_mode": "off",
+      "fips_approved": false,
       "url": "nats://localhost:4222"
     },
     {

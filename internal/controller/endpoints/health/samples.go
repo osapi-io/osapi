@@ -85,27 +85,31 @@ var (
 		},
 		Registry: []ComponentEntry{
 			{
-				Type:       "controller",
-				Hostname:   sampleHost,
-				Status:     "ok",
-				Health:     "ok",
-				Age:        sampleUptime,
-				CPUPercent: 1.2,
-				MemBytes:   52428800,
-				Version:    sampleVersion,
-				Address:    "0.0.0.0:8080",
-				FIPS:       "off",
-				NATS:       &sampleNATS,
+				Type:         "controller",
+				Hostname:     sampleHost,
+				Status:       "ok",
+				Health:       "ok",
+				Age:          sampleUptime,
+				CPUPercent:   1.2,
+				MemBytes:     52428800,
+				Version:      sampleVersion,
+				Address:      "0.0.0.0:8080",
+				FIPS:         "off",
+				FIPSMode:     types.FIPSOff,
+				FIPSApproved: &sampleNotApproved,
+				NATS:         &sampleNATS,
 			},
 			{
-				Type:     "nats",
-				Hostname: sampleHost,
-				Status:   "ok",
-				Health:   "ok",
-				Age:      sampleUptime,
-				Version:  "2.11.4",
-				URL:      "nats://localhost:4222",
-				FIPS:     "off",
+				Type:         "nats",
+				Hostname:     sampleHost,
+				Status:       "ok",
+				Health:       "ok",
+				Age:          sampleUptime,
+				Version:      "2.11.4",
+				URL:          "nats://localhost:4222",
+				FIPS:         "off",
+				FIPSMode:     types.FIPSOff,
+				FIPSApproved: &sampleNotApproved,
 			},
 			{
 				Type:       "agent",
@@ -152,3 +156,7 @@ var (
 		Version:    "2.15.3",
 	}
 )
+
+// sampleNotApproved is the FIPS approval of a sample process that is not in
+// FIPS 140-3 mode.
+var sampleNotApproved = false
