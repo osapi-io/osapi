@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ComponentType } from './componentType';
 import type { EventKind } from './eventKind';
 
 export type GetTimelineParams = {
@@ -41,6 +42,14 @@ export type GetTimelineParams = {
    * @maxLength 255
    */
   certificate?: string;
+  /** Only the timeline of one process of osapi, controller or nats: the changes of its keys and its certificates in the audit log. */
+  component?: ComponentType;
+  /**
+   * Only the timeline of one key of a vault, as <vault>/<key>: the changes of it in the audit log.
+   * @maxLength 193
+   * @pattern ^([^/]+/[^/]+)?$
+   */
+  secret?: string;
   /**
    * The most events of the page (1-500).
    * @minimum 1

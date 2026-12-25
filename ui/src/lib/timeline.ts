@@ -2,7 +2,6 @@ import type { TimelineItem } from "@/components/domain/timeline";
 import { enumLabel } from "@/lib/format";
 import {
   EventKind,
-  type AuditEntry,
   type ComponentEvent,
   type Event,
   type TimelineActor,
@@ -21,28 +20,6 @@ const auditLink = (id: string) => ({
   label: "audit entry",
   to: `/audit/${encodeURIComponent(id)}`,
 });
-
-/**
- * auditItem is an entry of the audit log as an event of a timeline: what
- * the API says that it did, who made it, Done or the refusal, and a link
- * to the entry on the Audit page. Its path is in its details.
- */
-export function auditItem(e: AuditEntry): TimelineItem {
-  const code = e.response_code;
-  return {
-    id: e.id,
-    at: e.timestamp,
-    what: e.what,
-    who: actorWords({ kind: e.actor ?? "user", name: e.user }),
-    // The target of a change with no request, such as nats or api.
-    note: e.actor === "user" ? undefined : e.target,
-    status: code >= 400 ? "error" : "done",
-    label:
-      code >= 500 ? `Failed ${code}` : code >= 400 ? `Refused ${code}` : "Done",
-    link: auditLink(e.id),
-    details: e,
-  };
-}
 
 /**
  * timelineItem is an event of GET /api/timeline as an event of a timeline,

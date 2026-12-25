@@ -53,6 +53,16 @@ type TimelineListParams struct {
 	// leaves it out.
 	Certificate string
 
+	// Component is the component of the query: only the timeline of one process of
+	// osapi, controller or nats: the changes of its keys and its certificates in
+	// the audit log. The zero value leaves it out.
+	Component types.ComponentType
+
+	// Secret is the secret of the query: only the timeline of one key of a vault,
+	// as <vault>/<key>: the changes of it in the audit log. The zero value leaves
+	// it out.
+	Secret string
+
 	// Limit is the limit of the query: the most events of the page (1-500). The
 	// zero value leaves it out.
 	Limit int
@@ -69,12 +79,14 @@ type TimelineListParams struct {
 // Returns a page of the timeline, newest first. The kinds are agent, the
 // timeline of each agent; job, the failed and partly failed jobs; reconciler,
 // the keys whose last outcome is error or ended; and audit, the audit entries
-// of the changes that no request made. agent, machine, job, reconciler and
-// certificate make it the timeline of one thing: the events of its agent, its
-// job or its reconciler, and each change of it in the audit log, also by a
-// request. Each filter that is set narrows the page. Each event has its actor:
-// who made it. The list needs timeline:read, and each kind needs the read
-// permission of its record: agent:read, job:read, reconciler:read and
+// of the changes that no request made. agent, machine, job, reconciler,
+// certificate, component and secret make it the timeline of one thing: the
+// events of its agent, its job or its reconciler, and each change of it in the
+// audit log, also by a request. component is the controller or a NATS server:
+// the changes of its keys and its certificates. secret is a key of a vault, as
+// <vault>/<key>. Each filter that is set narrows the page. Each event has its
+// actor: who made it. The list needs timeline:read, and each kind needs the
+// read permission of its record: agent:read, job:read, reconciler:read and
 // audit:read. The list leaves out a kind that the token cannot read, and a
 // request for such a kind is a 403. next is the after of the page that
 // follows, and it is empty on the last page. A page does not end between two
@@ -108,6 +120,12 @@ func (s *TimelineService) List(
 	}
 	if params.Certificate != "" {
 		q.Set("certificate", params.Certificate)
+	}
+	if params.Component != "" {
+		q.Set("component", string(params.Component))
+	}
+	if params.Secret != "" {
+		q.Set("secret", params.Secret)
 	}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))

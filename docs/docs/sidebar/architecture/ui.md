@@ -277,7 +277,8 @@ version in the tooltip.
 - **Timeline** has two lists. Events has the events that the process wrote, from
   `GET /api/health/timeline` for the process and its host, for a role with
   `health:read`: a start, a stop, a change of health, a lease and a rotation of
-  a certificate. Changes has the writes of the audit log, for a role with
+  a certificate. Changes has the changes of the audit log, from
+  `GET /api/timeline?component=<controller or nats>`, for a role with
   `audit:read`. For the controller, it has the certificates and the keys that
   osapi made or rotated, and the key rotations of people (`POST /api/pki/key`).
   For NATS, it has the certificates that osapi made, switched or rotated, and
@@ -436,9 +437,10 @@ which only the admin role has.
 - A row opens `/secrets/<vault>/<key>`, the page of the key. **Overview** has
   the key, the vault and its type, the targets of the vault or "each host", the
   version, when it changed and who changed it. With `audit:read`, **Timeline**
-  has the writes and the deletes of the key, from the audit log. **Raw** shows
-  the JSON that the API returned. The header of the page has Delete, which asks
-  first. A request that uses the reference of the key then fails.
+  has the creation, the writes and the deletes of the key, from
+  `GET /api/timeline?secret=<vault>/<key>`. **Raw** shows the JSON that the API
+  returned. The header of the page has Delete, which asks first. A request that
+  uses the reference of the key then fails.
 
 The page needs `secret:read`. The form and Delete need `secret:write`.
 [Secrets](../operate/secure/secrets.md) tells how osapi keeps a secret, and

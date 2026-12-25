@@ -3,10 +3,10 @@ import {
   getPKIKeyRotation,
   getPKINATSCertRotation,
 } from "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
-import { useAuditTimeline } from "@/hooks/use-audit-timeline";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
 import { unwrap, usePolling } from "@/hooks/use-polling";
+import { useTimeline } from "@/hooks/use-timeline";
 import { useTLS } from "@/hooks/use-tls";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
@@ -27,7 +27,6 @@ import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
 import { controllerRows, subRows } from "@/lib/registry";
 import { componentItem } from "@/lib/timeline";
 import type {
-  AuditEntry,
   ComponentTimeline,
   PKINATSCertRotation,
   PKINATSCertRotationAgent,
@@ -35,14 +34,11 @@ import type {
 import { ComponentType } from "@/sdk/gen/schemas";
 import { getHealthTimeline } from "@/sdk/gen/health-check-api-health/health-check-api-health";
 
-// What each process reads from the audit log: the paths of the writes of
-// people, the actions of osapi, and the targets of those actions.
+// The words and the rotation of each process.
 const kinds = {
   controller: {
     title: "Controller",
     parent: "Controller",
-    audit: ["/api/pki/key", "cert.", "key.rotate"],
-    target: (t: string) => t === "api" || t.startsWith("controller"),
     caption:
       "The certificates and the keys of the controller that osapi made or rotated, and the key rotations of people, from the audit log",
     rotation: {
@@ -54,8 +50,6 @@ const kinds = {
   nats: {
     title: "NATS server",
     parent: "NATS",
-    audit: ["/api/pki/nats", "cert."],
-    target: (t: string) => t.startsWith("nats"),
     caption:
       "The certificates of the NATS server that osapi made, switched or rotated, and the rotations of people, from the audit log",
     rotation: {
@@ -71,7 +65,7 @@ const kinds = {
  * /nats/<host>: the card of the Dashboard in full as Overview, then
  * Timeline, and Raw, the entry of the registry. Timeline has two lists:
  * the events that the process wrote, from GET /api/health/timeline, and
- * its keys and certificates, from the audit log.
+ * the changes of its keys and certificates, from GET /api/timeline.
  *
  * shortcut: the first page of the events only, 100 events; read the pages
  * after it by next when a process has more.
@@ -82,13 +76,9 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
   const { data: health, error, loading, refresh } = useHealth();
   const tls = useTLS();
   const k = kinds[kind];
-  // A system entry is of this process by its target; a request of a user
-  // is by its path.
-  const history = useAuditTimeline(
-    [...k.audit],
-    true,
-    (e: AuditEntry) => e.actor === "user" || k.target(e.target ?? ""),
-  );
+  // The changes are audit events: the timeline has them for audit:read.
+  const seesChanges = canCall("GetTimeline") && canCall("GetAuditLogs");
+  const history = useTimeline({ component: ComponentType[kind] }, seesChanges);
   const events = usePolling(
     async () =>
       unwrap<ComponentTimeline>(
@@ -224,7 +214,7 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                   </div>
                 ),
               },
-              ...(canCall("GetHealthTimeline") || canCall("GetAuditLogs")
+              ...(canCall("GetHealthTimeline") || seesChanges
                 ? [
                     {
                       id: "timeline",
@@ -244,7 +234,7 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                               />
                             </section>
                           )}
-                          {canCall("GetAuditLogs") && (
+                          {seesChanges && (
                             <section>
                               <SectionLabel>Changes</SectionLabel>
                               <Timeline

@@ -2,24 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
-import type { AuditEntry, Event } from "@/sdk/gen/schemas";
+import type { Event } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
-const entry: AuditEntry = {
-  id: "e1",
-  user: "osapi-cluster-apply",
-  method: "POST",
-  path: "/api/reconciler/cluster/run",
-  what: "Ran reconciler cluster",
-  response_code: 204,
-  duration_ms: 3,
-  roles: ["admin"],
-  source_ip: "192.0.2.1",
-  timestamp: "2026-12-20T10:03:00Z",
-};
-
 const { Timeline } = await import("@/components/domain/timeline");
-const { auditItem, timelineItem } = await import("@/lib/timeline");
+const { timelineItem } = await import("@/lib/timeline");
 type TimelineItem = import("@/components/domain/timeline").TimelineItem;
 
 // Newest first, as the API gives them.
@@ -129,35 +116,6 @@ describe("Timeline", () => {
     allowed = [];
     renderTimeline({ items: [] });
     expect(screen.getByText("No events yet")).toBeTruthy();
-  });
-});
-
-describe("auditItem", () => {
-  test("a request is what the API says it did, by whom, Done, and its path in the details", () => {
-    expect(auditItem(entry)).toMatchObject({
-      what: "Ran reconciler cluster",
-      who: "user osapi-cluster-apply",
-      status: "done",
-      label: "Done",
-      link: { to: "/audit/e1" },
-      details: { path: "/api/reconciler/cluster/run" },
-    });
-  });
-
-  test.each<[number, string]>([
-    [403, "Refused 403"],
-    [500, "Failed 500"],
-  ])("a response of %i is %s in red", (code, label) => {
-    expect(auditItem({ ...entry, response_code: code })).toMatchObject({
-      status: "error",
-      label,
-    });
-  });
-
-  test("a change with no request names its actor", () => {
-    expect(auditItem({ ...entry, actor: "system", user: "" })).toMatchObject({
-      who: "system",
-    });
   });
 });
 

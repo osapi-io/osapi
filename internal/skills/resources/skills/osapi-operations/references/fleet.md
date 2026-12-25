@@ -42,10 +42,12 @@ osapi client audit export --json                # each entry, with no pages
 records that osapi keeps: `agent`, the timeline of each agent, such as a drain
 or a join; `job`, the failed jobs; `reconciler`, the keys whose last outcome is
 `error` or `ended`; and `audit`, the changes of the audit log that no request
-made. `--agent`, `--machine`, `--job`, `--reconciler` or `--certificate` makes
-it the timeline of one thing: the events of its agent, its job or its
-reconciler, and each change of it in the audit log, also by a request. Each
-event has `actor`, who made it: its `kind` (`user`, `system`, `join-token`,
+made. `--agent`, `--machine`, `--job`, `--reconciler`, `--certificate`,
+`--component` or `--secret` makes it the timeline of one thing: the events of
+its agent, its job or its reconciler, and each change of it in the audit log,
+also by a request. `--component` is `controller` or `nats`: the changes of its
+keys and its certificates. `--secret` is a key of a vault, as `<vault>/<key>`.
+Each event has `actor`, who made it: its `kind` (`user`, `system`, `join-token`,
 `local`, `agent` or `reconciler`) and its `name`. Each kind needs the read
 permission of its record (`agent:read`, `job:read`, `reconciler:read`,
 `audit:read`), and the list leaves out a kind that the token cannot read. Each
@@ -57,6 +59,8 @@ osapi client timeline list --json                         # each page is one JSO
 osapi client timeline list --kind agent --host web-01 --json
 osapi client timeline list --reconciler cluster --json    # its results, and each change of it
 osapi client timeline list --job <id> --json              # its status events, and the request that made it
+osapi client timeline list --component controller --json  # the changes of its keys and its certificates
+osapi client timeline list --secret default/registry-token --json
 ```
 
 [`osapi client timeline list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/timeline/list)

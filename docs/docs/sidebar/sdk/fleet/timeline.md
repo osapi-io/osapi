@@ -29,11 +29,13 @@ List the timeline of the fleet, or of one thing.
 Returns a page of the timeline, newest first. The kinds are agent, the timeline
 of each agent; job, the failed and partly failed jobs; reconciler, the keys
 whose last outcome is error or ended; and audit, the audit entries of the
-changes that no request made. agent, machine, job, reconciler and certificate
-make it the timeline of one thing: the events of its agent, its job or its
-reconciler, and each change of it in the audit log, also by a request. Each
-filter that is set narrows the page. Each event has its actor: who made it. The
-list needs timeline:read, and each kind needs the read permission of its record:
+changes that no request made. agent, machine, job, reconciler, certificate,
+component and secret make it the timeline of one thing: the events of its agent,
+its job or its reconciler, and each change of it in the audit log, also by a
+request. component is the controller or a NATS server: the changes of its keys
+and its certificates. secret is a key of a vault, as <vault>/<key>. Each filter
+that is set narrows the page. Each event has its actor: who made it. The list
+needs timeline:read, and each kind needs the read permission of its record:
 agent:read, job:read, reconciler:read and audit:read. The list leaves out a kind
 that the token cannot read, and a request for such a kind is a 403. next is the
 after of the page that follows, and it is empty on the last page. A page does
@@ -68,8 +70,22 @@ List the timeline of the fleet, or of one thing, with --reconciler cluster,
 resp, err := c.Timeline.List(ctx, client.TimelineListParams{Reconciler: "cluster"})
 ```
 
+List the timeline of the fleet, or of one thing, with --component controller,
+`go run timeline.go list-4`:
+
+```go
+resp, err := c.Timeline.List(ctx, client.TimelineListParams{Component: types.ComponentType("controller")})
+```
+
+List the timeline of the fleet, or of one thing, with --secret
+default/registry-token, `go run timeline.go list-5`:
+
+```go
+resp, err := c.Timeline.List(ctx, client.TimelineListParams{Secret: "default/registry-token"})
+```
+
 List the timeline of the fleet, or of one thing, with --job
-550e8400-e29b-41d4-a716-446655440000 --json, `go run timeline.go list-4`:
+550e8400-e29b-41d4-a716-446655440000 --json, `go run timeline.go list-6`:
 
 ```go
 resp, err := c.Timeline.List(ctx, client.TimelineListParams{Job: "550e8400-e29b-41d4-a716-446655440000"})
@@ -78,6 +94,12 @@ resp, err := c.Timeline.List(ctx, client.TimelineListParams{Job: "550e8400-e29b-
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
+
+### ComponentType
+
+ComponentType is the type of a part of osapi that reports its health.
+
+A `string`, one of `controller`, `nats`, `agent`.
 
 ### Event
 

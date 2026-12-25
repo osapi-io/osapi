@@ -4,10 +4,10 @@ List the timeline of the fleet, or of one thing.
 
 The list shows what happened, newest first: the events of the agents, the failed
 jobs, the errors of the reconcilers and the changes of the system. --agent,
---machine, --job, --reconciler or --certificate shows the timeline of one thing,
-with each change of it in the audit log. --kind and --host narrow it. The
-command reads each page, and prints each page as it reads it. With --json, each
-page is one JSON document.
+--machine, --job, --reconciler, --certificate, --component or --secret shows the
+timeline of one thing, with each change of it in the audit log. --kind and
+--host narrow it. The command reads each page, and prints each page as it reads
+it. With --json, each page is one JSON document.
 
 ```bash
 osapi client timeline list [flags]
@@ -19,6 +19,8 @@ osapi client timeline list [flags]
 osapi client timeline list
 osapi client timeline list --kind agent --host web-01
 osapi client timeline list --reconciler cluster
+osapi client timeline list --component controller
+osapi client timeline list --secret default/registry-token
 osapi client timeline list --job 550e8400-e29b-41d4-a716-446655440000 --json
 ```
 
@@ -90,17 +92,19 @@ It needs the `timeline:read` permission.
 
 ## Flags
 
-| Flag            | Description                                                                                                             | Default |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--after`       | The next of the page before: the page has the events older than it. Empty for the first page                            |         |
-| `--agent`       | Only the timeline of one agent, by its hostname: its events, and the changes of it in the audit log                     |         |
-| `--certificate` | Only the timeline of one certificate, by its name: the changes of it in the audit log                                   |         |
-| `--host`        | Only the events of one host                                                                                             |         |
-| `--job`         | Only the timeline of one job, by its ID: its status events, and the request that made it and the changes of it          |         |
-| `--kind`        | Only the events of one kind: agent, job, reconciler or audit (agent, job, reconciler, audit)                            |         |
-| `--limit`       | The most events of the page (1-500)                                                                                     | `100`   |
-| `--machine`     | Only the timeline of one machine, by its machine ID: the events of its agent, and its admission in the audit log        |         |
-| `--reconciler`  | Only the timeline of one reconciler, by its name: each of its results, and the changes of it and by it in the audit log |         |
+| Flag            | Description                                                                                                                                            | Default |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--after`       | The next of the page before: the page has the events older than it. Empty for the first page                                                           |         |
+| `--agent`       | Only the timeline of one agent, by its hostname: its events, and the changes of it in the audit log                                                    |         |
+| `--certificate` | Only the timeline of one certificate, by its name: the changes of it in the audit log                                                                  |         |
+| `--component`   | Only the timeline of one process of osapi, controller or nats: the changes of its keys and its certificates in the audit log (controller, nats, agent) |         |
+| `--host`        | Only the events of one host                                                                                                                            |         |
+| `--job`         | Only the timeline of one job, by its ID: its status events, and the request that made it and the changes of it                                         |         |
+| `--kind`        | Only the events of one kind: agent, job, reconciler or audit (agent, job, reconciler, audit)                                                           |         |
+| `--limit`       | The most events of the page (1-500)                                                                                                                    | `100`   |
+| `--machine`     | Only the timeline of one machine, by its machine ID: the events of its agent, and its admission in the audit log                                       |         |
+| `--reconciler`  | Only the timeline of one reconciler, by its name: each of its results, and the changes of it and by it in the audit log                                |         |
+| `--secret`      | Only the timeline of one key of a vault, as &lt;vault&gt;/&lt;key&gt;: the changes of it in the audit log                                              |         |
 
 ## Global flags
 

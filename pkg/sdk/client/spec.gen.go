@@ -1326,7 +1326,7 @@ func Services() []ServiceSpec {
 		Doc:  "What happened on the fleet, or to one thing, from the records that osapi already keeps.",
 		Methods: []MethodSpec{{
 			Doc:        "List the timeline of the fleet, or of one thing",
-			Examples:   4,
+			Examples:   6,
 			HTTP:       "GET /api/timeline",
 			Name:       "List",
 			Permission: "timeline:read",
