@@ -208,12 +208,14 @@ func (s *Server) Stop(
 // untraced tells which requests get no span and no HTTP metrics: the health
 // checks and the files of the UI. A probe and the UI poll the health
 // endpoints each few seconds, and their traces hide the traces of the jobs.
-// /mcp is traced: the span of each call of a tool is under it.
+// /mcp is traced: the span of each call of a tool is under it. The timeline
+// of the components is traced: it is a read of NATS that a person asks for,
+// and its component.timeline span needs the span of the request.
 func untraced(
 	c *echo.Context,
 ) bool {
 	path := c.Request().URL.Path
-	if path == "/mcp" {
+	if path == "/mcp" || path == "/api/health/timeline" {
 		return false
 	}
 
