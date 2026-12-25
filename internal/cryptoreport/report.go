@@ -24,6 +24,7 @@ import (
 	"crypto/fips140"
 	"crypto/tls"
 	"fmt"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -75,7 +76,7 @@ func New(
 		Algorithms: uses, Enforceable: true,
 	}
 	if m == types.FIPSOff {
-		r.Gaps = append(r.Gaps, "FIPS 140-3 mode is off: set GODEBUG=fips140=on")
+		r.Gaps = append(r.Gaps, offGap(os.Getenv("GODEBUG")))
 	}
 	for _, l := range listeners {
 		rl := listener(l, m)
@@ -95,6 +96,20 @@ func New(
 	}
 
 	return r
+}
+
+// offGap is why a process in mode off is out of FIPS 140-3 mode, from env,
+// the GODEBUG of its environment. The build of osapi starts in the mode, so
+// either GODEBUG turns it off, or the build is not one of osapi's.
+func offGap(
+	env string,
+) string {
+	if slices.Contains(strings.Split(env, ","), "fips140=off") {
+		return "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it"
+	}
+
+	return "FIPS 140-3 mode is off: the build does not start in it, so it is not built with " +
+		"the GOFIPS140 of .mise.toml; build it with that GOFIPS140, or set GODEBUG=fips140=on"
 }
 
 // listener is what the server l negotiates, in FIPS 140-3 mode m. With

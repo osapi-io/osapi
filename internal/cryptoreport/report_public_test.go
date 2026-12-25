@@ -52,18 +52,21 @@ func (s *ReportPublicTestSuite) TestNew() {
 	tests := []struct {
 		name         string
 		mode         types.FIPSMode
+		godebug      string
 		listeners    []cryptoreport.TLS
 		uses         []cryptoreport.Algorithm
 		validateFunc func(r cryptoreport.Report)
 	}{
 		{
-			name: "when the mode is off, the mode is a gap",
-			mode: types.FIPSOff,
-			uses: []cryptoreport.Algorithm{cryptoreport.Seal},
+			name:    "when the mode is off, the mode is a gap that says why",
+			mode:    types.FIPSOff,
+			godebug: "fips140=off",
+			uses:    []cryptoreport.Algorithm{cryptoreport.Seal},
 			validateFunc: func(r cryptoreport.Report) {
 				s.Equal(types.FIPSOff, r.Mode)
 				s.Equal(runtime.Version(), r.Go)
-				s.Equal([]string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"}, r.Gaps)
+				s.Equal([]string{"FIPS 140-3 mode is off: GODEBUG=fips140=off of the " +
+					"process turns it off; remove it"}, r.Gaps)
 				s.True(r.Enforceable)
 			},
 		},
@@ -179,8 +182,40 @@ func (s *ReportPublicTestSuite) TestNew() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			s.T().Setenv("GODEBUG", tc.godebug)
 			cryptoreport.SetMode(tc.mode)
 			tc.validateFunc(cryptoreport.New(tc.listeners, tc.uses))
+		})
+	}
+}
+
+func (s *ReportPublicTestSuite) TestOffGap() {
+	tests := []struct {
+		name         string
+		env          string
+		validateFunc func(gap string)
+	}{
+		{
+			name: "when GODEBUG turns the mode off, the gap says so",
+			env:  "http2client=0,fips140=off",
+			validateFunc: func(gap string) {
+				s.Equal("FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns "+
+					"it off; remove it", gap)
+			},
+		},
+		{
+			name: "when GODEBUG does not set the mode, the build is the reason",
+			env:  "http2client=0",
+			validateFunc: func(gap string) {
+				s.Equal("FIPS 140-3 mode is off: the build does not start in it, so it is "+
+					"not built with the GOFIPS140 of .mise.toml; build it with that "+
+					"GOFIPS140, or set GODEBUG=fips140=on", gap)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(cryptoreport.OffGap(tc.env))
 		})
 	}
 }
@@ -294,12 +329,14 @@ func (s *ReportPublicTestSuite) TestReasons() {
 		{
 			name: "when an approved algorithm fails in only mode, it follows the gaps, with its issue",
 			report: cryptoreport.Report{
-				Gaps:       []string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"},
+				Gaps: []string{
+					"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
+				},
 				Algorithms: []cryptoreport.Algorithm{cryptoreport.Seal, cryptoreport.Store},
 			},
 			validateFunc: func(reasons []string) {
 				s.Equal([]string{
-					"FIPS 140-3 mode is off: set GODEBUG=fips140=on",
+					"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
 					"FIPS 140-3 only mode refuses JetStream store: " +
 						cryptoreport.Store.Reason,
 				}, reasons)

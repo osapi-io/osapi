@@ -115,7 +115,9 @@ var sampleTLS = TLSList{
 		{
 			Component: ComponentController, Hostname: sampleController,
 			Summary: "FIPS off · cert 78d", FIPS: "off", Expiry: ExpiryOK,
-			Reasons: []string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"},
+			Reasons: []string{
+				"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
+			},
 			Certificates: []TLSCert{{
 				Name: sampleCertName, State: "ok", Subject: "CN=osapi-controller",
 				Names: []string{sampleController, "127.0.0.1"}, Issuer: "CN=osapi-controller",
