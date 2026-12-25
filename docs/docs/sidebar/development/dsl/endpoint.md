@@ -601,6 +601,15 @@ call. A test gives a func that returns fixed ones, or nil for none.
 Use: For the health group, whose status has a line of attention for each one,
 for a token with pki:read.
 
+### `Hostnames`
+
+The hostname of each machine ID, which handlers.go reads from the admission
+records and the agents of the registry at each call. The name that an agent
+reports wins. A test gives a func that returns fixed names, or nil for none.
+
+Use: For the audit, job and reconciler groups, whose responses give the hostname
+next to each machine ID.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token
