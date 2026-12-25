@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import {
   AgentState,
   ComponentType,
-  Expiry,
   type AgentInfo,
+  type Attention,
   type ComponentEntry,
-  type PKICert,
 } from "@/sdk/gen/schemas";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
 import { ContentArea } from "@/components/layout/content-area";
@@ -30,99 +29,42 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
 import { useHealth } from "@/hooks/use-health";
 import { usePendingAdmissions } from "@/hooks/use-pending-admissions";
-import {
-  useReconcilerCounts,
-  type ReconcilerCounts,
-} from "@/hooks/use-reconciler-counts";
-import { useStatus } from "@/hooks/use-status";
+import { useReconcilerCounts } from "@/hooks/use-reconciler-counts";
 import { useTLS } from "@/hooks/use-tls";
-import { CERT_WARN_DAYS, certSummary } from "@/lib/certs";
+import { certSummary } from "@/lib/certs";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
-import { controllerRows, type SubRow, subRows } from "@/lib/registry";
-
-/** One line of Needs attention: what is wrong, and the page that has it. */
-interface Problem {
-  tone: "warn" | "error";
-  text: ReactNode;
-  to: string;
-  action: string;
-}
+import { controllerRows, subRows } from "@/lib/registry";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
-/**
- * problemsOf is each thing that needs a person, one line each, the worst
- * first. A line shows only to a role that may open its page.
- */
-function problemsOf(p: {
-  reconcilers: ReconcilerCounts | null;
-  agents: AgentInfo[];
-  certs: PKICert[];
-  failedRows: SubRow[];
-}): Problem[] {
-  const out: Problem[] = [];
-  // Failed jobs, dead letters and the hosts that ask to join have their
-  // tiles in Needs you, so they have no line here.
-  for (const r of p.reconcilers?.trouble ?? [])
-    out.push({
-      tone: r.last_error ? "error" : "warn",
-      text: (
-        <>
-          Reconciler <b>{r.name}</b>{" "}
-          {r.last_error ? "has an error" : "is paused"}
-        </>
-      ),
-      to: `/reconcilers/${encodeURIComponent(r.name)}`,
-      action: "Open",
-    });
-  for (const row of p.failedRows)
-    out.push({
-      tone: "error",
-      text: (
-        <>
-          <b>{row.name}</b> is {row.status}
-        </>
-      ),
-      to: "#control-plane",
-      action: "Show",
-    });
-  for (const c of p.certs)
-    if (c.expiry === Expiry.soon || c.expiry === Expiry.expired)
-      out.push({
-        tone: "error",
-        text: (
-          <>
-            Certificate <b>{c.name}</b> on {c.hostname} expires in{" "}
-            {plural(c.days_left ?? 0, "day", "days")}
-          </>
-        ),
-        to: "/certificates",
-        action: "Open certificates",
-      });
-  for (const a of p.agents) {
-    const conds = (a.conditions ?? []).map((c) => c.type);
-    if (a.state === AgentState.Ready && conds.length === 0) continue;
-    out.push({
-      tone: "warn",
-      text: (
-        <>
-          <b>{a.hostname}</b>{" "}
-          {a.state !== AgentState.Ready
-            ? `is ${a.state}`
-            : `has ${conds.join(", ")}`}
-        </>
-      ),
-      to: `/agents/${encodeURIComponent(a.hostname)}`,
-      action: "Open agent",
-    });
-  }
-  return out;
-}
-
 type Tone = "ok" | "warn" | "error";
 const rank: Record<Tone, number> = { error: 0, warn: 1, ok: 2 };
+/** The HealthDot color of a tone of the API: ok, warn or err. */
+const dotOf = (tone?: string): Tone =>
+  tone === "err" ? "error" : tone === "warn" ? "warn" : "ok";
+
+/** The page of the thing of a line of Needs attention. */
+function pageOf(a: Attention, controllerPage?: string): string {
+  const host = encodeURIComponent(a.hostname ?? "");
+  switch (a.kind) {
+    case "check":
+      return a.name === "reconcilers"
+        ? "/reconcilers"
+        : (controllerPage ?? "#controller");
+    case "cert":
+      return a.hostname && a.name
+        ? `/certificates/${host}/${encodeURIComponent(a.name)}`
+        : "/certificates";
+    case ComponentType.controller:
+      return `/controller/${host}`;
+    case ComponentType.nats:
+      return `/nats/${host}`;
+    default:
+      return `/agents/${host}`;
+  }
+}
 const toneText: Record<Tone, string> = {
   ok: "text-text-muted",
   warn: "text-status-pending",
@@ -186,14 +128,13 @@ function version(v: string | undefined, details: boolean): ReactNode {
  * Dashboard answers "is anything wrong, and where?". Needs you has the
  * counts that wait for a person, when one is above 0; Health sums up each
  * part of the system in one thin row that links it; Needs attention has
- * one line for each problem. Then the Controller and NATS cards with each
+ * the lines of the API, one for each problem. Then the Controller and NATS cards with each
  * of their parts, and the agent cards. Show details adds the storage and
  * the full versions.
  */
 export function Dashboard() {
   useVimScroll();
   const { canCall } = useAuth();
-  const statusColor = useStatus();
   const {
     data: health,
     error: healthErr,
@@ -242,28 +183,16 @@ export function Dashboard() {
     `/controller/${encodeURIComponent(controllerEntry.hostname)}`;
   const natsPage =
     natsEntry?.hostname && `/nats/${encodeURIComponent(natsEntry.hostname)}`;
-  const grouped = useMemo(
-    () => ({
-      controller: controllerRows(health, controllerEntry, seesReconcilers),
-      nats: subRows(natsEntry),
-    }),
-    [health, controllerEntry, natsEntry, seesReconcilers],
-  );
+  const grouped = {
+    controller: controllerRows(health, controllerEntry, seesReconcilers),
+    nats: subRows(natsEntry),
+  };
 
-  const problems = health
-    ? problemsOf({
-        reconcilers,
-        agents: fleet,
-        certs,
-        // A reconciler has its own line, by name, for a role that lists them.
-        failedRows: [...grouped.controller, ...grouped.nats].filter(
-          (r) =>
-            statusColor.dot(r.status) !== "ok" &&
-            !(r.name === "reconcilers" && reconcilers),
-        ),
-      })
-    : [];
-  const worst = problems.some((p) => p.tone === "error") ? "error" : "warn";
+  // Needs attention is the list of the API, the worst first. The tone of
+  // a Health row is the tone of the worst line of its things.
+  const attention = health?.attention ?? [];
+  const toneOf = (keep: (a: Attention) => boolean) =>
+    dotOf(attention.find(keep)?.tone);
 
   // Needs you: the counts that wait for a person, each for a role that may
   // open its page. The line under the title is the one all-clear, so the
@@ -297,15 +226,8 @@ export function Dashboard() {
 
   // Health: one row for each part of the system, the ones that are not
   // fine first.
-  const partsTone = (rows: SubRow[]): Tone =>
-    rows.some((r) => statusColor.dot(r.status) === "error")
-      ? "error"
-      : rows.some((r) => statusColor.dot(r.status) === "warn")
-        ? "warn"
-        : "ok";
-  const healthy = (rows: SubRow[]) =>
-    rows.filter((r) => statusColor.dot(r.status) === "ok").length;
   const soonest = expiry.soonest?.days_left;
+  const agentTone = toneOf((a) => a.kind === ComponentType.agent);
   const processes = [controllerEntry, natsEntry, ...fleet].filter(
     (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips),
   );
@@ -315,11 +237,17 @@ export function Dashboard() {
       health &&
         controllerEntry && {
           key: "controller",
-          tone: partsTone(grouped.controller),
+          // The checks are of the controller that answered.
+          tone: toneOf(
+            (a) =>
+              a.kind === "check" ||
+              (a.kind === ComponentType.controller &&
+                a.hostname === controllerEntry.hostname),
+          ),
           name: "Controller",
           host: controllerEntry.hostname,
           values: [
-            `${healthy(grouped.controller)}/${grouped.controller.length} parts`,
+            controllerEntry.parts && `${controllerEntry.parts} parts`,
             `up ${formatUptime(health.uptime)}`,
             version(health.version, details),
             controllerEntry.fips && `FIPS ${fipsMode(controllerEntry.fips)}`,
@@ -329,11 +257,11 @@ export function Dashboard() {
       health &&
         natsEntry && {
           key: "nats",
-          tone: partsTone(grouped.nats),
+          tone: dotOf(natsEntry.health),
           name: "NATS",
           host: natsEntry.hostname,
           values: [
-            `${healthy(grouped.nats)}/${grouped.nats.length} parts`,
+            natsEntry.parts && `${natsEntry.parts} parts`,
             natsEntry.age && `up ${formatUptime(natsEntry.age)}`,
             version(health.nats?.version ?? natsEntry.version, details),
             natsEntry.fips && `FIPS ${fipsMode(natsEntry.fips)}`,
@@ -341,12 +269,16 @@ export function Dashboard() {
           to: natsPage ?? "#nats",
         },
       // Ready of admitted: a host that stopped reporting is not in total,
-      // and stays in admitted. The API leaves out an admitted of 0.
+      // and stays in admitted, with no line of its own. The API leaves out an
+      // admitted of 0.
       health?.agents &&
         canCall("GetAgents") && {
           key: "agents",
           tone:
-            health.agents.ready < (health.agents.admitted ?? 0) ? "warn" : "ok",
+            agentTone === "ok" &&
+            health.agents.ready < (health.agents.admitted ?? 0)
+              ? "warn"
+              : agentTone,
           name: "Agents",
           values: [
             `${health.agents.ready}/${health.agents.admitted ?? 0} Ready`,
@@ -355,7 +287,7 @@ export function Dashboard() {
         },
       reconcilers && {
         key: "reconcilers",
-        tone: reconcilers.errors ? "error" : reconcilers.paused ? "warn" : "ok",
+        tone: toneOf((a) => a.kind === "check" && a.name === "reconcilers"),
         name: "Reconcilers",
         values: [`${reconcilers.healthy}/${reconcilers.total} healthy`],
         to: "/reconcilers",
@@ -363,14 +295,7 @@ export function Dashboard() {
       canCall("ListPKICerts") &&
         certs.length > 0 && {
           key: "certificates",
-          tone:
-            soonest === undefined
-              ? "ok"
-              : soonest < 0
-                ? "error"
-                : soonest < CERT_WARN_DAYS
-                  ? "warn"
-                  : "ok",
+          tone: toneOf((a) => a.kind === "cert"),
           name: "Certificates",
           values: [
             soonest === undefined
@@ -412,10 +337,10 @@ export function Dashboard() {
         subtitle={
           health && (
             <HealthDot
-              status={problems.length ? worst : "ok"}
+              status={dotOf(attention[0]?.tone)}
               label={
-                problems.length
-                  ? `${plural(problems.length, "thing needs", "things need")} attention`
+                attention.length
+                  ? `${plural(attention.length, "thing needs", "things need")} attention`
                   : "Nothing needs attention"
               }
             />
@@ -468,20 +393,20 @@ export function Dashboard() {
             </section>
           )}
 
-          {problems.length > 0 && (
+          {attention.length > 0 && (
             <section className="mb-6">
               <SectionLabel>Needs attention</SectionLabel>
               <Card className="p-0">
-                {problems.map((p, i) => (
+                {attention.map((a, i) => (
                   <Link
                     key={i}
-                    to={p.to}
+                    to={pageOf(a, controllerPage || undefined)}
                     className="flex items-center gap-2.5 border-b border-border/30 px-3 py-2.5 text-body text-text last:border-0 hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light"
                   >
-                    <HealthDot status={p.tone} />
-                    <span className="min-w-0">{p.text}</span>
+                    <HealthDot status={dotOf(a.tone)} />
+                    <span className="min-w-0">{a.text}</span>
                     <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap text-small text-heading-1">
-                      {p.action}
+                      Open
                       <ArrowRight aria-hidden className="h-3.5 w-3.5" />
                     </span>
                   </Link>

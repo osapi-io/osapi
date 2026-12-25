@@ -7,8 +7,8 @@ import {
   AgentState,
   Expiry,
   type AgentInfo,
+  type Attention,
   type PKICert,
-  type ReconcilerStatus,
   type StatusResponse,
 } from "@/sdk/gen/schemas";
 import type { ReconcilerCounts } from "@/hooks/use-reconciler-counts";
@@ -25,6 +25,7 @@ const base: StatusResponse = {
       type: "controller",
       hostname: "controller-1",
       status: "ok",
+      parts: "1/1",
       fips: "off · 1 TLS listener not approved",
       nats: {
         url: "tls://nats.example.com:4222",
@@ -131,23 +132,6 @@ const cert = (days: number, expiry: Expiry): PKICert => ({
   expiry,
 });
 
-const reconciler = (
-  name: string,
-  r: Partial<ReconcilerStatus>,
-): ReconcilerStatus => ({
-  name,
-  description: "Does a thing.",
-  kind: "K",
-  process: "controller",
-  mode: "leader",
-  runs_on: "the controller that holds the lease: none",
-  keys: 1,
-  queue: 0,
-  paused: false,
-  no_pause: false,
-  ...r,
-});
-
 /** The tile whose label is label, as its link, or null. */
 const tile = (label: string) =>
   screen.queryByText(label, { selector: "p" })?.closest("a") ?? null;
@@ -219,7 +203,7 @@ describe("Dashboard", () => {
       ["Agents5/6 Ready", "/agents"],
       ["FIPS0/1 processes in FIPS mode", "/crypto"],
       [
-        "Controllercontroller-12/2 parts· up 1h 20m· v0.3.1· FIPS off",
+        "Controllercontroller-11/1 parts· up 1h 20m· v0.3.1· FIPS off",
         "/controller/controller-1",
       ],
       ["Reconcilers25/25 healthy", "/reconcilers"],
@@ -275,50 +259,123 @@ describe("Dashboard", () => {
     expect(screen.getAllByText(base.version!).length).toBeGreaterThan(0);
   });
 
-  test("Needs attention has one line for each problem, with its link", () => {
-    allowed = ["GetJobs", "GetAgents", "ListPKICerts"];
-    health = { ...base, jobs: { ...base.jobs!, failed: 2 } };
-    admissions = 1;
-    reconcilers = {
-      total: 2,
-      healthy: 1,
-      errors: 0,
-      paused: 1,
-      trouble: [reconciler("keycache", { paused: true })],
-    };
-    agents = [
-      { hostname: "web-01", state: AgentState.Ready },
-      { hostname: "web-02", state: AgentState.Draining },
-      { hostname: "new-01", state: AgentState.Pending },
-    ];
-    certs = [cert(5, Expiry.soon)];
-    show();
-    // Failed jobs and the host that asks to join are tiles of Needs you.
-    expect(screen.getByText("3 things need attention")).toBeTruthy();
-    const lines = screen
-      .getAllByRole("link")
-      .map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(lines.map((l) => l[0])).not.toContain("2 jobs failedOpen jobs");
-    expect(lines).toContainEqual([
-      "Reconciler keycache is pausedOpen",
-      "/reconcilers/keycache",
-    ]);
-    expect(lines).toContainEqual([
-      "Certificate api on hub expires in 5 daysOpen certificates",
-      "/certificates",
-    ]);
-    expect(lines).toContainEqual([
-      "web-02 is DrainingOpen agent",
+  test.each<[string, Attention, string]>([
+    [
+      "a check of reconcilers",
+      {
+        tone: "warn",
+        kind: "check",
+        name: "reconcilers",
+        text: "reconcilers: 1 is paused: keycache",
+      },
+      "/reconcilers",
+    ],
+    [
+      "another check",
+      { tone: "err", kind: "check", name: "kv", text: "kv: no bucket" },
+      "/controller/controller-1",
+    ],
+    [
+      "a certificate",
+      {
+        tone: "err",
+        kind: "cert",
+        hostname: "hub",
+        name: "api",
+        text: "Certificate api on hub expires in 5 days",
+      },
+      "/certificates/hub/api",
+    ],
+    [
+      "the controller",
+      {
+        tone: "err",
+        kind: "controller",
+        hostname: "controller-1",
+        name: "api",
+        text: "api on controller-1 is error",
+      },
+      "/controller/controller-1",
+    ],
+    [
+      "a NATS server",
+      { tone: "warn", kind: "nats", hostname: "hub", text: "hub is stale" },
+      "/nats/hub",
+    ],
+    [
+      "an agent",
+      {
+        tone: "warn",
+        kind: "agent",
+        hostname: "web-02",
+        text: "web-02 is Draining",
+      },
       "/agents/web-02",
-    ]);
-    expect(lines.map((l) => l[0])).not.toContain("1 host asks to joinReview");
-  });
+    ],
+  ])(
+    "Needs attention has the line of the API of %s, with its link",
+    (_, line, href) => {
+      health = { ...base, attention: [line] };
+      show();
+      expect(screen.getByText("1 thing needs attention")).toBeTruthy();
+      const lines = screen
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]);
+      expect(lines).toContainEqual([`${line.text}Open`, href]);
+    },
+  );
 
-  test("a line shows only to a role that may open its page", () => {
-    health = { ...base, jobs: { ...base.jobs!, failed: 2, dlq: 1 } };
-    show();
-    expect(screen.getByText("Nothing needs attention")).toBeTruthy();
-  });
+  test.each<[string, Attention, string]>([
+    [
+      "Controller",
+      { tone: "err", kind: "check", name: "kv", text: "kv: no bucket" },
+      "bg-status-error",
+    ],
+    [
+      "Reconcilers",
+      {
+        tone: "warn",
+        kind: "check",
+        name: "reconcilers",
+        text: "reconcilers: 1 is paused: keycache",
+      },
+      "bg-status-pending",
+    ],
+    [
+      "Agents",
+      {
+        tone: "warn",
+        kind: "agent",
+        hostname: "web-02",
+        text: "web-02 has HighLoad",
+      },
+      "bg-status-pending",
+    ],
+    [
+      "Certificates",
+      {
+        tone: "err",
+        kind: "cert",
+        hostname: "hub",
+        name: "api",
+        text: "Certificate api on hub expired",
+      },
+      "bg-status-error",
+    ],
+  ])(
+    "the Health row %s has the tone of the worst line of the API",
+    (name, line, dot) => {
+      allowed = ["GetAgents", "ListPKICerts"];
+      health = { ...base, attention: [line] };
+      reconcilers = { total: 2, healthy: 2, errors: 0, paused: 0, trouble: [] };
+      certs = [cert(89, Expiry.ok)];
+      show();
+      const row = screen
+        .getAllByRole("link")
+        .find((a) => a.querySelector("b")?.textContent === name)!;
+      expect(row.querySelector("span")!.className).toContain(dot);
+    },
+  );
 
   test("the Health rows and the cards of the controller and NATS link to their pages", () => {
     health = {
