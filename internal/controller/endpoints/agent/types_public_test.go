@@ -90,6 +90,35 @@ func (s *TypesPublicTestSuite) TestLabels() {
 	}
 }
 
+// TestColumns checks the fields of the agent that a get prints and that the
+// table of a list leaves out.
+func (s *TypesPublicTestSuite) TestColumns() {
+	tests := []struct {
+		name    string
+		json    string
+		noTable bool
+	}{
+		{
+			name:    "a get prints the missing programs, and a list leaves them out",
+			json:    "missing_programs",
+			noTable: true,
+		},
+		{name: "a get prints the facts, and a list leaves them out", json: "facts", noTable: true},
+	}
+
+	cols := map[string]command.Column{}
+	for _, c := range command.Columns(reflect.TypeFor[agent.Info]()) {
+		cols[c.JSON] = c
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			c, ok := cols[tc.json]
+			s.Require().True(ok)
+			s.Equal(tc.noTable, c.NoTable)
+		})
+	}
+}
+
 func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }

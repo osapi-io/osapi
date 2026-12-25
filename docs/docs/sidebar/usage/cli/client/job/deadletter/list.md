@@ -25,8 +25,8 @@ The command prints:
 ```ansi
 $ osapi client job deadletter list
 [1;38;2;0;213;255mDead letters (1 of 654):[0m
-  [38;2;10;143;176mSEQ  [0m[38;2;10;143;176mTIME                 [0m[38;2;10;143;176mJOB ID                                [0m[38;2;10;143;176mTARGET  [0m[38;2;10;143;176mERROR                 [0m[38;2;10;143;176mDELIVERIES[0m
-  654  2026-11-26 10:00:00  [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  _all    agent did not answer  5
+  [38;2;10;143;176mSEQ  [0m[38;2;10;143;176mTIME                 [0m[38;2;10;143;176mJOB ID                                [0m[38;2;10;143;176mOPERATION       [0m[38;2;10;143;176mTARGET  [0m[38;2;10;143;176mERROR                 [0m[38;2;10;143;176mDELIVERIES[0m
+  654  2026-11-26 10:00:00  [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  hostname · get  _all    agent did not answer  5
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
