@@ -56,18 +56,21 @@ of NATS and the controller, and `osapi install --agent` with a join token of one
 use on each other host. The join token has the labels of the host. On a host
 with the config of an agent, it runs the install again with no join token. Thus
 a second run gives each host the build of this run and the labels of the file,
-and restarts each component whose binary or config changed. It then reads the
-config that the controller keeps for the agent of each such host, and sets the
-labels of the file there when they differ: the agent applies them at once, with
-no restart. Each host names its agent with `hostname`. Two hosts with one name
-stop the run, and so does an agent that has neither the name nor an address of
-its host. For an https URL, it trusts only the certificate whose fingerprint the
-host of the controller reports (`osapi pki cert get --name api`), so a
-self-signed certificate works. Then it enables `install` on each host, uploads
-the binary of each platform to the object store, and writes the Cluster spec
-with the machine ID of each agent. At the end it writes the config of the CLI.
-It prints the URL, an admin token, the revision of the spec and the path of that
-config:
+and restarts each component whose binary or config changed. `state` of such a
+host is `updated`, or `unchanged` when the run changed nothing on it: its build,
+its configs, its units, its drop-ins and its labels. A spec that the controller
+has already gets no new revision. Thus a run of the same file and build changes
+nothing, and a caller can run apply each time. It then reads the config that the
+controller keeps for the agent of each such host, and sets the labels of the
+file there when they differ: the agent applies them at once, with no restart.
+Each host names its agent with `hostname`. Two hosts with one name stop the run,
+and so does an agent that has neither the name nor an address of its host. For
+an https URL, it trusts only the certificate whose fingerprint the host of the
+controller reports (`osapi pki cert get --name api`), so a self-signed
+certificate works. Then it enables `install` on each host, uploads the binary of
+each platform to the object store, and writes the Cluster spec with the machine
+ID of each agent. At the end it writes the config of the CLI. It prints the URL,
+an admin token, the revision of the spec and the path of that config:
 
 ```yaml
 url: https://ops.example.com

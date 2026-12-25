@@ -38,7 +38,7 @@ type ApplyOutput struct {
 	_        struct{}     `title:"Cluster"`
 	URL      string       `                json:"url"      label:"URL"`
 	Token    string       `                json:"token"    label:"Admin token"`
-	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote."`
+	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote, or of the spec of the controller when it was the same."`
 	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
 	Hosts    []HostResult `                json:"hosts"`
 	// Binaries are the binaries that the run installed, by platform.
@@ -97,6 +97,10 @@ const (
 	// installed again with the build of this run and the values of the
 	// file.
 	HostUpdated HostState = "updated"
+	// HostUnchanged is a host that had the config of an agent, and whose
+	// build, configs, units, drop-ins and labels had the values of the run
+	// already: apply changed nothing on it.
+	HostUnchanged HostState = "unchanged"
 	// HostSkipped is a host with no osapi, which reset has nothing to
 	// remove from.
 	HostSkipped HostState = "skipped"

@@ -47,46 +47,52 @@ type joined struct {
 // agent applies it at once, with no restart, also when its build is the
 // same. Each host names its agent; two hosts with one name are an error,
 // and the agent of the name must have the address of its host. It reads
-// the config of each agent, and writes it only when its labels differ.
+// the config of each agent, and writes it only when its labels differ. It
+// gives the address of each host whose labels it wrote.
 func setLabels(
 	ctx context.Context,
 	c *client.Client,
 	hosts []joined,
-) error {
+) ([]string, error) {
 	names := make([]string, 0, len(hosts))
 	by := map[string]string{}
 	for _, h := range hosts {
 		res, err := run(ctx, h.sh, h.Address, []string{"hostname"}, nil)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		name := strings.TrimSpace(string(res.Stdout))
 		if other, ok := by[name]; ok {
-			return fmt.Errorf("the hosts %s and %s each name their agent %s", other, h.Address,
-				name)
+			return nil, fmt.Errorf("the hosts %s and %s each name their agent %s", other,
+				h.Address, name)
 		}
 		by[name] = h.Address
 		names = append(names, name)
 	}
+	var wrote []string
 	for i, h := range hosts {
-		if err := setLabel(ctx, c, h, names[i]); err != nil {
-			return err
+		changed, err := setLabel(ctx, c, h, names[i])
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			wrote = append(wrote, h.Address)
 		}
 	}
 
-	return nil
+	return wrote, nil
 }
 
 // setLabel gives the agent name of h the labels of h, when its config has
 // others, and keeps the other keys of the config. The agent must have the
 // address of h. Its span has the host, the agent and whether the labels
-// changed.
+// changed, and it gives whether they changed.
 func setLabel(
 	ctx context.Context,
 	c *client.Client,
 	h joined,
 	name string,
-) (err error) {
+) (changed bool, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.agent.labels",
 		attribute.String("osapi.host", h.Address), attribute.String("osapi.agent", name))
 	defer func() { err = opspan.End(span, err) }()
@@ -105,29 +111,29 @@ func setLabel(
 
 		return answered(err)
 	}); err != nil {
-		return fmt.Errorf("read the agent %s: %w", name, err)
+		return false, fmt.Errorf("read the agent %s: %w", name, err)
 	}
 	if err := ownedBy(ctx, info, h.Address); err != nil {
-		return err
+		return false, err
 	}
 	r, err := c.Agent.Getconfig(ctx, name)
 	if err != nil {
-		return fmt.Errorf("read the config of the agent %s: %w", name, err)
+		return false, fmt.Errorf("read the config of the agent %s: %w", name, err)
 	}
 	cfg := r.Data
-	changed := !maps.Equal(cfg.Labels, h.Labels)
+	changed = !maps.Equal(cfg.Labels, h.Labels)
 	span.SetAttributes(attribute.Bool("osapi.changed", changed))
 	if !changed {
-		return nil
+		return false, nil
 	}
 	if _, err := c.Agent.Setconfig(ctx, name, client.AgentSetconfigInput{
 		Labels: h.Labels, MaxJobs: cfg.MaxJobs, LogLevel: cfg.LogLevel,
 		FactsInterval: cfg.FactsInterval,
 	}); err != nil {
-		return fmt.Errorf("set the labels of the agent %s: %w", name, err)
+		return false, fmt.Errorf("set the labels of the agent %s: %w", name, err)
 	}
 
-	return nil
+	return true, nil
 }
 
 // lookupHost gives the addresses of a name. Tests swap it.

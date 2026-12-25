@@ -236,28 +236,31 @@ func exist(
 
 // startNATS puts osapi of this build on the host of NATS, h, which has no
 // controller, installs NATS there, and gives what the controller takes from
-// it, as --nats-auth of osapi install reads it.
+// it, as --nats-auth of osapi install reads it, and whether it changed h.
 func startNATS(
 	ctx context.Context,
 	f File,
 	st *store,
 	h Host,
 	sh Shell,
-) ([]byte, error) {
-	if err := put(ctx, st, sh, h.Address); err != nil {
-		return nil, err
-	}
-	args, again, err := credentials(ctx, f, h, sh, RoleNATS)
+) ([]byte, bool, error) {
+	copied, err := put(ctx, st, sh, h.Address)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	args, again, dropped, err := credentials(ctx, f, h, sh, RoleNATS)
+	if err != nil {
+		return nil, false, err
 	}
 	args = slices.Concat(args, []string{"--nats", "--nats-url", f.natsURL()},
 		tracingArgs(f.Tracing))
-	if err := runInstall(ctx, sh, h.Address, args, nil, again); err != nil {
-		return nil, err
+	installed, err := runInstall(ctx, sh, h.Address, args, nil, again)
+	if err != nil {
+		return nil, false, err
 	}
+	auth, err := natsFiles(ctx, sh, h.Address)
 
-	return natsFiles(ctx, sh, h.Address)
+	return auth, copied || dropped || installed, err
 }
 
 // dropIn is the drop-in that apply writes for the unit of role r.
@@ -272,16 +275,16 @@ func dropIn(
 }
 
 // writeDropIn writes its standard input to the drop-in $1 of the unit $2 when
-// the drop-in differs, and reloads systemd. Each argument after $3, the
-// credentials directory of the unit, is name=path, a credential that the
-// drop-in loads. When the unit runs and the copy in $3 of a credential differs
-// from its path, it prints again. Thus the files of the host decide the
+// the drop-in differs, reloads systemd, and prints changed. Each argument after
+// $3, the credentials directory of the unit, is name=path, a credential that
+// the drop-in loads. When the unit runs and the copy in $3 of a credential
+// differs from its path, it prints again. Thus the files of the host decide the
 // restart: a renewed certificate, and a drop-in of an earlier run that stopped
 // before the restart.
 const writeDropIn = `umask 022 && d="$1" && u="$2" && run="$3" && shift 3 && ` +
 	`mkdir -p "${d%/*}" && cat > "$d.new" && ` +
 	`if cmp -s "$d.new" "$d"; then rm -f "$d.new"; else mv -f "$d.new" "$d" && ` +
-	`systemctl daemon-reload; fi && ` +
+	`systemctl daemon-reload && echo changed; fi && ` +
 	`if systemctl is-active -q "$u"; then for c in "$@"; do ` +
 	`if ! cmp -s "${c#*=}" "$run/${c%%=*}"; then echo again; break; fi; done; fi`
 
@@ -294,15 +297,15 @@ const removeDropIns = `for f in "$@"; do rm -f "$f" && if [ -d "${f%/*}" ]; then
 // controller, on h, with the TLS files of f that the unit loads as
 // credentials: the controller those of the API, and those of NATS when NATS is
 // on its host. It gives the flag of osapi install that names them in the
-// configs, and the units whose process runs with TLS files that the host no
-// longer has.
+// configs, the units whose process runs with TLS files that the host no longer
+// has, and whether it changed a drop-in or found such a unit.
 func credentials(
 	ctx context.Context,
 	f File,
 	h Host,
 	sh Shell,
 	roles ...Role,
-) (args []string, again []string, err error) {
+) (args []string, again []string, changed bool, err error) {
 	var servers []string
 	for _, r := range roles {
 		files := map[string]TLSFiles{}
@@ -332,9 +335,11 @@ func credentials(
 			install.CredentialsDir(install.Part(r)),
 		}, creds), []byte(body))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, false, err
 		}
-		if strings.TrimSpace(string(res.Stdout)) == "again" {
+		said := strings.Fields(string(res.Stdout))
+		changed = changed || len(said) > 0
+		if slices.Contains(said, "again") {
 			again = append(again, unit)
 		}
 	}
@@ -343,7 +348,7 @@ func credentials(
 		args = []string{"--tls-credentials", strings.Join(servers, ",")}
 	}
 
-	return args, again, nil
+	return args, again, changed, nil
 }
 
 // natsFiles are the files of NATS on host that the controller takes, as a

@@ -478,9 +478,9 @@ const (
 	controllerPub = "/var/lib/osapi/controller/pki/controller.pub"
 	controllerKey = "/var/lib/osapi/controller/pki/controller.skey"
 
-	installNATS = "sudo -n /usr/local/bin/osapi install --nats " +
+	installNATS = "sudo -n /usr/local/bin/osapi install --json --nats " +
 		"--nats-url tls://192.0.2.10:4222"
-	installController = "sudo -n /usr/local/bin/osapi install --controller " +
+	installController = "sudo -n /usr/local/bin/osapi install --json --controller " +
 		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth - " +
 		"--labels group=web"
 	copyKey = `sudo -n -u osapi-nats sh -c 'umask 022 && cat > "$1.new" && ` +
@@ -654,6 +654,8 @@ type fakeHost struct {
 	files map[string]string
 	// on, when set, gets each command before its answer.
 	on func(cmd string)
+	// same is a host whose install changes nothing.
+	same bool
 }
 
 // machineID is the machine ID of the agent of the host at address.
@@ -736,6 +738,10 @@ func (h *fakeHost) run(
 		return sshexec.Result{Stdout: []byte(`{"token":"` + adminToken + `"}`)}, nil
 	case strings.Contains(cmd, "join token create"):
 		return sshexec.Result{Stdout: []byte(`{"join":"tls://nats.example.com:4222?token=t"}`)}, nil
+	case strings.Contains(cmd, "/usr/local/bin/osapi install --json "):
+		return sshexec.Result{
+			Stdout: []byte(`{"changed":` + strconv.FormatBool(!h.same) + `}`),
+		}, nil
 	}
 
 	return sshexec.Result{}, nil
@@ -964,12 +970,12 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				ctrl, agent := hosts["192.0.2.10"], hosts["192.0.2.11"]
 				s.Contains(
 					ctrl.got,
-					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
+					"sudo -n /usr/local/bin/osapi install --json --url https://ops.example.com",
 				)
 				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml "+
 					"controller join token create --uses 1 --expires 10m --json --labels group=web")
 				s.Empty(s.api.puts)
-				install := "sudo -n /usr/local/bin/osapi install --agent --join - --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent --join - --labels group=web"
 				s.Contains(agent.got, install)
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
 				s.Equal("osapi binary", ctrl.stdin[upload])
@@ -1016,7 +1022,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.True(strings.HasSuffix(dropInOf(ctrl, "nats"), " osapi-nats.service "+
 					"/run/credentials/osapi-nats.service "+
 					"nats.crt=/etc/tls/nats.crt nats.key=/etc/tls/nats.key"))
-				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi install "+
+				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi install --json "+
 					"--tls-credentials api,nats --url https://ops.example.com")
 				s.NotContains(strings.Join(ctrl.got, "\n"), "try-restart")
 				s.NotContains(strings.Join(hosts["192.0.2.11"].got, "\n"), "osapi-cluster.conf")
@@ -1037,7 +1043,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				got := hosts["192.0.2.10"].got
 				restart := slices.Index(got, "sudo -n systemctl try-restart osapi-nats.service")
 				s.Positive(restart)
-				s.Greater(restart, slices.Index(got, "sudo -n /usr/local/bin/osapi install "+
+				s.Greater(restart, slices.Index(got, "sudo -n /usr/local/bin/osapi install --json "+
 					"--tls-credentials api,nats --url https://ops.example.com"))
 				s.NotContains(got, "sudo -n systemctl try-restart osapi-controller.service")
 			},
@@ -1099,10 +1105,16 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					ctrl.stdin[dropInOf(ctrl, "controller")])
 				s.Empty(dropInOf(nats, "controller"))
 				s.Empty(dropInOf(ctrl, "nats"))
-				s.Contains(nats.got, "sudo -n /usr/local/bin/osapi install --tls-credentials nats "+
-					"--nats --nats-url tls://192.0.2.10:4222")
-				s.Contains(ctrl.got, strings.Replace(installController, "install --controller",
-					"install --tls-credentials api --controller", 1))
+				s.Contains(
+					nats.got,
+					"sudo -n /usr/local/bin/osapi install --json --tls-credentials nats "+
+						"--nats --nats-url tls://192.0.2.10:4222",
+				)
+				s.Contains(
+					ctrl.got,
+					strings.Replace(installController, "install --json --controller",
+						"install --json --tls-credentials api --controller", 1),
+				)
 			},
 		},
 		{
@@ -1495,7 +1507,7 @@ telemetry:
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Contains(hosts["192.0.2.10"].got,
-					"sudo -n /usr/local/bin/osapi install --url https://192.0.2.10:8080")
+					"sudo -n /usr/local/bin/osapi install --json --url https://192.0.2.10:8080")
 				s.Equal("https://192.0.2.10:8080", s.api.spec.URL)
 				s.Equal("https://192.0.2.10:8080", out.URL)
 			},
@@ -1883,10 +1895,10 @@ telemetry:
 				"  - {address: 192.0.2.11, roles: [agent], privileged: [sysctl, hostname]}\n",
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Contains(hosts["192.0.2.10"].got, "sudo -n /usr/local/bin/osapi install "+
+				s.Contains(hosts["192.0.2.10"].got, "sudo -n /usr/local/bin/osapi install --json "+
 					"--url https://ops.example.com --tracing hub.example.com:4317")
-				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install "+
-					"--agent --join - --privileged sysctl,hostname --tracing hub.example.com:4317")
+				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install --json "+
+					"--agent --join - --privileged install,sysctl,hostname --tracing hub.example.com:4317")
 				keys := map[string]string{
 					"telemetry.tracing.enabled":       "true",
 					"telemetry.tracing.exporter":      "otlp",
@@ -2010,11 +2022,11 @@ telemetry:
 				ctrl, agent := hosts["192.0.2.10"], hosts["192.0.2.11"]
 				s.Contains(
 					ctrl.got,
-					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
+					"sudo -n /usr/local/bin/osapi install --json --url https://ops.example.com",
 				)
 				s.Contains(
 					agent.got,
-					"sudo -n /usr/local/bin/osapi install --agent --labels group=web",
+					"sudo -n /usr/local/bin/osapi install --json --agent --labels group=web",
 				)
 				for _, cmd := range ctrl.got {
 					s.NotContains(cmd, "join token create")
@@ -2034,9 +2046,109 @@ telemetry:
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
-				install := "sudo -n /usr/local/bin/osapi install --agent --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent --labels group=web"
 				s.Contains(agent.got, install)
 				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, install))
+			},
+		},
+		{
+			name: "when nothing changed, a second run copies, installs, restarts, joins and " +
+				"writes nothing, and says so for each host",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, same: true},
+				"192.0.2.11": {agent: true, sum: thisSum, same: true},
+			},
+			api: func(a *controllerAPI) {
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"group": "web"},
+				}
+			},
+			edit: func(d *cluster.Deps) { apply = *d },
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostUnchanged, out.Hosts[0].State)
+				s.Equal(cluster.HostUnchanged, out.Hosts[1].State)
+				for _, h := range hosts {
+					s.Empty(h.stdin[upload])
+					s.NotContains(strings.Join(h.got, "\n"), "join token create")
+					s.NotContains(strings.Join(h.got, "\n"), "restart")
+				}
+				s.Empty(s.api.puts)
+				s.Equal(1, out.Revision)
+
+				again, err := cluster.Apply(s.T().Context(), apply,
+					cluster.ApplyInput{File: "/home/alice/cluster.yaml"})
+				s.Require().NoError(err)
+				s.Equal(1, again.Revision)
+				s.Len(s.api.specs, 1)
+				s.Equal(cluster.HostUnchanged, again.Hosts[1].State)
+				var write sdktrace.ReadOnlySpan
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.spec.write" {
+						write = sp
+					}
+				}
+				s.Require().NotNil(write)
+				s.Contains(write.Attributes(), attribute.Bool("osapi.changed", false))
+			},
+		},
+		{
+			name: "when the install of a host with an agent changes it, the host is updated",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, same: true},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"group": "web"},
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostUnchanged, out.Hosts[0].State)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+			},
+		},
+		{
+			name: "when only the labels of an agent changed, its host is updated",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, same: true},
+				"192.0.2.11": {agent: true, sum: thisSum, same: true},
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostUnchanged, out.Hosts[0].State)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+				s.Contains(s.api.puts, "192.0.2.11")
+			},
+		},
+		{
+			name: "when only a drop-in changed, its host is updated",
+			file: clusterFile + tlsFiles,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {
+					agent: true,
+					sum:   thisSum,
+					same:  true,
+					answers: map[string]sshexec.Result{
+						"osapi-controller.service.d": {Stdout: []byte("changed\n")},
+					},
+				},
+				"192.0.2.11": {agent: true, sum: thisSum, same: true},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostUpdated, out.Hosts[0].State)
+				s.NotContains(strings.Join(hosts["192.0.2.10"].got, "\n"), "try-restart")
+			},
+		},
+		{
+			name: "when the install prints no result that this binary reads, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"osapi install": {Stdout: []byte("installed\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the result of the install")
 			},
 		},
 		{
@@ -2891,7 +3003,7 @@ telemetry:
 		{
 			name: "when the install fails on the host, it is the error with its standard error",
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
-				"install --agent": {Code: 1, Stderr: []byte("the agent has no config\n")},
+				"install --json --agent": {Code: 1, Stderr: []byte("the agent has no config\n")},
 			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "exited 1: the agent has no config")
@@ -3115,7 +3227,7 @@ telemetry:
 					}
 				}
 				const tracing = " --tracing hub.example.com:4317"
-				const agent = "sudo -n /usr/local/bin/osapi install --agent --join -"
+				const agent = "sudo -n /usr/local/bin/osapi install --json --agent --join -"
 				s.Equal([]string{
 					installNATS + tracing,
 					installController + tracing,
@@ -3173,7 +3285,7 @@ telemetry:
 			edit: stored, api: storedSpec("192.0.2.10", "192.0.2.11"),
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				const agent = "sudo -n /usr/local/bin/osapi install --agent"
+				const agent = "sudo -n /usr/local/bin/osapi install --json --agent"
 				s.Contains(hosts["192.0.2.10"].got, installNATS)
 				s.Contains(hosts["192.0.2.10"].got, agent)
 				s.Contains(hosts["192.0.2.11"].got, installController)
@@ -3182,6 +3294,32 @@ telemetry:
 				for _, h := range hosts {
 					s.NotContains(strings.Join(h.got, "\n"), "join token create")
 				}
+			},
+		},
+		{
+			name: "when only the install of NATS on a host of its own changed it, that host is updated",
+			file: splitFile,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(map[string]string{natsTrusts: "controller.pub\n"})
+				for _, h := range hosts {
+					h.agent, h.sum, h.same = true, thisSum, true
+				}
+				hosts["192.0.2.10"].answers = map[string]sshexec.Result{
+					installNATS: {Stdout: []byte(`{"changed":true}`)},
+				}
+
+				return hosts
+			}(),
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.11"),
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				states := map[string]cluster.HostState{}
+				for _, h := range out.Hosts {
+					states[h.Address] = h.State
+				}
+				s.Equal(cluster.HostUpdated, states["192.0.2.10"])
+				s.Equal(cluster.HostUnchanged, states["192.0.2.12"])
 			},
 		},
 		{

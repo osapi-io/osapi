@@ -52,45 +52,49 @@ of tls differs from the copy that the unit loaded, such as a renewed
 certificate. tls.api needs an https url. On a host that has the config of an
 agent, it runs the install again with no join token. Thus a second run gives
 each host the build of this run and the labels of the file, and the install
-restarts each component whose binary or config changed. It then reads the config
-that the controller keeps for the agent of each such host, and sets the labels
-of the file there when they differ: the agent applies them at once, with no
-restart. Each host names its agent with hostname: two hosts with one name stop
-the run, and so does an agent that has neither the name nor an address of its
-host. For an https URL, it trusts only the certificate whose fingerprint the
-host of the controller reports, so a self-signed one works. Then it enables
-install on each host, with osapi agent privileged enable, and reads the machine
-ID of the agent with osapi pki key get. It uploads the binary of each platform
-to the object store as osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes
-the Cluster spec to the controller with the admin token. The spec has the
-tracing and the config of the file in the config of each component. The install
-does not set the keys of config: the Cluster reconciler writes them at the first
-reconcile of each host. At the end it writes osapi.yaml in the directory of the
-cluster file, with mode 0600. The file has the URL, the fingerprint of the
-certificate and the admin token, and keeps each other key and comment that it
-had. Give it to osapi with -f. A run that cannot write the file stops before it
-connects to a host. So does a run whose file would be the config of an agent of
-this computer. When the run itself installs that agent, the config of the agent
-stays, and only the output has the token. It prints the URL, the admin token,
-the revision of the spec and the path of that file. A host with remove: true
-leaves the cluster. The run opens no connection to it: the Cluster reconciler
-removes osapi from it, with its configs and its state, and deletes its admission
-record. A host that is off waits until it answers. The machine ID of the host
-comes from machine_id of its line, from the Cluster spec, or from the agent with
-its name or address. With none, the run stops. Delete the line when osapi client
-reconciler get --name cluster shows the note removed. To add the host again,
-delete remove and machine_id from its line. A line that goes with no remove
-changes nothing on the host: the run names each such host that the controller
-still admits, with the line that removes it. The run then waits until the
-Cluster reconciler is done with the new revision of the spec on each host that
-stays. It ends with exit code 1 when no other host is done in 5 minutes, when
-the reconciler ended the work on each host that is left, or when the reconciler
-is paused. It still prints its output, with the reason of each late host in
-error, and it wrote osapi.yaml before the wait. Fix the cause that the error
-names. The reconciler tries a host with an error again by itself, and osapi
-client reconciler run --name cluster tries each host now. osapi client
-reconciler get --name cluster shows the result of each host. For a host with no
-admitted agent, start its agent or run apply again.
+restarts each component whose binary or config changed. Such a host is updated
+in the output, or unchanged when the run changed nothing on it: its build, its
+configs, its units, its drop-ins and its labels had the values of the run. A
+spec that is the one of the controller gets no new revision, and the output has
+the revision of the controller. It then reads the config that the controller
+keeps for the agent of each such host, and sets the labels of the file there
+when they differ: the agent applies them at once, with no restart. Each host
+names its agent with hostname: two hosts with one name stop the run, and so does
+an agent that has neither the name nor an address of its host. For an https URL,
+it trusts only the certificate whose fingerprint the host of the controller
+reports, so a self-signed one works. Then it enables install on each host, with
+osapi agent privileged enable, and reads the machine ID of the agent with osapi
+pki key get. It uploads the binary of each platform to the object store as
+osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
+the controller with the admin token. The spec has the tracing and the config of
+the file in the config of each component. The install does not set the keys of
+config: the Cluster reconciler writes them at the first reconcile of each host.
+At the end it writes osapi.yaml in the directory of the cluster file, with
+mode 0600. The file has the URL, the fingerprint of the certificate and the
+admin token, and keeps each other key and comment that it had. Give it to osapi
+with -f. A run that cannot write the file stops before it connects to a host. So
+does a run whose file would be the config of an agent of this computer. When the
+run itself installs that agent, the config of the agent stays, and only the
+output has the token. It prints the URL, the admin token, the revision of the
+spec and the path of that file. A host with remove: true leaves the cluster. The
+run opens no connection to it: the Cluster reconciler removes osapi from it,
+with its configs and its state, and deletes its admission record. A host that is
+off waits until it answers. The machine ID of the host comes from machine_id of
+its line, from the Cluster spec, or from the agent with its name or address.
+With none, the run stops. Delete the line when osapi client reconciler get
+--name cluster shows the note removed. To add the host again, delete remove and
+machine_id from its line. A line that goes with no remove changes nothing on the
+host: the run names each such host that the controller still admits, with the
+line that removes it. The run then waits until the Cluster reconciler is done
+with the new revision of the spec on each host that stays. It ends with exit
+code 1 when no other host is done in 5 minutes, when the reconciler ended the
+work on each host that is left, or when the reconciler is paused. It still
+prints its output, with the reason of each late host in error, and it wrote
+osapi.yaml before the wait. Fix the cause that the error names. The reconciler
+tries a host with an error again by itself, and osapi client reconciler run
+--name cluster tries each host now. osapi client reconciler get --name cluster
+shows the result of each host. For a host with no admitted agent, start its
+agent or run apply again.
 
 ```bash
 osapi cluster apply [flags]
@@ -100,6 +104,9 @@ osapi cluster apply [flags]
 
 ```bash
 # With no --file, it reads osapi-cluster.yaml in the directory of the osapi config file
+osapi cluster apply --file osapi-cluster.yaml
+
+# A second run of the same file and build changes no host, and writes no new revision
 osapi cluster apply --file osapi-cluster.yaml
 
 # A host with remove: true is leaving. A host whose line is gone keeps osapi, and the run names it
@@ -162,6 +169,56 @@ With `--json`, the command prints:
       "platform": "linux/arm64",
       "source": "release v1.0.0",
       "verified": true
+    }
+  ]
+}
+```
+
+A second run of the same file and build changes no host, and writes no new
+revision:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m          https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+  [38;2;10;143;176mRevision:[0m     1
+  [38;2;10;143;176mConfig:[0m       osapi.yaml
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
+  192.0.2.10  nats, controller, agent  unchanged
+  192.0.2.11  agent                    unchanged
+
+[1;38;2;255;209;0mBinaries (1):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "revision": 1,
+  "config": "osapi.yaml",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "unchanged"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "unchanged"
+    }
+  ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
     }
   ]
 }
