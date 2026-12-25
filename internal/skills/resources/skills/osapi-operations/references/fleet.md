@@ -32,24 +32,30 @@ osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```
 
-## The events
+## The timeline
 
-`event list` is what happened on the fleet, newest first. It reads four records
-that osapi keeps: `agent`, the timeline of each agent, such as a drain or a
-join; `job`, the failed jobs; `reconciler`, the keys whose last outcome is
-`error` or `ended`; and `system`, the changes of the audit log that no request
-made. Each kind needs the read permission of its record (`agent:read`,
-`job:read`, `reconciler:read`, `audit:read`), and the list leaves out a kind
-that the token cannot read. Each event stays as long as its record keeps it: a
-failed job leaves after the TTL of the job store.
+`timeline list` is what happened on the fleet, newest first. It reads four
+records that osapi keeps: `agent`, the timeline of each agent, such as a drain
+or a join; `job`, the failed jobs; `reconciler`, the keys whose last outcome is
+`error` or `ended`; and `audit`, the changes of the audit log that no request
+made. `--agent`, `--machine`, `--job`, `--reconciler` or `--certificate` makes
+it the timeline of one thing: the events of its agent, its job or its
+reconciler, and each change of it in the audit log, also by a request. Each
+event has `actor`, who made it: its `kind` (`user`, `system`, `join-token`,
+`local`, `agent` or `reconciler`) and its `name`. Each kind needs the read
+permission of its record (`agent:read`, `job:read`, `reconciler:read`,
+`audit:read`), and the list leaves out a kind that the token cannot read. Each
+event stays as long as its record keeps it: a failed job leaves after the TTL of
+the job store.
 
 ```sh
-osapi client event list --json                         # each page is one JSON document: items and next
-osapi client event list --kind agent --host web-01 --json
-osapi client event list --kind job --limit 20 --json
+osapi client timeline list --json                         # each page is one JSON document: items and next
+osapi client timeline list --kind agent --host web-01 --json
+osapi client timeline list --reconciler cluster --json    # its results, and each change of it
+osapi client timeline list --job <id> --json              # its status events, and the request that made it
 ```
 
-[`osapi client event list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/event/list)
+[`osapi client timeline list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/timeline/list)
 has each flag.
 
 ## The jobs

@@ -22,27 +22,29 @@ package types
 
 import "slices"
 
-// EventKind is the record of an event of the fleet. It is one of Values.
+// EventKind is the record of an event of a timeline. It is one of Values.
 type EventKind string
 
-// The kinds of an event of the fleet, one for each record that the event
-// list reads.
+// The kinds of an event, one for each record that the timeline reads.
 const (
 	// EventAgent is an event of the timeline of an agent, such as a drain,
 	// an admission or a change of a condition.
 	EventAgent EventKind = "agent"
-	// EventJob is a job whose status is failed or partial_failure.
+	// EventJob is a job whose status is failed or partial_failure, or in
+	// the timeline of one job, each of its status events.
 	EventJob EventKind = "job"
 	// EventReconciler is a key of a reconciler whose last outcome is error
-	// or ended.
+	// or ended, or in the timeline of one reconciler, each of its results.
 	EventReconciler EventKind = "reconciler"
-	// EventSystem is an entry of the audit log that no request made.
-	EventSystem EventKind = "system"
+	// EventAudit is an entry of the audit log: in the timeline of the
+	// fleet, a change that no request made, and in the timeline of one
+	// thing, each change of it.
+	EventAudit EventKind = "audit"
 )
 
-// Values are the kinds of an event of the fleet, in their order.
+// Values are the kinds of an event, in their order.
 func (EventKind) Values() []EventKind {
-	return []EventKind{EventAgent, EventJob, EventReconciler, EventSystem}
+	return []EventKind{EventAgent, EventJob, EventReconciler, EventAudit}
 }
 
 // Valid reports whether k is one of the kinds.

@@ -1587,24 +1587,6 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
-          label: "Event",
-          key: "fleet-event",
-          link: {
-            type: "doc",
-            id: "gen/api/event-api-event",
-          },
-          items: [
-            {
-              type: "doc",
-              id: "gen/api/get-events",
-              label: "List the events of the fleet",
-              className: "api-method get",
-              key: "fleet-event-api-event-gen-api-get-events",
-            },
-          ],
-        },
-        {
-          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {
@@ -1823,6 +1805,24 @@ const sidebar: SidebarsConfig = {
               label: "Get the spans of a trace",
               className: "api-method get",
               key: "fleet-telemetry-api-telemetry-gen-api-get-trace",
+            },
+          ],
+        },
+        {
+          type: "category",
+          label: "Timeline",
+          key: "fleet-timeline",
+          link: {
+            type: "doc",
+            id: "gen/api/timeline-api-timeline",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-timeline",
+              label: "List the timeline of the fleet, or of one thing",
+              className: "api-method get",
+              key: "fleet-timeline-api-timeline-gen-api-get-timeline",
             },
           ],
         },

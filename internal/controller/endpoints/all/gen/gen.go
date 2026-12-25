@@ -9,7 +9,6 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/audit/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/catalog/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/cluster/gen"
-	_ "github.com/osapi-io/osapi/internal/controller/endpoints/event/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/file/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/health/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/job/gen"
@@ -17,4 +16,5 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/secret/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/telemetry/gen"
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/timeline/gen"
 )

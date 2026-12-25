@@ -10,7 +10,6 @@ export * from './directory-api-directory-operations/directory-api-directory-oper
 export * from './disk-api-disk-operations/disk-api-disk-operations';
 export * from './dns-api-dns-operations/dns-api-dns-operations';
 export * from './docker-api-docker-operations/docker-api-docker-operations';
-export * from './event-api-event/event-api-event';
 export * from './file-api-file-operations/file-api-file-operations';
 export * from './file-management-api-file-operations/file-management-api-file-operations';
 export * from './group-api-group-operations/group-api-group-operations';
@@ -41,6 +40,7 @@ export * from './sshkey-api-sshkey-operations/sshkey-api-sshkey-operations';
 export * from './status-api-status-operations/status-api-status-operations';
 export * from './sysctl-api-sysctl-operations/sysctl-api-sysctl-operations';
 export * from './telemetry-api-telemetry/telemetry-api-telemetry';
+export * from './timeline-api-timeline/timeline-api-timeline';
 export * from './timezone-api-timezone-operations/timezone-api-timezone-operations';
 export * from './updates-api-updates-operations/updates-api-updates-operations';
 export * from './uptime-api-uptime-operations/uptime-api-uptime-operations';
