@@ -24,7 +24,9 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -72,6 +74,7 @@ func Get(
 		Process:     r.Process,
 		Mode:        r.Mode,
 		Leader:      r.Leader,
+		RunsOn:      r.RunsOn,
 		Paused:      r.Paused,
 		NoPause:     r.NoPause,
 		Queue:       r.Queue,
@@ -229,6 +232,7 @@ func reconcilerOf(
 		Process:     string(st.Process),
 		Mode:        string(st.Mode),
 		Leader:      st.Leader,
+		RunsOn:      runsOn(st),
 		NoPause:     st.NoPause,
 		Paused:      st.Paused,
 		Queue:       st.Queue,
@@ -242,6 +246,41 @@ func reconcilerOf(
 	if !st.LastRun.IsZero() {
 		t := st.LastRun
 		out.LastRun = &t
+	}
+
+	return out
+}
+
+// processes are the words of each process that runs a reconciler.
+var processes = map[reconciler.Process]string{
+	reconciler.ProcessController: "controller",
+	reconciler.ProcessAgent:      "agent",
+	reconciler.ProcessNATS:       "NATS server",
+}
+
+// shownHosts is how many hosts runsOn names before it counts the others.
+const shownHosts = 3
+
+// runsOn is where st runs, in words: the controller that holds its lease,
+// or each controller, agent or NATS server, with the first hosts by name,
+// such as each agent: web-01, web-02, web-03 and 2 more.
+func runsOn(
+	st reconciler.Status,
+) string {
+	what := processes[st.Process]
+	if st.Mode != reconciler.ModeEach {
+		return "the " + what + " that holds the lease: " + cmp.Or(st.Leader, "none")
+	}
+	hosts := make([]string, 0, len(st.Hosts))
+	for _, h := range st.Hosts {
+		hosts = append(hosts, h.Host)
+	}
+	if len(hosts) == 0 {
+		return "each " + what + ": none yet"
+	}
+	out := "each " + what + ": " + strings.Join(hosts[:min(len(hosts), shownHosts)], ", ")
+	if len(hosts) > shownHosts {
+		out += fmt.Sprintf(" and %d more", len(hosts)-shownHosts)
 	}
 
 	return out

@@ -32,4 +32,6 @@ export interface ReconcilerStatus {
   queue: number;
   /** The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts. */
   ready?: number;
+  /** Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. */
+  runs_on: string;
 }

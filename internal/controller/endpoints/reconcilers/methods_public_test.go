@@ -86,9 +86,20 @@ func (s *MethodsPublicTestSuite) TestList() {
 						Name: "cache", Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach,
 						Paused: true, NoPause: true, LastErr: "boom",
 					},
+					{
+						Name: "certs", Process: reconciler.ProcessNATS, Mode: reconciler.ModeEach,
+						Hosts: []reconciler.Status{
+							{
+								Host: "nats-01",
+							},
+							{Host: "nats-02"},
+							{Host: "nats-03"},
+							{Host: "nats-04"},
+						},
+					},
 				}, nil)
 			},
-			want: reconcilers.ListResponse{TotalItems: 2, Items: []reconcilers.Reconciler{
+			want: reconcilers.ListResponse{TotalItems: 3, Items: []reconcilers.Reconciler{
 				{
 					Name:        "hostname",
 					Description: "Renames a host.",
@@ -96,13 +107,18 @@ func (s *MethodsPublicTestSuite) TestList() {
 					Process:     "controller",
 					Mode:        "leader",
 					Leader:      "controller-01",
+					RunsOn:      "the controller that holds the lease: controller-01",
 					Keys:        3,
 					Ready:       2,
 					LastRun:     &runAt,
 				},
 				{
 					Name: "cache", Process: "agent", Mode: "each", Leader: "each", Paused: true,
-					NoPause: true, LastError: "boom",
+					NoPause: true, LastError: "boom", RunsOn: "each agent: none yet",
+				},
+				{
+					Name: "certs", Process: "nats", Mode: "each", Leader: "each",
+					RunsOn: "each NATS server: nats-01, nats-02, nats-03 and 1 more",
 				},
 			}},
 		},
@@ -154,10 +170,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			setup: func() {
 				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
 					Status: reconciler.Status{
-						Name:   "hostname",
-						Does:   "Renames a host.",
-						Mode:   reconciler.ModeLeader,
-						Leader: "controller-01",
+						Name:    "hostname",
+						Does:    "Renames a host.",
+						Process: reconciler.ProcessController,
+						Mode:    reconciler.ModeLeader,
+						Leader:  "controller-01",
 					},
 					Results: []reconciler.KeyResult{
 						{
@@ -172,8 +189,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				}, nil)
 			},
 			want: reconcilers.Detail{
-				Name: "hostname", Description: "Renames a host.", Mode: "leader",
-				Leader: "controller-01",
+				Name:        "hostname",
+				Description: "Renames a host.",
+				Process:     "controller",
+				Mode:        "leader",
+				Leader:      "controller-01",
+				RunsOn:      "the controller that holds the lease: controller-01",
 				Results: []reconcilers.KeyResult{
 					{
 						Key:      "agents.web-01",
@@ -191,7 +212,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			setup: func() {
 				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
 					Status: reconciler.Status{
-						Name: "hostname", Mode: reconciler.ModeEach, Queue: 1,
+						Name:    "hostname",
+						Process: reconciler.ProcessController,
+						Mode:    reconciler.ModeEach,
+						Queue:   1,
 						LastErr: "controller-02: boom",
 						Hosts: []reconciler.Status{
 							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2, Ready: 2},
@@ -211,7 +235,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				}, nil)
 			},
 			want: reconcilers.Detail{
-				Name: "hostname", Mode: "each", Leader: "each", Queue: 1,
+				Name: "hostname", Process: "controller", Mode: "each", Leader: "each", Queue: 1,
+				RunsOn:    "each controller: controller-01, controller-02",
 				LastError: "controller-02: boom",
 				Hosts: []reconcilers.Host{
 					{Host: "controller-01", Keys: 2, Ready: 2},

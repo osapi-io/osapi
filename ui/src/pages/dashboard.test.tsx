@@ -138,6 +138,7 @@ const reconciler = (
   kind: "K",
   process: "controller",
   mode: "leader",
+  runs_on: "the controller that holds the lease: none",
   keys: 1,
   queue: 0,
   paused: false,

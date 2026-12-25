@@ -55,6 +55,11 @@ type ReconcilerDetail struct {
 	// The result of the last reconcile of each key, by key. In mode each, the
 	// result of each key on each host.
 	Results []ReconcilerKeyResult `json:"results"`
+
+	// Where it runs, in words: the controller that holds its lease, or each
+	// controller, each agent or each NATS server, with the first three hosts by
+	// name.
+	RunsOn string `json:"runs_on"`
 }
 
 // ReconcilerHost is the ReconcilerHost of the spec.
@@ -162,6 +167,11 @@ type ReconcilerStatus struct {
 	// The keys whose last outcome is done, at most keys. In mode each, the
 	// smallest of the hosts.
 	Ready int `json:"ready,omitempty"`
+
+	// Where it runs, in words: the controller that holds its lease, or each
+	// controller, each agent or each NATS server, with the first three hosts by
+	// name.
+	RunsOn string `json:"runs_on"`
 }
 
 // ReconcilerTimeline is the ReconcilerTimeline of the spec.

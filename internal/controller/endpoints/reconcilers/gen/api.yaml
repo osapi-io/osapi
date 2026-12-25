@@ -88,12 +88,17 @@ components:
           items:
             $ref: '#/components/schemas/ReconcilerKeyResult'
           type: array
+        runs_on:
+          description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
+          example: 'the controller that holds the lease: controller-01'
+          type: string
       required:
         - name
         - description
         - kind
         - process
         - mode
+        - runs_on
         - paused
         - no_pause
         - queue
@@ -252,12 +257,17 @@ components:
           description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
           example: 3
           type: integer
+        runs_on:
+          description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
+          example: 'the controller that holds the lease: controller-01'
+          type: string
       required:
         - name
         - description
         - kind
         - process
         - mode
+        - runs_on
         - paused
         - no_pause
         - queue

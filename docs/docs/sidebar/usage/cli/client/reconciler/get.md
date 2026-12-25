@@ -34,6 +34,7 @@ $ osapi client reconciler get --name hostname
   [38;2;176;48;176mProcess:[0m      controller
   [38;2;176;48;176mMode:[0m         leader
   [38;2;176;48;176mLeader:[0m       controller-01
+  [38;2;176;48;176mRuns on:[0m      the controller that holds the lease: controller-01
   [38;2;176;48;176mPaused:[0m       no
   [38;2;176;48;176mNo pause:[0m     no
   [38;2;176;48;176mQueue:[0m        0
@@ -72,6 +73,7 @@ With `--json`, the API's response:
   "process": "controller",
   "mode": "leader",
   "leader": "controller-01",
+  "runs_on": "the controller that holds the lease: controller-01",
   "paused": false,
   "no_pause": false,
   "queue": 0,
@@ -109,6 +111,7 @@ $ osapi client reconciler get --name revocation
   [38;2;10;143;176mProcess:[0m      controller
   [38;2;10;143;176mMode:[0m         each
   [38;2;10;143;176mLeader:[0m       each
+  [38;2;10;143;176mRuns on:[0m      each controller: controller-01, controller-02
   [38;2;10;143;176mPaused:[0m       no
   [38;2;10;143;176mNo pause:[0m     no
   [38;2;10;143;176mQueue:[0m        0
@@ -153,6 +156,7 @@ With `--json`, the API's response:
   "process": "controller",
   "mode": "each",
   "leader": "each",
+  "runs_on": "each controller: controller-01, controller-02",
   "paused": false,
   "no_pause": false,
   "queue": 0,
@@ -206,6 +210,7 @@ $ osapi client reconciler get --name cluster
   [38;2;176;48;176mProcess:[0m      controller
   [38;2;176;48;176mMode:[0m         leader
   [38;2;176;48;176mLeader:[0m       controller-01
+  [38;2;176;48;176mRuns on:[0m      the controller that holds the lease: controller-01
   [38;2;176;48;176mPaused:[0m       no
   [38;2;176;48;176mNo pause:[0m     no
   [38;2;176;48;176mQueue:[0m        0
@@ -244,6 +249,7 @@ With `--json`, the API's response:
   "process": "controller",
   "mode": "leader",
   "leader": "controller-01",
+  "runs_on": "the controller that holds the lease: controller-01",
   "paused": false,
   "no_pause": false,
   "queue": 0,
@@ -283,6 +289,7 @@ $ osapi client reconciler get --name nats-heartbeat
   [38;2;10;143;176mProcess:[0m      nats
   [38;2;10;143;176mMode:[0m         each
   [38;2;10;143;176mLeader:[0m       each
+  [38;2;10;143;176mRuns on:[0m      each NATS server: controller-01
   [38;2;10;143;176mPaused:[0m       no
   [38;2;10;143;176mNo pause:[0m     yes
   [38;2;10;143;176mQueue:[0m        0
@@ -316,6 +323,7 @@ With `--json`, the API's response:
   "process": "nats",
   "mode": "each",
   "leader": "each",
+  "runs_on": "each NATS server: controller-01",
   "paused": false,
   "no_pause": true,
   "queue": 0,

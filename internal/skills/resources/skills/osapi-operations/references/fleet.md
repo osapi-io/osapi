@@ -91,6 +91,8 @@ A key whose outcome is `ended` runs again only when the key changes. A
 reconciler in mode `each` runs in each controller, in each agent or in each NATS
 server. `reconciler get` shows the status of each one in `hosts`, and each
 result names its `host`. A host whose agent does not answer reports no loop.
+`runs_on` says where a reconciler runs, in words: the controller that holds its
+lease, or each controller, agent or NATS server, with the first three hosts.
 `reconciler get` has only the last result of each key.
 `reconciler timeline list` has the last 200 results of a reconciler of the
 controller, newest first, a page at a time, with `--key` and `--outcome`. Use it
@@ -103,7 +105,7 @@ loop of an agent or of NATS, and for a pause of a reconciler with `no_pause`,
 such as a heartbeat.
 
 ```sh
-osapi client reconciler list --json               # each loop: process, mode, leader, paused, queue, ready of keys, last_error
+osapi client reconciler list --json               # each loop: process, mode, leader, runs_on, paused, queue, ready of keys, last_error
 osapi client reconciler get --name hostname --json # the result of each key
 osapi client reconciler get --name revocation --json # mode each: hosts, and the host of each result
 osapi client reconciler get --name nats-follow --json # a loop of NATS, from its registration
