@@ -504,6 +504,7 @@ components:
         - GetFileStale
         - GetFiles
         - GetHealthStatus
+        - GetHealthTimeline
         - GetJobByID
         - GetJobs
         - GetNodeCertificate

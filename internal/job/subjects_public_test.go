@@ -22,6 +22,7 @@ package job_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -853,6 +854,38 @@ func (suite *SubjectsPublicTestSuite) TestExpectedAgentHostnames() {
 		suite.Run(tt.name, func() {
 			got := job.ExpectedAgentHostnames(tt.agents, tt.target)
 			tt.validateFunc(got)
+		})
+	}
+}
+
+func (suite *SubjectsPublicTestSuite) TestComponentEventKey() {
+	at := time.Date(2026, time.December, 20, 20, 31, 5, 123456789, time.UTC)
+	tests := []struct {
+		name      string
+		component string
+		hostname  string
+		event     string
+		want      string
+	}{
+		{
+			name:      "when the host has dots, the key has it as one token, with the time in unix nanoseconds",
+			component: "nats",
+			hostname:  "hub.example.ts.net",
+			event:     "started",
+			want:      "component.nats.hub_example_ts_net.started.1797798665123456789",
+		},
+		{
+			name:      "when the host has none, the key has its name",
+			component: "controller",
+			hostname:  "hub",
+			event:     "lease_taken",
+			want:      "component.controller.hub.lease_taken.1797798665123456789",
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			suite.Equal(tc.want, job.ComponentEventKey(tc.component, tc.hostname, tc.event, at))
 		})
 	}
 }

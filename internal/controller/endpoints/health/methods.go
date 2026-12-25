@@ -21,9 +21,12 @@
 package health
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -80,3 +83,52 @@ func Status(
 
 	return out, nil
 }
+
+// timelineLimit is the size of a page of the timeline when the request names
+// none.
+const timelineLimit = 100
+
+// Timeline is a page of the timeline of the controllers and the NATS servers,
+// newest first. A page does not end between two events with the same time, so
+// it can hold more than the limit. A scoped token gets only the events of its
+// hosts.
+func Timeline(
+	ctx context.Context,
+	d Deps,
+	in TimelineInput,
+) (TimelineResponse, error) {
+	if d.Timeline == nil {
+		return TimelineResponse{}, endpoint.Internal("failed to read the timeline", errNoTimeline)
+	}
+	all, err := d.Timeline.ComponentTimeline(ctx, string(in.Component), in.Host)
+	if err != nil {
+		return TimelineResponse{}, endpoint.Internal("failed to read the timeline", err)
+	}
+	limit := cmp.Or(in.Limit, timelineLimit)
+	//nolint:errcheck // the input rule makes After a number of at most 19 digits
+	after, _ := strconv.ParseInt(in.After, 10, 64)
+	out := TimelineResponse{Items: []ComponentEvent{}}
+	for _, ev := range all {
+		at := ev.Timestamp.UnixNano()
+		if after > 0 && at >= after || !authtoken.Sees(ctx, ev.Hostname) {
+			continue
+		}
+		if n := len(out.Items); n >= limit {
+			if last := out.Items[n-1].Time.UnixNano(); at != last {
+				out.Next = strconv.FormatInt(last, 10)
+
+				break
+			}
+		}
+		out.Items = append(out.Items, ComponentEvent{
+			Time: ev.Timestamp, Component: ev.Component, Host: ev.Hostname,
+			Event: ev.Event, Message: ev.Message,
+		})
+	}
+
+	return out, nil
+}
+
+// errNoTimeline is a controller with no reader of the timeline, such as one in
+// a test.
+var errNoTimeline = errors.New("the controller has no reader of the timeline")

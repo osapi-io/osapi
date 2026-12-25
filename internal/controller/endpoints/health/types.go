@@ -21,6 +21,8 @@
 package health
 
 import (
+	"time"
+
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -35,6 +37,35 @@ type ReadyInput struct{}
 // StatusInput is the input of status: the type of component to show.
 type StatusInput struct {
 	Component types.ComponentType `json:"component,omitempty" in:"query" validate:"omitempty,enum" doc:"Show only the components of this type: controller, nats or agent. The other parts of the status stay."`
+}
+
+// TimelineInput is a page of the timeline of the controllers and the NATS
+// servers: the events older than the cursor after, newest first, with the
+// filters.
+type TimelineInput struct {
+	Component types.ComponentType `json:"component,omitempty" in:"query" validate:"omitempty,enum"          doc:"Only the events of this type of component: controller or nats. An agent writes its timeline to its own record, which osapi client agent get shows."`
+	Host      string              `json:"host,omitempty"      in:"query" validate:"omitempty,min=1,max=255" doc:"Only the events of the component on this host."`
+	After     string              `json:"after,omitempty"     in:"query" validate:"omitempty,max=19"        doc:"The next of the page before: the page has the events older than it. Empty for the first page."                                                      pattern:"^[0-9]*$"`
+	Limit     int                 `json:"limit,omitempty"     in:"query" validate:"omitempty,min=1,max=500" doc:"The most events of the page."                                                                                                                                          default:"100"`
+}
+
+// TimelineResponse is a page of the timeline of the controllers and the NATS
+// servers.
+type TimelineResponse struct {
+	_     struct{}         `title:"Events" schema:"ComponentTimeline"`
+	Items []ComponentEvent `                                          json:"items"          doc:"The events of the page, newest first."               empty:"No component wrote an event yet."`
+	Next  string           `                                          json:"next,omitempty" doc:"The after of the next page. Empty on the last page."`
+}
+
+// ComponentEvent is one event of the timeline of a controller or of a NATS
+// server.
+type ComponentEvent struct {
+	_         struct{}  `schema:"ComponentEvent"`
+	Time      time.Time `                        json:"time"              doc:"When it happened."                                                                                                                         render:"age"`
+	Component string    `                        json:"component"         doc:"controller or nats."                                                                                                                                    example:"controller"`
+	Host      string    `                        json:"host"              doc:"The host of the component."                                                                                                                             example:"osapi-01"`
+	Event     string    `                        json:"event"             doc:"What happened: started, stopped, health_changed, lease_taken, lease_lost or cert_rotated."                                                              example:"started"`
+	Message   string    `                        json:"message,omitempty" doc:"What the event tells: the version, the reconciler of a lease, the old and the new status of a part, or the fingerprints of a certificate."                                   none:"none"`
 }
 
 // Response is the liveness probe's answer.

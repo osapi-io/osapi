@@ -2227,6 +2227,92 @@ paths:
           input:
             component: agent
       x-osapi-method: status
+  /api/health/timeline:
+    get:
+      description: 'Returns the events of each controller and each NATS server, newest first, a page at a time: at most limit events, 100 when the request names none. Each process writes its own events: started, stopped, health_changed for a part whose status changed, lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch of the certificate of NATS. next is the after of the page that follows, and it is empty on the last page. A token with a target scope gets only the events of its hosts.'
+      operationId: GetHealthTimeline
+      parameters:
+        - description: 'Only the events of this type of component: controller or nats. An agent writes its timeline to its own record, which osapi client agent get shows.'
+          in: query
+          name: component
+          schema:
+            $ref: '#/components/schemas/ComponentType'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+        - description: Only the events of the component on this host.
+          in: query
+          name: host
+          schema:
+            maxLength: 255
+            minLength: 1
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=255
+        - description: 'The next of the page before: the page has the events older than it. Empty for the first page.'
+          in: query
+          name: after
+          schema:
+            maxLength: 19
+            pattern: ^[0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=19
+        - description: The most events of the page.
+          in: query
+          name: limit
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=500
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentTimeline'
+          description: A page of the events.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - health:read
+      summary: The timeline of the controllers and the NATS servers
+      tags:
+        - Health_Check_API_health
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: The timeline of the controllers and the NATS servers
+          input: {}
+        - doc: The timeline of the controllers and the NATS servers, with --component nats --host osapi-01 --json
+          input:
+            component: nats
+            host: osapi-01
+      x-osapi-method: timeline
   /api/job:
     get:
       description: Retrieve jobs, optionally filtered by status. writes=true lists only the jobs that change a host, the jobs on the modify queue. A token with a target scope gets only the jobs whose target is in its scope. The counts include only the jobs that the list keeps. Each item has the hosts that the job expects and the hosts that are done, such as 2 of 3. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
@@ -14612,6 +14698,7 @@ components:
         - GetFileStale
         - GetFiles
         - GetHealthStatus
+        - GetHealthTimeline
         - GetJobByID
         - GetJobs
         - GetNodeCertificate
@@ -15302,6 +15389,46 @@ components:
           description: Build version of the component's binary.
           example: v0.2.1-0.20261119003517-f6bc5af55ceb
           type: string
+      type: object
+    ComponentEvent:
+      properties:
+        component:
+          description: controller or nats.
+          example: controller
+          type: string
+        event:
+          description: 'What happened: started, stopped, health_changed, lease_taken, lease_lost or cert_rotated.'
+          example: started
+          type: string
+        host:
+          description: The host of the component.
+          example: osapi-01
+          type: string
+        message:
+          description: 'What the event tells: the version, the reconciler of a lease, the old and the new status of a part, or the fingerprints of a certificate.'
+          type: string
+        time:
+          description: When it happened.
+          format: date-time
+          type: string
+      required:
+        - time
+        - component
+        - host
+        - event
+      type: object
+    ComponentTimeline:
+      properties:
+        items:
+          description: The events of the page, newest first.
+          items:
+            $ref: '#/components/schemas/ComponentEvent'
+          type: array
+        next:
+          description: The after of the next page. Empty on the last page.
+          type: string
+      required:
+        - items
       type: object
     ComponentType:
       description: ComponentType is the type of a part of osapi that reports its health.

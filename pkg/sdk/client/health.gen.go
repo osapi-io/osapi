@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -62,4 +63,58 @@ func (s *HealthService) Status(
 		q.Set("component", string(params.Component))
 	}
 	return send[StatusResponse](ctx, s.client, http.MethodGet, "/api/health/status", q, nil)
+}
+
+// HealthTimelineParams are the parameters of HealthService.Timeline that a
+// request can leave out.
+type HealthTimelineParams struct {
+	// Component is the component of the query: only the events of this type of
+	// component: controller or nats. An agent writes its timeline to its own
+	// record, which osapi client agent get shows. The zero value leaves it out.
+	Component types.ComponentType
+
+	// Host is the host of the query: only the events of the component on this
+	// host. The zero value leaves it out.
+	Host string
+
+	// After is the after of the query: the next of the page before: the page has
+	// the events older than it. Empty for the first page. The zero value leaves it
+	// out.
+	After string
+
+	// Limit is the limit of the query: the most events of the page. The zero value
+	// leaves it out.
+	Limit int
+}
+
+// Timeline is the operation GetHealthTimeline: the timeline of the controllers
+// and the NATS servers.
+//
+// Returns the events of each controller and each NATS server, newest first, a
+// page at a time: at most limit events, 100 when the request names none. Each
+// process writes its own events: started, stopped, health_changed for a part
+// whose status changed, lease_taken and lease_lost for the lease of a
+// reconciler, and cert_rotated for a switch of the certificate of NATS. next
+// is the after of the page that follows, and it is empty on the last page. A
+// token with a target scope gets only the events of its hosts.
+//
+// It sends GET /api/health/timeline, and needs the permission health:read.
+func (s *HealthService) Timeline(
+	ctx context.Context,
+	params HealthTimelineParams,
+) (*Response[ComponentTimeline], error) {
+	q := url.Values{}
+	if params.Component != "" {
+		q.Set("component", string(params.Component))
+	}
+	if params.Host != "" {
+		q.Set("host", params.Host)
+	}
+	if params.After != "" {
+		q.Set("after", params.After)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[ComponentTimeline](ctx, s.client, http.MethodGet, "/api/health/timeline", q, nil)
 }

@@ -24,6 +24,7 @@ package health
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -37,6 +38,7 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Title("Health Check API"),
 	endpoint.Tag("health", "Health",
 		"Health check endpoints for liveness, readiness, and detailed status."),
+	endpoint.SubDoc("timeline", "Read the events of the controllers and the NATS servers"),
 	endpoint.Uses[Deps](),
 	endpoint.Doc[types.ConditionType]("A condition that an agent or a component evaluates."),
 	endpoint.Get[LivenessInput, Response]("liveness").
@@ -94,4 +96,34 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--json").
 		Check("client health status", "", "status", "ok").
 		Fails("a component that is not controller, nats or agent", StatusInput{Component: "disk"}),
+	endpoint.Get[TimelineInput, TimelineResponse]("timeline").
+		Pages("after", "next").
+		Fails("a component that is not one", TimelineInput{Component: "disk"}).
+		Fails("a host over 255 characters", TimelineInput{Host: strings.Repeat("a", 256)}).
+		Fails("an after that is not a number", TimelineInput{After: "abc"}).
+		Fails("an after over 19 digits", TimelineInput{After: strings.Repeat("9", 20)}).
+		Fails("a limit below 1", TimelineInput{Limit: -1}).
+		Fails("a limit over 500", TimelineInput{Limit: 501}).
+		Handle(Timeline).
+		Sub("timeline").
+		Use("list").
+		ID("GetHealthTimeline").
+		Permission(types.PermHealthRead).
+		Describe("The timeline of the controllers and the NATS servers").
+		Explain("Returns the events of each controller and each NATS server, newest first, a page "+
+			"at a time: at most limit events, 100 when the request names none. Each process writes "+
+			"its own events: started, stopped, health_changed for a part whose status changed, "+
+			"lease_taken and lease_lost for the lease of a reconciler, and cert_rotated for a switch "+
+			"of the certificate of NATS. next is the after of the page that follows, and it is empty "+
+			"on the last page. A token with a target scope gets only the events of its hosts.").
+		Returns("A page of the events.").
+		Command("List the timeline of the controllers and the NATS servers",
+			"Each controller and each NATS server writes the events of its process:\n"+
+				"started, stopped, health_changed with the old and the new status of a part,\n"+
+				"lease_taken and lease_lost with the reconciler, and cert_rotated. The\n"+
+				"command reads each page, and prints each page as it reads it. The timeline\n"+
+				"of an agent is in osapi client agent get.").
+		Example("").
+		Prints(sampleTimeline).
+		Example("--component nats --host osapi-01 --json"),
 ))

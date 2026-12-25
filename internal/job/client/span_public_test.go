@@ -284,6 +284,31 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when the timeline of the components is read records its filter",
+			span: "component.timeline",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ComponentTimeline(ctx, "nats", "web-01")
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.component.type=nats")
+				s.Contains(attrMap(span), "osapi.component.hostname=web-01")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name:    "when the timeline of the components cannot be read marks component.timeline as an error",
+			span:    "component.timeline",
+			keysErr: errKV,
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ComponentTimeline(ctx, "", "")
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+		{
 			name: "when an agent is not found marks agent.get as an error",
 			span: "agent.get",
 			call: func(c *client.Client, ctx context.Context) error {
@@ -335,9 +360,9 @@ func (s *SpanPublicTestSuite) TestReads() {
 		s.Run(tc.name, func() {
 			jobs, err := newTrusted(s.nats, &client.Options{
 				Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS",
-				// One bucket for the jobs, the registry and the agent configs, so
-				// one mock serves each.
-				RegistryBucket: "jobs", ConfigBucket: "jobs",
+				// One bucket for the jobs, the registry, the agent configs and the
+				// state, so one mock serves each.
+				RegistryBucket: "jobs", ConfigBucket: "jobs", StateBucket: "jobs",
 			})
 			s.Require().NoError(err)
 

@@ -47,6 +47,7 @@ package job
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -327,4 +328,21 @@ func ApplyNamespaceToSubjects(
 		return subjects
 	}
 	return namespace + "." + subjects
+}
+
+// ComponentEventPrefix is the first token of the key of each event of the
+// timeline of a component in the state bucket.
+const ComponentEventPrefix = "component."
+
+// ComponentEventKey is the key of an event of the timeline of a component:
+// component.<component>.<host>.<event>.<unix nanoseconds>. The time in the key
+// makes each key new, so nothing writes over an event.
+func ComponentEventKey(
+	component string,
+	hostname string,
+	event string,
+	at time.Time,
+) string {
+	return fmt.Sprintf("%s%s.%s.%s.%d",
+		ComponentEventPrefix, component, SanitizeHostname(hostname), event, at.UnixNano())
 }

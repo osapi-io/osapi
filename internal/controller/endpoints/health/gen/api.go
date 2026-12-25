@@ -32,6 +32,12 @@ func Routes(
 			Permission: "health:read",
 			Handler:    server.Serve(s, health.Group, "status", health.Status, decodeStatus),
 		},
+		{
+			Method:     http.MethodGet,
+			Path:       "/api/health/timeline",
+			Permission: "health:read",
+			Handler:    server.Serve(s, health.Group, "timeline", health.Timeline, decodeTimeline),
+		},
 	}
 }
 

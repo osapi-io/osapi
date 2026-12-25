@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
+	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
@@ -78,14 +79,14 @@ func heartbeatHost(
 }
 
 // newHeartbeat is the writer of the registration of the controller on hostname
-// to registryBucket, with the state of its parts that subs gives. The
+// to the registry bucket of conn, with the state of its parts that subs gives,
+// and of the timeline of the controller to the state bucket. The
 // controller-heartbeat reconciler calls its Write. A host whose machine ID does
 // not read registers with none.
 func newHeartbeat(
 	log *slog.Logger,
 	hostname string,
-	registry heartbeat.RegistryStore,
-	registryBucket string,
+	conn *jobclient.Connection,
 	version string,
 	subs func() map[string]job.SubComponentInfo,
 	cfg config.Config,
@@ -99,8 +100,9 @@ func newHeartbeat(
 	}
 
 	return heartbeat.New(log, heartbeat.Options{
-		KV:             registry,
-		RegistryBucket: registryBucket,
+		KV:             conn.NATS,
+		RegistryBucket: conn.RegistryBucket,
+		StateBucket:    conn.StateBucket,
 		Hostname:       hostname,
 		MachineID:      machineID,
 		Version:        version,

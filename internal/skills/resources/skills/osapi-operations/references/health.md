@@ -6,6 +6,7 @@ osapi client health ready --json       # is the controller ready to serve
 osapi client agent list --json         # agents that have checked in, with conditions
 osapi client agent get --hostname <h> --json
 osapi client health status --component nats --json        # the NATS server, with its sub-components
+osapi client health timeline list --component nats --json # what each NATS server did, newest first
 osapi client job get --id <job> --json # one job, and each host's result
 ```
 
@@ -16,6 +17,13 @@ drained.
 
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.
+
+`health timeline list` has the events of each controller and NATS server:
+`started`, `stopped`, `health_changed` with the old and the new status of a part
+and its error, `lease_taken` and `lease_lost` with the reconciler, and
+`cert_rotated`. Use it to see when a part started to fail, or which controller
+holds the reconcilers since when. With `--json`, each page is one JSON document.
+The timeline of an agent is `.timeline` of `agent get --json`.
 
 Any other host missing from `agent list` has not sent a heartbeat within
 `nats.registry.ttl`: its agent is down, cannot reach NATS, or uses a different

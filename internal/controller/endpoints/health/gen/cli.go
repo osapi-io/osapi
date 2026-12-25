@@ -54,7 +54,32 @@ var healthStatusCmd = &cobra.Command{
 	Use:   "status",
 }
 
+var healthTimelineCmd = &cobra.Command{
+	Annotations: map[string]string{
+		clicommand.SubKey:    "timeline",
+		reference.Permission: "health:read",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client health timeline list\n\x1b[1;38;2;0;213;255mEvents (3):\x1b[0m\n  \x1b[38;2;10;143;176mTIME  \x1b[0m\x1b[38;2;10;143;176mCOMPONENT   \x1b[0m\x1b[38;2;10;143;176mHOST      \x1b[0m\x1b[38;2;10;143;176mEVENT           \x1b[0m\x1b[38;2;10;143;176mMESSAGE\x1b[0m\n  30s   controller  osapi-01  health_changed  controller.pki: ok → error: authcallout: no account\n  1m    controller  osapi-01  lease_taken     hostname\n  1m    controller  osapi-01  started         Started version v1.4.0\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"time\": \"2026-01-15T09:59:30Z\",\n      \"component\": \"controller\",\n      \"host\": \"osapi-01\",\n      \"event\": \"health_changed\",\n      \"message\": \"controller.pki: ok → error: authcallout: no account\"\n    },\n    {\n      \"time\": \"2026-01-15T09:58:30Z\",\n      \"component\": \"controller\",\n      \"host\": \"osapi-01\",\n      \"event\": \"lease_taken\",\n      \"message\": \"hostname\"\n    },\n    {\n      \"time\": \"2026-01-15T09:58:30Z\",\n      \"component\": \"controller\",\n      \"host\": \"osapi-01\",\n      \"event\": \"started\",\n      \"message\": \"Started version v1.4.0\"\n    }\n  ]\n}\n```",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client health timeline list\n  osapi client health timeline list --component nats --host osapi-01 --json",
+	Long:    "Each controller and each NATS server writes the events of its process:\nstarted, stopped, health_changed with the old and the new status of a part,\nlease_taken and lease_lost with the reconciler, and cert_rotated. The\ncommand reads each page, and prints each page as it reads it. The timeline\nof an agent is in osapi client agent get.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		component, _ := cmd.Flags().GetString("component")
+		host, _ := cmd.Flags().GetString("host")
+		after, _ := cmd.Flags().GetString("after")
+		limit, _ := cmd.Flags().GetInt("limit")
+
+		endpointcommand.Run(cmd, health.Group, "timeline", health.TimelineInput{Component: types.ComponentType(component), Host: host, After: after, Limit: limit})
+	},
+	Short: "List the timeline of the controllers and the NATS servers",
+	Use:   "list",
+}
+
 func init() {
 	healthStatusCmd.Flags().String("component", "", "Show only the components of this type: controller, nats or agent. The other parts of the status stay (controller, nats, agent)")
-	clicommand.AddCommands(health.Group, healthLivenessCmd, healthReadyCmd, healthStatusCmd)
+	healthTimelineCmd.Flags().String("component", "", "Only the events of this type of component: controller or nats. An agent writes its timeline to its own record, which osapi client agent get shows (controller, nats, agent)")
+	healthTimelineCmd.Flags().String("host", "", "Only the events of the component on this host")
+	healthTimelineCmd.Flags().String("after", "", "The next of the page before: the page has the events older than it. Empty for the first page")
+	healthTimelineCmd.Flags().Int("limit", 100, "The most events of the page")
+	clicommand.AddCommands(health.Group, healthLivenessCmd, healthReadyCmd, healthStatusCmd, healthTimelineCmd)
 }

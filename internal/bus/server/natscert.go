@@ -78,6 +78,8 @@ type CertFollower struct {
 	// and Audit is the audit log, or nil.
 	Pending audit.Pending
 	Audit   audit.Writer
+	// Event writes an event of the timeline of the server, or is nil.
+	Event func(ctx context.Context, event string, message string)
 }
 
 // errCertNotSigned is a record that no controller key that NATS trusts
@@ -287,6 +289,9 @@ func (f CertFollower) serve(
 		return err
 	}
 	f.Pending.Send(ctx, f.Audit)
+	if f.Event != nil {
+		f.Event(ctx, "cert_rotated", "previous="+pki.CertFingerprint(served)+" current="+want)
+	}
 
 	return nil
 }

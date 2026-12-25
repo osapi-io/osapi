@@ -110,6 +110,9 @@ type Config struct {
 	// Definitions are the reconcilers. Nil is each registered one. List and
 	// Get also know the ones of the other processes.
 	Definitions []*Definition
+	// Event writes an event of the timeline of the process, such as a lease
+	// that the controller takes or loses, or is nil.
+	Event func(ctx context.Context, event string, message string)
 }
 
 // Manager runs the reconcilers of one process. In the controller it also
@@ -286,6 +289,18 @@ func (m *Manager) Loops() []job.Loop {
 	}
 
 	return out
+}
+
+// event writes an event of the timeline of the process, when the config has a
+// writer.
+func (m *Manager) event(
+	ctx context.Context,
+	event string,
+	message string,
+) {
+	if m.cfg.Event != nil {
+		m.cfg.Event(ctx, event, message)
+	}
 }
 
 // local tells whether the manager runs in an agent or in NATS: it holds no
@@ -471,14 +486,17 @@ func (r *runner) run(
 		switch {
 		case held && stop == nil:
 			r.m.cfg.Log.Info("took the lease of a reconciler", slog.String("name", r.def.Name))
+			r.m.event(ctx, "lease_taken", r.def.Name)
 			var termCtx context.Context
 			termCtx, stop = context.WithCancel(ctx)
 			r.m.running.Go(func() { r.term(termCtx, r.m.cfg.Host) })
 		case !held && stop != nil:
-			// Another controller can take the lease soon: stop now.
+			// Another controller can take the lease soon: stop now, before the
+			// event, whose write can wait on the NATS that lost the lease.
 			r.m.cfg.Log.Warn("lost the lease of a reconciler", slog.String("name", r.def.Name))
 			stop()
 			stop = nil
+			r.m.event(ctx, "lease_lost", r.def.Name)
 		}
 		select {
 		case <-ctx.Done():

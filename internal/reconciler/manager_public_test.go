@@ -1430,6 +1430,107 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the controller takes the lease and another takes it, each is an event of its timeline",
+			validateFunc: func(nc *natsclient.Client) {
+				var mu sync.Mutex
+				var events []string
+				got := func() []string {
+					mu.Lock()
+					defer mu.Unlock()
+
+					return slices.Clone(events)
+				}
+				m, err := reconciler.New(reconciler.Config{
+					KV: nc, Bucket: reconcileBucket, Host: "controller-01",
+					Log: slog.New(slog.DiscardHandler),
+					Definitions: []*reconciler.Definition{
+						define(&s.Suite, "web", &calls{}, reconciler.Every(time.Hour)),
+					},
+					Event: func(_ context.Context, event string, message string) {
+						mu.Lock()
+						defer mu.Unlock()
+						events = append(events, event+" "+message)
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				m.Start(ctx)
+				s.Eventually(
+					func() bool { return slices.Equal(got(), []string{"lease_taken web"}) },
+					wait,
+					10*time.Millisecond,
+				)
+
+				go func() {
+					for n := 0; ctx.Err() == nil; n++ {
+						data := fmt.Appendf(nil,
+							`{"holder":"other","host":"controller-09","count":%d}`, n)
+						if _, err := nc.KVPut(ctx, reconcileBucket, "lease.web", data); err != nil {
+							return
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+
+				s.Eventually(func() bool {
+					return slices.Equal(got(), []string{"lease_taken web", "lease_lost web"})
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when the controller loses the lease, the reconciles stop before the event lease_lost",
+			validateFunc: func(nc *natsclient.Client) {
+				running := make(chan context.Context, 1)
+				stopped := make(chan bool, 1)
+				m, err := reconciler.New(reconciler.Config{
+					KV: nc, Bucket: reconcileBucket, Host: "controller-01",
+					Log: slog.New(slog.DiscardHandler),
+					Definitions: []*reconciler.Definition{
+						reconciler.Define(
+							"web",
+							"Does a thing.",
+							func(ctx context.Context, _ struct{}, _ reconciler.Request) (reconciler.Result, error) {
+								running <- ctx
+								<-ctx.Done()
+
+								return reconciler.Result{}, nil
+							},
+							reconciler.Every(time.Hour),
+						),
+					},
+					Event: func(_ context.Context, event string, _ string) {
+						if event == "lease_lost" {
+							stopped <- (<-running).Err() != nil
+						}
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				m.Start(ctx)
+				s.Eventually(func() bool { return len(running) == 1 }, wait, 10*time.Millisecond)
+
+				go func() {
+					for n := 0; ctx.Err() == nil; n++ {
+						data := fmt.Appendf(nil,
+							`{"holder":"other","host":"controller-09","count":%d}`, n)
+						if _, err := nc.KVPut(ctx, reconcileBucket, "lease.web", data); err != nil {
+							return
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+				}()
+
+				select {
+				case got := <-stopped:
+					s.True(got)
+				case <-time.After(wait):
+					s.Fail("no event lease_lost")
+				}
+			},
+		},
+		{
 			name: "when a key waits for its backoff, each tick of Every still runs it",
 			validateFunc: func(nc *natsclient.Client) {
 				reconciler.SetBackoff(time.Hour, time.Hour)

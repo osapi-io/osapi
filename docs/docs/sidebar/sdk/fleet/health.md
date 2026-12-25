@@ -11,11 +11,12 @@ readiness, and detailed status.
 
 ## Methods
 
-| Method                           | Returns                     | Permission    | Description                         |
-| -------------------------------- | --------------------------- | ------------- | ----------------------------------- |
-| [`Liveness(ctx)`](#liveness)     | `*Response[HealthResponse]` |               | Liveness probe.                     |
-| [`Ready(ctx)`](#ready)           | `*Response[ReadyResponse]`  |               | Readiness probe.                    |
-| [`Status(ctx, params)`](#status) | `*Response[StatusResponse]` | `health:read` | System status and component health. |
+| Method                               | Returns                        | Permission    | Description                                           |
+| ------------------------------------ | ------------------------------ | ------------- | ----------------------------------------------------- |
+| [`Liveness(ctx)`](#liveness)         | `*Response[HealthResponse]`    |               | Liveness probe.                                       |
+| [`Ready(ctx)`](#ready)               | `*Response[ReadyResponse]`     |               | Readiness probe.                                      |
+| [`Status(ctx, params)`](#status)     | `*Response[StatusResponse]`    | `health:read` | System status and component health.                   |
+| [`Timeline(ctx, params)`](#timeline) | `*Response[ComponentTimeline]` | `health:read` | The timeline of the controllers and the NATS servers. |
 
 ### Liveness
 
@@ -92,6 +93,46 @@ System status and component health, with --component agent,
 resp, err := c.Health.Status(ctx, client.HealthStatusParams{Component: types.ComponentType("agent")})
 ```
 
+### Timeline
+
+```go
+func (s *HealthService) Timeline(
+	ctx context.Context,
+	params HealthTimelineParams,
+) (*Response[ComponentTimeline], error)
+```
+
+The timeline of the controllers and the NATS servers.
+
+Returns the events of each controller and each NATS server, newest first, a page
+at a time: at most limit events, 100 when the request names none. Each process
+writes its own events: started, stopped, health_changed for a part whose status
+changed, lease_taken and lease_lost for the lease of a reconciler, and
+cert_rotated for a switch of the certificate of NATS. next is the after of the
+page that follows, and it is empty on the last page. A token with a target scope
+gets only the events of its hosts.
+
+It sends `GET /api/health/timeline`, and needs the permission `health:read`.
+
+The examples of the method's definition:
+
+The timeline of the controllers and the NATS servers,
+`go run health.go timeline`:
+
+```go
+resp, err := c.Health.Timeline(ctx, client.HealthTimelineParams{})
+```
+
+The timeline of the controllers and the NATS servers, with --component nats
+--host osapi-01 --json, `go run health.go timeline-2`:
+
+```go
+resp, err := c.Health.Timeline(ctx, client.HealthTimelineParams{
+	Component: types.ComponentType("nats"),
+	Host:      "osapi-01",
+})
+```
+
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
@@ -140,6 +181,23 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Type`       | `string`           | Component type (agent, controller, nats), or the name of a sub-component, such as api.                                                                                                 |
 | `URL`        | `string`           | Where a person opens a sub-component, from its url config key.                                                                                                                         |
 | `Version`    | `string`           | Build version of the component's binary.                                                                                                                                               |
+
+### ComponentEvent
+
+| Field       | Type        | Description                                                                                                                               |
+| ----------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Component` | `string`    | controller or nats.                                                                                                                       |
+| `Event`     | `string`    | What happened: started, stopped, health_changed, lease_taken, lease_lost or cert_rotated.                                                 |
+| `Host`      | `string`    | The host of the component.                                                                                                                |
+| `Message`   | `string`    | What the event tells: the version, the reconciler of a lease, the old and the new status of a part, or the fingerprints of a certificate. |
+| `Time`      | `time.Time` | When it happened.                                                                                                                         |
+
+### ComponentTimeline
+
+| Field   | Type               | Description                                         |
+| ------- | ------------------ | --------------------------------------------------- |
+| `Items` | `[]ComponentEvent` | The events of the page, newest first.               |
+| `Next`  | `string`           | The after of the next page. Empty on the last page. |
 
 ### ComponentType
 

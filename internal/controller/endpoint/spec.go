@@ -467,6 +467,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Timeline",
+			Does: "The job client, as the reader of the events that each controller and NATS server writes to the state bucket: started, stopped, a part that changed its health, a lease and a certificate.",
+			When: "For the health group's timeline. The timeline of an agent comes with the agent, from the agent group.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Joiner",
 			Does: "The admission watcher, which admits the machine of a join request whose token admits, and gives the controller's public key.",
 			When: "For the agent group's join. A controller with no watcher gives none, and join answers 503.",

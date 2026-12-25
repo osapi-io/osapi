@@ -1633,6 +1633,13 @@ const sidebar: SidebarsConfig = {
               className: "api-method get",
               key: "fleet-health-check-api-health-gen-api-get-health-status",
             },
+            {
+              type: "doc",
+              id: "gen/api/get-health-timeline",
+              label: "The timeline of the controllers and the NATS servers",
+              className: "api-method get",
+              key: "fleet-health-check-api-health-gen-api-get-health-timeline",
+            },
           ],
         },
         {
