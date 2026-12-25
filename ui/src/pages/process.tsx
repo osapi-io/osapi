@@ -1,6 +1,11 @@
 import { useParams } from "react-router-dom";
+import {
+  getPKIKeyRotation,
+  getPKINATSCertRotation,
+} from "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
+import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useTLS } from "@/hooks/use-tls";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
@@ -9,14 +14,21 @@ import { ComponentRow } from "@/components/domain/component-row";
 import { NATSServer } from "@/components/domain/nats-server";
 import { TLSSummary } from "@/components/domain/tls-section";
 import { Card, CardContent } from "@/components/ui/card";
+import { CopyField } from "@/components/ui/copy-field";
+import { DataTable } from "@/components/ui/data-table";
 import { KVList } from "@/components/ui/kv-list";
 import { SectionLabel } from "@/components/ui/section-label";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
+import { Time } from "@/components/ui/time";
 import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
 import { controllerRows, subRows } from "@/lib/registry";
-import type { AuditEntry } from "@/sdk/gen/schemas";
+import type {
+  AuditEntry,
+  PKINATSCertRotation,
+  PKINATSCertRotationAgent,
+} from "@/sdk/gen/schemas";
 import { ComponentType } from "@/sdk/gen/schemas";
 
 // What each process reads from the audit log: the paths of the writes of
@@ -29,6 +41,11 @@ const kinds = {
     target: (t: string) => t === "api" || t.startsWith("controller"),
     caption:
       "The certificates and the keys of the controller that osapi made or rotated, and the key rotations of people, from the audit log",
+    rotation: {
+      title: "Controller key",
+      operation: "GetPKIKeyRotation",
+      read: getPKIKeyRotation,
+    },
   },
   nats: {
     title: "NATS server",
@@ -37,6 +54,11 @@ const kinds = {
     target: (t: string) => t.startsWith("nats"),
     caption:
       "The certificates of the NATS server that osapi made, switched or rotated, and the rotations of people, from the audit log",
+    rotation: {
+      title: "NATS certificate",
+      operation: "GetPKINATSCertRotation",
+      read: getPKINATSCertRotation,
+    },
   },
 } as const;
 
@@ -157,6 +179,7 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                         ]}
                       />
                       {section && <TLSSummary section={section} />}
+                      <Rotation kind={kind} />
                     </div>
                     <div>
                       <SectionLabel>Components ({rows.length})</SectionLabel>
@@ -206,5 +229,68 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
           : []
       }
     />
+  );
+}
+
+/**
+ * Rotation is the controller's key or the NATS server's certificate and its
+ * rotation, as osapi client pki key get or pki nats get prints it: the
+ * current and the next fingerprint, and each agent that the switch waits
+ * for.
+ */
+function Rotation({ kind }: { kind: "controller" | "nats" }) {
+  const { canCall } = useAuth();
+  const r = kinds[kind].rotation;
+  // The key rotation has the fields of the certificate rotation, less two.
+  const { data } = usePolling(
+    async () =>
+      unwrap<PKINATSCertRotation>(
+        await r.read(),
+        "Failed to fetch the rotation",
+      ),
+    [kind],
+    { enabled: canCall(r.operation) },
+  );
+  if (!data) return null;
+  return (
+    <section className="pt-4">
+      <SectionLabel>{r.title}</SectionLabel>
+      <KVList
+        pairs={[
+          ["Current", <CopyField label="" value={data.current} />],
+          ["Next", data.next && <CopyField label="" value={data.next} />],
+          [
+            "Requested",
+            data.requested_at && <Time value={data.requested_at} />,
+          ],
+          ["Started", data.started_at && <Time value={data.started_at} />],
+          [
+            "Switch by",
+            data.switch_by && <Time value={data.switch_by} absolute />,
+          ],
+          [
+            "Refused",
+            data.refused && <Text variant="error">{data.refused}</Text>,
+          ],
+        ]}
+      />
+      {data.agents?.length ? (
+        <DataTable<PKINATSCertRotationAgent>
+          rows={data.agents}
+          getRowKey={(a) => a.machine_id}
+          columns={[
+            {
+              header: "Agent",
+              cell: (a) => (
+                <TextLink to={`/agents/${encodeURIComponent(a.hostname)}`}>
+                  {a.hostname}
+                </TextLink>
+              ),
+            },
+            { header: "Has next", cell: (a) => (a.has_next ? "yes" : "no") },
+          ]}
+        />
+      ) : null}
+    </section>
   );
 }

@@ -223,9 +223,11 @@ The Dashboard tells whether something is wrong, and where:
 The agents of the fleet, as `osapi client agent list` prints them: a table, or a
 card for each agent. The page keeps the choice in the browser. A chip for each
 state, with its count, sets `?status=`, and a label sets `?label=`. A row opens
-`/agents/<hostname>`, the page of the agent: **Overview** (the fields, the
-network and the facts), **Timeline**, **Conditions** and **Raw**. Drain and
-Undrain are in the header of the page.
+`/agents/<hostname>`, the page of the agent: **Overview** (the fields, the TLS
+listeners, the network and the facts), **Timeline**, **Conditions** and **Raw**.
+The fields are the ones that `osapi client agent get` prints, with the OS
+family, the time the agent was last seen, the controller key and the next one,
+and the next NATS certificate. Drain and Undrain are in the header of the page.
 
 ### Certificates (`/certificates`)
 
@@ -258,6 +260,9 @@ tooltip.
 - **Overview** has the card of the Dashboard in full: the status and the
   conditions, the uptime, the version, FIPS, CPU, memory, the NATS line, the TLS
   summary, and each component with its dot, its address, its URL and its error.
+  It also has the rotation, from `GET /api/pki/key` for the controller and
+  `GET /api/pki/nats` for NATS: the current and the next fingerprint, the times,
+  and each agent that the switch waits for, with whether it has the next one.
 - **Timeline** has the events of the process from the audit log, for a role with
   `audit:read`. For the controller, it has the certificates and the keys that
   osapi made or rotated, and the key rotations of people (`POST /api/pki/key`).

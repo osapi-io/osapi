@@ -140,38 +140,7 @@ export function TLSSection({ section }: { section: PKITLSSection }) {
 
       <div>
         <SectionLabel>Listeners</SectionLabel>
-        <DataTable<CryptoListener>
-          rows={section.listeners ?? []}
-          getRowKey={(l) => l.name}
-          empty="The component has no TLS listener."
-          columns={[
-            { header: "Name", cell: (l) => l.name },
-            {
-              header: "TLS",
-              cell: (l) => (l.tls ? (l.min_version ?? "yes") : "no TLS"),
-            },
-            {
-              header: "Suites",
-              cell: (l) => (
-                <span className="font-mono text-small">
-                  {(l.suites ?? []).join(", ") || "-"}
-                </span>
-              ),
-            },
-            {
-              header: "Groups",
-              cell: (l) => (l.groups ?? []).join(", ") || "-",
-            },
-            {
-              header: "Approved",
-              cell: (l) => (
-                <span className={l.approved ? "" : "text-status-pending"}>
-                  {yesNo(l.approved)}
-                </span>
-              ),
-            },
-          ]}
-        />
+        <TLSListeners rows={section.listeners ?? []} />
       </div>
 
       <div>
@@ -203,5 +172,44 @@ export function TLSSection({ section }: { section: PKITLSSection }) {
         />
       </div>
     </div>
+  );
+}
+
+// TLSListeners is the table of the listeners of a process: its TLS, its
+// suites and groups, and whether each one is approved.
+export function TLSListeners({ rows }: { rows: CryptoListener[] }) {
+  return (
+    <DataTable<CryptoListener>
+      rows={rows}
+      getRowKey={(l) => l.name}
+      empty="The component has no TLS listener."
+      columns={[
+        { header: "Name", cell: (l) => l.name },
+        {
+          header: "TLS",
+          cell: (l) => (l.tls ? (l.min_version ?? "yes") : "no TLS"),
+        },
+        {
+          header: "Suites",
+          cell: (l) => (
+            <span className="font-mono text-small">
+              {(l.suites ?? []).join(", ") || "-"}
+            </span>
+          ),
+        },
+        {
+          header: "Groups",
+          cell: (l) => (l.groups ?? []).join(", ") || "-",
+        },
+        {
+          header: "Approved",
+          cell: (l) => (
+            <span className={l.approved ? "" : "text-status-pending"}>
+              {yesNo(l.approved)}
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 }

@@ -99,6 +99,20 @@ const base: AgentInfo = {
   state: AgentState.Ready,
   machine_id: "0123456789abcdef",
   labels: { distro: "ubuntu" },
+  os_info: { distribution: "Ubuntu", version: "24.04", family: "debian" },
+  registered_at: "2026-12-20T09:30:00Z",
+  controller_key: "SHA256:9c1f2e3d",
+  controller_key_next: "SHA256:9c2e41b0",
+  nats_cert_next: "SHA256:a83f61c2",
+  crypto: {
+    go: "go1.27.3",
+    module: "v1.0.0",
+    mode: "off",
+    enforceable: false,
+    listeners: [
+      { name: "metrics", tls: true, min_version: "TLS 1.2", approved: false },
+    ],
+  } as AgentInfo["crypto"],
   conditions: [
     {
       type: "HighLoad",
@@ -134,10 +148,23 @@ describe("AgentPage", () => {
   test.each<[string, string, () => void]>([
     [
       "Overview",
-      "the fields, with the labels as chips",
+      "the fields, with the labels as chips, the keys and the TLS listeners",
       () => {
         expect(screen.getByText("0123456789abcdef")).toBeTruthy();
         expect(screen.getByText("distro:ubuntu").className).toContain("border");
+        expect(screen.getByText("debian")).toBeTruthy();
+        expect(
+          document.querySelector('time[datetime="2026-12-20T09:30:00Z"]'),
+        ).toBeTruthy();
+        for (const fp of [
+          "SHA256:9c1f2e3d",
+          "SHA256:9c2e41b0",
+          "SHA256:a83f61c2",
+        ])
+          expect(screen.getByText(fp)).toBeTruthy();
+        expect(
+          screen.getByText("metrics").closest("tr")!.textContent,
+        ).toContain("TLS 1.2");
       },
     ],
     [
