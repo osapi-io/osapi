@@ -56,6 +56,10 @@ components:
           description: HTTP response status code.
           example: 200
           type: integer
+        result:
+          description: 'The result of the request in a word, from its status: ok, refused for 401 and 403, rejected for another 4xx, or failed for a 5xx.'
+          example: ok
+          type: string
         roles:
           description: Roles from the JWT token.
           items:
@@ -117,6 +121,7 @@ components:
         - method
         - path
         - response_code
+        - result
         - duration_ms
         - source_ip
       type: object

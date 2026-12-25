@@ -31,6 +31,8 @@ export interface AuditEntry {
   request_summary?: string;
   /** HTTP response status code. */
   response_code: number;
+  /** The result of the request in a word, from its status: ok, refused for 401 and 403, rejected for another 4xx, or failed for a 5xx. */
+  result: string;
   /** Roles from the JWT token. */
   roles: string[];
   /** Client IP address. */

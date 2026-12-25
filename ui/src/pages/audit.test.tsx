@@ -19,6 +19,7 @@ const entries = [
     path: "/api/node/web-01/sysctl",
     what: "Changed",
     response_code: 202,
+    result: "ok",
     duration_ms: 12,
     source_ip: "192.0.2.1",
     job_id: "550e8400-e29b-41d4-a716-446655440000",
@@ -34,6 +35,7 @@ const entries = [
     path: "/api/agent",
     what: "Read",
     response_code: 200,
+    result: "ok",
     duration_ms: 3,
     source_ip: "192.0.2.1",
   },
@@ -49,6 +51,7 @@ const entries = [
     action: "renew",
     what: "Renewed",
     response_code: 200,
+    result: "ok",
     duration_ms: 0,
     source_ip: "192.0.2.1",
   },
@@ -72,7 +75,6 @@ void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
 
 const { Audit } = await import("@/pages/audit");
 const { AuditEntryPage } = await import("@/pages/audit-entry");
-const { auditResult } = await import("@/lib/audit");
 
 const auth = {
   canCall: (op: string) =>
@@ -256,17 +258,5 @@ describe("Audit", () => {
       await screen.findByRole("heading", { name: "Changed" }),
     ).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Raw/ })).toBeTruthy();
-  });
-});
-
-describe("auditResult", () => {
-  test.each([
-    [202, "ok"],
-    [403, "refused"],
-    [401, "refused"],
-    [409, "rejected"],
-    [500, "failed"],
-  ])("%d is %s", (code, want) => {
-    expect(auditResult(code)).toBe(want);
   });
 });

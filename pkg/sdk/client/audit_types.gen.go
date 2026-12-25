@@ -53,6 +53,10 @@ type AuditEntry struct {
 	// HTTP response status code.
 	ResponseCode int `json:"response_code"`
 
+	// The result of the request in a word, from its status: ok, refused for 401
+	// and 403, rejected for another 4xx, or failed for a 5xx.
+	Result string `json:"result"`
+
 	// Roles from the JWT token.
 	Roles []string `json:"roles"`
 

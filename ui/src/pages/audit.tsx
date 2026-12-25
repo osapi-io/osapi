@@ -12,7 +12,6 @@ import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { auditResult } from "@/lib/audit";
 import { patchParams } from "@/lib/search-params";
 import {
   getAuditExport,
@@ -227,7 +226,7 @@ export function Audit() {
       onRetry={logs.error ? logs.refresh : undefined}
       rows={logs.data?.items ?? []}
       getRowKey={(e) => e.id}
-      status={(e) => auditResult(e.response_code)}
+      status={(e) => e.result}
       statusTitle={(e) => `HTTP ${e.response_code}`}
       nameHeader="Operation"
       name={(e) => (
