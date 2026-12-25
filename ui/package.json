@@ -32,7 +32,7 @@
     "autoprefixer": "^10.7.1",
     "orval": "^8.54.0",
     "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
+    "oxlint-tsgolint": "^7.1.2000",
     "postcss": "^8.5.34",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
