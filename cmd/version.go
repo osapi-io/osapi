@@ -21,10 +21,14 @@
 package cmd
 
 import (
+	"runtime/debug"
+
 	goversion "github.com/caarlos0/go-version"
+	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 
+	"github.com/osapi-io/osapi/internal/checkout"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
 )
 
@@ -93,4 +97,41 @@ func buildInfo() versioncmd.Info {
 		ModuleSum:  v.ModuleSum,
 		Extensions: []versioncmd.Extension{},
 	}
+}
+
+// readBuildInfo is debug.ReadBuildInfo, which a test replaces.
+var readBuildInfo = debug.ReadBuildInfo
+
+// releaseVersion is the release version of this osapi, such as v1.2.0, which
+// osapi xbuild builds from: the version that the release or osapi xbuild set
+// with -ldflags, or else the version of the main module of a binary that go
+// install built. It is "" for a development build, whose version go get
+// cannot fetch.
+func releaseVersion() string {
+	if v := xbuild.Version(version); v != "" {
+		return v
+	}
+	info, ok := readBuildInfo()
+	if !ok || info.Main.Path != checkout.Module || info.Main.Replace != nil {
+		return ""
+	}
+
+	return xbuild.Version(info.Main.Version)
+}
+
+// buildFIPS is the GOFIPS140 of the build of this binary, from its build
+// info, or "" when it has none. osapi xbuild builds with it, as the release
+// builds with the GOFIPS140 of .mise.toml.
+func buildFIPS() string {
+	info, ok := readBuildInfo()
+	if !ok {
+		return ""
+	}
+	for _, s := range info.Settings {
+		if s.Key == "GOFIPS140" {
+			return s.Value
+		}
+	}
+
+	return ""
 }

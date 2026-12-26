@@ -130,11 +130,11 @@ not list with its reason.
   for the process or the files of that component on this host, `config` for the
   config that each component reads, `dsl` for the definitions of osapi, and
   `skill` for the skills in the binary. A local command calls no API, so it is
-  never under `client`. Only `start` and `version` are commands of the root.
-  `osapi dsl command spec get` has the rules under "Root(word) and RootGroups",
-  and `osapi dsl command validate` refuses a group that breaks them, under the
-  rule `root`. A new word under `osapi` is a decision of the owner: ask, and do
-  not add one.
+  never under `client`. Only `install`, `uninstall`, `version` and `xbuild` are
+  commands of the root. `osapi dsl command spec get` has the rules under
+  "Root(word) and RootGroups", and `osapi dsl command validate` refuses a group
+  that breaks them, under the rule `root`. A new word under `osapi` is a
+  decision of the owner: ask, and do not add one.
 - Each value is a flag. A command takes no positional argument.
 - A value that is a secret, such as a token, has the type `secret.Value`
   (`internal/secret`), not `string`. Its flag takes `-` to read the value from

@@ -73,6 +73,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
+	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -204,6 +205,16 @@ func init() {
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
 		return versioncmd.Deps{Build: buildInfo}
+	})
+	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
+		return xbuildcmd.Deps{
+			FS:      appFs,
+			Run:     xbuildcmd.Run,
+			Get:     download,
+			Getenv:  os.Getenv,
+			Version: releaseVersion(),
+			FIPS:    buildFIPS(),
+		}
 	})
 
 	if err := command.AttachLocal(rootCmd, command.Deps{
