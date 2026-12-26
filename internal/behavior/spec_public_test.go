@@ -361,7 +361,7 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 				s.Contains(
 					got,
 					"The keys of the gohai extensions: test.raid (collectorstest.Raid): "+
-						"The fact of the gohai extension test.raid, as compact JSON. test.raid.disks "+
+						"The fact of the gohai extension test.raid. test.raid.disks "+
 						"([]string): The field disks of the fact of the gohai extension test.raid.",
 				)
 			},

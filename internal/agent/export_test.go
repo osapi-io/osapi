@@ -618,7 +618,7 @@ func SetAgentCachedFacts(
 // agent a. A nil a is an agent that is not made yet.
 func ExportAgentFacts(
 	a *Agent,
-) func() map[string]any {
+) func() *facts.Registration {
 	return (&agentFacts{agent: a}).get
 }
 

@@ -309,8 +309,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Facts func() map[string]any",
-			Does: "The facts that the agent collected last, by their JSON names, as a func that returns them. A template that the provider renders with behavior.Render reads them with .Fact \"<key>\". The tests give none, so a template example reads only its vars.",
+			Name: "h.Facts func() *facts.Registration",
+			Does: "The facts that the agent collected last, typed, as a func that returns them, or nil before it collects them. A template that the provider renders with behavior.Render reads them with .Fact \"<key>\". The tests give none, so a template example reads only its vars.",
 			When: "Only to render a template that a person uploaded. A value that the provider uses itself comes from a gohai collector.",
 		},
 		{
@@ -729,7 +729,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, reads a field that the type of a fact does not have, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{
@@ -766,7 +766,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTemplate,
 			Name: `.Fact "<key>"`,
-			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, such as .Fact \"interface.primary\" or .Fact \"acme.raid.disks\" of a gohai extension: a string as it is, and another value as compact JSON. The API refuses a key that is not a fact key of the binary.",
+			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, with the Go type of the key: .Fact \"cpu.count\" is an int, and range .Fact \"interfaces\" reads each interface with its fields, such as .Name. A key of a gohai extension, such as .Fact \"acme.raid.disks\", has the type of its fact. The API refuses a key that is not a fact key of the binary, and a field that the type does not have. Only an @fact.<key> reference in a string input, which must be a string, gives a list or an object as compact JSON.",
 			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
 		},
 		{
@@ -840,7 +840,7 @@ func extensionKeysText() string {
 	builtIn := facts.BuiltInKeys()
 	parts := make([]string, 0, len(builtIn))
 	for _, k := range builtIn {
-		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description+".")
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+".")
 	}
 	text := "The built-in keys: " + strings.Join(parts, " ")
 	keys, err := extensionKeysFn()
@@ -852,7 +852,7 @@ func extensionKeysText() string {
 	}
 	parts = make([]string, 0, len(keys))
 	for _, k := range keys {
-		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description)
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description)
 	}
 
 	return text + " The keys of the gohai extensions: " + strings.Join(parts, " ")

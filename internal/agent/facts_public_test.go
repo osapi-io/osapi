@@ -578,17 +578,17 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 	tests := []struct {
 		name         string
 		setupFunc    func()
-		validateFunc func(result map[string]any)
+		validateFunc func(result *facts.Registration)
 	}{
 		{
 			name:      "when cachedFacts is nil returns nil",
 			setupFunc: func() {},
-			validateFunc: func(result map[string]any) {
+			validateFunc: func(result *facts.Registration) {
 				s.Nil(result)
 			},
 		},
 		{
-			name: "when cachedFacts populated returns fact map",
+			name: "when cachedFacts populated returns the typed facts",
 			setupFunc: func() {
 				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 					Architecture: "amd64",
@@ -596,39 +596,12 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 					FQDN:         "test.local",
 				})
 			},
-			validateFunc: func(result map[string]any) {
-				s.Require().NotNil(result)
-				s.Equal("amd64", result["architecture"])
-				s.Equal(float64(4), result["cpu_count"])
-				s.Equal("test.local", result["fqdn"])
-			},
-		},
-		{
-			name: "when marshal fails returns nil",
-			setupFunc: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
+			validateFunc: func(result *facts.Registration) {
+				s.Equal(&facts.Registration{
 					Architecture: "amd64",
-				})
-				agent.SetMarshalJSON(func(_ interface{}) ([]byte, error) {
-					return nil, fmt.Errorf("marshal failure")
-				})
-			},
-			validateFunc: func(result map[string]any) {
-				s.Nil(result)
-			},
-		},
-		{
-			name: "when unmarshal fails returns nil",
-			setupFunc: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
-					Architecture: "amd64",
-				})
-				agent.SetUnmarshalJSON(func(_ []byte, _ interface{}) error {
-					return fmt.Errorf("unmarshal failure")
-				})
-			},
-			validateFunc: func(result map[string]any) {
-				s.Nil(result)
+					CPUCount:     4,
+					FQDN:         "test.local",
+				}, result)
 			},
 		},
 		{
@@ -655,10 +628,10 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 				})
 				wg.Wait()
 			},
-			validateFunc: func(result map[string]any) {
+			validateFunc: func(result *facts.Registration) {
 				s.Require().NotNil(result)
-				s.Equal("test-agent", result["fqdn"])
-				s.Equal(float64(49), result["cpu_count"])
+				s.Equal("test-agent", result.FQDN)
+				s.Equal(49, result.CPUCount)
 			},
 		},
 	}
@@ -677,21 +650,21 @@ func (s *FactsPublicTestSuite) TestAgentFacts() {
 	tests := []struct {
 		name         string
 		agent        *agent.Agent
-		validateFunc func(result map[string]any)
+		validateFunc func(result *facts.Registration)
 	}{
 		{
 			name:  "when the agent is not made yet returns nil",
 			agent: nil,
-			validateFunc: func(result map[string]any) {
+			validateFunc: func(result *facts.Registration) {
 				s.Nil(result)
 			},
 		},
 		{
 			name:  "when the agent is made returns its facts",
 			agent: s.testAgent,
-			validateFunc: func(result map[string]any) {
+			validateFunc: func(result *facts.Registration) {
 				s.Require().NotNil(result)
-				s.Equal("amd64", result["architecture"])
+				s.Equal("amd64", result.Architecture)
 			},
 		},
 	}

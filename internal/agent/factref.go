@@ -129,10 +129,9 @@ func lookupFact(
 	f *facts.Registration,
 	hostname string,
 ) (string, error) {
-	reg := factsMap(f)
-	if reg == nil {
+	if f == nil {
 		return "", fmt.Errorf("facts not available")
 	}
 
-	return facts.Resolve(key, reg, hostname)
+	return facts.Resolve(key, f, hostname)
 }

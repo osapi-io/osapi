@@ -21,15 +21,15 @@
 package facts_test
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
-	"math"
 	"reflect"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
@@ -37,6 +37,46 @@ import (
 
 type KeysPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *KeysPublicTestSuite) TearDownSubTest() {
+	facts.ResetMarshal()
+}
+
+// hidden is the fact of an extension with a field that JSON leaves out.
+type hidden struct {
+	Shown   string `json:"shown"`
+	Skipped string `json:"-"`
+}
+
+// extension is a gohai extension name, whose fact is a T.
+func extension[T any](
+	name string,
+) collector.Extension {
+	return collector.New(name, collector.CategoryHardware,
+		func(context.Context, source.Sources, collector.PriorResults) (*T, error) {
+			return nil, nil
+		})
+}
+
+// registration is the facts of an agent, with each built-in fact and the
+// fact of test.raid.
+func registration() *facts.Registration {
+	return &facts.Registration{
+		PrimaryInterface: "eth0",
+		Architecture:     "x86_64",
+		KernelVersion:    "6.8.0-51-generic",
+		FQDN:             "web-01.example.com",
+		Containerized:    true,
+		CPUCount:         4,
+		ServiceMgr:       "systemd",
+		PackageMgr:       "apt",
+		Interfaces:       []facts.NetworkInterface{{Name: "eth0", IPv4: "192.0.2.5"}},
+		Routes: []facts.Route{
+			{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
+		},
+		Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+	}
 }
 
 func (s *KeysPublicTestSuite) TestBuiltInKeys() {
@@ -47,14 +87,14 @@ func (s *KeysPublicTestSuite) TestBuiltInKeys() {
 		{
 			name: "when called has the hostname and each fact of the agent but its facts, with its type",
 			validateFunc: func(keys []facts.BuiltInKey) {
-				want := map[string]string{"": "string"}
+				want := map[string]reflect.Type{"": reflect.TypeFor[string]()}
 				t := reflect.TypeFor[facts.Registration]()
 				for i := range t.NumField() {
 					if name := jsontag.Name(t.Field(i)); name != "facts" {
-						want[name] = t.Field(i).Type.String()
+						want[name] = t.Field(i).Type
 					}
 				}
-				got := map[string]string{}
+				got := map[string]reflect.Type{}
 				for _, k := range keys {
 					got[k.Field] = k.Type
 					s.NotEmpty(k.Description)
@@ -180,14 +220,14 @@ func (s *KeysPublicTestSuite) TestExtensionKeys() {
 					{
 						Key:         "test.raid",
 						Extension:   "test.raid",
-						Type:        "collectorstest.Raid",
-						Description: "The fact of the gohai extension test.raid, as compact JSON.",
+						Type:        reflect.TypeFor[collectorstest.Raid](),
+						Description: "The fact of the gohai extension test.raid.",
 					},
 					{
 						Key:         "test.raid.disks",
 						Extension:   "test.raid",
 						Field:       "disks",
-						Type:        "[]string",
+						Type:        reflect.TypeFor[[]string](),
 						Description: "The field disks of the fact of the gohai extension test.raid.",
 					},
 				}, keys)
@@ -205,21 +245,12 @@ func (s *KeysPublicTestSuite) TestExtensionKeys() {
 func (s *KeysPublicTestSuite) TestKeysOf() {
 	tests := []struct {
 		name         string
-		specs        []collectors.Spec
-		err          error
+		exts         []collector.Extension
 		validateFunc func(keys []facts.ExtensionKey, err error)
 	}{
 		{
-			name: "when gohai cannot describe the extensions",
-			err:  errors.New("no catalog"),
-			validateFunc: func(keys []facts.ExtensionKey, err error) {
-				s.EqualError(err, "describe the gohai extensions: no catalog")
-				s.Nil(keys)
-			},
-		},
-		{
-			name:  "when an extension has the name of a built-in key",
-			specs: []collectors.Spec{{Name: facts.KeyInterfacePrimary}},
+			name: "when an extension has the name of a built-in key",
+			exts: []collector.Extension{extension[int](facts.KeyInterfacePrimary)},
 			validateFunc: func(keys []facts.ExtensionKey, err error) {
 				s.EqualError(err, "the gohai extension interface.primary has the name of a "+
 					"built-in fact key: give it another name")
@@ -227,151 +258,117 @@ func (s *KeysPublicTestSuite) TestKeysOf() {
 			},
 		},
 		{
-			name: "when the fact of an extension has no fields, it has the whole fact",
-			specs: []collectors.Spec{
-				{Name: "acme.count", Constructor: "collector.Of[int].NewWith(src)"},
-			},
+			name: "when the fact of an extension is not a struct, it has the whole fact",
+			exts: []collector.Extension{extension[int]("acme.count")},
 			validateFunc: func(keys []facts.ExtensionKey, err error) {
 				s.Require().NoError(err)
 				s.Equal([]facts.ExtensionKey{{
 					Key:         "acme.count",
 					Extension:   "acme.count",
-					Type:        "int",
-					Description: "The fact of the gohai extension acme.count, as compact JSON.",
+					Type:        reflect.TypeFor[int](),
+					Description: "The fact of the gohai extension acme.count.",
 				}}, keys)
 			},
 		},
+		{
+			name: "when a field of the fact has no JSON name, it has no key",
+			exts: []collector.Extension{extension[hidden]("acme.hidden")},
+			validateFunc: func(keys []facts.ExtensionKey, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(keys, 2)
+				s.Equal("acme.hidden.shown", keys[1].Key)
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(facts.ExportKeysOf(tt.specs, tt.err))
+			tt.validateFunc(facts.ExportKeysOf(tt.exts))
 		})
 	}
 }
 
-func (s *KeysPublicTestSuite) TestValue() {
+func (s *KeysPublicTestSuite) TestType() {
 	tests := []struct {
-		name         string
-		key          string
-		facts        map[string]any
-		validateFunc func(got string, err error)
+		name     string
+		key      string
+		want     reflect.Type
+		wantKnow bool
 	}{
 		{
-			name:  "when a field is a list, it is compact JSON",
-			key:   "test.raid.disks",
-			facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda", "sdb"}}},
-			validateFunc: func(got string, err error) {
-				s.Require().NoError(err)
-				s.Equal(`["sda","sdb"]`, got)
-			},
+			name:     "when a built-in key is a list",
+			key:      facts.KeyInterfaces,
+			want:     reflect.TypeFor[[]facts.NetworkInterface](),
+			wantKnow: true,
 		},
 		{
-			name:  "when a field is a string, it is the string",
-			key:   "test.raid.disks",
-			facts: map[string]any{"test.raid": map[string]any{"disks": "sda"}},
-			validateFunc: func(got string, err error) {
-				s.Require().NoError(err)
-				s.Equal("sda", got)
-			},
+			name:     "when a key is a field of a gohai extension",
+			key:      collectorstest.Name + ".disks",
+			want:     reflect.TypeFor[[]string](),
+			wantKnow: true,
 		},
-		{
-			name:  "when a field is a number, it is its text",
-			key:   "test.raid.disks",
-			facts: map[string]any{"test.raid": map[string]any{"disks": float64(2)}},
-			validateFunc: func(got string, err error) {
-				s.Require().NoError(err)
-				s.Equal("2", got)
-			},
-		},
-		{
-			name:  "when the key is the whole fact, it is compact JSON",
-			key:   "test.raid",
-			facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
-			validateFunc: func(got string, err error) {
-				s.Require().NoError(err)
-				s.Equal(`{"disks":["sda"]}`, got)
-			},
-		},
-		{
-			name:  "when the host has no fact of the extension",
-			key:   "test.raid.disks",
-			facts: nil,
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `the host has no fact "test.raid.disks"`)
-			},
-		},
-		{
-			name:  "when the fact has no such field",
-			key:   "test.raid.disks",
-			facts: map[string]any{"test.raid": map[string]any{}},
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `the host has no fact "test.raid.disks"`)
-			},
-		},
-		{
-			name:  "when no extension has the key",
-			key:   "acme.raid.disks",
-			facts: map[string]any{"acme.raid": map[string]any{"disks": 2}},
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `unknown fact key "acme.raid.disks"`)
-			},
-		},
-		{
-			name:  "when the value does not encode as JSON",
-			key:   "test.raid.disks",
-			facts: map[string]any{"test.raid": map[string]any{"disks": math.NaN()}},
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `fact "test.raid.disks": json: unsupported value: NaN`)
-			},
-		},
+		{name: "when a key is not a fact key", key: "custom.gateway"},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(facts.Value(tt.key, tt.facts))
+			got, ok := facts.Type(tt.key)
+			s.Equal(tt.wantKnow, ok)
+			s.Equal(tt.want, got)
 		})
 	}
 }
 
-// agentFacts are the facts of an agent as the JSON names of
-// facts.Registration, as a template reads them.
-func (s *KeysPublicTestSuite) agentFacts() map[string]any {
-	data, err := json.Marshal(facts.Registration{
-		PrimaryInterface: "eth0",
-		Architecture:     "x86_64",
-		KernelVersion:    "6.8.0-51-generic",
-		FQDN:             "web-01.example.com",
-		Containerized:    true,
-		CPUCount:         4,
-		ServiceMgr:       "systemd",
-		PackageMgr:       "apt",
-		Interfaces:       []facts.NetworkInterface{{Name: "eth0", IPv4: "10.0.0.5"}},
-		Routes: []facts.Route{
-			{Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0"},
-		},
-		Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
-	})
-	s.Require().NoError(err)
-	var reg map[string]any
-	s.Require().NoError(json.Unmarshal(data, &reg))
-
-	return reg
-}
-
-func (s *KeysPublicTestSuite) TestResolve() {
+func (s *KeysPublicTestSuite) TestTyped() {
 	tests := []struct {
 		name         string
 		key          string
+		reg          *facts.Registration
 		hostname     string
-		empty        bool
-		validateFunc func(got string, err error)
+		setup        func()
+		validateFunc func(got any, err error)
 	}{
+		{
+			name: "when a built-in fact is a number, it is an int",
+			key:  facts.KeyCPUCount,
+			reg:  registration(),
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal(4, got)
+			},
+		},
+		{
+			name: "when a built-in fact is a list, it is the list of its type",
+			key:  facts.KeyRoutes,
+			reg:  registration(),
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal([]facts.Route{
+					{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
+				}, got)
+			},
+		},
+		{
+			name: "when a fact that JSON always has is false, the host has it",
+			key:  facts.KeyContainerized,
+			reg:  &facts.Registration{},
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal(false, got)
+			},
+		},
+		{
+			name: "when the agent has not collected its facts, the host has no fact",
+			key:  facts.KeyArch,
+			validateFunc: func(_ any, err error) {
+				s.EqualError(err, `the host has no fact "arch"`)
+			},
+		},
 		{
 			name:     "when the key is hostname, it is the name of the agent",
 			key:      facts.KeyHostname,
 			hostname: "web-01",
-			validateFunc: func(got string, err error) {
+			validateFunc: func(got any, err error) {
 				s.Require().NoError(err)
 				s.Equal("web-01", got)
 			},
@@ -379,54 +376,62 @@ func (s *KeysPublicTestSuite) TestResolve() {
 		{
 			name: "when the agent has no name, it has no hostname",
 			key:  facts.KeyHostname,
-			validateFunc: func(_ string, err error) {
+			validateFunc: func(_ any, err error) {
 				s.EqualError(err, `the host has no fact "hostname"`)
 			},
 		},
 		{
-			name: "when each built-in key is a field of the facts of the agent",
-			validateFunc: func(_ string, _ error) {
-				want := map[string]string{
-					facts.KeyInterfacePrimary: "eth0",
-					facts.KeyArch:             "x86_64",
-					facts.KeyKernel:           "6.8.0-51-generic",
-					facts.KeyFQDN:             "web-01.example.com",
-					facts.KeyContainerized:    "true",
-					facts.KeyCPUCount:         "4",
-					facts.KeyServiceManager:   "systemd",
-					facts.KeyPackageManager:   "apt",
-					facts.KeyInterfaces:       `[{"ipv4":"10.0.0.5","name":"eth0"}]`,
-					facts.KeyRoutes:           `[{"destination":"0.0.0.0","gateway":"10.0.0.1","interface":"eth0"}]`,
-				}
-				got := map[string]string{}
-				for key := range want {
-					v, err := facts.Resolve(key, s.agentFacts(), "web-01")
-					s.Require().NoError(err)
-					got[key] = v
-				}
-				s.Equal(want, got)
-			},
-		},
-		{
-			name:  "when the facts do not have a built-in fact",
-			key:   facts.KeyArch,
-			empty: true,
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `the host has no fact "arch"`)
-			},
-		},
-		{
-			name: "when the key is a field of a gohai extension",
-			key:  "test.raid.disks",
-			validateFunc: func(got string, err error) {
+			name: "when the key is the whole fact of a gohai extension, it is the type of the fact",
+			key:  collectorstest.Name,
+			reg:  registration(),
+			validateFunc: func(got any, err error) {
 				s.Require().NoError(err)
-				s.Equal(`["sda"]`, got)
+				s.Equal(collectorstest.Raid{Disks: []string{"sda"}}, got)
+			},
+		},
+		{
+			name: "when the key is a field of a gohai extension, it is the type of the field",
+			key:  collectorstest.Name + ".disks",
+			reg:  registration(),
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"sda"}, got)
+			},
+		},
+		{
+			name: "when the host has no fact of the extension",
+			key:  collectorstest.Name + ".disks",
+			reg:  &facts.Registration{},
+			validateFunc: func(_ any, err error) {
+				s.EqualError(err, `the host has no fact "test.raid.disks"`)
+			},
+		},
+		{
+			name: "when the fact of the extension does not decode into its type",
+			key:  collectorstest.Name + ".disks",
+			reg: &facts.Registration{
+				Facts: map[string]any{"test.raid": map[string]any{"disks": 5}},
+			},
+			validateFunc: func(_ any, err error) {
+				s.ErrorContains(err, `fact "test.raid.disks": json: cannot unmarshal`)
+			},
+		},
+		{
+			name: "when the fact of the extension does not encode",
+			key:  collectorstest.Name,
+			reg:  registration(),
+			setup: func() {
+				facts.SetMarshal(func(any) ([]byte, error) { return nil, errors.New("no") })
+			},
+			validateFunc: func(_ any, err error) {
+				s.EqualError(err, `fact "test.raid": no`)
 			},
 		},
 		{
 			name: "when the key is not a fact key",
 			key:  "custom.gateway",
-			validateFunc: func(_ string, err error) {
+			reg:  registration(),
+			validateFunc: func(_ any, err error) {
 				s.EqualError(err, `unknown fact key "custom.gateway"`)
 			},
 		},
@@ -434,11 +439,113 @@ func (s *KeysPublicTestSuite) TestResolve() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			reg := s.agentFacts()
-			if tt.empty {
-				reg = map[string]any{}
+			if tt.setup != nil {
+				tt.setup()
 			}
-			tt.validateFunc(facts.Resolve(tt.key, reg, tt.hostname))
+			tt.validateFunc(facts.Typed(tt.key, tt.reg, tt.hostname))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestField() {
+	tests := []struct {
+		name         string
+		field        string
+		validateFunc func(got any, err error)
+	}{
+		{
+			name:  "when the struct has the field, it is its value",
+			field: "fqdn",
+			validateFunc: func(got any, err error) {
+				s.Require().NoError(err)
+				s.Equal("web-01.example.com", got)
+			},
+		},
+		{
+			name:  "when the struct has no field of the name, the host has no fact",
+			field: "nope",
+			validateFunc: func(_ any, err error) {
+				s.EqualError(err, `the host has no fact "x"`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(facts.ExportField("x", reflect.ValueOf(*registration()), tt.field))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestResolve() {
+	tests := []struct {
+		name         string
+		key          string
+		reg          *facts.Registration
+		setup        func()
+		validateFunc func(got string, err error)
+	}{
+		{
+			name: "when each built-in key is a fact of the agent, a string is its text and another value compact JSON",
+			validateFunc: func(_ string, _ error) {
+				want := map[string]string{
+					facts.KeyInterfacePrimary: "eth0",
+					facts.KeyHostname:         "web-01",
+					facts.KeyArch:             "x86_64",
+					facts.KeyKernel:           "6.8.0-51-generic",
+					facts.KeyFQDN:             "web-01.example.com",
+					facts.KeyContainerized:    "true",
+					facts.KeyCPUCount:         "4",
+					facts.KeyServiceManager:   "systemd",
+					facts.KeyPackageManager:   "apt",
+					facts.KeyInterfaces:       `[{"name":"eth0","ipv4":"192.0.2.5"}]`,
+					facts.KeyRoutes:           `[{"destination":"0.0.0.0","gateway":"192.0.2.1","interface":"eth0"}]`,
+				}
+				got := map[string]string{}
+				for key := range want {
+					v, err := facts.Resolve(key, registration(), "web-01")
+					s.Require().NoError(err)
+					got[key] = v
+				}
+				s.Equal(want, got)
+			},
+		},
+		{
+			name: "when the key is a field of a gohai extension, it is compact JSON",
+			key:  "test.raid.disks",
+			reg:  registration(),
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(`["sda"]`, got)
+			},
+		},
+		{
+			name: "when the facts do not have a built-in fact",
+			key:  facts.KeyArch,
+			reg:  &facts.Registration{},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "arch"`)
+			},
+		},
+		{
+			name: "when a value does not encode",
+			key:  facts.KeyCPUCount,
+			reg:  registration(),
+			setup: func() {
+				facts.SetMarshal(func(any) ([]byte, error) { return nil, errors.New("no") })
+			},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `fact "cpu.count": no`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+			tt.validateFunc(facts.Resolve(tt.key, tt.reg, "web-01"))
 		})
 	}
 }

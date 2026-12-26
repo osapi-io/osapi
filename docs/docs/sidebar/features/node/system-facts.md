@@ -93,21 +93,21 @@ is. The agent resolves it before it runs the operation.
 
 ### Available references
 
-| Reference                       | Resolves to                              | Example value              |
-| ------------------------------- | ---------------------------------------- | -------------------------- |
-| `@fact.hostname`                | The hostname of the agent                | `web-01`                   |
-| `@fact.arch`                    | CPU architecture                         | `x86_64`                   |
-| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`         |
-| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com`       |
-| `@fact.interface.primary`       | The default route interface              | `eth0`                     |
-| `@fact.containerized`           | The agent runs in a container            | `true`                     |
-| `@fact.cpu.count`               | The number of logical CPUs               | `8`                        |
-| `@fact.service.manager`         | The service manager                      | `systemd`                  |
-| `@fact.package.manager`         | The package manager                      | `apt`                      |
-| `@fact.interfaces`              | The network interfaces, as compact JSON  | `[{"name":"eth0"}]`        |
-| `@fact.routes`                  | The routing table, as compact JSON       | `[{"gateway":"10.0.0.1"}]` |
-| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`            |
-| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`        |
+| Reference                       | Resolves to                              | Example value               |
+| ------------------------------- | ---------------------------------------- | --------------------------- |
+| `@fact.hostname`                | The hostname of the agent                | `web-01`                    |
+| `@fact.arch`                    | CPU architecture                         | `x86_64`                    |
+| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`          |
+| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com`        |
+| `@fact.interface.primary`       | The default route interface              | `eth0`                      |
+| `@fact.containerized`           | The agent runs in a container            | `true`                      |
+| `@fact.cpu.count`               | The number of logical CPUs               | `8`                         |
+| `@fact.service.manager`         | The service manager                      | `systemd`                   |
+| `@fact.package.manager`         | The package manager                      | `apt`                       |
+| `@fact.interfaces`              | The network interfaces, as compact JSON  | `[{"name":"eth0"}]`         |
+| `@fact.routes`                  | The routing table, as compact JSON       | `[{"gateway":"192.0.2.1"}]` |
+| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`             |
+| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`         |
 
 A built-in key names its fact in lowercase words with no underscore: a noun,
 such as `arch`, and a qualifier of the noun after a dot, such as
@@ -215,7 +215,10 @@ booleans.
 A template reads a fact with the same key as a reference, such as
 `{{ .Fact "interface.primary" }}`, `{{ .Fact "cpu.count" }}` or
 `{{ .Fact "acme.raid.disks" }}`. Each fact has a key, and a template reads a
-fact only with `.Fact`.
+fact only with `.Fact`. In a template, the value has the Go type of the key: a
+template goes over a list with `range`, such as
+`{{ range .Fact "interfaces" }}{{ .Name }}{{ end }}`. Only a reference in a
+string gives a list or an object as compact JSON.
 [Template rendering](../config/file-management.md#template-rendering) has the
 fields of a template.
 

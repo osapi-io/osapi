@@ -29,6 +29,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -38,7 +39,7 @@ var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrU
 // linux deploys objects through the object and managedfile building blocks.
 // A template reads the agent's facts, from the host, with .Fact "<key>".
 type linux struct {
-	facts   func() map[string]any
+	facts   func() *facts.Registration
 	objects object.Provider
 	files   managedfile.Provider
 	h       host.Host
@@ -225,7 +226,7 @@ func (l *linux) owned(
 }
 
 // factsNow are the agent's facts now, or none when the host gives none.
-func (l *linux) factsNow() map[string]any {
+func (l *linux) factsNow() *facts.Registration {
 	if l.facts == nil {
 		return nil
 	}
