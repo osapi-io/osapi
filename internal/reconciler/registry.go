@@ -75,9 +75,19 @@ func Ended(
 func Register(
 	d *Definition,
 ) *Definition {
+	return RegisterBy(d, wiring.Caller())
+}
+
+// RegisterBy is Register for a package that registers d for the package by,
+// such as the extension kit of the SDK for the package that called it. The
+// error of a second registration names by.
+func RegisterBy(
+	d *Definition,
+	by string,
+) *Definition {
 	mu.Lock()
 	defer mu.Unlock()
-	by := wiring.Caller()
+
 	if prev, ok := registry[d.Name]; ok {
 		if prev != d {
 			wiring.Duplicate("reconciler", d.Name, registeredBy[d.Name], by)
