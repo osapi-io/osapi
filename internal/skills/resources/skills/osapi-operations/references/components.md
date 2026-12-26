@@ -408,6 +408,8 @@ template reads it as `{{ .Fact "acme.raid.disks" }}`.
 The agent leaves out the fact of an extension that failed, or a fact over 64
 KiB, and logs a warning with its name. `agent.facts.disabled` in the config of
 the agent lists the collectors that it does not run, such as `acme.raid`.
+[Add a gohai extension to osapi](https://osapi-io.github.io/osapi/sidebar/operate/add-a-gohai-extension)
+tells how to build osapi with an extension and put the build on the hosts.
 
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process

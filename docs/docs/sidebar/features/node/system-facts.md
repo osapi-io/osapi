@@ -60,6 +60,8 @@ A custom build of osapi can have gohai extensions. The agent collects the fact
 of each gohai extension of its binary with the built-in facts. It also collects
 an extension that is opt-in, because the build selected it.
 `osapi agent extension list` shows the gohai extensions of a binary.
+[Add a gohai extension to osapi](../../operate/add-a-gohai-extension.md) tells
+how to build osapi with one.
 
 The agent puts the fact of each extension under its name in `facts`:
 
@@ -271,6 +273,8 @@ agent publishes the built-in facts without the fact of that extension.
   commands
 - [Network Management](../networking/network-management.md): use `@fact.*` in
   DNS queries
+- [Add a gohai extension to osapi](../../operate/add-a-gohai-extension.md):
+  build osapi with the fact of a gohai extension
 - [Node Management](node-management.md): an overview of agent and node commands
 - [Configuration](../../operate/plan.md#the-config-file): the facts interval and
   the KV settings
