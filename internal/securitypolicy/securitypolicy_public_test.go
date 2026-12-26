@@ -59,10 +59,12 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 	tests := []struct {
 		name      string
 		behaviors []*behavior.Behavior
-		files     securitypolicy.Agent
-		want      []string
-		wantNot   []string
-		wantErr   string
+		// specs are the collectors of the binary, or none.
+		specs   func() []collectors.Spec
+		files   securitypolicy.Agent
+		want    []string
+		wantNot []string
+		wantErr string
 	}{
 		{
 			name:      "with no behaviors, the module has only its header",
@@ -154,6 +156,25 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			},
 			wantErr: "agent.yaml has no SELinux label in securitypolicy: add it to pathLabels",
 		},
+		{
+			name: "the reads that a gohai extension of the binary declares for a host with content",
+			specs: func() []collectors.Spec {
+				specs, err := collectors.Extensions()
+				s.Require().NoError(err)
+
+				return specs
+			},
+			want: []string{
+				// /srv/test-raid
+				"(optional osapi_agent_read_var_t_dir (allow osapi_agent_t var_t " +
+					"(dir (getattr open read search))))\n",
+				// ~/.config/test-raid
+				"(optional osapi_agent_home_config_home_t_file (allow osapi_agent_t config_home_t " +
+					"(file (getattr open read map ioctl))))\n",
+				"(optional osapi_agent_home_user_home_dir_t (allow osapi_agent_t user_home_dir_t " +
+					"(dir (search))))\n",
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -162,7 +183,11 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			if tc.files != (securitypolicy.Agent{}) {
 				files = tc.files
 			}
-			got, err := securitypolicy.SELinux(tc.behaviors, nil, files)
+			var specs []collectors.Spec
+			if tc.specs != nil {
+				specs = tc.specs()
+			}
+			got, err := securitypolicy.SELinux(tc.behaviors, specs, files)
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 				return
@@ -229,7 +254,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 
 				return specs
 			},
-			want: []string{"  " + collectorstest.File + "{,/**} r,\n"},
+			want: []string{
+				"  " + collectorstest.File + "{,/**} r,\n",
+				// The reads that it declares for a host with content.
+				"  " + collectorstest.ContentDir + "{,/**} r,\n",
+				"  /**/.config/test-raid{,/**} r,\n",
+				"  /{,usr/,usr/local/}{,s}bin/mdadm ix,\n",
+			},
 		},
 		{
 			name:    "a file of the agent that cannot be a path of the profile",
@@ -601,8 +632,15 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 		{
 			name:    "SELinux: a watch of a path with no label",
 			render:  securitypolicy.SELinuxAgent,
-			rules:   rule(securitypolicy.Watch, "/srv"),
-			wantErr: "/srv has no SELinux label in securitypolicy: add it to pathLabels",
+			rules:   rule(securitypolicy.Watch, "/mnt"),
+			wantErr: "/mnt has no SELinux label in securitypolicy: add it to pathLabels",
+		},
+		{
+			name:   "SELinux: a read of /srv is a read of var_t",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/srv/acme"),
+			want: "(optional osapi_agent_read_var_t_file (allow osapi_agent_t var_t " +
+				"(file (getattr open read map ioctl))))",
 		},
 		{
 			name:   "SELinux: the module store of SELinux has its own type",
@@ -630,6 +668,37 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			render:  securitypolicy.SELinuxAgent,
 			rules:   rule(securitypolicy.Read, "~/.gnupg/pubring.kbx"),
 			wantErr: "~/.gnupg/pubring.kbx has no SELinux label in securitypolicy: add it to homePathLabels",
+		},
+		{
+			name:   "SELinux: a read in ~/.config of each user reads config_home_t",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "~/.config/acme/raid.conf"),
+			want: "(optional osapi_agent_home_config_home_t_file (allow osapi_agent_t config_home_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:    "AppArmor: a read that is not an absolute path",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "srv/acme"),
+			wantErr: "read srv/acme cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a read that is not clean",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/../etc/shadow"),
+			wantErr: "read /srv/../etc/shadow cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a write in a home",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Write, "~/.config/acme"),
+			wantErr: "write ~/.config/acme cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a program by its path, not its name",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Run, "/usr/sbin/mdadm"),
+			wantErr: "run /usr/sbin/mdadm cannot be a path of the AppArmor profile",
 		},
 		{
 			name:   "AppArmor: a program that the caller names",
@@ -736,7 +805,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			name:   "AppArmor: a read in the home of each user, wherever the home is",
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Read, "~/.ssh/authorized_keys"),
-			want:   "/**/.ssh/authorized_keys r,",
+			want:   "/**/.ssh/authorized_keys{,/**} r,",
 		},
 		{
 			name:   "AppArmor: a network family with no rule",

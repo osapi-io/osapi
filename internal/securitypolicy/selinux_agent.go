@@ -82,6 +82,7 @@ var pathLabels = map[string][]string{
 	"/run/systemd/userdb":              {"systemd_userdbd_runtime_t"},
 	"/run/udev":                        {"udev_var_run_t"},
 	"/run/user":                        {"user_tmp_t"},
+	"/srv":                             {"var_t"},
 	"/sys":                             {"sysfs_t"},
 	"/sys/fs/cgroup":                   {"cgroup_t"},
 	"/sys/fs/selinux":                  {"security_t"},
@@ -145,7 +146,8 @@ var homeLabels = []string{
 // ssh_home_t is also the type of the private keys in ~/.ssh: only the modes
 // of the files keep them closed to the agent.
 var homePathLabels = map[string][]string{
-	".ssh": {"ssh_home_t"},
+	".config": {"config_home_t"},
+	".ssh":    {"ssh_home_t"},
 }
 
 // homeRules are the rules of a read of rest in the home of each user: the

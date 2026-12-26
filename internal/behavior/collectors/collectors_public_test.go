@@ -130,7 +130,7 @@ func (s *CollectorsPublicTestSuite) TestExtensions() {
 		validateFunc func(specs []collectors.Spec, err error)
 	}{
 		{
-			name: "when the binary has a gohai extension, gohai describes its fields and reads",
+			name: "when the binary has a gohai extension, gohai describes its fields and reads, the declared reads too",
 			validateFunc: func(specs []collectors.Spec, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(specs, 1)
@@ -139,6 +139,15 @@ func (s *CollectorsPublicTestSuite) TestExtensions() {
 				s.Equal("collector.Of[collectorstest.Raid].NewWith(src)", specs[0].Constructor)
 				s.Contains(specs[0].Reads, collectors.Reads{
 					Platform: "debian",
+					Files: []string{
+						collectorstest.File,
+						collectorstest.ContentDir,
+						collectorstest.HomeFile,
+					},
+					Commands: []string{collectorstest.ContentCommand},
+				})
+				s.Contains(specs[0].Reads, collectors.Reads{
+					Platform: "darwin",
 					Files:    []string{collectorstest.File},
 					Commands: []string{},
 				})

@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collector"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
@@ -39,6 +40,14 @@ const Name = "test.raid"
 
 // File is the file that the extension reads: the names of the disks.
 const File = "/etc/test-raid.conf"
+
+// The reads that the extension declares for a Linux host with content, past
+// File: a directory, a file in the home of each user, and a command.
+const (
+	ContentDir     = "/srv/test-raid"
+	HomeFile       = "~/.config/test-raid"
+	ContentCommand = "mdadm --detail <device>"
+)
 
 // Raid is the fact of the extension.
 type Raid struct {
@@ -55,10 +64,26 @@ var Extension = collector.New(
 	collect,
 	collector.OptIn(),
 	collector.Unprivileged(),
+	collector.ContentReads(contentReads),
 )
 
 func init() {
 	gohai.Register(Extension)
+}
+
+// contentReads are the reads of a Linux host with content. The extension
+// reads nothing more on macOS.
+func contentReads(
+	platform string,
+) collector.Reads {
+	if platform == family.Darwin {
+		return collector.Reads{}
+	}
+
+	return collector.Reads{
+		Files:    []string{ContentDir, HomeFile},
+		Commands: []string{ContentCommand},
+	}
 }
 
 // collect is the fact of the host of src: each word of File, with an error
