@@ -61,7 +61,7 @@ type FileUpdateRequest struct {
 	Mode        string            `doc:"Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644" json:"mode,omitempty" validate:"omitempty,file_mode,plain_mode"`
 	Owner       string            `doc:"User that owns the file; left as written when empty" json:"owner,omitempty" validate:"omitempty,account_name"`
 	Group       string            `doc:"Group that owns the file; left as written when empty" json:"group,omitempty" validate:"omitempty,account_name"`
-	ContentType types.ContentType `doc:"How the object or the content is written: raw as it is, or template rendered with .Facts, .Fact, .Vars and .Hostname; the object's own when empty, or raw for content" json:"content_type,omitempty" validate:"omitempty,enum"`
+	ContentType types.ContentType `doc:"How the object or the content is written: raw as it is, or template rendered with .Fact, .Vars and .Hostname; the object's own when empty, or raw for content" json:"content_type,omitempty" validate:"omitempty,enum"`
 	Vars        map[string]string `doc:"The vars of a template, as key=value; a key or a value has no line breaks" json:"vars,omitempty" validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak"`
 }
 
@@ -157,7 +157,7 @@ var Group = endpoint.Define(
 		Permission("file:write").
 		Returns("Each target host's result, with whether it changed.").
 		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
-		Explain("Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.").
+		Explain("Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.").
 		Example("--target web-01 --object-name example.conf --path /etc/osapi-file-example.conf", "Deploy a file").
 		Example("--target web-01 --object-name example.conf.tmpl --path /etc/osapi-file-example.conf --vars port=8080", "Render a template").
 		Example("--target web-01 --object-name example.conf --path /etc/osapi-file-example.conf", "A file that holds the object").

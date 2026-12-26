@@ -310,7 +310,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.Facts func() map[string]any",
-			Does: "The facts that the agent collected last, by their JSON names, as a func that returns them. A template that the provider renders with behavior.Render reads them as .Facts. The tests give none, so a template example reads only its vars.",
+			Does: "The facts that the agent collected last, by their JSON names, as a func that returns them. A template that the provider renders with behavior.Render reads them with .Fact \"<key>\". The tests give none, so a template example reads only its vars.",
 			When: "Only to render a template that a person uploaded. A value that the provider uses itself comes from a gohai collector.",
 		},
 		{
@@ -729,7 +729,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{
@@ -762,12 +762,6 @@ var Spec = guide.Spec{
 			Name: ".Hostname",
 			Does: "The hostname of the agent that renders the template.",
 			When: "For a value that names the host.",
-		},
-		{
-			Kind: KindTemplate,
-			Name: ".Facts.<key>",
-			Does: "A fact of the agent that renders the template by its JSON name, for a fact that has no @fact. key, such as cpu_count or interfaces. A fact that has a key is .Fact \"<key>\". Facts are known only on each host, so a fact that a host does not have fails on that host.",
-			When: "For a value that differs from host to host.",
 		},
 		{
 			Kind: KindTemplate,
@@ -820,20 +814,14 @@ var Spec = guide.Spec{
 	},
 }
 
-// CurrentSpec is Spec, with factKeys, the keys that .Facts has, added to
-// that term, and the keys of the gohai extensions of the binary added to
-// that of .Fact. Thus the lists agree with the binary.
-func CurrentSpec(
-	factKeys ...string,
-) guide.Spec {
+// CurrentSpec is Spec, with each fact key of the binary added to the term
+// of .Fact. Thus the list agrees with the binary.
+func CurrentSpec() guide.Spec {
 	spec := guide.Spec{
 		Kinds: append([]guide.Kind(nil), Spec.Kinds...),
 		Terms: append([]guide.Term(nil), Spec.Terms...),
 	}
 	for i, t := range spec.Terms {
-		if t.Name == ".Facts.<key>" && len(factKeys) > 0 {
-			spec.Terms[i].Does += " The keys: " + strings.Join(factKeys, ", ") + "."
-		}
 		if t.Name == `.Fact "<key>"` {
 			spec.Terms[i].Does += " " + extensionKeysText()
 		}

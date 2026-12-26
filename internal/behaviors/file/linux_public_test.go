@@ -186,7 +186,7 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 			setup: func() {
 				s.objects.EXPECT().Object(gomock.Any(), "t").Return(
 					object.Object{
-						Name: "t", Content: "{{ .Facts.architecture }}", SHA256: "object",
+						Name: "t", Content: `{{ .Fact "arch" }}`, SHA256: "object",
 					}, nil)
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, f managedfile.File) (bool, error) {

@@ -37,12 +37,13 @@ import (
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
-// TemplateData is what a template that a behavior renders can read. A field
+// TemplateData is the data of a template that a behavior renders. A field
 // with the rule template=<vars> holds such a template, and the input field
 // named <vars> holds its .Vars.
 type TemplateData struct {
 	// Facts are the facts of the agent that renders the template, by their
-	// JSON names, such as architecture.
+	// JSON names, such as architecture. A template reads them only with
+	// .Fact "<key>".
 	Facts map[string]any
 	// Vars are the values that the request gives, from the field that the
 	// template tag names.
@@ -51,21 +52,29 @@ type TemplateData struct {
 	Hostname string
 }
 
+// fieldFact is the method Fact of view.
+const fieldFact = "Fact"
+
+// templateFields are the names that a template can start a field with, the
+// fields and the method of view.
+var templateFields = []string{fieldFact, "Vars", "Hostname"}
+
+// view is what a template reads of TemplateData: .Fact, .Vars and .Hostname,
+// and not the facts by their JSON names, so that a fact has one form.
+type view struct {
+	Vars     map[string]string
+	Hostname string
+	facts    map[string]any
+}
+
 // Fact is a fact of the agent by the key of its @fact. reference, such as
 // {{ .Fact "interface.primary" }} or {{ .Fact "acme.raid.disks" }}, a key of
 // a gohai extension: a string as it is, and another value as compact JSON.
-func (d TemplateData) Fact(
+func (v view) Fact(
 	key string,
 ) (string, error) {
-	return facts.Resolve(key, d.Facts, d.Hostname)
+	return facts.Resolve(key, v.facts, v.Hostname)
 }
-
-// fieldFact is the method Fact of TemplateData.
-const fieldFact = "Fact"
-
-// templateFields are the fields and the methods of TemplateData, the names
-// that a template can start a field with.
-var templateFields = []string{"Facts", fieldFact, "Vars", "Hostname"}
 
 // Render renders text, a template, with data. A key that data does not have
 // is an error, not an empty value.
@@ -79,7 +88,10 @@ func Render(
 	}
 
 	var buf bytes.Buffer
-	if err := t.Execute(&buf, data); err != nil {
+	if err := t.Execute(
+		&buf,
+		view{Vars: data.Vars, Hostname: data.Hostname, facts: data.Facts},
+	); err != nil {
 		return "", fmt.Errorf("render template: %w", err)
 	}
 
@@ -149,7 +161,7 @@ func init() {
 
 // checkTemplate says why the template in fl does not render on a host, before
 // a job is queued: it does not parse, it starts a field with other than
-// .Facts, .Fact, .Vars or .Hostname, it reads a .Fact "<key>" that is not a
+// .Fact, .Vars or .Hostname, it reads a .Fact "<key>" that is not a
 // fact key of the binary, or it reads a .Vars.<name> that the field that the
 // rule names does not have. The values of the facts are known only
 // on each host, so they are not checked here.
@@ -178,7 +190,7 @@ func checkTemplate(
 		switch {
 		case !slices.Contains(templateFields, field[0]):
 			return fmt.Sprintf(
-				"reads .%s; a template reads only .Facts, .Fact, .Vars and .Hostname",
+				"reads .%s; a template reads only .Fact, .Vars and .Hostname",
 				strings.Join(field, "."),
 			), nil
 		case field[0] == fieldFact && len(field) > 1 && !facts.IsKnownKey(field[1]):

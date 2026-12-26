@@ -87,7 +87,6 @@ message internal/job/client/pending_public_test.go 1
 message internal/job/client/signing_public_test.go 2
 message internal/job/client/span_public_test.go 6
 message internal/job/hostname_public_test.go 3
-message internal/job/types_public_test.go 1
 message internal/natsauth/natsauth_public_test.go 13
 message internal/natscallout/natscallout_public_test.go 1
 message internal/natsjwt/natsjwt_public_test.go 3

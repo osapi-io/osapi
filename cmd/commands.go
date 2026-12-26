@@ -81,7 +81,6 @@ import (
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -289,7 +288,7 @@ func dslPages() []clidocs.DSL {
 			Intro: "Each part of a behavior definition: what it makes osapi do, and when to use it. " +
 				"`osapi dsl behavior spec get` prints the same list from this build. " +
 				"[Building a behavior](../behaviors.md) tells how to write one.",
-			Spec: sdktypes.Append(collectors.Append(behavior.CurrentSpec(job.FactKeys()...))),
+			Spec: sdktypes.Append(collectors.Append(behavior.CurrentSpec())),
 		},
 		{
 			Slug: dslChain, Title: "Chains", Position: 3,
@@ -354,7 +353,7 @@ func behaviorDSLDeps() behaviordsl.Deps {
 			)
 		},
 		Keys: config.Keys,
-		Spec: func() guide.Spec { return sdktypes.Append(collectors.Append(behavior.CurrentSpec(job.FactKeys()...))) },
+		Spec: func() guide.Spec { return sdktypes.Append(collectors.Append(behavior.CurrentSpec())) },
 		OpenAPI: func(b *behavior.Behavior) (any, error) {
 			g := behavior.GroupOf(b)
 			if g == nil {

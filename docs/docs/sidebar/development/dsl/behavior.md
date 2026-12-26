@@ -764,7 +764,8 @@ h.Exec.RunPrivilegedCmd.
 
 The facts that the agent collected last, by their JSON names, as a func that
 returns them. A template that the provider renders with behavior.Render reads
-them as .Facts. The tests give none, so a template example reads only its vars.
+them with .Fact "&lt;key&gt;". The tests give none, so a template example reads
+only its vars.
 
 Use: Only to render a template that a person uploaded. A value that the provider
 uses itself comes from a gohai collector.
@@ -1066,10 +1067,10 @@ Use: On an input that holds a whole file or a document.
 
 The rule of a string input that holds a Go template, whose .Vars are in the
 input field vars, a map\[string]string. The rule refuses a template that does
-not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname,
-reads a .Fact key that is not a fact key of the binary, or reads a var the
-request does not give, on the field, before a job is queued. Each such method
-gets a generated 400 test.
+not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a
+.Fact key that is not a fact key of the binary, or reads a var the request does
+not give, on the field, before a job is queued. Each such method gets a
+generated 400 test.
 
 Use: On an input that holds a template, such as the content of a file. Render it
 with Render.
@@ -1121,17 +1122,6 @@ Use: For a value that the caller gives with each call.
 The hostname of the agent that renders the template.
 
 Use: For a value that names the host.
-
-### `.Facts.<key>`
-
-A fact of the agent that renders the template by its JSON name, for a fact that
-has no @fact. key, such as cpu_count or interfaces. A fact that has a key is
-.Fact "&lt;key&gt;". Facts are known only on each host, so a fact that a host
-does not have fails on that host. The keys: architecture, kernel_version,
-cpu_count, fqdn, service_mgr, package_mgr, containerized, interfaces,
-primary_interface, routes, facts.
-
-Use: For a value that differs from host to host.
 
 ### `.Fact "<key>"`
 

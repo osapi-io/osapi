@@ -213,9 +213,9 @@ booleans.
 ### Templates
 
 A template reads a fact with the same key as a reference, such as
-`{{ .Fact "interface.primary" }}` or `{{ .Fact "acme.raid.disks" }}`. A fact
-that has no key, such as the CPU count, is a field of `.Facts`, such as
-`{{ .Facts.cpu_count }}`.
+`{{ .Fact "interface.primary" }}`, `{{ .Fact "cpu.count" }}` or
+`{{ .Fact "acme.raid.disks" }}`. Each fact has a key, and a template reads a
+fact only with `.Fact`.
 [Template rendering](../config/file-management.md#template-rendering) has the
 fields of a template.
 

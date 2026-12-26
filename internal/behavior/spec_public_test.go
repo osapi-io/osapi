@@ -352,16 +352,6 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 			},
 		},
 		{
-			name: "when it gets the keys of .Facts, the term of .Facts lists them",
-			validateFunc: func() {
-				s.Contains(term(behavior.CurrentSpec("architecture", "fqdn"), ".Facts.<key>"),
-					"The keys: architecture, fqdn.")
-				for _, t := range behavior.Spec.Of(behavior.KindTemplate) {
-					s.NotContains(t.Does, "The keys:")
-				}
-			},
-		},
-		{
 			name: "when the binary has a gohai extension, the term of .Fact lists each key",
 			validateFunc: func() {
 				got := term(behavior.CurrentSpec(), `.Fact "<key>"`)
