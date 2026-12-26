@@ -59,12 +59,13 @@ var (
 var sampleInstall = InstallOutput{
 	Version: "v1.4.0",
 	Tools:   []Tool{ToolClaude},
-	Changed: 5,
+	Changed: 6,
 	Files: []skills.Result{
 		{Path: ".claude/skills/osapi/SKILL.md", Status: skills.Created},
 		{Path: ".claude/skills/osapi/references/behaviors.md", Status: skills.Created},
 		{Path: ".claude/skills/osapi-operations/SKILL.md", Status: skills.Created},
 		{Path: ".claude/skills/osapi-operations/references/config.md", Status: skills.Created},
+		{Path: "AGENTS.md", Status: skills.Created},
 		{Path: "CLAUDE.md", Status: skills.Updated},
 	},
 	Next: []Step{

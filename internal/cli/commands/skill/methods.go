@@ -77,7 +77,7 @@ func Install(
 		tools = append(tools, skills.Tools[string(n)])
 	}
 
-	results, err := skills.Install(d.FS, root, tools, d.Installed, d.Version(), in.Check)
+	results, err := skills.Install(d.FS, root, tools, d.Installed, in.Check)
 	if err != nil {
 		return InstallOutput{}, err
 	}

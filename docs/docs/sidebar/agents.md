@@ -12,8 +12,8 @@ controller checks it before a host sees it.
 
 1. Run osapi and make a token, as [Get started](intro.md#get-started) shows.
 2. In the repository the agent works in, run
-   [`osapi skill install`](usage/cli/skill/install.md). It installs two skills
-   and points the tool's instructions file at them.
+   [`osapi skill install`](usage/cli/skill/install.md). It installs the skills,
+   and writes the osapi section of `AGENTS.md`, which names them.
 3. Start the agent in that repository, with the token in its environment as
    `OSAPI_API_CLIENT_SECURITY_BEARER_TOKEN`.
 
@@ -24,10 +24,13 @@ controller checks it before a host sees it.
 
 `--tool` selects the agent tool. Repeat it for more than one tool:
 
-| `--tool`           | Skills go to            | Instructions file |
-| ------------------ | ----------------------- | ----------------- |
-| `claude` (default) | `.claude/skills/osapi/` | `CLAUDE.md`       |
-| `codex`            | `.agents/skills/osapi/` | `AGENTS.md`       |
+| `--tool`           | Skills go to            | Instructions file                      |
+| ------------------ | ----------------------- | -------------------------------------- |
+| `claude` (default) | `.claude/skills/osapi/` | `AGENTS.md`, which `CLAUDE.md` imports |
+| `codex`            | `.agents/skills/osapi/` | `AGENTS.md`                            |
+
+For claude, `osapi skill install` writes a section in `CLAUDE.md` with the line
+`@AGENTS.md`, unless `CLAUDE.md` already has that line.
 
 Run `osapi skill install` again after you upgrade osapi, so that the skills
 agree with the binary. With `--check`, it changes no file. It lists each file

@@ -47,10 +47,11 @@ var Group = command.Register(command.Define(
 		Handle(Get),
 	command.Method[InstallInput, InstallOutput]("install").
 		Short("Install the skills of this binary into a repository").
-		Long("The command writes the skills in this binary for each `--tool`. It also\n"+
-			"writes a short section, with links to the skills, in the instructions file\n"+
-			"of that tool: `CLAUDE.md` or `AGENTS.md`. It does not change text outside\n"+
-			"the osapi section.\n\n"+
+		Long("The command writes the skills in this binary for each `--tool`, and the\n"+
+			"osapi section of `AGENTS.md`, which names the commands and the skills. For\n"+
+			"claude, it also writes a section in `CLAUDE.md` that imports `AGENTS.md`,\n"+
+			"unless `CLAUDE.md` already imports it. It does not change text outside the\n"+
+			"osapi sections.\n\n"+
 			"Run it again after you upgrade osapi. It writes the skills again to agree\n"+
 			"with the binary. It removes the files that an older version installed.\n"+
 			"Thus the agent does not read a skill about operations that the binary does\n"+

@@ -2,9 +2,11 @@
 
 Install the skills of this binary into a repository.
 
-The command writes the skills in this binary for each `--tool`. It also writes a
-short section, with links to the skills, in the instructions file of that tool:
-`CLAUDE.md` or `AGENTS.md`. It does not change text outside the osapi section.
+The command writes the skills in this binary for each `--tool`, and the osapi
+section of `AGENTS.md`, which names the commands and the skills. For claude, it
+also writes a section in `CLAUDE.md` that imports `AGENTS.md`, unless
+`CLAUDE.md` already imports it. It does not change text outside the osapi
+sections.
 
 Run it again after you upgrade osapi. It writes the skills again to agree with
 the binary. It removes the files that an older version installed. Thus the agent
@@ -38,14 +40,15 @@ $ osapi skill install
   [38;2;10;143;176mVersion:[0m  v1.4.0
   [38;2;10;143;176mTools:[0m    claude
   [38;2;10;143;176mCheck:[0m    no
-  [38;2;10;143;176mChanged:[0m  5
+  [38;2;10;143;176mChanged:[0m  6
 
-[1;38;2;255;0;255mFiles (5):[0m
+[1;38;2;255;0;255mFiles (6):[0m
   [38;2;176;48;176mFILE                                                  [0m[38;2;176;48;176mSTATUS[0m
   .claude/skills/osapi/SKILL.md                         created
   .claude/skills/osapi/references/behaviors.md          created
   .claude/skills/osapi-operations/SKILL.md              created
   .claude/skills/osapi-operations/references/config.md  created
+  AGENTS.md                                             created
   CLAUDE.md                                             updated
 
 [1;38;2;255;209;0mNext (2):[0m
@@ -61,7 +64,7 @@ With `--json`, the command prints:
   "version": "v1.4.0",
   "tools": ["claude"],
   "check": false,
-  "changed": 5,
+  "changed": 6,
   "files": [
     {
       "path": ".claude/skills/osapi/SKILL.md",
@@ -77,6 +80,10 @@ With `--json`, the command prints:
     },
     {
       "path": ".claude/skills/osapi-operations/references/config.md",
+      "status": "created"
+    },
+    {
+      "path": "AGENTS.md",
       "status": "created"
     },
     {
