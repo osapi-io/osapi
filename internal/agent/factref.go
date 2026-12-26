@@ -99,18 +99,8 @@ func resolveString(
 	result := s
 	for strings.Contains(result, facts.Prefix) {
 		start := strings.Index(result, facts.Prefix)
-		// Find the end of the reference (next space, quote, or end of string)
-		end := len(result)
-		for i := start + len(facts.Prefix); i < len(result); i++ {
-			c := result[i]
-			if c == ' ' || c == '"' || c == '\'' || c == ',' || c == ';' {
-				end = i
-				break
-			}
-		}
-
+		key, end := facts.ReferenceAt(result, start)
 		ref := result[start:end]
-		key := result[start+len(facts.Prefix) : end]
 
 		replacement, err := lookupFact(key, fr, hostname)
 		if err != nil {

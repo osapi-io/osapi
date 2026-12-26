@@ -429,6 +429,16 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 				"osapi client agent facts list shows the keys",
 		},
 		{
+			name: "when the text of a template refers to a list fact, the fix is .Fact",
+			in:   deployIn{Content: "dev @fact.interfaces up"},
+			wantMsg: "content: @fact.interfaces is []facts.NetworkInterface, not one value: " +
+				`read it with {{ .Fact "interfaces" }} in the template`,
+		},
+		{
+			name: "when the text of a template refers to a fact of one value it passes",
+			in:   deployIn{Content: "host @fact.hostname"},
+		},
+		{
 			name:    "when the template reads the facts by their JSON names",
 			in:      deployIn{Content: "{{.Facts.cpu_count}}"},
 			wantMsg: "content: reads .Facts.cpu_count; a template reads only .Fact, .Vars and .Hostname",

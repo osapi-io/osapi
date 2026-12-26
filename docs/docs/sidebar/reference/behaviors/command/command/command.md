@@ -118,11 +118,11 @@ None. Declare them with behavior.Config.
 
 ### Input (3)
 
-| FIELD   | TYPE    | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                                                                                                           |
-| ------- | ------- | -------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| command | string  | yes      | pattern ^\[^-], min length 1 | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256 |
-| cwd     | string  | no       |                              | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB                                                                 |
-| timeout | integer | no       | min 1, max 300               | Seconds to let it run before it is stopped, up to 300; 30 when 0                                                                                      |
+| FIELD   | TYPE    | REQUIRED | CONSTRAINTS                  | DESCRIPTION                                                                                                                                                                                                                                     |
+| ------- | ------- | -------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| command | string  | yes      | pattern ^\[^-], min length 1 | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. Each @fact. reference in it names a fact key of one value: a string, a number or a bool. |
+| cwd     | string  | no       |                              | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB                                                                                                                                                           |
+| timeout | integer | no       | min 1, max 300               | Seconds to let it run before it is stopped, up to 300; 30 when 0                                                                                                                                                                                |
 
 ### Output (5)
 

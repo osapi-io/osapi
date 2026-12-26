@@ -209,6 +209,10 @@ func checkTemplate(
 	if err != nil {
 		return fmt.Sprintf("is not a template: %v", err), nil
 	}
+	// The agent resolves an @fact. reference in the text before it renders.
+	if p := facts.ReferencesProblem(text, true); p != "" {
+		return p, nil
+	}
 
 	for _, r := range readsOf(t.Root, dataType) {
 		if r.on != dataType {

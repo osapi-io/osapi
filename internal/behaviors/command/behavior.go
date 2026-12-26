@@ -74,6 +74,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A program whose JSON is over 4 KiB", ExecInput{Command: strings.Repeat("a", 4<<10)}, "jsonmax").
 
 		// Each < is 6 bytes of JSON: 10 KiB of them is 60 KiB.
+		Fails("An argument that refers to a fact that is a list",
+			ExecInput{Command: "echo", Args: []string{"@fact.interfaces"}}, "fact_refs").
 		Fails("Arguments whose JSON is over 55 KiB",
 			ExecInput{Command: "echo", Args: []string{strings.Repeat("<", 10<<10)}}, "jsonmax").
 		Fails("A directory whose JSON is over 4 KiB",
@@ -101,6 +103,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A command line that is an option", ShellInput{Command: "-x"}, "startsnotwith").
 		Fails("A timeout above 300 seconds", ShellInput{Command: "true", Timeout: 301}, "max").
 		Fails("A negative timeout", ShellInput{Command: "true", Timeout: -1}, "min").
+		Fails("A command line that refers to a fact that is a list",
+			ShellInput{Command: "echo @fact.routes"}, "fact_refs").
 		Fails("A command line whose JSON is over 55 KiB",
 			ShellInput{Command: strings.Repeat("<", 10<<10)}, "jsonmax").
 		Fails("A directory whose JSON is over 4 KiB",

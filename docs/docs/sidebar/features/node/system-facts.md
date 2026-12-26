@@ -93,36 +93,45 @@ is. The agent resolves it before it runs the operation.
 
 ### Available references
 
-| Reference                       | Resolves to                              | Example value               |
-| ------------------------------- | ---------------------------------------- | --------------------------- |
-| `@fact.hostname`                | The hostname of the agent                | `web-01`                    |
-| `@fact.arch`                    | CPU architecture                         | `x86_64`                    |
-| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`          |
-| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com`        |
-| `@fact.interface.primary`       | The default route interface              | `eth0`                      |
-| `@fact.containerized`           | The agent runs in a container            | `true`                      |
-| `@fact.cpu.count`               | The number of logical CPUs               | `8`                         |
-| `@fact.service.manager`         | The service manager                      | `systemd`                   |
-| `@fact.package.manager`         | The package manager                      | `apt`                       |
-| `@fact.interfaces`              | The network interfaces, as compact JSON  | `[{"name":"eth0"}]`         |
-| `@fact.routes`                  | The routing table, as compact JSON       | `[{"gateway":"192.0.2.1"}]` |
-| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`             |
-| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`         |
+A reference takes a scalar key: a fact of one value, a string, a number or a
+boolean. It resolves to the text of the value.
+
+| Reference                       | Resolves to                                    | Example value        |
+| ------------------------------- | ---------------------------------------------- | -------------------- |
+| `@fact.hostname`                | The hostname of the agent                      | `web-01`             |
+| `@fact.arch`                    | CPU architecture                               | `x86_64`             |
+| `@fact.kernel`                  | Kernel version                                 | `6.8.0-51-generic`   |
+| `@fact.fqdn`                    | Fully qualified hostname                       | `web-01.example.com` |
+| `@fact.interface.primary`       | The default route interface                    | `eth0`               |
+| `@fact.containerized`           | The agent runs in a container                  | `true`               |
+| `@fact.cpu.count`               | The number of logical CPUs                     | `8`                  |
+| `@fact.service.manager`         | The service manager                            | `systemd`            |
+| `@fact.package.manager`         | The package manager                            | `apt`                |
+| `@fact.<vendor>.<name>.<field>` | A field of one value of a fact of an extension | `raid10`             |
 
 A built-in key names its fact in lowercase words with no underscore: a noun,
 such as `arch`, and a qualifier of the noun after a dot, such as
 `interface.primary` or `cpu.count`. The key of a field of a gohai extension has
-the JSON name of the field, such as `@fact.acme.raid.disks`. A string resolves
-to its text. A number or a boolean resolves to its text, such as `2`. An object
-or a list resolves to compact JSON, such as each interface of `@fact.interfaces`
-with its `name`, `ipv4`, `ipv6`, `mac` and `family`.
+the JSON name of the field, such as `@fact.acme.raid.level`.
+
+A list or an object, such as `interfaces`, `routes` or the whole fact of a gohai
+extension, is not one value. A template reads it with `.Fact`
+([Templates](#templates)). A reference to it is refused, with an error that
+names the key and its type.
 
 `osapi client agent facts list` lists each key with its type and its
 description: the built-in keys, then the keys of each gohai extension of the
-binary. The fact picker of the UI shows the same list. A field that takes a fact
-reference, such as `--interface-name`, refuses a key that is not in the list
-before the API queues the job. In a different field, the job fails on the agent
-with an error that names the reference.
+binary. The fact picker of the UI shows the same list. These fields refuse a key
+that is not in the list, and a list or an object, before the API queues the job:
+
+- a field that takes an address or a fact, such as `--address` of
+  `node connectivity ping` (`ip_or_fact`)
+- a field that takes an interface, such as `--interface-name` (`interface_name`)
+- the arguments and the command line of `node command exec` and
+  `node command shell` (`fact_refs`)
+
+In a different field, the job fails on the agent with an error that names the
+reference.
 
 ### Usage examples
 
@@ -148,11 +157,11 @@ osapi client node command exec --target web-01 \
   --args "@fact.interface.primary on @fact.hostname"
 ```
 
-Print the disks that the gohai extension `acme.raid` found:
+Print the RAID level that the gohai extension `acme.raid` found:
 
 ```bash
 osapi client node command exec --target web-01 \
-  --command echo --args "@fact.acme.raid.disks"
+  --command echo --args "@fact.acme.raid.level"
 ```
 
 Use fact references with a broadcast target:
@@ -185,7 +194,7 @@ yet, or the fact key does not exist.
 Fact references work in **all string values** of an API request that goes to an
 agent. The agent resolves all `@fact.*` tokens before it gives the data to the
 provider. No endpoint needs special code. If a field accepts a string, it
-accepts a fact reference.
+accepts a reference to a scalar key.
 
 This includes:
 
@@ -213,12 +222,10 @@ booleans.
 ### Templates
 
 A template reads a fact with the same key as a reference, such as
-`{{ .Fact "interface.primary" }}`, `{{ .Fact "cpu.count" }}` or
-`{{ .Fact "acme.raid.disks" }}`. Each fact has a key, and a template reads a
-fact only with `.Fact`. In a template, the value has the Go type of the key: a
-template goes over a list with `range`, such as
-`{{ range .Fact "interfaces" }}{{ .Name }}{{ end }}`. Only a reference in a
-string gives a list or an object as compact JSON.
+`{{ .Fact "interface.primary" }}` or `{{ .Fact "cpu.count" }}`. Each fact has a
+key, and a template reads a fact only with `.Fact`. In a template, the value has
+the Go type of the key, also for a list or an object: a template goes over a
+list with `range`, such as `{{ range .Fact "interfaces" }}{{ .Name }}{{ end }}`.
 [Template rendering](../config/file-management.md#template-rendering) has the
 fields of a template.
 

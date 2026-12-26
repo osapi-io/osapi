@@ -57,24 +57,33 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			},
 		},
 		{
-			name: "when a reference in a string is a number or a list, it is its text or compact JSON",
+			name: "when a reference in a string is a number or a string, it is its text",
 			params: map[string]any{
-				"cmd": "echo @fact.cpu.count @fact.service.manager @fact.routes",
+				"cmd": "echo @fact.cpu.count @fact.service.manager",
 			},
 			facts: &facts.Registration{
 				CPUCount:   4,
 				ServiceMgr: "systemd",
+			},
+			hostname: "web-01",
+			validateFunc: func(result map[string]any) {
+				s.Equal("echo 4 systemd", result["cmd"])
+			},
+		},
+		{
+			name: "when a reference in a string is a list, it is refused",
+			params: map[string]any{
+				"cmd": "echo @fact.routes",
+			},
+			facts: &facts.Registration{
 				Routes: []facts.Route{
 					{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 				},
 			},
 			hostname: "web-01",
-			validateFunc: func(result map[string]any) {
-				s.Equal(
-					`echo 4 systemd [{"destination":"0.0.0.0","gateway":"192.0.2.1","interface":"eth0"}]`,
-					result["cmd"],
-				)
-			},
+			wantErr:  true,
+			errContains: "@fact.routes is []facts.Route, not one value: " +
+				"use a key of one value, such as interface.primary",
 		},
 		{
 			name: "when hostname substitution",
@@ -158,10 +167,10 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &facts.Registration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: `unknown fact key "os"`,
+			errContains: "@fact.os is not a fact key",
 		},
 		{
-			name: "when a field of a gohai extension is a list, it is compact JSON",
+			name: "when a field of a gohai extension is a list, it is refused",
 			params: map[string]any{
 				"disks": "@fact.test.raid.disks",
 			},
@@ -170,13 +179,12 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 					"test.raid": map[string]any{"disks": []any{"sda", "sdb"}},
 				},
 			},
-			hostname: "web-01",
-			validateFunc: func(result map[string]any) {
-				s.Equal(`["sda","sdb"]`, result["disks"])
-			},
+			hostname:    "web-01",
+			wantErr:     true,
+			errContains: "@fact.test.raid.disks is []string, not one value",
 		},
 		{
-			name: "when the whole fact of a gohai extension, it is compact JSON",
+			name: "when the whole fact of a gohai extension is an object, it is refused",
 			params: map[string]any{
 				"raid": "@fact.test.raid",
 			},
@@ -185,10 +193,9 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 					"test.raid": map[string]any{"disks": []any{"sda"}},
 				},
 			},
-			hostname: "web-01",
-			validateFunc: func(result map[string]any) {
-				s.Equal(`{"disks":["sda"]}`, result["raid"])
-			},
+			hostname:    "web-01",
+			wantErr:     true,
+			errContains: "@fact.test.raid is collectorstest.Raid, not one value",
 		},
 		{
 			name: "when multiple references in one string",
@@ -263,17 +270,17 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &facts.Registration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "unknown fact key",
+			errContains: "is not a fact key",
 		},
 		{
-			name: "when the host has no fact of the gohai extension returns error",
+			name: "when the host has no built-in fact returns error",
 			params: map[string]any{
-				"val": "@fact.test.raid.disks",
+				"val": "@fact.cpu.count",
 			},
-			facts:       &facts.Registration{Facts: nil},
+			facts:       &facts.Registration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: `the host has no fact "test.raid.disks"`,
+			errContains: `the host has no fact "cpu.count"`,
 		},
 		{
 			name: "when custom.environment, which no gohai extension has, is an unknown key",
@@ -285,7 +292,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: `unknown fact key "custom.environment"`,
+			errContains: "@fact.custom.environment is not a fact key",
 		},
 		{
 			name: "when primary interface not set returns error",
@@ -377,7 +384,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &facts.Registration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "unknown fact key",
+			errContains: "is not a fact key",
 		},
 		{
 			name: "when nested slice in map is resolved",
@@ -405,7 +412,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &facts.Registration{},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "unknown fact key",
+			errContains: "is not a fact key",
 		},
 	}
 

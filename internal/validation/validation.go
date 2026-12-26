@@ -286,33 +286,40 @@ func init() {
 	register(instance.RegisterValidationCtx(tagHasInstall, hasInstall))
 
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
-	// with a known fact key. Fact references are resolved agent-side.
+	// with a fact key of one value. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
-			return facts.IsKnownKey(v[len(facts.Prefix):])
+			return facts.ReferenceProblem(v[len(facts.Prefix):], false) == ""
 		}
 		return instance.Var(v, "alphanum") == nil
 	}))
 
 	// interface_name accepts a Linux interface name, or an @fact. reference
-	// with a known fact key, which the agent resolves to one.
+	// with a fact key of one value, which the agent resolves to one.
 	register(instance.RegisterValidation("interface_name", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
-			return facts.IsKnownKey(v[len(facts.Prefix):])
+			return facts.ReferenceProblem(v[len(facts.Prefix):], false) == ""
 		}
 		return interfaceName(v)
 	}))
 
 	// ip_or_fact accepts IP addresses (v4/v6) or @fact. prefixed references
-	// with a known fact key. Fact references are resolved agent-side.
+	// with a fact key of one value. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("ip_or_fact", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
-			return facts.IsKnownKey(v[len(facts.Prefix):])
+			return facts.ReferenceProblem(v[len(facts.Prefix):], false) == ""
 		}
 		return instance.Var(v, "ip") == nil
+	}))
+
+	// fact_refs accepts text whose each @fact. reference names a fact key of
+	// one value, such as the arguments of a command, which the agent
+	// resolves in place.
+	register(instance.RegisterValidation(tagFactRefs, func(fl validator.FieldLevel) bool {
+		return facts.ReferencesProblem(fl.Field().String(), false) == ""
 	}))
 
 	// go_duration validates a Go time.Duration string (e.g., "30s", "5m",
@@ -480,13 +487,21 @@ func init() {
 	rule.Register("excluded_with", rule.None)
 	rule.Register(
 		"interface_name",
-		rule.Pattern(
-			`^(@fact\.[a-z0-9_.]+|`+interfaceNamePattern.String()[1:len(interfaceNamePattern.String())-1]+`)$`,
+		rule.All(
+			rule.Pattern(
+				`^(@fact\.[a-z0-9_.]+|`+interfaceNamePattern.String()[1:len(interfaceNamePattern.String())-1]+`)$`,
+			),
+			rule.Describe("It is an interface name, or "+scalarReference),
 		),
 	)
+	rule.Register("ip_or_fact", rule.Describe("It is an IPv4 or IPv6 address, or "+scalarReference))
+	rule.Register("alphanum_or_fact", rule.Describe("It is alphanumeric, or "+scalarReference))
 	rule.Register("timezone_name", rule.Pattern(TimezonePattern.String()))
 	rule.Register("package_version", rule.Pattern(PackageVersionPattern.String()))
 	rule.Register("no_linebreak", rule.Pattern(`^[^\r\n]*$`))
+	rule.Register(tagFactRefs, rule.Describe(
+		"Each @fact. reference in it names a fact key of one value: a string, a number or a bool.",
+	))
 	rule.Register("no_option", rule.Pattern(`^[^-]`))
 	rule.Register("dir_mode", rule.Pattern(dirModePattern.String()))
 	rule.Register("clean_path", rule.All(
@@ -581,7 +596,7 @@ func init() {
 	// resolves, a known fact key, a duration that a
 	// parser reads, or a length that is config. The spec shows the type.
 	for _, tag := range []string{
-		"valid_target", "alphanum_or_fact", "ip_or_fact", "go_duration",
+		"valid_target", "go_duration",
 		"signing_key", "no_problem",
 	} {
 		rule.Register(tag, rule.None)
@@ -796,6 +811,14 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleClusterSpec:     refusalHint,
 	RuleTemplate:        refusalHint,
 	RuleJetStreamNewKey: refusalHint,
+	"alphanum_or_fact":  factRefHint,
+	"interface_name":    factRefHint,
+	"ip_or_fact":        factRefHint,
+	tagFactRefs: func(_ context.Context, fe validator.FieldError) string {
+		v, _ := fe.Value().(string)
+
+		return facts.ReferencesProblem(v, false)
+	},
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",
@@ -1190,6 +1213,29 @@ func Hint(
 	}
 
 	return fn(ctx, fe)
+}
+
+// tagFactRefs is the rule of text that can hold @fact. references, such as
+// the arguments of a command.
+const tagFactRefs = "fact_refs"
+
+// scalarReference is what a rule that takes an @fact. reference takes.
+const scalarReference = "a scalar @fact. reference: a fact key of one value, a string, a number or a bool, " +
+	"which osapi client agent facts list shows."
+
+// factRefHint is why the @fact. reference in fe is refused, or "" for a
+// value that is not a reference, whose rule says what it must be.
+func factRefHint(
+	_ context.Context,
+	fe validator.FieldError,
+) string {
+	v, _ := fe.Value().(string)
+	key, isRef := strings.CutPrefix(v, facts.Prefix)
+	if !isRef {
+		return ""
+	}
+
+	return facts.ReferenceProblem(key, false)
 }
 
 // AtLeastOneField checks that at least one exported pointer, slice, or map

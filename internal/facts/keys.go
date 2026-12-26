@@ -25,9 +25,11 @@ package facts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/osapi-io/gohai/pkg/gohai"
@@ -314,24 +316,84 @@ func noFact(
 }
 
 // Resolve is the text of the fact key on the host of reg, as an @fact.
-// reference in a string resolves it: a string as it is, and another value
-// as compact JSON, such as 2, true or [{"name":"eth0"}].
+// reference in a string resolves it, such as eth0, 4 or true. A reference
+// takes only a key of one value, which ReferenceProblem says.
 func Resolve(
 	key string,
 	reg *Registration,
 	hostname string,
 ) (string, error) {
+	if p := ReferenceProblem(key, false); p != "" {
+		return "", errors.New(p)
+	}
 	val, err := Typed(key, reg, hostname)
 	if err != nil {
 		return "", err
 	}
-	if s, isString := val.(string); isString {
-		return s, nil
+
+	return fmt.Sprint(val), nil
+}
+
+// ReferenceProblem says why an @fact. reference cannot name key, or ""
+// when it can: a reference takes a fact key of the binary whose value is
+// one string, number or bool, since it is text in a string input. The fix
+// of a list or an object is .Fact in a template when the reference is in
+// a template, and a key of one value elsewhere.
+func ReferenceProblem(
+	key string,
+	template bool,
+) string {
+	t, ok := Type(key)
+	if !ok {
+		return fmt.Sprintf("%s%s is not a fact key: osapi client agent facts list shows the keys",
+			Prefix, key)
 	}
-	b, err := marshal(val)
-	if err != nil {
-		return "", fmt.Errorf("fact %q: %w", key, err)
+	switch t.Kind() {
+	case reflect.String, reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32,
+		reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return ""
 	}
 
-	return string(b), nil
+	fix := "use a key of one value, such as " + KeyInterfacePrimary
+	if template {
+		fix = fmt.Sprintf("read it with {{ .Fact %q }} in the template", key)
+	}
+
+	return fmt.Sprintf("%s%s is %s, not one value: %s", Prefix, key, t, fix)
+}
+
+// ReferenceAt is the key of the @fact. reference at start of s, and the
+// end of the reference in s: a space, a quote, a comma, a semicolon or the
+// end of s.
+func ReferenceAt(
+	s string,
+	start int,
+) (string, int) {
+	end := len(s)
+	if i := strings.IndexAny(s[start+len(Prefix):], " \"',;"); i >= 0 {
+		end = start + len(Prefix) + i
+	}
+
+	return s[start+len(Prefix) : end], end
+}
+
+// ReferencesProblem says why an @fact. reference in s cannot resolve, as
+// ReferenceProblem says, or "" when each can. template is whether s is a
+// template.
+func ReferencesProblem(
+	s string,
+	template bool,
+) string {
+	for {
+		start := strings.Index(s, Prefix)
+		if start < 0 {
+			return ""
+		}
+		key, end := ReferenceAt(s, start)
+		if p := ReferenceProblem(key, template); p != "" {
+			return p
+		}
+		s = s[end:]
+	}
 }

@@ -482,11 +482,10 @@ func (s *KeysPublicTestSuite) TestResolve() {
 		name         string
 		key          string
 		reg          *facts.Registration
-		setup        func()
 		validateFunc func(got string, err error)
 	}{
 		{
-			name: "when each built-in key is a fact of the agent, a string is its text and another value compact JSON",
+			name: "when each built-in key of one value is a fact of the agent, it is its text",
 			validateFunc: func(_ string, _ error) {
 				want := map[string]string{
 					facts.KeyInterfacePrimary: "eth0",
@@ -498,8 +497,6 @@ func (s *KeysPublicTestSuite) TestResolve() {
 					facts.KeyCPUCount:         "4",
 					facts.KeyServiceManager:   "systemd",
 					facts.KeyPackageManager:   "apt",
-					facts.KeyInterfaces:       `[{"name":"eth0","ipv4":"192.0.2.5"}]`,
-					facts.KeyRoutes:           `[{"destination":"0.0.0.0","gateway":"192.0.2.1","interface":"eth0"}]`,
 				}
 				got := map[string]string{}
 				for key := range want {
@@ -511,12 +508,21 @@ func (s *KeysPublicTestSuite) TestResolve() {
 			},
 		},
 		{
-			name: "when the key is a field of a gohai extension, it is compact JSON",
+			name: "when the key is a list, it is refused",
+			key:  facts.KeyInterfaces,
+			reg:  registration(),
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, "@fact.interfaces is []facts.NetworkInterface, not one value: "+
+					"use a key of one value, such as interface.primary")
+			},
+		},
+		{
+			name: "when the key is a list field of a gohai extension, it is refused",
 			key:  "test.raid.disks",
 			reg:  registration(),
-			validateFunc: func(got string, err error) {
-				s.Require().NoError(err)
-				s.Equal(`["sda"]`, got)
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, "@fact.test.raid.disks is []string, not one value: "+
+					"use a key of one value, such as interface.primary")
 			},
 		},
 		{
@@ -527,25 +533,77 @@ func (s *KeysPublicTestSuite) TestResolve() {
 				s.EqualError(err, `the host has no fact "arch"`)
 			},
 		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(facts.Resolve(tt.key, tt.reg, "web-01"))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestReferenceProblem() {
+	tests := []struct {
+		name     string
+		key      string
+		template bool
+		want     string
+	}{
+		{name: "when the key is a string, it has no problem", key: facts.KeyInterfacePrimary},
+		{name: "when the key is a number, it has no problem", key: facts.KeyCPUCount},
+		{name: "when the key is a bool, it has no problem", key: facts.KeyContainerized},
 		{
-			name: "when a value does not encode",
-			key:  facts.KeyCPUCount,
-			reg:  registration(),
-			setup: func() {
-				facts.SetMarshal(func(any) ([]byte, error) { return nil, errors.New("no") })
-			},
-			validateFunc: func(_ string, err error) {
-				s.EqualError(err, `fact "cpu.count": no`)
-			},
+			name: "when the key is not a fact key",
+			key:  "custom.gateway",
+			want: "@fact.custom.gateway is not a fact key: osapi client agent facts list shows the keys",
+		},
+		{
+			name: "when the key is a list outside a template, the fix is a key of one value",
+			key:  facts.KeyRoutes,
+			want: "@fact.routes is []facts.Route, not one value: use a key of one value, such as interface.primary",
+		},
+		{
+			name:     "when the key is a list in a template, the fix is .Fact",
+			key:      facts.KeyRoutes,
+			template: true,
+			want:     `@fact.routes is []facts.Route, not one value: read it with {{ .Fact "routes" }} in the template`,
+		},
+		{
+			name: "when the key is the whole fact of a gohai extension",
+			key:  collectorstest.Name,
+			want: "@fact.test.raid is collectorstest.Raid, not one value: use a key of one value, such as interface.primary",
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			if tt.setup != nil {
-				tt.setup()
-			}
-			tt.validateFunc(facts.Resolve(tt.key, tt.reg, "web-01"))
+			s.Equal(tt.want, facts.ReferenceProblem(tt.key, tt.template))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestReferencesProblem() {
+	tests := []struct {
+		name string
+		text string
+		want string
+	}{
+		{name: "when the text has no reference", text: "ip addr show"},
+		{
+			name: "when each reference ends at a space, a quote, a comma, a semicolon or the end",
+			text: `@fact.hostname '@fact.arch',@fact.kernel;"@fact.fqdn" @fact.cpu.count`,
+		},
+		{
+			name: "when a later reference is a list",
+			text: "@fact.interface.primary on @fact.interfaces",
+			want: "@fact.interfaces is []facts.NetworkInterface, not one value: " +
+				"use a key of one value, such as interface.primary",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, facts.ReferencesProblem(tt.text, false))
 		})
 	}
 }

@@ -388,13 +388,6 @@ func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
 }
 
-// SetUnmarshalJSON overrides the unmarshalJSON function for testing.
-func SetUnmarshalJSON(
-	fn func([]byte, interface{}) error,
-) {
-	unmarshalJSON = fn
-}
-
 // ResetUnmarshalJSON restores the default unmarshalJSON function.
 func ResetUnmarshalJSON() {
 	unmarshalJSON = json.Unmarshal

@@ -587,10 +587,10 @@ func (s *ValidationPublicTestSuite) TestAlphanumOrFact() {
 			},
 		},
 		{
-			name:  "when the fact of a gohai extension",
+			name:  "when a list field of a gohai extension",
 			field: "@fact.test.raid.disks",
 			validateFunc: func(got bool) {
-				s.Equal(true, got)
+				s.Equal(false, got)
 			},
 		},
 		{
@@ -698,9 +698,16 @@ func (s *ValidationPublicTestSuite) TestIpOrFact() {
 		},
 		{
 			name:  "when fact reference",
-			field: "@fact.test.raid",
+			field: "@fact.fqdn",
 			validateFunc: func(got bool) {
 				s.Equal(true, got)
+			},
+		},
+		{
+			name:  "when the whole fact of a gohai extension, an object",
+			field: "@fact.test.raid",
+			validateFunc: func(got bool) {
+				s.Equal(false, got)
 			},
 		},
 		{
@@ -2061,6 +2068,79 @@ func (s *ValidationPublicTestSuite) TestRegister() {
 				return
 			}
 			s.NoError(err)
+		})
+	}
+}
+
+func (s *ValidationPublicTestSuite) TestFactReference() {
+	const listFix = "@fact.interfaces is []facts.NetworkInterface, not one value: " +
+		"use a key of one value, such as interface.primary"
+	tests := []struct {
+		name    string
+		tag     string
+		value   string
+		wantMsg string
+	}{
+		{
+			name:    "when ip_or_fact takes a list key, it is refused with the fix",
+			tag:     "ip_or_fact",
+			value:   "@fact.interfaces",
+			wantMsg: listFix + " (rule ip_or_fact)",
+		},
+		{
+			name:    "when interface_name takes a list key, it is refused with the fix",
+			tag:     "interface_name",
+			value:   "@fact.interfaces",
+			wantMsg: listFix + " (rule interface_name)",
+		},
+		{
+			name:    "when alphanum_or_fact takes a list key, it is refused with the fix",
+			tag:     "alphanum_or_fact",
+			value:   "@fact.interfaces",
+			wantMsg: listFix + " (rule alphanum_or_fact)",
+		},
+		{
+			name:    "when fact_refs takes a list key in text, it is refused with the fix",
+			tag:     "fact_refs",
+			value:   "dev @fact.interfaces up",
+			wantMsg: listFix + " (rule fact_refs)",
+		},
+		{
+			name:  "when fact_refs takes a list field of a gohai extension, it is refused",
+			tag:   "fact_refs",
+			value: "@fact.test.raid.disks",
+			wantMsg: "@fact.test.raid.disks is []string, not one value: " +
+				"use a key of one value, such as interface.primary (rule fact_refs)",
+		},
+		{name: "when ip_or_fact takes a key of one value", tag: "ip_or_fact", value: "@fact.fqdn"},
+		{
+			name:  "when interface_name takes a key of one value",
+			tag:   "interface_name",
+			value: "@fact.interface.primary",
+		},
+		{
+			name:  "when fact_refs takes keys of one value",
+			tag:   "fact_refs",
+			value: "@fact.hostname @fact.cpu.count",
+		},
+		{
+			name:    "when a value that is not a reference is refused, the rule says why",
+			tag:     "ip_or_fact",
+			value:   "not-an-ip",
+			wantMsg: `ip_or_fact`,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			msg, ok := validation.Var(context.Background(), tt.value, tt.tag)
+			if tt.wantMsg == "" {
+				s.True(ok)
+
+				return
+			}
+			s.False(ok)
+			s.Contains(msg, tt.wantMsg)
 		})
 	}
 }
