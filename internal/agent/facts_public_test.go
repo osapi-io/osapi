@@ -47,6 +47,7 @@ import (
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
@@ -109,7 +110,7 @@ func (s *FactsPublicTestSuite) expectFacts(
 	s.mockFactsKV.EXPECT().
 		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
 		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
-			var reg job.FactsRegistration
+			var reg facts.Registration
 			s.NoError(json.Unmarshal(data, &reg))
 			s.Equal(want, reg.Facts)
 
@@ -180,7 +181,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						_ string,
 						data []byte,
 					) (uint64, error) {
-						var reg job.FactsRegistration
+						var reg facts.Registration
 						err := json.Unmarshal(data, &reg)
 						s.NoError(err)
 						s.Equal("x86_64", reg.Architecture)
@@ -191,7 +192,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						s.Equal("apt", reg.PackageMgr)
 						s.True(reg.Containerized)
 						s.Equal("eth0", reg.PrimaryInterface)
-						s.Equal([]job.NetworkInterface{
+						s.Equal([]facts.NetworkInterface{
 							{
 								Name:   "eth0",
 								IPv4:   "192.0.2.5",
@@ -202,7 +203,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 							{Name: "wg0", IPv6: "2001:db8::2", Family: "inet6"},
 							{Name: "eth2", IPv4: "198.51.100.2", Family: "inet"},
 						}, reg.Interfaces, "up, not loopback; the first address of each family")
-						s.Equal([]job.Route{
+						s.Equal([]facts.Route{
 							{
 								Destination: "0.0.0.0",
 								Gateway:     "192.0.2.1",
@@ -335,7 +336,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		{
 			name: "when gohai fails the last facts stay, in the cache and in the bucket",
 			setupMock: func() {
-				last := &job.FactsRegistration{Architecture: "arm64", CPUCount: 8}
+				last := &facts.Registration{Architecture: "arm64", CPUCount: 8}
 				agent.SetAgentCachedFacts(s.testAgent, last)
 				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return nil, errors.New("collect failed")
@@ -369,7 +370,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		{
 			name: "when a collector failed the last facts stay, in the cache and in the bucket",
 			setupMock: func() {
-				last := &job.FactsRegistration{Architecture: "arm64", CPUCount: 8}
+				last := &facts.Registration{Architecture: "arm64", CPUCount: 8}
 				agent.SetAgentCachedFacts(s.testAgent, last)
 				agent.SetCollectFactsFn(func(context.Context) (*gohai.Facts, error) {
 					return &gohai.Facts{
@@ -426,9 +427,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 						_ string,
 						data []byte,
 					) (uint64, error) {
-						var reg job.FactsRegistration
+						var reg facts.Registration
 						s.NoError(json.Unmarshal(data, &reg))
-						s.Equal(job.FactsRegistration{}, reg)
+						s.Equal(facts.Registration{}, reg)
 						return uint64(1), nil
 					})
 			},
@@ -589,7 +590,7 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 		{
 			name: "when cachedFacts populated returns fact map",
 			setupFunc: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 					Architecture: "amd64",
 					CPUCount:     4,
 					FQDN:         "test.local",
@@ -605,7 +606,7 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 		{
 			name: "when marshal fails returns nil",
 			setupFunc: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 					Architecture: "amd64",
 				})
 				agent.SetMarshalJSON(func(_ interface{}) ([]byte, error) {
@@ -619,7 +620,7 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 		{
 			name: "when unmarshal fails returns nil",
 			setupFunc: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 					Architecture: "amd64",
 				})
 				agent.SetUnmarshalJSON(func(_ []byte, _ interface{}) error {
@@ -639,7 +640,7 @@ func (s *FactsPublicTestSuite) TestGetFacts() {
 				var wg sync.WaitGroup
 				wg.Go(func() {
 					for i := range iterations {
-						agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+						agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 							FQDN:     "test-agent",
 							CPUCount: i,
 						})
@@ -697,7 +698,7 @@ func (s *FactsPublicTestSuite) TestAgentFacts() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+			agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 				Architecture: "amd64",
 			})
 			defer agent.SetAgentCachedFacts(s.testAgent, nil)

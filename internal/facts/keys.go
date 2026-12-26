@@ -69,7 +69,7 @@ type BuiltInKey struct {
 const typeString = "string"
 
 // builtIns are the built-in keys: the hostname, and a key for each fact of
-// job.FactsRegistration but its facts, which the gohai extensions give.
+// Registration but its facts, which the gohai extensions give.
 var builtIns = []BuiltInKey{
 	{KeyInterfacePrimary, "primary_interface", typeString, "Primary network interface name"},
 	{KeyHostname, "", typeString, "Agent hostname"},
@@ -81,13 +81,13 @@ var builtIns = []BuiltInKey{
 	{KeyServiceManager, "service_mgr", typeString, "Service manager, such as systemd"},
 	{KeyPackageManager, "package_mgr", typeString, "Package manager, such as apt or dnf"},
 	{
-		KeyInterfaces, "interfaces", "[]job.NetworkInterface",
+		KeyInterfaces, "interfaces", "[]facts.NetworkInterface",
 		"Network interfaces, each with its name, ipv4, ipv6, mac and family, as compact JSON",
 	},
 	{
 		KeyRoutes,
 		"routes",
-		"[]job.Route",
+		"[]facts.Route",
 		"Routing table, each route with its destination, gateway, interface, mask and metric, as compact JSON",
 	},
 }
@@ -233,7 +233,7 @@ func Value(
 
 // Resolve is the text of the fact key on a host, as an @fact. reference and
 // .Fact of a template resolve it: reg is the facts of the host by the JSON
-// names of job.FactsRegistration, and hostname is the name of its agent. A
+// names of Registration, and hostname is the name of its agent. A
 // key of a gohai extension is under facts of reg.
 func Resolve(
 	key string,

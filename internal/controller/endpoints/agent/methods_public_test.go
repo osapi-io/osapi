@@ -276,11 +276,11 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				MemoryStats:  &memory.Result{Total: 8, Available: 5, Free: 2, Cached: 1},
 				Architecture: "arm64", KernelVersion: "6.12", CPUCount: 4,
 				FQDN: "server1.lab", ServiceMgr: "systemd", PackageMgr: "apt",
-				Interfaces: []job.NetworkInterface{{
+				Interfaces: []facts.NetworkInterface{{
 					Name: "eth0", IPv4: "192.0.2.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
 				}},
 				PrimaryInterface: "eth0",
-				Routes: []job.Route{{
+				Routes: []facts.Route{{
 					Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0",
 					Mask: "/0", Metric: 100,
 				}},

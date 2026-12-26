@@ -1135,8 +1135,8 @@ version. fqdn (string): Fully qualified domain name. containerized (bool):
 Whether the agent is running inside a container. cpu.count (int): Number of
 logical CPUs. service.manager (string): Service manager, such as systemd.
 package.manager (string): Package manager, such as apt or dnf. interfaces
-(\[]job.NetworkInterface): Network interfaces, each with its name, ipv4, ipv6,
-mac and family, as compact JSON. routes (\[]job.Route): Routing table, each
+(\[]facts.NetworkInterface): Network interfaces, each with its name, ipv4, ipv6,
+mac and family, as compact JSON. routes (\[]facts.Route): Routing table, each
 route with its destination, gateway, interface, mask and metric, as compact
 JSON. This binary has no gohai extension.
 

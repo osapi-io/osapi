@@ -31,6 +31,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/agent"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -58,12 +59,12 @@ func attrs(
 func (s *SpanPublicTestSuite) TestIdentityAttrs() {
 	tests := []struct {
 		name  string
-		facts *job.FactsRegistration
+		facts *facts.Registration
 		want  map[string]string
 	}{
 		{
 			name:  "when facts are collected adds the architecture",
-			facts: &job.FactsRegistration{Architecture: "arm64"},
+			facts: &facts.Registration{Architecture: "arm64"},
 			want: map[string]string{
 				"osapi.agent.hostname":   "web-01",
 				"osapi.agent.machine_id": "abc123",
