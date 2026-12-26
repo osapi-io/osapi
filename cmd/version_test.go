@@ -123,3 +123,57 @@ func (s *VersionTestSuite) TestBuildFIPS() {
 		})
 	}
 }
+
+func (s *VersionTestSuite) TestModuleVersion() {
+	tests := []struct {
+		name string
+		info *debug.BuildInfo
+		want string
+	}{
+		{
+			name: "when osapi xbuild built from a version that is not a release, it is the version of the module",
+			info: &debug.BuildInfo{
+				Main: debug.Module{Path: "osapi.invalid/xbuild", Version: "(devel)"},
+				Deps: []*debug.Module{
+					{Path: "github.com/acme/gohai-raid", Version: "v1.2.0"},
+					{
+						Path:    "github.com/osapi-io/osapi",
+						Version: "v1.4.1-0.20261226010203-abcdef123456",
+					},
+				},
+			},
+			want: "v1.4.1-0.20261226010203-abcdef123456",
+		},
+		{
+			name: "when a replace points the osapi module to a directory, it is empty",
+			info: &debug.BuildInfo{
+				Main: debug.Module{Path: "osapi.invalid/xbuild", Version: "(devel)"},
+				Deps: []*debug.Module{{
+					Path: "github.com/osapi-io/osapi", Version: "v0.0.0",
+					Replace: &debug.Module{Path: "/src/osapi"},
+				}},
+			},
+		},
+		{
+			name: "when the main package is osapi, it is empty",
+			info: &debug.BuildInfo{Main: debug.Module{Path: "github.com/osapi-io/osapi"}},
+		},
+		{
+			name: "when the build has no osapi module, it is empty",
+			info: &debug.BuildInfo{Main: debug.Module{Path: "example.com/other"}},
+		},
+		{
+			name: "when there is no build info, it is empty",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			was := readBuildInfo
+			defer func() { readBuildInfo = was }()
+			readBuildInfo = func() (*debug.BuildInfo, bool) { return tc.info, tc.info != nil }
+
+			s.Equal(tc.want, moduleVersion())
+		})
+	}
+}

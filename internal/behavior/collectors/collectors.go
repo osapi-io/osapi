@@ -91,6 +91,20 @@ func Extensions() ([]Spec, error) {
 	return specs, nil
 }
 
+// ExtensionItems is each gohai extension of the binary, with its module and
+// its module version, as gohai's extension command prints it with list
+// --json. osapi version prints them.
+func ExtensionItems() ([]Item, error) {
+	var list struct {
+		Items []Item `json:"items"`
+	}
+	if err := run(ExtensionCommandPath, newExtensionCommandFn(), &list, "list"); err != nil {
+		return nil, err
+	}
+
+	return list.Items, nil
+}
+
 // List is each collector of the binary, the built-ins of gohai and then its
 // gohai extensions, as gohai's commands print them with --json: collector
 // list, and extension get for each extension. gohai keeps the description

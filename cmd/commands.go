@@ -204,7 +204,7 @@ func init() {
 		}
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
-		return versioncmd.Deps{Build: buildInfo}
+		return versioncmd.Deps{Build: buildInfo, Extensions: collectors.ExtensionItems}
 	})
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
 		return xbuildcmd.Deps{

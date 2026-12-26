@@ -21,6 +21,7 @@
 package cmd
 
 import (
+	"cmp"
 	"runtime/debug"
 
 	goversion "github.com/caarlos0/go-version"
@@ -35,6 +36,8 @@ import (
 func buildVersion(
 	version, commit, date, builtBy, treeState string,
 ) goversion.Info {
+	version = cmp.Or(version, moduleVersion())
+
 	return goversion.GetVersionInfo(
 		goversion.WithAppDetails(
 			"osapi",
@@ -86,16 +89,15 @@ func buildInfo() versioncmd.Info {
 	v := buildVersion(version, commit, date, builtBy, treeState)
 
 	return versioncmd.Info{
-		Version:    v.GitVersion,
-		Commit:     v.GitCommit,
-		TreeState:  v.GitTreeState,
-		BuildDate:  v.BuildDate,
-		BuiltBy:    v.BuiltBy,
-		GoVersion:  v.GoVersion,
-		Platform:   v.Platform,
-		Compiler:   v.Compiler,
-		ModuleSum:  v.ModuleSum,
-		Extensions: []versioncmd.Extension{},
+		Version:   v.GitVersion,
+		Commit:    v.GitCommit,
+		TreeState: v.GitTreeState,
+		BuildDate: v.BuildDate,
+		BuiltBy:   v.BuiltBy,
+		GoVersion: v.GoVersion,
+		Platform:  v.Platform,
+		Compiler:  v.Compiler,
+		ModuleSum: v.ModuleSum,
 	}
 }
 
@@ -130,6 +132,26 @@ func buildFIPS() string {
 	for _, s := range info.Settings {
 		if s.Key == "GOFIPS140" {
 			return s.Value
+		}
+	}
+
+	return ""
+}
+
+// moduleVersion is the version of the osapi module in the build info of a
+// binary whose main package is not osapi, such as one that osapi xbuild
+// built from a version that is not a release, which the runner sets with no
+// -X. go-version reads only the version of the main module, which is
+// (devel) there. It is "" for osapi itself, and for an osapi module that a
+// replace points to a directory.
+func moduleVersion() string {
+	info, ok := readBuildInfo()
+	if !ok || info.Main.Path == checkout.Module {
+		return ""
+	}
+	for _, d := range info.Deps {
+		if d.Path == checkout.Module && d.Replace == nil {
+			return d.Version
 		}
 	}
 
