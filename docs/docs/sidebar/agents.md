@@ -21,6 +21,7 @@ controller checks it before a host sees it.
 | ------------------ | ---------------------------------------------------------------------------------------------------- |
 | `osapi`            | Read and change hosts: kernel parameters, packages, services, users, files, DNS, NTP and the rest    |
 | `osapi-operations` | Run osapi itself: start it, check its configuration, make and check tokens, find why it is unhealthy |
+| `osapi-sdk`        | Write a Go program that calls osapi through its SDK, from the catalog of the binary                  |
 
 `--tool` selects the agent tool. Repeat it for more than one tool:
 

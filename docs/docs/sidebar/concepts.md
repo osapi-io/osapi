@@ -84,11 +84,12 @@ each answer. Refer to [Agent identity](architecture/agent-identity.md).
 
 ## Skill
 
-A skill tells an agent how to use osapi. `osapi skill install` installs two
+A skill tells an agent how to use osapi. `osapi skill install` installs three
 skills:
 
 - `osapi`, which reads and changes hosts
 - `osapi-operations`, which runs osapi itself
+- `osapi-sdk`, which writes a Go program that uses osapi
 
 The skills tell the agent to ask the binary what exists. They do not keep a copy
 of the docs. Refer to [Working with an agent](agents.md).

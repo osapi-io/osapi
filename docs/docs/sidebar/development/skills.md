@@ -16,6 +16,7 @@ internal/skills/resources/
   skills/                  the skills that osapi skill install installs
     osapi/
     osapi-operations/
+    osapi-sdk/
   dev-skills/              the skills for a person who changes osapi
     build-a-behavior/
       SKILL.md             the frontmatter and the procedure
@@ -24,6 +25,7 @@ internal/skills/resources/
     break-a-behavior/      attacks the root declarations of a behavior
     build-a-command/
     build-a-dsl/           what the three DSLs share, and how to add a DSL
+    build-a-reconciler/
     build-an-endpoint/
 ```
 
@@ -80,9 +82,10 @@ in `cmd/` fails a skill that names a command in code and does not link its page.
 3. For a skill in `dev-skills/`, add the pointer in `.claude/skills/<skill>/`.
 4. Run the tests of the package.
 
-Do not run mdformat on `internal/skills/resources/`. `just md-fmt` excludes it.
-mdformat changes the frontmatter into a heading, and then agents do not find the
-skill.
+`just md-fmt` formats `internal/skills/resources/` too. It runs mdformat with
+the `mdformat-frontmatter` plugin, which keeps the frontmatter of a `SKILL.md`.
+Without the plugin, mdformat changes the frontmatter into a heading, and then
+agents do not find the skill. Thus run `just md-fmt`, not mdformat alone.
 
 ## Measure a skill
 

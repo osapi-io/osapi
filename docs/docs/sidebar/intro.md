@@ -71,9 +71,10 @@ osapi skill install                  # Claude Code, the default
 osapi skill install --tool codex     # Codex
 ```
 
-It installs two skills: `osapi`, which operates hosts, and `osapi-operations`,
-which runs osapi itself. Run it again after you upgrade osapi.
-[Working with an agent](agents.md) tells what each skill does.
+It installs three skills: `osapi`, which operates hosts, `osapi-operations`,
+which runs osapi itself, and `osapi-sdk`, which writes a Go program that uses
+osapi. Run it again after you upgrade osapi. [Working with an agent](agents.md)
+tells what each skill does.
 
 ### 3. Ask for what you want
 
