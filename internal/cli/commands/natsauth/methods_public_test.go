@@ -100,6 +100,10 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Contains(got.Server, "resolver_preload")
+				s.Equal(
+					"restart the NATS server, which reads resolver.conf when it starts",
+					got.Next[0].Step,
+				)
 				after, err := os.ReadFile(filepath.Join(out, "account.nk"))
 				s.Require().NoError(err)
 				s.Equal(seed, after)
@@ -182,9 +186,10 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(os.Mkdir(out, 0o755))
 				s.Require().NoError(os.Chmod(out, 0o755))
 
-				_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Dir: out})
+				got, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Dir: out})
 
 				s.Require().NoError(err)
+				s.Equal("osapi nats setup, as the setup user", got.Next[len(got.Next)-1].Step)
 				info, err := os.Stat(out)
 				s.Require().NoError(err)
 				s.Equal("-rwx------", info.Mode().Perm().String())

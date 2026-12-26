@@ -76,6 +76,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				s.Positive(got.CLI)
 				s.Equal(1, got.DSL)
 				s.Equal(1, got.Reference)
+				s.Len(got.Next, 2)
 				s.FileExists(filepath.Join(dir, "docs/docs/sidebar/development/dsl/behavior.md"))
 				s.FileExists(filepath.Join(dir, "docs/docs/sidebar/reference/cli/x.md"))
 			},

@@ -25,12 +25,19 @@ type GenerateInput struct {
 	Path string `json:"path" validate:"omitempty" doc:"The osapi checkout to write into" default:"."`
 }
 
-// GenerateOutput is how many pages of each kind generate wrote.
+// GenerateOutput is how many pages of each kind generate wrote, and the
+// steps after it.
 type GenerateOutput struct {
 	_         struct{} `title:"Docs"`
 	CLI       int      `             json:"cli"       label:"CLI pages"`
 	DSL       int      `             json:"dsl"       label:"DSL pages"`
 	Reference int      `             json:"reference" label:"Reference pages"`
+	Next      []Step   `             json:"next"`
+}
+
+// Step is a step after generate.
+type Step struct {
+	Step string `json:"step"`
 }
 
 // CLIInput is where to write the pages.

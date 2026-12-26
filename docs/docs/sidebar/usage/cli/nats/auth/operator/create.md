@@ -60,6 +60,12 @@ $ osapi nats auth operator create --dir /etc/osapi/nats
   setup       /etc/osapi/nats/setup.creds
   operator    /etc/osapi/nats/system-signing.nk
   controller  /etc/osapi/nats/system.creds
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
+  include resolver.conf in the config of the NATS server, with max_control_line:…
+  merge osapi-nats.yaml into the config of the controller, without its nats.serv…
+  osapi nats setup
 ```
 
 With `--json`, the command prints:
@@ -122,6 +128,17 @@ With `--json`, the command prints:
     {
       "role": "controller",
       "path": "/etc/osapi/nats/system.creds"
+    }
+  ],
+  "next": [
+    {
+      "step": "include resolver.conf in the config of the NATS server, with max_control_line: 32KB"
+    },
+    {
+      "step": "merge osapi-nats.yaml into the config of the controller, without its nats.server part"
+    },
+    {
+      "step": "osapi nats setup"
     }
   ]
 }

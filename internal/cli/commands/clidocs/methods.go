@@ -72,7 +72,19 @@ func Generate(
 		return GenerateOutput{}, err
 	}
 
-	return GenerateOutput{CLI: c.Pages, DSL: ds.Pages, Reference: ref.Pages}, nil
+	return GenerateOutput{
+		CLI:       c.Pages,
+		DSL:       ds.Pages,
+		Reference: ref.Pages,
+		Next:      generateNext,
+	}, nil
+}
+
+// generateNext are the steps after generate: the pages are not formatted,
+// and just cli-docs-generate runs prettier on them after it.
+var generateNext = []Step{
+	{Step: "format the pages with prettier, as just cli-docs-generate does"},
+	{Step: "commit the pages that changed: just cli-docs-gen-check fails on a stale page"},
 }
 
 // WriteCLI writes the page of each command of the binary into the

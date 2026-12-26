@@ -39,10 +39,16 @@ type Written struct {
 	Path string `json:"path"`
 }
 
-// CreateOutput is what a create wrote. It never holds a secret, except
-// Server with --print, which the operator asked for.
+// CreateOutput is what a create wrote, and the steps after it. It never
+// holds a secret, except Server with --print, which the operator asked for.
 type CreateOutput struct {
 	_      struct{}  `title:"NATS auth"`
 	Files  []Written `                  json:"files"`
 	Server string    `                  json:"server,omitempty" label:"Server config"`
+	Next   []Step    `                  json:"next"`
+}
+
+// Step is a step after a create or an update.
+type Step struct {
+	Step string `json:"step"`
 }

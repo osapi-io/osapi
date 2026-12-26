@@ -100,7 +100,7 @@ var Group = command.Register(command.Define(
 			"resolver file at its start, then the controller, for its new credentials.\n"+
 			"It needs `operator.nk` and `account.nk`.").
 		Example("--dir /etc/osapi/nats").
-		Prints(sampleOperator).
+		Prints(sampleUpdate).
 		Fails("no directory", UpdateInput{}).
 		Audits("natsauth.update").
 		Handle(OperatorUpdate),

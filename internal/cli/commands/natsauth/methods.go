@@ -45,7 +45,7 @@ func Password(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "password", natsauth.PasswordFiles, natsauth.Password)
+	return create(ctx, d, in, "password", natsauth.PasswordFiles, natsauth.Password, passwordNext)
 }
 
 // Operator makes an operator, an account and a credentials file for each
@@ -55,7 +55,7 @@ func Operator(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, nameOperator, natsauth.OperatorFiles, natsauth.Operator)
+	return create(ctx, d, in, nameOperator, natsauth.OperatorFiles, natsauth.Operator, operatorNext)
 }
 
 // OperatorUpdate signs the account and the credentials of each osapi role
@@ -66,7 +66,16 @@ func OperatorUpdate(
 	d Deps,
 	in UpdateInput,
 ) (CreateOutput, error) {
-	return write(ctx, d, in.Dir, in.Print, "natsauth.update", nameOperator, natsauth.UpdateOperator)
+	return write(
+		ctx,
+		d,
+		in.Dir,
+		in.Print,
+		"natsauth.update",
+		nameOperator,
+		natsauth.UpdateOperator,
+		updateNext,
+	)
 }
 
 // NKey makes an nkey for each osapi role.
@@ -75,8 +84,40 @@ func NKey(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "nkey", natsauth.NKeyFiles, natsauth.NKey)
+	return create(ctx, d, in, "nkey", natsauth.NKeyFiles, natsauth.NKey, nkeyNext)
 }
+
+// The steps after each create and the update, as the NATS page of the docs
+// tells them.
+var (
+	passwordNext = []Step{
+		{
+			Step: "load the authorization block of nats-server.conf into the config of the NATS server",
+		},
+		{Step: "give the controller its user, and the join its users, from nats-server.conf"},
+		{Step: "osapi nats setup, as the setup user"},
+	}
+	nkeyNext = []Step{
+		{
+			Step: "load the authorization block of nats-server.conf into the config of the NATS server",
+		},
+		{Step: "give the controller controller.nk, as osapi-nats.yaml shows"},
+		{Step: "osapi nats setup, with setup.nk"},
+	}
+	operatorNext = []Step{
+		{
+			Step: "include resolver.conf in the config of the NATS server, with max_control_line: 32KB",
+		},
+		{
+			Step: "merge osapi-nats.yaml into the config of the controller, without its nats.server part",
+		},
+		{Step: "osapi nats setup"},
+	}
+	updateNext = []Step{
+		{Step: "restart the NATS server, which reads resolver.conf when it starts"},
+		{Step: "restart the controller, for its new credentials"},
+	}
+)
 
 // create makes in.Dir, mode 0700, and writes the files of fn to it. The
 // directory holds the seeds of the keys, so a directory that is there
@@ -88,6 +129,7 @@ func create(
 	kind string,
 	files []string,
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
+	next []Step,
 ) (CreateOutput, error) {
 	if err := d.FS.MkdirAll(in.Dir, 0o700); err != nil {
 		return CreateOutput{}, fmt.Errorf("make %s: %w", in.Dir, err)
@@ -101,7 +143,7 @@ func create(
 		return CreateOutput{}, fmt.Errorf("set the mode of %s: %w", in.Dir, err)
 	}
 
-	return write(ctx, d, in.Dir, in.Print, "natsauth.create", kind, fn)
+	return write(ctx, d, in.Dir, in.Print, "natsauth.create", kind, fn, next)
 }
 
 // refuseSetup is an error that names each of files that dir has: a create
@@ -136,7 +178,8 @@ func refuseSetup(
 }
 
 // write writes the files of fn to dir, and records action in the audit
-// log. printServer adds the server's part to the output.
+// log. printServer adds the server's part to the output, and next are the
+// steps after it.
 func write(
 	ctx context.Context,
 	d Deps,
@@ -145,12 +188,13 @@ func write(
 	action string,
 	kind string,
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
+	next []Step,
 ) (CreateOutput, error) {
 	r, err := fn(ctx, d.FS, dir, d.Config.Controller.NATS.Namespace, d.Config.NATS)
 	if err != nil {
 		return CreateOutput{}, err
 	}
-	out := CreateOutput{Files: []Written{}}
+	out := CreateOutput{Files: []Written{}, Next: next}
 	for _, f := range r.Files {
 		out.Files = append(out.Files, Written{Role: f.Role, Path: f.Path})
 	}

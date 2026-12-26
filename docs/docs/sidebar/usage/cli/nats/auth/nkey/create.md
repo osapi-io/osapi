@@ -39,6 +39,12 @@ $ osapi nats auth nkey create --dir /etc/osapi/nats
   agent       /etc/osapi/nats/agent.nk
   osapi       /etc/osapi/nats/osapi-nats.yaml
   server      /etc/osapi/nats/nats-server.conf
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
+  load the authorization block of nats-server.conf into the config of the NATS s…
+  give the controller controller.nk, as osapi-nats.yaml shows
+  osapi nats setup, with setup.nk
 ```
 
 With `--json`, the command prints:
@@ -65,6 +71,17 @@ With `--json`, the command prints:
     {
       "role": "server",
       "path": "/etc/osapi/nats/nats-server.conf"
+    }
+  ],
+  "next": [
+    {
+      "step": "load the authorization block of nats-server.conf into the config of the NATS server"
+    },
+    {
+      "step": "give the controller controller.nk, as osapi-nats.yaml shows"
+    },
+    {
+      "step": "osapi nats setup, with setup.nk"
     }
   ]
 }

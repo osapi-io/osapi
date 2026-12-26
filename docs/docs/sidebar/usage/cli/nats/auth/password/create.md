@@ -35,6 +35,12 @@ $ osapi nats auth password create --dir /etc/osapi/nats
   [38;2;176;48;176mROLE    [0m[38;2;176;48;176mPATH[0m
   osapi   /etc/osapi/nats/osapi-nats.yaml
   server  /etc/osapi/nats/nats-server.conf
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
+  load the authorization block of nats-server.conf into the config of the NATS s…
+  give the controller its user, and the join its users, from nats-server.conf
+  osapi nats setup, as the setup user
 ```
 
 With `--json`, the command prints:
@@ -49,6 +55,17 @@ With `--json`, the command prints:
     {
       "role": "server",
       "path": "/etc/osapi/nats/nats-server.conf"
+    }
+  ],
+  "next": [
+    {
+      "step": "load the authorization block of nats-server.conf into the config of the NATS server"
+    },
+    {
+      "step": "give the controller its user, and the join its users, from nats-server.conf"
+    },
+    {
+      "step": "osapi nats setup, as the setup user"
     }
   ]
 }

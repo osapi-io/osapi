@@ -47,6 +47,11 @@ $ osapi nats auth operator update --dir /etc/osapi/nats
   setup       /etc/osapi/nats/setup.creds
   operator    /etc/osapi/nats/system-signing.nk
   controller  /etc/osapi/nats/system.creds
+
+[1;38;2;255;209;0mNext (2):[0m
+  [38;2;176;143;0mSTEP[0m
+  restart the NATS server, which reads resolver.conf when it starts
+  restart the controller, for its new credentials
 ```
 
 With `--json`, the command prints:
@@ -109,6 +114,14 @@ With `--json`, the command prints:
     {
       "role": "controller",
       "path": "/etc/osapi/nats/system.creds"
+    }
+  ],
+  "next": [
+    {
+      "step": "restart the NATS server, which reads resolver.conf when it starts"
+    },
+    {
+      "step": "restart the controller, for its new credentials"
     }
   ]
 }
