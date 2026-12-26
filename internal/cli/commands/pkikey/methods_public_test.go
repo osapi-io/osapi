@@ -771,7 +771,7 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			case tc.jetstream:
 				step = "keep a copy of the new key apart from the backup of the store"
 			case tc.agent:
-				step = "in 10 seconds, osapi pki key get --name agent --json shows the new keys"
+				step = "in 10 seconds, the running agent uses the new keys: osapi client agent list"
 			case tc.next:
 				step = "watch the switch, and the agents that it waits for: osapi client pki key get"
 			}

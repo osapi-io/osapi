@@ -189,7 +189,7 @@ var (
 		{Step: "start the controller: it uses this key, and makes none"},
 	}
 	agentRotateNext = []Step{
-		{Step: "in 10 seconds, osapi pki key get --name agent --json shows the new keys"},
+		{Step: "in 10 seconds, the running agent uses the new keys: osapi client agent list"},
 	}
 	controllerRotateNext = []Step{
 		{Step: "watch the switch, and the agents that it waits for: osapi client pki key get"},
