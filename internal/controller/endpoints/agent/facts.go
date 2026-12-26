@@ -28,28 +28,10 @@ package agent
 
 import (
 	"context"
+	"reflect"
 
 	factskeys "github.com/osapi-io/osapi/internal/facts"
 )
-
-// typeString is the type of a built-in fact key that is text.
-const typeString = "string"
-
-// builtIns are the description and the type of each built-in fact key.
-var builtIns = map[string]FactKeyEntry{
-	factskeys.KeyInterfacePrimary: {
-		Description: "Primary network interface name",
-		Type:        typeString,
-	},
-	factskeys.KeyHostname: {Description: "Agent hostname", Type: typeString},
-	factskeys.KeyArch:     {Description: "CPU architecture", Type: typeString},
-	factskeys.KeyKernel:   {Description: "Kernel version", Type: typeString},
-	factskeys.KeyFQDN:     {Description: "Fully qualified domain name", Type: typeString},
-	factskeys.KeyContainerized: {
-		Description: "Whether the agent is running inside a container",
-		Type:        "bool",
-	},
-}
 
 // extensionKeysFn is facts.ExtensionKeys, which a test replaces.
 var extensionKeysFn = factskeys.ExtensionKeys
@@ -68,16 +50,39 @@ func Facts(
 	}
 	builtIn := factskeys.BuiltInKeys()
 	keys := make([]FactKeyEntry, 0, len(builtIn)+len(exts))
-	for _, key := range builtIn {
-		e := builtIns[key]
-		e.Key, e.Builtin = key, true
-		keys = append(keys, e)
+	for _, k := range builtIn {
+		keys = append(keys, entry(k.Key, k.Description, k.Type, true))
 	}
 	for _, k := range exts {
-		keys = append(keys, FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type})
+		keys = append(keys, entry(k.Key, k.Description, k.Type, false))
 	}
 
 	return FactKeysResponse{Items: keys, TotalItems: len(keys)}, nil
+}
+
+// entry is the fact key key, with the fields of a list or an object fact
+// of type t and the name of each in a template.
+func entry(
+	key string,
+	description string,
+	t reflect.Type,
+	builtIn bool,
+) FactKeyEntry {
+	e := FactKeyEntry{
+		Key:         key,
+		Description: description,
+		Type:        t.String(),
+		Builtin:     builtIn,
+		Reference:   factskeys.ReferenceProblem(key, false) == "",
+	}
+	for _, f := range factskeys.Fields(t) {
+		if e.Fields == nil {
+			e.Fields = map[string]string{}
+		}
+		e.Fields[f.Name] = "." + f.Template
+	}
+
+	return e
 }
 
 // FactsInput is the input of facts, which has none.
@@ -92,23 +97,45 @@ type FactKeysResponse struct {
 
 // FactKeyEntry is one fact key.
 type FactKeyEntry struct {
-	Key         string `json:"key"                   doc:"The fact key, such as 'interface.primary'."            label:"Reference" prefix:"@fact."`
-	Description string `json:"description,omitempty" doc:"Human-readable description of the fact."`
-	Type        string `json:"type"                  doc:"The Go type of the value, such as string or []string."`
-	Builtin     bool   `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                    render:"-"`
+	Key         string            `json:"key"                   doc:"The fact key, such as 'interface.primary'."                                                                                                     label:"Key"`
+	Description string            `json:"description,omitempty" doc:"Human-readable description of the fact."`
+	Type        string            `json:"type"                  doc:"The Go type of the value, such as string or []string."`
+	Builtin     bool              `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                                                                                       render:"-"`
+	Reference   bool              `json:"reference"             doc:"Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact."`
+	Fields      map[string]string `json:"fields,omitempty"      doc:"The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4."`
 }
 
 // sampleFacts is the sample answer of the list example, which the docs page
 // of the command shows as the CLI prints it.
 var sampleFacts = FactKeysResponse{
-	TotalItems: 3,
+	TotalItems: 4,
 	Items: []FactKeyEntry{
-		{Key: "hostname", Description: "Agent hostname", Type: "string", Builtin: true},
+		{
+			Key:         "hostname",
+			Description: "Agent hostname",
+			Type:        "string",
+			Builtin:     true,
+			Reference:   true,
+		},
 		{
 			Key:         "interface.primary",
 			Description: "Primary network interface name",
 			Type:        "string",
 			Builtin:     true,
+			Reference:   true,
+		},
+		{
+			Key:         "interfaces",
+			Description: "Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
+			Type:        "[]facts.NetworkInterface",
+			Builtin:     true,
+			Fields: map[string]string{
+				"name":   ".Name",
+				"ipv4":   ".IPv4",
+				"ipv6":   ".IPv6",
+				"mac":    ".MAC",
+				"family": ".Family",
+			},
 		},
 		{
 			Key:         "acme.raid.disks",

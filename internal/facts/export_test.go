@@ -20,12 +20,37 @@
 
 package facts
 
-import "github.com/osapi-io/osapi/internal/behavior/collectors"
+import (
+	"encoding/json"
+	"reflect"
+
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
+)
 
 // ExportKeysOf is keysOf.
 func ExportKeysOf(
-	specs []collectors.Spec,
-	err error,
+	exts []collector.Extension,
 ) ([]ExtensionKey, error) {
-	return keysOf(specs, err)
+	return keysOf(exts)
+}
+
+// ExportField is field.
+func ExportField(
+	key string,
+	v reflect.Value,
+	name string,
+) (any, error) {
+	return field(key, v, name)
+}
+
+// SetMarshal makes marshal fn.
+func SetMarshal(
+	fn func(any) ([]byte, error),
+) {
+	marshal = fn
+}
+
+// ResetMarshal puts json.Marshal back.
+func ResetMarshal() {
+	marshal = json.Marshal
 }

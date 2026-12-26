@@ -373,12 +373,14 @@ A `string`, one of `off`, `on`, `only`.
 
 ### FactKeyEntry
 
-| Field         | Type     | Description                                           |
-| ------------- | -------- | ----------------------------------------------------- |
-| `Builtin`     | `bool`   | Whether this is a built-in fact key.                  |
-| `Description` | `string` | Human-readable description of the fact.               |
-| `Key`         | `string` | The fact key, such as 'interface.primary'.            |
-| `Type`        | `string` | The Go type of the value, such as string or []string. |
+| Field         | Type                | Description                                                                                                                                    |
+| ------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Builtin`     | `bool`              | Whether this is a built-in fact key.                                                                                                           |
+| `Description` | `string`            | Human-readable description of the fact.                                                                                                        |
+| `Fields`      | `map[string]string` | The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4.                    |
+| `Key`         | `string`            | The fact key, such as 'interface.primary'.                                                                                                     |
+| `Reference`   | `bool`              | Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact. |
+| `Type`        | `string`            | The Go type of the value, such as string or []string.                                                                                          |
 
 ### FactKeysResponse
 

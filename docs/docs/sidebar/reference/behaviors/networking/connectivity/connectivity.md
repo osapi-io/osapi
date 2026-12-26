@@ -75,9 +75,9 @@ None. Declare them with behavior.Config.
 
 ### Input (1)
 
-| FIELD   | TYPE   | REQUIRED | DESCRIPTION                                                                      |
-| ------- | ------ | -------- | -------------------------------------------------------------------------------- |
-| address | string | yes      | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves |
+| FIELD   | TYPE   | REQUIRED | DESCRIPTION                                                                                                                                                                                                                                      |
+| ------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| address | string | yes      | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves. It is an IPv4 or IPv6 address, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows. |
 
 ### Output (7)
 

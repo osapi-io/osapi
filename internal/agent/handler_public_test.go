@@ -54,6 +54,7 @@ import (
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -1089,7 +1090,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("fact-resolve-job"))
 			},
 			setupMocks: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{
 					PrimaryInterface: "eth0",
 				})
 
@@ -1174,7 +1175,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("fact-fail-job"))
 			},
 			setupMocks: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{})
+				agent.SetAgentCachedFacts(s.testAgent, &facts.Registration{})
 
 				s.expectNotAnswered("fact-fail-job")
 				s.mockJobClient.EXPECT().

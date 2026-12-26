@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -309,27 +310,10 @@ func (a *Agent) factsCondition() job.Condition {
 	}
 }
 
-// GetFacts returns the agent's current facts as a flat map suitable for
-// template rendering. Returns nil if facts haven't been collected yet.
-// Uses JSON round-trip so the map automatically includes all fields
-// from FactsRegistration without hardcoding field names.
-func (a *Agent) GetFacts() map[string]any {
-	facts := a.cachedFacts.Load()
-	if facts == nil {
-		return nil
-	}
-
-	data, err := marshalJSON(facts)
-	if err != nil {
-		return nil
-	}
-
-	var result map[string]any
-	if err := unmarshalJSON(data, &result); err != nil {
-		return nil
-	}
-
-	return result
+// GetFacts returns the facts that the agent collected last, typed, or nil
+// before it collects them.
+func (a *Agent) GetFacts() *facts.Registration {
+	return a.cachedFacts.Load()
 }
 
 // agentFacts gives a behavior's host the facts, the hostname and the machine
@@ -340,7 +324,7 @@ type agentFacts struct {
 }
 
 // get returns the facts of the agent, or nil when the agent is not set.
-func (f *agentFacts) get() map[string]any {
+func (f *agentFacts) get() *facts.Registration {
 	if f.agent == nil {
 		return nil
 	}
@@ -380,8 +364,8 @@ func factsKey(
 // failed leaves its fields empty.
 func factsFromGohai(
 	f *gohai.Facts,
-) job.FactsRegistration {
-	reg := job.FactsRegistration{Containerized: f.Virtualization.InContainer()}
+) facts.Registration {
+	reg := facts.Registration{Containerized: f.Virtualization.InContainer()}
 	if f.Kernel != nil {
 		reg.Architecture, reg.KernelVersion = f.Kernel.Machine, f.Kernel.Release
 	}
@@ -410,13 +394,13 @@ func factsFromGohai(
 // its first IPv4 and first IPv6 address.
 func interfacesFromGohai(
 	ifs []network.Interface,
-) []job.NetworkInterface {
-	var out []job.NetworkInterface
+) []facts.NetworkInterface {
+	var out []facts.NetworkInterface
 	for _, i := range ifs {
 		if i.State != "up" || slices.Contains(i.Flags, "loopback") {
 			continue
 		}
-		ni := job.NetworkInterface{Name: i.Name, MAC: i.MAC}
+		ni := facts.NetworkInterface{Name: i.Name, MAC: i.MAC}
 		for _, a := range i.Addresses {
 			switch {
 			case a.Family == familyInet && ni.IPv4 == "":
@@ -444,8 +428,8 @@ func interfacesFromGohai(
 // "0.0.0.0" and "/0".
 func routesFromGohai(
 	routes []network.Route,
-) []job.Route {
-	var out []job.Route
+) []facts.Route {
+	var out []facts.Route
 	for _, r := range routes {
 		if r.Family != familyInet {
 			continue
@@ -456,7 +440,7 @@ func routesFromGohai(
 		} else if d, bits, ok := strings.Cut(dest, "/"); ok {
 			dest, mask = d, "/"+bits
 		}
-		out = append(out, job.Route{
+		out = append(out, facts.Route{
 			Destination: dest, Gateway: r.Gateway, Interface: r.Interface,
 			Mask: mask, Metric: r.Metric,
 		})

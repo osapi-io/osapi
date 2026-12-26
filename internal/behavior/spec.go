@@ -21,6 +21,7 @@
 package behavior
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/facts"
@@ -309,8 +310,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Facts func() map[string]any",
-			Does: "The facts that the agent collected last, by their JSON names, as a func that returns them. A template that the provider renders with behavior.Render reads them as .Facts. The tests give none, so a template example reads only its vars.",
+			Name: "h.Facts func() *facts.Registration",
+			Does: "The facts that the agent collected last, typed, as a func that returns them, or nil before it collects them. A template that the provider renders with behavior.Render reads them with .Fact \"<key>\". The tests give none, so a template example reads only its vars.",
 			When: "Only to render a template that a person uploaded. A value that the provider uses itself comes from a gohai collector.",
 		},
 		{
@@ -729,7 +730,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, reads a field that the type of a fact does not have, or reads a var the request does not give, on the field, before a job is queued. When the input has content_type, the rule checks the field only when it is template, as the content of file update. Each such method gets a generated 400 test, from its first example that gives the template. The file upload of the object store has the rule with no vars, since a deploy gives them later.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{
@@ -765,15 +766,15 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindTemplate,
-			Name: ".Facts.<key>",
-			Does: "A fact of the agent that renders the template by its JSON name, for a fact that has no @fact. key, such as cpu_count or interfaces. A fact that has a key is .Fact \"<key>\". Facts are known only on each host, so a fact that a host does not have fails on that host.",
-			When: "For a value that differs from host to host.",
+			Name: `.Fact "<key>"`,
+			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, with the Go type of the key: .Fact \"cpu.count\" is an int, and range .Fact \"interfaces\" reads each interface with its fields, such as .Name. A key of a gohai extension, such as .Fact \"acme.raid.disks\", has the type of its fact. A template reads a field by its Go name, such as .IPv4, which osapi client agent facts list shows beside its JSON name, ipv4. The API refuses a key that is not a fact key of the binary, and a field that the type does not have. A template reads a list or an object only with .Fact: an @fact.<key> reference takes a key of one value.",
+			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
 		},
 		{
-			Kind: KindTemplate,
-			Name: `.Fact "<key>"`,
-			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, such as .Fact \"interface.primary\" or .Fact \"acme.raid.disks\" of a gohai extension: a string as it is, and another value as compact JSON. The API refuses a key that is not a fact key of the binary.",
-			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
+			Kind: KindTag,
+			Name: "@fact.<key>",
+			Does: "A reference in a string input, which the agent resolves to the text of the fact before the job runs. It takes only a scalar key, one value: a string, a number or a bool, such as @fact.interface.primary. The validators that take one are ip_or_fact, interface_name and alphanum_or_fact, for a value that is all a reference, and fact_refs, for text with references in it, such as the arguments and the command line of command. Each refuses a key that is not a fact key, and a list or an object, before a job is queued; in a template, the refusal points to .Fact. In a string with no such validator, the agent refuses one when it resolves it.",
+			When: "On a string input whose value differs from host to host, such as an interface or an address: give the field one of these validators.",
 		},
 		{
 			Kind: KindGenerated,
@@ -820,20 +821,14 @@ var Spec = guide.Spec{
 	},
 }
 
-// CurrentSpec is Spec, with factKeys, the keys that .Facts has, added to
-// that term, and the keys of the gohai extensions of the binary added to
-// that of .Fact. Thus the lists agree with the binary.
-func CurrentSpec(
-	factKeys ...string,
-) guide.Spec {
+// CurrentSpec is Spec, with each fact key of the binary added to the term
+// of .Fact. Thus the list agrees with the binary.
+func CurrentSpec() guide.Spec {
 	spec := guide.Spec{
 		Kinds: append([]guide.Kind(nil), Spec.Kinds...),
 		Terms: append([]guide.Term(nil), Spec.Terms...),
 	}
 	for i, t := range spec.Terms {
-		if t.Name == ".Facts.<key>" && len(factKeys) > 0 {
-			spec.Terms[i].Does += " The keys: " + strings.Join(factKeys, ", ") + "."
-		}
 		if t.Name == `.Fact "<key>"` {
 			spec.Terms[i].Does += " " + extensionKeysText()
 		}
@@ -845,11 +840,16 @@ func CurrentSpec(
 // extensionKeysFn is facts.ExtensionKeys, which a test replaces.
 var extensionKeysFn = facts.ExtensionKeys
 
-// extensionKeysText is each fact key of the binary: the built-in keys, then
-// each key of the gohai extensions with its type and its description, as
+// extensionKeysText is each fact key of the binary with its type and its
+// description: the built-in keys, then each key of the gohai extensions, as
 // sentences of the spec.
 func extensionKeysText() string {
-	text := "The built-in keys: " + strings.Join(facts.BuiltInKeys(), ", ") + "."
+	builtIn := facts.BuiltInKeys()
+	parts := make([]string, 0, len(builtIn))
+	for _, k := range builtIn {
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+"."+fieldsText(k.Type))
+	}
+	text := "The built-in keys: " + strings.Join(parts, " ")
 	keys, err := extensionKeysFn()
 	if err != nil {
 		return text + " The keys of the gohai extensions failed: " + err.Error() + "."
@@ -857,10 +857,28 @@ func extensionKeysText() string {
 	if len(keys) == 0 {
 		return text + " This binary has no gohai extension."
 	}
-	parts := make([]string, 0, len(keys))
+	parts = make([]string, 0, len(keys))
 	for _, k := range keys {
-		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description)
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+fieldsText(k.Type))
 	}
 
 	return text + " The keys of the gohai extensions: " + strings.Join(parts, " ")
+}
+
+// fieldsText is the fields of a list or an object fact of type t, each by
+// its JSON name with the name that a template reads, as a sentence of the
+// spec, or "" for a fact of one value.
+func fieldsText(
+	t reflect.Type,
+) string {
+	fields := facts.Fields(t)
+	if len(fields) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(fields))
+	for _, f := range fields {
+		parts = append(parts, f.Name+" ."+f.Template)
+	}
+
+	return " Its fields in a template: " + strings.Join(parts, ", ") + "."
 }

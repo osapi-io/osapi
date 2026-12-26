@@ -441,8 +441,7 @@ Use: On each list that a person can add to, to tell what to do next.
 
 ### `prefix:"..."`
 
-Is text in front of each value of the field, such as @fact. in front of a fact
-key.
+Is text in front of each value of the field, such as -- in front of a flag.
 
 Use: When a person types the value with the prefix.
 

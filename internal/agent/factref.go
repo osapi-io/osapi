@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/facts"
-	"github.com/osapi-io/osapi/internal/job"
 )
 
 // ResolveFacts walks all string values in params and replaces @fact.X
@@ -33,7 +32,7 @@ import (
 // map with resolved values, or an error if any reference cannot be resolved.
 func ResolveFacts(
 	params map[string]any,
-	fr *job.FactsRegistration,
+	fr *facts.Registration,
 	hostname string,
 ) (map[string]any, error) {
 	if params == nil {
@@ -55,7 +54,7 @@ func ResolveFacts(
 // resolveValue resolves @fact.X references in a single value.
 func resolveValue(
 	v any,
-	fr *job.FactsRegistration,
+	fr *facts.Registration,
 	hostname string,
 ) (any, error) {
 	switch val := v.(type) {
@@ -73,7 +72,7 @@ func resolveValue(
 // resolveSlice resolves @fact.X references in each element of a slice.
 func resolveSlice(
 	s []any,
-	fr *job.FactsRegistration,
+	fr *facts.Registration,
 	hostname string,
 ) ([]any, error) {
 	result := make([]any, len(s))
@@ -90,7 +89,7 @@ func resolveSlice(
 // resolveString replaces all @fact.X references in a string.
 func resolveString(
 	s string,
-	fr *job.FactsRegistration,
+	fr *facts.Registration,
 	hostname string,
 ) (string, error) {
 	if !strings.Contains(s, facts.Prefix) {
@@ -100,18 +99,8 @@ func resolveString(
 	result := s
 	for strings.Contains(result, facts.Prefix) {
 		start := strings.Index(result, facts.Prefix)
-		// Find the end of the reference (next space, quote, or end of string)
-		end := len(result)
-		for i := start + len(facts.Prefix); i < len(result); i++ {
-			c := result[i]
-			if c == ' ' || c == '"' || c == '\'' || c == ',' || c == ';' {
-				end = i
-				break
-			}
-		}
-
+		key, end := facts.ReferenceAt(result, start)
 		ref := result[start:end]
-		key := result[start+len(facts.Prefix) : end]
 
 		replacement, err := lookupFact(key, fr, hostname)
 		if err != nil {
@@ -124,49 +113,15 @@ func resolveString(
 	return result, nil
 }
 
-// lookupFact resolves a fact key to its value.
+// lookupFact resolves a fact key to its value, as .Fact of a template does.
 func lookupFact(
 	key string,
-	f *job.FactsRegistration,
+	f *facts.Registration,
 	hostname string,
 ) (string, error) {
 	if f == nil {
 		return "", fmt.Errorf("facts not available")
 	}
 
-	switch key {
-	case facts.KeyInterfacePrimary:
-		if f.PrimaryInterface == "" {
-			return "", fmt.Errorf("primary interface not set")
-		}
-		return f.PrimaryInterface, nil
-	case facts.KeyHostname:
-		if hostname == "" {
-			return "", fmt.Errorf("hostname not set")
-		}
-		return hostname, nil
-	case facts.KeyArch:
-		if f.Architecture == "" {
-			return "", fmt.Errorf("architecture not set")
-		}
-		return f.Architecture, nil
-	case facts.KeyKernel:
-		if f.KernelVersion == "" {
-			return "", fmt.Errorf("kernel version not set")
-		}
-		return f.KernelVersion, nil
-	case facts.KeyFQDN:
-		if f.FQDN == "" {
-			return "", fmt.Errorf("fqdn not set")
-		}
-		return f.FQDN, nil
-	case facts.KeyContainerized:
-		if f.Containerized {
-			return "true", nil
-		}
-		return "false", nil
-	default:
-		// A key of a gohai extension of the binary, such as acme.raid.disks.
-		return facts.Value(key, f.Facts)
-	}
+	return facts.Resolve(key, f, hostname)
 }

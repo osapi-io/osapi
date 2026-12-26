@@ -388,13 +388,6 @@ func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
 }
 
-// SetUnmarshalJSON overrides the unmarshalJSON function for testing.
-func SetUnmarshalJSON(
-	fn func([]byte, interface{}) error,
-) {
-	unmarshalJSON = fn
-}
-
 // ResetUnmarshalJSON restores the default unmarshalJSON function.
 func ResetUnmarshalJSON() {
 	unmarshalJSON = json.Unmarshal
@@ -602,14 +595,14 @@ func ExportGetLoadProvider(
 // GetAgentCachedFacts returns the agent's cachedFacts field for testing.
 func GetAgentCachedFacts(
 	a *Agent,
-) *job.FactsRegistration {
+) *facts.Registration {
 	return a.cachedFacts.Load()
 }
 
 // SetAgentCachedFacts sets the agent's cachedFacts field for testing.
 func SetAgentCachedFacts(
 	a *Agent,
-	facts *job.FactsRegistration,
+	facts *facts.Registration,
 ) {
 	a.cachedFacts.Store(facts)
 }
@@ -618,7 +611,7 @@ func SetAgentCachedFacts(
 // agent a. A nil a is an agent that is not made yet.
 func ExportAgentFacts(
 	a *Agent,
-) func() map[string]any {
+) func() *facts.Registration {
 	return (&agentFacts{agent: a}).get
 }
 
@@ -954,7 +947,7 @@ func ExportIdentityAttrs(
 	a *Agent,
 	hostname string,
 	machineID string,
-	facts *job.FactsRegistration,
+	facts *facts.Registration,
 ) []attribute.KeyValue {
 	a.setHostname(hostname)
 	a.machineID = machineID
@@ -1210,7 +1203,7 @@ func ExportNoteFacts(
 	nc NATSClient,
 	bucket string,
 	machineID string,
-	f job.FactsRegistration,
+	f facts.Registration,
 ) {
 	a.machineID = machineID
 	a.natsClient = nc

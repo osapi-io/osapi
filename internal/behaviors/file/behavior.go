@@ -115,7 +115,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"and ownership, and keeps a record of it. Content reads no object, so a host "+
 			"with no object store deploys it. A template object, or content_type template, "+
 			"is rendered first with "+
-			".Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
+			".Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
 			"was read. A path of osapi is refused: its binary, its units of systemd, and each "+
 			"path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. "+
 			"A mode with a setuid, setgid or sticky bit is refused. "+
@@ -165,6 +165,24 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{ObjectName: "example.conf", Content: raw, Path: path}, "excluded_with").
 		Fails("Content over 1 MiB",
 			UpdateInput{Content: strings.Repeat("a", 1048577), Path: path}, "max").
+		Fails("A template that reads the facts as a whole",
+			UpdateInput{
+				Content:     "{{ .Facts.architecture }}",
+				ContentType: types.ContentTemplate,
+				Path:        path,
+			}, "template").
+		Fails("A template that reads a key that is not a fact key",
+			UpdateInput{
+				Content:     `{{ .Fact "custom.gateway" }}`,
+				ContentType: types.ContentTemplate,
+				Path:        path,
+			}, "template").
+		Fails("A template that reads a field that a fact does not have",
+			UpdateInput{
+				Content:     `{{ range .Fact "interfaces" }}{{ .Nmae }}{{ end }}`,
+				ContentType: types.ContentTemplate,
+				Path:        path,
+			}, "template").
 		Fails("A mode that is not octal",
 			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "rw-r--r--"}, "file_mode").
 		Fails("A mode with a setuid bit",

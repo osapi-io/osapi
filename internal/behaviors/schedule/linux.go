@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -63,7 +64,7 @@ type linux struct {
 	exec     host.Exec
 	fs       avfs.VFS
 	hostname func() string
-	facts    func() map[string]any
+	facts    func() *facts.Registration
 }
 
 // newLinux builds the provider of each Linux family: each has systemd.

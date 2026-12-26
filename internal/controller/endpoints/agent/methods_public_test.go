@@ -34,12 +34,15 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
+	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -89,22 +92,55 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 		validateFunc func(agent.FactKeysResponse, error)
 	}{
 		{
+			name: "when the CLI prints the keys, each shows whether a reference takes it and its fields",
+			validateFunc: func(got agent.FactKeysResponse, err error) {
+				s.Require().NoError(err)
+				m := &cli.Markdown{}
+				s.Require().NoError(command.Render(m, "agent", got))
+				out := m.String()
+				s.Contains(out, "REFERENCE")
+				s.Regexp(`\| cpu\.count +\|.*\| yes +\|`, out)
+				s.Regexp(`\| interfaces +\|.*\| no +\| `+
+					`family:\.Family, ipv4:\.IPv4, ipv6:\.IPv6, mac:\.MAC, name:\.Name`, out)
+				s.Regexp(`\| test\.raid\.disks +\|.*\| no +\|`, out)
+			},
+		},
+		{
 			name: "when the binary has a gohai extension, each built-in key, then each key of the extension",
 			validateFunc: func(got agent.FactKeysResponse, err error) {
 				s.Require().NoError(err)
 				s.Equal(len(got.Items), got.TotalItems)
-				s.Require().Len(got.Items, 8)
-				for _, k := range got.Items[:6] {
+				builtIn := len(facts.BuiltInKeys())
+				s.Require().Len(got.Items, builtIn+2)
+				for _, k := range got.Items[:builtIn] {
 					s.True(k.Builtin)
 					s.NotEmpty(k.Description, k.Key)
 					s.NotEmpty(k.Type)
 				}
 				s.Equal(agent.FactKeyEntry{
+					Key:         facts.KeyCPUCount,
+					Description: "Number of logical CPUs",
+					Type:        "int",
+					Builtin:     true,
+					Reference:   true,
+				}, got.Items[6])
+				s.False(got.Items[9].Reference)
+				s.False(got.Items[builtIn].Reference)
+				s.False(got.Items[builtIn+1].Reference)
+				s.Equal(map[string]string{
+					"name":   ".Name",
+					"ipv4":   ".IPv4",
+					"ipv6":   ".IPv6",
+					"mac":    ".MAC",
+					"family": ".Family",
+				}, got.Items[9].Fields)
+				s.Equal(map[string]string{"disks": ".Disks"}, got.Items[builtIn].Fields)
+				s.Equal(agent.FactKeyEntry{
 					Key:         collectorstest.Name + ".disks",
 					Description: "The field disks of the fact of the gohai extension test.raid.",
 					Type:        "[]string",
-				}, got.Items[7])
-				s.Equal(collectorstest.Name, got.Items[6].Key)
+				}, got.Items[builtIn+1])
+				s.Equal(collectorstest.Name, got.Items[builtIn].Key)
 			},
 		},
 		{
@@ -268,11 +304,11 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				MemoryStats:  &memory.Result{Total: 8, Available: 5, Free: 2, Cached: 1},
 				Architecture: "arm64", KernelVersion: "6.12", CPUCount: 4,
 				FQDN: "server1.lab", ServiceMgr: "systemd", PackageMgr: "apt",
-				Interfaces: []job.NetworkInterface{{
+				Interfaces: []facts.NetworkInterface{{
 					Name: "eth0", IPv4: "192.0.2.2", IPv6: "fe80::1", MAC: "aa:bb", Family: "dual",
 				}},
 				PrimaryInterface: "eth0",
-				Routes: []job.Route{{
+				Routes: []facts.Route{{
 					Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0",
 					Mask: "/0", Metric: 100,
 				}},

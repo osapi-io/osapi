@@ -180,8 +180,16 @@ type FactKeyEntry struct {
 	// Human-readable description of the fact.
 	Description string `json:"description,omitempty"`
 
+	// The fields of a list or an object fact: the JSON name of each, with the name
+	// that a template reads, such as ipv4 and .IPv4.
+	Fields map[string]string `json:"fields,omitempty"`
+
 	// The fact key, such as 'interface.primary'.
 	Key string `json:"key"`
+
+	// Whether an @fact. reference can take the key: true for a key of one value, a
+	// string, a number or a bool. A template reads each key with .Fact.
+	Reference bool `json:"reference"`
 
 	// The Go type of the value, such as string or []string.
 	Type string `json:"type"`

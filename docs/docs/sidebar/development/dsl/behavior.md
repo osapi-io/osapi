@@ -760,11 +760,12 @@ line against the shapes.
 Use: Never directly: a provider runs a program as root through
 h.Exec.RunPrivilegedCmd.
 
-### `h.Facts func() map[string]any`
+### `h.Facts func() *facts.Registration`
 
-The facts that the agent collected last, by their JSON names, as a func that
-returns them. A template that the provider renders with behavior.Render reads
-them as .Facts. The tests give none, so a template example reads only its vars.
+The facts that the agent collected last, typed, as a func that returns them, or
+nil before it collects them. A template that the provider renders with
+behavior.Render reads them with .Fact "&lt;key&gt;". The tests give none, so a
+template example reads only its vars.
 
 Use: Only to render a template that a person uploaded. A value that the provider
 uses itself comes from a gohai collector.
@@ -1066,10 +1067,14 @@ Use: On an input that holds a whole file or a document.
 
 The rule of a string input that holds a Go template, whose .Vars are in the
 input field vars, a map\[string]string. The rule refuses a template that does
-not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname,
-reads a .Fact key that is not a fact key of the binary, or reads a var the
-request does not give, on the field, before a job is queued. Each such method
-gets a generated 400 test.
+not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a
+.Fact key that is not a fact key of the binary, reads a field that the type of a
+fact does not have, or reads a var the request does not give, on the field,
+before a job is queued. When the input has content_type, the rule checks the
+field only when it is template, as the content of file update. Each such method
+gets a generated 400 test, from its first example that gives the template. The
+file upload of the object store has the rule with no vars, since a deploy gives
+them later.
 
 Use: On an input that holds a template, such as the content of a file. Render it
 with Render.
@@ -1107,6 +1112,21 @@ The config key of a settings field.
 
 Use: On each field of the struct given to Config.
 
+### `@fact.<key>`
+
+A reference in a string input, which the agent resolves to the text of the fact
+before the job runs. It takes only a scalar key, one value: a string, a number
+or a bool, such as @fact.interface.primary. The validators that take one are
+ip_or_fact, interface_name and alphanum_or_fact, for a value that is all a
+reference, and fact_refs, for text with references in it, such as the arguments
+and the command line of command. Each refuses a key that is not a fact key, and
+a list or an object, before a job is queued; in a template, the refusal points
+to .Fact. In a string with no such validator, the agent refuses one when it
+resolves it.
+
+Use: On a string input whose value differs from host to host, such as an
+interface or an address: give the field one of these validators.
+
 ## What a template reads
 
 ### `.Vars.<name>`
@@ -1122,25 +1142,29 @@ The hostname of the agent that renders the template.
 
 Use: For a value that names the host.
 
-### `.Facts.<key>`
-
-A fact of the agent that renders the template by its JSON name, for a fact that
-has no @fact. key, such as cpu_count or interfaces. A fact that has a key is
-.Fact "&lt;key&gt;". Facts are known only on each host, so a fact that a host
-does not have fails on that host. The keys: architecture, kernel_version,
-cpu_count, fqdn, service_mgr, package_mgr, containerized, interfaces,
-primary_interface, routes, facts.
-
-Use: For a value that differs from host to host.
-
 ### `.Fact "<key>"`
 
 A fact of the agent that renders the template, by the key of its @fact.
-reference, such as .Fact "interface.primary" or .Fact "acme.raid.disks" of a
-gohai extension: a string as it is, and another value as compact JSON. The API
-refuses a key that is not a fact key of the binary. The built-in keys:
-interface.primary, hostname, arch, kernel, fqdn, containerized. This binary has
-no gohai extension.
+reference, with the Go type of the key: .Fact "cpu.count" is an int, and range
+.Fact "interfaces" reads each interface with its fields, such as .Name. A key of
+a gohai extension, such as .Fact "acme.raid.disks", has the type of its fact. A
+template reads a field by its Go name, such as .IPv4, which osapi client agent
+facts list shows beside its JSON name, ipv4. The API refuses a key that is not a
+fact key of the binary, and a field that the type does not have. A template
+reads a list or an object only with .Fact: an @fact.&lt;key&gt; reference takes
+a key of one value. The built-in keys: interface.primary (string): Primary
+network interface name. hostname (string): Agent hostname. arch (string): CPU
+architecture. kernel (string): Kernel version. fqdn (string): Fully qualified
+domain name. containerized (bool): Whether the agent is running inside a
+container. cpu.count (int): Number of logical CPUs. service.manager (string):
+Service manager, such as systemd. package.manager (string): Package manager,
+such as apt or dnf. interfaces (\[]facts.NetworkInterface): Network interfaces,
+each with its Name, IPv4, IPv6, MAC and Family. Its fields in a template: name
+.Name, ipv4 .IPv4, ipv6 .IPv6, mac .MAC, family .Family. routes
+(\[]facts.Route): Routing table, each route with its Destination, Gateway,
+Interface, Mask and Metric. Its fields in a template: destination .Destination,
+gateway .Gateway, interface .Interface, mask .Mask, metric .Metric. This binary
+has no gohai extension.
 
 Use: For a fact that differs from host to host, with the key of osapi client
 agent facts list.

@@ -39,6 +39,7 @@ import (
 	mfmocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -149,7 +150,7 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 	tests := []struct {
 		name         string
 		in           file.UpdateInput
-		facts        map[string]any
+		facts        *facts.Registration
 		setup        func()
 		validateFunc func(file.UpdateResult, error)
 	}{
@@ -182,11 +183,11 @@ func (s *LinuxPublicTestSuite) TestDeploy() {
 		{
 			name:  "when a template reads the facts it renders them",
 			in:    file.UpdateInput{ObjectName: "t", Path: "/etc/t", ContentType: "template"},
-			facts: map[string]any{"architecture": "arm64"},
+			facts: &facts.Registration{Architecture: "arm64"},
 			setup: func() {
 				s.objects.EXPECT().Object(gomock.Any(), "t").Return(
 					object.Object{
-						Name: "t", Content: "{{ .Facts.architecture }}", SHA256: "object",
+						Name: "t", Content: `{{ .Fact "arch" }}`, SHA256: "object",
 					}, nil)
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, f managedfile.File) (bool, error) {

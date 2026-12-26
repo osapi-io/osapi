@@ -120,10 +120,9 @@ osapi client node schedule create --target web-01 \
   --vars retention_days=30
 ```
 
-The template reads the variables as `.Vars`, a fact by its `@fact.` key as
-`.Fact "<key>"`, the facts that the agent collected last as `.Facts`, and the
-hostname as `.Hostname`. Refer to [File Management](file-management.md) for the
-full template context.
+The template reads the variables as `.Vars`, a fact that the agent collected
+last by its `@fact.` key as `.Fact "<key>"`, and the hostname as `.Hostname`.
+Refer to [File Management](file-management.md) for the full template context.
 
 ## Operations
 

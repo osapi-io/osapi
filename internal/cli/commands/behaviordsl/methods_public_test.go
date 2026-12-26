@@ -44,7 +44,6 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/guide"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -84,7 +83,7 @@ func (s *MethodsPublicTestSuite) deps() behaviordsl.Deps {
 		},
 		Validate: behavior.Validate,
 		Keys:     config.Keys,
-		Spec:     func() guide.Spec { return behavior.CurrentSpec(job.FactKeys()...) },
+		Spec:     func() guide.Spec { return behavior.CurrentSpec() },
 		OpenAPI: func(b *behavior.Behavior) (any, error) {
 			if b.Name == "hostname" {
 				return nil, errors.New("no schema")
