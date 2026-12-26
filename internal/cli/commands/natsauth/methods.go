@@ -92,24 +92,24 @@ func NKey(
 var (
 	passwordNext = []Step{
 		{
-			Step: "load the authorization block of nats-server.conf into the config of the NATS server",
+			Step: "load the authorization block of nats-server.conf into the NATS config",
 		},
 		{Step: "give the controller its user, and the join its users, from nats-server.conf"},
 		{Step: "osapi nats setup, as the setup user"},
 	}
 	nkeyNext = []Step{
 		{
-			Step: "load the authorization block of nats-server.conf into the config of the NATS server",
+			Step: "load the authorization block of nats-server.conf into the NATS config",
 		},
 		{Step: "give the controller controller.nk, as osapi-nats.yaml shows"},
 		{Step: "osapi nats setup, with setup.nk"},
 	}
 	operatorNext = []Step{
 		{
-			Step: "include resolver.conf in the config of the NATS server, with max_control_line: 32KB",
+			Step: "include resolver.conf in the NATS config, and set max_control_line: 32KB",
 		},
 		{
-			Step: "merge osapi-nats.yaml into the config of the controller, without its nats.server part",
+			Step: "merge osapi-nats.yaml into the controller config, without its nats.server",
 		},
 		{Step: "osapi nats setup"},
 	}

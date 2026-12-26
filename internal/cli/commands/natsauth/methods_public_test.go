@@ -100,10 +100,10 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Contains(got.Server, "resolver_preload")
-				s.Equal(
-					"restart the NATS server, which reads resolver.conf when it starts",
-					got.Next[0].Step,
-				)
+				s.Equal([]natsauth.Step{
+					{Step: "restart the NATS server, which reads resolver.conf when it starts"},
+					{Step: "restart the controller, for its new credentials"},
+				}, got.Next)
 				after, err := os.ReadFile(filepath.Join(out, "account.nk"))
 				s.Require().NoError(err)
 				s.Equal(seed, after)
@@ -148,6 +148,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 2)
 				s.Contains(got.Server, "authorization")
+				s.Equal([]natsauth.Step{
+					{Step: "load the authorization block of nats-server.conf into the NATS config"},
+					{
+						Step: "give the controller its user, and the join its users, from nats-server.conf",
+					},
+					{Step: "osapi nats setup, as the setup user"},
+				}, got.Next)
 				info, err := os.Stat(out)
 				s.Require().NoError(err)
 				s.Equal("-rwx------", info.Mode().Perm().String())
@@ -164,6 +171,15 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Empty(got.Server)
+				s.Equal([]natsauth.Step{
+					{
+						Step: "include resolver.conf in the NATS config, and set max_control_line: 32KB",
+					},
+					{
+						Step: "merge osapi-nats.yaml into the controller config, without its nats.server",
+					},
+					{Step: "osapi nats setup"},
+				}, got.Next)
 			},
 		},
 		{
@@ -177,6 +193,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 5)
 				s.Contains(got.Server, "nkey:")
+				s.Equal([]natsauth.Step{
+					{Step: "load the authorization block of nats-server.conf into the NATS config"},
+					{Step: "give the controller controller.nk, as osapi-nats.yaml shows"},
+					{Step: "osapi nats setup, with setup.nk"},
+				}, got.Next)
 			},
 		},
 		{
@@ -186,10 +207,9 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(os.Mkdir(out, 0o755))
 				s.Require().NoError(os.Chmod(out, 0o755))
 
-				got, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Dir: out})
+				_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Dir: out})
 
 				s.Require().NoError(err)
-				s.Equal("osapi nats setup, as the setup user", got.Next[len(got.Next)-1].Step)
 				info, err := os.Stat(out)
 				s.Require().NoError(err)
 				s.Equal("-rwx------", info.Mode().Perm().String())

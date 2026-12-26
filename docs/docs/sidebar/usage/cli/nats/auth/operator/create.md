@@ -63,8 +63,8 @@ $ osapi nats auth operator create --dir /etc/osapi/nats
 
 [1;38;2;255;209;0mNext (3):[0m
   [38;2;176;143;0mSTEP[0m
-  include resolver.conf in the config of the NATS server, with max_control_line:…
-  merge osapi-nats.yaml into the config of the controller, without its nats.serv…
+  include resolver.conf in the NATS config, and set max_control_line: 32KB
+  merge osapi-nats.yaml into the controller config, without its nats.server
   osapi nats setup
 ```
 
@@ -132,10 +132,10 @@ With `--json`, the command prints:
   ],
   "next": [
     {
-      "step": "include resolver.conf in the config of the NATS server, with max_control_line: 32KB"
+      "step": "include resolver.conf in the NATS config, and set max_control_line: 32KB"
     },
     {
-      "step": "merge osapi-nats.yaml into the config of the controller, without its nats.server part"
+      "step": "merge osapi-nats.yaml into the controller config, without its nats.server"
     },
     {
       "step": "osapi nats setup"
