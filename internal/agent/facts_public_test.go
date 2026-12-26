@@ -79,7 +79,10 @@ func (s *FactsPublicTestSuite) SetupTest() {
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	s.mockHostProvider = hostMocks.NewDefaultMockProvider(s.mockCtrl)
 
-	s.testAgent = s.newAgent("", slog.New(slog.NewTextHandler(&s.logs, nil)))
+	s.testAgent = s.newAgent(
+		config.AgentFacts{Disabled: []string{"init"}},
+		slog.New(slog.NewTextHandler(&s.logs, nil)),
+	)
 }
 
 func (s *FactsPublicTestSuite) SetupSubTest() {
@@ -115,16 +118,16 @@ func (s *FactsPublicTestSuite) expectFacts(
 }
 
 // newAgent is an agent with mock providers and the facts bucket, and the
-// facts interval of its config file. It logs to logger, or to the default
+// facts settings of its config file. It logs to logger, or to the default
 // logger when logger is nil.
 func (s *FactsPublicTestSuite) newAgent(
-	interval string,
+	facts config.AgentFacts,
 	logger *slog.Logger,
 ) *agent.Agent {
 	appConfig := config.Config{
 		Agent: config.AgentConfig{
 			Labels: map[string]string{"group": "web"},
-			Facts:  config.AgentFacts{Interval: interval},
+			Facts:  facts,
 		},
 	}
 
@@ -235,6 +238,23 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 			wantErr:     "marshal the facts: marshal failure",
 			wantLeftOut: "decode the facts: marshal failure",
+		},
+		{
+			name: "when the config disables a collector, the agent does not name it to gohai",
+			setupMock: func() {
+				agent.SetCollectFactsNamesFn(
+					func(ctx context.Context, names []string) (*gohai.Facts, error) {
+						s.Contains(names, "kernel")
+						s.Contains(names, collectorstest.Name)
+						s.NotContains(names, "init")
+
+						return agent.FakeFacts(ctx)
+					},
+				)
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
 		},
 		{
 			name: "when the gohai extension gives its fact, the entry has it under its name",
@@ -456,7 +476,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 
 func (s *FactsPublicTestSuite) TestCollectFacts() {
 	tests := []struct {
-		name         string
+		name string
+		// disabled is agent.facts.disabled.
+		disabled     []string
 		validateFunc func(f *gohai.Facts, err error)
 	}{
 		{
@@ -468,10 +490,20 @@ func (s *FactsPublicTestSuite) TestCollectFacts() {
 				s.Contains(f.Status, collectorstest.Name)
 			},
 		},
+		{
+			name:     "when agent.facts.disabled names a collector, gohai does not run it",
+			disabled: []string{collectorstest.Name, "network"},
+			validateFunc: func(f *gohai.Facts, err error) {
+				s.Require().NoError(err)
+				s.NotNil(f.Kernel)
+				s.NotContains(f.Status, collectorstest.Name)
+				s.NotContains(f.Status, "network")
+			},
+		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(agent.ExportCollectFacts(context.Background()))
+			tt.validateFunc(agent.ExportCollectFacts(context.Background(), tt.disabled))
 		})
 	}
 }
@@ -513,7 +545,7 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetDefaultFactsInterval(time.Hour)
-			a := s.newAgent(tt.interval, nil)
+			a := s.newAgent(config.AgentFacts{Interval: tt.interval}, nil)
 			agent.SetAgentMachineID(a, "test-machine-id")
 			s.mockFactsKV.EXPECT().
 				KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).

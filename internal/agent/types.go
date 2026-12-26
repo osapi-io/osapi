@@ -143,7 +143,10 @@ type Agent struct {
 	// factsInterval the one that the controller's config set, or 0 for the
 	// file's. lifecycleMu guards factsInterval.
 	fileFactsInterval string
-	factsInterval     time.Duration
+	// factNames are the gohai collectors of the facts of the agent, less
+	// those of agent.facts.disabled of its config file.
+	factNames     []string
+	factsInterval time.Duration
 	// configVersion is the version of the controller's config that the
 	// agent applied, 0 for none. lifecycleMu guards it, and the labels and the
 	// max jobs of appConfig, which the config changes: see settings.

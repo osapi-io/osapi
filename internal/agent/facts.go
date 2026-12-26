@@ -51,15 +51,36 @@ var factCollectors = []string{
 const maxExtensionFact = 64 << 10
 
 // factNames are the collectors of the facts of the agent: factCollectors,
-// and each gohai extension of the binary. It names an extension that is
-// opt-in too, because the build selected it.
-func factNames() []string {
+// and each gohai extension of the binary, less those of disabled. It names
+// an extension that is opt-in too, because the build selected it.
+func factNames(
+	disabled []string,
+) []string {
 	names := slices.Clone(factCollectors)
 	for _, e := range gohai.Extensions() {
 		names = append(names, e.Name())
 	}
 
-	return names
+	return slices.DeleteFunc(names, func(n string) bool { return slices.Contains(disabled, n) })
+}
+
+// checkDisabled is the error of a name of agent.facts.disabled that is not
+// a collector of the facts of the agent, such as a typo, or nil.
+func checkDisabled(
+	disabled []string,
+) error {
+	all := factNames(nil)
+	for _, n := range disabled {
+		if !slices.Contains(all, n) {
+			return fmt.Errorf(
+				"agent.facts.disabled names %s, which is not a collector of the facts of the agent: %s",
+				n,
+				strings.Join(all, ", "),
+			)
+		}
+	}
+
+	return nil
 }
 
 // collectFactsFn collects the facts of the host (injectable for testing).
@@ -72,12 +93,13 @@ const (
 	familyDual  = "dual"
 )
 
-// collectFacts collects the facts of the host with the collectors of
-// factNames, until ctx ends.
+// collectFacts collects the facts of the host with the collectors names,
+// until ctx ends.
 func collectFacts(
 	ctx context.Context,
+	names []string,
 ) (*gohai.Facts, error) {
-	return gohaiFacts(ctx, gohai.WithCollectors(factNames()...))
+	return gohaiFacts(ctx, gohai.WithCollectors(names...))
 }
 
 // defaultFactsInterval is the fallback fact refresh period when no config
@@ -127,7 +149,7 @@ func (a *Agent) collectFacts(
 func (a *Agent) writeFacts(
 	ctx context.Context,
 ) error {
-	f, err := collectFactsFn(ctx)
+	f, err := collectFactsFn(ctx, a.factNames)
 	if err != nil {
 		return fmt.Errorf("collect the facts, the last ones stay: %w", err)
 	}

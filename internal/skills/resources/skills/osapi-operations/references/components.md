@@ -406,7 +406,8 @@ reference reads a field with the JSON name of the field, such as
 template reads it as `{{ .Fact "acme.raid.disks" }}`.
 `osapi client agent facts list --json` lists these keys with the built-in keys.
 The agent leaves out the fact of an extension that failed, or a fact over 64
-KiB, and logs a warning with its name.
+KiB, and logs a warning with its name. `agent.facts.disabled` in the config of
+the agent lists the collectors that it does not run, such as `acme.raid`.
 
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process

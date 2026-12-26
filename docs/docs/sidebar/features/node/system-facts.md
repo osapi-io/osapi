@@ -12,6 +12,11 @@ every 60 seconds: its kernel, hostname, cpu, init, package_mgr, network and
 virtualization collectors. `agent.facts.interval` sets this. The agent stores
 the facts in the `agent-facts` KV bucket, with a 5-minute TTL.
 
+`agent.facts.disabled` lists the collectors that the agent does not run, such as
+a gohai extension that is slow on a host. A disabled built-in collector leaves
+its facts empty. The agent does not start when the list names a collector that
+is not a built-in fact collector or a gohai extension of its binary.
+
 | Fact              | Description                                        | Example value        |
 | ----------------- | -------------------------------------------------- | -------------------- |
 | Architecture      | CPU architecture, as `uname -m` prints it          | `x86_64`, `arm64`    |
@@ -219,13 +224,14 @@ give the same `facts`.
 
 <!-- osapi:config agent.facts nats.facts -->
 
-| Key                    | Type   | Default                      | Environment                  | Description                                       |
-| ---------------------- | ------ | ---------------------------- | ---------------------------- | ------------------------------------------------- |
-| `agent.facts.interval` | string | `60s`                        | `OSAPI_AGENT_FACTS_INTERVAL` | How often the agent collects and publishes facts. |
-| `nats.facts.bucket`    | string | `agent-facts`                | `OSAPI_NATS_FACTS_BUCKET`    | KV bucket for agent facts entries.                |
-| `nats.facts.ttl`       | string | `5m`                         | `OSAPI_NATS_FACTS_TTL`       | TTL for facts entries (Go duration).              |
-| `nats.facts.storage`   | string | `file`                       | `OSAPI_NATS_FACTS_STORAGE`   | Storage backend: 'file' or 'memory'.              |
-| `nats.facts.replicas`  | int    | none: empty is nats.replicas | `OSAPI_NATS_FACTS_REPLICAS`  | Number of KV replicas.                            |
+| Key                    | Type   | Default                                      | Environment                  | Description                                                                                                                                      |
+| ---------------------- | ------ | -------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent.facts.interval` | string | `60s`                                        | `OSAPI_AGENT_FACTS_INTERVAL` | How often the agent collects and publishes facts.                                                                                                |
+| `agent.facts.disabled` | list   | none: empty runs each collector of the facts | `OSAPI_AGENT_FACTS_DISABLED` | The gohai collectors that the agent does not run for its facts, such as acme.raid: a built-in fact collector or a gohai extension of the binary. |
+| `nats.facts.bucket`    | string | `agent-facts`                                | `OSAPI_NATS_FACTS_BUCKET`    | KV bucket for agent facts entries.                                                                                                               |
+| `nats.facts.ttl`       | string | `5m`                                         | `OSAPI_NATS_FACTS_TTL`       | TTL for facts entries (Go duration).                                                                                                             |
+| `nats.facts.storage`   | string | `file`                                       | `OSAPI_NATS_FACTS_STORAGE`   | Storage backend: 'file' or 'memory'.                                                                                                             |
+| `nats.facts.replicas`  | int    | none: empty is nats.replicas                 | `OSAPI_NATS_FACTS_REPLICAS`  | Number of KV replicas.                                                                                                                           |
 
 <!-- /osapi:config -->
 

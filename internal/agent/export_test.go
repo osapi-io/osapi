@@ -848,19 +848,29 @@ func ExportGohaiFacts(
 func SetCollectFactsFn(
 	fn func(ctx context.Context) (*gohai.Facts, error),
 ) {
+	collectFactsFn = func(ctx context.Context, _ []string) (*gohai.Facts, error) { return fn(ctx) }
+}
+
+// SetCollectFactsNamesFn replaces how the agent collects facts, with the
+// names of the collectors that the agent gives.
+func SetCollectFactsNamesFn(
+	fn func(ctx context.Context, names []string) (*gohai.Facts, error),
+) {
 	collectFactsFn = fn
 }
 
 // ResetCollectFactsFn puts back the fake facts that agent tests collect.
 func ResetCollectFactsFn() {
-	collectFactsFn = FakeFacts
+	SetCollectFactsFn(FakeFacts)
 }
 
-// ExportCollectFacts collects the facts of this host with gohai.
+// ExportCollectFacts collects the facts of this host with gohai, less the
+// collectors of disabled.
 func ExportCollectFacts(
 	ctx context.Context,
+	disabled []string,
 ) (*gohai.Facts, error) {
-	return collectFacts(ctx)
+	return collectFacts(ctx, factNames(disabled))
 }
 
 // FakeFacts are the facts an agent test collects: a Linux host with eth0
@@ -915,7 +925,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 }
 
 func init() {
-	collectFactsFn = FakeFacts
+	SetCollectFactsFn(FakeFacts)
 }
 
 // defaultDetectFn and defaultContainerFn are the functions that setup.go

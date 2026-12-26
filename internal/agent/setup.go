@@ -111,7 +111,12 @@ func Setup(
 	}
 	// gohai refuses a gohai extension that breaks a rule of registration,
 	// such as two with one name. Then each collection of the facts fails.
-	if _, err := newGohaiFn(gohai.WithCollectors(factNames()...)); err != nil {
+	if err := checkDisabled(cfg.Agent.Facts.Disabled); err != nil {
+		return nil, nil, err
+	}
+	if _, err := newGohaiFn(
+		gohai.WithCollectors(factNames(cfg.Agent.Facts.Disabled)...),
+	); err != nil {
 		return nil, nil, fmt.Errorf("the fact collectors of the agent: %w", err)
 	}
 	// The fact keys of the extensions: one with the name of a built-in key
