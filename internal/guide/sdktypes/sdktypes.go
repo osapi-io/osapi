@@ -63,6 +63,10 @@ func Terms(
 ) []guide.Term {
 	out := make([]guide.Term, 0, len(ts))
 	for _, t := range ts {
+		// A struct, such as Facts, is not a value that a field takes.
+		if len(t.Values) == 0 {
+			continue
+		}
 		out = append(out, guide.Term{
 			Kind: Kind,
 			Name: "types." + t.Name,

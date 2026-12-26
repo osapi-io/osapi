@@ -57,9 +57,9 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ConnectivityPingInput
 
-| Field     | Type     | Description                                                                       |
-| --------- | -------- | --------------------------------------------------------------------------------- |
-| `Address` | `string` | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves. |
+| Field     | Type     | Description                                                                                                                                                                                                                                      |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Address` | `string` | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves. It is an IPv4 or IPv6 address, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows. |
 
 ### ConnectivityPingResult
 

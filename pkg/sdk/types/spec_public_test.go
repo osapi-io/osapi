@@ -149,8 +149,21 @@ func (s *SpecPublicTestSuite) TestAll() {
 		s.False(seen[t.Name], "%s is listed once", t.Name)
 		seen[t.Name] = true
 		s.NotEmpty(t.Doc, "%s says what it is", t.Name)
-		s.NotEmpty(t.Values, "%s has values", t.Name)
+		s.NotEmpty(append(t.Values, fieldNames(t.Fields)...), "%s has values or fields", t.Name)
 	}
 	s.True(seen["ContentType"])
+	s.True(seen["Facts"])
 	s.Contains(types.ContentRaw.Doc(), "how a deploy treats a file")
+}
+
+// fieldNames are the Go names of fs.
+func fieldNames(
+	fs []types.FieldSpec,
+) []string {
+	out := make([]string, 0, len(fs))
+	for _, f := range fs {
+		out = append(out, f.Name)
+	}
+
+	return out
 }

@@ -360,15 +360,24 @@ components:
         description:
           description: Human-readable description of the fact.
           type: string
+        fields:
+          additionalProperties:
+            type: string
+          description: 'The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4.'
+          type: object
         key:
           description: The fact key, such as 'interface.primary'.
           type: string
+        reference:
+          description: 'Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact.'
+          type: boolean
         type:
           description: The Go type of the value, such as string or []string.
           type: string
       required:
         - key
         - type
+        - reference
       type: object
     FactKeysResponse:
       properties:

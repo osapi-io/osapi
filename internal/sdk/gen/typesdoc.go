@@ -25,8 +25,10 @@ import (
 	"go/doc"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"github.com/dave/jennifer/jen"
@@ -73,10 +75,19 @@ func typesDocFile(
 		for _, m := range t.Methods {
 			methods[m.Name] = true
 		}
+		text := strings.Join(strings.Fields(t.Doc), " ")
+		if st := structOf(t); st != nil && !methods["Values"] {
+			all = append(all, jen.Values(jen.Dict{
+				jen.Id("Name"):   jen.Lit(t.Name),
+				jen.Id("Doc"):    jen.Lit(text),
+				jen.Id("Fields"): jen.Index().Id("FieldSpec").Values(fieldSpecs(st)...),
+			}))
+
+			continue
+		}
 		if !methods["Values"] || methods["Doc"] {
 			continue
 		}
-		text := strings.Join(strings.Fields(t.Doc), " ")
 		f.Comment("Doc is what " + t.Name + " is, from its doc comment.")
 		f.Func().Params(jen.Id(t.Name)).Id("Doc").Params().String().Block(
 			jen.Return(jen.Lit(text)),
@@ -102,3 +113,45 @@ func typesDocFile(
 
 // typesDocName is the file of pkg/sdk/types that typesDocFile writes.
 const typesDocName = "types.gen.go"
+
+// structOf is the struct of t, or nil when t is not a struct.
+func structOf(
+	t *doc.Type,
+) *ast.StructType {
+	spec, _ := t.Decl.Specs[0].(*ast.TypeSpec)
+	st, _ := spec.Type.(*ast.StructType)
+
+	return st
+}
+
+// fieldSpecs are the exported fields of st, each with its JSON name, its Go
+// type and its doc, as FieldSpec values.
+func fieldSpecs(
+	st *ast.StructType,
+) []jen.Code {
+	var out []jen.Code
+	for _, f := range st.Fields.List {
+		tag := ""
+		if f.Tag != nil {
+			tag = reflect.StructTag(strings.Trim(f.Tag.Value, "`")).Get("json")
+		}
+		jsonName, _, _ := strings.Cut(tag, ",")
+		for _, n := range f.Names {
+			if !n.IsExported() || jsonName == "-" {
+				continue
+			}
+			name := jsonName
+			if name == "" {
+				name = n.Name
+			}
+			out = append(out, jen.Values(jen.Dict{
+				jen.Id("Name"): jen.Lit(n.Name),
+				jen.Id("JSON"): jen.Lit(name),
+				jen.Id("Type"): jen.Lit(types.ExprString(f.Type)),
+				jen.Id("Doc"):  jen.Lit(strings.Join(strings.Fields(f.Doc.Text()), " ")),
+			}))
+		}
+	}
+
+	return out
+}

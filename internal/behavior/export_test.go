@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/dave/jennifer/jen"
@@ -101,4 +102,12 @@ var ErrExtensionKeys = errors.New("no catalog")
 // ResetExtensionKeysErr puts facts.ExtensionKeys back.
 func ResetExtensionKeysErr() {
 	extensionKeysFn = facts.ExtensionKeys
+}
+
+// ExportMissingField is missingField.
+func ExportMissingField(
+	t reflect.Type,
+	path []string,
+) string {
+	return missingField(t, path)
 }

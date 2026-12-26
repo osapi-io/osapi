@@ -274,7 +274,7 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 	tests := []struct {
 		name  string
 		text  string
-		facts func() map[string]any
+		facts func() *types.Facts
 		want  string
 	}{
 		{
@@ -284,9 +284,9 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 		},
 		{
 			name:  "when the host has facts, the template renders with them",
-			text:  "/bin/echo {{ .Facts.os }}",
-			facts: func() map[string]any { return map[string]any{"os": "linux"} },
-			want:  "ExecStart=/bin/echo linux\n",
+			text:  `/bin/echo {{ .Fact "arch" }}`,
+			facts: func() *types.Facts { return &types.Facts{Architecture: "arm64"} },
+			want:  "ExecStart=/bin/echo arm64\n",
 		},
 		{
 			name: "when the host is renamed after the provider is made, the template renders the new name",

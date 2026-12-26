@@ -63,7 +63,10 @@ type NodeFileUpdateParams struct {
 // path goes in the path, and each other field in the body.
 type NodeFileUpdateInput struct {
 	// The whole content of the file, at most 1 MiB, in place of an object; give it
-	// or object_name.
+	// or object_name. It is a Go template that reads only .Fact with a fact key of
+	// the binary and the fields of its type, .Hostname and the .Vars that the
+	// request gives. With content_type in the input, only a template is checked;
+	// with no vars field named, as on a file to upload, the vars are not checked.
 	Content string `json:"content,omitempty"`
 
 	// ContentType is how a deploy treats a file: raw writes its bytes as they are;
@@ -101,9 +104,9 @@ type NodeFileUpdateInput struct {
 // Writes the object, or the content of the input, at the path with its mode
 // and ownership, and keeps a record of it. Content reads no object, so a host
 // with no object store deploys it. A template object, or content_type
-// template, is rendered first with .Facts, .Fact, .Vars and .Hostname. The
-// record keeps the SHA-256 of the object as it was read. A path of osapi is
-// refused: its binary, its units of systemd, and each path under /etc/osapi,
+// template, is rendered first with .Fact, .Vars and .Hostname. The record
+// keeps the SHA-256 of the object as it was read. A path of osapi is refused:
+// its binary, its units of systemd, and each path under /etc/osapi,
 // /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a
 // setuid, setgid or sticky bit is refused. A file that holds the content, mode
 // and owner already, from the same object, does not change and reports

@@ -63,7 +63,7 @@ type linux struct {
 	exec     host.Exec
 	fs       avfs.VFS
 	hostname func() string
-	facts    func() map[string]any
+	facts    func() *types.Facts
 }
 
 // newLinux builds the provider of each Linux family: each has systemd.

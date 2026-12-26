@@ -28,7 +28,9 @@ are written on ([The extension kit](#the-extension-kit)).
    - `osapi sdk list --json`: each type and each service, by name.
    - `osapi sdk get --name <Service> --json`: each method of a service, with the
      permission that it needs, its route, its input and its result.
-   - `osapi sdk get --name <Type> --json`: the values of a type.
+   - `osapi sdk get --name <Type> --json`: the values of a closed set, or the
+     fields of a struct, such as `Facts`, with the JSON name, the Go type and
+     the doc of each.
    - `osapi sdk get --name <package> --json`: each name of a package of the
      extension kit, with its declaration and its doc.
 
@@ -96,7 +98,9 @@ these packages. Each name is its own type, so a program outside osapi can use
 each one:
 
 - `github.com/osapi-io/osapi/pkg/sdk/extension/behavior`: the DSL of a behavior,
-  its methods and examples, and the `Host` of its provider.
+  its methods and examples, and the `Host` of its provider. `Host.Facts` gives
+  the facts that the agent collected last as a `*types.Facts`, typed, as the
+  built-in behaviors read them.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
   group and its methods.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a

@@ -30,7 +30,8 @@ $ osapi sdk spec get
 
   [1mgithub.com/osapi-io/osapi/pkg/sdk/types[0m
     The vocabulary of the API: the permissions, the roles, the targets and
-    each closed set of values, as types with constants.
+    each closed set of values, as types with constants, and the shapes that
+    osapi gives, such as Facts, the typed facts of an agent.
     [38;2;138;138;138mUse: For each value of a closed set: a constant such as[0m
     [38;2;138;138;138mtypes.ContentRaw, never a string.[0m
 
@@ -60,7 +61,7 @@ With `--json`, the command prints:
         {
           "kind": "package",
           "name": "github.com/osapi-io/osapi/pkg/sdk/types",
-          "does": "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants.",
+          "does": "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants, and the shapes that osapi gives, such as Facts, the typed facts of an agent.",
           "when": "For each value of a closed set: a constant such as types.ContentRaw, never a string."
         },
         {

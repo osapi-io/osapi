@@ -856,6 +856,64 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token: token("file:write"), setup: func() {}, wantCode: http.StatusBadRequest,
 		},
 		{
+			name:   "when an upload is a template that reads the facts as a whole, it is a 400",
+			method: http.MethodPost, path: "/api/file",
+			fields: map[string]string{"name": "app.conf.tmpl", "content_type": "template"},
+			data:   []byte("{{ .Facts.architecture }}"),
+			token:  token("file:write"), setup: func() {}, wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when an upload is a template that reads a key that is not a fact key, it is a 400",
+			method:   http.MethodPost,
+			path:     "/api/file",
+			fields:   map[string]string{"name": "app.conf.tmpl", "content_type": "template"},
+			data:     []byte(`{{ .Fact "custom.gateway" }}`),
+			token:    token("file:write"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:   "when an upload is a template that reads a fact and a var, it is a 201",
+			method: http.MethodPost, path: "/api/file",
+			fields: map[string]string{"name": "app.conf.tmpl", "content_type": "template"},
+			data:   []byte(`{{ range .Fact "interfaces" }}{{ .Name }}{{ end }} {{ .Vars.port }}`),
+			token:  token("file:write"),
+			setup: func() {
+				s.objects.EXPECT().
+					Info(gomock.Any(), "app.conf.tmpl").
+					Return(nil, jetstream.ErrObjectNotFound)
+				s.objects.EXPECT().
+					Put(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&jetstream.ObjectInfo{}, nil)
+			},
+			wantCode: http.StatusCreated,
+			wantLoc:  "/api/file/app.conf.tmpl",
+		},
+		{
+			name:   "when a raw upload has the text of a template, it is not checked",
+			method: http.MethodPost, path: "/api/file",
+			fields: map[string]string{"name": "app.conf", "content_type": "raw"},
+			data:   []byte("{{ .Facts.architecture }}"),
+			token:  token("file:write"),
+			setup: func() {
+				s.objects.EXPECT().
+					Info(gomock.Any(), "app.conf").
+					Return(nil, jetstream.ErrObjectNotFound)
+				s.objects.EXPECT().
+					Put(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&jetstream.ObjectInfo{}, nil)
+			},
+			wantCode: http.StatusCreated,
+			wantLoc:  "/api/file/app.conf",
+		},
+		{
+			name:   "when an update is a template that reads the facts as a whole, it is a 400",
+			method: http.MethodPut, path: "/api/file/app.conf.tmpl",
+			fields: map[string]string{"content_type": "template"},
+			data:   []byte("{{ .Facts.architecture }}"),
+			token:  token("file:write"), setup: func() {}, wantCode: http.StatusBadRequest,
+		},
+		{
 			name:   "when an upload has other content, it is a 409",
 			method: http.MethodPost,
 			path:   "/api/file",

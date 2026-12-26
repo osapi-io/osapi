@@ -24,16 +24,16 @@ package command
 // arguments.
 type ExecInput struct {
 	Command string   `json:"command"           validate:"required,min=1,startsnotwith=-,jsonmax=4096" doc:"The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB"                              telemetry:"attr"`
-	Args    []string `json:"args,omitempty"    validate:"omitempty,jsonmax=56320"                     doc:"Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON"                  audit:"digest"`
+	Args    []string `json:"args,omitempty"    validate:"omitempty,jsonmax=56320,dive,fact_refs"      doc:"Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON"                  audit:"digest"`
 	Cwd     string   `json:"cwd,omitempty"     validate:"omitempty,jsonmax=4096"                      doc:"The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB"`
 	Timeout int      `json:"timeout,omitempty" validate:"omitempty,min=1,max=300"                     doc:"Seconds to let it run before it is stopped, up to 300; 30 when 0"`
 }
 
 // ShellInput is a command line to run through /bin/sh -c.
 type ShellInput struct {
-	Command string `json:"command"           validate:"required,min=1,startsnotwith=-,jsonmax=56320" doc:"The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256" audit:"digest"`
-	Cwd     string `json:"cwd,omitempty"     validate:"omitempty,jsonmax=4096"                       doc:"The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB"                                                                               telemetry:"attr"`
-	Timeout int    `json:"timeout,omitempty" validate:"omitempty,min=1,max=300"                      doc:"Seconds to let it run before it is stopped, up to 300; 30 when 0"`
+	Command string `json:"command"           validate:"required,min=1,startsnotwith=-,jsonmax=56320,fact_refs" doc:"The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256" audit:"digest"`
+	Cwd     string `json:"cwd,omitempty"     validate:"omitempty,jsonmax=4096"                                 doc:"The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB"                                                                               telemetry:"attr"`
+	Timeout int    `json:"timeout,omitempty" validate:"omitempty,min=1,max=300"                                doc:"Seconds to let it run before it is stopped, up to 300; 30 when 0"`
 }
 
 // Result is what the command did: its output, apart by stream, its exit

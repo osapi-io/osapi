@@ -58,12 +58,12 @@ func attrs(
 func (s *SpanPublicTestSuite) TestIdentityAttrs() {
 	tests := []struct {
 		name  string
-		facts *job.FactsRegistration
+		facts *types.Facts
 		want  map[string]string
 	}{
 		{
 			name:  "when facts are collected adds the architecture",
-			facts: &job.FactsRegistration{Architecture: "arm64"},
+			facts: &types.Facts{Architecture: "arm64"},
 			want: map[string]string{
 				"osapi.agent.hostname":   "web-01",
 				"osapi.agent.machine_id": "abc123",

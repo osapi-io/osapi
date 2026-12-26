@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Host is the host of one agent, as the builder of a provider sees it. The
@@ -56,9 +57,9 @@ type Host struct {
 	// Settings are the settings of the behavior, which Config declares.
 	// Settings reads them.
 	Settings any
-	// Facts are the facts of the agent, by their JSON names, such as the
-	// facts that a template of a provider reads. Nil is no facts.
-	Facts func() map[string]any
+	// Facts are the facts that the agent collected last, typed, or nil
+	// before it collects them. Nil is no facts.
+	Facts func() *types.Facts
 	// Now is the clock of the host. A test gives a fixed time. Time reads it.
 	Now func() time.Time
 	// Resolver resolves names for gohai, such as the FQDN of the host. Nil is

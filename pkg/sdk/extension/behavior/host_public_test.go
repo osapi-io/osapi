@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type HostPublicTestSuite struct {
@@ -138,6 +139,34 @@ func (s *HostPublicTestSuite) TestExec() {
 			validateFunc: func() {
 				s.Nil(behavior.ExportHostOf(host.Host{}).Exec)
 				s.Nil(behavior.ExportInternal(behavior.Host{}).Exec)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *HostPublicTestSuite) TestFacts() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the agent gives its facts, an extension reads them typed, and gives them back",
+			validateFunc: func() {
+				want := &types.Facts{CPUCount: 4, Architecture: "arm64"}
+				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return want }})
+				s.Same(want, h.Facts())
+				s.Same(want, behavior.ExportInternal(h).Facts())
+			},
+		},
+		{
+			name: "when the host gives no facts, each side gives none",
+			validateFunc: func() {
+				s.Nil(behavior.ExportHostOf(host.Host{}).Facts)
+				s.Nil(behavior.ExportInternal(behavior.Host{}).Facts)
 			},
 		},
 	}

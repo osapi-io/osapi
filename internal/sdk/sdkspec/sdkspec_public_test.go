@@ -97,6 +97,15 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			rules: []string{sdkspec.RuleDoc, sdkspec.RuleValues},
 		},
 		{
+			name: "when a struct has fields and no values, only a field with no doc is reported",
+			ts: []types.TypeSpec{{
+				Name:   "Shape",
+				Doc:    "Shape is a struct.",
+				Fields: []types.FieldSpec{{Name: "Size", Doc: "Size is its size."}, {Name: "Bare"}},
+			}},
+			rules: []string{sdkspec.RuleDoc},
+		},
+		{
 			name: "when a service has no doc and is not on the client, both are reported",
 			ss: []client.ServiceSpec{{Name: "Nope", Methods: []client.MethodSpec{
 				{Name: "Get", Doc: "Get it", Examples: 1},

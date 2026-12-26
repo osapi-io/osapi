@@ -445,7 +445,7 @@ func (c *Client) mergeFacts(
 		return
 	}
 
-	var facts job.FactsRegistration
+	var facts types.Facts
 	if err := json.Unmarshal(entry.Value(), &facts); err != nil {
 		return
 	}

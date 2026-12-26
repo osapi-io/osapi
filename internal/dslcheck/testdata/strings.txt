@@ -11,7 +11,6 @@ behavior.Behavior.RunsIfPresent []string	program	a program name, which preflight
 behavior.Behavior.SettingFlag(path string)	identity	a settings key, such as path
 behavior.Behavior.Title string	free text	prose for a page or a message
 behavior.Behavior.Writes []string	path pattern	a path or a path.Match pattern
-behavior.CurrentSpec(factKeys []string)	boundary	the fact keys that the agent reports
 behavior.Define(doc string)	free text	prose for a page or a message
 behavior.Define(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Effect.Command string	fixture	what an example sets up or expects
@@ -114,8 +113,6 @@ behavior.Step.Requester string	boundary	a record that a check or a chain prints
 behavior.Step.Target string	boundary	a record that a check or a chain prints
 behavior.Stored(content string)	fixture	what an example sets up or expects
 behavior.Stored(name string)	fixture	what an example sets up or expects
-behavior.TemplateData.Fact(key string)	checked	a fact key; the template rule checks that the binary has it
-behavior.TemplateData.Facts map[string]any	boundary	data a template reads
 behavior.TemplateData.Hostname string	boundary	data a template reads
 behavior.TemplateData.Vars map[string]string	boundary	data a template reads
 behavior.TemplateField.Field string	checked	an input field that the template rule checks

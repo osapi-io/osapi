@@ -996,7 +996,7 @@ func agentRegistrationJSONWithMachineID(
 
 // factsRegistrationJSON returns valid facts registration JSON with sample data.
 func factsRegistrationJSON() []byte {
-	facts := job.FactsRegistration{
+	facts := types.Facts{
 		Architecture:     "x86_64",
 		KernelVersion:    "5.15.0",
 		CPUCount:         4,

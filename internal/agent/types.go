@@ -172,7 +172,7 @@ type Agent struct {
 	// cachedFacts holds the latest collected facts for @fact.X resolution.
 	// The refresh goroutine replaces it while job goroutines read it, so it is
 	// swapped as a whole rather than mutated in place.
-	cachedFacts atomic.Pointer[job.FactsRegistration]
+	cachedFacts atomic.Pointer[types.Facts]
 	// incompleteFacts is the reason of the FactsIncomplete condition: each
 	// gohai extension that the last facts do not have in full, or "".
 	incompleteFacts atomic.Pointer[string]

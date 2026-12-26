@@ -1683,12 +1683,12 @@ paths:
                 content_type:
                   $ref: '#/components/schemas/ContentType'
                 file:
-                  description: The file content.
+                  description: The file content. It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, .Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; with no vars field named, as on a file to upload, the vars are not checked.
                   format: binary
                   minLength: 1
                   type: string
                   x-oapi-codegen-extra-tags:
-                    validate: required,min=1
+                    validate: required,min=1,template
                 name:
                   description: The name of the file in the Object Store.
                   example: nginx.conf
@@ -1931,12 +1931,12 @@ paths:
                 content_type:
                   $ref: '#/components/schemas/ContentType'
                 file:
-                  description: The file content.
+                  description: The file content. It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, .Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; with no vars field named, as on a file to upload, the vars are not checked.
                   format: binary
                   minLength: 1
                   type: string
                   x-oapi-codegen-extra-tags:
-                    validate: required,min=1
+                    validate: required,min=1,template
               required:
                 - file
               type: object
@@ -6351,7 +6351,7 @@ paths:
             path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6392,7 +6392,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+          description: The request is not valid, a template reads a var that the behavior does not have, or the host refuses the input.
         "401":
           content:
             application/json:
@@ -13911,15 +13911,24 @@ components:
         description:
           description: Human-readable description of the fact.
           type: string
+        fields:
+          additionalProperties:
+            type: string
+          description: 'The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4.'
+          type: object
         key:
           description: The fact key, such as 'interface.primary'.
           type: string
+        reference:
+          description: 'Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact.'
+          type: boolean
         type:
           description: The Go type of the value, such as string or []string.
           type: string
       required:
         - key
         - type
+        - reference
       type: object
     FactKeysResponse:
       properties:
@@ -17236,10 +17245,11 @@ components:
         args:
           description: Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON
           items:
+            description: 'Each @fact. reference in it names a fact key of one value: a string, a number or a bool.'
             type: string
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,jsonmax=56320
+            validate: omitempty,jsonmax=56320,dive,fact_refs
         command:
           description: The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB
           minLength: 1
@@ -17311,12 +17321,12 @@ components:
     CommandShellRequest:
       properties:
         command:
-          description: The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256
+          description: 'The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. Each @fact. reference in it names a fact key of one value: a string, a number or a bool.'
           minLength: 1
           pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,startsnotwith=-,jsonmax=56320
+            validate: required,min=1,startsnotwith=-,jsonmax=56320,fact_refs
         cwd:
           description: The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB
           type: string
@@ -17351,7 +17361,7 @@ components:
     ConnectivityPingRequest:
       properties:
         address:
-          description: The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves
+          description: 'The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves. It is an IPv4 or IPv6 address, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,ip_or_fact
@@ -18186,11 +18196,11 @@ components:
     FileUpdateRequest:
       properties:
         content:
-          description: The whole content of the file, at most 1 MiB, in place of an object; give it or object_name
+          description: The whole content of the file, at most 1 MiB, in place of an object; give it or object_name. It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, .Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; with no vars field named, as on a file to upload, the vars are not checked.
           maxLength: 1048576
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=ObjectName,excluded_with=ObjectName,omitempty,max=1048576
+            validate: required_without=ObjectName,excluded_with=ObjectName,omitempty,max=1048576,template=vars
         content_type:
           $ref: '#/components/schemas/ContentType'
         group:
@@ -21604,6 +21614,7 @@ components:
       name: interface_name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:
@@ -21671,6 +21682,7 @@ components:
       name: name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:
@@ -21681,6 +21693,7 @@ components:
       name: name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:

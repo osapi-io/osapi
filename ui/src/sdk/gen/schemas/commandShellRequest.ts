@@ -7,7 +7,7 @@
 
 export interface CommandShellRequest {
   /**
-     * The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256
+     * The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. Each @fact. reference in it names a fact key of one value: a string, a number or a bool.
      * @minLength 1
      * @pattern ^[^-]
      */

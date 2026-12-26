@@ -20,16 +20,32 @@
 
 package types
 
-// TypeSpec is one closed set of the SDK: its name, what it is and its
-// values. All lists them, so a program or an agent reads what the SDK has
-// from the SDK itself.
+// TypeSpec is one type of the SDK: its name, what it is, and its values for
+// a closed set, or its fields for a struct, such as Facts. All lists them,
+// so a program or an agent reads what the SDK has from the SDK itself.
 type TypeSpec struct {
 	// Name is the Go name of the type, such as ContentType.
 	Name string `json:"name"`
 	// Doc is what the type is, from its doc comment.
 	Doc string `json:"doc"`
-	// Values are its values, in the order of its Values.
-	Values []string `json:"values"`
+	// Values are its values, in the order of its Values. A struct has none.
+	Values []string `json:"values,omitempty"`
+	// Fields are the fields of a struct, in their order. A closed set has
+	// none.
+	Fields []FieldSpec `json:"fields,omitempty"`
+}
+
+// FieldSpec is a field of a struct of the SDK.
+type FieldSpec struct {
+	// Name is the Go name of the field, such as CPUCount, which a template
+	// reads.
+	Name string `json:"name"`
+	// JSON is the JSON name of the field, such as cpu_count.
+	JSON string `json:"json"`
+	// Type is the Go type of the field, such as int.
+	Type string `json:"type"`
+	// Doc is what the field is, from its doc comment.
+	Doc string `json:"doc"`
 }
 
 // names are vs as strings.

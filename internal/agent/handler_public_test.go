@@ -1089,7 +1089,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("fact-resolve-job"))
 			},
 			setupMocks: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{
+				agent.SetAgentCachedFacts(s.testAgent, &types.Facts{
 					PrimaryInterface: "eth0",
 				})
 
@@ -1174,7 +1174,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("fact-fail-job"))
 			},
 			setupMocks: func() {
-				agent.SetAgentCachedFacts(s.testAgent, &job.FactsRegistration{})
+				agent.SetAgentCachedFacts(s.testAgent, &types.Facts{})
 
 				s.expectNotAnswered("fact-fail-job")
 				s.mockJobClient.EXPECT().
