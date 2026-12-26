@@ -26,7 +26,7 @@ require (
 	github.com/nats-io/nats-server/v2 v2.15.4
 	github.com/nats-io/nats.go v1.56.0
 	github.com/nats-io/nkeys v0.5.1
-	github.com/osapi-io/gohai v1.27.0
+	github.com/osapi-io/gohai v1.29.0
 	github.com/osapi-io/nats-client v1.14.0
 	github.com/osapi-io/nats-server v1.3.1
 	github.com/prometheus/client_golang v1.25.0
@@ -50,7 +50,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.opentelemetry.io/proto/otlp v1.12.0
 	go.uber.org/mock v0.6.0
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
@@ -104,7 +104,7 @@ require (
 	github.com/blizzy78/varnamelen v0.8.0 // indirect
 	github.com/bombsimon/wsl/v4 v4.7.0 // indirect
 	github.com/bombsimon/wsl/v5 v5.9.0 // indirect
-	github.com/boumenot/gocover-cobertura v1.5.0 // indirect
+	github.com/boumenot/gocover-cobertura v1.6.0 // indirect
 	github.com/breml/bidichk v0.3.4 // indirect
 	github.com/breml/errchkjson v0.5.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

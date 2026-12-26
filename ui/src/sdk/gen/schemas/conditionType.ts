@@ -20,4 +20,5 @@ export const ConditionType = {
   ProcessMemoryPressure: 'ProcessMemoryPressure',
   ProcessHighCPU: 'ProcessHighCPU',
   KeyMismatch: 'KeyMismatch',
+  FactsIncomplete: 'FactsIncomplete',
 } as const;

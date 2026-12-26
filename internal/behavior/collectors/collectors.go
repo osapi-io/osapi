@@ -20,7 +20,8 @@
 
 // Package collectors lists gohai's collectors in the behavior spec, from
 // gohai's own description of them: the output of gohai collector list
-// --json, which osapi mounts as osapi agent collector. A provider reads the
+// --json, which osapi mounts as osapi agent collector, and of gohai
+// extension get --json for each gohai extension of the binary. A provider reads the
 // host through a collector, built with h.Sources(), and an example's fake
 // host gives each file and command the collector reads. A fact that no
 // collector has is a change to gohai first.
@@ -36,6 +37,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/cmd"
+	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/cobra"
 
@@ -47,6 +49,9 @@ const Kind = "collector"
 
 // CommandPath is where osapi mounts gohai's collector command.
 const CommandPath = "osapi agent collector"
+
+// ExtensionCommandPath is where osapi mounts gohai's extension command.
+const ExtensionCommandPath = "osapi agent extension"
 
 // listFn is List, which a test replaces.
 var listFn = List
@@ -60,24 +65,76 @@ func NewCommand() *cobra.Command {
 	return cmd.NewCollectorCommand(CommandPath)
 }
 
-// List is each collector as gohai's collector command prints it with list
-// --json. gohai keeps the description of its collectors out of its SDK, so
-// a program reads it from the command.
-func List() ([]Spec, error) {
-	var out bytes.Buffer
-	c := newCommandFn()
-	c.SetOut(&out)
-	c.SetErr(io.Discard)
-	c.SetArgs([]string{"list", "--json"})
-	if err := c.Execute(); err != nil {
-		return nil, fmt.Errorf("%s list: %w", CommandPath, err)
-	}
-	var specs []Spec
-	if err := json.Unmarshal(out.Bytes(), &specs); err != nil {
-		return nil, fmt.Errorf("decode %s list: %w", CommandPath, err)
+// newExtensionCommandFn is NewExtensionCommand, which a test replaces.
+var newExtensionCommandFn = NewExtensionCommand
+
+// NewExtensionCommand is gohai's extension command, mounted at
+// ExtensionCommandPath. It shows and checks the gohai extensions of the
+// binary, and Extensions reads each one from it.
+func NewExtensionCommand() *cobra.Command {
+	return cmd.NewExtensionCommand(ExtensionCommandPath)
+}
+
+// Extensions is each gohai extension of the binary, as gohai's extension
+// command prints it with get --json, in the order of gohai.Extensions.
+func Extensions() ([]Spec, error) {
+	specs := []Spec{}
+	for _, e := range gohai.Extensions() {
+		var spec Spec
+		err := run(ExtensionCommandPath, newExtensionCommandFn(), &spec, "get", "--name", e.Name())
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, spec)
 	}
 
 	return specs, nil
+}
+
+// List is each collector of the binary, the built-ins of gohai and then its
+// gohai extensions, as gohai's commands print them with --json: collector
+// list, and extension get for each extension. gohai keeps the description
+// of its collectors out of its SDK, so a program reads it from the commands.
+func List() ([]Spec, error) {
+	var list struct {
+		Items []Spec `json:"items"`
+	}
+	if err := run(CommandPath, newCommandFn(), &list, "list"); err != nil {
+		return nil, err
+	}
+	exts, err := Extensions()
+	if err != nil {
+		return nil, err
+	}
+
+	return append(list.Items, exts...), nil
+}
+
+// run runs args with --json on c, and decodes what it prints into v. c
+// runs under a root with the persistent json flag of osapi, because gohai's
+// commands read the flag of the root that mounts them.
+func run(
+	path string,
+	c *cobra.Command,
+	v any,
+	args ...string,
+) error {
+	what := path + " " + strings.Join(args, " ")
+	var out bytes.Buffer
+	root := &cobra.Command{Use: "osapi"}
+	root.PersistentFlags().BoolP("json", "j", false, "")
+	root.AddCommand(c)
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	root.SetArgs(append(append([]string{c.Name()}, args...), "--json"))
+	if err := root.Execute(); err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if err := json.Unmarshal(out.Bytes(), v); err != nil {
+		return fmt.Errorf("decode %s: %w", what, err)
+	}
+
+	return nil
 }
 
 // Append is s with a section of gohai's collectors at the end. When the
@@ -168,8 +225,14 @@ func reads(
 		return "It reads nothing on Linux: an example cannot give it."
 	}
 
+	// The name of a gohai extension has a dot, and that of a built-in has none.
+	show := CommandPath
+	if strings.Contains(c.Name, ".") {
+		show = ExtensionCommandPath
+	}
+
 	return "An example's fake host gives, on " + strings.Join(parts, ". On ") +
-		". With content, it reads more under those paths. osapi agent collector get --name " +
+		". With content, it reads more under those paths. " + show + " get --name " +
 		c.Name + " shows it in full; " + path.Base(c.Package) + " is its package."
 }
 

@@ -44,8 +44,10 @@ Any other host missing from `agent list` has not sent a heartbeat within
 `nats.registry.ttl`: its agent is down, cannot reach NATS, or uses a different
 `namespace`. Compare that agent's `config list` with the server's.
 
-An agent reports three conditions, high load, memory pressure and disk pressure,
+An agent reports the conditions high load, memory pressure and disk pressure,
 with the numbers that tripped them. The thresholds are under `agent.conditions`.
+`FactsIncomplete` names each gohai extension whose fact failed, is partial or is
+over 64 KiB, with its status and its error.
 
 Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
 `agent get --json`, `.registry[].nats` of `health status --json` for each

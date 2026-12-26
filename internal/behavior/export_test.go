@@ -21,9 +21,12 @@
 package behavior
 
 import (
+	"errors"
 	"time"
 
 	"github.com/dave/jennifer/jen"
+
+	"github.com/osapi-io/osapi/internal/facts"
 )
 
 // ResetInstruments drops the instruments, so a test can exercise the first
@@ -83,3 +86,19 @@ func ResetRootOnlyReads() {
 // origRootOnlyReads is the list of the package, which ResetRootOnlyReads
 // puts back.
 var origRootOnlyReads = RootOnlyReads
+
+// SetExtensionKeysErr makes the fact keys of the gohai extensions fail with
+// err, or, with no err, makes the binary have none.
+func SetExtensionKeysErr(
+	err error,
+) {
+	extensionKeysFn = func() ([]facts.ExtensionKey, error) { return nil, err }
+}
+
+// ErrExtensionKeys is an error of the fact keys of the gohai extensions.
+var ErrExtensionKeys = errors.New("no catalog")
+
+// ResetExtensionKeysErr puts facts.ExtensionKeys back.
+func ResetExtensionKeysErr() {
+	extensionKeysFn = facts.ExtensionKeys
+}

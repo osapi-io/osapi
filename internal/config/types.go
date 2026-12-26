@@ -656,6 +656,10 @@ type AgentPending struct {
 type AgentFacts struct {
 	// Interval is how often the agent collects and publishes facts.
 	Interval string `mapstructure:"interval" validate:"omitempty,go_duration" doc:"How often the agent collects and publishes facts."` // e.g. "5m", "1h"
+	// Disabled are the gohai collectors that the agent does not run for its
+	// facts: a built-in one, such as network, or a gohai extension of the
+	// binary, such as acme.raid.
+	Disabled []string `mapstructure:"disabled" doc:"The gohai collectors that the agent does not run for its facts, such as acme.raid: a built-in fact collector or a gohai extension of the binary." choice:"empty runs each collector of the facts"`
 }
 
 // AgentConditions holds threshold configuration for node conditions.

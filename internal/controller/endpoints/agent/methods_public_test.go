@@ -33,6 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -67,6 +68,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	agent.ResetExtensionKeysErr()
 }
 
 func (s *MethodsPublicTestSuite) deps() agent.Deps {
@@ -81,17 +83,48 @@ func missing() error {
 }
 
 func (s *MethodsPublicTestSuite) TestFacts() {
-	s.Run("each built-in fact key, with its description", func() {
-		got, err := agent.Facts(s.ctx, s.deps(), agent.FactsInput{})
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(agent.FactKeysResponse, error)
+	}{
+		{
+			name: "when the binary has a gohai extension, each built-in key, then each key of the extension",
+			validateFunc: func(got agent.FactKeysResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(len(got.Items), got.TotalItems)
+				s.Require().Len(got.Items, 8)
+				for _, k := range got.Items[:6] {
+					s.True(k.Builtin)
+					s.NotEmpty(k.Description, k.Key)
+					s.NotEmpty(k.Type)
+				}
+				s.Equal(agent.FactKeyEntry{
+					Key:         collectorstest.Name + ".disks",
+					Description: "The field disks of the fact of the gohai extension test.raid.",
+					Type:        "[]string",
+				}, got.Items[7])
+				s.Equal(collectorstest.Name, got.Items[6].Key)
+			},
+		},
+		{
+			name:  "when gohai cannot describe the extensions, it is the error",
+			setup: func() { agent.SetExtensionKeysErr(errors.New("no catalog")) },
+			validateFunc: func(got agent.FactKeysResponse, err error) {
+				s.EqualError(err, "no catalog")
+				s.Empty(got.Items)
+			},
+		},
+	}
 
-		s.Require().NoError(err)
-		s.Equal(len(got.Items), got.TotalItems)
-		s.NotEmpty(got.Items)
-		for _, k := range got.Items {
-			s.True(k.Builtin)
-			s.NotEmpty(k.Description, k.Key)
-		}
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.setup != nil {
+				tc.setup()
+			}
+			tc.validateFunc(agent.Facts(s.ctx, s.deps(), agent.FactsInput{}))
+		})
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {

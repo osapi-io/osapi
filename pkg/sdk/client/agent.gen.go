@@ -99,7 +99,8 @@ func (s *AgentService) Setconfig(
 // Facts is the operation GetAgentFacts: list the fact keys.
 //
 // Returns the fact keys that an input can refer to as @fact.<key>: the
-// built-in keys and the custom keys that agents register.
+// built-in keys, then the keys of each gohai extension in the binary, each
+// with its description and its type.
 //
 // It sends GET /api/agent/facts, and needs the permission agent:read.
 func (s *AgentService) Facts(

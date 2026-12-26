@@ -471,7 +471,7 @@ export const getGetAgentFactsUrl = () => {
 }
 
 /**
- * Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys and the custom keys that agents register.
+ * Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys, then the keys of each gohai extension in the binary, each with its description and its type.
  * @summary List the fact keys
  */
 export const getAgentFacts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getAgentFactsResponse> => {

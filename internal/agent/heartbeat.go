@@ -207,6 +207,7 @@ func (a *Agent) writeRegistration(
 		),
 		a.drainCondition(),
 		a.consumersCondition(),
+		a.factsCondition(),
 	}
 	a.prevConditions = conditions
 

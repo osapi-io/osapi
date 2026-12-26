@@ -115,7 +115,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"and ownership, and keeps a record of it. Content reads no object, so a host "+
 			"with no object store deploys it. A template object, or content_type template, "+
 			"is rendered first with "+
-			".Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
+			".Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
 			"was read. A path of osapi is refused: its binary, its units of systemd, and each "+
 			"path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. "+
 			"A mode with a setuid, setgid or sticky bit is refused. "+

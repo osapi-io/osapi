@@ -3,7 +3,8 @@
 List the fact keys.
 
 Lists each fact key that an input can refer to as @fact.&lt;key&gt;, with its
-description.
+description and its type: the built-in keys, then the keys of each gohai
+extension in the binary.
 
 ```bash
 osapi client agent facts list
@@ -23,10 +24,10 @@ The command prints:
 ```ansi
 $ osapi client agent facts list
 [1;38;2;0;213;255mFact keys (3):[0m
-  [38;2;10;143;176mREFERENCE                [0m[38;2;10;143;176mDESCRIPTION[0m
-  @fact.hostname           The hostname of the agent.
-  @fact.primary_interface  The interface of the default route.
-  @fact.datacenter         A custom fact from the config of the agent.
+  [38;2;10;143;176mREFERENCE                [0m[38;2;10;143;176mDESCRIPTION                                                    [0m[38;2;10;143;176mTYPE[0m
+  @fact.hostname           Agent hostname                                                 [1mstring[0m
+  @fact.interface.primary  Primary network interface name                                 [1mstring[0m
+  @fact.acme.raid.disks    The field disks of the fact of the gohai extension acme.raid.  [1m[]string[0m
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -38,17 +39,20 @@ With `--json`, the API's response:
   "items": [
     {
       "key": "hostname",
-      "description": "The hostname of the agent.",
+      "description": "Agent hostname",
+      "type": "string",
       "builtin": true
     },
     {
-      "key": "primary_interface",
-      "description": "The interface of the default route.",
+      "key": "interface.primary",
+      "description": "Primary network interface name",
+      "type": "string",
       "builtin": true
     },
     {
-      "key": "datacenter",
-      "description": "A custom fact from the config of the agent."
+      "key": "acme.raid.disks",
+      "description": "The field disks of the fact of the gohai extension acme.raid.",
+      "type": "[]string"
     }
   ],
   "total_items": 3

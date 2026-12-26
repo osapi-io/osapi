@@ -174,7 +174,10 @@ export function FactInput({
                     className="flex-col items-start gap-0"
                   >
                     <span className="text-body font-medium text-accent-light">
-                      @fact.{f.key}
+                      @fact.{f.key}{" "}
+                      <span className="text-small font-normal text-text-muted">
+                        {f.type}
+                      </span>
                     </span>
                     <span className="text-small text-text-muted">
                       {f.description}

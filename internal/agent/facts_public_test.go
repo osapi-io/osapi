@@ -21,10 +21,13 @@
 package agent_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -33,11 +36,16 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/kernel"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
+	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
@@ -46,6 +54,7 @@ import (
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type FactsPublicTestSuite struct {
@@ -56,6 +65,8 @@ type FactsPublicTestSuite struct {
 	mockFactsKV      *agentMocks.MockNATSClient
 	mockHostProvider *hostMocks.MockProvider
 	testAgent        *agent.Agent
+	// logs are what testAgent logged in the subtest.
+	logs bytes.Buffer
 }
 
 func (s *FactsPublicTestSuite) SetupTest() {
@@ -68,18 +79,55 @@ func (s *FactsPublicTestSuite) SetupTest() {
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	s.mockHostProvider = hostMocks.NewDefaultMockProvider(s.mockCtrl)
 
-	s.testAgent = s.newAgent("")
+	s.testAgent = s.newAgent(
+		config.AgentFacts{Disabled: []string{"init"}},
+		slog.New(slog.NewTextHandler(&s.logs, nil)),
+	)
+}
+
+func (s *FactsPublicTestSuite) SetupSubTest() {
+	s.logs.Reset()
+}
+
+// collectExtension makes the agent collect only the gohai extension of
+// collectorstest, on a host with files.
+func (s *FactsPublicTestSuite) collectExtension(
+	files map[string]string,
+) {
+	agent.SetCollectFactsFn(func(ctx context.Context) (*gohai.Facts, error) {
+		return agent.ExportGohaiFacts(ctx,
+			gohai.WithCollectors(collectorstest.Name),
+			gohai.WithSources(source.Sources{FS: sourcetest.FS(s.T(), files), Family: "debian"}),
+		)
+	})
+}
+
+// expectFacts expects one write of the facts entry, with the facts want.
+func (s *FactsPublicTestSuite) expectFacts(
+	want map[string]any,
+) {
+	s.mockFactsKV.EXPECT().
+		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+			var reg job.FactsRegistration
+			s.NoError(json.Unmarshal(data, &reg))
+			s.Equal(want, reg.Facts)
+
+			return uint64(1), nil
+		})
 }
 
 // newAgent is an agent with mock providers and the facts bucket, and the
-// facts interval of its config file.
+// facts settings of its config file. It logs to logger, or to the default
+// logger when logger is nil.
 func (s *FactsPublicTestSuite) newAgent(
-	interval string,
+	facts config.AgentFacts,
+	logger *slog.Logger,
 ) *agent.Agent {
 	appConfig := config.Config{
 		Agent: config.AgentConfig{
 			Labels: map[string]string{"group": "web"},
-			Facts:  config.AgentFacts{Interval: interval},
+			Facts:  facts,
 		},
 	}
 
@@ -94,6 +142,7 @@ func (s *FactsPublicTestSuite) newAgent(
 		processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
 		factsBucket:     "facts",
 		natsClient:      s.mockFactsKV,
+		logger:          logger,
 	})
 }
 
@@ -114,7 +163,10 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		setupMock    func()
 		teardownMock func()
 		// wantErr is the error of the run, which the status of agent-facts has.
-		wantErr      string
+		wantErr string
+		// wantLeftOut is in the warning and the span event of the gohai
+		// extension that the entry leaves out, or "" for none.
+		wantLeftOut  string
 		validateFunc func()
 	}{
 		{
@@ -184,7 +236,101 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			teardownMock: func() {
 				agent.ResetMarshalJSON()
 			},
-			wantErr: "marshal the facts: marshal failure",
+			wantErr:     "marshal the facts: marshal failure",
+			wantLeftOut: "decode the facts: marshal failure",
+		},
+		{
+			name: "when the config disables a collector, the agent does not name it to gohai",
+			setupMock: func() {
+				agent.SetCollectFactsNamesFn(
+					func(ctx context.Context, names []string) (*gohai.Facts, error) {
+						s.Contains(names, "kernel")
+						s.Contains(names, collectorstest.Name)
+						s.NotContains(names, "init")
+
+						return agent.FakeFacts(ctx)
+					},
+				)
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
+		},
+		{
+			name: "when the gohai extension gives its fact, the entry has it under its name",
+			setupMock: func() {
+				s.collectExtension(map[string]string{collectorstest.File: "sda sdb"})
+				s.expectFacts(map[string]any{
+					collectorstest.Name: map[string]any{"disks": []any{"sda", "sdb"}},
+				})
+			},
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.Equal(types.ConditionFactsIncomplete, cond.Type)
+				s.False(cond.Status)
+				s.Empty(cond.Reason)
+			},
+		},
+		{
+			name: "when the fact of the gohai extension is partial, the entry has it and the condition names it",
+			setupMock: func() {
+				s.collectExtension(map[string]string{collectorstest.File: "\n"})
+				s.expectFacts(map[string]any{collectorstest.Name: map[string]any{"disks": []any{}}})
+			},
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.True(cond.Status)
+				s.Equal("gohai extensions with no full fact: test.raid (partial): "+
+					collectorstest.File+" names no disk", cond.Reason)
+			},
+		},
+		{
+			name: "when the gohai extension fails, the entry leaves it out and the run goes on",
+			setupMock: func() {
+				s.collectExtension(map[string]string{})
+				s.expectFacts(nil)
+			},
+			wantLeftOut: "read " + collectorstest.File,
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.True(cond.Status)
+				s.Contains(
+					cond.Reason,
+					"gohai extensions with no full fact: test.raid (failed): read "+
+						collectorstest.File,
+				)
+			},
+		},
+		{
+			name: "when the fact of the gohai extension is over 64 KiB, the entry leaves it out",
+			setupMock: func() {
+				s.collectExtension(map[string]string{
+					collectorstest.File: strings.Repeat("sda ", 20000),
+				})
+				s.expectFacts(nil)
+			},
+			wantLeftOut: "over the limit of 65536",
+			validateFunc: func() {
+				s.Contains(
+					agent.ExportFactsCondition(s.testAgent).Reason,
+					"test.raid (too large): ",
+				)
+			},
+		},
+		{
+			name: "when the facts of gohai do not encode, the entry leaves each extension out",
+			setupMock: func() {
+				s.collectExtension(map[string]string{collectorstest.File: "sda"})
+				agent.SetMarshalJSON(func(v interface{}) ([]byte, error) {
+					if _, ok := v.(*gohai.Facts); ok {
+						return nil, errors.New("no JSON")
+					}
+
+					return json.Marshal(v)
+				})
+				s.expectFacts(nil)
+			},
+			wantLeftOut: "decode the facts: no JSON",
 		},
 		{
 			name: "when gohai fails the last facts stay, in the cache and in the bucket",
@@ -295,15 +441,31 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			if tt.teardownMock != nil {
 				defer tt.teardownMock()
 			}
+			rec := tracetest.NewSpanRecorder()
+			ctx, span := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)).
+				Tracer("test").Start(context.Background(), "reconciler.reconcile")
 			err := agent.ExportWriteFacts(
-				context.Background(),
+				ctx,
 				s.testAgent,
 				"test-machine-id",
 			)
+			span.End()
 			if tt.wantErr != "" {
 				s.EqualError(err, tt.wantErr)
 			} else {
 				s.NoError(err)
+			}
+			events := rec.Ended()[0].Events()
+			if tt.wantLeftOut == "" {
+				s.Empty(events)
+			} else {
+				s.Require().Len(events, 1)
+				s.Equal("facts.extension_left_out", events[0].Name)
+				s.Equal(collectorstest.Name, attrs(events[0].Attributes)["osapi.extension"])
+				s.Contains(attrs(events[0].Attributes)["osapi.error"], tt.wantLeftOut)
+				s.NotEmpty(attrs(events[0].Attributes)["osapi.status"])
+				s.Contains(s.logs.String(), "leave out the fact of a gohai extension")
+				s.Contains(s.logs.String(), "extension="+collectorstest.Name)
 			}
 			if tt.validateFunc != nil {
 				tt.validateFunc()
@@ -314,20 +476,34 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 
 func (s *FactsPublicTestSuite) TestCollectFacts() {
 	tests := []struct {
-		name         string
+		name string
+		// disabled is agent.facts.disabled.
+		disabled     []string
 		validateFunc func(f *gohai.Facts, err error)
 	}{
 		{
-			name: "when it runs on this host, gohai collects the kernel",
+			name: "when it runs on this host, gohai collects the kernel and each extension",
 			validateFunc: func(f *gohai.Facts, err error) {
 				s.Require().NoError(err)
 				s.NotNil(f.Kernel)
+				// The extension is opt-in: it runs because the agent names it.
+				s.Contains(f.Status, collectorstest.Name)
+			},
+		},
+		{
+			name:     "when agent.facts.disabled names a collector, gohai does not run it",
+			disabled: []string{collectorstest.Name, "network"},
+			validateFunc: func(f *gohai.Facts, err error) {
+				s.Require().NoError(err)
+				s.NotNil(f.Kernel)
+				s.NotContains(f.Status, collectorstest.Name)
+				s.NotContains(f.Status, "network")
 			},
 		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(agent.ExportCollectFacts(context.Background()))
+			tt.validateFunc(agent.ExportCollectFacts(context.Background(), tt.disabled))
 		})
 	}
 }
@@ -369,7 +545,7 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetDefaultFactsInterval(time.Hour)
-			a := s.newAgent(tt.interval)
+			a := s.newAgent(config.AgentFacts{Interval: tt.interval}, nil)
 			agent.SetAgentMachineID(a, "test-machine-id")
 			s.mockFactsKV.EXPECT().
 				KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).

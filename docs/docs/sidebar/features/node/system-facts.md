@@ -12,6 +12,11 @@ every 60 seconds: its kernel, hostname, cpu, init, package_mgr, network and
 virtualization collectors. `agent.facts.interval` sets this. The agent stores
 the facts in the `agent-facts` KV bucket, with a 5-minute TTL.
 
+`agent.facts.disabled` lists the collectors that the agent does not run, such as
+a gohai extension that is slow on a host. A disabled built-in collector leaves
+its facts empty. The agent does not start when the list names a collector that
+is not a built-in fact collector or a gohai extension of its binary.
+
 | Fact              | Description                                        | Example value        |
 | ----------------- | -------------------------------------------------- | -------------------- |
 | Architecture      | CPU architecture, as `uname -m` prints it          | `x86_64`, `arm64`    |
@@ -48,6 +53,37 @@ Each route entry has:
 
 The list has only IPv4 routes.
 
+### Facts of gohai extensions
+
+A gohai extension is a collector of a module outside gohai, such as `acme.raid`.
+A custom build of osapi can have gohai extensions. The agent collects the fact
+of each gohai extension of its binary with the built-in facts. It also collects
+an extension that is opt-in, because the build selected it.
+`osapi agent extension list` shows the gohai extensions of a binary.
+[Add a gohai extension to osapi](../../operate/add-a-gohai-extension.md) tells
+how to build osapi with one.
+
+The agent puts the fact of each extension under its name in `facts`:
+
+```json
+{
+  "architecture": "x86_64",
+  "facts": { "acme.raid": { "disks": ["sda", "sdb"] } }
+}
+```
+
+The agent leaves out the fact of an extension that failed, and a fact that is
+larger than 64 KiB. Then it logs a warning with the name of the extension and
+the error. The `FactsIncomplete` condition of the agent names each such
+extension, and each extension whose fact is partial, with its status. One entry
+of the KV bucket has all the facts of a host, and a large fact can make the
+entry larger than the NATS payload limit of 1 MiB. The agent does not start when
+gohai refuses an extension of its binary, for example two extensions with one
+name, or an extension with the name of a built-in fact key.
+
+The agent runs gohai as the user `osapi`. Thus an extension that needs root for
+a read gives the fact of a read that is not root.
+
 ## Fact references (`@fact.*`)
 
 Fact references put live system values in job parameters. When an agent
@@ -57,14 +93,27 @@ is. The agent resolves it before it runs the operation.
 
 ### Available references
 
-| Reference                 | Resolves to                 | Example value        |
-| ------------------------- | --------------------------- | -------------------- |
-| `@fact.hostname`          | The hostname of the agent   | `web-01`             |
-| `@fact.arch`              | CPU architecture            | `x86_64`             |
-| `@fact.kernel`            | Kernel version              | `6.8.0-51-generic`   |
-| `@fact.fqdn`              | Fully qualified hostname    | `web-01.example.com` |
-| `@fact.interface.primary` | The default route interface | `eth0`               |
-| `@fact.custom.<key>`      | A custom fact value         | _(user-defined)_     |
+| Reference                       | Resolves to                              | Example value        |
+| ------------------------------- | ---------------------------------------- | -------------------- |
+| `@fact.hostname`                | The hostname of the agent                | `web-01`             |
+| `@fact.arch`                    | CPU architecture                         | `x86_64`             |
+| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`   |
+| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com` |
+| `@fact.interface.primary`       | The default route interface              | `eth0`               |
+| `@fact.containerized`           | The agent runs in a container            | `true`               |
+| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`      |
+| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`  |
+
+The key of a field of a gohai extension has the JSON name of the field, such as
+`@fact.acme.raid.disks`. A string resolves to its text. A number or a boolean
+resolves to its text, such as `2`. An object or a list resolves to compact JSON.
+
+`osapi client agent facts list` lists each key with its type and its
+description: the built-in keys, then the keys of each gohai extension of the
+binary. The fact picker of the UI shows the same list. A field that takes a fact
+reference, such as `--interface-name`, refuses a key that is not in the list
+before the API queues the job. In a different field, the job fails on the agent
+with an error that names the reference.
 
 ### Usage examples
 
@@ -88,6 +137,13 @@ Use more than one reference in one command:
 osapi client node command exec --target web-01 \
   --command echo \
   --args "@fact.interface.primary on @fact.hostname"
+```
+
+Print the disks that the gohai extension `acme.raid` found:
+
+```bash
+osapi client node command exec --target web-01 \
+  --command echo --args "@fact.acme.raid.disks"
 ```
 
 Use fact references with a broadcast target:
@@ -125,8 +181,8 @@ accepts a fact reference.
 This includes:
 
 - **Single strings**: `--interface @fact.interface.primary`
-- **Arrays**: `--servers "1.1.1.1,@fact.custom.dns_server"` resolves the fact
-  and keeps the IP address as it is
+- **Arrays**: `--servers "1.1.1.1,@fact.acme.dns.backup"` resolves the fact and
+  keeps the IP address as it is
 - **Nested maps**: the agent resolves references in JSON objects at all levels
 - **All domains**: commands, DNS, sysctl, services, packages and the other
   domains
@@ -134,7 +190,7 @@ This includes:
 ```bash
 # Fact reference in an array field
 osapi client node dns update --target _all \
-  --servers 1.1.1.1 --servers @fact.custom.backup_dns \
+  --servers 1.1.1.1 --servers @fact.acme.dns.backup \
   --interface-name @fact.interface.primary
 
 # Each agent resolves its own facts, so broadcast works:
@@ -144,6 +200,15 @@ osapi client node dns update --target _all \
 
 The agent does not change values that are not strings, for example numbers and
 booleans.
+
+### Templates
+
+A template reads a fact with the same key as a reference, such as
+`{{ .Fact "interface.primary" }}` or `{{ .Fact "acme.raid.disks" }}`. A fact
+that has no key, such as the CPU count, is a field of `.Facts`, such as
+`{{ .Facts.cpu_count }}`.
+[Template rendering](../config/file-management.md#template-rendering) has the
+fields of a template.
 
 ## See the facts
 
@@ -155,19 +220,21 @@ osapi client agent get --hostname web-01
 
 The output has the architecture, kernel, FQDN, CPUs, service manager, package
 manager, network interfaces and routes. Use `--json` to get all the structured
-data.
+data. `facts` has the fact of each gohai extension, as JSON. The API and the SDK
+give the same `facts`.
 
 ## Configuration
 
 <!-- osapi:config agent.facts nats.facts -->
 
-| Key                    | Type   | Default                      | Environment                  | Description                                       |
-| ---------------------- | ------ | ---------------------------- | ---------------------------- | ------------------------------------------------- |
-| `agent.facts.interval` | string | `60s`                        | `OSAPI_AGENT_FACTS_INTERVAL` | How often the agent collects and publishes facts. |
-| `nats.facts.bucket`    | string | `agent-facts`                | `OSAPI_NATS_FACTS_BUCKET`    | KV bucket for agent facts entries.                |
-| `nats.facts.ttl`       | string | `5m`                         | `OSAPI_NATS_FACTS_TTL`       | TTL for facts entries (Go duration).              |
-| `nats.facts.storage`   | string | `file`                       | `OSAPI_NATS_FACTS_STORAGE`   | Storage backend: 'file' or 'memory'.              |
-| `nats.facts.replicas`  | int    | none: empty is nats.replicas | `OSAPI_NATS_FACTS_REPLICAS`  | Number of KV replicas.                            |
+| Key                    | Type   | Default                                      | Environment                  | Description                                                                                                                                      |
+| ---------------------- | ------ | -------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent.facts.interval` | string | `60s`                                        | `OSAPI_AGENT_FACTS_INTERVAL` | How often the agent collects and publishes facts.                                                                                                |
+| `agent.facts.disabled` | list   | none: empty runs each collector of the facts | `OSAPI_AGENT_FACTS_DISABLED` | The gohai collectors that the agent does not run for its facts, such as acme.raid: a built-in fact collector or a gohai extension of the binary. |
+| `nats.facts.bucket`    | string | `agent-facts`                                | `OSAPI_NATS_FACTS_BUCKET`    | KV bucket for agent facts entries.                                                                                                               |
+| `nats.facts.ttl`       | string | `5m`                                         | `OSAPI_NATS_FACTS_TTL`       | TTL for facts entries (Go duration).                                                                                                             |
+| `nats.facts.storage`   | string | `file`                                       | `OSAPI_NATS_FACTS_STORAGE`   | Storage backend: 'file' or 'memory'.                                                                                                             |
+| `nats.facts.replicas`  | int    | none: empty is nats.replicas                 | `OSAPI_NATS_FACTS_REPLICAS`  | Number of KV replicas.                                                                                                                           |
 
 <!-- /osapi:config -->
 
@@ -193,10 +260,11 @@ not supported on a family still reports `skipped`.
 | Routes            | `network`        | `ip route`                          |
 | Containerized     | `virtualization` | Ohai's container cascade            |
 
-A collector error does not stop the agent. If a collector fails, the agent still
-publishes the facts that it collected. Thus `@fact.interface.primary` can be
-unavailable when route collection fails, but `@fact.hostname` and `@fact.arch`
-still work.
+A collector error does not stop the agent. A collector with nothing to read on
+the host is not an error, and the agent publishes the facts that it collected.
+When a built-in collector fails, the agent keeps the facts of the last
+collection, in its cache and in the bucket. When a gohai extension fails, the
+agent publishes the built-in facts without the fact of that extension.
 
 ## Related
 
@@ -206,6 +274,8 @@ still work.
   commands
 - [Network Management](../networking/network-management.md): use `@fact.*` in
   DNS queries
+- [Add a gohai extension to osapi](../../operate/add-a-gohai-extension.md):
+  build osapi with the fact of a gohai extension
 - [Node Management](node-management.md): an overview of agent and node commands
 - [Configuration](../../operate/plan.md#the-config-file): the facts interval and
   the KV settings

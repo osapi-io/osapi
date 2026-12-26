@@ -64,6 +64,8 @@ func (s *SetupPublicTestSuite) SetupSubTest() {
 
 func (s *SetupPublicTestSuite) TearDownSubTest() {
 	agent.ResetPlatformFns()
+	agent.ResetNewGohaiFn()
+	agent.ResetExtensionKeysErr()
 }
 
 // freePort returns a port that nothing listens on now.
@@ -143,6 +145,43 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				)
 			},
 			wantErr: "the agent runs on Linux only",
+		},
+		{
+			name: "when agent.facts.disabled names a gohai extension, the agent starts without it",
+			cfg: func() config.Config {
+				cfg := agentConfig(s.T())
+				cfg.Agent.Facts.Disabled = []string{"test.raid"}
+				return cfg
+			},
+		},
+		{
+			name: "when agent.facts.disabled names no collector of the facts, the agent does not start",
+			cfg: func() config.Config {
+				cfg := agentConfig(s.T())
+				cfg.Agent.Facts.Disabled = []string{"acme.nope"}
+				return cfg
+			},
+			wantErr: "agent.facts.disabled names acme.nope, which is not a collector of the facts of " +
+				"the agent: kernel, hostname, cpu, init, package_mgr, network, virtualization, test.raid",
+		},
+		{
+			name: "when gohai refuses the gohai extensions, the agent does not start",
+			cfg:  func() config.Config { return agentConfig(s.T()) },
+			setup: func() {
+				agent.SetNewGohaiFn(func(...gohai.Option) (*gohai.Gohai, error) {
+					return nil, errors.New(`gohai.Register got two extensions named "test.raid"`)
+				})
+			},
+			wantErr: `the fact collectors of the agent: gohai.Register got two extensions named "test.raid"`,
+		},
+		{
+			name: "when a gohai extension has the name of a built-in fact key, the agent does not start",
+			cfg:  func() config.Config { return agentConfig(s.T()) },
+			setup: func() {
+				agent.SetExtensionKeysErr(errors.New(
+					"the gohai extension interface.primary has the name of a built-in fact key"))
+			},
+			wantErr: "the fact keys of the agent: the gohai extension interface.primary has the name",
 		},
 		{
 			name: "when the config names no file buckets makes the agent without them",

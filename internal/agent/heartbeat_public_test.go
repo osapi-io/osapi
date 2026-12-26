@@ -481,6 +481,30 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.Equal("job, join and admission signatures", regs[0].Crypto.Algorithms[0].Name)
 			},
 		},
+		{
+			name: "when a gohai extension has no full fact the registration has FactsIncomplete",
+			setup: func() {
+				// The last row: the condition stays on, and its start is an
+				// event of the timeline.
+				agent.SetIncompleteFacts(s.testAgent,
+					"gohai extensions with no full fact: acme.raid (failed): no mdstat")
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.Require().Contains(byType, types.ConditionFactsIncomplete)
+				s.True(byType[types.ConditionFactsIncomplete].Status)
+				s.Equal("gohai extensions with no full fact: acme.raid (failed): no mdstat",
+					byType[types.ConditionFactsIncomplete].Reason)
+			},
+		},
 	}
 
 	for _, tt := range tests {

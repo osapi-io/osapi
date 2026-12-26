@@ -32,6 +32,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation"
 )
@@ -50,9 +51,21 @@ type TemplateData struct {
 	Hostname string
 }
 
-// templateFields are the fields of TemplateData, the names that a template
-// can start a field with.
-var templateFields = []string{"Facts", "Vars", "Hostname"}
+// Fact is a fact of the agent by the key of its @fact. reference, such as
+// {{ .Fact "interface.primary" }} or {{ .Fact "acme.raid.disks" }}, a key of
+// a gohai extension: a string as it is, and another value as compact JSON.
+func (d TemplateData) Fact(
+	key string,
+) (string, error) {
+	return facts.Resolve(key, d.Facts, d.Hostname)
+}
+
+// fieldFact is the method Fact of TemplateData.
+const fieldFact = "Fact"
+
+// templateFields are the fields and the methods of TemplateData, the names
+// that a template can start a field with.
+var templateFields = []string{"Facts", fieldFact, "Vars", "Hostname"}
 
 // Render renders text, a template, with data. A key that data does not have
 // is an error, not an empty value.
@@ -136,9 +149,10 @@ func init() {
 
 // checkTemplate says why the template in fl does not render on a host, before
 // a job is queued: it does not parse, it starts a field with other than
-// .Facts, .Vars or .Hostname, or it reads a .Vars.<name> that the field that
-// the rule names does not have. Facts are known only on each host, so they
-// are not checked here.
+// .Facts, .Fact, .Vars or .Hostname, it reads a .Fact "<key>" that is not a
+// fact key of the binary, or it reads a .Vars.<name> that the field that the
+// rule names does not have. The values of the facts are known only
+// on each host, so they are not checked here.
 func checkTemplate(
 	_ context.Context,
 	_ string,
@@ -163,8 +177,13 @@ func checkTemplate(
 	for _, field := range readsOf(t.Root, true) {
 		switch {
 		case !slices.Contains(templateFields, field[0]):
-			return fmt.Sprintf("reads .%s; a template reads only .Facts, .Vars and .Hostname",
-				strings.Join(field, ".")), nil
+			return fmt.Sprintf(
+				"reads .%s; a template reads only .Facts, .Fact, .Vars and .Hostname",
+				strings.Join(field, "."),
+			), nil
+		case field[0] == fieldFact && len(field) > 1 && !facts.IsKnownKey(field[1]):
+			return fmt.Sprintf("reads .Fact %q, which is not a fact key: "+
+				"osapi client agent facts list shows the keys", field[1]), nil
 		case field[0] == "Vars" && len(field) > 1:
 			if _, ok := given[field[1]]; !ok {
 				return fmt.Sprintf("reads .Vars.%s, which %s does not have",
@@ -200,6 +219,14 @@ func readsOf(
 			out = append(out, readsOf(c, top)...)
 		}
 	case *parse.CommandNode:
+		// .Fact "x" reads the fact x of a gohai extension.
+		if len(n.Args) == 2 {
+			field, isField := dataPath(n.Args[0], top)
+			key, isKey := n.Args[1].(*parse.StringNode)
+			if isField && isKey && slices.Equal(field, []string{fieldFact}) {
+				return [][]string{{fieldFact, key.Text}}
+			}
+		}
 		// index .Vars "x" reads the var x, as .Vars.x does.
 		if len(n.Args) == 3 {
 			fn, isFn := n.Args[0].(*parse.IdentifierNode)

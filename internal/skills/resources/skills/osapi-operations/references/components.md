@@ -386,6 +386,31 @@ and use the same `namespace` as `nats.server.namespace`.
 An agent's name is `agent.hostname`, or the host's own name when that is empty.
 Its `agent.labels`, at most five, are what a `group:web` style target matches.
 
+The agent reads the facts of its host through the gohai collectors of its
+binary. A gohai extension is a collector of a module outside gohai, such as
+`acme.raid`, that a custom build of osapi has. These commands show and check the
+gohai extensions of the binary that runs them:
+
+```sh
+osapi agent extension list --json                  # each extension: kind, module, version
+osapi agent extension get --name acme.raid --json  # its fields, and what it reads
+osapi agent extension spec get --json              # the parts of an extension
+osapi agent extension validate --json              # each problem, with its fix
+osapi agent extension create --name acme.raid      # the module of a new extension
+```
+
+The agent collects the fact of each gohai extension of its binary. `facts` of
+`osapi client agent get --json` has the fact under the name of the extension. A
+reference reads a field with the JSON name of the field, such as
+`@fact.acme.raid.disks`, or the whole fact as compact JSON, `@fact.acme.raid`. A
+template reads it as `{{ .Fact "acme.raid.disks" }}`.
+`osapi client agent facts list --json` lists these keys with the built-in keys.
+The agent leaves out the fact of an extension that failed, or a fact over 64
+KiB, and logs a warning with its name. `agent.facts.disabled` in the config of
+the agent lists the collectors that it does not run, such as `acme.raid`.
+[Add a gohai extension to osapi](https://osapi-io.github.io/osapi/sidebar/operate/add-a-gohai-extension)
+tells how to build osapi with an extension and put the build on the hosts.
+
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process
 supervisor or a load balancer.

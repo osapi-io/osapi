@@ -302,21 +302,26 @@ a connection to a socket, a socket of the network, a call on D-Bus, the size of
 each filesystem, a watch of a directory, or a change to the process of the
 agent. The list comes from what the code declares:
 
-| Declaration                                                   | Rules                   |
-| ------------------------------------------------------------- | ----------------------- |
-| The files and the commands that gohai reads                   | read, run               |
-| The programs that each behavior runs                          | run                     |
-| What each of those programs needs, such as rpm its database   | each kind               |
-| The files that each behavior writes, which it reads again     | read                    |
-| What the code of a behavior reads, such as `/etc/sysctl.conf` | read                    |
-| The config and the state of the agent                         | read, write             |
-| The enabled list, the rescues and the output of a check       | read                    |
-| The name service and the certificates that TLS trusts         | read                    |
-| The socket of the broker                                      | connect                 |
-| The NATS server, the interfaces of the host and ping          | tcp, udp, netlink, icmp |
-| The metrics server of the agent                               | listen                  |
-| The CPU limit of its unit, which the Go runtime reads         | read                    |
-| The process group of each program that the agent runs         | process                 |
+| Declaration                                                                          | Rules                   |
+| ------------------------------------------------------------------------------------ | ----------------------- |
+| The files and the commands that gohai reads, also each gohai extension of the binary | read, run               |
+| The programs that each behavior runs                                                 | run                     |
+| What each of those programs needs, such as rpm its database                          | each kind               |
+| The files that each behavior writes, which it reads again                            | read                    |
+| What the code of a behavior reads, such as `/etc/sysctl.conf`                        | read                    |
+| The config and the state of the agent                                                | read, write             |
+| The enabled list, the rescues and the output of a check                              | read                    |
+| The name service and the certificates that TLS trusts                                | read                    |
+| The socket of the broker                                                             | connect                 |
+| The NATS server, the interfaces of the host and ping                                 | tcp, udp, netlink, icmp |
+| The metrics server of the agent                                                      | listen                  |
+| The CPU limit of its unit, which the Go runtime reads                                | read                    |
+| The process group of each program that the agent runs                                | process                 |
+
+The reads of a gohai extension are what `osapi agent extension get` shows: the
+reads of the extension on an empty host of each platform. A read that the
+extension makes only on a host with content, such as a file that a different
+file names, is not in the policy.
 
 The needs of a program and of the code of a behavior are in `programNeeds` and
 `behaviorNeeds` of `internal/securitypolicy`. For example, `df` reads the size

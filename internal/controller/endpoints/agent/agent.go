@@ -80,11 +80,13 @@ var Group = endpoint.Register(endpoint.Define(
 		Permission(types.PermAgentRead).
 		Describe("List the fact keys").
 		Explain("Returns the fact keys that an input can refer to as @fact.<key>: the "+
-			"built-in keys and the custom keys that agents register.").
+			"built-in keys, then the keys of each gohai extension in the binary, each "+
+			"with its description and its type.").
 		Returns("The fact keys.").
 		Command("List the fact keys",
 			"Lists each fact key that an input can refer to as @fact.<key>, with\n"+
-				"its description.").
+				"its description and its type: the built-in keys, then the keys of\n"+
+				"each gohai extension in the binary.").
 		Example("").
 		Prints(sampleFacts).
 		Example("--json"),

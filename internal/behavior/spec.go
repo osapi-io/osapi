@@ -23,6 +23,7 @@ package behavior
 import (
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
@@ -728,7 +729,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Vars and .Hostname, or that reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{
@@ -765,8 +766,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTemplate,
 			Name: ".Facts.<key>",
-			Does: "A fact of the agent that renders the template. Facts are known only on each host, so a fact that a host does not have fails on that host.",
+			Does: "A fact of the agent that renders the template by its JSON name, for a fact that has no @fact. key, such as cpu_count or interfaces. A fact that has a key is .Fact \"<key>\". Facts are known only on each host, so a fact that a host does not have fails on that host.",
 			When: "For a value that differs from host to host.",
+		},
+		{
+			Kind: KindTemplate,
+			Name: `.Fact "<key>"`,
+			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, such as .Fact \"interface.primary\" or .Fact \"acme.raid.disks\" of a gohai extension: a string as it is, and another value as compact JSON. The API refuses a key that is not a fact key of the binary.",
+			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
 		},
 		{
 			Kind: KindGenerated,
@@ -814,7 +821,8 @@ var Spec = guide.Spec{
 }
 
 // CurrentSpec is Spec, with factKeys, the keys that .Facts has, added to
-// that term. Thus the list agrees with the binary.
+// that term, and the keys of the gohai extensions of the binary added to
+// that of .Fact. Thus the lists agree with the binary.
 func CurrentSpec(
 	factKeys ...string,
 ) guide.Spec {
@@ -826,7 +834,33 @@ func CurrentSpec(
 		if t.Name == ".Facts.<key>" && len(factKeys) > 0 {
 			spec.Terms[i].Does += " The keys: " + strings.Join(factKeys, ", ") + "."
 		}
+		if t.Name == `.Fact "<key>"` {
+			spec.Terms[i].Does += " " + extensionKeysText()
+		}
 	}
 
 	return spec
+}
+
+// extensionKeysFn is facts.ExtensionKeys, which a test replaces.
+var extensionKeysFn = facts.ExtensionKeys
+
+// extensionKeysText is each fact key of the binary: the built-in keys, then
+// each key of the gohai extensions with its type and its description, as
+// sentences of the spec.
+func extensionKeysText() string {
+	text := "The built-in keys: " + strings.Join(facts.BuiltInKeys(), ", ") + "."
+	keys, err := extensionKeysFn()
+	if err != nil {
+		return text + " The keys of the gohai extensions failed: " + err.Error() + "."
+	}
+	if len(keys) == 0 {
+		return text + " This binary has no gohai extension."
+	}
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description)
+	}
+
+	return text + " The keys of the gohai extensions: " + strings.Join(parts, " ")
 }

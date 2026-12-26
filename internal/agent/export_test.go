@@ -53,6 +53,7 @@ import (
 	behaviorHost "github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -847,19 +848,29 @@ func ExportGohaiFacts(
 func SetCollectFactsFn(
 	fn func(ctx context.Context) (*gohai.Facts, error),
 ) {
+	collectFactsFn = func(ctx context.Context, _ []string) (*gohai.Facts, error) { return fn(ctx) }
+}
+
+// SetCollectFactsNamesFn replaces how the agent collects facts, with the
+// names of the collectors that the agent gives.
+func SetCollectFactsNamesFn(
+	fn func(ctx context.Context, names []string) (*gohai.Facts, error),
+) {
 	collectFactsFn = fn
 }
 
 // ResetCollectFactsFn puts back the fake facts that agent tests collect.
 func ResetCollectFactsFn() {
-	collectFactsFn = FakeFacts
+	SetCollectFactsFn(FakeFacts)
 }
 
-// ExportCollectFacts collects the facts of this host with gohai.
+// ExportCollectFacts collects the facts of this host with gohai, less the
+// collectors of disabled.
 func ExportCollectFacts(
 	ctx context.Context,
+	disabled []string,
 ) (*gohai.Facts, error) {
-	return collectFacts(ctx)
+	return collectFacts(ctx, factNames(disabled))
 }
 
 // FakeFacts are the facts an agent test collects: a Linux host with eth0
@@ -914,7 +925,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 }
 
 func init() {
-	collectFactsFn = FakeFacts
+	SetCollectFactsFn(FakeFacts)
 }
 
 // defaultDetectFn and defaultContainerFn are the functions that setup.go
@@ -1447,3 +1458,44 @@ var (
 	origJoinRoots             = joinRoots
 	origConsumerFirstWait     = consumerFirstWait
 )
+
+// SetNewGohaiFn replaces gohai.New, for a test of the gohai that it refuses.
+func SetNewGohaiFn(
+	fn func(opts ...gohai.Option) (*gohai.Gohai, error),
+) {
+	newGohaiFn = fn
+}
+
+// ResetNewGohaiFn puts gohai.New back.
+func ResetNewGohaiFn() {
+	newGohaiFn = gohai.New
+}
+
+// SetExtensionKeysErr makes facts.ExtensionKeys fail with err, for a test
+// of the keys that it refuses.
+func SetExtensionKeysErr(
+	err error,
+) {
+	extensionKeysFn = func() ([]facts.ExtensionKey, error) { return nil, err }
+}
+
+// ResetExtensionKeysErr puts facts.ExtensionKeys back.
+func ResetExtensionKeysErr() {
+	extensionKeysFn = facts.ExtensionKeys
+}
+
+// ExportFactsCondition is the FactsIncomplete condition of a.
+func ExportFactsCondition(
+	a *Agent,
+) job.Condition {
+	return a.factsCondition()
+}
+
+// SetIncompleteFacts sets the reason of the FactsIncomplete condition of a,
+// as a run of its facts does.
+func SetIncompleteFacts(
+	a *Agent,
+	reason string,
+) {
+	a.incompleteFacts.Store(&reason)
+}

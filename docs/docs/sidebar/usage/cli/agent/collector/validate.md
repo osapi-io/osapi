@@ -26,7 +26,7 @@ The rules:
   to find what it lacks.
 
 ```bash
-osapi agent collector validate [flags]
+osapi agent collector validate
 ```
 
 ## Examples
@@ -36,17 +36,12 @@ osapi agent collector validate
 osapi agent collector validate --json
 ```
 
-## Flags
-
-| Flag     | Description | Default |
-| -------- | ----------- | ------- |
-| `--json` | Print JSON  |         |
-
 ## Global flags
 
 | Flag               | Description                                                                                                             | Default                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `-d, --debug`      | Enable or disable debug mode                                                                                            |                         |
+| `-j, --json`       | Enable JSON output                                                                                                      |                         |
 | `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults                                        | `/etc/osapi/osapi.yaml` |
 | `--sysctl-dir`     | Directory the agent writes osapi's kernel parameter files to, one osapi-&lt;key&gt;.conf per key (behaviors.sysctl.dir) | `/etc/sysctl.d`         |
 
