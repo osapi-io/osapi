@@ -9,7 +9,7 @@ import type { ContentType } from './contentType';
 export type PutFileByNameBody = {
   content_type?: ContentType;
   /**
-     * The file content.
+     * The file content. It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, .Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; with no vars field named, as on a file to upload, the vars are not checked.
      * @minLength 1
      */
   file: Blob | File;

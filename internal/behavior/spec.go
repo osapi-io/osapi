@@ -729,7 +729,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, reads a field that the type of a fact does not have, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, reads a field that the type of a fact does not have, or reads a var the request does not give, on the field, before a job is queued. When the input has content_type, the rule checks the field only when it is template, as the content of file update. Each such method gets a generated 400 test, from its first example that gives the template. The file upload of the object store has the rule with no vars, since a deploy gives them later.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{

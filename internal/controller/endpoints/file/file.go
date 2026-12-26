@@ -82,6 +82,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("a name over 255 characters", UploadInput{Name: long, File: content}).
 		Fails("a content type that is not raw or template", UploadInput{Name: sampleName, ContentType: notAContentType, File: content}).
 		Fails("an empty file", UploadInput{Name: sampleName, File: []byte{}}).
+		Fails("a template that reads the facts as a whole", UploadInput{
+			Name:        sampleName,
+			ContentType: types.ContentTemplate,
+			File:        []byte("{{ .Facts.architecture }}"),
+		}).
 		Handle(Upload).
 		ID("PostFile").
 		Describe("Upload a file").
@@ -140,6 +145,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("a name over 255 characters", UpdateInput{Name: long, File: content}).
 		Fails("a content type that is not raw or template", UpdateInput{Name: sampleName, ContentType: notAContentType, File: content}).
 		Fails("an empty file", UpdateInput{Name: sampleName, File: []byte{}}).
+		Fails("a template that reads the facts as a whole", UpdateInput{
+			Name:        sampleName,
+			ContentType: types.ContentTemplate,
+			File:        []byte("{{ .Facts.architecture }}"),
+		}).
 		Errors(
 			endpoint.NotFound(ErrNotFound, "No file has that name. Upload it with POST /api/file."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),

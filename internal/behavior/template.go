@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // TemplateData is the data of a template that a behavior renders. A field
@@ -50,6 +51,10 @@ type TemplateData struct {
 	// Hostname is the hostname of the agent.
 	Hostname string
 }
+
+// fieldContentType is the JSON name of the field of an input that says
+// whether its content is a template.
+const fieldContentType = "content_type"
 
 // fieldFact is the method Fact of view.
 const fieldFact = "Fact"
@@ -168,27 +173,43 @@ func init() {
 // have, such as .Nmae in a range over .Fact "interfaces", or it reads a
 // .Vars.<name> that the field that the rule names does not have. The values
 // of the facts are known only on each host, so they are not checked here.
+// The field is text or bytes, such as a file to upload. When its input has
+// a content_type, the field is a template only when it is template. The
+// rule with no <vars>, on a file that a later request deploys with its vars,
+// does not check the vars.
 func checkTemplate(
 	_ context.Context,
 	_ string,
 	fl validator.FieldLevel,
 ) (string, error) {
-	if fl.Field().Kind() != reflect.String {
+	var text string
+	switch v := fl.Field().Interface().(type) {
+	case string:
+		text = v
+	case []byte:
+		text = string(v)
+	default:
 		return "is not a template", nil
 	}
 	parent := reflect.Indirect(fl.Parent())
+	var given map[string]string
+	for i := range parent.NumField() {
+		f := parent.Type().Field(i)
+		name := jsontag.Name(f)
+		if f.IsExported() && name == fieldContentType &&
+			parent.Field(i).String() != string(types.ContentTemplate) {
+			return "", nil
+		}
+		if f.IsExported() && name == fl.Param() {
+			given, _ = parent.Field(i).Interface().(map[string]string)
+		}
+	}
 	self, _ := parent.Type().FieldByName(fl.StructFieldName())
-	t, err := template.New(jsontag.Name(self)).Parse(fl.Field().String())
+	t, err := template.New(jsontag.Name(self)).Parse(text)
 	if err != nil {
 		return fmt.Sprintf("is not a template: %v", err), nil
 	}
 
-	var given map[string]string
-	for i := range parent.NumField() {
-		if f := parent.Type().Field(i); f.IsExported() && jsontag.Name(f) == fl.Param() {
-			given, _ = parent.Field(i).Interface().(map[string]string)
-		}
-	}
 	for _, r := range readsOf(t.Root, dataType) {
 		if r.on != dataType {
 			if msg := missingField(r.on, r.path); msg != "" {
@@ -207,7 +228,7 @@ func checkTemplate(
 		case field[0] == fieldFact && len(field) > 1 && !facts.IsKnownKey(field[1]):
 			return fmt.Sprintf("reads .Fact %q, which is not a fact key: "+
 				"osapi client agent facts list shows the keys", field[1]), nil
-		case field[0] == "Vars" && len(field) > 1:
+		case field[0] == "Vars" && len(field) > 1 && fl.Param() != "":
 			if _, ok := given[field[1]]; !ok {
 				return fmt.Sprintf("reads .Vars.%s, which %s does not have",
 					field[1], fl.Param()), nil
