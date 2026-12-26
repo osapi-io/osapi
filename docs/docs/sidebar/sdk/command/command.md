@@ -131,11 +131,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CommandShellInput
 
-| Field     | Type     | Description                                                                                                                                            |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Command` | `string` | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. |
-| `Cwd`     | `string` | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB.                                                                 |
-| `Timeout` | `int`    | Seconds to let it run before it is stopped, up to 300; 30 when 0.                                                                                      |
+| Field     | Type     | Description                                                                                                                                                                                                                                     |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Command` | `string` | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. Each @fact. reference in it names a fact key of one value: a string, a number or a bool. |
+| `Cwd`     | `string` | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB.                                                                                                                                                          |
+| `Timeout` | `int`    | Seconds to let it run before it is stopped, up to 300; 30 when 0.                                                                                                                                                                               |
 
 ### RowStatus
 

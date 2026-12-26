@@ -409,6 +409,16 @@ func (s *APIPublicTestSuite) TestExecValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent an argument that refers to a fact that is a list, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/command/exec",
+				Body:   `{"command":"echo","args":["@fact.interfaces"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent arguments whose JSON is over 55 KiB, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -763,6 +773,16 @@ func (s *APIPublicTestSuite) TestShellValidationHTTP() {
 				Method: http.MethodPost,
 				Path:   "/api/node/server1/command/shell",
 				Body:   `{"command":"true","timeout":-1}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a command line that refers to a fact that is a list, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/command/shell",
+				Body:   `{"command":"echo @fact.routes"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

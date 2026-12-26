@@ -17,6 +17,7 @@ components:
       name: name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:

@@ -17236,10 +17236,11 @@ components:
         args:
           description: Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON
           items:
+            description: 'Each @fact. reference in it names a fact key of one value: a string, a number or a bool.'
             type: string
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,jsonmax=56320
+            validate: omitempty,jsonmax=56320,dive,fact_refs
         command:
           description: The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB
           minLength: 1
@@ -17311,12 +17312,12 @@ components:
     CommandShellRequest:
       properties:
         command:
-          description: The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256
+          description: 'The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. Each @fact. reference in it names a fact key of one value: a string, a number or a bool.'
           minLength: 1
           pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,startsnotwith=-,jsonmax=56320
+            validate: required,min=1,startsnotwith=-,jsonmax=56320,fact_refs
         cwd:
           description: The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB
           type: string
@@ -17351,7 +17352,7 @@ components:
     ConnectivityPingRequest:
       properties:
         address:
-          description: The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves
+          description: 'The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves. It is an IPv4 or IPv6 address, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,ip_or_fact
@@ -21604,6 +21605,7 @@ components:
       name: interface_name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:
@@ -21671,6 +21673,7 @@ components:
       name: name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:
@@ -21681,6 +21684,7 @@ components:
       name: name
       required: true
       schema:
+        description: 'It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows.'
         pattern: ^(@fact\.[a-z0-9_.]+|[a-zA-Z0-9][a-zA-Z0-9._-]{0,14})$
         type: string
       x-oapi-codegen-extra-tags:

@@ -1112,6 +1112,21 @@ The config key of a settings field.
 
 Use: On each field of the struct given to Config.
 
+### `@fact.<key>`
+
+A reference in a string input, which the agent resolves to the text of the fact
+before the job runs. It takes only a scalar key, one value: a string, a number
+or a bool, such as @fact.interface.primary. The validators that take one are
+ip_or_fact, interface_name and alphanum_or_fact, for a value that is all a
+reference, and fact_refs, for text with references in it, such as the arguments
+and the command line of command. Each refuses a key that is not a fact key, and
+a list or an object, before a job is queued; in a template, the refusal points
+to .Fact. In a string with no such validator, the agent refuses one when it
+resolves it.
+
+Use: On a string input whose value differs from host to host, such as an
+interface or an address: give the field one of these validators.
+
 ## What a template reads
 
 ### `.Vars.<name>`
@@ -1134,8 +1149,8 @@ reference, with the Go type of the key: .Fact "cpu.count" is an int, and range
 .Fact "interfaces" reads each interface with its fields, such as .Name. A key of
 a gohai extension, such as .Fact "acme.raid.disks", has the type of its fact.
 The API refuses a key that is not a fact key of the binary, and a field that the
-type does not have. Only an @fact.&lt;key&gt; reference in a string input, which
-must be a string, gives a list or an object as compact JSON. The built-in keys:
+type does not have. A template reads a list or an object only with .Fact: an
+@fact.&lt;key&gt; reference takes a key of one value. The built-in keys:
 interface.primary (string): Primary network interface name. hostname (string):
 Agent hostname. arch (string): CPU architecture. kernel (string): Kernel
 version. fqdn (string): Fully qualified domain name. containerized (bool):

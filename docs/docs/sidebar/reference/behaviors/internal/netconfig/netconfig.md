@@ -76,13 +76,13 @@ None. Declare them with behavior.Config.
 
 ### Input (5)
 
-| FIELD    | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                            |
-| -------- | ------ | -------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| name     | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0                                                            |
-| config   | object | no       |                                                                              | The config part, from the interface behavior                                           |
-| dns      | object | no       |                                                                              | The dns part, from the dns behavior                                                    |
-| routes   | array  | no       |                                                                              | The routes part, from the route behavior: each route that osapi keeps of the interface |
-| metadata | object | no       |                                                                              | What the caller keeps in the record of the part's file                                 |
+| FIELD    | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                                                                           |
+| -------- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name     | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0. It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows. |
+| config   | object | no       |                                                                              | The config part, from the interface behavior                                                                                                                                          |
+| dns      | object | no       |                                                                              | The dns part, from the dns behavior                                                                                                                                                   |
+| routes   | array  | no       |                                                                              | The routes part, from the route behavior: each route that osapi keeps of the interface                                                                                                |
+| metadata | object | no       |                                                                              | What the caller keeps in the record of the part's file                                                                                                                                |
 
 ### Output (3)
 
@@ -125,10 +125,10 @@ None. Declare them with behavior.Config.
 
 ### Input (2)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                     |
-| ----- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------- |
-| name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0     |
-| part  | string | yes      | one of config dns routes                                                     | The part: config, dns or routes |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                                                                           |
+| ----- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0. It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows. |
+| part  | string | yes      | one of config dns routes                                                     | The part: config, dns or routes                                                                                                                                                       |
 
 ### Output (3)
 
@@ -161,9 +161,9 @@ None. Declare them with behavior.Config.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                 |
-| ----- | ------ | -------- | ---------------------------------------------------------------------------- | --------------------------- |
-| name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0 |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                                                                           |
+| ----- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name  | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0. It is an interface name, or a scalar @fact. reference: a fact key of one value, a string, a number or a bool, which osapi client agent facts list shows. |
 
 ### Output (4)
 

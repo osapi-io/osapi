@@ -43,9 +43,11 @@ usage and examples, or the
 
 ## Fact references
 
-Command arguments accept `@fact.*` references. The agent that runs the command
-changes them to live system values. This is useful with broadcast targets, where
-each agent puts in its own values:
+Command arguments and the command line of a shell accept `@fact.*` references to
+a scalar key, a fact of one value. The API refuses a list or an object, such as
+`@fact.interfaces`. The agent that runs the command changes each reference to
+its live system value. This is useful with broadcast targets, where each agent
+puts in its own values:
 
 ```bash
 $ osapi client node command exec \
