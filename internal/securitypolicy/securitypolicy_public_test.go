@@ -530,7 +530,11 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 		return []collectors.Spec{{
 			Name: "acme.raid",
 			Reads: []collectors.Reads{
-				{Platform: "rhel", Files: []string{"/mnt/raid", "~/.gnupg/raid"}},
+				{
+					Platform: "rhel",
+					Files:    []string{"/mnt/raid", "~/.gnupg/raid"},
+					Commands: []string{"raidctl --list"},
+				},
 				{
 					Platform: "debian",
 					Files:    []string{"mnt/raid", "~/shadow"},
@@ -554,6 +558,7 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 			want: []string{
 				"collector acme.raid: /mnt/raid has no SELinux label in securitypolicy: add it to pathLabels",
 				"collector acme.raid: ~/.gnupg/raid has no SELinux label in securitypolicy: add it to homePathLabels",
+				"collector acme.raid: run raidctl has no SELinux type in securitypolicy: add it to programLabels",
 				"collector acme.raid: read mnt/raid cannot be a path of the AppArmor profile",
 				"collector acme.raid: read ~/shadow cannot be a path of the AppArmor profile",
 				"collector acme.raid: run /sbin/mdadm cannot be a path of the AppArmor profile",
@@ -603,6 +608,32 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			rules:  rule(securitypolicy.Run, "systemctl"),
 			want: "(optional osapi_agent_run_systemd_systemctl_exec_t_file (allow osapi_agent_t " +
 				"systemd_systemctl_exec_t (file (getattr open read execute execute_no_trans map))))",
+		},
+		{
+			name:   "SELinux: mdadm, which a gohai extension runs, has its own type",
+			render: securitypolicy.SELinuxAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "mdadm", From: "collector acme.raid"},
+			},
+			want: "(optional osapi_agent_run_mdadm_exec_t_file (allow osapi_agent_t mdadm_exec_t " +
+				"(file (getattr open read execute execute_no_trans map))))",
+		},
+		{
+			name:   "SELinux: a program of a built-in collector with no entry is bin_t",
+			render: securitypolicy.SELinuxAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "lsblk", From: "collector disk"},
+			},
+			want: "(optional osapi_agent_run_bin_t_file (allow osapi_agent_t bin_t " +
+				"(file (getattr open read execute execute_no_trans map))))",
+		},
+		{
+			name:   "SELinux: a program of a gohai extension with no entry",
+			render: securitypolicy.SELinuxAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "raidctl", From: "collector acme.raid"},
+			},
+			wantErr: "run raidctl has no SELinux type in securitypolicy: add it to programLabels",
 		},
 		{
 			name:   "SELinux: a network family with no rule",

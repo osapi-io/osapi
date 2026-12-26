@@ -108,7 +108,9 @@ var pathLabels = map[string][]string{
 }
 
 // programLabels are the SELinux types of the programs that the agent runs,
-// by name, where the type is not bin_t.
+// by name, where the type is not bin_t. A program that only a gohai
+// extension runs needs an entry, bin_t too: the enforcing lab runs check
+// the bin_t of each built-in program, and nothing checks an extension.
 var programLabels = map[string][]string{
 	// A program that a caller names, as command exec runs, can be of each
 	// type of a program. It runs in the domain of the agent, so the domain
@@ -120,6 +122,7 @@ var programLabels = map[string][]string{
 	"hostname":   {"hostname_exec_t"},
 	"ip":         {"ifconfig_exec_t"},
 	"journalctl": {"journalctl_exec_t"},
+	"mdadm":      {"mdadm_exec_t"},
 	"rpm":        {"rpm_exec_t"},
 	"sh":         {"shell_exec_t"},
 	"sshd":       {"sshd_exec_t"},
@@ -198,6 +201,16 @@ func homeRules(
 	}
 
 	return out, nil
+}
+
+// fromExtension reports whether r comes from a gohai extension: the name of
+// an extension has a dot, and that of a built-in collector has none.
+func fromExtension(
+	r Rule,
+) bool {
+	name, ok := strings.CutPrefix(r.From, "collector ")
+
+	return ok && strings.Contains(name, ".")
 }
 
 // socketPeers are the domains that serve the sockets that the agent connects
@@ -449,6 +462,12 @@ func selinuxAgent(
 			continue
 		case Run:
 			types = programLabels[r.Target]
+			if types == nil && fromExtension(r) {
+				return nil, nil, fmt.Errorf(
+					"run %s has no SELinux type in securitypolicy: add it to programLabels",
+					r.Target,
+				)
+			}
 			if types == nil {
 				types = []string{"bin_t"}
 			}

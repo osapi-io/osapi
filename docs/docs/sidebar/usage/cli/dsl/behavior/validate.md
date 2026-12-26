@@ -186,8 +186,9 @@ The rules:
   pattern, under a directory that has an SELinux label in osapi, such as /sys or
   /srv, or a ~/ path below such a directory of a home, such as ~/.config/acme,
   and a command whose first word is the name of a program. A path with no label
-  needs its label in pathLabels or homePathLabels of internal/securitypolicy of
-  osapi.
+  needs its label in pathLabels or homePathLabels, and a program that only a
+  gohai extension runs needs its type in programLabels, bin_t too, of
+  internal/securitypolicy of osapi.
 
 `go test` runs the examples and refusals of each behavior on a fake host, and
 checks these. Each failure ends with its fix:
