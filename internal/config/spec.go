@@ -28,10 +28,20 @@ import (
 )
 
 // Spec is the config file as a spec: a section for each top word of a key,
-// such as controller, and a term for each key, from Keys. osapi config spec
-// get prints it, as each DSL's spec get prints the parts of the DSL.
+// such as controller, and a term for each key, from Keys, then what is not
+// built. osapi config spec get prints it, as each DSL's spec get prints the
+// parts of the DSL.
 func Spec() guide.Spec {
-	return SpecOf(Keys())
+	s := SpecOf(Keys())
+	s.Kinds = append(s.Kinds, guide.NotYet)
+	s.Terms = append(s.Terms, guide.Term{
+		Kind: guide.KindNotYet,
+		Name: "Extensions",
+		Does: "A key of an extension. The config file has the keys of the parts of this binary, and osapi loads no part from a different module.",
+		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
+	})
+
+	return s
 }
 
 // SpecOf is the spec of keys.

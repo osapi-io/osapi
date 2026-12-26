@@ -659,11 +659,14 @@ func (s *RootTestSuite) TestSkillsLinkTheirCommands() {
 	}
 }
 
-// TestSpecsEndWithNotYet: each DSL spec, and the spec of the SDK, ends with
-// what is not built, so an agent that reads to the end stops there and
-// tells the person.
+// TestSpecsEndWithNotYet: each DSL spec, and the specs of the SDK and of the
+// config, end with what is not built, so an agent that reads to the end
+// stops there and tells the person.
 func (s *RootTestSuite) TestSpecsEndWithNotYet() {
-	specs := map[string]guide.Spec{"sdk": sdkspec.Spec(types.All(), sdkclient.Services())}
+	specs := map[string]guide.Spec{
+		"sdk":    sdkspec.Spec(types.All(), sdkclient.Services()),
+		"config": config.Spec(),
+	}
 	for _, p := range dslPages() {
 		specs[p.Slug] = p.Spec
 	}
