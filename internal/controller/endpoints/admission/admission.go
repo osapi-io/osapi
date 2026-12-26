@@ -30,7 +30,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -52,7 +51,7 @@ const admitConflict = "The fingerprint does not match the request, or a differen
 // Group is the admission group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"admission", "The admission of nodes",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.Title("Admission API"),
 	endpoint.Tag("admission", "Admission",
 		"Admit, reject and revoke the nodes that ask to join."),

@@ -34,12 +34,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // keyRE matches rescue.SysctlKey, the keys that the rescue also sets back.
@@ -105,7 +105,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start"),
 	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop"),
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Validator("sysctl_key", keyRE.MatchString,
 		func(t rule.Target) { t.Pattern(rescue.SysctlKey) },

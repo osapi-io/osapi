@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -26,7 +27,7 @@ var jobListCmd = &cobra.Command{
 		limit, _ := cmd.Flags().GetInt("limit")
 		offset, _ := cmd.Flags().GetInt("offset")
 
-		endpointcommand.Run(cmd, job.Group, "list", job.ListInput{Status: types.JobStatus(status), Writes: writes, Limit: limit, Offset: offset})
+		endpointcommand.Run(cmd, endpoint.Lookup("job"), "list", job.ListInput{Status: types.JobStatus(status), Writes: writes, Limit: limit, Offset: offset})
 	},
 	Short: "List jobs",
 	Use:   "list",
@@ -45,7 +46,7 @@ var jobDeadlettersCmd = &cobra.Command{
 		limit, _ := cmd.Flags().GetInt("limit")
 		offset, _ := cmd.Flags().GetInt("offset")
 
-		endpointcommand.Run(cmd, job.Group, "deadletters", job.DeadLetterListInput{Limit: limit, Offset: offset})
+		endpointcommand.Run(cmd, endpoint.Lookup("job"), "deadletters", job.DeadLetterListInput{Limit: limit, Offset: offset})
 	},
 	Short: "List the dead letters",
 	Use:   "list",
@@ -62,7 +63,7 @@ var jobGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 
-		endpointcommand.Run(cmd, job.Group, "get", job.GetInput{ID: id})
+		endpointcommand.Run(cmd, endpoint.Lookup("job"), "get", job.GetInput{ID: id})
 	},
 	Short: "Get job details and status",
 	Use:   "get",
@@ -79,7 +80,7 @@ var jobDeleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 
-		endpointcommand.Run(cmd, job.Group, "delete", job.DeleteInput{ID: id})
+		endpointcommand.Run(cmd, endpoint.Lookup("job"), "delete", job.DeleteInput{ID: id})
 	},
 	Short: "Delete a job",
 	Use:   "delete",
@@ -97,7 +98,7 @@ var jobRetryCmd = &cobra.Command{
 		id, _ := cmd.Flags().GetString("id")
 		targetHostname, _ := cmd.Flags().GetString("target")
 
-		endpointcommand.Run(cmd, job.Group, "retry", job.RetryInput{ID: id, Body: job.RetryJobRequest{TargetHostname: targetHostname}})
+		endpointcommand.Run(cmd, endpoint.Lookup("job"), "retry", job.RetryInput{ID: id, Body: job.RetryJobRequest{TargetHostname: targetHostname}})
 	},
 	Short: "Retry a failed or stuck job",
 	Use:   "retry",
@@ -117,5 +118,5 @@ func init() {
 	jobRetryCmd.Flags().String("id", "", "UUID of the job to retry")
 	_ = jobRetryCmd.MarkFlagRequired("id")
 	jobRetryCmd.Flags().StringP("target", "T", "_any", "The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev")
-	clicommand.AddCommands(job.Group, jobListCmd, jobDeadlettersCmd, jobGetCmd, jobDeleteCmd, jobRetryCmd)
+	clicommand.AddCommands(endpoint.Lookup("job"), jobListCmd, jobDeadlettersCmd, jobGetCmd, jobDeleteCmd, jobRetryCmd)
 }

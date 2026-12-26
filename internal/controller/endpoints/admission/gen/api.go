@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/admission"
 )
@@ -18,37 +19,37 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/admission",
 			Permission: "admission:read",
-			Handler:    server.Serve(s, admission.Group, "list", admission.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "list", admission.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/admission/:machine_id",
 			Permission: "admission:read",
-			Handler:    server.Serve(s, admission.Group, "get", admission.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "get", admission.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/admission/:machine_id/admit",
 			Permission: "admission:write",
-			Handler:    server.Serve(s, admission.Group, "admit", admission.Admit, decodeAdmit),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "admit", admission.Admit, decodeAdmit),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/admission/:machine_id/reject",
 			Permission: "admission:write",
-			Handler:    server.Serve(s, admission.Group, "reject", admission.Reject, decodeReject),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "reject", admission.Reject, decodeReject),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/admission/:machine_id/revoke",
 			Permission: "admission:write",
-			Handler:    server.Serve(s, admission.Group, "revoke", admission.Revoke, decodeRevoke),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "revoke", admission.Revoke, decodeRevoke),
 		},
 		{
 			Method:     http.MethodDelete,
 			Path:       "/api/admission/:machine_id",
 			Permission: "admission:write",
-			Handler:    server.Serve(s, admission.Group, "delete", admission.Delete, decodeDelete),
+			Handler:    server.Serve(s, endpoint.Lookup("admission"), "delete", admission.Delete, decodeDelete),
 		},
 	}
 }

@@ -37,7 +37,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -104,7 +103,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		byName[it.Name] = it
 	}
 	s.Contains(byName["sysctl"].Methods, "update")
-	s.Equal(area.Config, byName["sysctl"].Area)
+	s.Equal(types.AreaConfig, byName["sysctl"].Area)
 	s.True(byName["managedfile"].Internal)
 }
 
@@ -120,7 +119,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			validateFunc: func(got behaviordsl.GetOutput, err error) {
 				s.Require().NoError(err)
 				s.True(got.API)
-				s.Equal(area.Config, got.Area)
+				s.Equal(types.AreaConfig, got.Area)
 				s.Equal([]string{"managedfile"}, got.Uses)
 				s.NotEmpty(got.Methods[0].Route)
 				s.NotEmpty(got.Methods[0].Command)

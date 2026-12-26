@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -21,7 +22,7 @@ var fileListCmd = &cobra.Command{
 	Example: "  osapi client file list\n  osapi client file list --json",
 	Long:    "List all files stored in the Object Store.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, file.Group, "list", file.ListInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "list", file.ListInput{})
 	},
 	Short: "List stored files",
 	Use:   "list",
@@ -44,7 +45,7 @@ var fileUploadCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, file.Group, "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
 	},
 	Short: "Upload a file to the Object Store",
 	Use:   "upload",
@@ -61,7 +62,7 @@ var fileGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, file.Group, "get", file.GetInput{Name: name})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "get", file.GetInput{Name: name})
 	},
 	Short: "Get file metadata",
 	Use:   "get",
@@ -84,7 +85,7 @@ var fileUpdateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, file.Group, "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
 	},
 	Short: "Replace a file in the Object Store",
 	Use:   "update",
@@ -101,7 +102,7 @@ var fileDeleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, file.Group, "delete", file.DeleteInput{Name: name})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "delete", file.DeleteInput{Name: name})
 	},
 	Short: "Delete a file from the Object Store",
 	Use:   "delete",
@@ -117,7 +118,7 @@ var fileStaleCmd = &cobra.Command{
 	Example: "  osapi client file stale list\n  osapi client file stale list --json",
 	Long:    "The list shows the deployments whose object changed after the last\ndeploy. Those are the files that you must deploy again.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, file.Group, "stale", file.StaleInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("file"), "stale", file.StaleInput{})
 	},
 	Short: "List stale file deployments",
 	Use:   "list",
@@ -138,5 +139,5 @@ func init() {
 	_ = fileUpdateCmd.MarkFlagRequired("file")
 	fileDeleteCmd.Flags().String("name", "", "The name of the file in the Object Store")
 	_ = fileDeleteCmd.MarkFlagRequired("name")
-	clicommand.AddCommands(file.Group, fileListCmd, fileUploadCmd, fileGetCmd, fileUpdateCmd, fileDeleteCmd, fileStaleCmd)
+	clicommand.AddCommands(endpoint.Lookup("file"), fileListCmd, fileUploadCmd, fileGetCmd, fileUpdateCmd, fileDeleteCmd, fileStaleCmd)
 }

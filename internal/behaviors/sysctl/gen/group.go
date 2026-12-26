@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	sysctl "github.com/osapi-io/osapi/internal/behaviors/sysctl"
@@ -46,7 +45,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (SysctlCollectionResponse, error) {
-	return dispatch.Run[SysctlCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, sysctl.Behavior, "list", in.Hostname, in.NoWait, sysctl.ListInput{})
+	return dispatch.Run[SysctlCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("sysctl"), "list", in.Hostname, in.NoWait, sysctl.ListInput{})
 }
 
 // GetRequest is the request of sysctl get: its target and its input.
@@ -68,7 +67,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (SysctlGetResponse, error) {
-	return dispatch.Run[SysctlGetResponse](ctx, d, sysctl.Behavior, "get", in.Hostname, in.NoWait, sysctl.GetInput{Key: in.Key})
+	return dispatch.Run[SysctlGetResponse](ctx, d, behavior.Lookup("sysctl"), "get", in.Hostname, in.NoWait, sysctl.GetInput{Key: in.Key})
 }
 
 // CreateRequest is the request of sysctl create: its target and its input.
@@ -105,7 +104,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (SysctlCreateResponse, error) {
-	return dispatch.Run[SysctlCreateResponse](ctx, d, sysctl.Behavior, "create", in.Hostname, in.NoWait, sysctl.CreateInput{Key: in.Body.Key, Value: in.Body.Value})
+	return dispatch.Run[SysctlCreateResponse](ctx, d, behavior.Lookup("sysctl"), "create", in.Hostname, in.NoWait, sysctl.CreateInput{Key: in.Body.Key, Value: in.Body.Value})
 }
 
 // UpdateRequest is the request of sysctl update: its target and its input.
@@ -133,7 +132,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (SysctlUpdateResponse, error) {
-	return dispatch.Run[SysctlUpdateResponse](ctx, d, sysctl.Behavior, "update", in.Hostname, in.NoWait, sysctl.UpdateInput{Key: in.Key, Value: in.Body.Value})
+	return dispatch.Run[SysctlUpdateResponse](ctx, d, behavior.Lookup("sysctl"), "update", in.Hostname, in.NoWait, sysctl.UpdateInput{Key: in.Key, Value: in.Body.Value})
 }
 
 // DeleteRequest is the request of sysctl delete: its target and its input.
@@ -155,14 +154,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (SysctlDeleteResponse, error) {
-	return dispatch.Run[SysctlDeleteResponse](ctx, d, sysctl.Behavior, "delete", in.Hostname, in.NoWait, sysctl.DeleteInput{Key: in.Key})
+	return dispatch.Run[SysctlDeleteResponse](ctx, d, behavior.Lookup("sysctl"), "delete", in.Hostname, in.NoWait, sysctl.DeleteInput{Key: in.Key})
 }
 
 // Group is sysctl as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"sysctl",
 	"Kernel parameters, written to sysctl.d files and applied",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("sysctl_operations", "Sysctl", "Kernel parameters, written to sysctl.d files and applied"),

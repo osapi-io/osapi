@@ -28,9 +28,9 @@ package directory
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The directory of the examples. The integration test runs the write
@@ -58,7 +58,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"directory", "Directories, with their owner, group and mode",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// It writes the path its caller names.

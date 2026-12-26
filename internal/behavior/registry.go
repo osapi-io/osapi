@@ -53,10 +53,19 @@ var (
 func Register(
 	b *Behavior,
 ) *Behavior {
+	return RegisterBy(b, wiring.Caller())
+}
+
+// RegisterBy is Register for a package that registers b for the package by,
+// such as the extension kit of the SDK for the package that called it. The
+// error of a second registration names by.
+func RegisterBy(
+	b *Behavior,
+	by string,
+) *Behavior {
 	mu.Lock()
 	defer mu.Unlock()
 
-	by := wiring.Caller()
 	if prev, ok := registry[b.Name]; ok {
 		if prev != b {
 			wiring.Duplicate("behavior", b.Name, registeredBy[b.Name], by)
@@ -106,6 +115,19 @@ func Reset() {
 
 	registry = map[string]*Behavior{}
 	registeredBy = map[string]string{}
+}
+
+// Unregister removes the behavior with name from the registry. A test of a
+// package that has the built-ins registers a behavior of its own, and removes
+// it when it ends, so that the next test does not see it.
+func Unregister(
+	name string,
+) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	delete(registry, name)
+	delete(registeredBy, name)
 }
 
 // DigestFields are the JSON names of the input fields tagged

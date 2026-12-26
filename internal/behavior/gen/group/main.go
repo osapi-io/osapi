@@ -201,7 +201,7 @@ func routes(
 ) error {
 	pkg := module + "/" + filepath.ToSlash(dir)
 	for name, write := range map[string]func(f *jen.File){
-		"api.go":    func(f *jen.File) { routegen.Routes(f, g, pkg) },
+		"api.go":    func(f *jen.File) { routegen.Routes(f, g, jen.Qual(pkg, "Group")) },
 		"decode.go": func(f *jen.File) { routegen.Decoders(f, g) },
 	} {
 		f := newFile(pkg, "gen")
@@ -226,7 +226,7 @@ func commands(
 ) error {
 	pkg := module + "/" + filepath.ToSlash(dir)
 	cli := newFile(pkg, "gen")
-	commandgen.Commands(cli, g, pkg)
+	commandgen.Commands(cli, g, jen.Qual(pkg, "Group"))
 	if err := w.Go(filepath.Join(dir, "cli.go"), cli); err != nil {
 		return err
 	}

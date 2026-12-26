@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	load "github.com/osapi-io/osapi/internal/behaviors/load"
@@ -40,14 +39,14 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (LoadGetResponse, error) {
-	return dispatch.Run[LoadGetResponse](ctx, d, load.Behavior, "get", in.Hostname, in.NoWait, load.GetInput{})
+	return dispatch.Run[LoadGetResponse](ctx, d, behavior.Lookup("load"), "get", in.Hostname, in.NoWait, load.GetInput{})
 }
 
 // Group is load as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"load",
 	"Get the load averages of target hosts",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("load_operations", "Load", "Get the load averages of target hosts"),

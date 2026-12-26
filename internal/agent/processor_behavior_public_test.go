@@ -149,6 +149,11 @@ func (s *ProcessorBehaviorPublicTestSuite) TestBuildBehaviorProviders() {
 }
 
 func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
+	// An extension's behavior is in the registry of this test only.
+	behavior.Register(behavior.Define("acme.hello", "An extension's behavior", behavior.Node,
+		behavior.Platform("test", build(english{}, nil)),
+		behavior.Read("get", greet),
+	))
 	tests := []struct {
 		name            string
 		operation       string
@@ -168,6 +173,12 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 			operation: "greeting.list",
 			data:      `{"name":"db"}`,
 			want:      `{"text":"hello db"}`,
+		},
+		{
+			name:      "when the behavior is an extension's vendor.name",
+			operation: "acme.hello.get",
+			data:      `{"name":"web"}`,
+			want:      `{"text":"hello web"}`,
 		},
 		{
 			name:      "when the operation has no method",

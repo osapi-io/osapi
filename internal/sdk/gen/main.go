@@ -157,6 +157,13 @@ func run(
 	if tf != nil {
 		out[filepath.Join(typesDir, typesDocName)] = tf
 	}
+	kf, err := kitDocFile(root)
+	if err != nil {
+		return err
+	}
+	if kf != nil {
+		out[filepath.Join(kitDir, kitDocName)] = kf
+	}
 	for rel, f := range out {
 		if err := w.Go(rel, f); err != nil {
 			return err

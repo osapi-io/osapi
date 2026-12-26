@@ -263,7 +263,8 @@ func Sendable(
 ) (*behavior.Method, error) {
 	op, _ := qj.Operation["type"].(string)
 	rest, ok := strings.CutPrefix(op, job.CategoryBehavior+".")
-	name, method, _ := strings.Cut(rest, ".")
+	// The name of an extension's behavior has a dot: cut at the last one.
+	name, method, _ := behavior.SplitOperation(rest)
 	var m *behavior.Method
 	b := behavior.Lookup(name)
 	if ok && b != nil {

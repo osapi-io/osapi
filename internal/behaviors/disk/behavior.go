@@ -23,8 +23,8 @@
 package disk
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the disk definition.
@@ -32,7 +32,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"disk", "Get the disk usage of target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Hardware),
+	behavior.Area(types.AreaHardware),
 	behavior.CLI,
 	// gohai reads /proc/mounts, df, lsblk and zfs.
 	behavior.Platform(behavior.PlatformLinux, newReader),

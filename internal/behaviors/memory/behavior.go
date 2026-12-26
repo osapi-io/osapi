@@ -22,8 +22,8 @@
 package memory
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the memory definition.
@@ -31,7 +31,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"memory", "Get the memory usage of target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Hardware),
+	behavior.Area(types.AreaHardware),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	// gohai reads /proc/meminfo.

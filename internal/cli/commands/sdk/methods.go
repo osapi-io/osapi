@@ -29,7 +29,8 @@ import (
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 )
 
-// List is each type for values, then each service of the client.
+// List is each type for values, then each service of the client, then each
+// package of the extension kit.
 func List(
 	_ context.Context,
 	d Deps,
@@ -48,12 +49,19 @@ func List(
 			Item{Kind: KindService, Name: s.Name, Count: len(s.Methods), Doc: s.Doc},
 		)
 	}
+	for _, p := range d.Packages() {
+		out.Items = append(
+			out.Items,
+			Item{Kind: KindPackage, Name: p.Name, Count: len(p.Names), Doc: p.Synopsis},
+		)
+	}
 
 	return out, nil
 }
 
-// Get is the type or the service of in.Name. A type may be named with its
-// package, such as types.ContentType.
+// Get is the type, the service or the package of the extension kit of
+// in.Name. A type may be named with its package, such as types.ContentType,
+// and a package with its import path.
 func Get(
 	_ context.Context,
 	d Deps,
@@ -70,9 +78,14 @@ func Get(
 			return GetOutput{Service: &s}, nil
 		}
 	}
+	for _, p := range d.Packages() {
+		if p.Name == in.Name || p.Path == in.Name {
+			return GetOutput{Package: &p}, nil
+		}
+	}
 
 	return GetOutput{}, fmt.Errorf(
-		"no type or service named %q: osapi sdk list shows them",
+		"no type, service or package named %q: osapi sdk list shows them",
 		in.Name,
 	)
 }
@@ -83,7 +96,7 @@ func Spec(
 	d Deps,
 	_ SpecInput,
 ) (SpecOutput, error) {
-	return SpecOutput{Kinds: sdkspec.Spec(d.Types(), d.Services()).Sections()}, nil
+	return SpecOutput{Kinds: sdkspec.Spec(d.Types(), d.Services(), d.Packages()).Sections()}, nil
 }
 
 // Validate is each problem of the SDK against sdkspec.Checks.
@@ -92,8 +105,13 @@ func Validate(
 	d Deps,
 	_ ValidateInput,
 ) (ValidateOutput, error) {
-	ts, ss := d.Types(), d.Services()
-	out := ValidateOutput{Types: len(ts), Services: len(ss), Problems: sdkspec.Validate(ts, ss)}
+	ts, ss, ps := d.Types(), d.Services(), d.Packages()
+	out := ValidateOutput{
+		Types:    len(ts),
+		Services: len(ss),
+		Packages: len(ps),
+		Problems: sdkspec.Validate(ts, ss, ps),
+	}
 	out.Valid = len(out.Problems) == 0
 	if out.Valid {
 		return out, nil

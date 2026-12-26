@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	route "github.com/osapi-io/osapi/internal/behaviors/network/route"
@@ -51,7 +50,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (InterfaceRouteCollectionResponse, error) {
-	return dispatch.Run[InterfaceRouteCollectionResponse](job.WithList(ctx, "", in.Limit), d, route.Behavior, "list", in.Hostname, in.NoWait, route.ListInput{Name: in.Name})
+	return dispatch.Run[InterfaceRouteCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("route"), "list", in.Hostname, in.NoWait, route.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of route create: its target and its input.
@@ -91,7 +90,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (InterfaceRouteCreateResponse, error) {
-	return dispatch.Run[InterfaceRouteCreateResponse](ctx, d, route.Behavior, "create", in.Hostname, in.NoWait, route.CreateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteCreateResponse](ctx, d, behavior.Lookup("route"), "create", in.Hostname, in.NoWait, route.CreateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
 }
 
 // UpdateRequest is the request of route update: its target and its input.
@@ -122,7 +121,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (InterfaceRouteUpdateResponse, error) {
-	return dispatch.Run[InterfaceRouteUpdateResponse](ctx, d, route.Behavior, "update", in.Hostname, in.NoWait, route.UpdateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteUpdateResponse](ctx, d, behavior.Lookup("route"), "update", in.Hostname, in.NoWait, route.UpdateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of route delete: its target and its input.
@@ -151,14 +150,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (InterfaceRouteDeleteResponse, error) {
-	return dispatch.Run[InterfaceRouteDeleteResponse](ctx, d, route.Behavior, "delete", in.Hostname, in.NoWait, route.DeleteInput{Name: in.Name, Destination: in.Body.Destination, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteDeleteResponse](ctx, d, behavior.Lookup("route"), "delete", in.Hostname, in.NoWait, route.DeleteInput{Name: in.Name, Destination: in.Body.Destination, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is route as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"route",
 	"The routes of an interface",
-	endpoint.Area(area.Networking),
+	endpoint.Area(types.AreaNetworking),
 	endpoint.Prefix("node/{hostname}/interface/{name}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("route_operations", "Interface route", "The routes of an interface"),

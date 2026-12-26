@@ -23,6 +23,7 @@ package sdk
 import (
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -41,6 +42,12 @@ var (
 			Count: 2,
 			Doc:   "Read and set the hostname of each node.",
 		},
+		{
+			Kind:  KindPackage,
+			Name:  "behavior",
+			Count: 48,
+			Doc:   "Package behavior is the DSL of an osapi behavior.",
+		},
 	}}
 
 	sampleGet = GetOutput{Service: &client.ServiceSpec{
@@ -55,7 +62,12 @@ var (
 		}},
 	}}
 
-	sampleSpec = SpecOutput{Kinds: sdkspec.Spec(nil, nil).Sections()[:1]}
+	sampleSpec = SpecOutput{Kinds: sdkspec.Spec(nil, nil, nil).Sections()[:1]}
 
-	sampleValidate = ValidateOutput{Types: len(types.All()), Services: 1, Valid: true}
+	sampleValidate = ValidateOutput{
+		Types:    len(types.All()),
+		Services: 1,
+		Packages: len(extension.Packages()),
+		Valid:    true,
+	}
 )

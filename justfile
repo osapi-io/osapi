@@ -326,16 +326,21 @@ prose-check:
     set -euo pipefail
     git ls-files -- '*.go' '*.md' '*.mdx' 'ui/src/*.ts' 'ui/src/*.tsx' ':!ui/src/sdk/gen' | go run ./internal/prose
 
-# Fail when anything under pkg/ reaches internal/
+# Fail when anything under pkg/ but the extension kit reaches internal/
 #
 # pkg/ is what osapi promises to code outside it, the SDK, and internal/ looks
 # to pkg/ for what it needs, never the other way. A pkg/ package that imported
 # internal/, its tests included, would tie the SDK to code nothing outside
-# this module can see.
+# this module can see. pkg/sdk/extension is the one exception: an extension
+# is compiled into osapi, and the kit registers its parts in the registries
+# of osapi, which are internal. Its names are its own types, so no internal
+# name is in its API: sdk-gen-check fails on one, because the generator of
+# the catalog of the kit (internal/sdk/gen/kitdoc.go) refuses it.
 go-pkg-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    leaks=$(go list -deps -test ./pkg/... | grep '^github.com/osapi-io/osapi/internal/' || true)
+    pkgs=$(go list ./pkg/... | grep -v '^github.com/osapi-io/osapi/pkg/sdk/extension\(/\|$\)')
+    leaks=$(go list -deps -test $pkgs | grep '^github.com/osapi-io/osapi/internal/' || true)
     if [ -n "$leaks" ]; then
         echo "pkg/ imports internal/:" >&2
         echo "$leaks" >&2

@@ -213,6 +213,15 @@ func Serve[D, In, Out any](
 	run func(context.Context, D, In) (Out, error),
 	decode Decoder[In],
 ) echo.HandlerFunc {
+	// The generated routes find g by its name. A name that nothing registered
+	// is a mistake in the build, which the controller reports before it
+	// serves.
+	if g == nil {
+		err := fmt.Errorf("endpoint %s: the group of the route is not registered", method)
+		wiring.Report(err)
+
+		return func(*echo.Context) error { return endpoint.Internal(err.Error(), err) }
+	}
 	m := g.Method(method)
 	deps := Deps[D](s)
 	// A pattern that does not compile is a mistake in the definition, which

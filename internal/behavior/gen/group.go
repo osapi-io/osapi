@@ -37,7 +37,6 @@ import (
 
 const (
 	cliCommandPath = module + "/internal/cli/command"
-	areaPath       = module + "/internal/area"
 	endpointPath   = module + "/internal/controller/endpoint"
 	behaviorPkg    = module + "/internal/behavior"
 	dispatchPath   = module + "/internal/behavior/dispatch"
@@ -154,13 +153,16 @@ func groupFile(
 			ctx = jen.Qual(jobPath, "WithList").
 				Call(jen.Id("ctx"), match, jen.Id("in").Dot("Limit"))
 		}
+		// The definition by its name: a behavior written on the extension kit
+		// has a Behavior of the kit's own type.
+		lookup := jen.Qual(behaviorPkg, "Lookup").Call(jen.Lit(b.Name))
 		f.Func().Id(handle).Add(params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("d").Qual(dispatchPath, "Deps"),
 			jen.Id("in").Id(req),
 		)).Params(jen.Id(resp), jen.Error()).Block(
 			jen.Return(jen.Qual(dispatchPath, "Run").Types(jen.Id(resp)).Call(
-				ctx, jen.Id("d"), jen.Qual(pkgPath(b), "Behavior"), jen.Lit(m.Name),
+				ctx, jen.Id("d"), lookup, jen.Lit(m.Name),
 				jen.Id("in").Dot("Hostname"), jen.Id("in").Dot("NoWait"), input(m),
 			)),
 		)
@@ -221,9 +223,9 @@ func groupFile(
 
 	opts := append([]jen.Code{
 		jen.Lit(b.Name), jen.Lit(b.Doc),
-		// The behavior's area is the constant of package area that its
-		// definition names, such as area.Hardware.
-		jen.Qual(endpointPath, "Area").Call(jen.Qual(areaPath, title(string(b.Area)))),
+		// The behavior's area is the constant of types.Area that its
+		// definition names, such as types.AreaHardware.
+		jen.Qual(endpointPath, "Area").Call(jen.Qual(typesPath, "Area"+title(string(b.Area)))),
 		jen.Qual(endpointPath, "Prefix").Call(jen.Lit(prefix)),
 		jen.Qual(endpointPath, "Uses").Index(jen.Qual(dispatchPath, "Deps")).Call(),
 		jen.Qual(endpointPath, "Tag").Call(

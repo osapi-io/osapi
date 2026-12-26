@@ -260,11 +260,23 @@ var (
 const SubKey = "osapi.endpoint.sub"
 
 // AddCommands adds a group's generated commands. Each gen/cli.go calls it
-// from init.
+// from init. The commands of an endpoint group find it by its name, and a
+// name that nothing registered is a mistake in the build: the start stops
+// with it.
 func AddCommands(
 	g Group,
 	cmds ...*cobra.Command,
 ) {
+	if v := reflect.ValueOf(g); !v.IsValid() || v.Kind() == reflect.Pointer && v.IsNil() {
+		names := make([]string, 0, len(cmds))
+		for _, c := range cmds {
+			names = append(names, c.Name())
+		}
+		wiring.Report(fmt.Errorf("commands %s: their group is not registered",
+			strings.Join(names, ", ")))
+
+		return
+	}
 	registered = append(registered, entry{group: g, cmds: cmds})
 }
 
@@ -459,11 +471,11 @@ var origins = map[*cobra.Command]Group{}
 // areaGroup is a group whose operations are in an area, one of area.All,
 // as each endpoint group is.
 type areaGroup interface {
-	GroupArea() area.Name
+	GroupArea() types.Area
 }
 
 // areas is the area of each group's command that Attach made.
-var areas = map[*cobra.Command]area.Name{}
+var areas = map[*cobra.Command]types.Area{}
 
 // placeholders are the commands that Attach made for a word of a command
 // path whose group it has not attached yet.
@@ -477,7 +489,7 @@ var placeholders = map[*cobra.Command]bool{}
 func GroupByArea(
 	cmd *cobra.Command,
 ) {
-	used := map[area.Name]bool{}
+	used := map[types.Area]bool{}
 	for _, c := range cmd.Commands() {
 		if a, ok := areas[c]; ok {
 			c.GroupID = string(a)

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	group "github.com/osapi-io/osapi/internal/behaviors/group"
@@ -47,7 +46,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (GroupCollectionResponse, error) {
-	return dispatch.Run[GroupCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, group.Behavior, "list", in.Hostname, in.NoWait, group.ListInput{})
+	return dispatch.Run[GroupCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("group"), "list", in.Hostname, in.NoWait, group.ListInput{})
 }
 
 // GetRequest is the request of group get: its target and its input.
@@ -69,7 +68,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (GroupGetResponse, error) {
-	return dispatch.Run[GroupGetResponse](ctx, d, group.Behavior, "get", in.Hostname, in.NoWait, group.GetInput{Name: in.Name})
+	return dispatch.Run[GroupGetResponse](ctx, d, behavior.Lookup("group"), "get", in.Hostname, in.NoWait, group.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of group create: its target and its input.
@@ -107,7 +106,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (GroupCreateResponse, error) {
-	return dispatch.Run[GroupCreateResponse](ctx, d, group.Behavior, "create", in.Hostname, in.NoWait, group.CreateInput{Name: in.Body.Name, GID: in.Body.GID, System: in.Body.System})
+	return dispatch.Run[GroupCreateResponse](ctx, d, behavior.Lookup("group"), "create", in.Hostname, in.NoWait, group.CreateInput{Name: in.Body.Name, GID: in.Body.GID, System: in.Body.System})
 }
 
 // UpdateRequest is the request of group update: its target and its input.
@@ -135,7 +134,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (GroupUpdateResponse, error) {
-	return dispatch.Run[GroupUpdateResponse](ctx, d, group.Behavior, "update", in.Hostname, in.NoWait, group.UpdateInput{Name: in.Name, Members: in.Body.Members})
+	return dispatch.Run[GroupUpdateResponse](ctx, d, behavior.Lookup("group"), "update", in.Hostname, in.NoWait, group.UpdateInput{Name: in.Name, Members: in.Body.Members})
 }
 
 // DeleteRequest is the request of group delete: its target and its input.
@@ -157,14 +156,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (GroupDeleteResponse, error) {
-	return dispatch.Run[GroupDeleteResponse](ctx, d, group.Behavior, "delete", in.Hostname, in.NoWait, group.DeleteInput{Name: in.Name})
+	return dispatch.Run[GroupDeleteResponse](ctx, d, behavior.Lookup("group"), "delete", in.Hostname, in.NoWait, group.DeleteInput{Name: in.Name})
 }
 
 // Group is group as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"group",
 	"The groups of the host",
-	endpoint.Area(area.Security),
+	endpoint.Area(types.AreaSecurity),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("group_operations", "Group", "The groups of the host"),

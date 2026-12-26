@@ -67,13 +67,14 @@ provider is not required: a child that needs it declares Requires too.
 Use: For a resource that exists only inside an item of another, such as the SSH
 keys of a user. For a child of the whole collection, use Under.
 
-### `Area(area.Name)`
+### `Area(types.Area)`
 
 Puts a served behavior in an area, one of area.All: its section of the UI's
 Behaviors page and of the list of steps of the Plans page, the folder of its SDK
 page, of its reference page and of its chain's page, and its section of the docs
-site's SDK and Behaviors menus. Use a constant of package area, such as
-area.Config or area.Hardware. area.All has the label and the order of each area.
+site's SDK and Behaviors menus. Use a constant of types.Area, such as
+types.AreaConfig or types.AreaHardware. area.All has the label and the order of
+each area.
 
 Use: On each behavior with API. dsl behavior validate refuses a served behavior
 with none.
@@ -1962,6 +1963,19 @@ Ready, Draining, Cordoned, Pending, Refused.
 Use: A field that takes one of these values: types.AgentState with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
+
+### `types.Area`
+
+Area is an area of osapi, which groups its behaviors and its endpoint groups: a
+section of the Behaviors page of the UI, a folder of the pages of the SDK and of
+the reference pages, and a section of the menus of the docs site. Each behavior
+and each endpoint group declares one, an extension too. Values: services,
+software, config, node, logs, networking, security, containers, objectstore,
+secrets, command, hardware, audit, fleet.
+
+Use: A field that takes one of these values: types.Area with validate:"enum". A
+closed set that pkg/sdk/types does not have is a named type with Values and
+Valid in the package's types.go; validate refuses oneof.
 
 ### `types.ColumnKind`
 

@@ -28,10 +28,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // resolvedRunning is the runtime directory of systemd-resolved. gohai runs
@@ -115,7 +115,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("DNS"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Networking),
+	behavior.Area(types.AreaNetworking),
 	behavior.CLI,
 	// The one provider writes through netconfig, which has a provider for
 	// debian and for linux. Declared for each, the writes run their examples

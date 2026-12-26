@@ -58,12 +58,17 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 			group: command.Define("zzaccent", "Accent", command.Method[accentIn, node]("get")),
 			want:  []string{"ñame, _ :="},
 		},
+		{
+			name:  "when the group is an extension's vendor.name, the variable has no dot",
+			group: command.Define("acme.hello", "Hello", command.Method[accentIn, node]("get")),
+			want:  []string{"var acmeHelloGetCmd = "},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			f := jen.NewFile("gen")
-			commandgen.Commands(f, tc.group, "zz")
+			commandgen.Commands(f, tc.group, jen.Qual("zz", "Group"))
 			got := fmt.Sprintf("%#v", f)
 			for _, w := range tc.want {
 				s.Contains(got, w)

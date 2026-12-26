@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	command "github.com/osapi-io/osapi/internal/behaviors/command"
@@ -53,7 +52,7 @@ func HandleExec(
 	d dispatch.Deps,
 	in ExecRequest,
 ) (CommandExecResponse, error) {
-	return dispatch.Run[CommandExecResponse](ctx, d, command.Behavior, "exec", in.Hostname, in.NoWait, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandExecResponse](ctx, d, behavior.Lookup("command"), "exec", in.Hostname, in.NoWait, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // ShellRequest is the request of command shell: its target and its input.
@@ -82,14 +81,14 @@ func HandleShell(
 	d dispatch.Deps,
 	in ShellRequest,
 ) (CommandShellResponse, error) {
-	return dispatch.Run[CommandShellResponse](ctx, d, command.Behavior, "shell", in.Hostname, in.NoWait, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandShellResponse](ctx, d, behavior.Lookup("command"), "shell", in.Hostname, in.NoWait, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // Group is command as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"command",
 	"Run a command on target hosts",
-	endpoint.Area(area.Command),
+	endpoint.Area(types.AreaCommand),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("command_operations", "Command", "Run a command on target hosts"),

@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
 )
@@ -18,25 +19,25 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/health",
 			Permission: "",
-			Handler:    server.Serve(s, health.Group, "liveness", health.Liveness, decodeLiveness),
+			Handler:    server.Serve(s, endpoint.Lookup("health"), "liveness", health.Liveness, decodeLiveness),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/health/ready",
 			Permission: "",
-			Handler:    server.Serve(s, health.Group, "ready", health.Ready, decodeReady),
+			Handler:    server.Serve(s, endpoint.Lookup("health"), "ready", health.Ready, decodeReady),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/health/status",
 			Permission: "health:read",
-			Handler:    server.Serve(s, health.Group, "status", health.Status, decodeStatus),
+			Handler:    server.Serve(s, endpoint.Lookup("health"), "status", health.Status, decodeStatus),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/health/timeline",
 			Permission: "health:read",
-			Handler:    server.Serve(s, health.Group, "timeline", health.Timeline, decodeTimeline),
+			Handler:    server.Serve(s, endpoint.Lookup("health"), "timeline", health.Timeline, decodeTimeline),
 		},
 	}
 }

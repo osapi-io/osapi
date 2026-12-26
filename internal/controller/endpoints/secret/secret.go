@@ -28,7 +28,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -49,7 +48,7 @@ var noVault404 = endpoint.NotFound(ErrNoVault, "The controller has no vault with
 // Group is the secret group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"secret", "Manage the secrets in the vaults of the controller",
-	endpoint.Area(area.Secrets),
+	endpoint.Area(types.AreaSecrets),
 	endpoint.Title("Secret Management API"),
 	endpoint.Tag("secret_operations", "Secret",
 		"The vaults of the controller and the metadata of their keys. No operation gives a value."),

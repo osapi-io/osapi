@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 )
@@ -18,19 +19,19 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/audit",
 			Permission: "audit:read",
-			Handler:    server.Serve(s, audit.Group, "list", audit.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("audit"), "list", audit.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/audit/export",
 			Permission: "audit:read",
-			Handler:    server.Serve(s, audit.Group, "export", audit.Export, decodeExport),
+			Handler:    server.Serve(s, endpoint.Lookup("audit"), "export", audit.Export, decodeExport),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/audit/:id",
 			Permission: "audit:read",
-			Handler:    server.Serve(s, audit.Group, "get", audit.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("audit"), "get", audit.Get, decodeGet),
 		},
 	}
 }

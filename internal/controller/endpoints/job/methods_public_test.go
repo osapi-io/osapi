@@ -37,6 +37,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -88,6 +89,15 @@ func execJob(
 			"data": map[string]any{"command": "uptime"},
 		},
 	}
+}
+
+// readHello is the read of the behavior of an extension in a test.
+func readHello(
+	_ context.Context,
+	_ struct{},
+	_ struct{},
+) (struct{}, error) {
+	return struct{}{}, nil
 }
 
 type MethodsPublicTestSuite struct {
@@ -736,6 +746,25 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			validateFunc: func(got jobgroup.CreateJobResponse, err error) {
 				s.Require().NoError(err)
 				s.Equal(newJobID, got.JobID)
+			},
+		},
+		{
+			name:   "when the behavior is an extension's vendor.name, its method is found and needs its permission",
+			target: "web-01",
+			role:   types.RoleAdmin,
+			setup: func() {
+				// The behavior of an extension is in the registry of this row
+				// only: the other tests see the built-ins.
+				behavior.Register(behavior.Define("acme.hello", "An extension's behavior",
+					behavior.Node, behavior.Read("get", readHello)))
+				s.T().Cleanup(func() { behavior.Unregister("acme.hello") })
+				qj := execJob("web-01")
+				qj.Operation["type"] = "behavior.acme.hello.get"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+				s.ErrorContains(err, "which needs acme.hello:read")
 			},
 		},
 		{

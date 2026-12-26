@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 )
@@ -18,19 +19,19 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/cluster",
 			Permission: "cluster:read",
-			Handler:    server.Serve(s, cluster.Group, "get", cluster.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "get", cluster.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodPut,
 			Path:       "/api/cluster",
 			Permission: "cluster:write",
-			Handler:    server.Serve(s, cluster.Group, "update", cluster.Update, decodeUpdate),
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "update", cluster.Update, decodeUpdate),
 		},
 		{
 			Method:     http.MethodDelete,
 			Path:       "/api/cluster",
 			Permission: "cluster:write",
-			Handler:    server.Serve(s, cluster.Group, "delete", cluster.Delete, decodeDelete),
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "delete", cluster.Delete, decodeDelete),
 		},
 	}
 }

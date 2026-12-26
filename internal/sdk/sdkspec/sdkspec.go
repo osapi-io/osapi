@@ -20,8 +20,9 @@
 
 // Package sdkspec is the Go SDK as data: its spec, which osapi sdk spec get
 // prints and the SDK skill is made from, and its checks, which osapi sdk
-// validate runs. It reads the SDK's own description of itself, types.All
-// and client.Services, as osapi agent collector reads gohai.Collectors.
+// validate runs. It reads the SDK's own description of itself, types.All,
+// client.Services and extension.Packages, as osapi agent collector reads
+// gohai.Collectors.
 package sdkspec
 
 import (
@@ -32,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -43,13 +45,16 @@ const (
 	KindCall = "call"
 	// KindService is a service of the client.
 	KindService = "service"
+	// KindKit is a package of the extension kit.
+	KindKit = "kit"
 )
 
-// Spec is the SDK: its packages, how a call is made, its types for values
-// and the services of its client.
+// Spec is the SDK: its packages, how a call is made, its types for values,
+// the services of its client and the packages of its extension kit.
 func Spec(
 	ts []types.TypeSpec,
 	ss []client.ServiceSpec,
+	ps []extension.PackageSpec,
 ) guide.Spec {
 	s := guide.Spec{
 		Kinds: []guide.Kind{
@@ -68,6 +73,12 @@ func Spec(
 				Name: "github.com/osapi-io/osapi/pkg/sdk/types",
 				Does: "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants.",
 				When: "For each value of a closed set: a constant such as types.ContentRaw, never a string.",
+			},
+			{
+				Kind: KindPackage,
+				Name: "github.com/osapi-io/osapi/pkg/sdk/extension",
+				Does: "The kit that the built-in parts of osapi and the parts of an extension are written on: the DSLs of a behavior, an endpoint group and a reconciler, and the test kit. Each of its names is its own type.",
+				When: "To write a behavior, an endpoint group or a reconciler. The packages of the kit below list their names.",
 			},
 			{
 				Kind: KindCall,
@@ -103,6 +114,17 @@ func Spec(
 		Does: "A service for a behavior or an endpoint group of an extension. The SDK has a service for each behavior and endpoint group of this binary, and osapi loads none from a different module.",
 		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 	})
+	if len(ps) > 0 {
+		s.Kinds = append(s.Kinds, guide.Kind{Kind: KindKit, Title: "Extension kit"})
+	}
+	for _, p := range ps {
+		s.Terms = append(s.Terms, guide.Term{
+			Kind: KindKit,
+			Name: p.Path,
+			Does: p.Synopsis,
+			When: "osapi sdk get --name " + p.Name + " shows each name of the package, with its declaration and its doc.",
+		})
+	}
 	for _, svc := range ss {
 		methods := make([]string, 0, len(svc.Methods))
 		for _, m := range svc.Methods {
@@ -131,8 +153,8 @@ const (
 var Checks = guide.Checks{
 	{
 		Rule:     RuleDoc,
-		Requires: "Each type, each service and each method of the SDK says what it is.",
-		Fix:      "Give the type a doc comment, or the schema or the operation of the spec a description, and run just generate.",
+		Requires: "Each type, each service and each method of the SDK says what it is, and each package of the extension kit and each of its names.",
+		Fix:      "Give the type, the package or the name a doc comment, or the schema or the operation of the spec a description, and run just generate.",
 	},
 	{
 		Rule:     RuleValues,
@@ -153,7 +175,8 @@ var Checks = guide.Checks{
 
 // Problem is one thing of the SDK that breaks a rule of Checks.
 type Problem struct {
-	// Name is the type, the service or the method, such as Hostname.Update.
+	// Name is the type, the service, the method, or the package of the kit
+	// and its name, such as Hostname.Update or behavior.Define.
 	Name string `json:"name"`
 	// Rule is the rule, from Checks.
 	Rule string `json:"rule"`
@@ -163,10 +186,11 @@ type Problem struct {
 	Fix string `json:"fix" table:"-"`
 }
 
-// Validate is each problem of ts and ss against Checks.
+// Validate is each problem of ts, ss and ps against Checks.
 func Validate(
 	ts []types.TypeSpec,
 	ss []client.ServiceSpec,
+	ps []extension.PackageSpec,
 ) []Problem {
 	var out []Problem
 	add := func(name, rule, msg string) {
@@ -178,6 +202,16 @@ func Validate(
 		}
 		if len(t.Values) == 0 {
 			add(t.Name, RuleValues, "the type has no values")
+		}
+	}
+	for _, p := range ps {
+		if p.Doc == "" {
+			add(p.Name, RuleDoc, "the package has no doc")
+		}
+		for _, n := range p.Names {
+			if n.Doc == "" {
+				add(p.Name+"."+n.Name, RuleDoc, "the name has no doc")
+			}
 		}
 	}
 	c := reflect.TypeFor[client.Client]()

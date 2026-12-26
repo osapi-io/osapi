@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	entry "github.com/osapi-io/osapi/internal/behaviors/log/entry"
@@ -50,14 +49,14 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (LogCollectionResponse, error) {
-	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, entry.Behavior, "list", in.Hostname, in.NoWait, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
+	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("log"), "list", in.Hostname, in.NoWait, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
 }
 
 // Group is log as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"log",
 	"The entries of the systemd journal",
-	endpoint.Area(area.Logs),
+	endpoint.Area(types.AreaLogs),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("log_operations", "Log", "The entries of the systemd journal"),

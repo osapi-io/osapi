@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	service "github.com/osapi-io/osapi/internal/behaviors/service"
@@ -50,7 +49,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ServiceCollectionResponse, error) {
-	return dispatch.Run[ServiceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, service.Behavior, "list", in.Hostname, in.NoWait, service.ListInput{})
+	return dispatch.Run[ServiceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("service"), "list", in.Hostname, in.NoWait, service.ListInput{})
 }
 
 // GetRequest is the request of service get: its target and its input.
@@ -72,7 +71,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ServiceGetResponse, error) {
-	return dispatch.Run[ServiceGetResponse](ctx, d, service.Behavior, "get", in.Hostname, in.NoWait, service.GetInput{Name: in.Name})
+	return dispatch.Run[ServiceGetResponse](ctx, d, behavior.Lookup("service"), "get", in.Hostname, in.NoWait, service.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of service create: its target and its input.
@@ -110,7 +109,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (ServiceCreateResponse, error) {
-	return dispatch.Run[ServiceCreateResponse](ctx, d, service.Behavior, "create", in.Hostname, in.NoWait, service.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Content: in.Body.Content})
+	return dispatch.Run[ServiceCreateResponse](ctx, d, behavior.Lookup("service"), "create", in.Hostname, in.NoWait, service.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Content: in.Body.Content})
 }
 
 // UpdateRequest is the request of service update: its target and its input.
@@ -139,7 +138,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (ServiceUpdateResponse, error) {
-	return dispatch.Run[ServiceUpdateResponse](ctx, d, service.Behavior, "update", in.Hostname, in.NoWait, service.UpdateInput{Name: in.Name, Object: in.Body.Object, Content: in.Body.Content})
+	return dispatch.Run[ServiceUpdateResponse](ctx, d, behavior.Lookup("service"), "update", in.Hostname, in.NoWait, service.UpdateInput{Name: in.Name, Object: in.Body.Object, Content: in.Body.Content})
 }
 
 // DeleteRequest is the request of service delete: its target and its input.
@@ -161,7 +160,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (ServiceDeleteResponse, error) {
-	return dispatch.Run[ServiceDeleteResponse](ctx, d, service.Behavior, "delete", in.Hostname, in.NoWait, service.DeleteInput{Name: in.Name})
+	return dispatch.Run[ServiceDeleteResponse](ctx, d, behavior.Lookup("service"), "delete", in.Hostname, in.NoWait, service.DeleteInput{Name: in.Name})
 }
 
 // StartRequest is the request of service start: its target and its input.
@@ -183,7 +182,7 @@ func HandleStart(
 	d dispatch.Deps,
 	in StartRequest,
 ) (ServiceStartResponse, error) {
-	return dispatch.Run[ServiceStartResponse](ctx, d, service.Behavior, "start", in.Hostname, in.NoWait, service.StartInput{Name: in.Name})
+	return dispatch.Run[ServiceStartResponse](ctx, d, behavior.Lookup("service"), "start", in.Hostname, in.NoWait, service.StartInput{Name: in.Name})
 }
 
 // StopRequest is the request of service stop: its target and its input.
@@ -205,7 +204,7 @@ func HandleStop(
 	d dispatch.Deps,
 	in StopRequest,
 ) (ServiceStopResponse, error) {
-	return dispatch.Run[ServiceStopResponse](ctx, d, service.Behavior, "stop", in.Hostname, in.NoWait, service.StopInput{Name: in.Name})
+	return dispatch.Run[ServiceStopResponse](ctx, d, behavior.Lookup("service"), "stop", in.Hostname, in.NoWait, service.StopInput{Name: in.Name})
 }
 
 // RestartRequest is the request of service restart: its target and its input.
@@ -227,7 +226,7 @@ func HandleRestart(
 	d dispatch.Deps,
 	in RestartRequest,
 ) (ServiceRestartResponse, error) {
-	return dispatch.Run[ServiceRestartResponse](ctx, d, service.Behavior, "restart", in.Hostname, in.NoWait, service.RestartInput{Name: in.Name})
+	return dispatch.Run[ServiceRestartResponse](ctx, d, behavior.Lookup("service"), "restart", in.Hostname, in.NoWait, service.RestartInput{Name: in.Name})
 }
 
 // EnableRequest is the request of service enable: its target and its input.
@@ -249,7 +248,7 @@ func HandleEnable(
 	d dispatch.Deps,
 	in EnableRequest,
 ) (ServiceEnableResponse, error) {
-	return dispatch.Run[ServiceEnableResponse](ctx, d, service.Behavior, "enable", in.Hostname, in.NoWait, service.EnableInput{Name: in.Name})
+	return dispatch.Run[ServiceEnableResponse](ctx, d, behavior.Lookup("service"), "enable", in.Hostname, in.NoWait, service.EnableInput{Name: in.Name})
 }
 
 // DisableRequest is the request of service disable: its target and its input.
@@ -271,14 +270,14 @@ func HandleDisable(
 	d dispatch.Deps,
 	in DisableRequest,
 ) (ServiceDisableResponse, error) {
-	return dispatch.Run[ServiceDisableResponse](ctx, d, service.Behavior, "disable", in.Hostname, in.NoWait, service.DisableInput{Name: in.Name})
+	return dispatch.Run[ServiceDisableResponse](ctx, d, behavior.Lookup("service"), "disable", in.Hostname, in.NoWait, service.DisableInput{Name: in.Name})
 }
 
 // Group is service as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"service",
 	"The systemd services of the host",
-	endpoint.Area(area.Services),
+	endpoint.Area(types.AreaServices),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("service_operations", "Service", "The systemd services of the host"),

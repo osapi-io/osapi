@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -33,7 +34,7 @@ var timelineListCmd = &cobra.Command{
 		limit, _ := cmd.Flags().GetInt("limit")
 		after, _ := cmd.Flags().GetString("after")
 
-		endpointcommand.Run(cmd, timeline.Group, "list", timeline.ListInput{Kind: types.EventKind(kind), Host: host, Agent: agent, Machine: machine, Job: job, Reconciler: reconciler, Certificate: certificate, Component: types.ComponentType(component), Secret: secret, Limit: limit, After: after})
+		endpointcommand.Run(cmd, endpoint.Lookup("timeline"), "list", timeline.ListInput{Kind: types.EventKind(kind), Host: host, Agent: agent, Machine: machine, Job: job, Reconciler: reconciler, Certificate: certificate, Component: types.ComponentType(component), Secret: secret, Limit: limit, After: after})
 	},
 	Short: "List the timeline of the fleet, or of one thing",
 	Use:   "list",
@@ -51,5 +52,5 @@ func init() {
 	timelineListCmd.Flags().String("secret", "", "Only the timeline of one key of a vault, as <vault>/<key>: the changes of it in the audit log")
 	timelineListCmd.Flags().Int("limit", 100, "The most events of the page (1-500)")
 	timelineListCmd.Flags().String("after", "", "The next of the page before: the page has the events older than it. Empty for the first page")
-	clicommand.AddCommands(timeline.Group, timelineListCmd)
+	clicommand.AddCommands(endpoint.Lookup("timeline"), timelineListCmd)
 }

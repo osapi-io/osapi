@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/job"
 )
@@ -18,31 +19,31 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/job",
 			Permission: "job:read",
-			Handler:    server.Serve(s, job.Group, "list", job.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "list", job.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/job/deadletter",
 			Permission: "job:read",
-			Handler:    server.Serve(s, job.Group, "deadletters", job.DeadLetters, decodeDeadletters),
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "deadletters", job.DeadLetters, decodeDeadletters),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/job/:id",
 			Permission: "job:read",
-			Handler:    server.Serve(s, job.Group, "get", job.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "get", job.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodDelete,
 			Path:       "/api/job/:id",
 			Permission: "job:write",
-			Handler:    server.Serve(s, job.Group, "delete", job.Delete, decodeDelete),
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "delete", job.Delete, decodeDelete),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/job/:id/retry",
 			Permission: "job:write",
-			Handler:    server.Serve(s, job.Group, "retry", job.Retry, decodeRetry),
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "retry", job.Retry, decodeRetry),
 		},
 	}
 }

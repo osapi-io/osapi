@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -22,7 +23,7 @@ var agentFactsCmd = &cobra.Command{
 	Example: "  osapi client agent facts list\n  osapi client agent facts list --json",
 	Long:    "Lists each fact key that an input can refer to as @fact.<key>, with\nits description and its type: the built-in keys, then the keys of\neach gohai extension in the binary.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, agent.Group, "facts", agent.FactsInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "facts", agent.FactsInput{})
 	},
 	Short: "List the fact keys",
 	Use:   "list",
@@ -40,7 +41,7 @@ var agentListCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		target, _ := cmd.Flags().GetString("target")
 
-		endpointcommand.Run(cmd, agent.Group, "list", agent.ListInput{Target: target})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "list", agent.ListInput{Target: target})
 	},
 	Short: "List active agents",
 	Use:   "list",
@@ -57,7 +58,7 @@ var agentGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, agent.Group, "get", agent.GetInput{Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "get", agent.GetInput{Hostname: hostname})
 	},
 	Short: "Get agent details",
 	Use:   "get",
@@ -74,7 +75,7 @@ var agentDrainCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, agent.Group, "drain", agent.DrainInput{Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "drain", agent.DrainInput{Hostname: hostname})
 	},
 	Short: "Drain an agent",
 	Use:   "drain",
@@ -92,7 +93,7 @@ var agentGetconfigCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, agent.Group, "getconfig", agent.ConfigGetInput{Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "getconfig", agent.ConfigGetInput{Hostname: hostname})
 	},
 	Short: "Read the config of an agent",
 	Use:   "get",
@@ -114,7 +115,7 @@ var agentSetconfigCmd = &cobra.Command{
 		logLevel, _ := cmd.Flags().GetString("log-level")
 		factsInterval, _ := cmd.Flags().GetString("facts-interval")
 
-		endpointcommand.Run(cmd, agent.Group, "setconfig", agent.ConfigSetInput{Hostname: hostname, Body: agent.ConfigRequest{Labels: labels, MaxJobs: maxJobs, LogLevel: types.LogLevel(logLevel), FactsInterval: factsInterval}})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "setconfig", agent.ConfigSetInput{Hostname: hostname, Body: agent.ConfigRequest{Labels: labels, MaxJobs: maxJobs, LogLevel: types.LogLevel(logLevel), FactsInterval: factsInterval}})
 	},
 	Short: "Set the labels, the max jobs, the log level and the facts interval of an agent",
 	Use:   "update",
@@ -131,7 +132,7 @@ var agentUndrainCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, agent.Group, "undrain", agent.UndrainInput{Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("agent"), "undrain", agent.UndrainInput{Hostname: hostname})
 	},
 	Short: "Undrain an agent",
 	Use:   "undrain",
@@ -153,5 +154,5 @@ func init() {
 	agentSetconfigCmd.Flags().String("facts-interval", "", "How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file")
 	agentUndrainCmd.Flags().String("hostname", "", "The hostname of the agent to undrain")
 	_ = agentUndrainCmd.MarkFlagRequired("hostname")
-	clicommand.AddCommands(agent.Group, agentFactsCmd, agentListCmd, agentGetCmd, agentDrainCmd, agentGetconfigCmd, agentSetconfigCmd, agentUndrainCmd)
+	clicommand.AddCommands(endpoint.Lookup("agent"), agentFactsCmd, agentListCmd, agentGetCmd, agentDrainCmd, agentGetconfigCmd, agentSetconfigCmd, agentUndrainCmd)
 }

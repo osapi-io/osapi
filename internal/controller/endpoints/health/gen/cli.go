@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -18,7 +19,7 @@ var healthLivenessCmd = &cobra.Command{
 	Example:     "  osapi client health liveness\n  osapi client health liveness --json",
 	Long:        "Returns 200 if the process is alive. No checks performed.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, health.Group, "liveness", health.LivenessInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("health"), "liveness", health.LivenessInput{})
 	},
 	Short: "Liveness probe",
 	Use:   "liveness",
@@ -30,7 +31,7 @@ var healthReadyCmd = &cobra.Command{
 	Example:     "  osapi client health ready\n  osapi client health ready --json",
 	Long:        "The command checks that the controller can reach NATS and the KV buckets.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, health.Group, "ready", health.ReadyInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("health"), "ready", health.ReadyInput{})
 	},
 	Short: "Readiness probe",
 	Use:   "ready",
@@ -48,7 +49,7 @@ var healthStatusCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		component, _ := cmd.Flags().GetString("component")
 
-		endpointcommand.Run(cmd, health.Group, "status", health.StatusInput{Component: types.ComponentType(component)})
+		endpointcommand.Run(cmd, endpoint.Lookup("health"), "status", health.StatusInput{Component: types.ComponentType(component)})
 	},
 	Short: "System status and component health",
 	Use:   "status",
@@ -69,7 +70,7 @@ var healthTimelineCmd = &cobra.Command{
 		after, _ := cmd.Flags().GetString("after")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, health.Group, "timeline", health.TimelineInput{Component: types.ComponentType(component), Host: host, After: after, Limit: limit})
+		endpointcommand.Run(cmd, endpoint.Lookup("health"), "timeline", health.TimelineInput{Component: types.ComponentType(component), Host: host, After: after, Limit: limit})
 	},
 	Short: "List the timeline of the controllers and the NATS servers",
 	Use:   "list",
@@ -81,5 +82,5 @@ func init() {
 	healthTimelineCmd.Flags().String("host", "", "Only the events of the component on this host")
 	healthTimelineCmd.Flags().String("after", "", "The next of the page before: the page has the events older than it. Empty for the first page")
 	healthTimelineCmd.Flags().Int("limit", 100, "The most events of the page")
-	clicommand.AddCommands(health.Group, healthLivenessCmd, healthReadyCmd, healthStatusCmd, healthTimelineCmd)
+	clicommand.AddCommands(endpoint.Lookup("health"), healthLivenessCmd, healthReadyCmd, healthStatusCmd, healthTimelineCmd)
 }

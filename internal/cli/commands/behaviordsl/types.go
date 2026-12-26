@@ -21,7 +21,6 @@
 package behaviordsl
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -38,13 +37,13 @@ type ListOutput struct {
 
 // Summary is one behavior and the names of its methods.
 type Summary struct {
-	Name     string    `json:"name"`
-	Under    string    `json:"under,omitempty"`
-	Of       string    `json:"of,omitempty"`
-	Area     area.Name `json:"area,omitempty"`
-	Methods  []string  `json:"methods"`
-	Doc      string    `json:"doc"                label:"Description"`
-	Internal bool      `json:"internal,omitempty"`
+	Name     string     `json:"name"`
+	Under    string     `json:"under,omitempty"`
+	Of       string     `json:"of,omitempty"`
+	Area     types.Area `json:"area,omitempty"`
+	Methods  []string   `json:"methods"`
+	Doc      string     `json:"doc"                label:"Description"`
+	Internal bool       `json:"internal,omitempty"`
 }
 
 // GetInput names the behavior.
@@ -61,7 +60,7 @@ type GetOutput struct {
 	Placement  behavior.Placement `                 json:"placement"`
 	Under      string             `                 json:"under,omitempty"`
 	Of         string             `                 json:"of,omitempty"`
-	Area       area.Name          `                 json:"area,omitempty"`
+	Area       types.Area         `                 json:"area,omitempty"`
 	Internal   bool               `                 json:"internal"`
 	API        bool               `                 json:"api"             label:"API"`
 	CLI        bool               `                 json:"cli"             label:"CLI"`

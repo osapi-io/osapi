@@ -33,6 +33,13 @@ $ osapi sdk spec get
     each closed set of values, as types with constants.
     [38;2;138;138;138mUse: For each value of a closed set: a constant such as[0m
     [38;2;138;138;138mtypes.ContentRaw, never a string.[0m
+
+  [1mgithub.com/osapi-io/osapi/pkg/sdk/extension[0m
+    The kit that the built-in parts of osapi and the parts of an extension
+    are written on: the DSLs of a behavior, an endpoint group and a
+    reconciler, and the test kit. Each of its names is its own type.
+    [38;2;138;138;138mUse: To write a behavior, an endpoint group or a reconciler. The[0m
+    [38;2;138;138;138mpackages of the kit below list their names.[0m
 ```
 
 With `--json`, the command prints:
@@ -55,6 +62,12 @@ With `--json`, the command prints:
           "name": "github.com/osapi-io/osapi/pkg/sdk/types",
           "does": "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants.",
           "when": "For each value of a closed set: a constant such as types.ContentRaw, never a string."
+        },
+        {
+          "kind": "package",
+          "name": "github.com/osapi-io/osapi/pkg/sdk/extension",
+          "does": "The kit that the built-in parts of osapi and the parts of an extension are written on: the DSLs of a behavior, an endpoint group and a reconciler, and the test kit. Each of its names is its own type.",
+          "when": "To write a behavior, an endpoint group or a reconciler. The packages of the kit below list their names."
         }
       ]
     }

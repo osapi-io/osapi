@@ -26,10 +26,10 @@ package pki
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Group is the pki group's definition. The routes, the spec, the CLI
@@ -37,7 +37,7 @@ import (
 var Group = endpoint.Register(endpoint.Define(
 	"pki",
 	"The certificates of the fleet, and the rotation of the controller's key and of the NATS server's certificate",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.SubDoc("cert", "Read the certificates of the controller and of each agent"),
 	endpoint.SubDoc("key", "Rotate the controller's key with no new admission of the agents"),
 	endpoint.SubDoc("tls",

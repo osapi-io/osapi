@@ -25,11 +25,11 @@
 package ntp
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // serverPattern is an NTP server as chrony's server directive takes it: a
@@ -108,7 +108,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("NTP"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformDebian, newLinux),

@@ -27,9 +27,9 @@ package updatepackages
 import (
 	"time"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // mirrorPublishes is why a refresh that changes nothing is not run on a live
@@ -48,7 +48,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Node,
 	behavior.Under(packages.Behavior),
 	behavior.API,
-	behavior.Area(area.Software),
+	behavior.Area(types.AreaSoftware),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformSUSE, newZypper),

@@ -28,9 +28,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The queries gohai runs for the installed packages, as the fake host sees
@@ -125,7 +125,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"package", "The packages installed on the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Software),
+	behavior.Area(types.AreaSoftware),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
 	behavior.Platform(behavior.PlatformSUSE, newZypper),

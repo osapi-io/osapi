@@ -26,19 +26,19 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the timezone through gohai on every platform, and sets it
 // with timedatectl where update runs.
 type reader struct {
 	src  source.Sources
-	exec host.Exec
+	exec behavior.Exec
 }
 
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &reader{src: h.Sources(), exec: h.Exec}, nil
 }

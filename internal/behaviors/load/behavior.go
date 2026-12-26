@@ -22,8 +22,8 @@
 package load
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the load definition.
@@ -31,7 +31,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"load", "Get the load averages of target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	// gohai reads /proc/loadavg.
 	behavior.Platform(behavior.PlatformLinux, newReader),

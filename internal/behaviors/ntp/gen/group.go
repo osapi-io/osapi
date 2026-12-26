@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	ntp "github.com/osapi-io/osapi/internal/behaviors/ntp"
@@ -44,7 +43,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (NtpGetResponse, error) {
-	return dispatch.Run[NtpGetResponse](ctx, d, ntp.Behavior, "get", in.Hostname, in.NoWait, ntp.GetInput{})
+	return dispatch.Run[NtpGetResponse](ctx, d, behavior.Lookup("ntp"), "get", in.Hostname, in.NoWait, ntp.GetInput{})
 }
 
 // CreateRequest is the request of ntp create: its target and its input.
@@ -79,7 +78,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (NtpCreateResponse, error) {
-	return dispatch.Run[NtpCreateResponse](ctx, d, ntp.Behavior, "create", in.Hostname, in.NoWait, ntp.CreateInput{Servers: in.Body.Servers})
+	return dispatch.Run[NtpCreateResponse](ctx, d, behavior.Lookup("ntp"), "create", in.Hostname, in.NoWait, ntp.CreateInput{Servers: in.Body.Servers})
 }
 
 // UpdateRequest is the request of ntp update: its target and its input.
@@ -106,7 +105,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (NtpUpdateResponse, error) {
-	return dispatch.Run[NtpUpdateResponse](ctx, d, ntp.Behavior, "update", in.Hostname, in.NoWait, ntp.UpdateInput{Servers: in.Body.Servers})
+	return dispatch.Run[NtpUpdateResponse](ctx, d, behavior.Lookup("ntp"), "update", in.Hostname, in.NoWait, ntp.UpdateInput{Servers: in.Body.Servers})
 }
 
 // DeleteRequest is the request of ntp delete: its target and its input.
@@ -127,14 +126,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (NtpDeleteResponse, error) {
-	return dispatch.Run[NtpDeleteResponse](ctx, d, ntp.Behavior, "delete", in.Hostname, in.NoWait, ntp.DeleteInput{})
+	return dispatch.Run[NtpDeleteResponse](ctx, d, behavior.Lookup("ntp"), "delete", in.Hostname, in.NoWait, ntp.DeleteInput{})
 }
 
 // Group is ntp as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"ntp",
 	"The NTP servers of chrony, and its sync status",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("ntp_operations", "NTP", "The NTP servers of chrony, and its sync status"),

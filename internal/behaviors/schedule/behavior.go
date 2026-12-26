@@ -27,7 +27,6 @@ package schedule
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
@@ -88,7 +87,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"schedule", "The commands that osapi runs at the times of a calendar",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),

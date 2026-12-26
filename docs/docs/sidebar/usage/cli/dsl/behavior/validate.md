@@ -15,9 +15,11 @@ The rules:
 
 - `name`: The behavior and each method have a name of lowercase letters and
   digits, starting with a letter: the generators make Go names of it, so a dash
-  does not compile. No behavior is named all. Fix: Rename it, such as sysctl or
-  connectivity. A name that is a Go keyword, such as package, takes osapi dsl
-  behavior create --package for its Go package.
+  does not compile. The name of an extension's behavior is
+  &lt;vendor&gt;.&lt;name&gt;, two such words, and its Go names have no dot. No
+  behavior is named all. Fix: Rename it, such as sysctl or connectivity. A name
+  that is a Go keyword, such as package, takes osapi dsl behavior create
+  --package for its Go package.
 - `placement`: The behavior has a placement. Fix: Add behavior.Node to Define.
 - `doc`: The behavior and each method have a description. No description or
   .Explain text has &lt; &gt; &#123; or &#125;: the docs site reads them as

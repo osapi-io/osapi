@@ -22,7 +22,6 @@
 package status
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/disk"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
@@ -30,6 +29,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/memory"
 	osb "github.com/osapi-io/osapi/internal/behaviors/os"
 	"github.com/osapi-io/osapi/internal/behaviors/uptime"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ubuntu is the files and commands that the example's host gives the six
@@ -74,7 +74,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"status", "The status summary of a node",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Requires(hostname.Behavior, uptime.Behavior, osb.Behavior,

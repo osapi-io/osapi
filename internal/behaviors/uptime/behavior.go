@@ -23,8 +23,8 @@
 package uptime
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the uptime definition. The routes, the agent's dispatch, the
@@ -34,7 +34,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"uptime", "Get the uptime of target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	// gohai reads /proc/uptime.
 	behavior.Platform(behavior.PlatformLinux, newReader),

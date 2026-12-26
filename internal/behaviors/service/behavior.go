@@ -28,7 +28,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
@@ -164,7 +163,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"service", "The systemd services of the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Services),
+	behavior.Area(types.AreaServices),
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),

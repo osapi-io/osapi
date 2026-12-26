@@ -80,7 +80,7 @@ func run(
 		f := jen.NewFilePathName(pkg+"/gen", "gen")
 		f.HeaderComment(generated)
 		f.ImportName(pkg, pkg[strings.LastIndex(pkg, "/")+1:])
-		commandgen.Commands(f, g, pkg)
+		commandgen.Commands(f, g, jen.Qual(pkg, "Group"))
 		if err := w.Go(filepath.Join(dir, "cli.go"), f); err != nil {
 			return fmt.Errorf("%s: %w", g.Name, err)
 		}

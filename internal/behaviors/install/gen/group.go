@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	install "github.com/osapi-io/osapi/internal/behaviors/install"
@@ -47,7 +46,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (InstallGetResponse, error) {
-	return dispatch.Run[InstallGetResponse](ctx, d, install.Behavior, "get", in.Hostname, in.NoWait, install.GetInput{Components: in.Components, Privileged: in.Privileged, Restart: in.Restart, URL: in.URL})
+	return dispatch.Run[InstallGetResponse](ctx, d, behavior.Lookup("install"), "get", in.Hostname, in.NoWait, install.GetInput{Components: in.Components, Privileged: in.Privileged, Restart: in.Restart, URL: in.URL})
 }
 
 // UpdateRequest is the request of install update: its target and its input.
@@ -90,7 +89,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (InstallUpdateResponse, error) {
-	return dispatch.Run[InstallUpdateResponse](ctx, d, install.Behavior, "update", in.Hostname, in.NoWait, install.UpdateInput{Components: in.Body.Components, Binary: in.Body.Binary, Join: in.Body.Join, Privileged: in.Body.Privileged, Labels: in.Body.Labels, Tracing: in.Body.Tracing, TracingTLS: in.Body.TracingTLS, TracingServerName: in.Body.TracingServerName, TracingCAFile: in.Body.TracingCAFile, Restart: in.Body.Restart, URL: in.Body.URL, Object: in.Body.Object, SHA256: in.Body.SHA256, Managed: in.Body.Managed, NATSKeys: in.Body.NATSKeys, ControllerKeys: in.Body.ControllerKeys, AgentKeys: in.Body.AgentKeys})
+	return dispatch.Run[InstallUpdateResponse](ctx, d, behavior.Lookup("install"), "update", in.Hostname, in.NoWait, install.UpdateInput{Components: in.Body.Components, Binary: in.Body.Binary, Join: in.Body.Join, Privileged: in.Body.Privileged, Labels: in.Body.Labels, Tracing: in.Body.Tracing, TracingTLS: in.Body.TracingTLS, TracingServerName: in.Body.TracingServerName, TracingCAFile: in.Body.TracingCAFile, Restart: in.Body.Restart, URL: in.Body.URL, Object: in.Body.Object, SHA256: in.Body.SHA256, Managed: in.Body.Managed, NATSKeys: in.Body.NATSKeys, ControllerKeys: in.Body.ControllerKeys, AgentKeys: in.Body.AgentKeys})
 }
 
 // DeleteRequest is the request of install delete: its target and its input.
@@ -118,14 +117,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (InstallDeleteResponse, error) {
-	return dispatch.Run[InstallDeleteResponse](ctx, d, install.Behavior, "delete", in.Hostname, in.NoWait, install.DeleteInput{Components: in.Body.Components, Purge: in.Body.Purge})
+	return dispatch.Run[InstallDeleteResponse](ctx, d, behavior.Lookup("install"), "delete", in.Hostname, in.NoWait, install.DeleteInput{Components: in.Body.Components, Purge: in.Body.Purge})
 }
 
 // Group is install as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"install",
 	"The install of osapi on a host",
-	endpoint.Area(area.Software),
+	endpoint.Area(types.AreaSoftware),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("install_operations", "Install", "The install of osapi on a host"),

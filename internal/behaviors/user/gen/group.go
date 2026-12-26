@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	user "github.com/osapi-io/osapi/internal/behaviors/user"
@@ -52,7 +51,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserCollectionResponse, error) {
-	return dispatch.Run[UserCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, user.Behavior, "list", in.Hostname, in.NoWait, user.ListInput{})
+	return dispatch.Run[UserCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("user"), "list", in.Hostname, in.NoWait, user.ListInput{})
 }
 
 // GetRequest is the request of user get: its target and its input.
@@ -74,7 +73,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (UserGetResponse, error) {
-	return dispatch.Run[UserGetResponse](ctx, d, user.Behavior, "get", in.Hostname, in.NoWait, user.GetInput{Name: in.Name})
+	return dispatch.Run[UserGetResponse](ctx, d, behavior.Lookup("user"), "get", in.Hostname, in.NoWait, user.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of user create: its target and its input.
@@ -118,7 +117,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (UserCreateResponse, error) {
-	return dispatch.Run[UserCreateResponse](ctx, d, user.Behavior, "create", in.Hostname, in.NoWait, user.CreateInput{Name: in.Body.Name, UID: in.Body.UID, GID: in.Body.GID, Home: in.Body.Home, Shell: in.Body.Shell, Groups: in.Body.Groups, System: in.Body.System, NoHome: in.Body.NoHome, Password: in.Body.Password})
+	return dispatch.Run[UserCreateResponse](ctx, d, behavior.Lookup("user"), "create", in.Hostname, in.NoWait, user.CreateInput{Name: in.Body.Name, UID: in.Body.UID, GID: in.Body.GID, Home: in.Body.Home, Shell: in.Body.Shell, Groups: in.Body.Groups, System: in.Body.System, NoHome: in.Body.NoHome, Password: in.Body.Password})
 }
 
 // UpdateRequest is the request of user update: its target and its input.
@@ -149,7 +148,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (UserUpdateResponse, error) {
-	return dispatch.Run[UserUpdateResponse](ctx, d, user.Behavior, "update", in.Hostname, in.NoWait, user.UpdateInput{Name: in.Name, Shell: in.Body.Shell, Home: in.Body.Home, Groups: in.Body.Groups, Lock: in.Body.Lock})
+	return dispatch.Run[UserUpdateResponse](ctx, d, behavior.Lookup("user"), "update", in.Hostname, in.NoWait, user.UpdateInput{Name: in.Name, Shell: in.Body.Shell, Home: in.Body.Home, Groups: in.Body.Groups, Lock: in.Body.Lock})
 }
 
 // DeleteRequest is the request of user delete: its target and its input.
@@ -171,14 +170,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (UserDeleteResponse, error) {
-	return dispatch.Run[UserDeleteResponse](ctx, d, user.Behavior, "delete", in.Hostname, in.NoWait, user.DeleteInput{Name: in.Name})
+	return dispatch.Run[UserDeleteResponse](ctx, d, behavior.Lookup("user"), "delete", in.Hostname, in.NoWait, user.DeleteInput{Name: in.Name})
 }
 
 // Group is user as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"user",
 	"The users of the host",
-	endpoint.Area(area.Security),
+	endpoint.Area(types.AreaSecurity),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("user_operations", "User", "The users of the host"),

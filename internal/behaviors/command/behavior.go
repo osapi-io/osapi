@@ -28,8 +28,8 @@ package command
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the command definition.
@@ -37,7 +37,7 @@ var Behavior = behavior.Register(behavior.Define(
 	Name, "Run a command on target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Command),
+	behavior.Area(types.AreaCommand),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newRunner),
 	// The program is the caller's, and the step run runs it as root.

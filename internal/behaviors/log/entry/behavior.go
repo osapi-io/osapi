@@ -24,8 +24,8 @@
 package entry
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The journal of the examples: two entries, as journalctl --output=json
@@ -55,7 +55,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"log", "The entries of the systemd journal",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Logs),
+	behavior.Area(types.AreaLogs),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// journalctl reads the journal of each unit only as a member of

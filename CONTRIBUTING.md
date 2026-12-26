@@ -146,7 +146,9 @@ just deps
   skill is one directory, with its references and its evals.
   [Developing a skill][developing-a-skill] tells how to change, add and measure
   a skill.
-- **`pkg/sdk/`.** The Go SDK. A program uses it to access the REST API.
+- **`pkg/sdk/`.** The Go SDK. A program uses it to access the REST API, and the
+  built-in parts of osapi and the parts of an extension are written on its
+  extension kit, `pkg/sdk/extension`.
 - **`ui/`.** React 19, TypeScript, Vite and Tailwind CSS v4. The build embeds
   the UI in the Go binary.
 
@@ -155,7 +157,9 @@ just deps
 - **`pkg/` is what osapi promises to code outside it:** the SDK. `pkg/` imports
   nothing from `internal/`. `internal/` can import `pkg/`, but `pkg/` cannot
   import `internal/`. `just test` fails if a `pkg/` package imports a package
-  under `internal/`.
+  under `internal/`. The extension kit, `pkg/sdk/extension`, is the one
+  exception: it forwards to the internal DSLs, and its names are its own types.
+  `just sdk-gen-check` fails if a declaration of the kit names an internal type.
 - **`internal/` is all the code that makes osapi work:** the agent, the
   controller, the job system, configuration, telemetry and behaviors. No code
   outside this module imports it, so it can change freely.

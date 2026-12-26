@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 )
@@ -21,7 +22,7 @@ var secretVaultsCmd = &cobra.Command{
 	Example: "  osapi client secret vault list\n  osapi client secret vault list --json",
 	Long:    "The list shows each vault of controller.secrets.vaults. A vault that does\nnot answer is a backend that the controller cannot reach now.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, secret.Group, "vaults", secret.VaultListInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "vaults", secret.VaultListInput{})
 	},
 	Short: "List the vaults of the controller",
 	Use:   "list",
@@ -38,7 +39,7 @@ var secretListCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		vault, _ := cmd.Flags().GetString("vault")
 
-		endpointcommand.Run(cmd, secret.Group, "list", secret.ListInput{Vault: vault})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "list", secret.ListInput{Vault: vault})
 	},
 	Short: "List the keys of a vault",
 	Use:   "list",
@@ -56,7 +57,7 @@ var secretGetCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, secret.Group, "get", secret.GetInput{Vault: vault, Key: key})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "get", secret.GetInput{Vault: vault, Key: key})
 	},
 	Short: "Get the metadata of a key",
 	Use:   "get",
@@ -74,7 +75,7 @@ var secretRevealCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, secret.Group, "reveal", secret.RevealInput{Vault: vault, Key: key})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "reveal", secret.RevealInput{Vault: vault, Key: key})
 	},
 	Short: "Print the value of a key",
 	Use:   "reveal",
@@ -97,7 +98,7 @@ var secretCreateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, secret.Group, "create", secret.CreateInput{Vault: vault, Body: secret.CreateRequest{Key: key, Value: valueValue}})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "create", secret.CreateInput{Vault: vault, Body: secret.CreateRequest{Key: key, Value: valueValue}})
 	},
 	Short: "Create a key in a vault",
 	Use:   "create",
@@ -120,7 +121,7 @@ var secretUpdateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, secret.Group, "update", secret.UpdateInput{Vault: vault, Key: key, Body: secret.UpdateRequest{Value: valueValue}})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "update", secret.UpdateInput{Vault: vault, Key: key, Body: secret.UpdateRequest{Value: valueValue}})
 	},
 	Short: "Change the value of a key",
 	Use:   "update",
@@ -138,7 +139,7 @@ var secretDeleteCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, secret.Group, "delete", secret.DeleteInput{Vault: vault, Key: key})
+		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "delete", secret.DeleteInput{Vault: vault, Key: key})
 	},
 	Short: "Delete a key from a vault",
 	Use:   "delete",
@@ -171,5 +172,5 @@ func init() {
 	_ = secretDeleteCmd.MarkFlagRequired("vault")
 	secretDeleteCmd.Flags().String("key", "", "The name of the key, such as registry-token")
 	_ = secretDeleteCmd.MarkFlagRequired("key")
-	clicommand.AddCommands(secret.Group, secretVaultsCmd, secretListCmd, secretGetCmd, secretRevealCmd, secretCreateCmd, secretUpdateCmd, secretDeleteCmd)
+	clicommand.AddCommands(endpoint.Lookup("secret"), secretVaultsCmd, secretListCmd, secretGetCmd, secretRevealCmd, secretCreateCmd, secretUpdateCmd, secretDeleteCmd)
 }

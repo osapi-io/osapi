@@ -25,8 +25,8 @@
 package connectivity
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the connectivity definition. The routes, the agent's
@@ -37,7 +37,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"connectivity", "Whether the host reaches an address, by ICMP ping",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Networking),
+	behavior.Area(types.AreaNetworking),
 	behavior.CLI,
 	// The agent sends the echo requests itself, on an ICMP datagram socket:
 	// no root, no broker and no program.

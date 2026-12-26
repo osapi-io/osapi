@@ -24,8 +24,8 @@
 package pending
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // job is the job of the examples.
@@ -45,7 +45,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"pending", "The changes that wait for the controller's confirm",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Read("list", List).

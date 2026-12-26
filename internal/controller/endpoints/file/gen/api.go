@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file"
 )
@@ -18,37 +19,37 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/file",
 			Permission: "file:read",
-			Handler:    server.Serve(s, file.Group, "list", file.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "list", file.List, decodeList),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/file",
 			Permission: "file:write",
-			Handler:    server.Serve(s, file.Group, "upload", file.Upload, decodeUpload),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "upload", file.Upload, decodeUpload),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/file/:name",
 			Permission: "file:read",
-			Handler:    server.Serve(s, file.Group, "get", file.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "get", file.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodPut,
 			Path:       "/api/file/:name",
 			Permission: "file:write",
-			Handler:    server.Serve(s, file.Group, "update", file.Update, decodeUpdate),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "update", file.Update, decodeUpdate),
 		},
 		{
 			Method:     http.MethodDelete,
 			Path:       "/api/file/:name",
 			Permission: "file:write",
-			Handler:    server.Serve(s, file.Group, "delete", file.Delete, decodeDelete),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "delete", file.Delete, decodeDelete),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/file/stale",
 			Permission: "file:read",
-			Handler:    server.Serve(s, file.Group, "stale", file.Stale, decodeStale),
+			Handler:    server.Serve(s, endpoint.Lookup("file"), "stale", file.Stale, decodeStale),
 		},
 	}
 }

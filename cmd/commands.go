@@ -92,6 +92,7 @@ import (
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -110,7 +111,11 @@ func init() {
 	})
 	command.Provide(join.Group, joinDeps)
 	command.Provide(sdk.Group, func() sdk.Deps {
-		return sdk.Deps{Types: types.All, Services: sdkclient.Services}
+		return sdk.Deps{
+			Types:    types.All,
+			Services: sdkclient.Services,
+			Packages: extension.Packages,
+		}
 	})
 	command.Provide(skill.Group, func() skill.Deps {
 		return skill.Deps{

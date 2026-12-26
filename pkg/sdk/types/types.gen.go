@@ -22,6 +22,11 @@ func (AgentState) Doc() string {
 	return "AgentState is the scheduling state of an agent, one of its Values."
 }
 
+// Doc is what Area is, from its doc comment.
+func (Area) Doc() string {
+	return "Area is an area of osapi, which groups its behaviors and its endpoint groups: a section of the Behaviors page of the UI, a folder of the pages of the SDK and of the reference pages, and a section of the menus of the docs site. Each behavior and each endpoint group declares one, an extension too."
+}
+
 // Doc is what ColumnKind is, from its doc comment.
 func (ColumnKind) Doc() string {
 	return "ColumnKind is what a field of an answer holds."
@@ -145,6 +150,10 @@ func All() []TypeSpec {
 		Doc:    AgentState("").Doc(),
 		Name:   "AgentState",
 		Values: names(AgentState("").Values()),
+	}, {
+		Doc:    Area("").Doc(),
+		Name:   "Area",
+		Values: names(Area("").Values()),
 	}, {
 		Doc:    ColumnKind("").Doc(),
 		Name:   "ColumnKind",

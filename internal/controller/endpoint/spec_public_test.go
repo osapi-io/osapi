@@ -50,6 +50,7 @@ var notDSL = map[string]bool{
 	"ErrorSchema":       true,
 	"Validate":          true,
 	"Lookup":            true,
+	"RegisterBy":        true,
 	"All":               true,
 	"Path:Group":        true,
 	"Permission:Group":  true,

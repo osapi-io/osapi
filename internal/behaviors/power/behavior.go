@@ -28,8 +28,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the power definition.
@@ -37,7 +37,7 @@ var Behavior = behavior.Register(behavior.Define(
 	Name, "Reboot or shut down the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// Root runs shutdown, through this step.

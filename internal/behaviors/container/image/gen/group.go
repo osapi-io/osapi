@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	image "github.com/osapi-io/osapi/internal/behaviors/container/image"
@@ -46,7 +45,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ImageCollectionResponse, error) {
-	return dispatch.Run[ImageCollectionResponse](job.WithList(ctx, "", in.Limit), d, image.Behavior, "list", in.Hostname, in.NoWait, image.ListInput{})
+	return dispatch.Run[ImageCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("image"), "list", in.Hostname, in.NoWait, image.ListInput{})
 }
 
 // PullRequest is the request of image pull: its target and its input.
@@ -84,7 +83,7 @@ func HandlePull(
 	d dispatch.Deps,
 	in PullRequest,
 ) (ImagePullResponse, error) {
-	return dispatch.Run[ImagePullResponse](ctx, d, image.Behavior, "pull", in.Hostname, in.NoWait, image.PullInput{Image: in.Body.Image})
+	return dispatch.Run[ImagePullResponse](ctx, d, behavior.Lookup("image"), "pull", in.Hostname, in.NoWait, image.PullInput{Image: in.Body.Image})
 }
 
 // DeleteRequest is the request of image delete: its target and its input.
@@ -121,14 +120,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (ImageDeleteResponse, error) {
-	return dispatch.Run[ImageDeleteResponse](ctx, d, image.Behavior, "delete", in.Hostname, in.NoWait, image.DeleteInput{Image: in.Image, Force: in.Body.Force})
+	return dispatch.Run[ImageDeleteResponse](ctx, d, behavior.Lookup("image"), "delete", in.Hostname, in.NoWait, image.DeleteInput{Image: in.Image, Force: in.Body.Force})
 }
 
 // Group is image as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"image",
 	"The Docker images of the host",
-	endpoint.Area(area.Containers),
+	endpoint.Area(types.AreaContainers),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("image_operations", "Container image", "The Docker images of the host"),

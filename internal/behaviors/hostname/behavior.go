@@ -27,8 +27,8 @@ package hostname
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the hostname definition.
@@ -36,7 +36,7 @@ var Behavior = behavior.Register(behavior.Define(
 	Name, "Get or set the hostname of target hosts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	// gohai reads the name from hostname.
 	behavior.Platform(behavior.PlatformLinux, newLinux),

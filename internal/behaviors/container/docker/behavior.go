@@ -28,7 +28,6 @@ package docker
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -116,7 +115,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("Container"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Containers),
+	behavior.Area(types.AreaContainers),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
 	// The docker command changes its SELinux domain to reach the socket of

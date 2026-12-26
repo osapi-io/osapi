@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
@@ -21,7 +22,7 @@ var reconcilerListCmd = &cobra.Command{
 	Example: "  osapi client reconciler list\n  osapi client reconciler list --json",
 	Long:    "A reconciler is a background loop of osapi, such as the heartbeat of each\nagent. Process names where it runs: the controller, an agent or NATS. Mode\nleader runs it only in the controller that holds its lease, which Leader\nnames. Mode each runs it in each controller, in each agent or in each NATS\nserver. It is the first command for a loop that has an error: Last Error\nstarts with the host of the first one that failed.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, reconcilers.Group, "list", reconcilers.ListInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "list", reconcilers.ListInput{})
 	},
 	Short: "List the reconcilers",
 	Use:   "list",
@@ -38,7 +39,7 @@ var reconcilerGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, reconcilers.Group, "get", reconcilers.NameInput{Name: name})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "get", reconcilers.NameInput{Name: name})
 	},
 	Short: "Get a reconciler",
 	Use:   "get",
@@ -60,7 +61,7 @@ var reconcilerTimelineCmd = &cobra.Command{
 		after, _ := cmd.Flags().GetString("after")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, reconcilers.Group, "timeline", reconcilers.TimelineInput{Name: name, Key: key, Outcome: types.ReconcilerOutcome(outcome), After: after, Limit: limit})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "timeline", reconcilers.TimelineInput{Name: name, Key: key, Outcome: types.ReconcilerOutcome(outcome), After: after, Limit: limit})
 	},
 	Short: "List the timeline of a reconciler",
 	Use:   "list",
@@ -77,7 +78,7 @@ var reconcilerPauseCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, reconcilers.Group, "pause", reconcilers.NameInput{Name: name})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "pause", reconcilers.NameInput{Name: name})
 	},
 	Short: "Pause a reconciler",
 	Use:   "pause",
@@ -94,7 +95,7 @@ var reconcilerResumeCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, reconcilers.Group, "resume", reconcilers.NameInput{Name: name})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "resume", reconcilers.NameInput{Name: name})
 	},
 	Short: "Resume a reconciler",
 	Use:   "resume",
@@ -112,7 +113,7 @@ var reconcilerRunCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, reconcilers.Group, "run", reconcilers.RunInput{Name: name, Body: reconcilers.RunRequest{Key: key}})
+		endpointcommand.Run(cmd, endpoint.Lookup("reconciler"), "run", reconcilers.RunInput{Name: name, Body: reconcilers.RunRequest{Key: key}})
 	},
 	Short: "Run a reconciler now",
 	Use:   "run",
@@ -134,5 +135,5 @@ func init() {
 	reconcilerRunCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
 	_ = reconcilerRunCmd.MarkFlagRequired("name")
 	reconcilerRunCmd.Flags().String("key", "", "The key to put in the queue, such as agents.web-01. Empty is each key that the reconciler saw")
-	clicommand.AddCommands(reconcilers.Group, reconcilerListCmd, reconcilerGetCmd, reconcilerTimelineCmd, reconcilerPauseCmd, reconcilerResumeCmd, reconcilerRunCmd)
+	clicommand.AddCommands(endpoint.Lookup("reconciler"), reconcilerListCmd, reconcilerGetCmd, reconcilerTimelineCmd, reconcilerPauseCmd, reconcilerResumeCmd, reconcilerRunCmd)
 }

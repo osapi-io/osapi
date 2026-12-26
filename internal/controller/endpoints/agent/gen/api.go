@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
 )
@@ -18,49 +19,49 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/agent/facts",
 			Permission: "agent:read",
-			Handler:    server.Serve(s, agent.Group, "facts", agent.Facts, decodeFacts),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "facts", agent.Facts, decodeFacts),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/agent",
 			Permission: "agent:read",
-			Handler:    server.Serve(s, agent.Group, "list", agent.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "list", agent.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/agent/:hostname",
 			Permission: "agent:read",
-			Handler:    server.Serve(s, agent.Group, "get", agent.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "get", agent.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/agent/join",
 			Permission: "",
-			Handler:    server.Serve(s, agent.Group, "join", agent.Join, decodeJoin),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "join", agent.Join, decodeJoin),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/agent/:hostname/drain",
 			Permission: "agent:write",
-			Handler:    server.Serve(s, agent.Group, "drain", agent.Drain, decodeDrain),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "drain", agent.Drain, decodeDrain),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/agent/config/:hostname",
 			Permission: "agent:read",
-			Handler:    server.Serve(s, agent.Group, "getconfig", agent.GetConfig, decodeGetconfig),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "getconfig", agent.GetConfig, decodeGetconfig),
 		},
 		{
 			Method:     http.MethodPut,
 			Path:       "/api/agent/config/:hostname",
 			Permission: "agent:write",
-			Handler:    server.Serve(s, agent.Group, "setconfig", agent.SetConfig, decodeSetconfig),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "setconfig", agent.SetConfig, decodeSetconfig),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/agent/:hostname/undrain",
 			Permission: "agent:write",
-			Handler:    server.Serve(s, agent.Group, "undrain", agent.Undrain, decodeUndrain),
+			Handler:    server.Serve(s, endpoint.Lookup("agent"), "undrain", agent.Undrain, decodeUndrain),
 		},
 	}
 }

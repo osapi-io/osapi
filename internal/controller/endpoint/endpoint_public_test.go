@@ -33,7 +33,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/apicontract"
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -882,13 +881,13 @@ type tinted struct {
 // parameter of each method, and keeps the method's own key after the name.
 func (s *EndpointPublicTestSuite) TestPrefix() {
 	g := endpoint.Define("sysctl", "Kernel parameters", endpoint.Prefix("/fleet/node/{hostname}/"),
-		endpoint.Area(area.Config),
+		endpoint.Area(types.AreaConfig),
 		endpoint.Get[hostOnly, Node]("list"),
 		endpoint.Get[hostKey, Node]("get"),
 	)
 
 	s.Equal("fleet/node/{hostname}", g.Prefix)
-	s.Equal(area.Config, g.Area)
+	s.Equal(types.AreaConfig, g.Area)
 	s.Equal("/api/fleet/node/{hostname}/sysctl", g.Path(g.Method("list")))
 	s.Equal("/api/fleet/node/{hostname}/sysctl/{key}", g.Path(g.Method("get")))
 	s.Empty(g.Method("list").KeyField(), "the prefix's field is not the key")
@@ -959,7 +958,7 @@ func (s *EndpointPublicTestSuite) TestCommandLayer() {
 			name: "the group and its methods are as the definition sets them",
 			validateFunc: func() {
 				g := endpoint.Define("sysctl", "Kernel parameters",
-					endpoint.Area(area.Config),
+					endpoint.Area(types.AreaConfig),
 					endpoint.CommandNotes("See the sysctl page."),
 					endpoint.CommandLong("Each parameter is a file under sysctl.d."),
 					endpoint.SubDoc("files", "Read the files"),
@@ -969,7 +968,7 @@ func (s *EndpointPublicTestSuite) TestCommandLayer() {
 				)
 				s.Equal("sysctl", g.GroupName())
 				s.Equal("Kernel parameters", g.GroupDoc())
-				s.Equal(area.Config, g.GroupArea())
+				s.Equal(types.AreaConfig, g.GroupArea())
 				s.Equal("See the sysctl page.", g.GroupNotes())
 				s.Equal("Each parameter is a file under sysctl.d.", g.GroupLong())
 				s.Equal("Read the files", g.SubDoc("files"))
@@ -1002,7 +1001,7 @@ func (s *EndpointPublicTestSuite) TestNoCommand() {
 			name: "when a method has no command, the commands skip it, and the spec marks it",
 			validateFunc: func() {
 				g := endpoint.Define("agent", "Agents",
-					endpoint.Area(area.Fleet),
+					endpoint.Area(types.AreaFleet),
 					endpoint.Get[noInput, Node]("list"),
 					endpoint.Post[noInput, Node]("join").Sub("join").Public().NoCommand(),
 				)
@@ -1382,7 +1381,7 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			// Each group but the one about its area has one, so the other
 			// rules are what the case reads.
 			if tc.group.Area == "" {
-				tc.group.Area = area.Fleet
+				tc.group.Area = types.AreaFleet
 			}
 			var got []string
 			for _, p := range endpoint.Validate(tc.group) {

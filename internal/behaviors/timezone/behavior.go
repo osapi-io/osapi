@@ -26,8 +26,8 @@ package timezone
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the timezone of the host. gohai reads it, and timedatectl
@@ -36,7 +36,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"timezone", "The timezone of the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newReader),
 	behavior.Read("get", Get).

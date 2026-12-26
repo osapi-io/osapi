@@ -57,6 +57,7 @@ var notDSL = map[string]bool{
 	"Stop:Subscription":    true,
 	"All":                  true,
 	"Lookup":               true,
+	"RegisterBy":           true,
 	"Buckets":              true,
 	"Modes":                true,
 	"Processes":            true,

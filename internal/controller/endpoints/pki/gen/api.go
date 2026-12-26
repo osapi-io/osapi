@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 )
@@ -18,49 +19,49 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/pki/cert",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "list", pki.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "list", pki.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/pki/tls",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "tls", pki.TLSSections, decodeTls),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "tls", pki.TLSSections, decodeTls),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/pki/tls/:component",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "tlsget", pki.TLSSection, decodeTlsget),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "tlsget", pki.TLSSection, decodeTlsget),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/pki/cert/:name",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "get", pki.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "get", pki.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/pki/key",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "rotation", pki.KeyRotation, decodeRotation),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "rotation", pki.KeyRotation, decodeRotation),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/pki/key",
 			Permission: "pki:write",
-			Handler:    server.Serve(s, pki.Group, "rotate", pki.RotateKey, decodeRotate),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "rotate", pki.RotateKey, decodeRotate),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/pki/nats",
 			Permission: "pki:read",
-			Handler:    server.Serve(s, pki.Group, "natscertrotation", pki.NATSCertRotation, decodeNatscertrotation),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "natscertrotation", pki.NATSCertRotation, decodeNatscertrotation),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/pki/nats",
 			Permission: "pki:write",
-			Handler:    server.Serve(s, pki.Group, "natscertrotate", pki.RotateNATSCert, decodeNatscertrotate),
+			Handler:    server.Serve(s, endpoint.Lookup("pki"), "natscertrotate", pki.RotateNATSCert, decodeNatscertrotate),
 		},
 	}
 }

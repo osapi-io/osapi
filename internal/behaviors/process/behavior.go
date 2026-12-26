@@ -26,8 +26,8 @@ package process
 import (
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The Linux host of the examples booted 1000 seconds before the fake
@@ -72,7 +72,7 @@ var Behavior = behavior.Register(behavior.Define(
 	Name, "The processes of the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newGohai),
 	behavior.Read("list", List).
