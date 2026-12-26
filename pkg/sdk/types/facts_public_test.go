@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package facts_test
+package types_test
 
 import (
 	"encoding/json"
@@ -26,29 +26,29 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-type TypesPublicTestSuite struct {
+type FactsPublicTestSuite struct {
 	suite.Suite
 }
 
-func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
+func (suite *FactsPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 	tests := []struct {
 		name         string
-		iface        facts.NetworkInterface
-		validateFunc func(facts.NetworkInterface)
+		iface        types.NetworkInterface
+		validateFunc func(types.NetworkInterface)
 	}{
 		{
 			name: "when all fields are set",
-			iface: facts.NetworkInterface{
+			iface: types.NetworkInterface{
 				Name:   "eth0",
 				IPv4:   "192.0.2.100",
 				IPv6:   "fe80::1",
 				MAC:    "00:1a:2b:3c:4d:5e",
 				Family: "dual",
 			},
-			validateFunc: func(result facts.NetworkInterface) {
+			validateFunc: func(result types.NetworkInterface) {
 				suite.Equal("eth0", result.Name)
 				suite.Equal("192.0.2.100", result.IPv4)
 				suite.Equal("fe80::1", result.IPv6)
@@ -58,10 +58,10 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 		},
 		{
 			name: "when only name is set",
-			iface: facts.NetworkInterface{
+			iface: types.NetworkInterface{
 				Name: "lo",
 			},
-			validateFunc: func(result facts.NetworkInterface) {
+			validateFunc: func(result types.NetworkInterface) {
 				suite.Equal("lo", result.Name)
 				suite.Empty(result.IPv4)
 				suite.Empty(result.IPv6)
@@ -71,11 +71,11 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 		},
 		{
 			name: "when omitempty fields are absent in JSON",
-			iface: facts.NetworkInterface{
+			iface: types.NetworkInterface{
 				Name: "wlan0",
 				IPv4: "192.0.2.1",
 			},
-			validateFunc: func(result facts.NetworkInterface) {
+			validateFunc: func(result types.NetworkInterface) {
 				suite.Equal("wlan0", result.Name)
 				suite.Equal("192.0.2.1", result.IPv4)
 				suite.Empty(result.MAC)
@@ -88,7 +88,7 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 			data, err := json.Marshal(tt.iface)
 			suite.NoError(err)
 
-			var result facts.NetworkInterface
+			var result types.NetworkInterface
 			err = json.Unmarshal(data, &result)
 			suite.NoError(err)
 
@@ -97,22 +97,22 @@ func (suite *TypesPublicTestSuite) TestNetworkInterfaceJSONRoundTrip() {
 	}
 }
 
-func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
+func (suite *FactsPublicTestSuite) TestFactsJSONRoundTrip() {
 	tests := []struct {
 		name         string
-		reg          facts.Registration
-		validateFunc func(facts.Registration)
+		reg          types.Facts
+		validateFunc func(types.Facts)
 	}{
 		{
 			name: "when all fields are set",
-			reg: facts.Registration{
+			reg: types.Facts{
 				Architecture:  "x86_64",
 				KernelVersion: "6.1.0-25-generic",
 				CPUCount:      8,
 				FQDN:          "web-01.example.com",
 				ServiceMgr:    "systemd",
 				PackageMgr:    "apt",
-				Interfaces: []facts.NetworkInterface{
+				Interfaces: []types.NetworkInterface{
 					{
 						Name: "eth0",
 						IPv4: "192.0.2.100",
@@ -130,7 +130,7 @@ func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
 					"nested_struct": map[string]any{"inner": "value"},
 				},
 			},
-			validateFunc: func(result facts.Registration) {
+			validateFunc: func(result types.Facts) {
 				suite.Equal("x86_64", result.Architecture)
 				suite.Equal("6.1.0-25-generic", result.KernelVersion)
 				suite.Equal(8, result.CPUCount)
@@ -154,11 +154,11 @@ func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
 		},
 		{
 			name: "when only required fields are set",
-			reg: facts.Registration{
+			reg: types.Facts{
 				Architecture: "aarch64",
 				CPUCount:     4,
 			},
-			validateFunc: func(result facts.Registration) {
+			validateFunc: func(result types.Facts) {
 				suite.Equal("aarch64", result.Architecture)
 				suite.Equal(4, result.CPUCount)
 				suite.Empty(result.KernelVersion)
@@ -171,11 +171,11 @@ func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
 		},
 		{
 			name: "when facts map is empty it is omitted by omitempty",
-			reg: facts.Registration{
+			reg: types.Facts{
 				Architecture: "x86_64",
 				Facts:        map[string]any{},
 			},
-			validateFunc: func(result facts.Registration) {
+			validateFunc: func(result types.Facts) {
 				suite.Equal("x86_64", result.Architecture)
 				// Go 1.25 omitempty omits empty maps, so after
 				// round-trip the field deserializes as nil.
@@ -189,7 +189,7 @@ func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
 			data, err := json.Marshal(tt.reg)
 			suite.NoError(err)
 
-			var result facts.Registration
+			var result types.Facts
 			err = json.Unmarshal(data, &result)
 			suite.NoError(err)
 
@@ -198,6 +198,6 @@ func (suite *TypesPublicTestSuite) TestRegistrationJSONRoundTrip() {
 	}
 }
 
-func TestTypesPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(TypesPublicTestSuite))
+func TestFactsPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(FactsPublicTestSuite))
 }

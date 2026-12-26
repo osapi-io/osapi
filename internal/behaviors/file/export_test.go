@@ -26,7 +26,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
-	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // NewLinux is the provider on the building blocks' providers, for the
@@ -36,11 +36,11 @@ func NewLinux(
 	files managedfile.Provider,
 	fs avfs.VFS,
 	hostname func() string,
-	reg *facts.Registration,
+	reg *types.Facts,
 ) Provider {
 	l := &linux{objects: objects, files: files, h: host.Host{FS: fs, Hostname: hostname}}
 	if reg != nil {
-		l.facts = func() *facts.Registration { return reg }
+		l.facts = func() *types.Facts { return reg }
 	}
 
 	return l

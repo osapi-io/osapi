@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collector"
 
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Built-in fact key constants. A key names its fact in lowercase words with
@@ -62,7 +63,7 @@ const Prefix = "@fact."
 type BuiltInKey struct {
 	// Key is the key, such as cpu.count.
 	Key string
-	// Field is the JSON name of the fact in Registration, such as
+	// Field is the JSON name of the fact in types.Facts, such as
 	// cpu_count, or "" for the hostname, which is the agent's own.
 	Field string
 	// Type is the Go type of the value, such as int.
@@ -75,7 +76,7 @@ type BuiltInKey struct {
 var stringType = reflect.TypeFor[string]()
 
 // builtIns are the built-in keys: the hostname, and a key for each fact of
-// Registration but its facts, which the gohai extensions give.
+// types.Facts but its facts, which the gohai extensions give.
 var builtIns = []BuiltInKey{
 	{KeyInterfacePrimary, "primary_interface", stringType, "Primary network interface name"},
 	{KeyHostname, "", stringType, "Agent hostname"},
@@ -90,11 +91,11 @@ var builtIns = []BuiltInKey{
 	{KeyServiceManager, "service_mgr", stringType, "Service manager, such as systemd"},
 	{KeyPackageManager, "package_mgr", stringType, "Package manager, such as apt or dnf"},
 	{
-		KeyInterfaces, "interfaces", reflect.TypeFor[[]NetworkInterface](),
+		KeyInterfaces, "interfaces", reflect.TypeFor[[]types.NetworkInterface](),
 		"Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
 	},
 	{
-		KeyRoutes, "routes", reflect.TypeFor[[]Route](),
+		KeyRoutes, "routes", reflect.TypeFor[[]types.Route](),
 		"Routing table, each route with its Destination, Gateway, Interface, Mask and Metric",
 	},
 }
@@ -274,16 +275,16 @@ var marshal = json.Marshal
 
 // Typed is the value of the fact key on the host of reg, with the Go type
 // of the key, as .Fact of a template reads it: an int for cpu.count, and
-// []NetworkInterface for interfaces. hostname is the name of its agent.
+// []types.NetworkInterface for interfaces. hostname is the name of its agent.
 // reg is nil before the agent collects its facts. The fact of a gohai
 // extension decodes into the type of its fact, as its From does.
 func Typed(
 	key string,
-	reg *Registration,
+	reg *types.Facts,
 	hostname string,
 ) (any, error) {
 	if reg == nil {
-		reg = &Registration{}
+		reg = &types.Facts{}
 	}
 	if key == KeyHostname {
 		if hostname == "" {
@@ -353,7 +354,7 @@ func noFact(
 // takes only a key of one value, which ReferenceProblem says.
 func Resolve(
 	key string,
-	reg *Registration,
+	reg *types.Facts,
 	hostname string,
 ) (string, error) {
 	if p := ReferenceProblem(key, false); p != "" {

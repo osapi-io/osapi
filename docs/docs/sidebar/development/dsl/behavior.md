@@ -761,7 +761,7 @@ line against the shapes.
 Use: Never directly: a provider runs a program as root through
 h.Exec.RunPrivilegedCmd.
 
-### `h.Facts func() *facts.Registration`
+### `h.Facts func() *types.Facts`
 
 The facts that the agent collected last, typed, as a func that returns them, or
 nil before it collects them. A template that the provider renders with
@@ -1159,10 +1159,10 @@ architecture. kernel (string): Kernel version. fqdn (string): Fully qualified
 domain name. containerized (bool): Whether the agent is running inside a
 container. cpu.count (int): Number of logical CPUs. service.manager (string):
 Service manager, such as systemd. package.manager (string): Package manager,
-such as apt or dnf. interfaces (\[]facts.NetworkInterface): Network interfaces,
+such as apt or dnf. interfaces (\[]types.NetworkInterface): Network interfaces,
 each with its Name, IPv4, IPv6, MAC and Family. Its fields in a template: name
 .Name, ipv4 .IPv4, ipv6 .IPv6, mac .MAC, family .Family. routes
-(\[]facts.Route): Routing table, each route with its Destination, Gateway,
+(\[]types.Route): Routing table, each route with its Destination, Gateway,
 Interface, Mask and Metric. Its fields in a template: destination .Destination,
 gateway .Gateway, interface .Interface, mask .Mask, metric .Metric. This binary
 has no gohai extension.

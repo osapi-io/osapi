@@ -27,7 +27,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -528,11 +527,11 @@ type AgentInfo struct {
 	// PackageMgr is the package manager (e.g., apt, yum).
 	PackageMgr string `json:"package_mgr,omitempty"`
 	// Interfaces contains network interface information.
-	Interfaces []facts.NetworkInterface `json:"interfaces,omitempty"`
+	Interfaces []types.NetworkInterface `json:"interfaces,omitempty"`
 	// PrimaryInterface is the name of the interface used for the default route.
 	PrimaryInterface string `json:"primary_interface,omitempty"`
 	// Routes contains the network routing table.
-	Routes []facts.Route `json:"routes,omitempty"`
+	Routes []types.Route `json:"routes,omitempty"`
 	// Facts contains arbitrary key-value facts collected by the agent.
 	Facts map[string]any `json:"facts,omitempty"`
 	// Conditions contains the evaluated node conditions.

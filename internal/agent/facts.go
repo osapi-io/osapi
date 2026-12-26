@@ -34,7 +34,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -312,7 +311,7 @@ func (a *Agent) factsCondition() job.Condition {
 
 // GetFacts returns the facts that the agent collected last, typed, or nil
 // before it collects them.
-func (a *Agent) GetFacts() *facts.Registration {
+func (a *Agent) GetFacts() *types.Facts {
 	return a.cachedFacts.Load()
 }
 
@@ -324,7 +323,7 @@ type agentFacts struct {
 }
 
 // get returns the facts of the agent, or nil when the agent is not set.
-func (f *agentFacts) get() *facts.Registration {
+func (f *agentFacts) get() *types.Facts {
 	if f.agent == nil {
 		return nil
 	}
@@ -364,8 +363,8 @@ func factsKey(
 // failed leaves its fields empty.
 func factsFromGohai(
 	f *gohai.Facts,
-) facts.Registration {
-	reg := facts.Registration{Containerized: f.Virtualization.InContainer()}
+) types.Facts {
+	reg := types.Facts{Containerized: f.Virtualization.InContainer()}
 	if f.Kernel != nil {
 		reg.Architecture, reg.KernelVersion = f.Kernel.Machine, f.Kernel.Release
 	}
@@ -394,13 +393,13 @@ func factsFromGohai(
 // its first IPv4 and first IPv6 address.
 func interfacesFromGohai(
 	ifs []network.Interface,
-) []facts.NetworkInterface {
-	var out []facts.NetworkInterface
+) []types.NetworkInterface {
+	var out []types.NetworkInterface
 	for _, i := range ifs {
 		if i.State != "up" || slices.Contains(i.Flags, "loopback") {
 			continue
 		}
-		ni := facts.NetworkInterface{Name: i.Name, MAC: i.MAC}
+		ni := types.NetworkInterface{Name: i.Name, MAC: i.MAC}
 		for _, a := range i.Addresses {
 			switch {
 			case a.Family == familyInet && ni.IPv4 == "":
@@ -428,8 +427,8 @@ func interfacesFromGohai(
 // "0.0.0.0" and "/0".
 func routesFromGohai(
 	routes []network.Route,
-) []facts.Route {
-	var out []facts.Route
+) []types.Route {
+	var out []types.Route
 	for _, r := range routes {
 		if r.Family != familyInet {
 			continue
@@ -440,7 +439,7 @@ func routesFromGohai(
 		} else if d, bits, ok := strings.Cut(dest, "/"); ok {
 			dest, mask = d, "/"+bits
 		}
-		out = append(out, facts.Route{
+		out = append(out, types.Route{
 			Destination: dest, Gateway: r.Gateway, Interface: r.Interface,
 			Mask: mask, Metric: r.Metric,
 		})

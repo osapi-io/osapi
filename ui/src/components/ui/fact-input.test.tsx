@@ -20,7 +20,7 @@ const facts: FactKeyEntry[] = [
   {
     key: "interfaces",
     description: "Network interfaces",
-    type: "[]facts.NetworkInterface",
+    type: "[]types.NetworkInterface",
     builtin: true,
     reference: false,
     fields: { ipv4: ".IPv4", name: ".Name" },
@@ -56,7 +56,7 @@ describe("FactInput", () => {
     );
     fireEvent.click(reason);
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText("[]facts.NetworkInterface")).toBeTruthy();
+    expect(screen.getByText("[]types.NetworkInterface")).toBeTruthy();
     expect(
       screen.getByText(
         'Not one value: a template reads it with .Fact "acme.raid.disks"',

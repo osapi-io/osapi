@@ -44,7 +44,7 @@ import (
 type TemplateData struct {
 	// Facts are the facts of the agent that renders the template, nil when
 	// it has none. A template reads them only with .Fact "<key>".
-	Facts *facts.Registration
+	Facts *types.Facts
 	// Vars are the values that the request gives, from the field that the
 	// template tag names.
 	Vars map[string]string
@@ -68,7 +68,7 @@ var templateFields = []string{fieldFact, "Vars", "Hostname"}
 type view struct {
 	Vars     map[string]string
 	Hostname string
-	facts    *facts.Registration
+	facts    *types.Facts
 }
 
 // dataType is the type of the data of a template, the dot at its top.

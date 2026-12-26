@@ -2073,7 +2073,7 @@ func (s *ValidationPublicTestSuite) TestRegister() {
 }
 
 func (s *ValidationPublicTestSuite) TestFactReference() {
-	const listFix = "@fact.interfaces is []facts.NetworkInterface, not one value: " +
+	const listFix = "@fact.interfaces is []types.NetworkInterface, not one value: " +
 		"use a key of one value, such as interface.primary"
 	tests := []struct {
 		name    string

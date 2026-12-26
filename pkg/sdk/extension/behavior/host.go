@@ -22,7 +22,6 @@ package behavior
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -32,7 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/exec"
-	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Host is the host of one agent, as the builder of a provider sees it. The
@@ -58,9 +57,9 @@ type Host struct {
 	// Settings are the settings of the behavior, which Config declares.
 	// Settings reads them.
 	Settings any
-	// Facts are the facts of the agent, by their JSON names, such as the
-	// facts that a template of a provider reads. Nil is no facts.
-	Facts func() map[string]any
+	// Facts are the facts that the agent collected last, typed, or nil
+	// before it collects them. Nil is no facts.
+	Facts func() *types.Facts
 	// Now is the clock of the host. A test gives a fixed time. Time reads it.
 	Now func() time.Time
 	// Resolver resolves names for gohai, such as the FQDN of the host. Nil is
@@ -166,7 +165,7 @@ func hostOf(
 		Logger:    h.Logger,
 		FS:        h.FS,
 		Settings:  h.Settings,
-		Facts:     factsByName(h.Facts),
+		Facts:     h.Facts,
 		Now:       h.Now,
 		Resolver:  h.Resolver,
 	}
@@ -187,7 +186,7 @@ func (h Host) internal() host.Host {
 		Logger:    h.Logger,
 		FS:        h.FS,
 		Settings:  h.Settings,
-		Facts:     registrationOf(h.Facts),
+		Facts:     h.Facts,
 		Now:       h.Now,
 		Resolver:  h.Resolver,
 	}
@@ -236,54 +235,4 @@ func (e internalExec) RunCmdFull(
 	r, err := e.Exec.RunCmdFull(ctx, name, args, cwd, timeout)
 
 	return (*exec.CmdResult)(r), err
-}
-
-// factsByName is get as Host.Facts gives the facts: by their JSON names, so
-// that an extension reads them with no type of osapi. A fact that does not
-// encode gives no facts.
-func factsByName(
-	get func() *facts.Registration,
-) func() map[string]any {
-	if get == nil {
-		return nil
-	}
-
-	return func() map[string]any {
-		b, err := json.Marshal(get())
-		if err != nil {
-			return nil
-		}
-		var out map[string]any
-		//nolint:errcheck // the JSON of a registration is an object, or null for none
-		json.Unmarshal(b, &out)
-
-		return out
-	}
-}
-
-// registrationOf is get, the facts of a Host by their JSON names, as the
-// internal host takes them: typed. Facts that do not decode give none.
-func registrationOf(
-	get func() map[string]any,
-) func() *facts.Registration {
-	if get == nil {
-		return nil
-	}
-
-	return func() *facts.Registration {
-		m := get()
-		if m == nil {
-			return nil
-		}
-		b, err := json.Marshal(m)
-		if err != nil {
-			return nil
-		}
-		var reg facts.Registration
-		if err := json.Unmarshal(b, &reg); err != nil {
-			return nil
-		}
-
-		return &reg
-	}
 }

@@ -42,7 +42,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	servicemocks "github.com/osapi-io/osapi/internal/behaviors/service/mocks"
 	"github.com/osapi-io/osapi/internal/exec"
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -275,7 +274,7 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 	tests := []struct {
 		name  string
 		text  string
-		facts func() *facts.Registration
+		facts func() *types.Facts
 		want  string
 	}{
 		{
@@ -286,7 +285,7 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 		{
 			name:  "when the host has facts, the template renders with them",
 			text:  `/bin/echo {{ .Fact "arch" }}`,
-			facts: func() *facts.Registration { return &facts.Registration{Architecture: "arm64"} },
+			facts: func() *types.Facts { return &types.Facts{Architecture: "arm64"} },
 			want:  "ExecStart=/bin/echo arm64\n",
 		},
 		{

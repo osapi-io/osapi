@@ -27,7 +27,7 @@ $ osapi client agent facts list
   [38;2;10;143;176mKEY                [0m[38;2;10;143;176mDESCRIPTION                                                         [0m[38;2;10;143;176mTYPE                      [0m[38;2;10;143;176mREFERENCE  [0m[38;2;10;143;176mFIELDS[0m
   hostname           Agent hostname                                                      [1mstring[0m                    yes
   interface.primary  Primary network interface name                                      [1mstring[0m                    yes
-  interfaces         Network interfaces, each with its Name, IPv4, IPv6, MAC and Family  [1m[]facts.NetworkInterface[0m  no         family:.Family, ipv4:.IPv4, ipv6:.IPv6, mac:.MAC, name:.Name
+  interfaces         Network interfaces, each with its Name, IPv4, IPv6, MAC and Family  [1m[]types.NetworkInterface[0m  no         family:.Family, ipv4:.IPv4, ipv6:.IPv6, mac:.MAC, name:.Name
   acme.raid.disks    The field disks of the fact of the gohai extension acme.raid.       [1m[]string[0m                  no
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -55,7 +55,7 @@ With `--json`, the API's response:
     {
       "key": "interfaces",
       "description": "Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
-      "type": "[]facts.NetworkInterface",
+      "type": "[]types.NetworkInterface",
       "builtin": true,
       "reference": false,
       "fields": {

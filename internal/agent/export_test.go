@@ -595,14 +595,14 @@ func ExportGetLoadProvider(
 // GetAgentCachedFacts returns the agent's cachedFacts field for testing.
 func GetAgentCachedFacts(
 	a *Agent,
-) *facts.Registration {
+) *types.Facts {
 	return a.cachedFacts.Load()
 }
 
 // SetAgentCachedFacts sets the agent's cachedFacts field for testing.
 func SetAgentCachedFacts(
 	a *Agent,
-	facts *facts.Registration,
+	facts *types.Facts,
 ) {
 	a.cachedFacts.Store(facts)
 }
@@ -611,7 +611,7 @@ func SetAgentCachedFacts(
 // agent a. A nil a is an agent that is not made yet.
 func ExportAgentFacts(
 	a *Agent,
-) func() *facts.Registration {
+) func() *types.Facts {
 	return (&agentFacts{agent: a}).get
 }
 
@@ -947,7 +947,7 @@ func ExportIdentityAttrs(
 	a *Agent,
 	hostname string,
 	machineID string,
-	facts *facts.Registration,
+	facts *types.Facts,
 ) []attribute.KeyValue {
 	a.setHostname(hostname)
 	a.machineID = machineID
@@ -1203,7 +1203,7 @@ func ExportNoteFacts(
 	nc NATSClient,
 	bucket string,
 	machineID string,
-	f facts.Registration,
+	f types.Facts,
 ) {
 	a.machineID = machineID
 	a.natsClient = nc

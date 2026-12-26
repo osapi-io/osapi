@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/agent"
-	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type FactRefPublicTestSuite struct {
@@ -37,7 +37,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 	tests := []struct {
 		name         string
 		params       map[string]any
-		facts        *facts.Registration
+		facts        *types.Facts
 		hostname     string
 		wantErr      bool
 		errContains  string
@@ -48,7 +48,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"interface_name": "@fact.interface.primary",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				PrimaryInterface: "eth0",
 			},
 			hostname: "web-01",
@@ -61,7 +61,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"cmd": "echo @fact.cpu.count @fact.service.manager",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				CPUCount:   4,
 				ServiceMgr: "systemd",
 			},
@@ -75,14 +75,14 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"cmd": "echo @fact.routes",
 			},
-			facts: &facts.Registration{
-				Routes: []facts.Route{
+			facts: &types.Facts{
+				Routes: []types.Route{
 					{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 				},
 			},
 			hostname: "web-01",
 			wantErr:  true,
-			errContains: "@fact.routes is []facts.Route, not one value: " +
+			errContains: "@fact.routes is []types.Route, not one value: " +
 				"use a key of one value, such as interface.primary",
 		},
 		{
@@ -90,7 +90,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"cmd": "echo @fact.hostname and @fact.arch",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Architecture: "x86_64",
 			},
 			hostname: "@fact.arch",
@@ -103,7 +103,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"target": "@fact.hostname",
 			},
-			facts:    &facts.Registration{},
+			facts:    &types.Facts{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				s.Equal("web-01", result["target"])
@@ -114,7 +114,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"arch": "@fact.arch",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Architecture: "x86_64",
 			},
 			hostname: "web-01",
@@ -127,7 +127,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"kernel": "@fact.kernel",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				KernelVersion: "6.1.0",
 			},
 			hostname: "web-01",
@@ -140,7 +140,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"fqdn": "@fact.fqdn",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				FQDN: "web-01.example.com",
 			},
 			hostname: "web-01",
@@ -153,7 +153,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"in_container": "@fact.containerized",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Containerized: true,
 			},
 			hostname: "web-01",
@@ -166,7 +166,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"in_container": "@fact.containerized",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Containerized: false,
 			},
 			hostname: "web-01",
@@ -177,7 +177,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 		{
 			name:        "when os, which is not a fact key, is an unknown key",
 			params:      map[string]any{"os": "@fact.os"},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: "@fact.os is not a fact key",
@@ -187,7 +187,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"disks": "@fact.test.raid.disks",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Facts: map[string]any{
 					"test.raid": map[string]any{"disks": []any{"sda", "sdb"}},
 				},
@@ -201,7 +201,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"raid": "@fact.test.raid",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Facts: map[string]any{
 					"test.raid": map[string]any{"disks": []any{"sda"}},
 				},
@@ -215,7 +215,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"desc": "@fact.interface.primary on @fact.hostname",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				PrimaryInterface: "eth0",
 			},
 			hostname: "web-01",
@@ -231,7 +231,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 					"host":  "@fact.hostname",
 				},
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				PrimaryInterface: "eth0",
 			},
 			hostname: "web-01",
@@ -248,7 +248,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 				"count":          4,
 				"interface_name": "eth0",
 			},
-			facts:    &facts.Registration{},
+			facts:    &types.Facts{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				s.Equal("192.0.2.1", result["address"])
@@ -259,7 +259,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 		{
 			name:     "when nil params returns nil",
 			params:   nil,
-			facts:    &facts.Registration{},
+			facts:    &types.Facts{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				s.Nil(result)
@@ -280,7 +280,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"value": "@fact.nonexistent",
 			},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: "is not a fact key",
@@ -290,7 +290,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"val": "@fact.cpu.count",
 			},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: `the host has no fact "cpu.count"`,
@@ -300,7 +300,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"val": "@fact.custom.environment",
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				Facts: map[string]any{"environment": "production"},
 			},
 			hostname:    "web-01",
@@ -312,7 +312,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"iface": "@fact.interface.primary",
 			},
-			facts:       &facts.Registration{PrimaryInterface: ""},
+			facts:       &types.Facts{PrimaryInterface: ""},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: `the host has no fact "interface.primary"`,
@@ -322,7 +322,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"host": "@fact.hostname",
 			},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "",
 			wantErr:     true,
 			errContains: `the host has no fact "hostname"`,
@@ -332,7 +332,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"arch": "@fact.arch",
 			},
-			facts:       &facts.Registration{Architecture: ""},
+			facts:       &types.Facts{Architecture: ""},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: `the host has no fact "arch"`,
@@ -342,7 +342,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"kernel": "@fact.kernel",
 			},
-			facts:       &facts.Registration{KernelVersion: ""},
+			facts:       &types.Facts{KernelVersion: ""},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: `the host has no fact "kernel"`,
@@ -352,7 +352,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"fqdn": "@fact.fqdn",
 			},
-			facts:       &facts.Registration{FQDN: ""},
+			facts:       &types.Facts{FQDN: ""},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: `the host has no fact "fqdn"`,
@@ -364,7 +364,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 				"enabled": true,
 				"ratio":   3.14,
 			},
-			facts:    &facts.Registration{},
+			facts:    &types.Facts{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				s.Equal(42, result["count"])
@@ -377,7 +377,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"args": []any{"addr", "show", "dev", "@fact.interface.primary"},
 			},
-			facts: &facts.Registration{
+			facts: &types.Facts{
 				PrimaryInterface: "eth0",
 			},
 			hostname: "web-01",
@@ -394,7 +394,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			params: map[string]any{
 				"args": []any{"ok", "@fact.nonexistent"},
 			},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: "is not a fact key",
@@ -406,7 +406,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 					"hosts": []any{"@fact.hostname", "other"},
 				},
 			},
-			facts:    &facts.Registration{},
+			facts:    &types.Facts{},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				config := result["config"].(map[string]any)
@@ -422,7 +422,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 					"bad": "@fact.nonexistent",
 				},
 			},
-			facts:       &facts.Registration{},
+			facts:       &types.Facts{},
 			hostname:    "web-01",
 			wantErr:     true,
 			errContains: "is not a fact key",

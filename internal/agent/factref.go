@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ResolveFacts walks all string values in params and replaces @fact.X
@@ -32,7 +33,7 @@ import (
 // map with resolved values, or an error if any reference cannot be resolved.
 func ResolveFacts(
 	params map[string]any,
-	fr *facts.Registration,
+	fr *types.Facts,
 	hostname string,
 ) (map[string]any, error) {
 	if params == nil {
@@ -54,7 +55,7 @@ func ResolveFacts(
 // resolveValue resolves @fact.X references in a single value.
 func resolveValue(
 	v any,
-	fr *facts.Registration,
+	fr *types.Facts,
 	hostname string,
 ) (any, error) {
 	switch val := v.(type) {
@@ -72,7 +73,7 @@ func resolveValue(
 // resolveSlice resolves @fact.X references in each element of a slice.
 func resolveSlice(
 	s []any,
-	fr *facts.Registration,
+	fr *types.Facts,
 	hostname string,
 ) ([]any, error) {
 	result := make([]any, len(s))
@@ -91,7 +92,7 @@ func resolveSlice(
 // as its text.
 func resolveString(
 	s string,
-	fr *facts.Registration,
+	fr *types.Facts,
 	hostname string,
 ) (string, error) {
 	var out strings.Builder
@@ -116,7 +117,7 @@ func resolveString(
 // lookupFact resolves a fact key to its value, as .Fact of a template does.
 func lookupFact(
 	key string,
-	f *facts.Registration,
+	f *types.Facts,
 	hostname string,
 ) (string, error) {
 	if f == nil {

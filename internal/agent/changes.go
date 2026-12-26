@@ -26,8 +26,8 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // seenState is what the agent last reported, which a change of it is a
@@ -144,7 +144,7 @@ func (a *Agent) loadSeenRegistration(
 // primaryAddress is the IPv4 address of the interface of the default route,
 // as the timeline shows it, such as eth0 192.0.2.5.
 func primaryAddress(
-	f facts.Registration,
+	f types.Facts,
 ) string {
 	for _, i := range f.Interfaces {
 		if i.Name == f.PrimaryInterface && i.IPv4 != "" {
@@ -160,7 +160,7 @@ func primaryAddress(
 func (a *Agent) noteFacts(
 	ctx context.Context,
 	machineID string,
-	f facts.Registration,
+	f types.Facts,
 ) {
 	if !a.seen.factsLoaded {
 		a.seen.factsLoaded = true
@@ -170,7 +170,7 @@ func (a *Agent) noteFacts(
 				a.factsBucket,
 				factsKey(machineID),
 			); err == nil {
-				var prev facts.Registration
+				var prev types.Facts
 				if unmarshalJSON(entry.Value(), &prev) == nil {
 					a.seen.address = primaryAddress(prev)
 				}

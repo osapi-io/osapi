@@ -310,7 +310,7 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Facts func() *facts.Registration",
+			Name: "h.Facts func() *types.Facts",
 			Does: "The facts that the agent collected last, typed, as a func that returns them, or nil before it collects them. A template that the provider renders with behavior.Render reads them with .Fact \"<key>\". The tests give none, so a template example reads only its vars.",
 			When: "Only to render a template that a person uploaded. A value that the provider uses itself comes from a gohai collector.",
 		},

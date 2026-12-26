@@ -127,7 +127,7 @@ var sampleFacts = FactKeysResponse{
 		{
 			Key:         "interfaces",
 			Description: "Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
-			Type:        "[]facts.NetworkInterface",
+			Type:        "[]types.NetworkInterface",
 			Builtin:     true,
 			Fields: map[string]string{
 				"name":   ".Name",

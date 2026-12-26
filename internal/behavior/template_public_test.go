@@ -29,7 +29,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -110,16 +109,16 @@ type TemplatePublicTestSuite struct {
 
 func (s *TemplatePublicTestSuite) TestRender() {
 	data := behavior.TemplateData{
-		Facts: &facts.Registration{
+		Facts: &types.Facts{
 			Architecture:     "arm64",
 			PrimaryInterface: "eth0",
 			Containerized:    true,
 			CPUCount:         4,
-			Interfaces: []facts.NetworkInterface{
+			Interfaces: []types.NetworkInterface{
 				{Name: "eth0", IPv4: "192.0.2.5"},
 				{Name: "eth1", IPv4: "192.0.2.6"},
 			},
-			Routes: []facts.Route{
+			Routes: []types.Route{
 				{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 			},
 			Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
@@ -410,12 +409,12 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name:    "when a range over a fact reads a field that its items do not have",
 			in:      deployIn{Content: `{{range .Fact "interfaces"}}{{.Nmae}}{{end}}`},
-			wantMsg: "content: reads .Nmae on facts.NetworkInterface, which has no field Nmae",
+			wantMsg: "content: reads .Nmae on types.NetworkInterface, which has no field Nmae",
 		},
 		{
 			name: "when a range over a fact reads a field by its JSON name, it names the field",
 			in:   deployIn{Content: `{{range .Fact "interfaces"}}{{.ipv4}}{{end}}`},
-			wantMsg: "content: reads .ipv4 on facts.NetworkInterface, which has no field ipv4: " +
+			wantMsg: "content: reads .ipv4 on types.NetworkInterface, which has no field ipv4: " +
 				"the field of the JSON name ipv4 is .IPv4",
 		},
 		{
@@ -444,7 +443,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name:    "when a chain reads a field that an item of a list fact does not have",
 			in:      deployIn{Content: `{{ (index (.Fact "interfaces") 0).Nmae }}`},
-			wantMsg: "content: reads .Nmae on facts.NetworkInterface, which has no field Nmae",
+			wantMsg: "content: reads .Nmae on types.NetworkInterface, which has no field Nmae",
 		},
 		{
 			name: "when a chain is on a value whose type is not known, it is not checked",
@@ -461,7 +460,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name:    "when the body of a range over a fact reads .Fact, the item has no such field",
 			in:      deployIn{Content: `{{range .Fact "routes"}}{{.Fact "arch"}}{{end}}`},
-			wantMsg: "content: reads .Fact on facts.Route, which has no field Fact",
+			wantMsg: "content: reads .Fact on types.Route, which has no field Fact",
 		},
 		{
 			name: "when a range is over a fact key that is not known, its body is not checked",
@@ -472,7 +471,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name: "when the text of a template refers to a list fact, the fix is .Fact",
 			in:   deployIn{Content: "dev @fact.interfaces up"},
-			wantMsg: "content: @fact.interfaces is []facts.NetworkInterface, not one value: " +
+			wantMsg: "content: @fact.interfaces is []types.NetworkInterface, not one value: " +
 				`read it with {{ .Fact "interfaces" }} in the template`,
 		},
 		{

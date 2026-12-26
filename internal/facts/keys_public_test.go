@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type KeysPublicTestSuite struct {
@@ -61,8 +62,8 @@ func extension[T any](
 
 // registration is the facts of an agent, with each built-in fact and the
 // fact of test.raid.
-func registration() *facts.Registration {
-	return &facts.Registration{
+func registration() *types.Facts {
+	return &types.Facts{
 		PrimaryInterface: "eth0",
 		Architecture:     "x86_64",
 		KernelVersion:    "6.8.0-51-generic",
@@ -71,8 +72,8 @@ func registration() *facts.Registration {
 		CPUCount:         4,
 		ServiceMgr:       "systemd",
 		PackageMgr:       "apt",
-		Interfaces:       []facts.NetworkInterface{{Name: "eth0", IPv4: "192.0.2.5"}},
-		Routes: []facts.Route{
+		Interfaces:       []types.NetworkInterface{{Name: "eth0", IPv4: "192.0.2.5"}},
+		Routes: []types.Route{
 			{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 		},
 		Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
@@ -88,7 +89,7 @@ func (s *KeysPublicTestSuite) TestBuiltInKeys() {
 			name: "when called has the hostname and each fact of the agent but its facts, with its type",
 			validateFunc: func(keys []facts.BuiltInKey) {
 				want := map[string]reflect.Type{"": reflect.TypeFor[string]()}
-				t := reflect.TypeFor[facts.Registration]()
+				t := reflect.TypeFor[types.Facts]()
 				for i := range t.NumField() {
 					if name := jsontag.Name(t.Field(i)); name != "facts" {
 						want[name] = t.Field(i).Type
@@ -296,7 +297,7 @@ func (s *KeysPublicTestSuite) TestFields() {
 	}{
 		{
 			name: "when a fact is a list of objects, it has the fields of each item",
-			t:    reflect.TypeFor[[]facts.Route](),
+			t:    reflect.TypeFor[[]types.Route](),
 			want: []facts.Field{
 				{Name: "destination", Template: "Destination", Type: reflect.TypeFor[string]()},
 				{Name: "gateway", Template: "Gateway", Type: reflect.TypeFor[string]()},
@@ -333,7 +334,7 @@ func (s *KeysPublicTestSuite) TestType() {
 		{
 			name:     "when a built-in key is a list",
 			key:      facts.KeyInterfaces,
-			want:     reflect.TypeFor[[]facts.NetworkInterface](),
+			want:     reflect.TypeFor[[]types.NetworkInterface](),
 			wantKnow: true,
 		},
 		{
@@ -358,7 +359,7 @@ func (s *KeysPublicTestSuite) TestTyped() {
 	tests := []struct {
 		name         string
 		key          string
-		reg          *facts.Registration
+		reg          *types.Facts
 		hostname     string
 		setup        func()
 		validateFunc func(got any, err error)
@@ -378,7 +379,7 @@ func (s *KeysPublicTestSuite) TestTyped() {
 			reg:  registration(),
 			validateFunc: func(got any, err error) {
 				s.Require().NoError(err)
-				s.Equal([]facts.Route{
+				s.Equal([]types.Route{
 					{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 				}, got)
 			},
@@ -386,7 +387,7 @@ func (s *KeysPublicTestSuite) TestTyped() {
 		{
 			name: "when a fact that JSON always has is false, the host has it",
 			key:  facts.KeyContainerized,
-			reg:  &facts.Registration{},
+			reg:  &types.Facts{},
 			validateFunc: func(got any, err error) {
 				s.Require().NoError(err)
 				s.Equal(false, got)
@@ -436,7 +437,7 @@ func (s *KeysPublicTestSuite) TestTyped() {
 		{
 			name: "when the host has no fact of the extension",
 			key:  collectorstest.Name + ".disks",
-			reg:  &facts.Registration{},
+			reg:  &types.Facts{},
 			validateFunc: func(_ any, err error) {
 				s.EqualError(err, `the host has no fact "test.raid.disks"`)
 			},
@@ -444,7 +445,7 @@ func (s *KeysPublicTestSuite) TestTyped() {
 		{
 			name: "when the fact of the extension does not decode into its type",
 			key:  collectorstest.Name + ".disks",
-			reg: &facts.Registration{
+			reg: &types.Facts{
 				Facts: map[string]any{"test.raid": map[string]any{"disks": 5}},
 			},
 			validateFunc: func(_ any, err error) {
@@ -516,7 +517,7 @@ func (s *KeysPublicTestSuite) TestResolve() {
 	tests := []struct {
 		name         string
 		key          string
-		reg          *facts.Registration
+		reg          *types.Facts
 		validateFunc func(got string, err error)
 	}{
 		{
@@ -547,7 +548,7 @@ func (s *KeysPublicTestSuite) TestResolve() {
 			key:  facts.KeyInterfaces,
 			reg:  registration(),
 			validateFunc: func(_ string, err error) {
-				s.EqualError(err, "@fact.interfaces is []facts.NetworkInterface, not one value: "+
+				s.EqualError(err, "@fact.interfaces is []types.NetworkInterface, not one value: "+
 					"use a key of one value, such as interface.primary")
 			},
 		},
@@ -563,7 +564,7 @@ func (s *KeysPublicTestSuite) TestResolve() {
 		{
 			name: "when the facts do not have a built-in fact",
 			key:  facts.KeyArch,
-			reg:  &facts.Registration{},
+			reg:  &types.Facts{},
 			validateFunc: func(_ string, err error) {
 				s.EqualError(err, `the host has no fact "arch"`)
 			},
@@ -595,13 +596,13 @@ func (s *KeysPublicTestSuite) TestReferenceProblem() {
 		{
 			name: "when the key is a list outside a template, the fix is a key of one value",
 			key:  facts.KeyRoutes,
-			want: "@fact.routes is []facts.Route, not one value: use a key of one value, such as interface.primary",
+			want: "@fact.routes is []types.Route, not one value: use a key of one value, such as interface.primary",
 		},
 		{
 			name:     "when the key is a list in a template, the fix is .Fact",
 			key:      facts.KeyRoutes,
 			template: true,
-			want:     `@fact.routes is []facts.Route, not one value: read it with {{ .Fact "routes" }} in the template`,
+			want:     `@fact.routes is []types.Route, not one value: read it with {{ .Fact "routes" }} in the template`,
 		},
 		{
 			name: "when the key is the whole fact of a gohai extension",
@@ -631,7 +632,7 @@ func (s *KeysPublicTestSuite) TestReferencesProblem() {
 		{
 			name: "when a later reference is a list",
 			text: "@fact.interface.primary on @fact.interfaces",
-			want: "@fact.interfaces is []facts.NetworkInterface, not one value: " +
+			want: "@fact.interfaces is []types.NetworkInterface, not one value: " +
 				"use a key of one value, such as interface.primary",
 		},
 	}

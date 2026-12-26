@@ -32,9 +32,9 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/exec"
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type HostPublicTestSuite struct {
@@ -154,58 +154,12 @@ func (s *HostPublicTestSuite) TestFacts() {
 		validateFunc func()
 	}{
 		{
-			name: "when the agent gives typed facts, an extension reads them by their JSON names",
+			name: "when the agent gives its facts, an extension reads them typed, and gives them back",
 			validateFunc: func() {
-				h := behavior.ExportHostOf(host.Host{Facts: func() *facts.Registration {
-					return &facts.Registration{CPUCount: 4, Architecture: "arm64"}
-				}})
-				got := h.Facts()
-				s.Equal(float64(4), got["cpu_count"])
-				s.Equal("arm64", got["architecture"])
-			},
-		},
-		{
-			name: "when the facts of an extension come back, the internal host has them typed",
-			validateFunc: func() {
-				h := behavior.Host{Facts: func() map[string]any {
-					return map[string]any{"cpu_count": 4, "architecture": "arm64"}
-				}}
-				s.Equal(
-					&facts.Registration{CPUCount: 4, Architecture: "arm64"},
-					behavior.ExportInternal(h).Facts(),
-				)
-			},
-		},
-		{
-			name: "when the agent has no facts yet, each side has none",
-			validateFunc: func() {
-				h := behavior.ExportHostOf(
-					host.Host{Facts: func() *facts.Registration { return nil }},
-				)
-				s.Nil(h.Facts())
-				s.Nil(behavior.ExportInternal(h).Facts())
-			},
-		},
-		{
-			name: "when a fact does not encode, there are no facts",
-			validateFunc: func() {
-				h := behavior.ExportHostOf(host.Host{Facts: func() *facts.Registration {
-					return &facts.Registration{Facts: map[string]any{"x": make(chan int)}}
-				}})
-				s.Nil(h.Facts())
-				back := behavior.Host{Facts: func() map[string]any {
-					return map[string]any{"x": make(chan int)}
-				}}
-				s.Nil(behavior.ExportInternal(back).Facts())
-			},
-		},
-		{
-			name: "when the facts of an extension do not decode, the internal host has none",
-			validateFunc: func() {
-				h := behavior.Host{Facts: func() map[string]any {
-					return map[string]any{"cpu_count": "four"}
-				}}
-				s.Nil(behavior.ExportInternal(h).Facts())
+				want := &types.Facts{CPUCount: 4, Architecture: "arm64"}
+				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return want }})
+				s.Same(want, h.Facts())
+				s.Same(want, behavior.ExportInternal(h).Facts())
 			},
 		},
 		{

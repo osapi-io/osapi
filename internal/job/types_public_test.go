@@ -29,11 +29,11 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
-	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type TypesPublicTestSuite struct {
@@ -71,7 +71,7 @@ func (suite *TypesPublicTestSuite) TestAgentInfoFactsFieldsJSONRoundTrip() {
 				FQDN:          "web-01.example.com",
 				ServiceMgr:    "systemd",
 				PackageMgr:    "apt",
-				Interfaces: []facts.NetworkInterface{
+				Interfaces: []types.NetworkInterface{
 					{
 						Name:   "eth0",
 						IPv4:   "192.0.2.1",
