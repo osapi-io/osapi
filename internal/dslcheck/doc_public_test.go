@@ -61,16 +61,17 @@ var definitions = []string{
 // each value. Go converts an untyped string literal to each, so a typo
 // compiles; this test is the guard.
 var typed = map[string]bool{
-	"github.com/osapi-io/osapi/internal/behavior.PlatformName": true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.Area":             true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.Verb":             true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.MethodKind":       true,
-	"github.com/osapi-io/osapi/internal/behavior.Placement":    true,
-	"github.com/osapi-io/osapi/internal/cli/command.Parent":    true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.Reason":           true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.Permission":       true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.Role":             true,
-	"github.com/osapi-io/osapi/pkg/sdk/types.ContentType":      true,
+	"github.com/osapi-io/osapi/internal/behavior.PlatformName":          true,
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior.PlatformName": true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Area":                      true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Verb":                      true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.MethodKind":                true,
+	"github.com/osapi-io/osapi/internal/behavior.Placement":             true,
+	"github.com/osapi-io/osapi/internal/cli/command.Parent":             true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Reason":                    true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Permission":                true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Role":                      true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.ContentType":               true,
 }
 
 type DocPublicTestSuite struct {
@@ -409,6 +410,9 @@ var dsls = []string{
 	"github.com/osapi-io/osapi/internal/controller/endpoint",
 	"github.com/osapi-io/osapi/internal/cli/command",
 	"github.com/osapi-io/osapi/internal/reconciler",
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint",
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler",
 }
 
 // categories are why a string of a DSL stays a string.

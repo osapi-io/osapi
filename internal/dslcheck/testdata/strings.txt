@@ -400,3 +400,9 @@ reconciler.Status.Leader string	boundary	a record that a check or a chain prints
 reconciler.Status.Name string	boundary	a record that a check or a chain prints
 reconciler.Watch(pattern string)	path pattern	a path or a path.Match pattern
 reconciler.WatchKeys(pattern string)	path pattern	a path or a path.Match pattern
+behavior.CmdResult.Stderr string	free text	the output of a program
+behavior.CmdResult.Stdout string	free text	the output of a program
+behavior.RegisterBy(by string)	identity	the package that registers, which the error of a second registration names
+behavior.SplitOperation(op string)	identity	a job operation, as Operation writes it
+endpoint.RegisterBy(by string)	identity	the package that registers, which the error of a second registration names
+reconciler.RegisterBy(by string)	identity	the package that registers, which the error of a second registration names
