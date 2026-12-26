@@ -143,7 +143,9 @@ func withUI(
 }
 
 // asset is the UI asset of the release version, which must have the SHA-256
-// that checksums.txt of the release gives for its name.
+// that checksums.txt of the release gives for its name. checksums.txt must
+// have an attestation of the release workflow, as apply requires of a
+// release, so the UI that the controller serves comes from that workflow.
 func asset(
 	ctx context.Context,
 	d Deps,
@@ -153,6 +155,10 @@ func asset(
 	sums, err := get(ctx, d, releases+version+"/"+checksumsFile)
 	if err != nil {
 		return nil, fmt.Errorf("download %s of the release %s: %w", checksumsFile, version, err)
+	}
+	if err := d.Verify(ctx, version, checksumsFile, sums); err != nil {
+		return nil, fmt.Errorf("the attestation of %s does not pass, so xbuild does not "+
+			"trust the UI of the release: %w", checksumsFile, err)
 	}
 	want := ""
 	for line := range strings.SplitSeq(string(sums), "\n") {

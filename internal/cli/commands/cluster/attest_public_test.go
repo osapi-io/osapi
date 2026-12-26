@@ -21,6 +21,7 @@
 package cluster_test
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -32,8 +33,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"net/url"
+	"testing"
 	"time"
 
 	"github.com/secure-systems-lab/go-securesystemslib/dsse"
@@ -41,8 +44,11 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/testing/ca"
 	"github.com/sigstore/sigstore-go/pkg/tlog"
 	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 	"golang.org/x/crypto/cryptobyte"
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 )
 
 // releaseWorkflow and actionsIssuer are the name and the issuer of the
@@ -258,4 +264,82 @@ func (v *virtualSigstore) attest(
 	require.NoError(t, err)
 
 	return string(line) + "\n"
+}
+
+type AttestPublicTestSuite struct {
+	suite.Suite
+}
+
+func TestAttestPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(AttestPublicTestSuite))
+}
+
+// TestVerify checks the release with the check of apply, as osapi xbuild
+// checks checksums.txt of the release of its UI.
+func (s *AttestPublicTestSuite) TestVerify() {
+	const sums = "the sums of the release"
+	sigstore := newVirtualSigstore(s.T())
+	signed := sigstore.attest(s.T(), attestation{
+		name: releaseWorkflow, issuer: actionsIssuer, files: []string{sums},
+	})
+	tests := []struct {
+		name         string
+		attestations string
+		data         string
+		rootErr      error
+		validateFunc func(err error)
+	}{
+		{
+			name:         "when the release workflow attested the file, it passes",
+			attestations: signed,
+			data:         sums,
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:         "when no attestation has the SHA-256 of the file, it is refused",
+			attestations: signed,
+			data:         "changed sums",
+			validateFunc: func(err error) {
+				s.ErrorContains(err,
+					"checksums.txt of the release v1.0.0 has no attestation that passes")
+			},
+		},
+		{
+			name: "when the release has no attestations.jsonl, it is refused",
+			data: sums,
+			validateFunc: func(err error) {
+				s.ErrorContains(err,
+					"download attestations.jsonl of the release v1.0.0: 404 Not Found")
+			},
+		},
+		{
+			name:         "when the trusted root does not read, it is refused",
+			attestations: signed,
+			data:         sums,
+			rootErr:      errors.New("no network"),
+			validateFunc: func(err error) {
+				s.EqualError(err, "read the trusted root of Sigstore: no network")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			get := func(_ context.Context, url string) ([]byte, error) {
+				if url == releaseURL+"attestations.jsonl" && tc.attestations != "" {
+					return []byte(tc.attestations), nil
+				}
+
+				return nil, errors.New("404 Not Found")
+			}
+			trustedRoot := func(context.Context, string) (root.TrustedMaterial, error) {
+				return sigstore, tc.rootErr
+			}
+
+			tc.validateFunc(cluster.Verify(context.Background(), get, trustedRoot,
+				"1.0.0", "checksums.txt", []byte(tc.data)))
+		})
+	}
 }

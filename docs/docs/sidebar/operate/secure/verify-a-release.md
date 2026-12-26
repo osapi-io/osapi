@@ -43,10 +43,17 @@ does not verify them. Thus verify the osapi that you run the command with.
 
 [`osapi xbuild`](../../usage/cli/xbuild.md) downloads
 `osapi_<version>_ui.tar.gz`, the UI of the release that it builds from, and
-`checksums.txt`. The UI must have the SHA-256 that `checksums.txt` gives for its
-name, or the build stops. The check of `xbuild` reads no attestation. The
-release attests the UI as it attests a binary, so verify it as below to prove
-who built it.
+`checksums.txt`. Before it uses the UI, it makes sure that:
+
+- `checksums.txt` has an attestation in `attestations.jsonl` that passes the
+  check of `osapi cluster apply`: the release workflow of osapi made it, for the
+  tag of that version, and the transparency log of Sigstore has it.
+- The UI has the SHA-256 that `checksums.txt` gives for its name.
+
+When a check does not pass, the build stops and tells the file and the reason.
+The check needs GitHub and `tuf-repo-cdn.sigstore.dev`, as the check of `apply`
+does. A build from a checkout, with `--with github.com/osapi-io/osapi=<dir>`,
+uses the UI of the checkout and checks no attestation.
 
 ## Verify a binary
 

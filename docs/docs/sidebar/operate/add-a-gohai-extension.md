@@ -44,8 +44,9 @@ module from git, with the credentials of git.
 
 The binary builds from the version of the osapi that runs `xbuild`, with the
 flags of its release. It has the UI of that release: `xbuild` downloads the UI
-of the release and checks it against `checksums.txt` of the release. The output
-has the path of the binary, its SHA-256 and the steps after it.
+of the release, and checks it against `checksums.txt` of the release and its
+attestation ([Verify a release](secure/verify-a-release.md)). The output has the
+path of the binary, its SHA-256 and the steps after it.
 
 A development build of osapi has no release to build from. In a checkout of
 osapi, run `just react-build`, then give the checkout as a `--with`:

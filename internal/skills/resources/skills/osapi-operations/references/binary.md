@@ -29,7 +29,9 @@ osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid \
 in, such as a gohai extension. It runs the go command, so the computer needs Go
 on `PATH`. `--with` takes `<package>`, `<package>@<version>` or
 `<package>=<dir>`. The binary builds from the version of this osapi, and has the
-UI of that release. A development build of osapi refuses: give
+UI of that release. xbuild checks the UI against `checksums.txt` of the release
+and its attestation, as `osapi cluster apply` checks a release, and stops when a
+check fails. A development build of osapi refuses: give
 `--with github.com/osapi-io/osapi=<dir>` for a checkout. Then the binary has the
 `ui/dist` of the checkout, and no UI when it has none.
 

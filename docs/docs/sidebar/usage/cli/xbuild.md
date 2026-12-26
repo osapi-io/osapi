@@ -18,10 +18,12 @@ GOPRIVATE=github.com/acme/\*.
 The binary builds from the version of this osapi, and has the UI of that
 release: xbuild downloads osapi_&lt;version&gt;_ui.tar.gz of the release, checks
 it against checksums.txt of the release, and puts it in a copy of the osapi
-module. A development build of osapi has no version that go get can fetch: give
---with github.com/osapi-io/osapi=&lt;dir&gt; for a checkout, whose ui/dist the
-binary gets. Run just react-build there first. With no ui/dist, the binary has
-no UI, and the output says so.
+module. checksums.txt must have an attestation of the release workflow of osapi,
+as osapi cluster apply checks a release, so a download needs GitHub and
+tuf-repo-cdn.sigstore.dev. A development build of osapi has no version that go
+get can fetch: give --with github.com/osapi-io/osapi=&lt;dir&gt; for a checkout,
+whose ui/dist the binary gets. Run just react-build there first. With no
+ui/dist, the binary has no UI, and the output says so.
 
 It prints the path of the binary, its SHA-256, its platform, each --with,
 whether it has the UI, and the steps after it. It writes no audit entry: it

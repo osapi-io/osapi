@@ -78,6 +78,10 @@ type MethodsPublicTestSuite struct {
 	index  string
 	// noBinary makes go build write no binary.
 	noBinary bool
+	// verified are the files that the check of a release checked, and
+	// verifyErr the error of the check.
+	verified  []string
+	verifyErr error
 	// previous is the tracer provider before the sub-test, and recorder has
 	// the spans of the sub-test.
 	previous trace.TracerProvider
@@ -93,6 +97,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.env = map[string]string{}
 	s.files = map[string][]byte{}
 	s.copied, s.index, s.noBinary = "", "", false
+	s.verified, s.verifyErr = nil, nil
 	for _, v := range []string{"v1.3.0", "v1.4.0", "v1.5.0"} {
 		dir := "/mod/osapi@" + v
 		s.Require().NoError(s.fs.MkdirAll(dir+"/ui", 0o755))
@@ -217,9 +222,14 @@ func (s *MethodsPublicTestSuite) run(
 
 func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 	return xbuildcmd.Deps{
-		FS:      s.fs,
-		Run:     s.run,
-		Get:     s.get,
+		FS:  s.fs,
+		Run: s.run,
+		Get: s.get,
+		Verify: func(_ context.Context, version string, name string, data []byte) error {
+			s.verified = append(s.verified, version+" "+name+" "+string(data[:4]))
+
+			return s.verifyErr
+		},
 		Getenv:  func(key string) string { return s.env[key] },
 		Version: "v1.4.0",
 		FIPS:    "v1.26.0-cd900eea",
@@ -520,6 +530,39 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "read go mod download of github.com/osapi-io/osapi@v1.4.0")
+			},
+		},
+		{
+			name: "when it builds from a release, the attestation of checksums.txt is checked",
+			with: []string{raid},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"v1.4.0 checksums.txt aaaa"}, s.verified)
+			},
+		},
+		{
+			name: "when the attestation of checksums.txt does not pass, the build is refused",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.verifyErr = errors.New("checksums.txt of the release v1.4.0 has no " +
+					"attestation that passes")
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "the attestation of checksums.txt does not pass, so xbuild "+
+					"does not trust the UI of the release: checksums.txt of the release v1.4.0 "+
+					"has no attestation that passes")
+				s.Empty(s.copied)
+				s.NotContains(s.spans(), "xbuild.go osapi.subcommand=build")
+			},
+		},
+		{
+			name: "when it builds from a checkout, no attestation is checked",
+			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
+			edit: func(_ *xbuildcmd.Deps) { s.checkout(true) },
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.True(out.UI)
+				s.Empty(s.verified)
 			},
 		},
 		{

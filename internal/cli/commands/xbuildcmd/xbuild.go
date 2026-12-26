@@ -47,7 +47,9 @@ var Group = command.Register(command.Define(
 			"The binary builds from the version of this osapi, and has the UI of that\n"+
 			"release: xbuild downloads osapi_<version>_ui.tar.gz of the release,\n"+
 			"checks it against checksums.txt of the release, and puts it in a copy of\n"+
-			"the osapi module. A development build of osapi has no version that go get\n"+
+			"the osapi module. checksums.txt must have an attestation of the release\n"+
+			"workflow of osapi, as osapi cluster apply checks a release, so a download\n"+
+			"needs GitHub and tuf-repo-cdn.sigstore.dev. A development build of osapi has no version that go get\n"+
 			"can fetch: give --with github.com/osapi-io/osapi=<dir> for a checkout,\n"+
 			"whose ui/dist the binary gets. Run just react-build there first. With no\n"+
 			"ui/dist, the binary has no UI, and the output says so.\n\n"+

@@ -37,6 +37,10 @@ type Deps struct {
 	Run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
 	// Get downloads url.
 	Get func(ctx context.Context, url string) ([]byte, error)
+	// Verify passes when the release workflow of osapi attested data, the
+	// file name of the release of version, as osapi cluster apply checks a
+	// release: cluster.Verify.
+	Verify func(ctx context.Context, version string, name string, data []byte) error
 	// Getenv reads a variable of the environment, such as GOFIPS140.
 	Getenv func(key string) string
 	// Version is the release version of this osapi, such as v1.2.0, or ""

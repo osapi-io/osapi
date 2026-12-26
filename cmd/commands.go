@@ -208,9 +208,12 @@ func init() {
 	})
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
 		return xbuildcmd.Deps{
-			FS:      appFs,
-			Run:     xbuildcmd.Run,
-			Get:     download,
+			FS:  appFs,
+			Run: xbuildcmd.Run,
+			Get: download,
+			Verify: func(ctx context.Context, version string, name string, data []byte) error {
+				return cluster.Verify(ctx, download, trustedRoot, version, name, data)
+			},
 			Getenv:  os.Getenv,
 			Version: releaseVersion(),
 			FIPS:    buildFIPS(),
