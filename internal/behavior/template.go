@@ -301,6 +301,14 @@ func readsOf(
 		out = branch(&n.BranchNode, dot, elem(pipeType(n.Pipe, dot)))
 	case *parse.WithNode:
 		out = branch(&n.BranchNode, dot, pipeType(n.Pipe, dot))
+	case *parse.ChainNode:
+		// (.Fact "x").Field reads Field on the type of the fact x.
+		out = readsOf(n.Node, dot)
+		if p, isPipe := n.Node.(*parse.PipeNode); isPipe {
+			if t := pipeType(p, dot); t != nil {
+				out = append(out, read{n.Field, t})
+			}
+		}
 	}
 
 	return out
@@ -344,7 +352,9 @@ func factKey(
 }
 
 // pipeType is the type of the value of pipe when it is .Fact "<key>" of a
-// fact key of the binary, or nil: the type of another pipe is not known.
+// fact key of the binary, or index of one, such as
+// index (.Fact "interfaces") 0, or nil: the type of another pipe is not
+// known.
 func pipeType(
 	pipe *parse.PipeNode,
 	dot reflect.Type,
@@ -352,13 +362,22 @@ func pipeType(
 	if len(pipe.Cmds) != 1 {
 		return nil
 	}
-	key, ok := factKey(pipe.Cmds[0], dot)
-	if !ok {
+	cmd := pipe.Cmds[0]
+	if key, ok := factKey(cmd, dot); ok {
+		t, _ := facts.Type(key)
+
+		return t
+	}
+	if len(cmd.Args) != 3 {
 		return nil
 	}
-	t, _ := facts.Type(key)
+	fn, isFn := cmd.Args[0].(*parse.IdentifierNode)
+	of, isPipe := cmd.Args[1].(*parse.PipeNode)
+	if !isFn || fn.Ident != "index" || !isPipe {
+		return nil
+	}
 
-	return t
+	return elem(pipeType(of, dot))
 }
 
 // elem is the type of the dot in the body of a range over a value of type

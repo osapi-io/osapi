@@ -419,6 +419,41 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 				"the field of the JSON name ipv4 is .IPv4",
 		},
 		{
+			name: "when a chain reads a field that the fact has it passes",
+			in: deployIn{
+				Content: `{{ (.Fact "test.raid").Disks }}{{ (index (.Fact "interfaces") 0).Name }}`,
+			},
+		},
+		{
+			name:    "when a chain reads a field that the fact does not have",
+			in:      deployIn{Content: `{{ (.Fact "test.raid").Dsks }}`},
+			wantMsg: "content: reads .Dsks on collectorstest.Raid, which has no field Dsks",
+		},
+		{
+			name: "when a chain reads a field of the fact by its JSON name",
+			in:   deployIn{Content: `{{ (.Fact "test.raid").disks }}`},
+			wantMsg: "content: reads .disks on collectorstest.Raid, which has no field disks: " +
+				"the field of the JSON name disks is .Disks",
+		},
+		{
+			name: "when a chain reads a key that is not a fact key",
+			in:   deployIn{Content: `{{ (.Fact "nope.key").X }}`},
+			wantMsg: `content: reads .Fact "nope.key", which is not a fact key: ` +
+				"osapi client agent facts list shows the keys",
+		},
+		{
+			name:    "when a chain reads a field that an item of a list fact does not have",
+			in:      deployIn{Content: `{{ (index (.Fact "interfaces") 0).Nmae }}`},
+			wantMsg: "content: reads .Nmae on facts.NetworkInterface, which has no field Nmae",
+		},
+		{
+			name: "when a chain is on a value whose type is not known, it is not checked",
+			in: deployIn{
+				Content: `{{ (index .Vars "region").X }}{{ (len "ab").Y }}{{ (len "ab" | printf "%d").Z }}`,
+				Vars:    map[string]string{"region": "west"},
+			},
+		},
+		{
 			name:    "when a with over a fact reads a field of a field that is not a struct",
 			in:      deployIn{Content: `{{with .Fact "interface.primary"}}{{.Name}}{{end}}`},
 			wantMsg: "content: reads .Name on string, which has no field Name",
