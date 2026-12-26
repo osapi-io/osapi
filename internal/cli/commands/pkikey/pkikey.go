@@ -61,7 +61,7 @@ var Group = command.Register(command.Define(
 		Fails("no name", GetInput{}).
 		Fails("a name of more than 64 characters", GetInput{Name: strings.Repeat("a", 65)}).
 		Handle(Get),
-	command.Method[CreateInput, Key]("create").
+	command.Method[CreateInput, CreateOutput]("create").
 		Short("Make a key that is not on this host").
 		Long("It makes the key with the name: the signing key of the controller, the\n"+
 			"two keys of the agent, or a random AES-256 key for a vault. The signing\n"+
@@ -76,7 +76,7 @@ var Group = command.Register(command.Define(
 			"copy of a JetStream or a vault key apart from the backup of what it\n"+
 			"encrypts.").
 		Example("--name vault:default").
-		Prints(sampleVault).
+		Prints(sampleCreate).
 		Fails("no name", CreateInput{}).
 		Fails("a name of more than 64 characters", CreateInput{Name: strings.Repeat("a", 65)}).
 		Audits("key.create").
