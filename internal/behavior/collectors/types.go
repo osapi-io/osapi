@@ -21,7 +21,7 @@
 package collectors
 
 // Spec is a collector as gohai collector list --json prints it: the parts
-// that the terms of the spec use.
+// that the terms of the spec and the security policy use.
 type Spec struct {
 	// Name is the name of the collector, such as dns.
 	Name string `json:"name"`

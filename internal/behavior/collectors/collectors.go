@@ -64,20 +64,41 @@ func NewCommand() *cobra.Command {
 // --json. gohai keeps the description of its collectors out of its SDK, so
 // a program reads it from the command.
 func List() ([]Spec, error) {
-	var out bytes.Buffer
-	c := newCommandFn()
-	c.SetOut(&out)
-	c.SetErr(io.Discard)
-	c.SetArgs([]string{"list", "--json"})
-	if err := c.Execute(); err != nil {
-		return nil, fmt.Errorf("%s list: %w", CommandPath, err)
+	var list struct {
+		Items []Spec `json:"items"`
 	}
-	var specs []Spec
-	if err := json.Unmarshal(out.Bytes(), &specs); err != nil {
-		return nil, fmt.Errorf("decode %s list: %w", CommandPath, err)
+	if err := run(CommandPath, newCommandFn(), &list, "list"); err != nil {
+		return nil, err
 	}
 
-	return specs, nil
+	return list.Items, nil
+}
+
+// run runs args with --json on c, and decodes what it prints into v. c
+// runs under a root with the persistent json flag of osapi, because gohai's
+// commands read the flag of the root that mounts them.
+func run(
+	path string,
+	c *cobra.Command,
+	v any,
+	args ...string,
+) error {
+	what := path + " " + strings.Join(args, " ")
+	var out bytes.Buffer
+	root := &cobra.Command{Use: "osapi"}
+	root.PersistentFlags().BoolP("json", "j", false, "")
+	root.AddCommand(c)
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	root.SetArgs(append(append([]string{c.Name()}, args...), "--json"))
+	if err := root.Execute(); err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if err := json.Unmarshal(out.Bytes(), v); err != nil {
+		return fmt.Errorf("decode %s: %w", what, err)
+	}
+
+	return nil
 }
 
 // Append is s with a section of gohai's collectors at the end. When the
@@ -169,7 +190,7 @@ func reads(
 	}
 
 	return "An example's fake host gives, on " + strings.Join(parts, ". On ") +
-		". With content, it reads more under those paths. osapi agent collector get --name " +
+		". With content, it reads more under those paths. " + CommandPath + " get --name " +
 		c.Name + " shows it in full; " + path.Base(c.Package) + " is its package."
 }
 
