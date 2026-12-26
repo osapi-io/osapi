@@ -975,18 +975,6 @@ The full spec, the SDK, the UI client and the API pages, from just generate.
 Use: Change the definition, then generate. A generated file that is wrong is
 fixed in the definition or in internal/controller/endpoint/gen.
 
-## Not supported yet
-
-### `Extensions`
-
-An endpoint in a module other than osapi. osapi loads no endpoint from a
-different module, and the packages that one needs are under internal/. Build
-each endpoint in an osapi checkout, whose go.mod is the module
-github.com/osapi-io/osapi.
-
-Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
-design.
-
 ## Types for values
 
 ### `types.AddressFamily`
@@ -1236,3 +1224,15 @@ SpanStatus is whether the work of a span failed. Values: ok, error.
 Use: A field that takes one of these values: types.SpanStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
+
+## Not supported yet
+
+### `Extensions`
+
+An endpoint in a module other than osapi. osapi loads no endpoint from a
+different module, and the packages that one needs are under internal/. Build
+each endpoint in an osapi checkout, whose go.mod is the module
+github.com/osapi-io/osapi.
+
+Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
+design.

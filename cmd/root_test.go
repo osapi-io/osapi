@@ -37,9 +37,12 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type RootTestSuite struct {
@@ -547,5 +550,24 @@ func (s *RootTestSuite) TestSkillsPointAtNoSource() {
 		if repoPath.MatchString(line) {
 			s.Failf("a user skill points at the source", "%q", strings.TrimSpace(line))
 		}
+	}
+}
+
+// TestSpecsEndWithNotYet: each DSL spec, and the spec of the SDK, ends with
+// what is not built, so an agent that reads to the end stops there and
+// tells the person.
+func (s *RootTestSuite) TestSpecsEndWithNotYet() {
+	specs := map[string]guide.Spec{"sdk": sdkspec.Spec(types.All(), sdkclient.Services())}
+	for _, p := range dslPages() {
+		specs[p.Slug] = p.Spec
+	}
+	for name, spec := range specs {
+		s.Run(name, func() {
+			sections := spec.Sections()
+			s.Require().NotEmpty(sections)
+			last := sections[len(sections)-1]
+			s.Equal(guide.KindNotYet, last.Kind)
+			s.NotEmpty(last.Terms)
+		})
 	}
 }

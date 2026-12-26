@@ -938,3 +938,13 @@ SpanStatus is whether the work of a span failed. Values: ok, error.
 Use: A field that takes one of these values: types.SpanStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
+
+## Not supported yet
+
+### `Extensions`
+
+A local group in a module other than osapi. An extension has behaviors and
+endpoint groups, and no local group. Build each local group in an osapi
+checkout, whose go.mod is the module github.com/osapi-io/osapi.
+
+Use: Stop, and tell the person what is missing. Do not build around it.

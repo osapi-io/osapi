@@ -55,6 +55,7 @@ var Spec = guide.Spec{
 		{Kind: KindWiring, Title: "Wiring"},
 		{Kind: KindCheck, Title: "What holds a group to its rules"},
 		{Kind: KindGenerated, Title: "Generated, never edited"},
+		guide.NotYet,
 	},
 	Terms: []guide.Term{
 		{
@@ -490,6 +491,12 @@ var Spec = guide.Spec{
 			Name: "docs/docs/sidebar/usage/cli/",
 			Does: "The CLI pages, from just cli-docs-generate. The page of a local command comes from .Short, .Long, .Example, .Prints, .Logs and each input field's doc.",
 			When: "Change the definition, then generate. Do not write a CLI page by hand.",
+		},
+		{
+			Kind: guide.KindNotYet,
+			Name: "Extensions",
+			Does: "A local group in a module other than osapi. An extension has behaviors and endpoint groups, and no local group. Build each local group in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
+			When: guide.StopWhen,
 		},
 	},
 }

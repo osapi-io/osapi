@@ -665,7 +665,17 @@ func CurrentChainSpec() guide.Spec {
 		Kinds: append([]guide.Kind(nil), ChainSpec.Kinds...),
 		Terms: append([]guide.Term(nil), ChainSpec.Terms...),
 	}
-	spec.Kinds = append(spec.Kinds, guide.Kind{Kind: KindBlock, Title: "Building blocks"})
+	spec.Kinds = append(
+		spec.Kinds,
+		guide.Kind{Kind: KindBlock, Title: "Building blocks"},
+		guide.NotYet,
+	)
+	spec.Terms = append(spec.Terms, guide.Term{
+		Kind: guide.KindNotYet,
+		Name: "Extensions",
+		Does: "A chain in a module other than osapi, or a building block of one. osapi loads no behavior from a different module, so each step of a chain is a behavior of this binary.",
+		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
+	})
 	for _, b := range All() {
 		if !b.Internal {
 			continue
