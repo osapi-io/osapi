@@ -66,7 +66,7 @@ func List(
 		})
 	}
 
-	return ListOutput{Roles: roles}, nil
+	return ListOutput{Items: roles}, nil
 }
 
 // Get is one role, built-in or of the config, with what it grants.
@@ -79,7 +79,7 @@ func Get(
 	if err != nil {
 		return Role{}, err
 	}
-	for _, r := range all.Roles {
+	for _, r := range all.Items {
 		if r.Name == in.Name {
 			return r, nil
 		}

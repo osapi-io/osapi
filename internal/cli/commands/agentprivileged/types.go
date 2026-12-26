@@ -28,11 +28,17 @@ type NamesInput struct {
 // ListInput is the input of list, which takes none.
 type ListInput struct{}
 
-// ListOutput is the enabled list, and each behavior that it grants: the
-// enabled behaviors and each behavior that they use.
+// ListOutput is each behavior that the enabled list names or grants.
 type ListOutput struct {
-	_       struct{} `title:"Privileged"`
-	Enabled []string `                   json:"enabled"        none:"none"`
-	Granted []string `                   json:"granted"        none:"none"`
-	Next    string   `                   json:"next,omitempty"`
+	_     struct{} `title:"Privileged"`
+	Items []Item   `                   json:"items"          empty:"No behavior is enabled."`
+	Next  string   `                   json:"next,omitempty"`
+}
+
+// Item is a behavior of the enabled list, or a behavior that an enabled
+// behavior uses.
+type Item struct {
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled" doc:"Whether the enabled list names the behavior."`
+	Granted bool   `json:"granted" doc:"Whether the root broker runs work for the behavior: it is enabled, or an enabled behavior uses it. A name of the list that this binary has no behavior for is not granted."`
 }

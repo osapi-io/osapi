@@ -24,17 +24,34 @@ The command prints:
 
 ```ansi
 $ osapi agent privileged enable --name sysctl,hostname
-[1;38;2;0;213;255mPrivileged:[0m
-  [38;2;10;143;176mEnabled:[0m  hostname, sysctl
-  [38;2;10;143;176mGranted:[0m  hostname, sysctl
+[1;38;2;0;213;255mPrivileged (3):[0m
+  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mGRANTED[0m
+  [1mfiles[0m     no       yes
+  [1mhostname[0m  yes      yes
+  [1msysctl[0m    yes      yes
 ```
 
 With `--json`, the command prints:
 
 ```json
 {
-  "enabled": ["hostname", "sysctl"],
-  "granted": ["hostname", "sysctl"]
+  "items": [
+    {
+      "name": "files",
+      "enabled": false,
+      "granted": true
+    },
+    {
+      "name": "hostname",
+      "enabled": true,
+      "granted": true
+    },
+    {
+      "name": "sysctl",
+      "enabled": true,
+      "granted": true
+    }
+  ]
 }
 ```
 

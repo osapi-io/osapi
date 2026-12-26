@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -199,20 +200,20 @@ func read(
 	return privileged.ParseEnabled(data), nil
 }
 
-// output is the enabled list of names, sorted, and what it grants.
+// output is an item for each name of the enabled list and each behavior that
+// it grants, sorted by name.
 func output(
 	names []string,
 ) ListOutput {
-	out := ListOutput{Enabled: slices.Clone(names), Granted: []string{}}
-	slices.Sort(out.Enabled)
-	out.Enabled = slices.Compact(out.Enabled)
-	if out.Enabled == nil {
-		out.Enabled = []string{}
+	granted := behavior.Granted(names)
+	all := slices.Concat(names, slices.Collect(maps.Keys(granted)))
+	slices.Sort(all)
+	out := ListOutput{Items: []Item{}}
+	for _, n := range slices.Compact(all) {
+		out.Items = append(out.Items, Item{
+			Name: n, Enabled: slices.Contains(names, n), Granted: granted[n],
+		})
 	}
-	for n := range behavior.Granted(names) {
-		out.Granted = append(out.Granted, n)
-	}
-	slices.Sort(out.Granted)
 
 	return out
 }

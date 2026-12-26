@@ -25,12 +25,12 @@ const sampleBehavior = "hostname"
 
 // The sample outputs of the examples, which the docs pages show.
 var (
-	sampleEnable = ListOutput{
-		Enabled: []string{sampleBehavior, "sysctl"},
-		Granted: []string{sampleBehavior, "sysctl"},
-	}
-	sampleDisable = ListOutput{
-		Enabled: []string{sampleBehavior},
-		Granted: []string{sampleBehavior},
-	}
+	sampleEnable = ListOutput{Items: []Item{
+		{Name: "files", Granted: true},
+		{Name: sampleBehavior, Enabled: true, Granted: true},
+		{Name: "sysctl", Enabled: true, Granted: true},
+	}}
+	sampleDisable = ListOutput{Items: []Item{
+		{Name: sampleBehavior, Enabled: true, Granted: true},
+	}}
 )

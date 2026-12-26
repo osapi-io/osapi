@@ -118,6 +118,9 @@ func (s *MethodsPublicTestSuite) span(
 
 const enabled = "/etc/osapi/privileged/enabled"
 
+// hostname is the items of an enabled list that names only hostname.
+var hostname = []agentprivileged.Item{{Name: "hostname", Enabled: true, Granted: true}}
+
 // deps are root's, with groups that change when changed.
 func (s *MethodsPublicTestSuite) deps(
 	changed bool,
@@ -196,8 +199,11 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			names:   []string{"sysctl", "hostname", "sysctl"},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"hostname", "sysctl"}, got.Enabled)
-				s.Equal([]string{"files", "hostname", "sysctl"}, got.Granted)
+				s.Equal([]agentprivileged.Item{
+					{Name: "files", Granted: true},
+					{Name: "hostname", Enabled: true, Granted: true},
+					{Name: "sysctl", Enabled: true, Granted: true},
+				}, got.Items)
 				s.Contains(got.Next, "the agent restarted")
 				s.Equal([][]string{{"adm"}}, s.groups)
 				data, err := avfs.ReadFile(s.fs, enabled)
@@ -245,7 +251,7 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"hostname"}, got.Enabled)
+				s.Equal(hostname, got.Items)
 				s.Empty(s.spans.Ended())
 				s.Contains(s.log.String(), "the tracer did not start")
 				s.Len(s.records, 1)
@@ -321,7 +327,7 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			names:    []string{"hostname"},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.ErrorContains(err, "apply the groups to the agent's unit: no unit")
-				s.Equal([]string{"hostname"}, got.Enabled)
+				s.Equal(hostname, got.Items)
 				s.Equal(codes.Error, s.span("agent.privileged.enable").Status().Code)
 				s.Require().Len(s.records, 1)
 				s.Equal("error: apply the groups to the agent's unit: no unit",
@@ -359,8 +365,7 @@ func (s *MethodsPublicTestSuite) TestDisable() {
 			},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"hostname"}, got.Enabled)
-				s.Equal([]string{"hostname"}, got.Granted)
+				s.Equal(hostname, got.Items)
 				s.Require().Len(s.records, 2)
 				s.Equal("sysctl", s.records[1].Behavior)
 				s.Equal("disable", s.records[1].What)
@@ -398,8 +403,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when there is no list, nothing is enabled",
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{}, got.Enabled)
-				s.Equal([]string{}, got.Granted)
+				s.Equal([]agentprivileged.Item{}, got.Items)
 			},
 		},
 		{
@@ -410,8 +414,21 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"sysctl"}, got.Enabled)
-				s.Equal([]string{"files", "sysctl"}, got.Granted)
+				s.Equal([]agentprivileged.Item{
+					{Name: "files", Granted: true},
+					{Name: "sysctl", Enabled: true, Granted: true},
+				}, got.Items)
+			},
+		},
+		{
+			name: "when the list names no behavior of the binary, the name is not granted",
+			setup: func(*agentprivileged.Deps) {
+				s.Require().NoError(s.fs.MkdirAll("/etc/osapi/privileged", 0o755))
+				s.Require().NoError(avfs.WriteFile(s.fs, enabled, []byte("nope\n"), 0o644))
+			},
+			validateFunc: func(got agentprivileged.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]agentprivileged.Item{{Name: "nope", Enabled: true}}, got.Items)
 			},
 		},
 		{

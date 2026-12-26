@@ -30,7 +30,7 @@ const (
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
-	sampleRoles = ListOutput{Roles: []Role{
+	sampleRoles = ListOutput{Items: []Role{
 		{Name: "admin", Source: sourceBuiltIn},
 		{Name: "operator", Source: sourceBuiltIn},
 		{Name: "automation", Source: sourceBuiltIn},

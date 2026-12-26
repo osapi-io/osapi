@@ -42,7 +42,7 @@ With `--json`, the command prints:
 
 ```json
 {
-  "roles": [
+  "items": [
     {
       "name": "admin",
       "source": "built-in",

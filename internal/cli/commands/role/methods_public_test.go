@@ -63,8 +63,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got role.ListOutput, err error) {
 				s.Require().NoError(err)
-				names := make([]string, 0, len(got.Roles))
-				for _, r := range got.Roles {
+				names := make([]string, 0, len(got.Items))
+				for _, r := range got.Items {
 					names = append(names, r.Name+"/"+r.Source)
 				}
 				s.Equal([]string{
@@ -72,12 +72,12 @@ func (s *MethodsPublicTestSuite) TestList() {
 					"auditor/built-in", "read/built-in", "observer/built-in",
 					"ops/config", "security/config",
 				}, names)
-				s.Equal([]string{"trace:read"}, got.Roles[6].Permissions)
-				s.Empty(got.Roles[6].Privileged)
-				s.Equal([]string{"docker:exec"}, got.Roles[7].Privileged)
-				s.Empty(got.Roles[0].Privileged)
+				s.Equal([]string{"trace:read"}, got.Items[6].Permissions)
+				s.Empty(got.Items[6].Privileged)
+				s.Equal([]string{"docker:exec"}, got.Items[7].Privileged)
+				s.Empty(got.Items[0].Privileged)
 				perms, _ := authtoken.RolePermissions("read")
-				s.Equal(authtoken.Strings(perms), got.Roles[4].Permissions)
+				s.Equal(authtoken.Strings(perms), got.Items[4].Permissions)
 			},
 		},
 		{
