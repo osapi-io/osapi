@@ -86,6 +86,19 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 				"use a key of one value, such as interface.primary",
 		},
 		{
+			name: "when the value of a fact holds a reference, it stays as its text",
+			params: map[string]any{
+				"cmd": "echo @fact.hostname and @fact.arch",
+			},
+			facts: &facts.Registration{
+				Architecture: "x86_64",
+			},
+			hostname: "@fact.arch",
+			validateFunc: func(result map[string]any) {
+				s.Equal("echo @fact.arch and x86_64", result["cmd"])
+			},
+		},
+		{
 			name: "when hostname substitution",
 			params: map[string]any{
 				"target": "@fact.hostname",

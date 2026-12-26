@@ -86,31 +86,31 @@ func resolveSlice(
 	return result, nil
 }
 
-// resolveString replaces all @fact.X references in a string.
+// resolveString replaces each @fact.X reference of s, in one pass: a value
+// that it writes is not read again, so a fact whose value holds @fact. stays
+// as its text.
 func resolveString(
 	s string,
 	fr *facts.Registration,
 	hostname string,
 ) (string, error) {
-	if !strings.Contains(s, facts.Prefix) {
-		return s, nil
-	}
+	var out strings.Builder
+	for {
+		start := strings.Index(s, facts.Prefix)
+		if start < 0 {
+			out.WriteString(s)
 
-	result := s
-	for strings.Contains(result, facts.Prefix) {
-		start := strings.Index(result, facts.Prefix)
-		key, end := facts.ReferenceAt(result, start)
-		ref := result[start:end]
-
+			return out.String(), nil
+		}
+		key, end := facts.ReferenceAt(s, start)
 		replacement, err := lookupFact(key, fr, hostname)
 		if err != nil {
-			return "", fmt.Errorf("unresolvable fact reference %q: %w", ref, err)
+			return "", fmt.Errorf("unresolvable fact reference %q: %w", s[start:end], err)
 		}
-
-		result = result[:start] + replacement + result[end:]
+		out.WriteString(s[:start])
+		out.WriteString(replacement)
+		s = s[end:]
 	}
-
-	return result, nil
 }
 
 // lookupFact resolves a fact key to its value, as .Fact of a template does.
