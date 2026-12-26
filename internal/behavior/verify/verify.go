@@ -54,9 +54,10 @@ type Run func(
 
 // Binary is the Run of the osapi binary at path, with flags before the
 // words of each command, such as the -f of a config file. Each command has
-// the span behavior.verify.command. A command that does not start, such as
-// a binary that is not there, is exit -1 with the error on its standard
-// error.
+// the span behavior.verify.command, which has the error status when the
+// command exits with a code that is not 0. A command that does not start,
+// such as a binary that is not there, is exit -1 with the error on its
+// standard error.
 func Binary(
 	path string,
 	flags ...string,
@@ -64,7 +65,6 @@ func Binary(
 	return func(ctx context.Context, stdin string, args ...string) (string, string, int) {
 		ctx, span := opspan.Start(ctx, "osapi-cli", "behavior.verify.command",
 			attribute.String("osapi.command", words(args)))
-		defer span.End()
 		cmd := exec.CommandContext(ctx, path, append(append([]string{}, flags...), args...)...)
 		cmd.Stdin = strings.NewReader(stdin)
 		var stdout, stderr bytes.Buffer
@@ -80,6 +80,8 @@ func Binary(
 			stderr.WriteString(err.Error())
 		}
 		span.SetAttributes(attribute.Int("osapi.exit_code", code))
+		//nolint:errcheck // the exit code and the standard error carry the error
+		_ = opspan.End(span, err)
 
 		return stdout.String(), stderr.String(), code
 	}
@@ -163,6 +165,19 @@ func (r Runner) wait(
 	return d
 }
 
+// cleanupTimeout is the most time that one part of the cleanup of an
+// example runs.
+const cleanupTimeout = 5 * time.Minute
+
+// cleanup is ctx without its cancel, and with cleanupTimeout: the commands
+// that put the target back run also after an interrupt, so that the host
+// does not keep what an example made.
+func cleanup(
+	ctx context.Context,
+) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+}
+
 // pause is the time between two reads of a result that can lag.
 func (r Runner) pause() {
 	time.Sleep(min(time.Second, r.wait(time.Second)))
@@ -236,17 +251,24 @@ func needsInput(
 
 // Behavior runs the reads of b, the examples of its keyed reads and, with
 // Writes, its write examples, each method that runs on the platform of the
-// target. It is the run of osapi dsl behavior verify.
+// target. It is the run of osapi dsl behavior verify. After ctx ends, such
+// as for an interrupt, it starts no new read or example.
 func (r Runner) Behavior(
 	ctx context.Context,
 	b *behavior.Behavior,
 ) []*Finding {
 	var out []*Finding
 	for _, m := range Reads(b) {
+		if ctx.Err() != nil {
+			return out
+		}
 		out = append(out, r.Read(ctx, b, m))
 	}
 	for _, m := range KeyedReads(b) {
 		for _, ex := range r.served(b, m) {
+			if ctx.Err() != nil {
+				return out
+			}
 			out = append(out, r.KeyedRead(ctx, b, m, ex))
 		}
 	}
@@ -255,6 +277,9 @@ func (r Runner) Behavior(
 	}
 	for _, m := range Writes(b) {
 		for _, ex := range r.served(b, m) {
+			if ctx.Err() != nil {
+				return out
+			}
 			out = append(out, r.Example(ctx, b, m, ex))
 		}
 	}
@@ -345,8 +370,9 @@ func (r Runner) KeyedRead(
 // objects that it is Given, it must report the changed of its output, and
 // run again it must report changed: false, with no failed step in its job.
 // Then each read back of ex must answer its want. The items and the objects
-// of ex go again after it, also when it fails, and a behavior with no
-// delete gets its item back. Thus the target is as the run found it.
+// of ex go again after it, also when it fails or ctx ends, and a behavior
+// with no delete gets its item back. Thus the target is as the run found
+// it.
 func (r Runner) Example(
 	ctx context.Context,
 	b *behavior.Behavior,
@@ -363,7 +389,7 @@ func (r Runner) Example(
 		return f
 	}
 	defer r.restore(ctx, f, b)()
-	r.Delete(ctx, f, b, ex.Input)
+	r.reset(ctx, f, b, ex.Input)
 	f.Made = MadeBy(b, ex)
 	defer r.remove(ctx, f, f.Made)
 	if !r.store(ctx, f, ex.Given) || !r.call(ctx, f, b, givenCalls(ex)) {

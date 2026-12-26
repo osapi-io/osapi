@@ -239,7 +239,7 @@ var (
 		Behavior: sampleBehavior, Target: "web-01", Records: "on this host with sudo",
 		Examples: 9, Problems: []verify.Problem{{
 			Example: "sysctl update A managed parameter", Rule: verify.RuleRecorded,
-			Message: `audit: type=1400 : apparmor="ALLOWED" operation="open" ` +
+			Message: `audit: type=1400 : apparmor="DENIED" operation="open" ` +
 				`profile="osapi-agent" name="/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"`,
 			Fix: "Declare the collector read, the program or the label of the record.",
 		}},

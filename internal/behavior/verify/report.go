@@ -29,9 +29,12 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // Finding is the evidence of one read or write example: why it failed, the
@@ -294,7 +297,9 @@ func Output(
 
 // Records reads the records of the agent's policy since since, as root,
 // with RootCommand, and says from where. output runs a command line and
-// returns its standard output, as Output does.
+// returns its standard output, as Output does. The read has the span
+// behavior.verify.records, with where it read and the count of the
+// records.
 func Records(
 	ctx context.Context,
 	output func(ctx context.Context, argv []string) ([]byte, error),
@@ -303,10 +308,16 @@ func Records(
 	since time.Time,
 ) ([]Record, string) {
 	argv, from := RootCommand(shell, euid, RecordsScript(since))
+	ctx, span := opspan.Start(ctx, "osapi-cli", "behavior.verify.records",
+		attribute.String("osapi.records.from", from))
 	out, err := output(ctx, argv)
+	records := ParseRecords(string(out), since)
+	span.SetAttributes(attribute.Int("osapi.records.count", len(records)))
+	//nolint:errcheck // the answer says why the read failed
+	_ = opspan.End(span, err)
 	if err != nil {
 		return nil, fmt.Sprintf("%s failed: %v", from, err)
 	}
 
-	return ParseRecords(string(out), since), from
+	return records, from
 }

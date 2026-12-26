@@ -23,6 +23,7 @@ package behaviordsl_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -605,11 +606,32 @@ var banner = &behavior.Behavior{
 	Methods:   []*behavior.Method{{Name: "list", Verb: types.VerbRead}},
 }
 
+// nameIn is the input of the update of named, a behavior named hostname
+// with a get and an update and no delete, whose example renames the host.
+type nameIn struct {
+	Name string `json:"name"`
+}
+
+var named = &behavior.Behavior{
+	Name: "hostname", CLI: true,
+	Platforms: []*behavior.PlatformProvider{{Name: behavior.PlatformLinux}},
+	Methods: []*behavior.Method{
+		{Name: "get", Verb: types.VerbRead},
+		{
+			Name: "update", Verb: types.VerbWrite, In: reflect.TypeFor[nameIn](),
+			Examples: []behavior.Example{{Doc: "A name", Input: nameIn{Name: "web-02"}}},
+		},
+	},
+}
+
 // The command lines of verify against the agent m1, and their answers.
 const (
 	agentsLine = "client agent list --json"
 	bannerLine = "client node banner list --target m1 --json"
 	agentsJSON = `{"items":[{"hostname":"web-01","machine_id":"m1","os_info":{"family":"debian"}}]}`
+	nameLine   = "client node hostname get --target m1 --json"
+	nameJSON   = `{"results":[{"status":"ok","name":"web-01"}]}`
+	updateJSON = `{"results":[{"status":"ok","changed":false}]}`
 )
 
 func (s *MethodsPublicTestSuite) TestVerify() {
@@ -637,6 +659,27 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 				s.Equal("behavior.verify", spans[0].Name())
 				s.Contains(spans[0].Attributes(), attribute.String("osapi.behavior", "banner"))
 				s.Contains(spans[0].Attributes(), attribute.Int("osapi.verify.examples", 1))
+			},
+		},
+		{
+			name: "when the behavior has a write example, it runs it on the agent of this host, " +
+				"with the names of the run, and puts the host back",
+			in: behaviordsl.VerifyInput{Name: "hostname"},
+			answers: map[string]string{
+				agentsLine: agentsJSON, nameLine: nameJSON,
+				"client node hostname update --target m1 --json --name": updateJSON,
+			},
+			validateFunc: func(got verify.Report, err error, calls []string, _ []sdktrace.ReadOnlySpan) {
+				s.Require().NoError(err)
+				s.Equal(2, got.Examples)
+				own := fmt.Sprintf(
+					"client node hostname update --target m1 --json --name verify-%d-",
+					os.Getpid(),
+				)
+				s.Require().Len(calls, 7)
+				s.True(strings.HasPrefix(calls[3], own))
+				s.True(strings.HasSuffix(calls[3], "-web-02"))
+				s.Equal("client node hostname update --target m1 --json --name web-01", calls[5])
 			},
 		},
 		{
@@ -707,11 +750,20 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
 			var calls []string
 			d := s.deps()
-			d.Behaviors = func() []*behavior.Behavior { return append(behavior.All(), banner) }
+			d.Behaviors = func() []*behavior.Behavior {
+				return append([]*behavior.Behavior{banner, named}, behavior.All()...)
+			}
+			// Each line has the answer of the longest key that starts it.
 			d.Run = func(_ context.Context, _ string, args ...string) (string, string, int) {
 				line := strings.Join(args, " ")
 				calls = append(calls, line)
-				out, ok := tc.answers[line]
+				key := ""
+				for k := range tc.answers {
+					if strings.HasPrefix(line, k) && len(k) > len(key) {
+						key = k
+					}
+				}
+				out, ok := tc.answers[key]
 				if !ok {
 					return "", "no answer", 1
 				}

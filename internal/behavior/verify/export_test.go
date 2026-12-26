@@ -20,16 +20,20 @@
 
 package verify
 
-import "os"
+import (
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
+)
 
-// SetCreateTemp makes the file of an upload with fn.
-func SetCreateTemp(
-	fn func(dir string, pattern string) (*os.File, error),
+// SetHostFS makes the files of an upload on fs.
+func SetHostFS(
+	fs avfs.VFS,
 ) {
-	createTemp = fn
+	hostFS = fs
 }
 
-// ResetCreateTemp makes the file of an upload with os.CreateTemp again.
-func ResetCreateTemp() {
-	createTemp = os.CreateTemp
+// ResetHostFS makes the files of an upload on the file system of the host
+// again.
+func ResetHostFS() {
+	hostFS = osfs.NewWithNoIdm()
 }

@@ -27,6 +27,11 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/behavior/verify"
 )
@@ -264,37 +269,52 @@ func (s *ReportPublicTestSuite) TestRecords() {
 		name         string
 		out          string
 		err          error
-		validateFunc func(records []verify.Record, from string, argv []string)
+		validateFunc func(records []verify.Record, from string, argv []string, span sdktrace.ReadOnlySpan)
 	}{
 		{
-			name: "when the read runs, it is the records since the start, with sudo",
+			name: "when the read runs, it is the records since the start, with sudo, and its span",
 			out:  "audit: type=1400 audit(1765443005.000:2): apparmor=\"DENIED\"\n",
-			validateFunc: func(records []verify.Record, from string, argv []string) {
+			validateFunc: func(records []verify.Record, from string, argv []string, span sdktrace.ReadOnlySpan) {
 				s.Len(records, 1)
 				s.Equal("on this host with sudo", from)
 				s.Equal("sudo", argv[0])
+				s.Equal("behavior.verify.records", span.Name())
+				s.Equal(codes.Unset, span.Status().Code)
+				s.Contains(
+					span.Attributes(),
+					attribute.String("osapi.records.from", "on this host with sudo"),
+				)
+				s.Contains(span.Attributes(), attribute.Int("osapi.records.count", 1))
 			},
 		},
 		{
-			name: "when the read fails, it says why",
+			name: "when the read fails, it says why, and its span failed",
 			err:  errors.New("a password is required"),
-			validateFunc: func(records []verify.Record, from string, _ []string) {
+			validateFunc: func(records []verify.Record, from string, _ []string, span sdktrace.ReadOnlySpan) {
 				s.Nil(records)
 				s.Equal("on this host with sudo failed: a password is required", from)
+				s.Equal(codes.Error, span.Status().Code)
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			spans := tracetest.NewSpanRecorder()
+			before := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(before)
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			ctx, root := otel.Tracer("test").Start(context.Background(), "root")
 			var argv []string
-			records, from := verify.Records(context.Background(),
+			records, from := verify.Records(ctx,
 				func(_ context.Context, a []string) ([]byte, error) {
 					argv = a
 
 					return []byte(tt.out), tt.err
 				}, nil, 1000, at(0))
-			tt.validateFunc(records, from, argv)
+			root.End()
+			s.Require().Len(spans.Ended(), 2)
+			tt.validateFunc(records, from, argv, spans.Ended()[0])
 		})
 	}
 }

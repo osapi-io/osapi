@@ -24,16 +24,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"reflect"
 	"strings"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
-// createTemp makes the file of an upload. A test replaces it.
-var createTemp = os.CreateTemp
+// hostFS is the file system of the files that an upload of an object
+// reads, which a test replaces.
+var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // MethodFor is the method whose input type is the type of input, and its
 // behavior: one of b, or of the parent of b, as After can name.
@@ -94,13 +97,15 @@ func MadeBy(
 }
 
 // remove deletes what m names: each item, with the delete of its behavior,
-// and each object, with osapi client file delete. An object that is not
-// there is not an error.
+// and each object, with osapi client file delete, also after ctx ends. An
+// object that is not there is not an error.
 func (r Runner) remove(
 	ctx context.Context,
 	f *Finding,
 	m Made,
 ) {
+	ctx, cancel := cleanup(ctx)
+	defer cancel()
 	for _, it := range m.Items {
 		r.Delete(ctx, f, it.Behavior, it.Input)
 	}
@@ -111,6 +116,19 @@ func (r Runner) remove(
 				strings.TrimSpace(stderr))
 		}
 	}
+}
+
+// reset runs the delete of b with the fields of input before an example,
+// also after ctx ends: the example starts with its item absent.
+func (r Runner) reset(
+	ctx context.Context,
+	f *Finding,
+	b *behavior.Behavior,
+	input any,
+) {
+	ctx, cancel := cleanup(ctx)
+	defer cancel()
+	r.Delete(ctx, f, b, input)
 }
 
 // Delete runs the delete of b with the fields of input that it takes, and
@@ -196,22 +214,24 @@ func (r Runner) store(
 		if g.Kind != behavior.GivenObject {
 			continue
 		}
-		file, err := createTemp(r.Dir, "osapi-verify-")
+		file, err := hostFS.CreateTemp(r.Dir, "osapi-verify-")
 		if err != nil {
 			f.fail("store %s: %v", g.Path, err)
 
 			return false
 		}
+		name := file.Name()
 		//nolint:errcheck // the upload read the file, or failed
-		defer func() { _ = os.Remove(file.Name()) }()
-		_, err = file.WriteString(g.Content)
-		if err = errors.Join(err, file.Close()); err != nil {
+		defer func() { _ = hostFS.Remove(name) }()
+		// CreateTemp made the file of this run only, and WriteFile fills it.
+		err = errors.Join(file.Close(), hostFS.WriteFile(name, []byte(g.Content), 0o600))
+		if err != nil {
 			f.fail("store %s: %v", g.Path, err)
 
 			return false
 		}
 		_, stderr, code := r.Run(ctx, "", "client", "file", "upload", "--name", g.Path,
-			"--file", file.Name(), "--content-type", string(g.ContentType))
+			"--file", name, "--content-type", string(g.ContentType))
 		if code != 0 {
 			f.fail("client file upload --name %s: exit %d: %s", g.Path, code,
 				strings.TrimSpace(stderr))
@@ -225,8 +245,9 @@ func (r Runner) store(
 
 // restore reads the item of a behavior that has no delete, such as the name
 // of the host, and returns a func that writes it back with update and
-// reads it again. Thus a write example on a live host, which renames it,
-// leaves it as it found it. A behavior with a delete is reset with it.
+// reads it again, also after ctx ends. Thus a write example on a live host,
+// which renames it, leaves it as it found it. A behavior with a delete is
+// reset with it.
 func (r Runner) restore(
 	ctx context.Context,
 	f *Finding,
@@ -248,7 +269,7 @@ func (r Runner) restore(
 	}
 
 	// read is the item of each host, as the input that would write it back.
-	read := func() []any {
+	read := func(ctx context.Context) []any {
 		var inputs []any
 		rows, _, _ := r.rows(ctx, f, CommandLine(b, get, r.Target, nil))
 		for _, row := range rows {
@@ -269,13 +290,15 @@ func (r Runner) restore(
 
 		return inputs
 	}
-	before := read()
+	before := read(ctx)
 
 	return func() {
+		ctx, cancel := cleanup(ctx)
+		defer cancel()
 		for _, in := range before {
 			r.rows(ctx, f, CommandLine(b, update, r.Target, in))
 		}
-		if after := read(); !reflect.DeepEqual(before, after) {
+		if after := read(ctx); !reflect.DeepEqual(before, after) {
 			f.fail("%s is not back as the example found it: %v, then %v", b.Name, before, after)
 		}
 	}

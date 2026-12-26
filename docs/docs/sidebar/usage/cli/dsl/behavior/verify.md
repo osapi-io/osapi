@@ -46,7 +46,7 @@ $ osapi dsl behavior verify --name sysctl
 
 [1;38;2;255;0;255mProblems (1):[0m
   [38;2;176;48;176mEXAMPLE                            [0m[38;2;176;48;176mRULE      [0m[38;2;176;48;176mMESSAGE                                                                          [0m[38;2;176;48;176mFIX[0m
-  sysctl update A managed parameter  recorded  audit: type=1400 : apparmor="ALLOWED" operation="open" profile="osapi-agent" n…  Declare the collector read, the program or the label of the record.
+  sysctl update A managed parameter  recorded  audit: type=1400 : apparmor="DENIED" operation="open" profile="osapi-agent" na…  Declare the collector read, the program or the label of the record.
 
 [1;38;2;255;209;0mFixes:[0m
   [38;2;176;143;0mrecorded:[0m  Declare the collector read, the program or the label of the record.
@@ -65,7 +65,7 @@ With `--json`, the command prints:
     {
       "example": "sysctl update A managed parameter",
       "rule": "recorded",
-      "message": "audit: type=1400 : apparmor=\"ALLOWED\" operation=\"open\" profile=\"osapi-agent\" name=\"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf\"",
+      "message": "audit: type=1400 : apparmor=\"DENIED\" operation=\"open\" profile=\"osapi-agent\" name=\"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf\"",
       "fix": "Declare the collector read, the program or the label of the record."
     }
   ],

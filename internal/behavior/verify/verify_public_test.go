@@ -25,15 +25,18 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -44,6 +47,15 @@ import (
 
 type VerifyPublicTestSuite struct {
 	suite.Suite
+}
+
+// SetupSubTest makes the files of an upload in memory.
+func (s *VerifyPublicTestSuite) SetupSubTest() {
+	verify.SetHostFS(memfs.New())
+}
+
+func (s *VerifyPublicTestSuite) TearDownSubTest() {
+	verify.ResetHostFS()
 }
 
 // keyIn is the input of a write of motd, and delIn the input of its get
@@ -177,19 +189,29 @@ var (
 // script is a Run that answers each command line with the answers of the
 // longest key that starts it, one after the other, and the last one again
 // after them. It answers exit 1 to a line that no key starts. calls is each
-// line that ran.
+// line that ran. As Binary, it answers exit -1 to a command whose ctx
+// ended. When the line is cancelAt, it calls cancel, as an interrupt during
+// that command does.
 type script struct {
-	answers map[string][]answer
-	calls   []string
+	answers  map[string][]answer
+	calls    []string
+	cancelAt string
+	cancel   context.CancelFunc
 }
 
 func (sc *script) run(
-	_ context.Context,
+	ctx context.Context,
 	_ string,
 	args ...string,
 ) (string, string, int) {
 	line := strings.Join(args, " ")
 	sc.calls = append(sc.calls, line)
+	if line == sc.cancelAt {
+		sc.cancel()
+	}
+	if ctx.Err() != nil {
+		return "", ctx.Err().Error(), -1
+	}
 	key := ""
 	for k := range sc.answers {
 		if strings.HasPrefix(line, k) && len(k) > len(key) {
@@ -214,7 +236,7 @@ func (s *VerifyPublicTestSuite) runner(
 ) verify.Runner {
 	return verify.Runner{
 		Run: sc.run, Target: "web-01", Platform: behavior.PlatformDebian, Prefix: "p-",
-		Writes: true, Dir: s.T().TempDir(), Wait: time.Millisecond,
+		Writes: true, Wait: time.Millisecond,
 	}
 }
 
@@ -249,6 +271,7 @@ func (s *VerifyPublicTestSuite) TestBinary() {
 				s.Zero(code)
 				s.Require().Len(spans, 2)
 				s.Equal("behavior.verify.command", spans[0].Name())
+				s.Equal(codes.Unset, spans[0].Status().Code)
 				s.Contains(spans[0].Attributes(), attribute.String("osapi.command", "client node"))
 			},
 		},
@@ -257,16 +280,21 @@ func (s *VerifyPublicTestSuite) TestBinary() {
 			path:  "sh",
 			flags: []string{"-c", "exit 3"},
 			args:  []string{"client"},
-			validateFunc: func(_ string, _ string, code int, _ []sdktrace.ReadOnlySpan) {
+			validateFunc: func(_ string, _ string, code int, spans []sdktrace.ReadOnlySpan) {
 				s.Equal(3, code)
+				s.Require().Len(spans, 2)
+				s.Equal(codes.Error, spans[0].Status().Code)
+				s.Contains(spans[0].Attributes(), attribute.Int("osapi.exit_code", 3))
 			},
 		},
 		{
 			name: "when the binary is not there, the code is -1 with the error",
 			path: "/nonexistent/osapi",
-			validateFunc: func(_ string, stderr string, code int, _ []sdktrace.ReadOnlySpan) {
+			validateFunc: func(_ string, stderr string, code int, spans []sdktrace.ReadOnlySpan) {
 				s.Equal(-1, code)
 				s.Contains(stderr, "no such file")
+				s.Require().Len(spans, 2)
+				s.Equal(codes.Error, spans[0].Status().Code)
 			},
 		},
 	}
@@ -456,10 +484,12 @@ func findingNames(
 
 func (s *VerifyPublicTestSuite) TestBehavior() {
 	tests := []struct {
-		name   string
-		b      func() *behavior.Behavior
-		writes bool
-		want   []string
+		name     string
+		b        func() *behavior.Behavior
+		writes   bool
+		canceled bool
+		cancelAt string
+		want     []string
 	}{
 		{
 			name: "when the run has no writes, it runs the reads and the keyed reads",
@@ -482,16 +512,42 @@ func (s *VerifyPublicTestSuite) TestBehavior() {
 			},
 			want: []string{"motd list"},
 		},
+		{
+			name:     "when the run is interrupted, it starts no read or example",
+			b:        motd,
+			writes:   true,
+			canceled: true,
+			want:     []string{},
+		},
+		{
+			name:     "when the run is interrupted during a read, it starts no keyed read",
+			b:        motd,
+			writes:   true,
+			cancelAt: listLine,
+			want:     []string{"motd list"},
+		},
+		{
+			name:     "when the run is interrupted during a keyed read, it starts no write example",
+			b:        motd,
+			writes:   true,
+			cancelAt: getLine,
+			want:     []string{"motd list", "motd get An item"},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.canceled {
+				cancel()
+			}
 			answers := passing()
 			answers[listLine] = []answer{{stdout: `{"results":[]}`}}
 			answers[getLine] = []answer{item}
-			r := s.runner(&script{answers: answers})
+			r := s.runner(&script{answers: answers, cancelAt: tt.cancelAt, cancel: cancel})
 			r.Writes = tt.writes
-			s.Equal(tt.want, findingNames(r.Behavior(context.Background(), tt.b())))
+			s.Equal(tt.want, findingNames(r.Behavior(ctx, tt.b())))
 		})
 	}
 }
@@ -626,7 +682,7 @@ func (s *VerifyPublicTestSuite) TestKeyedRead() {
 			},
 			validateFunc: func(f *verify.Finding, calls []string) {
 				s.Contains(f.Problems, updateLine+": exit 1: no answer")
-				s.NotContains(calls, getLine)
+				s.Equal([]string{updateLine, deleteLine, deleteLine}, calls)
 			},
 		},
 		{
@@ -870,7 +926,7 @@ func (s *VerifyPublicTestSuite) TestExample() {
 		ex           behavior.Example
 		answers      map[string][]answer
 		setup        func(r *verify.Runner)
-		teardown     func()
+		cancelAt     string
 		validateFunc func(f *verify.Finding, calls []string)
 	}{
 		{
@@ -908,7 +964,7 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			},
 			validateFunc: func(f *verify.Finding, calls []string) {
 				s.Equal([]string{updateLine + ": exit 1: refused"}, f.Problems)
-				s.NotContains(calls, getLine)
+				s.Equal([]string{deleteLine, updateLine, deleteLine}, calls)
 			},
 		},
 		{
@@ -1372,6 +1428,27 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			},
 		},
 		{
+			name:     "when the run is interrupted during the example, the item still goes",
+			answers:  passing(),
+			cancelAt: updateLine,
+			validateFunc: func(f *verify.Finding, calls []string) {
+				s.Equal([]string{updateLine + ": exit -1: context canceled"}, f.Problems)
+				s.Equal([]string{deleteLine, updateLine, deleteLine}, calls)
+			},
+		},
+		{
+			name: "when the run is interrupted during the example of hostname, the name goes back",
+			b:    hostname,
+			answers: map[string][]answer{
+				nameGetLine: {named}, nameBackLine: {result(true)},
+			},
+			cancelAt: nameOwnLine,
+			validateFunc: func(f *verify.Finding, calls []string) {
+				s.Equal([]string{nameOwnLine + ": exit -1: context canceled"}, f.Problems)
+				s.Equal([]string{nameGetLine, nameOwnLine, nameBackLine, nameGetLine}, calls)
+			},
+		},
+		{
 			name: "when the upload fails, the example does not run",
 			ex:   object,
 			answers: map[string][]answer{
@@ -1380,6 +1457,7 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			validateFunc: func(f *verify.Finding, calls []string) {
 				s.Equal([]string{uploadLine + ": exit 1: no answer"}, f.Problems)
 				s.NotContains(calls, objectLine)
+				s.Equal([]string{deleteLine, objDeleteLine}, calls[len(calls)-2:])
 			},
 		},
 		{
@@ -1399,33 +1477,22 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			name:    "when the file of the upload cannot be made, it fails",
 			ex:      object,
 			answers: objectAnswers(),
-			setup: func(*verify.Runner) {
-				verify.SetCreateTemp(func(string, string) (*os.File, error) {
-					return nil, errors.New("no space")
-				})
-			},
-			teardown: verify.ResetCreateTemp,
+			setup:   func(*verify.Runner) { verify.SetHostFS(failing(avfs.FnCreateTemp)) },
 			validateFunc: func(f *verify.Finding, _ []string) {
-				s.Equal([]string{"store p-obj: no space"}, f.Problems)
+				s.Require().Len(f.Problems, 1)
+				s.Contains(f.Problems[0], "store p-obj:")
+				s.Contains(f.Problems[0], "no space")
 			},
 		},
 		{
 			name:    "when the file of the upload cannot be written, it fails",
 			ex:      object,
 			answers: objectAnswers(),
-			setup: func(*verify.Runner) {
-				verify.SetCreateTemp(func(dir string, pattern string) (*os.File, error) {
-					f, err := os.CreateTemp(dir, pattern)
-					s.Require().NoError(err)
-					s.Require().NoError(f.Close())
-
-					return f, nil
-				})
-			},
-			teardown: verify.ResetCreateTemp,
+			setup:   func(*verify.Runner) { verify.SetHostFS(failing(avfs.FnFileWrite)) },
 			validateFunc: func(f *verify.Finding, _ []string) {
 				s.Require().Len(f.Problems, 1)
 				s.Contains(f.Problems[0], "store p-obj:")
+				s.Contains(f.Problems[0], "no space")
 			},
 		},
 	}
@@ -1441,15 +1508,14 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			if tt.ex.Input != nil {
 				ex = tt.ex
 			}
-			sc := &script{answers: tt.answers}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			sc := &script{answers: tt.answers, cancelAt: tt.cancelAt, cancel: cancel}
 			r := s.runner(sc)
 			if tt.setup != nil {
 				tt.setup(&r)
 			}
-			if tt.teardown != nil {
-				defer tt.teardown()
-			}
-			tt.validateFunc(r.Example(context.Background(), b, m, ex), sc.calls)
+			tt.validateFunc(r.Example(ctx, b, m, ex), sc.calls)
 		})
 	}
 }
@@ -1604,3 +1670,21 @@ func (s *VerifyPublicTestSuite) TestAgent() {
 }
 
 func TestVerifyPublicTestSuite(t *testing.T) { suite.Run(t, new(VerifyPublicTestSuite)) }
+
+// failing is a file system in memory on which each call of fn fails, as on
+// a full disk.
+func failing(
+	fn avfs.FnVFS,
+) avfs.VFS {
+	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // SetFailFunc of failfs always gives nil
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
+		if got == fn {
+			return errors.New("no space")
+		}
+
+		return nil
+	})
+
+	return vfs
+}
