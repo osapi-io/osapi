@@ -200,12 +200,15 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 
 func (s *EndpointPublicTestSuite) TestRegister() {
 	tests := []struct {
-		name    string
-		wantErr string
+		name         string
+		validateFunc func(err error)
 	}{
 		{
-			name:    "when a second group has the name, the error names the package of the test",
-			wantErr: "registered by github.com/osapi-io/osapi/pkg/sdk/extension/endpoint_test",
+			name: "when a second group has the name, the error names the package of the test",
+			validateFunc: func(err error) {
+				s.ErrorContains(err,
+					"registered by github.com/osapi-io/osapi/pkg/sdk/extension/endpoint_test")
+			},
 		},
 	}
 
@@ -213,7 +216,7 @@ func (s *EndpointPublicTestSuite) TestRegister() {
 		s.Run(tc.name, func() {
 			endpoint.Register(endpoint.Define("twice", "x"))
 			endpoint.Register(endpoint.Define("twice", "x"))
-			s.ErrorContains(wiring.Take(), tc.wantErr)
+			tc.validateFunc(wiring.Take())
 		})
 	}
 }

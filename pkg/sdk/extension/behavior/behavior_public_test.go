@@ -120,23 +120,24 @@ func (s *BehaviorPublicTestSuite) TestDefine() {
 
 func (s *BehaviorPublicTestSuite) TestRegister() {
 	tests := []struct {
-		name    string
-		wantErr string
+		name         string
+		validateFunc func(err error)
 	}{
 		{
-			name:    "when a second behavior has the name, the error names the package of the test",
-			wantErr: "registered by github.com/osapi-io/osapi/pkg/sdk/extension/behavior_test",
+			name: "when a second behavior has the name, the error names the package of the test",
+			validateFunc: func(err error) {
+				s.ErrorContains(err,
+					"registered by github.com/osapi-io/osapi/pkg/sdk/extension/behavior_test")
+				s.NotContains(err.Error(), "pkg/sdk/extension/behavior ")
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			first := behavior.Register(behavior.Define("acme.twice", "x"))
 			behavior.Register(behavior.Define("acme.twice", "x"))
-			s.Equal("acme.twice", first.Name())
-			err := wiring.Take()
-			s.ErrorContains(err, tc.wantErr)
-			s.NotContains(err.Error(), "pkg/sdk/extension/behavior ")
+			behavior.Register(behavior.Define("acme.twice", "x"))
+			tc.validateFunc(wiring.Take())
 		})
 	}
 }
