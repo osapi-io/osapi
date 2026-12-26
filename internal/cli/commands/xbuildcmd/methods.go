@@ -143,13 +143,18 @@ func result(
 		return Output{}, fmt.Errorf("read the binary: %w", err)
 	}
 	sum := sha256.Sum256(data)
-	platform := cmp.Or(d.Getenv("GOOS"), runtime.GOOS) + "/" +
-		cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH)
-
+	goos := cmp.Or(d.Getenv("GOOS"), runtime.GOOS)
+	platform := goos + "/" + cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH)
 	next := []Step{
 		{Step: path + " version"},
 		{Step: path + " agent extension validate"},
-		{Step: "put " + platform + ": " + path + " in binaries, then osapi cluster apply"},
+	}
+	// binaries of a cluster file has only the platforms of the hosts, which
+	// are Linux.
+	if goos == "linux" {
+		next = append(next, Step{
+			Step: "put " + platform + ": " + path + " in binaries, then osapi cluster apply",
+		})
 	}
 	if p.next != "" {
 		next = append([]Step{{Step: p.next}}, next...)

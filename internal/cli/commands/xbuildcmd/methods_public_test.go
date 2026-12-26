@@ -268,6 +268,9 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 		{
 			name: "when it builds, it gives the path, the SHA-256, the UI and the steps after it",
 			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.env = map[string]string{"GOOS": "linux", "GOARCH": "amd64"}
+			},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
 				s.Equal("/tmp/osapi", out.Path)
@@ -280,9 +283,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal([]xbuildcmd.Step{
 					{Step: "/tmp/osapi version"},
 					{Step: "/tmp/osapi agent extension validate"},
-					{
-						Step: "put " + out.Platform + ": /tmp/osapi in binaries, then osapi cluster apply",
-					},
+					{Step: "put linux/amd64: /tmp/osapi in binaries, then osapi cluster apply"},
 				}, out.Next)
 			},
 		},
@@ -320,6 +321,33 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Require().NoError(err)
 				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=latest"}, s.build().env)
 				s.Equal("linux/arm64", out.Platform)
+			},
+		},
+		{
+			name: "when the platform is not Linux, no step puts the binary in binaries",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.env = map[string]string{"GOOS": "darwin", "GOARCH": "arm64"}
+			},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal("darwin/arm64", out.Platform)
+				s.Equal([]xbuildcmd.Step{
+					{Step: "/tmp/osapi version"},
+					{Step: "/tmp/osapi agent extension validate"},
+				}, out.Next)
+			},
+		},
+		{
+			name: "when a --with names a checkout by a relative path, the output has its absolute path",
+			with: []string{raid, "github.com/osapi-io/osapi=osapi"},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.checkout(true)
+				s.Require().NoError(s.fs.Chdir("/src"))
+			},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal("the checkout /src/osapi", out.UIFrom)
 			},
 		},
 		{
@@ -372,7 +400,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal("-ldflags=-s -w", s.build().args[3])
 				s.True(out.UI)
 				s.Equal("the checkout /src/osapi", out.UIFrom)
-				s.Len(out.Next, 3)
+				s.Equal("/tmp/osapi version", out.Next[0].Step)
 			},
 		},
 		{

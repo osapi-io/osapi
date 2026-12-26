@@ -89,6 +89,8 @@ func withUI(
 	query := o.Version
 	if at >= 0 {
 		if dir := o.With[at].Dir; dir != "" {
+			//nolint:errcheck // the builder takes the Abs of the directory too
+			dir, _ = d.FS.Abs(dir)
 			if _, err := d.FS.Stat(d.FS.Join(dir, uiDir, "index.html")); err != nil {
 				return program{next: "run just react-build in " + dir +
 					", then this xbuild again, for a binary with the UI"}, nil
