@@ -398,9 +398,18 @@ var (
 func Register(
 	g *Group,
 ) *Group {
+	return RegisterBy(g, wiring.Caller())
+}
+
+// RegisterBy is Register for a package that registers g for the package by,
+// such as the extension kit of the SDK for the package that called it. The
+// error of a second registration names by.
+func RegisterBy(
+	g *Group,
+	by string,
+) *Group {
 	registryMu.Lock()
 	defer registryMu.Unlock()
-	by := wiring.Caller()
 	if _, ok := registry[g.Name]; ok {
 		wiring.Duplicate("endpoint group", g.Name, registeredBy[g.Name], by)
 
