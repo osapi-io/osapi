@@ -637,6 +637,8 @@ func (s *store) local(
 
 // sum is the SHA-256 of the binary of platform, as hex: of a binary on
 // this computer, or from checksums.txt of the release, which it verifies.
+// A binary with extensions has no release, so it needs a binary on this
+// computer for each platform.
 func (s *store) sum(
 	ctx context.Context,
 	platform string,
@@ -659,6 +661,11 @@ func (s *store) sum(
 		s.from[platform] = BinaryResult{Platform: platform, Source: path}
 
 		return s.sums[platform], nil
+	}
+	if len(s.d.Extensions) > 0 {
+		return "", fmt.Errorf("this binary has the extensions %s, which a release does not "+
+			"have: give the binary of %s that osapi xbuild built in binaries of the cluster file",
+			strings.Join(s.d.Extensions, ", "), platform)
 	}
 	if s.checksums == nil {
 		sums, err := s.get(ctx, checksumsFile)

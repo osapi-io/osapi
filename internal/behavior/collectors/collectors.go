@@ -105,6 +105,17 @@ func ExtensionItems() ([]Item, error) {
 	return list.Items, nil
 }
 
+// ExtensionNames are the names of the gohai extensions of the binary, in
+// the order of gohai.Extensions.
+func ExtensionNames() []string {
+	names := []string{}
+	for _, e := range gohai.Extensions() {
+		names = append(names, e.Name())
+	}
+
+	return names
+}
+
 // List is each collector of the binary, the built-ins of gohai and then its
 // gohai extensions, as gohai's commands print them with --json: collector
 // list, and extension get for each extension. gohai keeps the description

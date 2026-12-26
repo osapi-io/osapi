@@ -25,11 +25,16 @@ import (
 	"fmt"
 	"io"
 	"runtime/debug"
+	"slices"
 	"strings"
 )
 
 // mainPackage is the main package of osapi, which go build . records.
 const mainPackage = "github.com/osapi-io/osapi"
+
+// xbuildPackage is the main package of a binary that osapi xbuild built:
+// osapi with extensions, whose build info has the osapi module.
+const xbuildPackage = "osapi.invalid/xbuild"
 
 // Build is what a Go binary records of its build: its main package, and the
 // system and the CPU that it is for, as Go names them. It is empty for a file
@@ -41,7 +46,8 @@ type Build struct {
 }
 
 // BuildOf is the build of data, the content of a binary, whose build info read
-// reads, such as debug/buildinfo.Read.
+// reads, such as debug/buildinfo.Read. The main package of a binary that
+// osapi xbuild built is osapi.
 func BuildOf(
 	read func(r io.ReaderAt) (*debug.BuildInfo, error),
 	data []byte,
@@ -51,6 +57,11 @@ func BuildOf(
 		return Build{}
 	}
 	b := Build{Main: info.Path}
+	if info.Path == xbuildPackage && slices.ContainsFunc(info.Deps, func(m *debug.Module) bool {
+		return m.Path == mainPackage
+	}) {
+		b.Main = mainPackage
+	}
 	for _, s := range info.Settings {
 		switch s.Key {
 		case "GOOS":

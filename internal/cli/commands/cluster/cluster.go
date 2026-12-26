@@ -44,7 +44,9 @@ var Group = command.Register(command.Define(
 			"no password. It copies osapi of this build to a host whose binary does\n"+
 			"not have its SHA-256: this binary, or for a host of another OS or CPU\n"+
 			"the path of binaries in the file, or else the binary of the release of\n"+
-			"this build. It verifies the checksums.txt of the release, and each\n"+
+			"this build. A binary with extensions, which osapi xbuild built, has no\n"+
+			"release: the run refuses a platform with no path in binaries, and\n"+
+			"downloads nothing. It verifies the checksums.txt of the release, and each\n"+
 			"binary that it downloads, with attestations.jsonl of the release: the\n"+
 			"release workflow of osapi signed them for the tag of this build. When\n"+
 			"one does not pass, the run stops before it copies the binary, and the\n"+

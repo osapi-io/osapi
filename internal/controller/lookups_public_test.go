@@ -136,7 +136,9 @@ func (s *LookupsPublicTestSuite) TestInstallObject() {
 		name   string
 		target string
 		// main is the main package of the object, for linux/amd64.
-		main    string
+		main string
+		// deps are the modules of the build info of the object.
+		deps    []string
 		infoErr error
 		readErr error
 		listErr error
@@ -174,6 +176,17 @@ func (s *LookupsPublicTestSuite) TestInstallObject() {
 			want:   "object: the object osapi-1.1.0 is not an osapi binary (rule install_object)",
 		},
 		{
+			name:   "when osapi xbuild built the object, with the osapi module, the input is valid",
+			target: "m-1", main: "osapi.invalid/xbuild", deps: []string{osapi},
+		},
+		{
+			name:   "when the main package of xbuild has no osapi module, it is refused",
+			target: "m-1",
+			main:   "osapi.invalid/xbuild",
+			deps:   []string{"github.com/acme/gohai-raid"},
+			want:   "object: the object osapi-1.1.0 is not an osapi binary (rule install_object)",
+		},
+		{
 			name:    "when the object does not exist, it is refused",
 			target:  "m-1",
 			infoErr: jetstream.ErrObjectNotFound,
@@ -204,7 +217,12 @@ func (s *LookupsPublicTestSuite) TestInstallObject() {
 				s.Require().NoError(err)
 				s.Equal("amd64", string(content))
 
-				return &debug.BuildInfo{Path: tc.main, Settings: []debug.BuildSetting{
+				var deps []*debug.Module
+				for _, d := range tc.deps {
+					deps = append(deps, &debug.Module{Path: d, Version: "v0.0.0"})
+				}
+
+				return &debug.BuildInfo{Path: tc.main, Deps: deps, Settings: []debug.BuildSetting{
 					{Key: "GOOS", Value: "linux"}, {Key: "GOARCH", Value: "amd64"},
 				}}, nil
 			})

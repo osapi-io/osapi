@@ -212,6 +212,24 @@ func (s *CollectorsPublicTestSuite) TestExtensionItems() {
 	}
 }
 
+func (s *CollectorsPublicTestSuite) TestExtensionNames() {
+	tests := []struct {
+		name string
+		want []string
+	}{
+		{
+			name: "when the binary has a gohai extension, it has its name",
+			want: []string{collectorstest.Name},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, collectors.ExtensionNames())
+		})
+	}
+}
+
 func (s *CollectorsPublicTestSuite) TestAppend() {
 	base := guide.Spec{
 		Kinds: []guide.Kind{{Kind: "definition", Title: "Definition"}},

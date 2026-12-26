@@ -14,57 +14,59 @@ OpenSSH does. The key of each host, and of the jump host, must be in
 ~/.ssh/known_hosts, and the user needs sudo with no password. It copies osapi of
 this build to a host whose binary does not have its SHA-256: this binary, or for
 a host of another OS or CPU the path of binaries in the file, or else the binary
-of the release of this build. It verifies the checksums.txt of the release, and
-each binary that it downloads, with attestations.jsonl of the release: the
-release workflow of osapi signed them for the tag of this build. When one does
-not pass, the run stops before it copies the binary, and the error has the file
-and the reason. A download needs GitHub, and tuf-repo-cdn.sigstore.dev for the
-public keys of Sigstore. The run does not verify this binary or a path of
-binaries. The output has the source of the binary of each platform, and whether
-the run verified it. A host whose binary has the SHA-256 of checksums.txt needs
-no download of it, and a run downloads the binary of each platform once. Then it
-runs osapi install --url on the host of NATS and the controller, and makes an
-admin token. A second run keeps the token of osapi.yaml in the directory of the
-cluster file, when it is an admin token for the URL that lives for 30 days more,
-and the controller accepts it. A new build restarts NATS, which signs the
-permissions of its roles again, so a new subject or bucket is not refused. The
-two roles can also be on two hosts. It then runs osapi install --nats on the
-one, copies the credentials and the certificate that NATS made to the other on
-the standard input of the session, runs osapi install --controller there, and
-copies the public key of the controller to the host of NATS. Each host must
-reach port 4222 of the host of NATS, at its address in the file. Neither role
-moves to a different host later: the run refuses it before it changes a host,
-and so it refuses a new address of a NATS that has a host of its own. It also
-refuses a host with a key file of an osapi from before the hybrid keys, such as
-controller.key, because this build does not read it. Such a cluster needs a new
-install: run osapi cluster reset with the file, then osapi cluster apply. On
-each other host it runs osapi install --agent with a join token of one use, with
-the labels of the host, which goes on the standard input of the session, never
-in a file or an argument. Each install gets the labels and the privileged
-behaviors of its host, and the tracing of the file, with its TLS. With tls in
-the file, it first writes osapi-cluster.conf, a drop-in of the unit of NATS and
-of the controller, which loads the cert_file and the key_file of tls.nats and
-tls.api on that host as credentials, and the install gets --tls-credentials,
-which names them in the TLS of each config. The controller loads those of NATS
-when NATS is on its host, and connects to NATS at the host of the url, which the
-certificate names. A unit that runs starts again after the install when a file
-of tls differs from the copy that the unit loaded, such as a renewed
-certificate. tls.api needs an https url. On a host that has the config of an
-agent, it runs the install again with no join token. Thus a second run gives
-each host the build of this run and the labels of the file, and the install
-restarts each component whose binary or config changed. Such a host is updated
-in the output, or unchanged when the run changed nothing on it: its build, its
-configs, its units, its drop-ins and its labels had the values of the run. A
-spec that is the one of the controller gets no new revision, and the output has
-the revision of the controller. It then reads the config that the controller
-keeps for the agent of each such host, and sets the labels of the file there
-when they differ: the agent applies them at once, with no restart. Each host
-names its agent with hostname: two hosts with one name stop the run, and so does
-an agent that has neither the name nor an address of its host. For an https URL,
-it trusts only the certificate whose fingerprint the host of the controller
-reports, so a self-signed one works. Then it enables install on each host, with
-osapi agent privileged enable, and reads the machine ID of the agent with osapi
-pki key get. It uploads the binary of each platform to the object store as
+of the release of this build. A binary with extensions, which osapi xbuild
+built, has no release: the run refuses a platform with no path in binaries, and
+downloads nothing. It verifies the checksums.txt of the release, and each binary
+that it downloads, with attestations.jsonl of the release: the release workflow
+of osapi signed them for the tag of this build. When one does not pass, the run
+stops before it copies the binary, and the error has the file and the reason. A
+download needs GitHub, and tuf-repo-cdn.sigstore.dev for the public keys of
+Sigstore. The run does not verify this binary or a path of binaries. The output
+has the source of the binary of each platform, and whether the run verified it.
+A host whose binary has the SHA-256 of checksums.txt needs no download of it,
+and a run downloads the binary of each platform once. Then it runs osapi install
+--url on the host of NATS and the controller, and makes an admin token. A second
+run keeps the token of osapi.yaml in the directory of the cluster file, when it
+is an admin token for the URL that lives for 30 days more, and the controller
+accepts it. A new build restarts NATS, which signs the permissions of its roles
+again, so a new subject or bucket is not refused. The two roles can also be on
+two hosts. It then runs osapi install --nats on the one, copies the credentials
+and the certificate that NATS made to the other on the standard input of the
+session, runs osapi install --controller there, and copies the public key of the
+controller to the host of NATS. Each host must reach port 4222 of the host of
+NATS, at its address in the file. Neither role moves to a different host later:
+the run refuses it before it changes a host, and so it refuses a new address of
+a NATS that has a host of its own. It also refuses a host with a key file of an
+osapi from before the hybrid keys, such as controller.key, because this build
+does not read it. Such a cluster needs a new install: run osapi cluster reset
+with the file, then osapi cluster apply. On each other host it runs osapi
+install --agent with a join token of one use, with the labels of the host, which
+goes on the standard input of the session, never in a file or an argument. Each
+install gets the labels and the privileged behaviors of its host, and the
+tracing of the file, with its TLS. With tls in the file, it first writes
+osapi-cluster.conf, a drop-in of the unit of NATS and of the controller, which
+loads the cert_file and the key_file of tls.nats and tls.api on that host as
+credentials, and the install gets --tls-credentials, which names them in the TLS
+of each config. The controller loads those of NATS when NATS is on its host, and
+connects to NATS at the host of the url, which the certificate names. A unit
+that runs starts again after the install when a file of tls differs from the
+copy that the unit loaded, such as a renewed certificate. tls.api needs an https
+url. On a host that has the config of an agent, it runs the install again with
+no join token. Thus a second run gives each host the build of this run and the
+labels of the file, and the install restarts each component whose binary or
+config changed. Such a host is updated in the output, or unchanged when the run
+changed nothing on it: its build, its configs, its units, its drop-ins and its
+labels had the values of the run. A spec that is the one of the controller gets
+no new revision, and the output has the revision of the controller. It then
+reads the config that the controller keeps for the agent of each such host, and
+sets the labels of the file there when they differ: the agent applies them at
+once, with no restart. Each host names its agent with hostname: two hosts with
+one name stop the run, and so does an agent that has neither the name nor an
+address of its host. For an https URL, it trusts only the certificate whose
+fingerprint the host of the controller reports, so a self-signed one works. Then
+it enables install on each host, with osapi agent privileged enable, and reads
+the machine ID of the agent with osapi pki key get. It uploads the binary of
+each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
 the controller with the admin token. The spec has the tracing and the config of
 the file in the config of each component. The install does not set the keys of
