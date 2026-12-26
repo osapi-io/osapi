@@ -72,13 +72,16 @@ func inContainer(
 	return err == nil && facts.Virtualization.InContainer()
 }
 
+// newGohaiFn is gohai.New, which a test replaces.
+var newGohaiFn = gohai.New
+
 // gohaiFacts collects the facts that opts select, until ctx ends. Then
 // gohai returns the facts that it has.
 func gohaiFacts(
 	ctx context.Context,
 	opts ...gohai.Option,
 ) (*gohai.Facts, error) {
-	g, err := gohai.New(opts...)
+	g, err := newGohaiFn(opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +104,11 @@ func Setup(
 	plat := detectFn()
 	if plat == family.Darwin {
 		return nil, nil, ErrNotLinux
+	}
+	// gohai refuses a gohai extension that breaks a rule of registration,
+	// such as two with one name. Then each collection of the facts fails.
+	if _, err := newGohaiFn(gohai.WithCollectors(factNames()...)); err != nil {
+		return nil, nil, fmt.Errorf("the fact collectors of the agent: %w", err)
 	}
 	cfg, err := joinNATS(ctx, log, fs, cfg)
 	if err != nil {

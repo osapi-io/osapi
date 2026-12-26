@@ -22,13 +22,17 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
 )
@@ -36,6 +40,25 @@ import (
 // factCollectors are the gohai collectors whose facts the agent stores.
 var factCollectors = []string{
 	"kernel", "hostname", "cpu", "init", "package_mgr", "network", "virtualization",
+}
+
+// maxExtensionFact is the largest fact of a gohai extension, as JSON, that
+// the agent keeps. writeFacts puts all the facts of a host in one entry of
+// the facts bucket, and a larger fact could take the entry over the NATS
+// payload limit of 1 MiB: then each write fails, and the facts of the host
+// go away after the TTL of the bucket.
+const maxExtensionFact = 64 << 10
+
+// factNames are the collectors of the facts of the agent: factCollectors,
+// and each gohai extension of the binary. It names an extension that is
+// opt-in too, because the build selected it.
+func factNames() []string {
+	names := slices.Clone(factCollectors)
+	for _, e := range gohai.Extensions() {
+		names = append(names, e.Name())
+	}
+
+	return names
 }
 
 // collectFactsFn collects the facts of the host (injectable for testing).
@@ -48,12 +71,12 @@ const (
 	familyDual  = "dual"
 )
 
-// collectFacts collects the facts of the host with gohai's factCollectors,
-// until ctx ends.
+// collectFacts collects the facts of the host with the collectors of
+// factNames, until ctx ends.
 func collectFacts(
 	ctx context.Context,
 ) (*gohai.Facts, error) {
-	return gohaiFacts(ctx, gohai.WithCollectors(factCollectors...))
+	return gohaiFacts(ctx, gohai.WithCollectors(factNames()...))
 }
 
 // defaultFactsInterval is the fallback fact refresh period when no config
@@ -116,6 +139,7 @@ func (a *Agent) writeFacts(
 	}
 
 	reg := factsFromGohai(f)
+	reg.Facts = a.extensionFacts(ctx, f)
 	a.cpuCount.Store(int64(reg.CPUCount))
 	a.cachedFacts.Store(&reg)
 	// A change of the primary address is an event of the timeline.
@@ -152,6 +176,62 @@ func failedCollector(
 	}
 
 	return "", ""
+}
+
+// extensionFacts is the fact of each gohai extension of the binary in f, by
+// its name, or nil when there is none. A failed extension does not stop the
+// built-in facts: extensionFacts leaves it out, and also a fact over
+// maxExtensionFact, with a warning and an event on the span of the run.
+func (a *Agent) extensionFacts(
+	ctx context.Context,
+	f *gohai.Facts,
+) map[string]any {
+	// Facts.Fact needs a collector.Key, and an extension of gohai.Extensions
+	// has only its name. The JSON of f has each fact under its name.
+	var all map[string]json.RawMessage
+	data, err := marshalJSON(f)
+	if err == nil {
+		err = unmarshalJSON(data, &all)
+	}
+	out := map[string]any{}
+	for _, e := range gohai.Extensions() {
+		name := e.Name()
+		raw, ok := all[name]
+		switch {
+		case err != nil:
+			a.leaveOutFact(ctx, name, "decode the facts: "+err.Error())
+		case f.Status[name] == gohai.StatusFailed:
+			a.leaveOutFact(ctx, name, f.Errors[name])
+		case len(raw) > maxExtensionFact:
+			a.leaveOutFact(ctx, name, fmt.Sprintf(
+				"the fact has %d bytes, over the limit of %d", len(raw), maxExtensionFact))
+		case ok:
+			var v any
+			//nolint:errcheck // raw is a part of the JSON that decoded above
+			_ = json.Unmarshal(raw, &v)
+			out[name] = v
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+
+	return out
+}
+
+// leaveOutFact logs that the agent leaves out the fact of the gohai
+// extension name, and why, and adds it as an event to the span of ctx.
+func (a *Agent) leaveOutFact(
+	ctx context.Context,
+	name string,
+	why string,
+) {
+	a.factsLogger.Warn("leave out the fact of a gohai extension",
+		slog.String("extension", name), slog.String("error", why))
+	trace.SpanFromContext(ctx).AddEvent("facts.extension_left_out", trace.WithAttributes(
+		attribute.String("extension", name),
+		attribute.String("error", why),
+	))
 }
 
 // GetFacts returns the agent's current facts as a flat map suitable for

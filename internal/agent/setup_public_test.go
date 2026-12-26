@@ -64,6 +64,7 @@ func (s *SetupPublicTestSuite) SetupSubTest() {
 
 func (s *SetupPublicTestSuite) TearDownSubTest() {
 	agent.ResetPlatformFns()
+	agent.ResetNewGohaiFn()
 }
 
 // freePort returns a port that nothing listens on now.
@@ -143,6 +144,16 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				)
 			},
 			wantErr: "the agent runs on Linux only",
+		},
+		{
+			name: "when gohai refuses the gohai extensions, the agent does not start",
+			cfg:  func() config.Config { return agentConfig(s.T()) },
+			setup: func() {
+				agent.SetNewGohaiFn(func(...gohai.Option) (*gohai.Gohai, error) {
+					return nil, errors.New(`gohai.Register got two extensions named "test.raid"`)
+				})
+			},
+			wantErr: `the fact collectors of the agent: gohai.Register got two extensions named "test.raid"`,
 		},
 		{
 			name: "when the config names no file buckets makes the agent without them",

@@ -1447,3 +1447,15 @@ var (
 	origJoinRoots             = joinRoots
 	origConsumerFirstWait     = consumerFirstWait
 )
+
+// SetNewGohaiFn replaces gohai.New, for a test of the gohai that it refuses.
+func SetNewGohaiFn(
+	fn func(opts ...gohai.Option) (*gohai.Gohai, error),
+) {
+	newGohaiFn = fn
+}
+
+// ResetNewGohaiFn puts gohai.New back.
+func ResetNewGohaiFn() {
+	newGohaiFn = gohai.New
+}
