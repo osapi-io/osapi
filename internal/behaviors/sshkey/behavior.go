@@ -27,9 +27,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The examples' keys, made with ssh-keygen -t ed25519, and their
@@ -86,7 +86,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("User SSH key"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Security),
+	behavior.Area(types.AreaSecurity),
 	behavior.CLI,
 	behavior.Of(user.Behavior),
 	behavior.Requires(user.Behavior),

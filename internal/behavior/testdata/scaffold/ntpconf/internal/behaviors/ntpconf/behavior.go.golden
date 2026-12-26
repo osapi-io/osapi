@@ -22,9 +22,9 @@
 package ntpconf
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the ntpconf definition. The routes, the agent's dispatch, the
@@ -34,7 +34,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"ntpconf", "The NTP config",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Config(defaults),
 	behavior.Requires(managedfile.Behavior),

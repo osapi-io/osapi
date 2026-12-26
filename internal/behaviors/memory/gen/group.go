@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	memory "github.com/osapi-io/osapi/internal/behaviors/memory"
@@ -47,7 +46,7 @@ func HandleGet(
 var Group = endpoint.Define(
 	"memory",
 	"Get the memory usage of target hosts",
-	endpoint.Area(area.Hardware),
+	endpoint.Area(types.AreaHardware),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("memory_operations", "Memory", "Get the memory usage of target hosts"),

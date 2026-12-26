@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	dns "github.com/osapi-io/osapi/internal/behaviors/network/dns"
@@ -118,7 +117,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"dns",
 	"The DNS resolvers of each interface of the host",
-	endpoint.Area(area.Networking),
+	endpoint.Area(types.AreaNetworking),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("dns_operations", "DNS", "The DNS resolvers of each interface of the host"),

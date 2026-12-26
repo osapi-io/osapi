@@ -27,7 +27,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -868,7 +867,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when a .Before step has the method's input in and out, it breaks no rule",
 			b: behavior.Define("account", "Accounts", behavior.Node, onLinux,
-				behavior.API, behavior.Area(area.Config),
+				behavior.API, behavior.Area(types.AreaConfig),
 				behavior.Write("update", setPassword).Describe("Update").Before(hashStep).
 					Fails("no name", pwIn{}, "name"),
 			),
@@ -881,7 +880,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				behavior.API,
 				behavior.CLI,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				onLinux,
 				behavior.Read("get", get).Key("key").Describe("Get").
 					Example("A key", getIn{Key: "a"}, entry{Key: "a"}).
@@ -908,7 +907,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				behavior.API,
 				behavior.CLI,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				onLinux,
 				behavior.Read("list", readList).Describe("List").
 					Example("Each key", getIn{Key: "a"}, []entry{{Key: "a"}}).
@@ -927,7 +926,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				behavior.API,
 				behavior.CLI,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				onLinux,
 				behavior.Read("get", get).Key("key").Describe("Get").
 					Example("A key", getIn{Key: "a"}, entry{Key: "a"},
@@ -958,7 +957,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				behavior.API,
 				behavior.CLI,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				onLinux,
 				behavior.Read("list", readNames).Describe("List").
 					Example("Each name", getIn{Key: "a"}, []string{"a"}).
@@ -973,7 +972,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when a .Before step is not func(context.Context, In) (In, error)",
 			b: behavior.Define("account", "Accounts", behavior.Node, onLinux,
-				behavior.API, behavior.Area(area.Config),
+				behavior.API, behavior.Area(types.AreaConfig),
 				behavior.Write("update", setPassword).Describe("Update").
 					Before(func(pwIn) pwIn { return pwIn{} }).
 					Fails("no name", pwIn{}, "name"),
@@ -991,7 +990,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		{
 			name: "when a .Before step has no secret field to keep out of the job",
 			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
-				behavior.API, behavior.Area(area.Config),
+				behavior.API, behavior.Area(types.AreaConfig),
 				behavior.Write("update", set).Describe("Update").Key("key").
 					Before(func(_ context.Context, in getIn) (getIn, error) { return in, nil }).
 					Fails("no key", getIn{}, "key"),
@@ -1006,7 +1005,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.API,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				behavior.Write("update", func(context.Context, testProvider, badBeforeIn) (result, error) {
 					return result{}, nil
 				}).
@@ -1088,7 +1087,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.API,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				behavior.Read("list", func(context.Context, testProvider, onlySecret) ([]entry, error) {
 					return nil, nil
 				}).
@@ -1104,7 +1103,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.API,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				behavior.Read("list", func(context.Context, testProvider, localSecret) ([]entry, error) {
 					return nil, nil
 				}).
@@ -1120,7 +1119,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.API,
-				behavior.Area(area.Config),
+				behavior.Area(types.AreaConfig),
 				behavior.Write("update", func(context.Context, testProvider, secretKeyIn) (result, error) {
 					return result{}, nil
 				}).

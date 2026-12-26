@@ -23,14 +23,13 @@
 package literals
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var (
 	_ = behavior.Platform[struct{}, struct{}]("debain", nil)
-	_ = behavior.Area(area.Name("hardwar"))
+	_ = behavior.Area(types.Area("hardwar"))
 	_ = []types.Permission{"helth:read"}
 	_ = behavior.Platform[struct{}, struct{}](behavior.PlatformDebian, nil)
 	_ = "plain"

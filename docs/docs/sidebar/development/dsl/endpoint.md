@@ -25,14 +25,14 @@ internal/controller/endpoints/all.
 
 ## Options of Define
 
-### `Area(area.Name)`
+### `Area(types.Area)`
 
 Puts the group's operations in an area, one of area.All: the folder of the SDK's
 page and of the group's reference page, and its section of the docs site's SDK
 menu. The UI's Behaviors page shows the behaviors of an area, not the endpoints.
 The spec gives each operation its area as x-osapi-area. Use a constant of
-package area, such as area.Fleet. area.All has the label and the order of each
-area.
+types.Area, such as types.AreaFleet. area.All has the label and the order of
+each area.
 
 Use: In each group. endpoint validate refuses a group with none.
 

@@ -29,7 +29,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -57,7 +56,7 @@ type Behavior struct {
 	Placement Placement
 	// Area is the area of the behavior's operations, one of area.All. Area
 	// sets it.
-	Area area.Name
+	Area types.Area
 	// Parent is the behavior this one is nested under, set with Of or
 	// Under: a user's SSH keys are under the user. Nil for a behavior of
 	// the host.
@@ -170,12 +169,12 @@ var API Option = optionFunc(func(b *Behavior) { b.API = true })
 var CLI Option = optionFunc(func(b *Behavior) { b.CLI = true })
 
 // Area puts a served behavior in an area, one of area.All:
-// Area(area.Hardware) puts disk under Hardware on the UI's Behaviors page,
+// Area(types.AreaHardware) puts disk under Hardware on the UI's Behaviors page,
 // and its SDK page under Hardware. dsl behavior validate
 // refuses a behavior with API and no area, or an area that is not one of
 // area.All.
 func Area(
-	name area.Name,
+	name types.Area,
 ) Option {
 	return optionFunc(func(b *Behavior) { b.Area = name })
 }

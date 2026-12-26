@@ -30,8 +30,8 @@ package user
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The files of the examples: a host with root and alice, and alice a member
@@ -138,7 +138,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"user", "The users of the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Security),
+	behavior.Area(types.AreaSecurity),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// useradd --create-home makes a home, which the sandbox of the agent

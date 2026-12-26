@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	pending "github.com/osapi-io/osapi/internal/behaviors/pending"
@@ -90,7 +89,7 @@ func HandleGet(
 var Group = endpoint.Define(
 	"pending",
 	"The changes that wait for the controller's confirm",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("pending_operations", "Pending", "The changes that wait for the controller's confirm"),

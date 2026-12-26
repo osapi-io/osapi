@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/specgen"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type SpecgenPublicTestSuite struct {
@@ -54,14 +55,14 @@ func spec[Out any](
 	name string,
 	title string,
 ) *openapi3.T {
-	return specIn[Out](name, title, area.Config)
+	return specIn[Out](name, title, types.AreaConfig)
 }
 
 // specIn is spec, in the area a.
 func specIn[Out any](
 	name string,
 	title string,
-	a area.Name,
+	a types.Area,
 ) *openapi3.T {
 	doc, err := endpoint.OpenAPI(endpoint.Define(name, "The "+name,
 		endpoint.Title(title),
@@ -86,8 +87,8 @@ func (s *SpecgenPublicTestSuite) TestFull() {
 			name: "when groups are joined, each tag gets its title, under its area, in order",
 			docs: []*openapi3.T{
 				spec[node]("zeta", "Zeta API"),
-				specIn[node]("alpha", "Alpha Management API", area.Fleet),
-				specIn[node]("beta", "Beta API", area.Services),
+				specIn[node]("alpha", "Alpha Management API", types.AreaFleet),
+				specIn[node]("beta", "Beta API", types.AreaServices),
 				spec[other]("gamma", "Gamma API"),
 			},
 			validateFunc: func(got []byte, err error) {

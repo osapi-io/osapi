@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	file "github.com/osapi-io/osapi/internal/behaviors/file"
@@ -130,7 +129,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"file",
 	"Files of the object store, deployed to the host",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("file_operations", "File", "Files of the object store, deployed to the host"),

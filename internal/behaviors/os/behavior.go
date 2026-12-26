@@ -23,8 +23,8 @@
 package os
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the os definition.
@@ -33,7 +33,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("OS"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Node),
+	behavior.Area(types.AreaNode),
 	behavior.CLI,
 	// gohai reads /etc/os-release, and runs uname -m for the architecture.
 	behavior.Platform(behavior.PlatformLinux, newReader),

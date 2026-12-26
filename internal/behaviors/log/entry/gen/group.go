@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	entry "github.com/osapi-io/osapi/internal/behaviors/log/entry"
@@ -57,7 +56,7 @@ func HandleList(
 var Group = endpoint.Define(
 	"log",
 	"The entries of the systemd journal",
-	endpoint.Area(area.Logs),
+	endpoint.Area(types.AreaLogs),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("log_operations", "Log", "The entries of the systemd journal"),

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	service "github.com/osapi-io/osapi/internal/behaviors/service"
@@ -278,7 +277,7 @@ func HandleDisable(
 var Group = endpoint.Define(
 	"service",
 	"The systemd services of the host",
-	endpoint.Area(area.Services),
+	endpoint.Area(types.AreaServices),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("service_operations", "Service", "The systemd services of the host"),

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	uptime "github.com/osapi-io/osapi/internal/behaviors/uptime"
@@ -49,7 +48,7 @@ func HandleGet(
 var Group = endpoint.Define(
 	"uptime",
 	"Get the uptime of target hosts",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("uptime_operations", "Uptime", "Get the uptime of target hosts"),

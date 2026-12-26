@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	user "github.com/osapi-io/osapi/internal/behaviors/user"
@@ -178,7 +177,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"user",
 	"The users of the host",
-	endpoint.Area(area.Security),
+	endpoint.Area(types.AreaSecurity),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("user_operations", "User", "The users of the host"),

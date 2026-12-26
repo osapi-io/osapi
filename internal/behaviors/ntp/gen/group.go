@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	ntp "github.com/osapi-io/osapi/internal/behaviors/ntp"
@@ -134,7 +133,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"ntp",
 	"The NTP servers of chrony, and its sync status",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("ntp_operations", "NTP", "The NTP servers of chrony, and its sync status"),

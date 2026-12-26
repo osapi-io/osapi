@@ -36,7 +36,7 @@ import (
 
 const (
 	behaviorPath     = checkout.Module + "/internal/behavior"
-	areaPath         = checkout.Module + "/internal/area"
+	typesPath        = checkout.Module + "/pkg/sdk/types"
 	behaviortestPath = checkout.Module + "/internal/behavior/behaviortest"
 	hostPath         = checkout.Module + "/internal/behavior/host"
 	atomicfilePath   = checkout.Module + "/internal/atomicfile"
@@ -145,8 +145,8 @@ func renderGo(
 func (sc scaffold) newFile() *jen.File {
 	f := jen.NewFilePathName(sc.pkg(), sc.goPackage)
 	f.HeaderComment(license())
-	f.ImportName(areaPath, "area")
 	f.ImportName(behaviorPath, "behavior")
+	f.ImportName(typesPath, "types")
 	for _, r := range sc.requires {
 		f.ImportName(r.path, r.pkg)
 	}
@@ -299,7 +299,7 @@ func (sc scaffold) behaviorFile() *jen.File {
 		b("API"),
 		// The scaffold writes a config file, so its blocks go under Config in
 		// the UI; the author moves it to the area that fits.
-		b("Area").Call(jen.Qual(areaPath, "Config")),
+		b("Area").Call(jen.Qual(typesPath, "AreaConfig")),
 		b("CLI"),
 		b("Config").Call(jen.Id("defaults")),
 	)

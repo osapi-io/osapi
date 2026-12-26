@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	command "github.com/osapi-io/osapi/internal/behaviors/command"
@@ -89,7 +88,7 @@ func HandleShell(
 var Group = endpoint.Define(
 	"command",
 	"Run a command on target hosts",
-	endpoint.Area(area.Command),
+	endpoint.Area(types.AreaCommand),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("command_operations", "Command", "Run a command on target hosts"),

@@ -32,7 +32,6 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -42,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type provider struct{}
@@ -558,7 +558,7 @@ func (s *BehaviorcmdPublicTestSuite) TestDocs() {
 }
 
 func (s *BehaviorcmdPublicTestSuite) TestReferencePage() {
-	parent := behavior.Define("person", "People", behavior.Node, behavior.Area(area.Security),
+	parent := behavior.Define("person", "People", behavior.Node, behavior.Area(types.AreaSecurity),
 		behavior.Read("get", read))
 	tests := []struct {
 		name   string
@@ -568,7 +568,7 @@ func (s *BehaviorcmdPublicTestSuite) TestReferencePage() {
 	}{
 		{
 			name: "when the behavior has an area",
-			b: behavior.Define("disk", "Disks", behavior.Node, behavior.Area(area.Hardware),
+			b: behavior.Define("disk", "Disks", behavior.Node, behavior.Area(types.AreaHardware),
 				behavior.Read("get", read)),
 			want:   "hardware/disk/disk.md",
 			wantUp: "../../",
@@ -582,7 +582,7 @@ func (s *BehaviorcmdPublicTestSuite) TestReferencePage() {
 		},
 		{
 			name: "when Of nests the behavior, its folder is in its parent's",
-			b: behavior.Define("key", "Keys", behavior.Node, behavior.Area(area.Security),
+			b: behavior.Define("key", "Keys", behavior.Node, behavior.Area(types.AreaSecurity),
 				behavior.Of(parent), behavior.Read("get", read)),
 			want:   "security/person/key/key.md",
 			wantUp: "../../../",

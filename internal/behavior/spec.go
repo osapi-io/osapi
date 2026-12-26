@@ -109,8 +109,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
-			Name: `Area(area.Name)`,
-			Does: "Puts a served behavior in an area, one of area.All: its section of the UI's Behaviors page and of the list of steps of the Plans page, the folder of its SDK page, of its reference page and of its chain's page, and its section of the docs site's SDK and Behaviors menus. Use a constant of package area, such as area.Config or area.Hardware. area.All has the label and the order of each area.",
+			Name: `Area(types.Area)`,
+			Does: "Puts a served behavior in an area, one of area.All: its section of the UI's Behaviors page and of the list of steps of the Plans page, the folder of its SDK page, of its reference page and of its chain's page, and its section of the docs site's SDK and Behaviors menus. Use a constant of types.Area, such as types.AreaConfig or types.AreaHardware. area.All has the label and the order of each area.",
 			When: "On each behavior with API. dsl behavior validate refuses a served behavior with none.",
 		},
 		{

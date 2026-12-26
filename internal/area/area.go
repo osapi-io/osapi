@@ -18,13 +18,13 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package area is the areas that group the operations of osapi: the
-// sections of the UI's Behaviors page and of its list of steps on the Plans
-// page, the folders of the SDK's pages and of the
+// Package area is the label and the order of each area of osapi, which
+// types.Area names: the sections of the UI's Behaviors page and of its list
+// of steps on the Plans page, the folders of the SDK's pages and of the
 // reference pages of the behaviors, the chains and the endpoints, and the
-// sections of the docs site's SDK and Behaviors menus. Each behavior and each endpoint
-// group declares one. The spec carries the area of each operation and the
-// list of areas, so a change here changes each of them together.
+// sections of the docs site's SDK and Behaviors menus. Each behavior and each
+// endpoint group declares one. The spec carries the area of each operation
+// and the list of areas, so a change here changes each of them together.
 package area
 
 import (
@@ -33,64 +33,29 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Name is the name of an area, one of All. It is types.Area, so that an
-// extension declares its area with a type of the SDK.
-type Name = types.Area
-
-// The areas.
-const (
-	Services    = types.AreaServices
-	Software    = types.AreaSoftware
-	Config      = types.AreaConfig
-	Node        = types.AreaNode
-	Logs        = types.AreaLogs
-	Networking  = types.AreaNetworking
-	Security    = types.AreaSecurity
-	Containers  = types.AreaContainers
-	ObjectStore = types.AreaObjectStore
-	Secrets     = types.AreaSecrets
-	Command     = types.AreaCommand
-	Hardware    = types.AreaHardware
-	Audit       = types.AreaAudit
-	Fleet       = types.AreaFleet
-)
-
 // Area is one area: its name, and the label that a reader sees.
 type Area struct {
-	Name  Name   `json:"name"`
-	Label string `json:"label"`
+	Name  types.Area `json:"name"`
+	Label string     `json:"label"`
 }
 
 // All are the areas, in the order that the UI, the SDK's pages and the docs
 // site show them.
 var All = []Area{
-	{Services, "Services"},
-	{Software, "Software"},
-	{Config, "Config"},
-	{Node, "Node"},
-	{Logs, "Logs"},
-	{Networking, "Networking"},
-	{Security, "Security"},
-	{Containers, "Containers"},
-	{ObjectStore, "Object Store"},
-	{Secrets, "Secrets"},
-	{Command, "Command"},
-	{Hardware, "Hardware"},
-	{Audit, "Audit"},
-	{Fleet, "Fleet"},
-}
-
-// Valid reports whether name is one of All.
-func Valid(
-	name Name,
-) bool {
-	for _, a := range All {
-		if a.Name == name {
-			return true
-		}
-	}
-
-	return false
+	{types.AreaServices, "Services"},
+	{types.AreaSoftware, "Software"},
+	{types.AreaConfig, "Config"},
+	{types.AreaNode, "Node"},
+	{types.AreaLogs, "Logs"},
+	{types.AreaNetworking, "Networking"},
+	{types.AreaSecurity, "Security"},
+	{types.AreaContainers, "Containers"},
+	{types.AreaObjectStore, "Object Store"},
+	{types.AreaSecrets, "Secrets"},
+	{types.AreaCommand, "Command"},
+	{types.AreaHardware, "Hardware"},
+	{types.AreaAudit, "Audit"},
+	{types.AreaFleet, "Fleet"},
 }
 
 // List is the names of All, for a message, such as "services, software".

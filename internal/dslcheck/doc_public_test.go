@@ -113,10 +113,10 @@ func (s *DocPublicTestSuite) TestFindsALiteral() {
 		found = append(found, literals(pkgs[0].Fset, pkgs[0].Info, f)...)
 	}
 	s.Equal([]string{
-		"literals.go:32: \"debain\" as behavior.PlatformName",
-		"literals.go:33: \"hardwar\" as types.Area",
-		"literals.go:34: \"helth:read\" as types.Permission",
-		"literals.go:37: \"raw\" as types.ContentType",
+		"literals.go:31: \"debain\" as behavior.PlatformName",
+		"literals.go:32: \"hardwar\" as types.Area",
+		"literals.go:33: \"helth:read\" as types.Permission",
+		"literals.go:36: \"raw\" as types.ContentType",
 	}, found)
 }
 

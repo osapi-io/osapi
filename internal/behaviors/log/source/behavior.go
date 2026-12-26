@@ -23,9 +23,9 @@
 package source
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/log/entry"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the sources of the systemd journal, under the log: each
@@ -37,7 +37,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Node,
 	behavior.Under(entry.Behavior),
 	behavior.API,
-	behavior.Area(area.Logs),
+	behavior.Area(types.AreaLogs),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// journalctl reads the journal of each unit only as a member of

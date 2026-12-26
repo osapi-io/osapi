@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	process "github.com/osapi-io/osapi/internal/behaviors/process"
@@ -119,7 +118,7 @@ func HandleSignal(
 var Group = endpoint.Define(
 	"process",
 	"The processes of the host",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("process_operations", "Process", "The processes of the host"),

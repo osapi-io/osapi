@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The info of the full spec: osapi's own title and tagline, not those of a
@@ -94,7 +95,7 @@ func Full(
 		return nil, err
 	}
 	var (
-		byArea   = map[area.Name][]any{}
+		byArea   = map[types.Area][]any{}
 		paths    = &part{what: "path"}
 		schemas  = &part{what: "schema"}
 		security = &part{what: "security scheme"}
@@ -117,12 +118,12 @@ func Full(
 			tag := t.(map[string]any)
 			name := prefix + tag["name"].(string)
 			a, _ := tag[endpoint.AreaExtension].(string)
-			if !area.Valid(area.Name(a)) {
+			if !types.Area(a).Valid() {
 				return nil, fmt.Errorf("tag %s: %q is not an area of area.All", name, a)
 			}
 			renamed[tag["name"].(string)] = name
 			tag["name"] = name
-			byArea[area.Name(a)] = append(byArea[area.Name(a)], tag)
+			byArea[types.Area(a)] = append(byArea[types.Area(a)], tag)
 		}
 
 		for _, item := range object(root["paths"]) {

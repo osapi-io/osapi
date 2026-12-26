@@ -30,7 +30,6 @@ package certificate
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
@@ -130,7 +129,7 @@ var Behavior = behavior.Register(behavior.Define(
 	Name, "The certificate authorities that the host trusts",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Security),
+	behavior.Area(types.AreaSecurity),
 	behavior.CLI,
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),

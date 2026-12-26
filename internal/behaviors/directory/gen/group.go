@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	directory "github.com/osapi-io/osapi/internal/behaviors/directory"
@@ -119,7 +118,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"directory",
 	"Directories, with their owner, group and mode",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("directory_operations", "Directory", "Directories, with their owner, group and mode"),

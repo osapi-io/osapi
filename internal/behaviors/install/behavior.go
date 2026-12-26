@@ -31,7 +31,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -114,7 +113,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// Root runs the chain of the install in the step of each method.
 	behavior.Options(steps()...),
 	behavior.API,
-	behavior.Area(area.Software),
+	behavior.Area(types.AreaSoftware),
 	behavior.CLI,
 	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
 		func(t rule.Target) { t.Pattern(sumPattern) },

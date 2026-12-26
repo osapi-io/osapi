@@ -67,13 +67,14 @@ provider is not required: a child that needs it declares Requires too.
 Use: For a resource that exists only inside an item of another, such as the SSH
 keys of a user. For a child of the whole collection, use Under.
 
-### `Area(area.Name)`
+### `Area(types.Area)`
 
 Puts a served behavior in an area, one of area.All: its section of the UI's
 Behaviors page and of the list of steps of the Plans page, the folder of its SDK
 page, of its reference page and of its chain's page, and its section of the docs
-site's SDK and Behaviors menus. Use a constant of package area, such as
-area.Config or area.Hardware. area.All has the label and the order of each area.
+site's SDK and Behaviors menus. Use a constant of types.Area, such as
+types.AreaConfig or types.AreaHardware. area.All has the label and the order of
+each area.
 
 Use: On each behavior with API. dsl behavior validate refuses a served behavior
 with none.

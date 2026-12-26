@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	updatepackages "github.com/osapi-io/osapi/internal/behaviors/updatepackages"
@@ -82,7 +81,7 @@ func HandleUpdate(
 var Group = endpoint.Define(
 	"updates",
 	"The updates the package index has for the host",
-	endpoint.Area(area.Software),
+	endpoint.Area(types.AreaSoftware),
 	endpoint.Prefix("node/{hostname}/package"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("updates_operations", "Package updates", "The updates the package index has for the host"),

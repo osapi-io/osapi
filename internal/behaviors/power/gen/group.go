@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	power "github.com/osapi-io/osapi/internal/behaviors/power"
@@ -84,7 +83,7 @@ func HandleShutdown(
 var Group = endpoint.Define(
 	"power",
 	"Reboot or shut down the host",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("power_operations", "Power", "Reboot or shut down the host"),

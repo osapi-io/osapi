@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	connectivity "github.com/osapi-io/osapi/internal/behaviors/network/connectivity"
@@ -59,7 +58,7 @@ func HandlePing(
 var Group = endpoint.Define(
 	"connectivity",
 	"Whether the host reaches an address, by ICMP ping",
-	endpoint.Area(area.Networking),
+	endpoint.Area(types.AreaNetworking),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("connectivity_operations", "Connectivity", "Whether the host reaches an address, by ICMP ping"),

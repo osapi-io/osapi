@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	install "github.com/osapi-io/osapi/internal/behaviors/install"
@@ -125,7 +124,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"install",
 	"The install of osapi on a host",
-	endpoint.Area(area.Software),
+	endpoint.Area(types.AreaSoftware),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("install_operations", "Install", "The install of osapi on a host"),

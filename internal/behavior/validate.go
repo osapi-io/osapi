@@ -393,7 +393,7 @@ func ValidateBehavior(
 			b.Doc,
 		)
 	}
-	if b.API && !area.Valid(b.Area) {
+	if b.API && !b.Area.Valid() {
 		add(
 			"",
 			RuleSurface,

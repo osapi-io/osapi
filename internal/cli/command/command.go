@@ -459,11 +459,11 @@ var origins = map[*cobra.Command]Group{}
 // areaGroup is a group whose operations are in an area, one of area.All,
 // as each endpoint group is.
 type areaGroup interface {
-	GroupArea() area.Name
+	GroupArea() types.Area
 }
 
 // areas is the area of each group's command that Attach made.
-var areas = map[*cobra.Command]area.Name{}
+var areas = map[*cobra.Command]types.Area{}
 
 // placeholders are the commands that Attach made for a word of a command
 // path whose group it has not attached yet.
@@ -477,7 +477,7 @@ var placeholders = map[*cobra.Command]bool{}
 func GroupByArea(
 	cmd *cobra.Command,
 ) {
-	used := map[area.Name]bool{}
+	used := map[types.Area]bool{}
 	for _, c := range cmd.Commands() {
 		if a, ok := areas[c]; ok {
 			c.GroupID = string(a)

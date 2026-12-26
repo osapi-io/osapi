@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	image "github.com/osapi-io/osapi/internal/behaviors/container/image"
@@ -128,7 +127,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"image",
 	"The Docker images of the host",
-	endpoint.Area(area.Containers),
+	endpoint.Area(types.AreaContainers),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("image_operations", "Container image", "The Docker images of the host"),

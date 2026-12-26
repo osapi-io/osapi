@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	schedule "github.com/osapi-io/osapi/internal/behaviors/schedule"
@@ -171,7 +170,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"schedule",
 	"The commands that osapi runs at the times of a calendar",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("schedule_operations", "Schedule", "The commands that osapi runs at the times of a calendar"),

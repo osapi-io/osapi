@@ -184,7 +184,7 @@ var Checks = guide.Checks{
 	{
 		Rule:     RuleArea,
 		Requires: "The group has an area, one of area.All, so the UI, the SDK's pages and the docs site can place its operations.",
-		Fix:      "Add endpoint.Area(...) to the group's definition with a constant of package area, such as area.Fleet. Add a new area to area.All with its label first.",
+		Fix:      "Add endpoint.Area(...) to the group's definition with a constant of types.Area, such as types.AreaFleet. Add a new area to types.Area, and to area.All with its label, first.",
 	},
 	{
 		Rule:     RuleName,
@@ -295,7 +295,7 @@ func Validate(
 	if len(g.Methods) == 0 {
 		add("", RuleMethods, "the group has no methods.")
 	}
-	if !area.Valid(g.Area) {
+	if !g.Area.Valid() {
 		add("", RuleArea,
 			fmt.Sprintf("area %q is not one of %s.", g.Area, area.List()))
 	}

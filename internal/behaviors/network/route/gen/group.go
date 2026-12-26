@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	route "github.com/osapi-io/osapi/internal/behaviors/network/route"
@@ -158,7 +157,7 @@ func HandleDelete(
 var Group = endpoint.Define(
 	"route",
 	"The routes of an interface",
-	endpoint.Area(area.Networking),
+	endpoint.Area(types.AreaNetworking),
 	endpoint.Prefix("node/{hostname}/interface/{name}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("route_operations", "Interface route", "The routes of an interface"),

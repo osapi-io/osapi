@@ -28,9 +28,9 @@ package password
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The files of the examples: a host with root and alice.
@@ -73,7 +73,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("User password"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Security),
+	behavior.Area(types.AreaSecurity),
 	behavior.CLI,
 	behavior.Of(user.Behavior),
 	behavior.Requires(user.Behavior),

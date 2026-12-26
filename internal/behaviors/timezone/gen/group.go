@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	timezone "github.com/osapi-io/osapi/internal/behaviors/timezone"
@@ -84,7 +83,7 @@ func HandleUpdate(
 var Group = endpoint.Define(
 	"timezone",
 	"The timezone of the host",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("timezone_operations", "Timezone", "The timezone of the host"),
