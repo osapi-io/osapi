@@ -45,12 +45,13 @@ func (s *CollectorsPublicTestSuite) TearDownSubTest() {
 
 func (s *CollectorsPublicTestSuite) TestList() {
 	tests := []struct {
-		name         string
-		command      func() *cobra.Command
-		validateFunc func(specs []collectors.Spec, err error)
+		name             string
+		command          func() *cobra.Command
+		extensionCommand func() *cobra.Command
+		validateFunc     func(specs []collectors.Spec, err error)
 	}{
 		{
-			name: "when gohai lists its collectors",
+			name: "when gohai lists its collectors, the gohai extensions of the binary come last",
 			validateFunc: func(specs []collectors.Spec, err error) {
 				s.Require().NoError(err)
 				names := make([]string, 0, len(specs))
@@ -59,6 +60,7 @@ func (s *CollectorsPublicTestSuite) TestList() {
 				}
 				s.Contains(names, "dns")
 				s.Contains(names, "sysctl")
+				s.Equal(collectorstest.Name, names[len(names)-1])
 			},
 		},
 		{
@@ -92,12 +94,29 @@ func (s *CollectorsPublicTestSuite) TestList() {
 				s.Nil(specs)
 			},
 		},
+		{
+			name: "when the get of an extension fails",
+			extensionCommand: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "extension",
+					DisableFlagParsing: true,
+					RunE:               func(*cobra.Command, []string) error { return errors.New("no catalog") },
+				}
+			},
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.EqualError(err, "osapi agent extension get --name test.raid: no catalog")
+				s.Nil(specs)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.command != nil {
 				collectors.SetNewCommandFn(tc.command)
+			}
+			if tc.extensionCommand != nil {
+				collectors.SetNewExtensionCommandFn(tc.extensionCommand)
 			}
 			tc.validateFunc(collectors.List())
 		})
@@ -265,6 +284,22 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 			},
 			wantDoes: "Returns no fields. Build it with ec2.New(); it reads the metadata service of ec2, over HTTP, not the host.",
 			wantWhen: "Not on a host: an example cannot give it.",
+		},
+		{
+			name: "when the collector is a gohai extension, its command shows it",
+			spec: collectors.Spec{
+				Name:        "acme.raid",
+				Package:     "github.com/acme/gohai-raid",
+				Constructor: "collector.Of[raid.Info].NewWith(src)",
+				Fields:      []collectors.Field{{Name: "disks", Type: "int"}},
+				Reads: []collectors.Reads{
+					{Platform: "debian", Files: []string{"/proc/mdstat"}},
+				},
+			},
+			wantDoes: "Returns disks. Build it with collector.Of[raid.Info].NewWith(h.Sources()).",
+			wantWhen: "An example's fake host gives, on debian: Exists for /proc/mdstat. With content, " +
+				"it reads more under those paths. osapi agent extension get --name acme.raid shows it in full; " +
+				"gohai-raid is its package.",
 		},
 	}
 

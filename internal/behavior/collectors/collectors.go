@@ -20,7 +20,8 @@
 
 // Package collectors lists gohai's collectors in the behavior spec, from
 // gohai's own description of them: the output of gohai collector list
-// --json, which osapi mounts as osapi agent collector. A provider reads the
+// --json, which osapi mounts as osapi agent collector, and of gohai
+// extension get --json for each gohai extension of the binary. A provider reads the
 // host through a collector, built with h.Sources(), and an example's fake
 // host gives each file and command the collector reads. A fact that no
 // collector has is a change to gohai first.
@@ -90,9 +91,10 @@ func Extensions() ([]Spec, error) {
 	return specs, nil
 }
 
-// List is each collector as gohai's collector command prints it with list
-// --json. gohai keeps the description of its collectors out of its SDK, so
-// a program reads it from the command.
+// List is each collector of the binary, the built-ins of gohai and then its
+// gohai extensions, as gohai's commands print them with --json: collector
+// list, and extension get for each extension. gohai keeps the description
+// of its collectors out of its SDK, so a program reads it from the commands.
 func List() ([]Spec, error) {
 	var list struct {
 		Items []Spec `json:"items"`
@@ -100,8 +102,12 @@ func List() ([]Spec, error) {
 	if err := run(CommandPath, newCommandFn(), &list, "list"); err != nil {
 		return nil, err
 	}
+	exts, err := Extensions()
+	if err != nil {
+		return nil, err
+	}
 
-	return list.Items, nil
+	return append(list.Items, exts...), nil
 }
 
 // run runs args with --json on c, and decodes what it prints into v. c
@@ -219,8 +225,14 @@ func reads(
 		return "It reads nothing on Linux: an example cannot give it."
 	}
 
+	// The name of a gohai extension has a dot, and that of a built-in has none.
+	show := CommandPath
+	if strings.Contains(c.Name, ".") {
+		show = ExtensionCommandPath
+	}
+
 	return "An example's fake host gives, on " + strings.Join(parts, ". On ") +
-		". With content, it reads more under those paths. " + CommandPath + " get --name " +
+		". With content, it reads more under those paths. " + show + " get --name " +
 		c.Name + " shows it in full; " + path.Base(c.Package) + " is its package."
 }
 

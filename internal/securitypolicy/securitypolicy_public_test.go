@@ -28,6 +28,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
 
@@ -181,9 +182,11 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 	tests := []struct {
 		name      string
 		behaviors []*behavior.Behavior
-		files     securitypolicy.Agent
-		want      []string
-		wantErr   string
+		// specs are the collectors of the binary, or none.
+		specs   func() []collectors.Spec
+		files   securitypolicy.Agent
+		want    []string
+		wantErr string
 	}{
 		{
 			name: "the files of the agent and its network",
@@ -219,6 +222,16 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 			},
 		},
 		{
+			name: "the read of a gohai extension of the binary",
+			specs: func() []collectors.Spec {
+				specs, err := collectors.List()
+				s.Require().NoError(err)
+
+				return specs
+			},
+			want: []string{"  " + collectorstest.File + "{,/**} r,\n"},
+		},
+		{
 			name:    "a file of the agent that cannot be a path of the profile",
 			files:   securitypolicy.Agent{Config: "/etc/osapi/a b", State: "/s", Socket: "/r"},
 			wantErr: "read /etc/osapi/a b cannot be a path of the AppArmor profile",
@@ -231,7 +244,11 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 			if tc.files != (securitypolicy.Agent{}) {
 				files = tc.files
 			}
-			got, err := securitypolicy.AppArmor(tc.behaviors, nil, files)
+			var specs []collectors.Spec
+			if tc.specs != nil {
+				specs = tc.specs()
+			}
+			got, err := securitypolicy.AppArmor(tc.behaviors, specs, files)
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 				return
