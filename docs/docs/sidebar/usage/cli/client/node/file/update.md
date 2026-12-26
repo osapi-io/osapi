@@ -5,14 +5,14 @@ Deploy an object of the object store, or content, to a path.
 Writes the object, or the content of the input, at the path with its mode and
 ownership, and keeps a record of it. Content reads no object, so a host with no
 object store deploys it. A template object, or content_type template, is
-rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the
-SHA-256 of the object as it was read. A path of osapi is refused: its binary,
-its units of systemd, and each path under /etc/osapi, /var/lib/osapi and
-/run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky
-bit is refused. A file that holds the content, mode and owner already, from the
-same object, does not change and reports changed: false. osapi client file stale
-list compares the object now with that SHA-256, so it shows the deployments
-whose object changed since.
+rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of
+the object as it was read. A path of osapi is refused: its binary, its units of
+systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which
+osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A
+file that holds the content, mode and owner already, from the same object, does
+not change and reports changed: false. osapi client file stale list compares the
+object now with that SHA-256, so it shows the deployments whose object changed
+since.
 
 ```bash
 osapi client node file update [flags]
@@ -242,18 +242,18 @@ shows what a role grants.
 
 ## Flags
 
-| Flag             | Description                                                                                                                                                                           | Default |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--content`      | The whole content of the file, at most 1 MiB, in place of an object; give it or object_name                                                                                           |         |
-| `--content-type` | How the object or the content is written: raw as it is, or template rendered with .Facts, .Fact, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template) |         |
-| `--group`        | Group that owns the file; left as written when empty                                                                                                                                  |         |
-| `--mode`         | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644                                                                                        |         |
-| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host                                                          |         |
-| `--object-name`  | The object of the object store, from osapi client file list; give it or content                                                                                                       |         |
-| `--owner`        | User that owns the file; left as written when empty                                                                                                                                   |         |
-| `--path`         | Absolute path of the file on the host (required)                                                                                                                                      |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                                                     |         |
-| `--vars`         | The vars of a template, as key=value; a key or a value has no line breaks                                                                                                             |         |
+| Flag             | Description                                                                                                                                                                   | Default |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--content`      | The whole content of the file, at most 1 MiB, in place of an object; give it or object_name                                                                                   |         |
+| `--content-type` | How the object or the content is written: raw as it is, or template rendered with .Fact, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template) |         |
+| `--group`        | Group that owns the file; left as written when empty                                                                                                                          |         |
+| `--mode`         | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644                                                                                |         |
+| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host                                                  |         |
+| `--object-name`  | The object of the object store, from osapi client file list; give it or content                                                                                               |         |
+| `--owner`        | User that owns the file; left as written when empty                                                                                                                           |         |
+| `--path`         | Absolute path of the file on the host (required)                                                                                                                              |         |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                                             |         |
+| `--vars`         | The vars of a template, as key=value; a key or a value has no line breaks                                                                                                     |         |
 
 ## Global flags
 

@@ -23,12 +23,10 @@ package job
 import (
 	"context"
 	"encoding/json"
-	"reflect"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
-	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -344,19 +342,6 @@ type FactsRegistration struct {
 	PrimaryInterface string             `json:"primary_interface,omitempty"`
 	Routes           []Route            `json:"routes,omitempty"`
 	Facts            map[string]any     `json:"facts,omitempty"`
-}
-
-// FactKeys are the keys that a template reads under .Facts: the JSON names of
-// FactsRegistration, as the agent hands its facts to a provider. facts holds
-// what each collector adds, under its own keys.
-func FactKeys() []string {
-	t := reflect.TypeFor[FactsRegistration]()
-	keys := make([]string, 0, t.NumField())
-	for i := range t.NumField() {
-		keys = append(keys, jsontag.Name(t.Field(i)))
-	}
-
-	return keys
 }
 
 // Condition represents a node condition evaluated agent-side.

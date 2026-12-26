@@ -81,6 +81,8 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			"architecture":      "arm64",
 			"primary_interface": "eth0",
 			"containerized":     true,
+			"cpu_count":         4.0,
+			"interfaces":        []any{map[string]any{"name": "eth0"}},
 			"facts":             map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
 		},
 		Vars:     map[string]string{"region": "west"},
@@ -94,9 +96,19 @@ func (s *TemplatePublicTestSuite) TestRender() {
 		wantErr string
 	}{
 		{
-			name: "when the template reads facts, vars and the hostname",
-			text: "{{.Hostname}} {{.Facts.architecture}} {{.Vars.region}}",
+			name: "when the template reads a fact, a var and the hostname",
+			text: `{{.Hostname}} {{.Fact "arch"}} {{.Vars.region}}`,
 			want: "web-01 arm64 west",
+		},
+		{
+			name: "when the template reads a built-in fact that is a number or a list",
+			text: `{{.Fact "cpu.count"}} {{.Fact "interfaces"}}`,
+			want: `4 [{"name":"eth0"}]`,
+		},
+		{
+			name:    "when the template reads the facts by their JSON names",
+			text:    "{{.Facts.architecture}}",
+			wantErr: "can't evaluate field Facts",
 		},
 		{
 			name: "when the template reads the fact of a gohai extension by its key",
@@ -231,7 +243,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name: "when the template reads its data it passes",
 			in: deployIn{
-				Content: `{{.Hostname}} {{.Facts.fqdn}} {{.Vars.region}} {{printf "%s" .Vars.region}}`,
+				Content: `{{.Hostname}} {{.Fact "fqdn"}} {{.Vars.region}} {{printf "%s" .Vars.region}}`,
 				Vars:    vars,
 			},
 		},
@@ -246,7 +258,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name: "when range and with change the dot their bodies are not read",
 			in: deployIn{
-				Content: "{{range .Facts.interfaces}}{{.Name}}{{end}}" +
+				Content: "{{range .Vars}}{{.Name}}{{end}}" +
 					"{{with .Vars.region}}{{.}}{{else}}{{.Hostname}}{{end}}",
 				Vars: vars,
 			},
@@ -259,7 +271,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name: "when index reads a var that is given, or reads by a variable",
 			in: deployIn{
-				Content: `{{index .Vars "region"}}{{index .Facts "fqdn"}}{{$k := "a"}}{{index .Vars $k}}`,
+				Content: `{{index .Vars "region"}}{{$k := "a"}}{{index .Vars $k}}`,
 				Vars:    vars,
 			},
 		},
@@ -271,7 +283,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name: "when $ reads a var inside range, it is checked",
 			in: deployIn{
-				Content: "{{range .Facts.interfaces}}{{$.Vars.zone}}{{end}}",
+				Content: "{{range .Vars}}{{$.Vars.zone}}{{end}}",
 				Vars:    vars,
 			},
 			wantMsg: "content: reads .Vars.zone, which vars does not have",
@@ -282,14 +294,19 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
+			name:    "when the template reads the facts by their JSON names",
+			in:      deployIn{Content: "{{.Facts.cpu_count}}"},
+			wantMsg: "content: reads .Facts.cpu_count; a template reads only .Fact, .Vars and .Hostname",
+		},
+		{
 			name:    "when $ reads another field",
 			in:      deployIn{Content: "{{$.Secret}}"},
-			wantMsg: "content: reads .Secret; a template reads only .Facts, .Fact, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Fact, .Vars and .Hostname",
 		},
 		{
 			name: "when $ reads the data it has, or a declared variable is read",
 			in: deployIn{
-				Content: `{{$.Vars.region}}{{$.Hostname}}{{$x := .Vars.region}}{{$x}}{{range $i, $v := .Facts.interfaces}}{{$v.Name}}{{end}}`,
+				Content: `{{$.Vars.region}}{{$.Hostname}}{{$x := .Vars.region}}{{$x}}{{range $i, $v := .Vars}}{{$i}}{{$v}}{{end}}`,
 				Vars:    vars,
 			},
 		},
@@ -322,7 +339,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name:    "when the template reads another field",
 			in:      deployIn{Content: "{{.Secret}}"},
-			wantMsg: "content: reads .Secret; a template reads only .Facts, .Fact, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Fact, .Vars and .Hostname",
 		},
 		{
 			name:    "when the template reads a var that is not given",

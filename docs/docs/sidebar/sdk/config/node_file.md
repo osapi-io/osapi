@@ -62,14 +62,14 @@ Deploy an object of the object store, or content, to a path.
 Writes the object, or the content of the input, at the path with its mode and
 ownership, and keeps a record of it. Content reads no object, so a host with no
 object store deploys it. A template object, or content_type template, is
-rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the
-SHA-256 of the object as it was read. A path of osapi is refused: its binary,
-its units of systemd, and each path under /etc/osapi, /var/lib/osapi and
-/run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky
-bit is refused. A file that holds the content, mode and owner already, from the
-same object, does not change and reports changed: false. osapi client file stale
-list compares the object now with that SHA-256, so it shows the deployments
-whose object changed since.
+rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of
+the object as it was read. A path of osapi is refused: its binary, its units of
+systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which
+osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A
+file that holds the content, mode and owner already, from the same object, does
+not change and reports changed: false. osapi client file stale list compares the
+object now with that SHA-256, so it shows the deployments whose object changed
+since.
 
 It sends `PUT /api/node/{hostname}/file`, and needs the permission `file:write`.
 

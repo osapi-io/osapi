@@ -37,7 +37,7 @@ var fileUpdateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Deploy a file\n  osapi client node file update --target web-01 --object-name example.conf --path /etc/osapi-file-example.conf\n\n  # Render a template\n  osapi client node file update --target web-01 --object-name example.conf.tmpl --path /etc/osapi-file-example.conf --vars port=8080\n\n  # A file that holds the object\n  osapi client node file update --target web-01 --object-name example.conf --path /etc/osapi-file-example.conf\n\n  # Deploy content with no object\n  osapi client node file update --target web-01 --content $'listen 8080\\n' --path /etc/osapi-file-example.conf --mode 0600",
-	Long:    "Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.",
+	Long:    "Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		noWait, _ := cmd.Flags().GetBool("no-wait")
@@ -91,7 +91,7 @@ func init() {
 	fileUpdateCmd.Flags().String("mode", "", "Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644")
 	fileUpdateCmd.Flags().String("owner", "", "User that owns the file; left as written when empty")
 	fileUpdateCmd.Flags().String("group", "", "Group that owns the file; left as written when empty")
-	fileUpdateCmd.Flags().String("content-type", "", "How the object or the content is written: raw as it is, or template rendered with .Facts, .Fact, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template)")
+	fileUpdateCmd.Flags().String("content-type", "", "How the object or the content is written: raw as it is, or template rendered with .Fact, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template)")
 	fileUpdateCmd.Flags().StringToString("vars", nil, "The vars of a template, as key=value; a key or a value has no line breaks")
 	fileDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = fileDeleteCmd.MarkFlagRequired("target")

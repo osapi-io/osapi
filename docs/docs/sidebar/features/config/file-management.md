@@ -163,12 +163,11 @@ When `content_type` is `template`, the agent processes the content as a Go
 `text/template` before it writes the file to disk. The template context has
 these top-level fields:
 
-| Field           | Description                                                |
-| --------------- | ---------------------------------------------------------- |
-| `.Fact "<key>"` | A fact, by the key of its `@fact.` reference (string)      |
-| `.Facts`        | Each fact that the agent collected, by its JSON name (map) |
-| `.Vars`         | The template variables from the user (map)                 |
-| `.Hostname`     | The hostname of the target agent (string)                  |
+| Field           | Description                                           |
+| --------------- | ----------------------------------------------------- |
+| `.Fact "<key>"` | A fact, by the key of its `@fact.` reference (string) |
+| `.Vars`         | The template variables from the user (map)            |
+| `.Hostname`     | The hostname of the target agent (string)             |
 
 ### Example template
 
@@ -177,7 +176,7 @@ A configuration file that changes for each host:
 ```text
 # Generated for {{ .Hostname }}
 listen_address = {{ .Vars.listen_address }}
-workers = {{ .Facts.cpu_count }}
+workers = {{ .Fact "cpu.count" }}
 arch = {{ .Fact "arch" }}
 ```
 
@@ -209,11 +208,11 @@ log_level = debug
 
 Each value of `.Vars` is a string, from the CLI, the SDK and the API. A key that
 the template reads and the call does not give fails the deploy. A loop goes over
-a list that a fact gives:
+the vars:
 
 ```text
-{{ range .Facts.interfaces }}
-# {{ .name }}
+{{ range $key, $value := .Vars }}
+{{ $key }} = {{ $value }}
 {{ end }}
 ```
 
@@ -221,13 +220,15 @@ a list that a fact gives:
 
 `.Fact` reads a fact with the key of its `@fact.` reference, as a request does
 ([Available references](../node/system-facts.md#available-references)). The key
-is a built-in key, such as `arch` or `interface.primary`, or a key of a gohai
-extension, such as `acme.raid.disks`. A string is its text. A different value is
-compact JSON:
+is a built-in key, such as `arch`, `cpu.count` or `interface.primary`, or a key
+of a gohai extension, such as `acme.raid.disks`. A string is its text. A
+different value is compact JSON, such as the list of `interfaces`:
 
 ```text
 arch = {{ .Fact "arch" }}
+cpus = {{ .Fact "cpu.count" }}
 iface = {{ .Fact "interface.primary" }}
+interfaces = {{ .Fact "interfaces" }}
 disks = {{ .Fact "acme.raid.disks" }}
 ```
 
@@ -235,44 +236,12 @@ A key that is not a fact key of the binary fails the deploy. When the request
 has the template, the API refuses it before it queues the job.
 `osapi client agent facts list` shows the keys.
 
-### The facts that have no key
+### A key that does not exist
 
-`.Facts` is a flat map of each fact of the agent. osapi makes it from the
-`FactsRegistration` of the agent, through JSON. Use it for a fact that has no
-`@fact.` key, such as `cpu_count` or `interfaces`. Use dot syntax (`.Facts.key`)
-for keys that are valid Go identifiers:
-
-| Key                 | Type     | Description                         | Example          |
-| ------------------- | -------- | ----------------------------------- | ---------------- |
-| `architecture`      | string   | CPU architecture                    | `amd64`, `arm64` |
-| `kernel_version`    | string   | OS kernel version                   | `6.8.0-51`       |
-| `cpu_count`         | number   | Logical CPU count                   | `8`              |
-| `fqdn`              | string   | Fully qualified domain name         | `web-01.lan`     |
-| `service_mgr`       | string   | Init system                         | `systemd`        |
-| `package_mgr`       | string   | System package manager              | `apt`            |
-| `containerized`     | boolean  | The agent runs in a container       | `true`           |
-| `primary_interface` | string   | Name of the default route interface | `eth0`           |
-| `interfaces`        | []object | Network interfaces                  | _(see below)_    |
-| `routes`            | []object | IP routing table                    | _(see below)_    |
-
-Get a fact that has no key with dot syntax:
-
-```text
-cpus = {{ .Facts.cpu_count }}
-```
-
-:::caution Missing key behavior
-
-Templates use the Go `missingkey=error` option. If you use dot syntax for a key
-that does not exist, for example `{{ .Vars.missing }}` or `{{ .Facts.bogus }}`,
-the deploy **fails with an error**. It does not write `<no value>`.
-
-But `{{ index .Facts "nonexistent" }}` uses the built-in Go `index` function. It
-returns the zero value of the map value type, and writes `<no value>` without an
-error. **Use dot syntax, not `index`**, to get facts. Then a typo fails at
-deploy time.
-
-:::
+Templates use the Go `missingkey=error` option. A key that the template reads
+and the data does not have, for example `{{ .Vars.missing }}`, fails the deploy.
+It does not write `<no value>`. A fact that the host does not have, for example
+`{{ .Fact "cpu.count" }}` on a host with no CPU count, also fails the deploy.
 
 ### Meta provider templates
 
@@ -288,7 +257,7 @@ For example, a systemd unit file template:
 Description=App on {{ .Hostname }}
 
 [Service]
-ExecStart=/usr/bin/app --cpus {{ .Facts.cpu_count }}
+ExecStart=/usr/bin/app --cpus {{ .Fact "cpu.count" }}
 ```
 
 Upload it as a template. Then deploy it through the service API:

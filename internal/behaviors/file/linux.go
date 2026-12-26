@@ -36,7 +36,7 @@ import (
 var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrUnsupported)
 
 // linux deploys objects through the object and managedfile building blocks.
-// A template reads the agent's facts, from the host, as .Facts.
+// A template reads the agent's facts, from the host, with .Fact "<key>".
 type linux struct {
 	facts   func() map[string]any
 	objects object.Provider
