@@ -21,6 +21,7 @@
 package sdktypes_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -53,7 +54,12 @@ func (s *SDKTypesPublicTestSuite) TestAppend() {
 
 				s.Len(in.Kinds, 1, "the spec it was given is unchanged")
 				s.Equal(sdktypes.Kind, out.Kinds[1].Kind)
-				s.Len(out.Of(sdktypes.Kind), len(types.All()))
+				closed := 0
+				for _, t := range types.All() {
+					closed += min(len(t.Values), 1)
+				}
+				s.Len(out.Of(sdktypes.Kind), closed)
+				s.NotContains(fmt.Sprint(out.Of(sdktypes.Kind)), "types.Facts")
 			},
 		},
 	}

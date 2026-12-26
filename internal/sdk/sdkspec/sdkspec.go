@@ -71,7 +71,7 @@ func Spec(
 			{
 				Kind: KindPackage,
 				Name: "github.com/osapi-io/osapi/pkg/sdk/types",
-				Does: "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants.",
+				Does: "The vocabulary of the API: the permissions, the roles, the targets and each closed set of values, as types with constants, and the shapes that osapi gives, such as Facts, the typed facts of an agent.",
 				When: "For each value of a closed set: a constant such as types.ContentRaw, never a string.",
 			},
 			{
@@ -200,8 +200,13 @@ func Validate(
 		if t.Doc == "" {
 			add(t.Name, RuleDoc, "the type has no doc")
 		}
-		if len(t.Values) == 0 {
+		if len(t.Values) == 0 && len(t.Fields) == 0 {
 			add(t.Name, RuleValues, "the type has no values")
+		}
+		for _, f := range t.Fields {
+			if f.Doc == "" {
+				add(t.Name+"."+f.Name, RuleDoc, "the field has no doc")
+			}
 		}
 	}
 	for _, p := range ps {

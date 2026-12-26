@@ -40,7 +40,7 @@ func List(
 	for _, t := range d.Types() {
 		out.Items = append(
 			out.Items,
-			Item{Kind: KindType, Name: t.Name, Count: len(t.Values), Doc: t.Doc},
+			Item{Kind: KindType, Name: t.Name, Count: len(t.Values) + len(t.Fields), Doc: t.Doc},
 		)
 	}
 	for _, s := range d.Services() {

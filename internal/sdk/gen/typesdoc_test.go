@@ -79,6 +79,31 @@ func (s *TypesDocTestSuite) TestTypesDocFile() {
 			},
 		},
 		{
+			name: "when a type is a struct, it gets a row of All with its fields",
+			setup: func() {
+				s.put(
+					"facts.go",
+					"package types\n\n// Facts are the facts\n// of a host.\ntype Facts struct {\n"+
+						"\t// CPUCount is the number of CPUs.\n\tCPUCount int `json:\"cpu_count,omitempty\"`\n"+
+						"\t// Name has no tag.\n\tName string\n"+
+						"\tSkipped string `json:\"-\"`\n"+
+						"\tinternal string\n}\n",
+				)
+			},
+			validateFunc: func(src string, ok bool, err error) {
+				s.Require().NoError(err)
+				s.True(ok)
+				s.Contains(src, "\"Facts are the facts of a host.\"")
+				s.Contains(src, "JSON: \"cpu_count\"")
+				s.Contains(src, "Type: \"int\"")
+				s.Contains(src, "\"CPUCount is the number of CPUs.\"")
+				s.Contains(src, "JSON: \"Name\"")
+				s.NotContains(src, "Skipped")
+				s.NotContains(src, "\"internal\"")
+				s.NotContains(src, "func (Facts) Doc()")
+			},
+		},
+		{
 			name:  "when no type has Values, there is no file",
 			setup: func() { s.put("name.go", "package types\n\ntype Name string\n") },
 			validateFunc: func(_ string, ok bool, err error) {

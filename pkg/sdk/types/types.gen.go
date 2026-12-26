@@ -183,6 +183,65 @@ func All() []TypeSpec {
 		Name:   "FIPSMode",
 		Values: names(FIPSMode("").Values()),
 	}, {
+		Doc: "Facts are the facts of one agent, as it collects them with gohai and writes them to the facts bucket. A template reads each with .Fact, and an @fact. reference reads one of one value.",
+		Fields: []FieldSpec{{
+			Doc:  "Architecture is the CPU architecture, such as x86_64.",
+			JSON: "architecture",
+			Name: "Architecture",
+			Type: "string",
+		}, {
+			Doc:  "KernelVersion is the version of the kernel, such as 6.8.0-51-generic.",
+			JSON: "kernel_version",
+			Name: "KernelVersion",
+			Type: "string",
+		}, {
+			Doc:  "CPUCount is the number of logical CPUs.",
+			JSON: "cpu_count",
+			Name: "CPUCount",
+			Type: "int",
+		}, {
+			Doc:  "FQDN is the fully qualified domain name of the host.",
+			JSON: "fqdn",
+			Name: "FQDN",
+			Type: "string",
+		}, {
+			Doc:  "ServiceMgr is the service manager, such as systemd.",
+			JSON: "service_mgr",
+			Name: "ServiceMgr",
+			Type: "string",
+		}, {
+			Doc:  "PackageMgr is the package manager, such as apt.",
+			JSON: "package_mgr",
+			Name: "PackageMgr",
+			Type: "string",
+		}, {
+			Doc:  "Containerized is true when the agent runs in a container.",
+			JSON: "containerized",
+			Name: "Containerized",
+			Type: "bool",
+		}, {
+			Doc:  "Interfaces are the network interfaces of the host.",
+			JSON: "interfaces",
+			Name: "Interfaces",
+			Type: "[]NetworkInterface",
+		}, {
+			Doc:  "PrimaryInterface is the interface of the default route, such as eth0.",
+			JSON: "primary_interface",
+			Name: "PrimaryInterface",
+			Type: "string",
+		}, {
+			Doc:  "Routes are the routes of the routing table of the host.",
+			JSON: "routes",
+			Name: "Routes",
+			Type: "[]Route",
+		}, {
+			Doc:  "Facts are the fact of each gohai extension of the binary, by the name of the extension, as JSON decodes it.",
+			JSON: "facts",
+			Name: "Facts",
+			Type: "map[string]any",
+		}},
+		Name: "Facts",
+	}, {
 		Doc:    FieldIn("").Doc(),
 		Name:   "FieldIn",
 		Values: names(FieldIn("").Values()),
@@ -190,6 +249,30 @@ func All() []TypeSpec {
 		Doc:    FieldKind("").Doc(),
 		Name:   "FieldKind",
 		Values: names(FieldKind("").Values()),
+	}, {
+		Doc: "FieldSpec is a field of a struct of the SDK.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the Go name of the field, such as CPUCount, which a template reads.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "JSON is the JSON name of the field, such as cpu_count.",
+			JSON: "json",
+			Name: "JSON",
+			Type: "string",
+		}, {
+			Doc:  "Type is the Go type of the field, such as int.",
+			JSON: "type",
+			Name: "Type",
+			Type: "string",
+		}, {
+			Doc:  "Doc is what the field is, from its doc comment.",
+			JSON: "doc",
+			Name: "Doc",
+			Type: "string",
+		}},
+		Name: "FieldSpec",
 	}, {
 		Doc:    InterfaceType("").Doc(),
 		Name:   "InterfaceType",
@@ -211,6 +294,35 @@ func All() []TypeSpec {
 		Name:   "MethodKind",
 		Values: names(MethodKind("").Values()),
 	}, {
+		Doc: "NetworkInterface is a network interface of a host, with its addresses.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the name of the interface, such as eth0.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "IPv4 is its IPv4 address.",
+			JSON: "ipv4",
+			Name: "IPv4",
+			Type: "string",
+		}, {
+			Doc:  "IPv6 is its IPv6 address.",
+			JSON: "ipv6",
+			Name: "IPv6",
+			Type: "string",
+		}, {
+			Doc:  "MAC is its hardware address.",
+			JSON: "mac",
+			Name: "MAC",
+			Type: "string",
+		}, {
+			Doc:  "Family is the family of its addresses: inet, inet6 or dual.",
+			JSON: "family",
+			Name: "Family",
+			Type: "string",
+		}},
+		Name: "NetworkInterface",
+	}, {
 		Doc:    Permission("").Doc(),
 		Name:   "Permission",
 		Values: names(Permission("").Values()),
@@ -227,6 +339,35 @@ func All() []TypeSpec {
 		Name:   "ReconcilerState",
 		Values: names(ReconcilerState("").Values()),
 	}, {
+		Doc: "Route is a route of the routing table of a host.",
+		Fields: []FieldSpec{{
+			Doc:  "Destination is the network that the route reaches, such as 0.0.0.0.",
+			JSON: "destination",
+			Name: "Destination",
+			Type: "string",
+		}, {
+			Doc:  "Gateway is the next hop, such as 192.0.2.1.",
+			JSON: "gateway",
+			Name: "Gateway",
+			Type: "string",
+		}, {
+			Doc:  "Interface is the interface that the route goes out of, such as eth0.",
+			JSON: "interface",
+			Name: "Interface",
+			Type: "string",
+		}, {
+			Doc:  "Mask is the netmask of the destination.",
+			JSON: "mask",
+			Name: "Mask",
+			Type: "string",
+		}, {
+			Doc:  "Metric is the cost of the route: the host takes the lowest.",
+			JSON: "metric",
+			Name: "Metric",
+			Type: "int",
+		}},
+		Name: "Route",
+	}, {
 		Doc:    RowStatus("").Doc(),
 		Name:   "RowStatus",
 		Values: names(RowStatus("").Values()),
@@ -238,5 +379,78 @@ func All() []TypeSpec {
 		Doc:    SpanStatus("").Doc(),
 		Name:   "SpanStatus",
 		Values: names(SpanStatus("").Values()),
+	}, {
+		Doc: "Step is one call of a behavior method that a job made on a host, with the calls that it made in turn: dns update calls netconfig update, which calls managedfile update. A job's response has the steps that its method made. The format is the same wherever a step comes from, so a behavior that an extension serves returns its steps in it too.",
+		Fields: []FieldSpec{{
+			Doc:  "Behavior is the behavior that the step called, such as netconfig.",
+			JSON: "behavior",
+			Name: "Behavior",
+			Type: "string",
+		}, {
+			Doc:  "Method is the method of the behavior, such as update.",
+			JSON: "method",
+			Name: "Method",
+			Type: "string",
+		}, {
+			Doc:  "Changed is true when the step changed the host, and false when it did not. It is nil for a method whose output has no changed field.",
+			JSON: "changed",
+			Name: "Changed",
+			Type: "*bool",
+		}, {
+			Doc:  "Error is the error of a step that failed.",
+			JSON: "error",
+			Name: "Error",
+			Type: "string",
+		}, {
+			Doc:  "DurationMS is how long the step ran, in milliseconds.",
+			JSON: "duration_ms",
+			Name: "DurationMS",
+			Type: "int64",
+		}, {
+			Doc:  "Steps are the calls that the step made.",
+			JSON: "steps",
+			Name: "Steps",
+			Type: "[]Step",
+		}, {
+			Doc:  "Root marks a call or a privileged step that the root broker ran for the method above it. Behavior is then the behavior that declares it, and Method the name of the step or the program of the call.",
+			JSON: "root",
+			Name: "Root",
+			Type: "bool",
+		}, {
+			Doc:  "Requester is the behavior whose method asked the broker, for a root step.",
+			JSON: "requester",
+			Name: "Requester",
+			Type: "string",
+		}, {
+			Doc:  "Target is what the step acted on. For a root step it is the arguments of a call, or the input of a step, with the length of a secret in place of its value. For a write of a key of the controller, such as the config of an agent, it is the version that the write gave the key.",
+			JSON: "target",
+			Name: "Target",
+			Type: "string",
+		}},
+		Name: "Step",
+	}, {
+		Doc: "TypeSpec is one type of the SDK: its name, what it is, and its values for a closed set, or its fields for a struct, such as Facts. All lists them, so a program or an agent reads what the SDK has from the SDK itself.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the Go name of the type, such as ContentType.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "Doc is what the type is, from its doc comment.",
+			JSON: "doc",
+			Name: "Doc",
+			Type: "string",
+		}, {
+			Doc:  "Values are its values, in the order of its Values. A struct has none.",
+			JSON: "values",
+			Name: "Values",
+			Type: "[]string",
+		}, {
+			Doc:  "Fields are the fields of a struct, in their order. A closed set has none.",
+			JSON: "fields",
+			Name: "Fields",
+			Type: "[]FieldSpec",
+		}},
+		Name: "TypeSpec",
 	}}
 }
