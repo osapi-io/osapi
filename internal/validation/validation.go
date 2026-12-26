@@ -535,7 +535,9 @@ func init() {
 	rule.Register(RuleClusterSpec, rule.Describe(
 		"It breaks no rule of the Cluster spec."))
 	rule.Register(RuleTemplate, rule.Describe(
-		"It is a Go template that reads only .Fact with a fact key of the binary, .Hostname and the .Vars that the request gives.",
+		"It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, "+
+			".Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; "+
+			"with no vars field named, as on a file to upload, the vars are not checked.",
 	))
 	rule.RegisterLookup(RuleJetStreamNewKey, rule.Describe(
 		"Only the jetstream key takes it, and it needs it: a file with a key of 32 bytes as hex "+

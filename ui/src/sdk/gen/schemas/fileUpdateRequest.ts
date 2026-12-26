@@ -9,7 +9,7 @@ import type { FileUpdateRequestVars } from './fileUpdateRequestVars';
 
 export interface FileUpdateRequest {
   /**
-     * The whole content of the file, at most 1 MiB, in place of an object; give it or object_name
+     * The whole content of the file, at most 1 MiB, in place of an object; give it or object_name. It is a Go template that reads only .Fact with a fact key of the binary and the fields of its type, .Hostname and the .Vars that the request gives. With content_type in the input, only a template is checked; with no vars field named, as on a file to upload, the vars are not checked.
      * @maxLength 1048576
      */
   content?: string;

@@ -31,6 +31,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // item is the type of a fact with a pointer, a method, an interface and a
@@ -49,6 +50,19 @@ type inner struct {
 // Label is a method that a template can read on an item.
 func (item) Label() string {
 	return "label"
+}
+
+// typedIn holds content that is a template only when its content_type is
+// template.
+type typedIn struct {
+	Content     string            `json:"content"      validate:"template=vars"`
+	ContentType types.ContentType `json:"content_type"`
+	Vars        map[string]string `json:"vars"`
+}
+
+// uploadIn holds a file to upload, whose vars a later deploy gives.
+type uploadIn struct {
+	File []byte `json:"file" validate:"template"`
 }
 
 // deployIn holds a template and its vars.
@@ -471,6 +485,24 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			name:    "when the input has no vars field every var is missing",
 			in:      noVarsIn{Content: "{{.Vars.zone}}"},
 			wantMsg: "content: reads .Vars.zone, which vars does not have",
+		},
+		{
+			name: "when the content type is raw, the content is not a template",
+			in:   typedIn{Content: "{{ .Facts.cpu_count }}", ContentType: types.ContentRaw},
+		},
+		{
+			name:    "when the content type is template, the content is checked",
+			in:      typedIn{Content: "{{ .Facts.cpu_count }}", ContentType: types.ContentTemplate},
+			wantMsg: "content: reads .Facts.cpu_count; a template reads only .Fact, .Vars and .Hostname",
+		},
+		{
+			name: "when a file to upload reads a var, the deploy gives it later",
+			in:   uploadIn{File: []byte(`{{ .Vars.port }} {{ .Fact "arch" }}`)},
+		},
+		{
+			name:    "when a file to upload reads the facts as a whole",
+			in:      uploadIn{File: []byte("{{ .Facts.cpu_count }}")},
+			wantMsg: "file: reads .Facts.cpu_count; a template reads only .Fact, .Vars and .Hostname",
 		},
 		{
 			name:    "when the field is not a string",

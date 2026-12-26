@@ -396,7 +396,8 @@ func validationCases(
 	}
 
 	for _, tf := range behavior.TemplateFields(m.In) {
-		c, err := request(b, m, "server1", withText(input, tf.Field, "{{.Vars.osapi_missing}}"))
+		in := withText(templateInput(m, tf.Field), "content_type", string(types.ContentTemplate))
+		c, err := request(b, m, "server1", withText(in, tf.Field, "{{.Vars.osapi_missing}}"))
 		if err != nil {
 			return nil, err
 		}
@@ -681,6 +682,23 @@ func firstInput(
 	}
 
 	return reflect.New(m.In).Elem().Interface()
+}
+
+// templateInput is the first example of m that gives field, a template, or
+// the first input. An example that gives an object in place of the
+// template is refused for that, not for its template.
+func templateInput(
+	m *behavior.Method,
+	field string,
+) any {
+	for _, ex := range m.Examples {
+		v := reflect.ValueOf(ex.Input)
+		if f, ok := fieldByJSON(v.Type(), field); ok && !v.FieldByIndex(f.Index).IsZero() {
+			return ex.Input
+		}
+	}
+
+	return firstInput(m)
 }
 
 // without is input with field i zeroed.

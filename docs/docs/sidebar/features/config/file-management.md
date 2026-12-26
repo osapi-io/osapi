@@ -240,7 +240,10 @@ iface = {{ .Fact "interface.primary" }}
 A key that is not a fact key of the binary fails the deploy, and so does a field
 that the type of the fact does not have, such as `.Nmae` in a `range` over
 `interfaces`. When the request has the template, the API refuses it before it
-queues the job. `osapi client agent facts list` shows the keys.
+queues the job. `osapi client file upload` with `--content-type template` checks
+the template in the same way before it stores the object, but not its vars,
+because a deploy gives them later. `osapi client agent facts list` shows the
+keys.
 
 ### A key that does not exist
 
