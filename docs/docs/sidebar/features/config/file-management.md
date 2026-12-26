@@ -208,11 +208,11 @@ log_level = debug
 
 Each value of `.Vars` is a string, from the CLI, the SDK and the API. A key that
 the template reads and the call does not give fails the deploy. A loop goes over
-the vars:
+a list that a fact gives, and reads the fields of each item:
 
 ```text
-{{ range $key, $value := .Vars }}
-{{ $key }} = {{ $value }}
+{{ range .Fact "interfaces" }}
+# {{ .Name }} {{ .IPv4 }}
 {{ end }}
 ```
 
@@ -221,20 +221,26 @@ the vars:
 `.Fact` reads a fact with the key of its `@fact.` reference, as a request does
 ([Available references](../node/system-facts.md#available-references)). The key
 is a built-in key, such as `arch`, `cpu.count` or `interface.primary`, or a key
-of a gohai extension, such as `acme.raid.disks`. A string is its text. A
-different value is compact JSON, such as the list of `interfaces`:
+of a gohai extension, such as `acme.raid.disks`. The value has the Go type of
+the key, which `osapi client agent facts list` shows: `cpu.count` is an `int`,
+and `interfaces` is a list of `facts.NetworkInterface`, with the fields `Name`,
+`IPv4`, `IPv6`, `MAC` and `Family`. Thus a template compares a number as a
+number, and goes over a list with `range`:
 
 ```text
 arch = {{ .Fact "arch" }}
-cpus = {{ .Fact "cpu.count" }}
+{{ if gt (.Fact "cpu.count") 4 }}workers = 8{{ end }}
 iface = {{ .Fact "interface.primary" }}
-interfaces = {{ .Fact "interfaces" }}
-disks = {{ .Fact "acme.raid.disks" }}
+{{ range .Fact "routes" }}route = {{ .Destination }} via {{ .Gateway }}
+{{ end }}
+{{ range .Fact "acme.raid.disks" }}disk = {{ . }}
+{{ end }}
 ```
 
-A key that is not a fact key of the binary fails the deploy. When the request
-has the template, the API refuses it before it queues the job.
-`osapi client agent facts list` shows the keys.
+A key that is not a fact key of the binary fails the deploy, and so does a field
+that the type of the fact does not have, such as `.Nmae` in a `range` over
+`interfaces`. When the request has the template, the API refuses it before it
+queues the job. `osapi client agent facts list` shows the keys.
 
 ### A key that does not exist
 

@@ -310,34 +310,10 @@ func (a *Agent) factsCondition() job.Condition {
 	}
 }
 
-// GetFacts returns the agent's current facts as a flat map suitable for
-// template rendering. Returns nil if facts haven't been collected yet.
-// Uses JSON round-trip so the map automatically includes all fields
-// from Registration without hardcoding field names.
-func (a *Agent) GetFacts() map[string]any {
-	return factsMap(a.cachedFacts.Load())
-}
-
-// factsMap is fr by the JSON names of its facts, or nil when fr is nil or
-// does not encode.
-func factsMap(
-	fr *facts.Registration,
-) map[string]any {
-	if fr == nil {
-		return nil
-	}
-
-	data, err := marshalJSON(fr)
-	if err != nil {
-		return nil
-	}
-
-	var result map[string]any
-	if err := unmarshalJSON(data, &result); err != nil {
-		return nil
-	}
-
-	return result
+// GetFacts returns the facts that the agent collected last, typed, or nil
+// before it collects them.
+func (a *Agent) GetFacts() *facts.Registration {
+	return a.cachedFacts.Load()
 }
 
 // agentFacts gives a behavior's host the facts, the hostname and the machine
@@ -348,7 +324,7 @@ type agentFacts struct {
 }
 
 // get returns the facts of the agent, or nil when the agent is not set.
-func (f *agentFacts) get() map[string]any {
+func (f *agentFacts) get() *facts.Registration {
 	if f.agent == nil {
 		return nil
 	}

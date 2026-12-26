@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/facts"
 )
 
 // Host is the host of one agent, as the builder of a provider sees it. The
@@ -164,7 +166,7 @@ func hostOf(
 		Logger:    h.Logger,
 		FS:        h.FS,
 		Settings:  h.Settings,
-		Facts:     h.Facts,
+		Facts:     factsByName(h.Facts),
 		Now:       h.Now,
 		Resolver:  h.Resolver,
 	}
@@ -185,7 +187,7 @@ func (h Host) internal() host.Host {
 		Logger:    h.Logger,
 		FS:        h.FS,
 		Settings:  h.Settings,
-		Facts:     h.Facts,
+		Facts:     registrationOf(h.Facts),
 		Now:       h.Now,
 		Resolver:  h.Resolver,
 	}
@@ -234,4 +236,54 @@ func (e internalExec) RunCmdFull(
 	r, err := e.Exec.RunCmdFull(ctx, name, args, cwd, timeout)
 
 	return (*exec.CmdResult)(r), err
+}
+
+// factsByName is get as Host.Facts gives the facts: by their JSON names, so
+// that an extension reads them with no type of osapi. A fact that does not
+// encode gives no facts.
+func factsByName(
+	get func() *facts.Registration,
+) func() map[string]any {
+	if get == nil {
+		return nil
+	}
+
+	return func() map[string]any {
+		b, err := json.Marshal(get())
+		if err != nil {
+			return nil
+		}
+		var out map[string]any
+		//nolint:errcheck // the JSON of a registration is an object, or null for none
+		json.Unmarshal(b, &out)
+
+		return out
+	}
+}
+
+// registrationOf is get, the facts of a Host by their JSON names, as the
+// internal host takes them: typed. Facts that do not decode give none.
+func registrationOf(
+	get func() map[string]any,
+) func() *facts.Registration {
+	if get == nil {
+		return nil
+	}
+
+	return func() *facts.Registration {
+		m := get()
+		if m == nil {
+			return nil
+		}
+		b, err := json.Marshal(m)
+		if err != nil {
+			return nil
+		}
+		var reg facts.Registration
+		if err := json.Unmarshal(b, &reg); err != nil {
+			return nil
+		}
+
+		return &reg
+	}
 }

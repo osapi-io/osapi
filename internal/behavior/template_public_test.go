@@ -29,8 +29,27 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/validation"
 )
+
+// item is the type of a fact with a pointer, a method, an interface and a
+// map, for the check of the fields that a template reads on a fact.
+type item struct {
+	Inner *inner
+	Any   any
+	Map   map[string]inner
+}
+
+// inner is a struct that item holds.
+type inner struct {
+	Name string
+}
+
+// Label is a method that a template can read on an item.
+func (item) Label() string {
+	return "label"
+}
 
 // deployIn holds a template and its vars.
 type deployIn struct {
@@ -77,13 +96,19 @@ type TemplatePublicTestSuite struct {
 
 func (s *TemplatePublicTestSuite) TestRender() {
 	data := behavior.TemplateData{
-		Facts: map[string]any{
-			"architecture":      "arm64",
-			"primary_interface": "eth0",
-			"containerized":     true,
-			"cpu_count":         4.0,
-			"interfaces":        []any{map[string]any{"name": "eth0"}},
-			"facts":             map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+		Facts: &facts.Registration{
+			Architecture:     "arm64",
+			PrimaryInterface: "eth0",
+			Containerized:    true,
+			CPUCount:         4,
+			Interfaces: []facts.NetworkInterface{
+				{Name: "eth0", IPv4: "192.0.2.5"},
+				{Name: "eth1", IPv4: "192.0.2.6"},
+			},
+			Routes: []facts.Route{
+				{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
+			},
+			Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
 		},
 		Vars:     map[string]string{"region": "west"},
 		Hostname: "web-01",
@@ -92,6 +117,7 @@ func (s *TemplatePublicTestSuite) TestRender() {
 	tests := []struct {
 		name    string
 		text    string
+		data    *behavior.TemplateData
 		want    string
 		wantErr string
 	}{
@@ -101,19 +127,29 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			want: "web-01 arm64 west",
 		},
 		{
-			name: "when the template reads a built-in fact that is a number or a list",
-			text: `{{.Fact "cpu.count"}} {{.Fact "interfaces"}}`,
-			want: `4 [{"name":"eth0"}]`,
+			name: "when the template reads a scalar fact, it has its type",
+			text: `{{.Fact "cpu.count"}} {{if eq (.Fact "cpu.count") 4}}four{{end}} {{if .Fact "containerized"}}in a container{{end}}`,
+			want: "4 four in a container",
 		},
 		{
-			name:    "when the template reads the facts by their JSON names",
-			text:    "{{.Facts.architecture}}",
-			wantErr: "can't evaluate field Facts",
+			name: "when the template ranges over the interfaces, it reads the field of each",
+			text: `{{range .Fact "interfaces"}}{{.Name}}={{.IPv4}};{{end}}`,
+			want: "eth0=192.0.2.5;eth1=192.0.2.6;",
+		},
+		{
+			name: "when the template ranges over the routes, it reads the field of each",
+			text: `{{range $r := .Fact "routes"}}{{$r.Destination}} via {{$r.Gateway}} dev {{$r.Interface}}{{end}}`,
+			want: "0.0.0.0 via 192.0.2.1 dev eth0",
+		},
+		{
+			name: "when the template reads a field of an item, it has its value",
+			text: `{{(index (.Fact "interfaces") 1).Name}}`,
+			want: "eth1",
 		},
 		{
 			name: "when the template reads the fact of a gohai extension by its key",
-			text: `{{.Fact "test.raid.disks"}} {{.Fact "test.raid"}}`,
-			want: `["sda"] {"disks":["sda"]}`,
+			text: `{{range .Fact "test.raid.disks"}}{{.}}{{end}} {{(.Fact "test.raid").Disks}}`,
+			want: "sda [sda]",
 		},
 		{
 			name: "when the template reads a built-in fact by its key",
@@ -126,6 +162,22 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			wantErr: `the host has no fact "kernel"`,
 		},
 		{
+			name:    "when the agent has not collected its facts",
+			text:    `{{range .Fact "routes"}}{{.Gateway}}{{end}}`,
+			data:    &behavior.TemplateData{Hostname: "web-01"},
+			wantErr: `the host has no fact "routes"`,
+		},
+		{
+			name:    "when the template reads a field that the item does not have",
+			text:    `{{range .Fact "interfaces"}}{{.Nmae}}{{end}}`,
+			wantErr: "can't evaluate field Nmae",
+		},
+		{
+			name:    "when the template reads the facts as a whole",
+			text:    "{{.Facts.architecture}}",
+			wantErr: "can't evaluate field Facts",
+		},
+		{
 			name:    "when the template reads a fact key that no gohai extension has",
 			text:    `{{.Fact "acme.raid"}}`,
 			wantErr: `unknown fact key "acme.raid"`,
@@ -136,7 +188,11 @@ func (s *TemplatePublicTestSuite) TestRender() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := behavior.Render(tc.text, data)
+			d := data
+			if tc.data != nil {
+				d = *tc.data
+			}
+			got, err := behavior.Render(tc.text, d)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -144,6 +200,36 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tc.want, got)
+		})
+	}
+}
+
+func (s *TemplatePublicTestSuite) TestMissingField() {
+	tests := []struct {
+		name string
+		path []string
+		want string
+	}{
+		{
+			name: "when a field is a pointer to a struct, it reads its field",
+			path: []string{"Inner", "Name"},
+		},
+		{name: "when the name is a method, it is read", path: []string{"Label"}},
+		{
+			name: "when a field is an interface, its fields are not checked",
+			path: []string{"Any", "X"},
+		},
+		{name: "when a field is a map, it reads a key", path: []string{"Map", "k", "Name"}},
+		{
+			name: "when the value of a map has no field of the name",
+			path: []string{"Map", "k", "Nope"},
+			want: "reads .Map.k.Nope on behavior_test.inner, which has no field Nope",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.ExportMissingField(reflect.TypeFor[item](), tc.path))
 		})
 	}
 }
@@ -292,6 +378,41 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			name:    "when index reads a var through $ that is not given",
 			in:      deployIn{Content: `{{index $.Vars "zone"}}`, Vars: vars},
 			wantMsg: "content: reads .Vars.zone, which vars does not have",
+		},
+		{
+			name: "when a range over a fact reads a field that its items have it passes",
+			in: deployIn{
+				Content: `{{range .Fact "interfaces"}}{{.Name}} {{.IPv4}}{{end}}` +
+					`{{range .Fact "routes"}}{{.Gateway}}{{else}}{{.Hostname}}{{end}}` +
+					`{{with .Fact "test.raid"}}{{.Disks}}{{end}}{{range .Fact "test.raid.disks"}}{{.}}{{end}}`,
+			},
+		},
+		{
+			name: "when a with is over a pipe of more than one command, its body is not checked",
+			in: deployIn{
+				Content: `{{with .Fact "interfaces" | len}}{{.Nmae}}{{end}}`,
+			},
+		},
+		{
+			name:    "when a range over a fact reads a field that its items do not have",
+			in:      deployIn{Content: `{{range .Fact "interfaces"}}{{.Nmae}}{{end}}`},
+			wantMsg: "content: reads .Nmae on facts.NetworkInterface, which has no field Nmae",
+		},
+		{
+			name:    "when a with over a fact reads a field of a field that is not a struct",
+			in:      deployIn{Content: `{{with .Fact "interface.primary"}}{{.Name}}{{end}}`},
+			wantMsg: "content: reads .Name on string, which has no field Name",
+		},
+		{
+			name:    "when the body of a range over a fact reads .Fact, the item has no such field",
+			in:      deployIn{Content: `{{range .Fact "routes"}}{{.Fact "arch"}}{{end}}`},
+			wantMsg: "content: reads .Fact on facts.Route, which has no field Fact",
+		},
+		{
+			name: "when a range is over a fact key that is not known, its body is not checked",
+			in:   deployIn{Content: `{{range .Fact "custom.x"}}{{.Nmae}}{{end}}`},
+			wantMsg: `content: reads .Fact "custom.x", which is not a fact key: ` +
+				"osapi client agent facts list shows the keys",
 		},
 		{
 			name:    "when the template reads the facts by their JSON names",

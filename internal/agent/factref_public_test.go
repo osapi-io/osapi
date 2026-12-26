@@ -57,7 +57,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			},
 		},
 		{
-			name: "when a built-in fact is a number or a list",
+			name: "when a reference in a string is a number or a list, it is its text or compact JSON",
 			params: map[string]any{
 				"cmd": "echo @fact.cpu.count @fact.service.manager @fact.routes",
 			},
@@ -65,13 +65,13 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 				CPUCount:   4,
 				ServiceMgr: "systemd",
 				Routes: []facts.Route{
-					{Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0"},
+					{Destination: "0.0.0.0", Gateway: "192.0.2.1", Interface: "eth0"},
 				},
 			},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
 				s.Equal(
-					`echo 4 systemd [{"destination":"0.0.0.0","gateway":"10.0.0.1","interface":"eth0"}]`,
+					`echo 4 systemd [{"destination":"0.0.0.0","gateway":"192.0.2.1","interface":"eth0"}]`,
 					result["cmd"],
 				)
 			},

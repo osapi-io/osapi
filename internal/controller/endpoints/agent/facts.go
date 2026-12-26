@@ -53,12 +53,15 @@ func Facts(
 		keys = append(keys, FactKeyEntry{
 			Key:         k.Key,
 			Description: k.Description,
-			Type:        k.Type,
+			Type:        k.Type.String(),
 			Builtin:     true,
 		})
 	}
 	for _, k := range exts {
-		keys = append(keys, FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type})
+		keys = append(
+			keys,
+			FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type.String()},
+		)
 	}
 
 	return FactKeysResponse{Items: keys, TotalItems: len(keys)}, nil

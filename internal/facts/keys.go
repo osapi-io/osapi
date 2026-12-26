@@ -18,18 +18,22 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package facts has the keys of @fact. references: the built-in keys, and
-// the keys of the gohai extensions of the binary.
+// Package facts has the facts of an agent, and the keys of @fact.
+// references and of .Fact of a template: the built-in keys, and the keys of
+// the gohai extensions of the binary.
 package facts
 
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
-	"strings"
 	"sync"
 
-	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
+
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 // Built-in fact key constants. A key names its fact in lowercase words with
@@ -56,39 +60,40 @@ const Prefix = "@fact."
 type BuiltInKey struct {
 	// Key is the key, such as cpu.count.
 	Key string
-	// Field is the JSON name of the fact in the facts of an agent, such as
+	// Field is the JSON name of the fact in Registration, such as
 	// cpu_count, or "" for the hostname, which is the agent's own.
 	Field string
 	// Type is the Go type of the value, such as int.
-	Type string
+	Type reflect.Type
 	// Description tells what the key gives.
 	Description string
 }
 
-// typeString is the type of a built-in key that is text.
-const typeString = "string"
+// stringType is the type of a fact that is text.
+var stringType = reflect.TypeFor[string]()
 
 // builtIns are the built-in keys: the hostname, and a key for each fact of
 // Registration but its facts, which the gohai extensions give.
 var builtIns = []BuiltInKey{
-	{KeyInterfacePrimary, "primary_interface", typeString, "Primary network interface name"},
-	{KeyHostname, "", typeString, "Agent hostname"},
-	{KeyArch, "architecture", typeString, "CPU architecture"},
-	{KeyKernel, "kernel_version", typeString, "Kernel version"},
-	{KeyFQDN, "fqdn", typeString, "Fully qualified domain name"},
-	{KeyContainerized, "containerized", "bool", "Whether the agent is running inside a container"},
-	{KeyCPUCount, "cpu_count", "int", "Number of logical CPUs"},
-	{KeyServiceManager, "service_mgr", typeString, "Service manager, such as systemd"},
-	{KeyPackageManager, "package_mgr", typeString, "Package manager, such as apt or dnf"},
+	{KeyInterfacePrimary, "primary_interface", stringType, "Primary network interface name"},
+	{KeyHostname, "", stringType, "Agent hostname"},
+	{KeyArch, "architecture", stringType, "CPU architecture"},
+	{KeyKernel, "kernel_version", stringType, "Kernel version"},
+	{KeyFQDN, "fqdn", stringType, "Fully qualified domain name"},
 	{
-		KeyInterfaces, "interfaces", "[]facts.NetworkInterface",
-		"Network interfaces, each with its name, ipv4, ipv6, mac and family, as compact JSON",
+		KeyContainerized, "containerized", reflect.TypeFor[bool](),
+		"Whether the agent is running inside a container",
+	},
+	{KeyCPUCount, "cpu_count", reflect.TypeFor[int](), "Number of logical CPUs"},
+	{KeyServiceManager, "service_mgr", stringType, "Service manager, such as systemd"},
+	{KeyPackageManager, "package_mgr", stringType, "Package manager, such as apt or dnf"},
+	{
+		KeyInterfaces, "interfaces", reflect.TypeFor[[]NetworkInterface](),
+		"Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
 	},
 	{
-		KeyRoutes,
-		"routes",
-		"[]facts.Route",
-		"Routing table, each route with its destination, gateway, interface, mask and metric, as compact JSON",
+		KeyRoutes, "routes", reflect.TypeFor[[]Route](),
+		"Routing table, each route with its Destination, Gateway, Interface, Mask and Metric",
 	},
 }
 
@@ -120,60 +125,52 @@ type ExtensionKey struct {
 	// Field is the JSON name of the field, or "" for the whole fact.
 	Field string
 	// Type is the Go type of the value, such as []string.
-	Type string
+	Type reflect.Type
 	// Description tells what the key gives.
 	Description string
 }
 
-// extensionKeys are the keys of ExtensionKeys, which gohai describes once.
+// extensionKeys are the keys of ExtensionKeys, which gohai gives once.
 var extensionKeys = sync.OnceValues(func() ([]ExtensionKey, error) {
-	return keysOf(collectors.Extensions())
+	return keysOf(gohai.Extensions())
 })
 
 // ExtensionKeys are the fact keys of each gohai extension of the binary,
-// from gohai's spec of the extension: the whole fact, then each field of
-// it, with its JSON name and its Go type. The error is of the spec, or of
-// an extension whose name is a built-in key, which the agent refuses at
-// its start.
+// from the type of its fact, as gohai describes the extension: the whole
+// fact, then each field of it, with its JSON name and its Go type. The
+// error is of an extension whose name is a built-in key, which the agent
+// refuses at its start.
 func ExtensionKeys() ([]ExtensionKey, error) {
 	return extensionKeys()
 }
 
-// keysOf are the fact keys of specs, the gohai extensions that err does not
-// stop.
+// keysOf are the fact keys of exts.
 func keysOf(
-	specs []collectors.Spec,
-	err error,
+	exts []collector.Extension,
 ) ([]ExtensionKey, error) {
-	if err != nil {
-		return nil, fmt.Errorf("describe the gohai extensions: %w", err)
-	}
 	var keys []ExtensionKey
-	for _, c := range specs {
-		if _, isBuiltIn := builtIn(c.Name); isBuiltIn {
+	for _, e := range exts {
+		name, t := e.Name(), e.FactType()
+		if _, isBuiltIn := builtIn(name); isBuiltIn {
 			return nil, fmt.Errorf(
 				"the gohai extension %s has the name of a built-in fact key: give it another name",
-				c.Name,
+				name,
 			)
 		}
-		// gohai describes the fact type in the constructor of the extension.
-		factType := strings.TrimSuffix(
-			strings.TrimPrefix(c.Constructor, "collector.Of["),
-			"].NewWith(src)",
-		)
 		keys = append(keys, ExtensionKey{
-			Key:         c.Name,
-			Extension:   c.Name,
-			Type:        factType,
-			Description: "The fact of the gohai extension " + c.Name + ", as compact JSON.",
+			Key:         name,
+			Extension:   name,
+			Type:        t,
+			Description: "The fact of the gohai extension " + name + ".",
 		})
-		for _, f := range c.Fields {
+		for _, f := range fieldsOf(t) {
+			field := jsontag.Name(f)
 			keys = append(keys, ExtensionKey{
-				Key:         c.Name + "." + f.Name,
-				Extension:   c.Name,
-				Field:       f.Name,
+				Key:         name + "." + field,
+				Extension:   name,
+				Field:       field,
 				Type:        f.Type,
-				Description: "The field " + f.Name + " of the fact of the gohai extension " + c.Name + ".",
+				Description: "The field " + field + " of the fact of the gohai extension " + name + ".",
 			})
 		}
 	}
@@ -181,15 +178,45 @@ func keysOf(
 	return keys, nil
 }
 
+// fieldsOf are the fields of t that JSON has, when t is a struct: each
+// exported field with a JSON name, as gohai describes the fields of a fact.
+func fieldsOf(
+	t reflect.Type,
+) []reflect.StructField {
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	var out []reflect.StructField
+	for i := range t.NumField() {
+		if f := t.Field(i); f.IsExported() && jsontag.Name(f) != "" {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
 // IsKnownKey reports whether key is a built-in key or a key of a gohai
 // extension of the binary.
 func IsKnownKey(
 	key string,
 ) bool {
-	_, ok := extensionKey(key)
-	_, isBuiltIn := builtIn(key)
+	_, ok := Type(key)
 
-	return ok || isBuiltIn
+	return ok
+}
+
+// Type is the Go type of the value of the fact key, such as int for
+// cpu.count, and whether the binary has the key.
+func Type(
+	key string,
+) (reflect.Type, bool) {
+	if k, ok := builtIn(key); ok {
+		return k.Type, true
+	}
+	k, ok := extensionKey(key)
+
+	return k.Type, ok
 }
 
 // extensionKey is the ExtensionKey key, and whether the binary has it. When
@@ -207,66 +234,101 @@ func extensionKey(
 	return keys[i], true
 }
 
-// Value is the text of the extension key key in facts, the facts of the
-// gohai extensions of a host by their names, as the facts of the agent have
-// them: a string as it is, and another value as compact JSON, such as 2,
-// true or {"disks":["sda"]}.
-func Value(
+// marshal is json.Marshal, which a test replaces.
+var marshal = json.Marshal
+
+// Typed is the value of the fact key on the host of reg, with the Go type
+// of the key, as .Fact of a template reads it: an int for cpu.count, and
+// []NetworkInterface for interfaces. hostname is the name of its agent.
+// reg is nil before the agent collects its facts. The fact of a gohai
+// extension decodes into the type of its fact, as its From does.
+func Typed(
 	key string,
-	facts map[string]any,
-) (string, error) {
+	reg *Registration,
+	hostname string,
+) (any, error) {
+	if reg == nil {
+		reg = &Registration{}
+	}
+	if key == KeyHostname {
+		if hostname == "" {
+			return nil, noFact(key)
+		}
+
+		return hostname, nil
+	}
+	if k, ok := builtIn(key); ok {
+		return field(key, reflect.ValueOf(*reg), k.Field)
+	}
 	k, ok := extensionKey(key)
 	if !ok {
-		return "", fmt.Errorf("unknown fact key %q", key)
+		return nil, fmt.Errorf("unknown fact key %q", key)
 	}
-	val, ok := facts[k.Extension]
-	if ok && k.Field != "" {
-		fields, _ := val.(map[string]any)
-		val, ok = fields[k.Field]
-	}
+	raw, ok := reg.Facts[k.Extension]
 	if !ok {
-		return "", fmt.Errorf("the host has no fact %q", key)
+		return nil, noFact(key)
+	}
+	whole, _ := extensionKey(k.Extension)
+	b, err := marshal(raw)
+	if err != nil {
+		return nil, fmt.Errorf("fact %q: %w", key, err)
+	}
+	fact := reflect.New(whole.Type)
+	if err := json.Unmarshal(b, fact.Interface()); err != nil {
+		return nil, fmt.Errorf("fact %q: %w", key, err)
+	}
+	if k.Field == "" {
+		return fact.Elem().Interface(), nil
 	}
 
-	return text(key, val)
+	return field(key, fact.Elem(), k.Field)
 }
 
-// Resolve is the text of the fact key on a host, as an @fact. reference and
-// .Fact of a template resolve it: reg is the facts of the host by the JSON
-// names of Registration, and hostname is the name of its agent. A
-// key of a gohai extension is under facts of reg.
+// field is the field of v, a struct, with the JSON name name, as the fact
+// key key. A field that JSON leaves out when it is empty is no fact then.
+func field(
+	key string,
+	v reflect.Value,
+	name string,
+) (any, error) {
+	for _, f := range fieldsOf(v.Type()) {
+		if jsontag.Name(f) != name {
+			continue
+		}
+		fv := v.FieldByIndex(f.Index)
+		if fv.IsZero() && jsontag.HasOption(f, "omitempty") {
+			return nil, noFact(key)
+		}
+
+		return fv.Interface(), nil
+	}
+
+	return nil, noFact(key)
+}
+
+// noFact is the error of a fact key that the host does not have.
+func noFact(
+	key string,
+) error {
+	return fmt.Errorf("the host has no fact %q", key)
+}
+
+// Resolve is the text of the fact key on the host of reg, as an @fact.
+// reference in a string resolves it: a string as it is, and another value
+// as compact JSON, such as 2, true or [{"name":"eth0"}].
 func Resolve(
 	key string,
-	reg map[string]any,
+	reg *Registration,
 	hostname string,
 ) (string, error) {
-	k, ok := builtIn(key)
-	if !ok {
-		exts, _ := reg["facts"].(map[string]any)
-
-		return Value(key, exts)
+	val, err := Typed(key, reg, hostname)
+	if err != nil {
+		return "", err
 	}
-	val, ok := reg[k.Field]
-	if key == KeyHostname {
-		val, ok = hostname, hostname != ""
-	}
-	if !ok {
-		return "", fmt.Errorf("the host has no fact %q", key)
-	}
-
-	return text(key, val)
-}
-
-// text is val of the fact key as text: a string as it is, and another value
-// as compact JSON.
-func text(
-	key string,
-	val any,
-) (string, error) {
 	if s, isString := val.(string); isString {
 		return s, nil
 	}
-	b, err := json.Marshal(val)
+	b, err := marshal(val)
 	if err != nil {
 		return "", fmt.Errorf("fact %q: %w", key, err)
 	}

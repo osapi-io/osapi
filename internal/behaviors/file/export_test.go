@@ -26,20 +26,21 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/facts"
 )
 
 // NewLinux is the provider on the building blocks' providers, for the
-// provider's tests, with facts when facts is not nil.
+// provider's tests, with facts when reg is not nil.
 func NewLinux(
 	objects object.Provider,
 	files managedfile.Provider,
 	fs avfs.VFS,
 	hostname func() string,
-	facts map[string]any,
+	reg *facts.Registration,
 ) Provider {
 	l := &linux{objects: objects, files: files, h: host.Host{FS: fs, Hostname: hostname}}
-	if facts != nil {
-		l.facts = func() map[string]any { return facts }
+	if reg != nil {
+		l.facts = func() *facts.Registration { return reg }
 	}
 
 	return l
