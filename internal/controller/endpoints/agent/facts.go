@@ -32,30 +32,49 @@ import (
 	factskeys "github.com/osapi-io/osapi/internal/facts"
 )
 
-// descriptions are the descriptions of the built-in fact keys.
-var descriptions = map[string]string{
-	factskeys.KeyInterfacePrimary: "Primary network interface name",
-	factskeys.KeyHostname:         "Agent hostname",
-	factskeys.KeyArch:             "CPU architecture",
-	factskeys.KeyKernel:           "Kernel version",
-	factskeys.KeyFQDN:             "Fully qualified domain name",
-	factskeys.KeyContainerized:    "Whether the agent is running inside a container",
+// typeString is the type of a built-in fact key that is text.
+const typeString = "string"
+
+// builtIns are the description and the type of each built-in fact key.
+var builtIns = map[string]FactKeyEntry{
+	factskeys.KeyInterfacePrimary: {
+		Description: "Primary network interface name",
+		Type:        typeString,
+	},
+	factskeys.KeyHostname: {Description: "Agent hostname", Type: typeString},
+	factskeys.KeyArch:     {Description: "CPU architecture", Type: typeString},
+	factskeys.KeyKernel:   {Description: "Kernel version", Type: typeString},
+	factskeys.KeyFQDN:     {Description: "Fully qualified domain name", Type: typeString},
+	factskeys.KeyContainerized: {
+		Description: "Whether the agent is running inside a container",
+		Type:        "bool",
+	},
 }
 
-// Facts is each built-in fact key that an input can refer to as @fact.<key>, with its description.
+// extensionKeysFn is facts.ExtensionKeys, which a test replaces.
+var extensionKeysFn = factskeys.ExtensionKeys
+
+// Facts is each fact key that an input can refer to as @fact.<key>, with its
+// description and its type: the built-in keys, then the keys of each gohai
+// extension of the binary.
 func Facts(
 	_ context.Context,
 	_ Deps,
 	_ FactsInput,
 ) (FactKeysResponse, error) {
+	exts, err := extensionKeysFn()
+	if err != nil {
+		return FactKeysResponse{}, err
+	}
 	builtIn := factskeys.BuiltInKeys()
-	keys := make([]FactKeyEntry, 0, len(builtIn))
+	keys := make([]FactKeyEntry, 0, len(builtIn)+len(exts))
 	for _, key := range builtIn {
-		keys = append(keys, FactKeyEntry{
-			Key:         key,
-			Description: descriptions[key],
-			Builtin:     true,
-		})
+		e := builtIns[key]
+		e.Key, e.Builtin = key, true
+		keys = append(keys, e)
+	}
+	for _, k := range exts {
+		keys = append(keys, FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type})
 	}
 
 	return FactKeysResponse{Items: keys, TotalItems: len(keys)}, nil
@@ -73,9 +92,10 @@ type FactKeysResponse struct {
 
 // FactKeyEntry is one fact key.
 type FactKeyEntry struct {
-	Key         string `json:"key"                   doc:"The fact key, such as 'interface.primary'." label:"Reference" prefix:"@fact."`
+	Key         string `json:"key"                   doc:"The fact key, such as 'interface.primary'."            label:"Reference" prefix:"@fact."`
 	Description string `json:"description,omitempty" doc:"Human-readable description of the fact."`
-	Builtin     bool   `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                         render:"-"`
+	Type        string `json:"type"                  doc:"The Go type of the value, such as string or []string."`
+	Builtin     bool   `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                    render:"-"`
 }
 
 // sampleFacts is the sample answer of the list example, which the docs page
@@ -83,12 +103,17 @@ type FactKeyEntry struct {
 var sampleFacts = FactKeysResponse{
 	TotalItems: 3,
 	Items: []FactKeyEntry{
-		{Key: "hostname", Description: "The hostname of the agent.", Builtin: true},
+		{Key: "hostname", Description: "Agent hostname", Type: "string", Builtin: true},
 		{
-			Key:         "primary_interface",
-			Description: "The interface of the default route.",
+			Key:         "interface.primary",
+			Description: "Primary network interface name",
+			Type:        "string",
 			Builtin:     true,
 		},
-		{Key: "datacenter", Description: "A custom fact from the config of the agent."},
+		{
+			Key:         "acme.raid.disks",
+			Description: "The field disks of the fact of the gohai extension acme.raid.",
+			Type:        "[]string",
+		},
 	},
 }

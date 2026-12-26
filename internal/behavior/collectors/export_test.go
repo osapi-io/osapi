@@ -45,3 +45,16 @@ func SetNewCommandFn(
 func ResetNewCommandFn() {
 	newCommandFn = NewCommand
 }
+
+// SetNewExtensionCommandFn replaces the extension command of gohai that
+// Extensions runs.
+func SetNewExtensionCommandFn(
+	fn func() *cobra.Command,
+) {
+	newExtensionCommandFn = fn
+}
+
+// ResetNewExtensionCommandFn puts gohai's extension command back.
+func ResetNewExtensionCommandFn() {
+	newExtensionCommandFn = NewExtensionCommand
+}

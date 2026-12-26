@@ -141,18 +141,33 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			errContains: `unknown fact key "os"`,
 		},
 		{
-			name: "when custom fact substitution",
+			name: "when a field of a gohai extension is a list, it is compact JSON",
 			params: map[string]any{
-				"env": "@fact.custom.environment",
+				"disks": "@fact.test.raid.disks",
 			},
 			facts: &job.FactsRegistration{
 				Facts: map[string]any{
-					"environment": "production",
+					"test.raid": map[string]any{"disks": []any{"sda", "sdb"}},
 				},
 			},
 			hostname: "web-01",
 			validateFunc: func(result map[string]any) {
-				s.Equal("production", result["env"])
+				s.Equal(`["sda","sdb"]`, result["disks"])
+			},
+		},
+		{
+			name: "when the whole fact of a gohai extension, it is compact JSON",
+			params: map[string]any{
+				"raid": "@fact.test.raid",
+			},
+			facts: &job.FactsRegistration{
+				Facts: map[string]any{
+					"test.raid": map[string]any{"disks": []any{"sda"}},
+				},
+			},
+			hostname: "web-01",
+			validateFunc: func(result map[string]any) {
+				s.Equal(`{"disks":["sda"]}`, result["raid"])
 			},
 		},
 		{
@@ -231,36 +246,26 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			errContains: "unknown fact key",
 		},
 		{
-			name: "when custom fact not found returns error",
+			name: "when the host has no fact of the gohai extension returns error",
 			params: map[string]any{
-				"val": "@fact.custom.missing",
-			},
-			facts:       &job.FactsRegistration{},
-			hostname:    "web-01",
-			wantErr:     true,
-			errContains: "custom fact \"missing\" not found",
-		},
-		{
-			name: "when custom fact key exists but facts map is nil",
-			params: map[string]any{
-				"val": "@fact.custom.key",
+				"val": "@fact.test.raid.disks",
 			},
 			facts:       &job.FactsRegistration{Facts: nil},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "custom fact \"key\" not found",
+			errContains: `the host has no fact "test.raid.disks"`,
 		},
 		{
-			name: "when custom fact key missing from non-nil facts map",
+			name: "when custom.environment, which no gohai extension has, is an unknown key",
 			params: map[string]any{
-				"val": "@fact.custom.missing",
+				"val": "@fact.custom.environment",
 			},
 			facts: &job.FactsRegistration{
-				Facts: map[string]any{"other": "value"},
+				Facts: map[string]any{"environment": "production"},
 			},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "custom fact \"missing\" not found",
+			errContains: `unknown fact key "custom.environment"`,
 		},
 		{
 			name: "when primary interface not set returns error",

@@ -123,7 +123,8 @@ func (s *AgentService) Facts(
 List the fact keys.
 
 Returns the fact keys that an input can refer to as @fact.<key>: the built-in
-keys and the custom keys that agents register.
+keys, then the keys of each gohai extension in the binary, each with its
+description and its type.
 
 It sends `GET /api/agent/facts`, and needs the permission `agent:read`.
 
@@ -372,11 +373,12 @@ A `string`, one of `off`, `on`, `only`.
 
 ### FactKeyEntry
 
-| Field         | Type     | Description                                |
-| ------------- | -------- | ------------------------------------------ |
-| `Builtin`     | `bool`   | Whether this is a built-in fact key.       |
-| `Description` | `string` | Human-readable description of the fact.    |
-| `Key`         | `string` | The fact key, such as 'interface.primary'. |
+| Field         | Type     | Description                                           |
+| ------------- | -------- | ----------------------------------------------------- |
+| `Builtin`     | `bool`   | Whether this is a built-in fact key.                  |
+| `Description` | `string` | Human-readable description of the fact.               |
+| `Key`         | `string` | The fact key, such as 'interface.primary'.            |
+| `Type`        | `string` | The Go type of the value, such as string or []string. |
 
 ### FactKeysResponse
 

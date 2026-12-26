@@ -21,10 +21,14 @@
 package facts_test
 
 import (
+	"errors"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
 )
 
@@ -117,52 +121,31 @@ func (s *KeysPublicTestSuite) TestIsKnownKey() {
 			},
 		},
 		{
-			name: "when valid custom key",
+			name: "when the whole fact of a gohai extension",
+			key:  collectorstest.Name,
+			validateFunc: func(got bool) {
+				s.True(got)
+			},
+		},
+		{
+			name: "when a field of a gohai extension",
+			key:  collectorstest.Name + ".disks",
+			validateFunc: func(got bool) {
+				s.True(got)
+			},
+		},
+		{
+			name: "when a field that the gohai extension does not have",
+			key:  collectorstest.Name + ".level",
+			validateFunc: func(got bool) {
+				s.False(got)
+			},
+		},
+		{
+			name: "when custom.gateway, a key that no extension has",
 			key:  "custom.gateway",
 			validateFunc: func(got bool) {
-				s.Equal(true, got)
-			},
-		},
-		{
-			name: "when valid custom key with dots",
-			key:  "custom.network.gateway",
-			validateFunc: func(got bool) {
-				s.Equal(true, got)
-			},
-		},
-		{
-			name: "when custom prefix only",
-			key:  "custom.",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when empty string",
-			key:  "",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when unknown key",
-			key:  "unknown",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when partial match",
-			key:  "host",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when not fact prefix",
-			key:  "@notfact.x",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
+				s.False(got)
 			},
 		},
 	}
@@ -174,59 +157,169 @@ func (s *KeysPublicTestSuite) TestIsKnownKey() {
 	}
 }
 
-func (s *KeysPublicTestSuite) TestIsCustomKey() {
+func (s *KeysPublicTestSuite) TestExtensionKeys() {
 	tests := []struct {
 		name         string
-		key          string
-		validateFunc func(bool)
+		validateFunc func(keys []facts.ExtensionKey, err error)
 	}{
 		{
-			name: "when valid custom key",
-			key:  "custom.gateway",
-			validateFunc: func(got bool) {
-				s.Equal(true, got)
-			},
-		},
-		{
-			name: "when valid custom key with nested dots",
-			key:  "custom.network.primary.gateway",
-			validateFunc: func(got bool) {
-				s.Equal(true, got)
-			},
-		},
-		{
-			name: "when custom prefix only",
-			key:  "custom.",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when empty string",
-			key:  "",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when built-in key",
-			key:  "hostname",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
-			},
-		},
-		{
-			name: "when partial custom prefix",
-			key:  "custo",
-			validateFunc: func(got bool) {
-				s.Equal(false, got)
+			name: "when the binary has a gohai extension, it has the whole fact and each field",
+			validateFunc: func(keys []facts.ExtensionKey, err error) {
+				s.Require().NoError(err)
+				s.Equal([]facts.ExtensionKey{
+					{
+						Key:         "test.raid",
+						Extension:   "test.raid",
+						Type:        "collectorstest.Raid",
+						Description: "The fact of the gohai extension test.raid, as compact JSON.",
+					},
+					{
+						Key:         "test.raid.disks",
+						Extension:   "test.raid",
+						Field:       "disks",
+						Type:        "[]string",
+						Description: "The field disks of the fact of the gohai extension test.raid.",
+					},
+				}, keys)
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(facts.IsCustomKey(tt.key))
+			tt.validateFunc(facts.ExtensionKeys())
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestKeysOf() {
+	tests := []struct {
+		name         string
+		specs        []collectors.Spec
+		err          error
+		validateFunc func(keys []facts.ExtensionKey, err error)
+	}{
+		{
+			name: "when gohai cannot describe the extensions",
+			err:  errors.New("no catalog"),
+			validateFunc: func(keys []facts.ExtensionKey, err error) {
+				s.EqualError(err, "describe the gohai extensions: no catalog")
+				s.Nil(keys)
+			},
+		},
+		{
+			name:  "when an extension has the name of a built-in key",
+			specs: []collectors.Spec{{Name: facts.KeyInterfacePrimary}},
+			validateFunc: func(keys []facts.ExtensionKey, err error) {
+				s.EqualError(err, "the gohai extension interface.primary has the name of a "+
+					"built-in fact key: give it another name")
+				s.Nil(keys)
+			},
+		},
+		{
+			name: "when the fact of an extension has no fields, it has the whole fact",
+			specs: []collectors.Spec{
+				{Name: "acme.count", Constructor: "collector.Of[int].NewWith(src)"},
+			},
+			validateFunc: func(keys []facts.ExtensionKey, err error) {
+				s.Require().NoError(err)
+				s.Equal([]facts.ExtensionKey{{
+					Key:         "acme.count",
+					Extension:   "acme.count",
+					Type:        "int",
+					Description: "The fact of the gohai extension acme.count, as compact JSON.",
+				}}, keys)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(facts.ExportKeysOf(tt.specs, tt.err))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestValue() {
+	tests := []struct {
+		name         string
+		key          string
+		facts        map[string]any
+		validateFunc func(got string, err error)
+	}{
+		{
+			name:  "when a field is a list, it is compact JSON",
+			key:   "test.raid.disks",
+			facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda", "sdb"}}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(`["sda","sdb"]`, got)
+			},
+		},
+		{
+			name:  "when a field is a string, it is the string",
+			key:   "test.raid.disks",
+			facts: map[string]any{"test.raid": map[string]any{"disks": "sda"}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("sda", got)
+			},
+		},
+		{
+			name:  "when a field is a number, it is its text",
+			key:   "test.raid.disks",
+			facts: map[string]any{"test.raid": map[string]any{"disks": float64(2)}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("2", got)
+			},
+		},
+		{
+			name:  "when the key is the whole fact, it is compact JSON",
+			key:   "test.raid",
+			facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(`{"disks":["sda"]}`, got)
+			},
+		},
+		{
+			name:  "when the host has no fact of the extension",
+			key:   "test.raid.disks",
+			facts: nil,
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "test.raid.disks"`)
+			},
+		},
+		{
+			name:  "when the fact has no such field",
+			key:   "test.raid.disks",
+			facts: map[string]any{"test.raid": map[string]any{}},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "test.raid.disks"`)
+			},
+		},
+		{
+			name:  "when no extension has the key",
+			key:   "acme.raid.disks",
+			facts: map[string]any{"acme.raid": map[string]any{"disks": 2}},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `unknown fact key "acme.raid.disks"`)
+			},
+		},
+		{
+			name:  "when the value does not encode as JSON",
+			key:   "test.raid.disks",
+			facts: map[string]any{"test.raid": map[string]any{"disks": math.NaN()}},
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `fact "test.raid.disks": json: unsupported value: NaN`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(facts.Value(tt.key, tt.facts))
 		})
 	}
 }

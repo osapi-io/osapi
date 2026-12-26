@@ -166,18 +166,7 @@ func lookupFact(
 		}
 		return "false", nil
 	default:
-		// Check @fact.custom.X pattern
-		if facts.IsCustomKey(key) {
-			customKey := key[len(facts.CustomPrefix):]
-			if f.Facts == nil {
-				return "", fmt.Errorf("custom fact %q not found", customKey)
-			}
-			val, ok := f.Facts[customKey]
-			if !ok {
-				return "", fmt.Errorf("custom fact %q not found", customKey)
-			}
-			return fmt.Sprintf("%v", val), nil
-		}
-		return "", fmt.Errorf("unknown fact key %q", key)
+		// A key of a gohai extension of the binary, such as acme.raid.disks.
+		return facts.Value(key, f.Facts)
 	}
 }

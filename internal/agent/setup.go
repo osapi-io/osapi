@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -75,6 +76,9 @@ func inContainer(
 // newGohaiFn is gohai.New, which a test replaces.
 var newGohaiFn = gohai.New
 
+// extensionKeysFn is facts.ExtensionKeys, which a test replaces.
+var extensionKeysFn = facts.ExtensionKeys
+
 // gohaiFacts collects the facts that opts select, until ctx ends. Then
 // gohai returns the facts that it has.
 func gohaiFacts(
@@ -109,6 +113,11 @@ func Setup(
 	// such as two with one name. Then each collection of the facts fails.
 	if _, err := newGohaiFn(gohai.WithCollectors(factNames()...)); err != nil {
 		return nil, nil, fmt.Errorf("the fact collectors of the agent: %w", err)
+	}
+	// The fact keys of the extensions: one with the name of a built-in key
+	// would make two facts of one @fact. reference.
+	if _, err := extensionKeysFn(); err != nil {
+		return nil, nil, fmt.Errorf("the fact keys of the agent: %w", err)
 	}
 	cfg, err := joinNATS(ctx, log, fs, cfg)
 	if err != nil {

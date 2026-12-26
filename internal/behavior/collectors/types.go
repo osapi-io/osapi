@@ -20,8 +20,9 @@
 
 package collectors
 
-// Spec is a collector as gohai collector list --json prints it: the parts
-// that the terms of the spec and the security policy use.
+// Spec is a collector as gohai collector list --json and extension get
+// --json print it: the parts that the terms of the spec, the security
+// policy and the fact keys use.
 type Spec struct {
 	// Name is the name of the collector, such as dns.
 	Name string `json:"name"`
@@ -51,6 +52,8 @@ type Privilege struct {
 type Field struct {
 	// Name is its JSON name.
 	Name string `json:"name"`
+	// Type is its Go type, such as []string.
+	Type string `json:"type"`
 }
 
 // Reads is what a collector reads on an empty host of one platform.

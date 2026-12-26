@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -76,7 +77,10 @@ type TemplatePublicTestSuite struct {
 
 func (s *TemplatePublicTestSuite) TestRender() {
 	data := behavior.TemplateData{
-		Facts:    map[string]any{"architecture": "arm64"},
+		Facts: map[string]any{
+			"architecture": "arm64",
+			"facts":        map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+		},
 		Vars:     map[string]string{"region": "west"},
 		Hostname: "web-01",
 	}
@@ -91,6 +95,16 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			name: "when the template reads facts, vars and the hostname",
 			text: "{{.Hostname}} {{.Facts.architecture}} {{.Vars.region}}",
 			want: "web-01 arm64 west",
+		},
+		{
+			name: "when the template reads the fact of a gohai extension by its key",
+			text: `{{.Fact "test.raid.disks"}} {{.Fact "test.raid"}}`,
+			want: `["sda"] {"disks":["sda"]}`,
+		},
+		{
+			name:    "when the template reads a fact key that no gohai extension has",
+			text:    `{{.Fact "acme.raid"}}`,
+			wantErr: `unknown fact key "acme.raid"`,
 		},
 		{name: "when the template does not parse", text: "{{.Vars", wantErr: "parse template"},
 		{name: "when a var is missing", text: "{{.Vars.zone}}", wantErr: "render template"},
@@ -258,7 +272,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 		{
 			name:    "when $ reads another field",
 			in:      deployIn{Content: "{{$.Secret}}"},
-			wantMsg: "content: reads .Secret; a template reads only .Facts, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Facts, .Fact, .Vars and .Hostname",
 		},
 		{
 			name: "when $ reads the data it has, or a declared variable is read",
@@ -278,9 +292,21 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			wantMsg: "content: is not a template: template: content:1: unclosed action",
 		},
 		{
+			name: "when .Fact reads a key of a gohai extension it passes",
+			in: deployIn{
+				Content: `{{.Fact "test.raid.disks"}} {{.Fact .Vars.region}}`,
+				Vars:    vars,
+			},
+		},
+		{
+			name:    "when .Fact reads a key that no gohai extension has",
+			in:      deployIn{Content: `{{.Fact "hostname"}}`},
+			wantMsg: `content: reads .Fact "hostname", which no gohai extension of the binary has; a built-in fact is a field of .Facts`,
+		},
+		{
 			name:    "when the template reads another field",
 			in:      deployIn{Content: "{{.Secret}}"},
-			wantMsg: "content: reads .Secret; a template reads only .Facts, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Facts, .Fact, .Vars and .Hostname",
 		},
 		{
 			name:    "when the template reads a var that is not given",

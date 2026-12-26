@@ -399,6 +399,15 @@ osapi agent extension validate --json              # each problem, with its fix
 osapi agent extension create --name acme.raid      # the module of a new extension
 ```
 
+The agent collects the fact of each gohai extension of its binary. `facts` of
+`osapi client agent get --json` has the fact under the name of the extension. A
+reference reads a field with the JSON name of the field, such as
+`@fact.acme.raid.disks`, or the whole fact as compact JSON, `@fact.acme.raid`. A
+template reads it as `{{ .Fact "acme.raid.disks" }}`.
+`osapi client agent facts list --json` lists these keys with the built-in keys.
+The agent leaves out the fact of an extension that failed, or a fact over 64
+KiB, and logs a warning with its name.
+
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process
 supervisor or a load balancer.

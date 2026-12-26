@@ -35,6 +35,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/guide"
 )
@@ -337,6 +338,25 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 	for _, t := range behavior.Spec.Of(behavior.KindTemplate) {
 		s.NotContains(t.Does, "The keys:")
 	}
+
+	// The keys of .Fact are those of the gohai extensions of the binary.
+	fact := func() string {
+		for _, t := range behavior.CurrentSpec().Of(behavior.KindTemplate) {
+			if t.Name == `.Fact "<key>"` {
+				return t.Does
+			}
+		}
+
+		return ""
+	}
+	s.Contains(fact(), "The keys: test.raid (collectorstest.Raid): The fact of the gohai "+
+		"extension test.raid, as compact JSON. test.raid.disks ([]string): The field disks of "+
+		"the fact of the gohai extension test.raid.")
+	defer behavior.ResetExtensionKeysFn()
+	behavior.SetExtensionKeysErr(nil)
+	s.Contains(fact(), "This binary has no gohai extension.")
+	behavior.SetExtensionKeysErr(behavior.ErrExtensionKeys)
+	s.Contains(fact(), "The keys of the gohai extensions failed: no catalog.")
 }
 
 func (s *SpecPublicTestSuite) TestTestChecks() {

@@ -1029,7 +1029,7 @@ paths:
       x-osapi-method: setconfig
   /api/agent/facts:
     get:
-      description: 'Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys and the custom keys that agents register.'
+      description: 'Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys, then the keys of each gohai extension in the binary, each with its description and its type.'
       operationId: GetAgentFacts
       responses:
         "200":
@@ -6351,7 +6351,7 @@ paths:
             path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Fact, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -13913,8 +13913,12 @@ components:
         key:
           description: The fact key, such as 'interface.primary'.
           type: string
+        type:
+          description: The Go type of the value, such as string or []string.
+          type: string
       required:
         - key
+        - type
       type: object
     FactKeysResponse:
       properties:

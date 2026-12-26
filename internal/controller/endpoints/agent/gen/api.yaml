@@ -362,8 +362,12 @@ components:
         key:
           description: The fact key, such as 'interface.primary'.
           type: string
+        type:
+          description: The Go type of the value, such as string or []string.
+          type: string
       required:
         - key
+        - type
       type: object
     FactKeysResponse:
       properties:
@@ -1044,7 +1048,7 @@ paths:
       x-osapi-method: setconfig
   /api/agent/facts:
     get:
-      description: 'Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys and the custom keys that agents register.'
+      description: 'Returns the fact keys that an input can refer to as @fact.<key>: the built-in keys, then the keys of each gohai extension in the binary, each with its description and its type.'
       operationId: GetAgentFacts
       responses:
         "200":

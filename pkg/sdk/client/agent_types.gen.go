@@ -182,6 +182,9 @@ type FactKeyEntry struct {
 
 	// The fact key, such as 'interface.primary'.
 	Key string `json:"key"`
+
+	// The Go type of the value, such as string or []string.
+	Type string `json:"type"`
 }
 
 // FactKeysResponse is the FactKeysResponse of the spec.

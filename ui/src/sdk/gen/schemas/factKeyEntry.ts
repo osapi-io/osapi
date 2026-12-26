@@ -12,4 +12,6 @@ export interface FactKeyEntry {
   description?: string;
   /** The fact key, such as 'interface.primary'. */
   key: string;
+  /** The Go type of the value, such as string or []string. */
+  type: string;
 }

@@ -36,6 +36,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/cmd"
+	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/cobra"
 
@@ -63,11 +64,30 @@ func NewCommand() *cobra.Command {
 	return cmd.NewCollectorCommand(CommandPath)
 }
 
+// newExtensionCommandFn is NewExtensionCommand, which a test replaces.
+var newExtensionCommandFn = NewExtensionCommand
+
 // NewExtensionCommand is gohai's extension command, mounted at
 // ExtensionCommandPath. It shows and checks the gohai extensions of the
-// binary.
+// binary, and Extensions reads each one from it.
 func NewExtensionCommand() *cobra.Command {
 	return cmd.NewExtensionCommand(ExtensionCommandPath)
+}
+
+// Extensions is each gohai extension of the binary, as gohai's extension
+// command prints it with get --json, in the order of gohai.Extensions.
+func Extensions() ([]Spec, error) {
+	specs := []Spec{}
+	for _, e := range gohai.Extensions() {
+		var spec Spec
+		err := run(ExtensionCommandPath, newExtensionCommandFn(), &spec, "get", "--name", e.Name())
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, spec)
+	}
+
+	return specs, nil
 }
 
 // List is each collector as gohai's collector command prints it with list

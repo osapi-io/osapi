@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/guide"
 )
 
@@ -39,6 +40,7 @@ type CollectorsPublicTestSuite struct {
 func (s *CollectorsPublicTestSuite) TearDownSubTest() {
 	collectors.ResetListFn()
 	collectors.ResetNewCommandFn()
+	collectors.ResetNewExtensionCommandFn()
 }
 
 func (s *CollectorsPublicTestSuite) TestList() {
@@ -98,6 +100,53 @@ func (s *CollectorsPublicTestSuite) TestList() {
 				collectors.SetNewCommandFn(tc.command)
 			}
 			tc.validateFunc(collectors.List())
+		})
+	}
+}
+
+func (s *CollectorsPublicTestSuite) TestExtensions() {
+	tests := []struct {
+		name         string
+		command      func() *cobra.Command
+		validateFunc func(specs []collectors.Spec, err error)
+	}{
+		{
+			name: "when the binary has a gohai extension, gohai describes its fields and reads",
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(specs, 1)
+				s.Equal(collectorstest.Name, specs[0].Name)
+				s.Equal([]collectors.Field{{Name: "disks", Type: "[]string"}}, specs[0].Fields)
+				s.Equal("collector.Of[collectorstest.Raid].NewWith(src)", specs[0].Constructor)
+				s.Contains(specs[0].Reads, collectors.Reads{
+					Platform: "debian",
+					Files:    []string{collectorstest.File},
+					Commands: []string{},
+				})
+			},
+		},
+		{
+			name: "when the get of an extension fails",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "extension",
+					DisableFlagParsing: true,
+					RunE:               func(*cobra.Command, []string) error { return errors.New("no catalog") },
+				}
+			},
+			validateFunc: func(specs []collectors.Spec, err error) {
+				s.EqualError(err, "osapi agent extension get --name test.raid: no catalog")
+				s.Nil(specs)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.command != nil {
+				collectors.SetNewExtensionCommandFn(tc.command)
+			}
+			tc.validateFunc(collectors.Extensions())
 		})
 	}
 }

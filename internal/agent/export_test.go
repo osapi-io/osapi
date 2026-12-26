@@ -53,6 +53,7 @@ import (
 	behaviorHost "github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -1458,4 +1459,17 @@ func SetNewGohaiFn(
 // ResetNewGohaiFn puts gohai.New back.
 func ResetNewGohaiFn() {
 	newGohaiFn = gohai.New
+}
+
+// SetExtensionKeysErr makes facts.ExtensionKeys fail with err, for a test
+// of the keys that it refuses.
+func SetExtensionKeysErr(
+	err error,
+) {
+	extensionKeysFn = func() ([]facts.ExtensionKey, error) { return nil, err }
+}
+
+// ResetExtensionKeysFn puts facts.ExtensionKeys back.
+func ResetExtensionKeysFn() {
+	extensionKeysFn = facts.ExtensionKeys
 }

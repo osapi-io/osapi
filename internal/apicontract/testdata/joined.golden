@@ -638,6 +638,7 @@ schema FIPSStats.total! = integer
 schema FactKeyEntry.builtin = boolean
 schema FactKeyEntry.description = string
 schema FactKeyEntry.key! = string
+schema FactKeyEntry.type! = string
 schema FactKeysResponse.items! = [FactKeyEntry]
 schema FactKeysResponse.total_items! = integer
 schema FieldIn = string(path|query|body)

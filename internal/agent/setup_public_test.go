@@ -65,6 +65,7 @@ func (s *SetupPublicTestSuite) SetupSubTest() {
 func (s *SetupPublicTestSuite) TearDownSubTest() {
 	agent.ResetPlatformFns()
 	agent.ResetNewGohaiFn()
+	agent.ResetExtensionKeysFn()
 }
 
 // freePort returns a port that nothing listens on now.
@@ -154,6 +155,15 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				})
 			},
 			wantErr: `the fact collectors of the agent: gohai.Register got two extensions named "test.raid"`,
+		},
+		{
+			name: "when a gohai extension has the name of a built-in fact key, the agent does not start",
+			cfg:  func() config.Config { return agentConfig(s.T()) },
+			setup: func() {
+				agent.SetExtensionKeysErr(errors.New(
+					"the gohai extension interface.primary has the name of a built-in fact key"))
+			},
+			wantErr: "the fact keys of the agent: the gohai extension interface.primary has the name",
 		},
 		{
 			name: "when the config names no file buckets makes the agent without them",

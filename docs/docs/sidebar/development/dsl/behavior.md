@@ -1066,9 +1066,10 @@ Use: On an input that holds a whole file or a document.
 
 The rule of a string input that holds a Go template, whose .Vars are in the
 input field vars, a map\[string]string. The rule refuses a template that does
-not parse, that reads a field other than .Facts, .Vars and .Hostname, or that
-reads a var the request does not give, on the field, before a job is queued.
-Each such method gets a generated 400 test.
+not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname,
+reads a .Fact key that no gohai extension of the binary has, or reads a var the
+request does not give, on the field, before a job is queued. Each such method
+gets a generated 400 test.
 
 Use: On an input that holds a template, such as the content of a file. Render it
 with Render.
@@ -1129,6 +1130,15 @@ architecture, kernel_version, cpu_count, fqdn, service_mgr, package_mgr,
 containerized, interfaces, primary_interface, routes, facts.
 
 Use: For a value that differs from host to host.
+
+### `.Fact "<key>"`
+
+The fact of a gohai extension of the binary, by the key of its @fact. reference,
+such as .Fact "acme.raid.disks": a string as it is, and another value as compact
+JSON. The API refuses a key that no gohai extension of the binary has. This
+binary has no gohai extension.
+
+Use: For a fact that a gohai extension collects.
 
 ## Generated, never edited
 

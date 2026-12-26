@@ -161,13 +161,14 @@ prefix for your files.
 
 When `content_type` is `template`, the agent processes the content as a Go
 `text/template` before it writes the file to disk. The template context has
-three top-level fields:
+these top-level fields:
 
-| Field       | Description                                     |
-| ----------- | ----------------------------------------------- |
-| `.Facts`    | The system facts that the agent collected (map) |
-| `.Vars`     | The template variables from the user (map)      |
-| `.Hostname` | The hostname of the target agent (string)       |
+| Field           | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `.Facts`        | The system facts that the agent collected (map)             |
+| `.Fact "<key>"` | The fact of a gohai extension, by its `@fact.` key (string) |
+| `.Vars`         | The template variables from the user (map)                  |
+| `.Hostname`     | The hostname of the target agent (string)                   |
 
 ### Example template
 
@@ -244,6 +245,21 @@ cpus = {{ .Facts.cpu_count }}
 
 For keys with underscores, `{{ .Facts.kernel_version }}` and
 `{{ index .Facts "kernel_version" }}` both work.
+
+### Facts of gohai extensions
+
+`.Fact` reads the fact of a gohai extension with the key of its `@fact.`
+reference, such as `acme.raid.disks`
+([Facts of gohai extensions](../node/system-facts.md#facts-of-gohai-extensions)).
+A string is its text. A different value is compact JSON:
+
+```text
+disks = {{ .Fact "acme.raid.disks" }}
+```
+
+A `.Fact` key that no gohai extension of the binary has fails the deploy. When
+the request has the template, the API refuses it before it queues the job.
+`osapi client agent facts list` shows the keys.
 
 :::caution Missing key behavior
 

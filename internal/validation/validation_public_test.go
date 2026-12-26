@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -586,8 +587,8 @@ func (s *ValidationPublicTestSuite) TestAlphanumOrFact() {
 			},
 		},
 		{
-			name:  "when fact custom reference",
-			field: "@fact.custom.mykey",
+			name:  "when the fact of a gohai extension",
+			field: "@fact.test.raid.disks",
 			validateFunc: func(got bool) {
 				s.Equal(true, got)
 			},
@@ -628,8 +629,8 @@ func (s *ValidationPublicTestSuite) TestAlphanumOrFact() {
 			},
 		},
 		{
-			name:  "when fact with bare custom prefix",
-			field: "@fact.custom.",
+			name:  "when custom.mykey, a fact key that no gohai extension has",
+			field: "@fact.custom.mykey",
 			validateFunc: func(got bool) {
 				s.Equal(false, got)
 			},
@@ -697,7 +698,7 @@ func (s *ValidationPublicTestSuite) TestIpOrFact() {
 		},
 		{
 			name:  "when fact reference",
-			field: "@fact.custom.gateway",
+			field: "@fact.test.raid",
 			validateFunc: func(got bool) {
 				s.Equal(true, got)
 			},
@@ -745,8 +746,8 @@ func (s *ValidationPublicTestSuite) TestIpOrFact() {
 			},
 		},
 		{
-			name:  "when fact with bare custom prefix",
-			field: "@fact.custom.",
+			name:  "when custom.mykey, a fact key that no gohai extension has",
+			field: "@fact.custom.mykey",
 			validateFunc: func(got bool) {
 				s.Equal(false, got)
 			},
