@@ -407,14 +407,24 @@ problem of the rule `policy` of `osapi dsl behavior validate`, with the
 extension and the path.
 
 The agent collects the fact of each gohai extension of its binary. `facts` of
-`osapi client agent get --json` has the fact under the name of the extension. A
-reference reads a field with the JSON name of the field, such as
-`@fact.acme.raid.disks`, or the whole fact as compact JSON, `@fact.acme.raid`. A
-template reads it as `{{ .Fact "acme.raid.disks" }}`.
-`osapi client agent facts list --json` lists these keys with the built-in keys.
-The agent leaves out the fact of an extension that failed, or a fact over 64
-KiB, and logs a warning with its name. `agent.facts.disabled` in the config of
-the agent lists the collectors that it does not run, such as `acme.raid`.
+`osapi client agent get --json` has the fact under the name of the extension.
+Each fact has a key: `acme.raid` for the whole fact, and `acme.raid.<field>` for
+a field, with the JSON name of the field. `osapi client agent facts list --json`
+lists these keys with the built-in keys, each with its Go type.
+
+An `@fact.<key>` reference in a string input takes only a scalar key, one value:
+a string, a number or a bool, such as `@fact.interface.primary` or
+`@fact.acme.raid.level`. The API refuses a list or an object key, such as
+`@fact.interfaces` or `@fact.acme.raid.disks`, before it queues the job. A
+template reads any key with its type, also a list or an object:
+`{{ range .Fact "acme.raid.disks" }}{{ . }}{{ end }}`. It reads a field of an
+object by its Go name, such as
+`{{ range .Fact "interfaces" }}{{ .IPv4 }}{{ end }}`. `fields` of each key in
+`osapi client agent facts list --json` gives the name that a template reads
+beside the JSON name, such as `"ipv4": ".IPv4"`. The agent leaves out the fact
+of an extension that failed, or a fact over 64 KiB, and logs a warning with its
+name. `agent.facts.disabled` in the config of the agent lists the collectors
+that it does not run, such as `acme.raid`.
 [Add a gohai extension to osapi](https://osapi-io.github.io/osapi/sidebar/operate/add-a-gohai-extension)
 tells how to build osapi with an extension and put the build on the hosts.
 

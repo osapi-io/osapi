@@ -48,8 +48,17 @@ them:
 
 - a span and metrics for each method
 - messages
-- `@fact.<name>` references
+- the resolution of an `@fact.<key>` reference, which the agent does
 - permissions and audit
+
+An input field takes an `@fact.<key>` reference only with a validator that takes
+one: `ip_or_fact` for an address, `interface_name` for an interface,
+`alphanum_or_fact` for a word, and `fact_refs` for text with references in it,
+such as the arguments of a command. Each passes only a scalar key, a string, a
+number or a bool, and refuses a list or an object key before a job is queued.
+`osapi dsl behavior spec get --json` has the term `@fact.<key>` with the rule. A
+template field reads a list or an object with `.Fact`, with the rule
+`template=vars`.
 
 A secret input has the type `secret.Value` (`internal/secret`), or
 `map[string]secret.Value` for a map, such as an environment. No tag makes a
