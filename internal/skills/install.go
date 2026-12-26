@@ -51,7 +51,7 @@ var Tools = map[string]Tool{
 	"codex":  {Name: "codex", SkillsDir: ".agents/skills", Instructions: "AGENTS.md"},
 }
 
-// Status says what Install did to one file.
+// Status says what Install did to one file, or with check, what it would do.
 type Status string
 
 const (
@@ -97,24 +97,27 @@ and pass ` + "`--json`" + ` to every command. This section is written by
 // Install writes every skill in src, a directory of skills, into root for each
 // tool, removes files an older osapi wrote that this one no longer ships, and
 // writes osapi's section of each tool's instructions file. Running it again
-// is how the skills are upgraded to match the binary.
+// is how the skills are upgraded to match the binary. With check, Install
+// changes no file, and gives the status that each file would get: each one
+// that is not Unchanged is not current.
 func Install(
 	vfs avfs.VFS,
 	root string,
 	tools []Tool,
 	src fs.FS,
 	version string,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 
 	for _, tool := range tools {
-		r, err := installSkills(vfs, root, tool, src)
+		r, err := installSkills(vfs, root, tool, src, check)
 		if err != nil {
 			return results, err
 		}
 		results = append(results, r...)
 
-		res, err := writeSection(vfs, filepath.Join(root, tool.Instructions), version)
+		res, err := writeSection(vfs, filepath.Join(root, tool.Instructions), version, check)
 		if err != nil {
 			return results, err
 		}
@@ -129,6 +132,7 @@ func installSkills(
 	root string,
 	tool Tool,
 	src fs.FS,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 	shipped := map[string]bool{}
@@ -147,7 +151,7 @@ func installSkills(
 
 		rel := path.Join(tool.SkillsDir, p)
 		shipped[rel] = true
-		status, err := writeFile(vfs, filepath.Join(root, filepath.FromSlash(rel)), data)
+		status, err := writeFile(vfs, filepath.Join(root, filepath.FromSlash(rel)), data, check)
 		if err != nil {
 			return err
 		}
@@ -159,7 +163,7 @@ func installSkills(
 		return results, fmt.Errorf("install skills for %s: %w", tool.Name, err)
 	}
 
-	removed, err := removeStale(vfs, root, tool, skillDirs, shipped)
+	removed, err := removeStale(vfs, root, tool, skillDirs, shipped, check)
 
 	return append(results, removed...), err
 }
@@ -173,6 +177,7 @@ func removeStale(
 	tool Tool,
 	skillDirs map[string]bool,
 	shipped map[string]bool,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 
@@ -184,6 +189,11 @@ func removeStale(
 
 	for _, name := range names {
 		dir := filepath.Join(root, filepath.FromSlash(path.Join(tool.SkillsDir, name)))
+		if _, err := vfs.Stat(dir); err != nil {
+			// With check, the directory of a skill that is not installed
+			// is not there, and has no file of an older osapi.
+			continue
+		}
 		err := avfs.WalkDir(vfs, dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
@@ -194,8 +204,10 @@ func removeStale(
 			if shipped[rel] {
 				return nil
 			}
-			if err := vfs.Remove(p); err != nil {
-				return err
+			if !check {
+				if err := vfs.Remove(p); err != nil {
+					return err
+				}
 			}
 			results = append(results, Result{Path: rel, Status: Removed})
 
@@ -209,10 +221,13 @@ func removeStale(
 	return results, nil
 }
 
+// writeFile writes data to p, and tells what changed. With check, it tells
+// what would change, and writes nothing.
 func writeFile(
 	vfs avfs.VFS,
 	p string,
 	data []byte,
+	check bool,
 ) (Status, error) {
 	old, err := vfs.ReadFile(p)
 	if err == nil && bytes.Equal(old, data) {
@@ -221,6 +236,9 @@ func writeFile(
 	status := Updated
 	if err != nil {
 		status = Created
+	}
+	if check {
+		return status, nil
 	}
 
 	if err := vfs.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -241,12 +259,13 @@ func writeSection(
 	vfs avfs.VFS,
 	p string,
 	version string,
+	check bool,
 ) (Status, error) {
 	text := section(version)
 
 	old, err := vfs.ReadFile(p)
 	if err != nil {
-		return writeFile(vfs, p, []byte(text))
+		return writeFile(vfs, p, []byte(text), check)
 	}
 
 	content := string(old)
@@ -275,5 +294,5 @@ func writeSection(
 		next = content + sep + text
 	}
 
-	return writeFile(vfs, p, []byte(next))
+	return writeFile(vfs, p, []byte(next), check)
 }

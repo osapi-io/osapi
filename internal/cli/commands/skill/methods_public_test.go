@@ -30,6 +30,7 @@ import (
 	"github.com/avfs/avfs/vfs/rofs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 )
 
@@ -167,6 +168,36 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Equal("v1.2.3", got.Version)
 				s.Positive(got.Changed)
 				s.Equal(len(got.Files), got.Changed)
+				s.Equal([]skill.Step{
+					{Step: "commit the files that changed"},
+					{
+						Step: "osapi skill install --tool claude --check, " +
+							"in CI after each upgrade of osapi",
+					},
+				}, got.Next)
+			},
+		},
+		{
+			name: "when check finds a file that is not current, it writes nothing and fails",
+			deps: func() skill.Deps {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/ops", 0o755))
+
+				return skill.Deps{FS: fs, Installed: src, Version: version}
+			},
+			in: skill.InstallInput{
+				Path:  "/ops",
+				Tools: []skill.Tool{skill.ToolClaude, skill.ToolCodex},
+				Check: true,
+			},
+			validateFunc: func(got skill.InstallOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.True(got.Check)
+				s.Positive(got.Changed)
+				s.Equal(
+					[]skill.Step{{Step: "osapi skill install --path /ops --tool claude,codex"}},
+					got.Next,
+				)
 			},
 		},
 		{
@@ -218,6 +249,25 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				)
 				s.Require().NoError(err)
 				s.Zero(got.Changed)
+			},
+		},
+		{
+			name: "when check finds each file current, it passes with no step",
+			check: func() {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/repo", 0o755))
+				d := skill.Deps{FS: fs, Installed: src, Version: version}
+				_, err := skill.Install(context.Background(), d, skill.InstallInput{Path: "/repo"})
+				s.Require().NoError(err)
+
+				got, err := skill.Install(
+					context.Background(),
+					d,
+					skill.InstallInput{Path: "/repo", Check: true},
+				)
+				s.Require().NoError(err)
+				s.Zero(got.Changed)
+				s.Empty(got.Next)
 			},
 		},
 	}

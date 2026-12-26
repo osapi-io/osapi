@@ -46,9 +46,10 @@ Show and install the agent skills that this binary has.
 | Description | Install the skills of this binary into a repository |
 | Refuses     | an unknown tool                                     |
 
-### Flags (2)
+### Flags (3)
 
-| FLAG   | TYPE          | VALIDATE            | HELP                                                                     |
-| ------ | ------------- | ------------------- | ------------------------------------------------------------------------ |
-| --path | string        | omitempty           | The repository to install into; the current directory without it         |
-| --tool | \[]skill.Tool | omitempty,dive,enum | Agent tool to install for: claude, codex (repeatable); claude without it |
+| FLAG    | TYPE          | VALIDATE            | HELP                                                                             |
+| ------- | ------------- | ------------------- | -------------------------------------------------------------------------------- |
+| --path  | string        | omitempty           | The repository to install into; the current directory without it                 |
+| --tool  | \[]skill.Tool | omitempty,dive,enum | Agent tool to install for: claude, codex (repeatable); claude without it         |
+| --check | bool          | omitempty           | Change no file: list each file that is not current, and exit 1 when there is one |

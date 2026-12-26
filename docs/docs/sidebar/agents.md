@@ -30,7 +30,9 @@ controller checks it before a host sees it.
 | `codex`            | `.agents/skills/osapi/` | `AGENTS.md`       |
 
 Run `osapi skill install` again after you upgrade osapi, so that the skills
-agree with the binary.
+agree with the binary. With `--check`, it changes no file. It lists each file
+that is not current, and exits 1 when there is one. Run it in CI after each
+upgrade of osapi.
 
 ## Connect an MCP client
 

@@ -30,7 +30,8 @@ internal/skills/resources/
 `internal/skills` embeds all of `resources/`. It also has the code that installs
 the skills (`osapi skill install`) and serves them (`osapi skill`).
 
-- `osapi skill install` writes each skill in `skills/` into a repository.
+- `osapi skill install` writes each skill in `skills/` into a repository. With
+  `--check`, it writes nothing, and exits 1 when a file is not current.
 - `osapi skill list` lists each skill. `osapi skill get --name <skill>` prints
   its `SKILL.md`, and `--reference <file>` prints one of its other files.
 

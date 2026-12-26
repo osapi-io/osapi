@@ -118,6 +118,7 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		vfs          func(avfs.VFS) avfs.VFS
 		tools        []skills.Tool
 		src          fs.FS
+		check        bool
 		wantErr      string
 		validateFunc func(avfs.VFS, map[string]skills.Status)
 	}{
@@ -142,7 +143,14 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when run again nothing changes",
 			setup: func(vfs avfs.VFS) {
-				_, err := skills.Install(vfs, "/repo", []skills.Tool{claude}, source(), "1.2.3")
+				_, err := skills.Install(
+					vfs,
+					"/repo",
+					[]skills.Tool{claude},
+					source(),
+					"1.2.3",
+					false,
+				)
 				s.Require().NoError(err)
 			},
 			tools: []skills.Tool{claude},
@@ -184,6 +192,40 @@ func (s *InstallPublicTestSuite) TestInstall() {
 				assert.Error(s.T(), err)
 				_, err = vfs.Stat("/repo/.claude/skills/mine/SKILL.md")
 				assert.NoError(s.T(), err)
+			},
+		},
+		{
+			name:  "when check runs on an empty repository it writes no file",
+			tools: []skills.Tool{claude},
+			check: true,
+			validateFunc: func(vfs avfs.VFS, got map[string]skills.Status) {
+				assert.Equal(s.T(), map[string]skills.Status{
+					".claude/skills/osapi/SKILL.md":        skills.Created,
+					".claude/skills/osapi/references/a.md": skills.Created,
+					"CLAUDE.md":                            skills.Created,
+				}, got)
+				_, err := vfs.Stat("/repo")
+				assert.Error(s.T(), err)
+			},
+		},
+		{
+			name: "when check finds a file of an older version it keeps it",
+			setup: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll("/repo/.claude/skills/osapi", 0o755))
+				s.Require().
+					NoError(vfs.WriteFile("/repo/.claude/skills/osapi/gone.md", []byte("x"), 0o644))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte("# Mine\n"), 0o644))
+			},
+			tools: []skills.Tool{claude},
+			check: true,
+			validateFunc: func(vfs avfs.VFS, got map[string]skills.Status) {
+				assert.Equal(s.T(), skills.Removed, got[".claude/skills/osapi/gone.md"])
+				assert.Equal(s.T(), skills.Updated, got["CLAUDE.md"])
+				_, err := vfs.Stat("/repo/.claude/skills/osapi/gone.md")
+				assert.NoError(s.T(), err)
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
+				assert.Equal(s.T(), "# Mine\n", string(data))
 			},
 		},
 		{
@@ -343,7 +385,7 @@ func (s *InstallPublicTestSuite) TestInstall() {
 				src = tc.src
 			}
 
-			results, err := skills.Install(vfs, "/repo", tc.tools, src, "1.2.3")
+			results, err := skills.Install(vfs, "/repo", tc.tools, src, "1.2.3", tc.check)
 
 			if tc.wantErr != "" {
 				s.Require().Error(err)

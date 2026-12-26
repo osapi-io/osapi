@@ -67,4 +67,8 @@ var sampleInstall = InstallOutput{
 		{Path: ".claude/skills/osapi-operations/references/config.md", Status: skills.Created},
 		{Path: "CLAUDE.md", Status: skills.Updated},
 	},
+	Next: []Step{
+		{Step: "commit the files that changed"},
+		{Step: "osapi skill install --tool claude --check, in CI after each upgrade of osapi"},
+	},
 }

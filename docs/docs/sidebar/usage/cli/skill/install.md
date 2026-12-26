@@ -10,6 +10,11 @@ Run it again after you upgrade osapi. It writes the skills again to agree with
 the binary. It removes the files that an older version installed. Thus the agent
 does not read a skill about operations that the binary does not have now.
 
+With `--check`, it changes no file. It lists each file that is not current, and
+exits 1 when there is one: run it in CI after each upgrade of osapi.
+
+It prints each file and its status, then the steps to run next.
+
 ```bash
 osapi skill install [flags]
 ```
@@ -20,6 +25,7 @@ osapi skill install [flags]
 osapi skill install
 osapi skill install --tool claude --tool codex
 osapi skill install --path ./ops-repo --json
+osapi skill install --tool claude,codex --check
 ```
 
 ## Result
@@ -31,6 +37,7 @@ $ osapi skill install
 [1;38;2;0;213;255mSkills:[0m
   [38;2;10;143;176mVersion:[0m  v1.4.0
   [38;2;10;143;176mTools:[0m    claude
+  [38;2;10;143;176mCheck:[0m    no
   [38;2;10;143;176mChanged:[0m  5
 
 [1;38;2;255;0;255mFiles (5):[0m
@@ -40,6 +47,11 @@ $ osapi skill install
   .claude/skills/osapi-operations/SKILL.md              created
   .claude/skills/osapi-operations/references/config.md  created
   CLAUDE.md                                             updated
+
+[1;38;2;255;209;0mNext (2):[0m
+  [38;2;176;143;0mSTEP[0m
+  commit the files that changed
+  osapi skill install --tool claude --check, in CI after each upgrade of osapi
 ```
 
 With `--json`, the command prints:
@@ -48,6 +60,7 @@ With `--json`, the command prints:
 {
   "version": "v1.4.0",
   "tools": ["claude"],
+  "check": false,
   "changed": 5,
   "files": [
     {
@@ -70,16 +83,25 @@ With `--json`, the command prints:
       "path": "CLAUDE.md",
       "status": "updated"
     }
+  ],
+  "next": [
+    {
+      "step": "commit the files that changed"
+    },
+    {
+      "step": "osapi skill install --tool claude --check, in CI after each upgrade of osapi"
+    }
   ]
 }
 ```
 
 ## Flags
 
-| Flag     | Description                                                                              | Default |
-| -------- | ---------------------------------------------------------------------------------------- | ------- |
-| `--path` | The repository to install into; the current directory without it                         | `.`     |
-| `--tool` | Agent tool to install for: claude, codex (repeatable); claude without it (claude, codex) |         |
+| Flag      | Description                                                                              | Default |
+| --------- | ---------------------------------------------------------------------------------------- | ------- |
+| `--check` | Change no file: list each file that is not current, and exit 1 when there is one         |         |
+| `--path`  | The repository to install into; the current directory without it                         | `.`     |
+| `--tool`  | Agent tool to install for: claude, codex (repeatable); claude without it (claude, codex) |         |
 
 ## Global flags
 
