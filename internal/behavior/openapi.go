@@ -27,14 +27,19 @@ import (
 )
 
 // TypeName is the prefix of every schema, parameter and operation name the
-// spec gives this behavior: sysctl is Sysctl, and a route under the
-// interface is InterfaceRoute.
+// spec gives this behavior: sysctl is Sysctl, a route under the interface is
+// InterfaceRoute, and the dot of an extension's <vendor>.<name> is not in a
+// Go name, so acme.hello is AcmeHello.
 func (b *Behavior) TypeName() string {
+	name := ""
+	for part := range strings.SplitSeq(b.Name, ".") {
+		name += title(part)
+	}
 	if b.Parent != nil {
-		return b.Parent.TypeName() + title(b.Name)
+		return b.Parent.TypeName() + name
 	}
 
-	return title(b.Name)
+	return name
 }
 
 // OperationID is the method's operationId, by the rule the hand-written

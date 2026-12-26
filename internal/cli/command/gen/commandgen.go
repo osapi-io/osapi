@@ -76,9 +76,12 @@ func Commands(
 	names := make([]jen.Code, 0, len(methods))
 	for _, m := range methods {
 		// The command's variable has each word of the method, such as
-		// tokenRolesListCmd for roles list.
-		name := g.GroupName()
-		for _, w := range strings.Fields(m.MethodName()) {
+		// tokenRolesListCmd for roles list. The dot of an extension's
+		// <vendor>.<name> is not in a Go name: acme.hello get is
+		// acmeHelloGetCmd.
+		vendor, rest, _ := strings.Cut(g.GroupName(), ".")
+		name := vendor
+		for _, w := range append(strings.Fields(rest), strings.Fields(m.MethodName())...) {
 			name += upperFirst(w)
 		}
 		name += "Cmd"

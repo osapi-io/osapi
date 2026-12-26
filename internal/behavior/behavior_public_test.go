@@ -378,6 +378,48 @@ func (s *BehaviorPublicTestSuite) TestOperation() {
 	}
 }
 
+func (s *BehaviorPublicTestSuite) TestSplitOperation() {
+	tests := []struct {
+		name         string
+		op           string
+		validateFunc func(name string, method string, ok bool)
+	}{
+		{
+			name: "when the behavior is built in, it is cut at its dot",
+			op:   "sysctl.get",
+			validateFunc: func(name string, method string, ok bool) {
+				s.True(ok)
+				s.Equal("sysctl", name)
+				s.Equal("get", method)
+			},
+		},
+		{
+			name: "when the behavior is an extension's vendor.name, it is cut at the last dot",
+			op:   "acme.hello.get",
+			validateFunc: func(name string, method string, ok bool) {
+				s.True(ok)
+				s.Equal("acme.hello", name)
+				s.Equal("get", method)
+			},
+		},
+		{
+			name: "when the operation has no dot, it is not an operation",
+			op:   "sysctl",
+			validateFunc: func(name string, method string, ok bool) {
+				s.False(ok)
+				s.Empty(name)
+				s.Empty(method)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(behavior.SplitOperation(tc.op))
+		})
+	}
+}
+
 func (s *BehaviorPublicTestSuite) TestPath() {
 	tests := []struct {
 		name   string
@@ -487,6 +529,11 @@ func (s *BehaviorPublicTestSuite) TestChildTypeName() {
 			name: "a child of a behavior under a collection",
 			b:    child(underLog()),
 			want: "LogSourcePart",
+		},
+		{
+			name: "an extension's vendor.name has no dot",
+			b:    behavior.Define("acme.hello", "x"),
+			want: "AcmeHello",
 		},
 		{name: "a behavior with no name has no type name", b: behavior.Define("", "x")},
 	}

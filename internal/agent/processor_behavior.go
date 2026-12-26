@@ -27,7 +27,6 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
-	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -96,7 +95,7 @@ func NewBehaviorProcessor(
 	logger = logger.With(slog.String("subsystem", "agent.processor.behavior"))
 
 	return func(ctx context.Context, req job.Request) (json.RawMessage, error) {
-		name, method, ok := strings.Cut(req.Operation, ".")
+		name, method, ok := behavior.SplitOperation(req.Operation)
 		if !ok {
 			return nil, fmt.Errorf("invalid behavior operation: %s", req.Operation)
 		}

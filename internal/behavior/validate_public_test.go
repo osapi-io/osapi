@@ -397,7 +397,23 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Read("list", readList).Describe("List")),
 			wantRules: []string{behavior.RuleName},
 			wantMessagesOf: map[string][]string{behavior.RuleName: {
-				`name "ip-forward" must be lowercase letters and digits, starting with a letter`,
+				`name "ip-forward" must be lowercase letters and digits, starting with a letter, ` +
+					`or <vendor>.<name> of two such words`,
+			}},
+		},
+		{
+			name: "when a name is an extension's vendor.name",
+			b: behavior.Define("acme.hello", "x", behavior.Node, onLinux,
+				behavior.Read("list", readList).Describe("List")),
+		},
+		{
+			name: "when a name has two dots",
+			b: behavior.Define("acme.hello.world", "x", behavior.Node, onLinux,
+				behavior.Read("list", readList).Describe("List")),
+			wantRules: []string{behavior.RuleName},
+			wantMessagesOf: map[string][]string{behavior.RuleName: {
+				`name "acme.hello.world" must be lowercase letters and digits, starting with ` +
+					`a letter, or <vendor>.<name> of two such words`,
 			}},
 		},
 		{

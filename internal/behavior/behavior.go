@@ -313,6 +313,20 @@ func (b *Behavior) Operation(
 	return b.Name + "." + m.Name
 }
 
+// SplitOperation is the behavior and the method of op, as Operation joins
+// them. A method name has no dot, so the method is after the last dot: the
+// name of an extension's behavior, such as acme.hello, has one.
+func SplitOperation(
+	op string,
+) (name string, method string, ok bool) {
+	i := strings.LastIndex(op, ".")
+	if i < 0 {
+		return "", "", false
+	}
+
+	return op[:i], op[i+1:], true
+}
+
 // Method is one operation of a behavior.
 type Method struct {
 	// Name is the method's name: the CLI subcommand and the operation suffix.
