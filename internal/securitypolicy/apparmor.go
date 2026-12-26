@@ -26,6 +26,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Profile is the name of the AppArmor profile of the agent. The unit of the
@@ -104,13 +105,14 @@ func tree(
 }
 
 // apparmorTarget reports whether the profile can have the target of r: no
-// space and no character of a pattern, a path that is clean and absolute,
-// or in a home for a read, and a program by its name. One bad path stops
-// apparmor_parser for the whole profile.
+// white space, no ! and no character of a pattern, a path that is clean and
+// absolute, or in a home for a read, and a program by its name. One bad path
+// stops apparmor_parser for the whole profile.
 func apparmorTarget(
 	r Rule,
 ) bool {
-	if strings.ContainsAny(r.Target, " \"{}[]*?^,") {
+	if strings.ContainsFunc(r.Target, unicode.IsSpace) ||
+		strings.ContainsAny(r.Target, "\"{}[]*?^,!") {
 		return false
 	}
 	clean := path.Clean(r.Target) == r.Target

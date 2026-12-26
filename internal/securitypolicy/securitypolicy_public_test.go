@@ -733,6 +733,30 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"(file (getattr open read map ioctl))))",
 		},
 		{
+			name:    "AppArmor: a path with a tab",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/acme\tx"),
+			wantErr: "read /srv/acme\tx cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a path with a newline",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/acme\nx"),
+			wantErr: "read /srv/acme\nx cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a path with a carriage return",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/acme\rx"),
+			wantErr: "read /srv/acme\rx cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a path with !",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/acme!"),
+			wantErr: "read /srv/acme! cannot be a path of the AppArmor profile",
+		},
+		{
 			name:    "AppArmor: a read that is not an absolute path",
 			render:  securitypolicy.AppArmorAgent,
 			rules:   rule(securitypolicy.Read, "srv/acme"),

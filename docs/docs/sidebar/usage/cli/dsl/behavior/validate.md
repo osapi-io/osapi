@@ -182,11 +182,11 @@ The rules:
 - `policy`: The SELinux domain and the AppArmor profile of the agent can have
   each read, run and write of each behavior and each gohai collector of the
   binary, the reads that a gohai extension declares with collector.ContentReads
-  too. Fix: Give a clean absolute path or a ~/ path, with no pattern, under a
-  directory that has an SELinux label in osapi, such as /sys, /srv or ~/.config,
-  and a command whose first word is the name of a program. A path with no label
-  needs its label in pathLabels or homePathLabels of internal/securitypolicy of
-  osapi.
+  too. Fix: Give a clean absolute path or a ~/ path, with no white space, no !
+  and no pattern, under a directory that has an SELinux label in osapi, such as
+  /sys, /srv or ~/.config, and a command whose first word is the name of a
+  program. A path with no label needs its label in pathLabels or homePathLabels
+  of internal/securitypolicy of osapi.
 
 `go test` runs the examples and refusals of each behavior on a fake host, and
 checks these. Each failure ends with its fix:
