@@ -40,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (HostnameGetResponse, error) {
-	return dispatch.Run[HostnameGetResponse](ctx, d, hostname.Behavior, "get", in.Hostname, in.NoWait, hostname.GetInput{})
+	return dispatch.Run[HostnameGetResponse](ctx, d, behavior.Lookup("hostname"), "get", in.Hostname, in.NoWait, hostname.GetInput{})
 }
 
 // UpdateRequest is the request of hostname update: its target and its input.
@@ -76,7 +76,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (HostnameUpdateResponse, error) {
-	return dispatch.Run[HostnameUpdateResponse](ctx, d, hostname.Behavior, "update", in.Hostname, in.NoWait, hostname.UpdateInput{Name: in.Body.Name})
+	return dispatch.Run[HostnameUpdateResponse](ctx, d, behavior.Lookup("hostname"), "update", in.Hostname, in.NoWait, hostname.UpdateInput{Name: in.Body.Name})
 }
 
 // Group is hostname as an endpoint group, which its spec comes from.

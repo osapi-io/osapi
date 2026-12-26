@@ -43,7 +43,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DnsGetResponse, error) {
-	return dispatch.Run[DnsGetResponse](ctx, d, dns.Behavior, "get", in.Hostname, in.NoWait, dns.GetInput{InterfaceName: in.InterfaceName})
+	return dispatch.Run[DnsGetResponse](ctx, d, behavior.Lookup("dns"), "get", in.Hostname, in.NoWait, dns.GetInput{InterfaceName: in.InterfaceName})
 }
 
 // UpdateRequest is the request of dns update: its target and its input.
@@ -83,7 +83,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (DnsUpdateResponse, error) {
-	return dispatch.Run[DnsUpdateResponse](ctx, d, dns.Behavior, "update", in.Hostname, in.NoWait, dns.UpdateInput{InterfaceName: in.InterfaceName, Servers: in.Body.Servers, SearchDomains: in.Body.SearchDomains, OverrideDHCP: in.Body.OverrideDHCP, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[DnsUpdateResponse](ctx, d, behavior.Lookup("dns"), "update", in.Hostname, in.NoWait, dns.UpdateInput{InterfaceName: in.InterfaceName, Servers: in.Body.Servers, SearchDomains: in.Body.SearchDomains, OverrideDHCP: in.Body.OverrideDHCP, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of dns delete: its target and its input.
@@ -111,7 +111,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DnsDeleteResponse, error) {
-	return dispatch.Run[DnsDeleteResponse](ctx, d, dns.Behavior, "delete", in.Hostname, in.NoWait, dns.DeleteInput{InterfaceName: in.InterfaceName, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[DnsDeleteResponse](ctx, d, behavior.Lookup("dns"), "delete", in.Hostname, in.NoWait, dns.DeleteInput{InterfaceName: in.InterfaceName, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is dns as an endpoint group, which its spec comes from.

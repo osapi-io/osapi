@@ -52,7 +52,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ProcessCollectionResponse, error) {
-	return dispatch.Run[ProcessCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, process.Behavior, "list", in.Hostname, in.NoWait, process.ListInput{})
+	return dispatch.Run[ProcessCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("process"), "list", in.Hostname, in.NoWait, process.ListInput{})
 }
 
 // GetRequest is the request of process get: its target and its input.
@@ -74,7 +74,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ProcessGetResponse, error) {
-	return dispatch.Run[ProcessGetResponse](ctx, d, process.Behavior, "get", in.Hostname, in.NoWait, process.GetInput{PID: in.PID})
+	return dispatch.Run[ProcessGetResponse](ctx, d, behavior.Lookup("process"), "get", in.Hostname, in.NoWait, process.GetInput{PID: in.PID})
 }
 
 // SignalRequest is the request of process signal: its target and its input.
@@ -112,7 +112,7 @@ func HandleSignal(
 	d dispatch.Deps,
 	in SignalRequest,
 ) (ProcessSignalResponse, error) {
-	return dispatch.Run[ProcessSignalResponse](ctx, d, process.Behavior, "signal", in.Hostname, in.NoWait, process.SignalInput{PID: in.PID, Signal: in.Body.Signal})
+	return dispatch.Run[ProcessSignalResponse](ctx, d, behavior.Lookup("process"), "signal", in.Hostname, in.NoWait, process.SignalInput{PID: in.PID, Signal: in.Body.Signal})
 }
 
 // Group is process as an endpoint group, which its spec comes from.

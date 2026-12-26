@@ -154,13 +154,16 @@ func groupFile(
 			ctx = jen.Qual(jobPath, "WithList").
 				Call(jen.Id("ctx"), match, jen.Id("in").Dot("Limit"))
 		}
+		// The definition by its name: a behavior written on the extension kit
+		// has a Behavior of the kit's own type.
+		lookup := jen.Qual(behaviorPkg, "Lookup").Call(jen.Lit(b.Name))
 		f.Func().Id(handle).Add(params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("d").Qual(dispatchPath, "Deps"),
 			jen.Id("in").Id(req),
 		)).Params(jen.Id(resp), jen.Error()).Block(
 			jen.Return(jen.Qual(dispatchPath, "Run").Types(jen.Id(resp)).Call(
-				ctx, jen.Id("d"), jen.Qual(pkgPath(b), "Behavior"), jen.Lit(m.Name),
+				ctx, jen.Id("d"), lookup, jen.Lit(m.Name),
 				jen.Id("in").Dot("Hostname"), jen.Id("in").Dot("NoWait"), input(m),
 			)),
 		)

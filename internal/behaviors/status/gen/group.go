@@ -51,7 +51,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (StatusGetResponse, error) {
-	return dispatch.Run[StatusGetResponse](ctx, d, status.Behavior, "get", in.Hostname, in.NoWait, status.GetInput{})
+	return dispatch.Run[StatusGetResponse](ctx, d, behavior.Lookup("status"), "get", in.Hostname, in.NoWait, status.GetInput{})
 }
 
 // Group is status as an endpoint group, which its spec comes from.

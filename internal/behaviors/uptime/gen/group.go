@@ -42,7 +42,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (UptimeGetResponse, error) {
-	return dispatch.Run[UptimeGetResponse](ctx, d, uptime.Behavior, "get", in.Hostname, in.NoWait, uptime.GetInput{})
+	return dispatch.Run[UptimeGetResponse](ctx, d, behavior.Lookup("uptime"), "get", in.Hostname, in.NoWait, uptime.GetInput{})
 }
 
 // Group is uptime as an endpoint group, which its spec comes from.

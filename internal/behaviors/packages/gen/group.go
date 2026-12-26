@@ -50,7 +50,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageCollectionResponse, error) {
-	return dispatch.Run[PackageCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, packages.Behavior, "list", in.Hostname, in.NoWait, packages.ListInput{})
+	return dispatch.Run[PackageCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("package"), "list", in.Hostname, in.NoWait, packages.ListInput{})
 }
 
 // GetRequest is the request of package get: its target and its input.
@@ -72,7 +72,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (PackageGetResponse, error) {
-	return dispatch.Run[PackageGetResponse](ctx, d, packages.Behavior, "get", in.Hostname, in.NoWait, packages.GetInput{Name: in.Name})
+	return dispatch.Run[PackageGetResponse](ctx, d, behavior.Lookup("package"), "get", in.Hostname, in.NoWait, packages.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of package create: its target and its input.
@@ -109,7 +109,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (PackageCreateResponse, error) {
-	return dispatch.Run[PackageCreateResponse](ctx, d, packages.Behavior, "create", in.Hostname, in.NoWait, packages.CreateInput{Name: in.Body.Name, Version: in.Body.Version})
+	return dispatch.Run[PackageCreateResponse](ctx, d, behavior.Lookup("package"), "create", in.Hostname, in.NoWait, packages.CreateInput{Name: in.Body.Name, Version: in.Body.Version})
 }
 
 // DeleteRequest is the request of package delete: its target and its input.
@@ -131,7 +131,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (PackageDeleteResponse, error) {
-	return dispatch.Run[PackageDeleteResponse](ctx, d, packages.Behavior, "delete", in.Hostname, in.NoWait, packages.DeleteInput{Name: in.Name})
+	return dispatch.Run[PackageDeleteResponse](ctx, d, behavior.Lookup("package"), "delete", in.Hostname, in.NoWait, packages.DeleteInput{Name: in.Name})
 }
 
 // Group is package as an endpoint group, which its spec comes from.

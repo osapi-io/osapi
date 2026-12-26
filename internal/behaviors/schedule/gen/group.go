@@ -47,7 +47,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ScheduleCollectionResponse, error) {
-	return dispatch.Run[ScheduleCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, schedule.Behavior, "list", in.Hostname, in.NoWait, schedule.ListInput{})
+	return dispatch.Run[ScheduleCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("schedule"), "list", in.Hostname, in.NoWait, schedule.ListInput{})
 }
 
 // GetRequest is the request of schedule get: its target and its input.
@@ -69,7 +69,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ScheduleGetResponse, error) {
-	return dispatch.Run[ScheduleGetResponse](ctx, d, schedule.Behavior, "get", in.Hostname, in.NoWait, schedule.GetInput{Name: in.Name})
+	return dispatch.Run[ScheduleGetResponse](ctx, d, behavior.Lookup("schedule"), "get", in.Hostname, in.NoWait, schedule.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of schedule create: its target and its input.
@@ -110,7 +110,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (ScheduleCreateResponse, error) {
-	return dispatch.Run[ScheduleCreateResponse](ctx, d, schedule.Behavior, "create", in.Hostname, in.NoWait, schedule.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[ScheduleCreateResponse](ctx, d, behavior.Lookup("schedule"), "create", in.Hostname, in.NoWait, schedule.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // UpdateRequest is the request of schedule update: its target and its input.
@@ -142,7 +142,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (ScheduleUpdateResponse, error) {
-	return dispatch.Run[ScheduleUpdateResponse](ctx, d, schedule.Behavior, "update", in.Hostname, in.NoWait, schedule.UpdateInput{Name: in.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[ScheduleUpdateResponse](ctx, d, behavior.Lookup("schedule"), "update", in.Hostname, in.NoWait, schedule.UpdateInput{Name: in.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // DeleteRequest is the request of schedule delete: its target and its input.
@@ -164,7 +164,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (ScheduleDeleteResponse, error) {
-	return dispatch.Run[ScheduleDeleteResponse](ctx, d, schedule.Behavior, "delete", in.Hostname, in.NoWait, schedule.DeleteInput{Name: in.Name})
+	return dispatch.Run[ScheduleDeleteResponse](ctx, d, behavior.Lookup("schedule"), "delete", in.Hostname, in.NoWait, schedule.DeleteInput{Name: in.Name})
 }
 
 // Group is schedule as an endpoint group, which its spec comes from.

@@ -49,7 +49,7 @@ func HandleReboot(
 	d dispatch.Deps,
 	in RebootRequest,
 ) (PowerRebootResponse, error) {
-	return dispatch.Run[PowerRebootResponse](ctx, d, power.Behavior, "reboot", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
+	return dispatch.Run[PowerRebootResponse](ctx, d, behavior.Lookup("power"), "reboot", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
 }
 
 // ShutdownRequest is the request of power shutdown: its target and its input.
@@ -77,7 +77,7 @@ func HandleShutdown(
 	d dispatch.Deps,
 	in ShutdownRequest,
 ) (PowerShutdownResponse, error) {
-	return dispatch.Run[PowerShutdownResponse](ctx, d, power.Behavior, "shutdown", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
+	return dispatch.Run[PowerShutdownResponse](ctx, d, behavior.Lookup("power"), "shutdown", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
 }
 
 // Group is power as an endpoint group, which its spec comes from.

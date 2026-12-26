@@ -53,7 +53,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (InterfaceCollectionResponse, error) {
-	return dispatch.Run[InterfaceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, iface.Behavior, "list", in.Hostname, in.NoWait, iface.ListInput{})
+	return dispatch.Run[InterfaceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("interface"), "list", in.Hostname, in.NoWait, iface.ListInput{})
 }
 
 // GetRequest is the request of interface get: its target and its input.
@@ -75,7 +75,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (InterfaceGetResponse, error) {
-	return dispatch.Run[InterfaceGetResponse](ctx, d, iface.Behavior, "get", in.Hostname, in.NoWait, iface.GetInput{Name: in.Name})
+	return dispatch.Run[InterfaceGetResponse](ctx, d, behavior.Lookup("interface"), "get", in.Hostname, in.NoWait, iface.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of interface create: its target and its input.
@@ -121,7 +121,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (InterfaceCreateResponse, error) {
-	return dispatch.Run[InterfaceCreateResponse](ctx, d, iface.Behavior, "create", in.Hostname, in.NoWait, iface.CreateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceCreateResponse](ctx, d, behavior.Lookup("interface"), "create", in.Hostname, in.NoWait, iface.CreateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
 }
 
 // UpdateRequest is the request of interface update: its target and its input.
@@ -158,7 +158,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (InterfaceUpdateResponse, error) {
-	return dispatch.Run[InterfaceUpdateResponse](ctx, d, iface.Behavior, "update", in.Hostname, in.NoWait, iface.UpdateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceUpdateResponse](ctx, d, behavior.Lookup("interface"), "update", in.Hostname, in.NoWait, iface.UpdateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of interface delete: its target and its input.
@@ -186,7 +186,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (InterfaceDeleteResponse, error) {
-	return dispatch.Run[InterfaceDeleteResponse](ctx, d, iface.Behavior, "delete", in.Hostname, in.NoWait, iface.DeleteInput{Name: in.Name, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceDeleteResponse](ctx, d, behavior.Lookup("interface"), "delete", in.Hostname, in.NoWait, iface.DeleteInput{Name: in.Name, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is interface as an endpoint group, which its spec comes from.

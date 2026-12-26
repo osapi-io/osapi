@@ -50,7 +50,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (LogCollectionResponse, error) {
-	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, entry.Behavior, "list", in.Hostname, in.NoWait, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
+	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("log"), "list", in.Hostname, in.NoWait, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
 }
 
 // Group is log as an endpoint group, which its spec comes from.

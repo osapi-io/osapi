@@ -40,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (LoadGetResponse, error) {
-	return dispatch.Run[LoadGetResponse](ctx, d, load.Behavior, "get", in.Hostname, in.NoWait, load.GetInput{})
+	return dispatch.Run[LoadGetResponse](ctx, d, behavior.Lookup("load"), "get", in.Hostname, in.NoWait, load.GetInput{})
 }
 
 // Group is load as an endpoint group, which its spec comes from.

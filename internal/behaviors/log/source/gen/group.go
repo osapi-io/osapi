@@ -44,7 +44,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (LogSourceCollectionResponse, error) {
-	return dispatch.Run[LogSourceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, source.Behavior, "list", in.Hostname, in.NoWait, source.ListInput{})
+	return dispatch.Run[LogSourceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("source"), "list", in.Hostname, in.NoWait, source.ListInput{})
 }
 
 // Group is source as an endpoint group, which its spec comes from.

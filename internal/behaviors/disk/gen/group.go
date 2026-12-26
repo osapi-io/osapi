@@ -41,7 +41,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DiskGetResponse, error) {
-	return dispatch.Run[DiskGetResponse](ctx, d, disk.Behavior, "get", in.Hostname, in.NoWait, disk.GetInput{})
+	return dispatch.Run[DiskGetResponse](ctx, d, behavior.Lookup("disk"), "get", in.Hostname, in.NoWait, disk.GetInput{})
 }
 
 // Group is disk as an endpoint group, which its spec comes from.

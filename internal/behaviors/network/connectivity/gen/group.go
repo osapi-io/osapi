@@ -52,7 +52,7 @@ func HandlePing(
 	d dispatch.Deps,
 	in PingRequest,
 ) (ConnectivityPingResponse, error) {
-	return dispatch.Run[ConnectivityPingResponse](ctx, d, connectivity.Behavior, "ping", in.Hostname, in.NoWait, connectivity.PingInput{Address: in.Body.Address})
+	return dispatch.Run[ConnectivityPingResponse](ctx, d, behavior.Lookup("connectivity"), "ping", in.Hostname, in.NoWait, connectivity.PingInput{Address: in.Body.Address})
 }
 
 // Group is connectivity as an endpoint group, which its spec comes from.

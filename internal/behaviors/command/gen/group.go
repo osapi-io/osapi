@@ -53,7 +53,7 @@ func HandleExec(
 	d dispatch.Deps,
 	in ExecRequest,
 ) (CommandExecResponse, error) {
-	return dispatch.Run[CommandExecResponse](ctx, d, command.Behavior, "exec", in.Hostname, in.NoWait, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandExecResponse](ctx, d, behavior.Lookup("command"), "exec", in.Hostname, in.NoWait, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // ShellRequest is the request of command shell: its target and its input.
@@ -82,7 +82,7 @@ func HandleShell(
 	d dispatch.Deps,
 	in ShellRequest,
 ) (CommandShellResponse, error) {
-	return dispatch.Run[CommandShellResponse](ctx, d, command.Behavior, "shell", in.Hostname, in.NoWait, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandShellResponse](ctx, d, behavior.Lookup("command"), "shell", in.Hostname, in.NoWait, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // Group is command as an endpoint group, which its spec comes from.

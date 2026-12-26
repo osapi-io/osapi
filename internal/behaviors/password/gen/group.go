@@ -49,7 +49,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (UserPasswordUpdateResponse, error) {
-	return dispatch.Run[UserPasswordUpdateResponse](ctx, d, password.Behavior, "update", in.Hostname, in.NoWait, password.UpdateInput{Name: in.Name, Password: in.Body.Password})
+	return dispatch.Run[UserPasswordUpdateResponse](ctx, d, behavior.Lookup("password"), "update", in.Hostname, in.NoWait, password.UpdateInput{Name: in.Name, Password: in.Body.Password})
 }
 
 // Group is password as an endpoint group, which its spec comes from.

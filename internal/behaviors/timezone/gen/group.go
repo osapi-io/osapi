@@ -41,7 +41,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (TimezoneGetResponse, error) {
-	return dispatch.Run[TimezoneGetResponse](ctx, d, timezone.Behavior, "get", in.Hostname, in.NoWait, timezone.GetInput{})
+	return dispatch.Run[TimezoneGetResponse](ctx, d, behavior.Lookup("timezone"), "get", in.Hostname, in.NoWait, timezone.GetInput{})
 }
 
 // UpdateRequest is the request of timezone update: its target and its input.
@@ -77,7 +77,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (TimezoneUpdateResponse, error) {
-	return dispatch.Run[TimezoneUpdateResponse](ctx, d, timezone.Behavior, "update", in.Hostname, in.NoWait, timezone.UpdateInput{Timezone: in.Body.Timezone})
+	return dispatch.Run[TimezoneUpdateResponse](ctx, d, behavior.Lookup("timezone"), "update", in.Hostname, in.NoWait, timezone.UpdateInput{Timezone: in.Body.Timezone})
 }
 
 // Group is timezone as an endpoint group, which its spec comes from.

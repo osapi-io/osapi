@@ -40,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (OsGetResponse, error) {
-	return dispatch.Run[OsGetResponse](ctx, d, os.Behavior, "get", in.Hostname, in.NoWait, os.GetInput{})
+	return dispatch.Run[OsGetResponse](ctx, d, behavior.Lookup("os"), "get", in.Hostname, in.NoWait, os.GetInput{})
 }
 
 // Group is os as an endpoint group, which its spec comes from.

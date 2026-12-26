@@ -53,7 +53,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (CertificateCollectionResponse, error) {
-	return dispatch.Run[CertificateCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, certificate.Behavior, "list", in.Hostname, in.NoWait, certificate.ListInput{})
+	return dispatch.Run[CertificateCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("certificate"), "list", in.Hostname, in.NoWait, certificate.ListInput{})
 }
 
 // GetRequest is the request of certificate get: its target and its input.
@@ -75,7 +75,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (CertificateGetResponse, error) {
-	return dispatch.Run[CertificateGetResponse](ctx, d, certificate.Behavior, "get", in.Hostname, in.NoWait, certificate.GetInput{Name: in.Name})
+	return dispatch.Run[CertificateGetResponse](ctx, d, behavior.Lookup("certificate"), "get", in.Hostname, in.NoWait, certificate.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of certificate create: its target and its input.
@@ -112,7 +112,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (CertificateCreateResponse, error) {
-	return dispatch.Run[CertificateCreateResponse](ctx, d, certificate.Behavior, "create", in.Hostname, in.NoWait, certificate.CreateInput{Name: in.Body.Name, Object: in.Body.Object})
+	return dispatch.Run[CertificateCreateResponse](ctx, d, behavior.Lookup("certificate"), "create", in.Hostname, in.NoWait, certificate.CreateInput{Name: in.Body.Name, Object: in.Body.Object})
 }
 
 // UpdateRequest is the request of certificate update: its target and its input.
@@ -140,7 +140,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (CertificateUpdateResponse, error) {
-	return dispatch.Run[CertificateUpdateResponse](ctx, d, certificate.Behavior, "update", in.Hostname, in.NoWait, certificate.UpdateInput{Name: in.Name, Object: in.Body.Object})
+	return dispatch.Run[CertificateUpdateResponse](ctx, d, behavior.Lookup("certificate"), "update", in.Hostname, in.NoWait, certificate.UpdateInput{Name: in.Name, Object: in.Body.Object})
 }
 
 // DeleteRequest is the request of certificate delete: its target and its input.
@@ -162,7 +162,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (CertificateDeleteResponse, error) {
-	return dispatch.Run[CertificateDeleteResponse](ctx, d, certificate.Behavior, "delete", in.Hostname, in.NoWait, certificate.DeleteInput{Name: in.Name})
+	return dispatch.Run[CertificateDeleteResponse](ctx, d, behavior.Lookup("certificate"), "delete", in.Hostname, in.NoWait, certificate.DeleteInput{Name: in.Name})
 }
 
 // Group is certificate as an endpoint group, which its spec comes from.

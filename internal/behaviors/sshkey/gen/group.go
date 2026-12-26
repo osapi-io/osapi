@@ -48,7 +48,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserSshkeyCollectionResponse, error) {
-	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, sshkey.Behavior, "list", in.Hostname, in.NoWait, sshkey.ListInput{Name: in.Name})
+	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("sshkey"), "list", in.Hostname, in.NoWait, sshkey.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of sshkey create: its target and its input.
@@ -85,7 +85,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (UserSshkeyCreateResponse, error) {
-	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, sshkey.Behavior, "create", in.Hostname, in.NoWait, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
+	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, behavior.Lookup("sshkey"), "create", in.Hostname, in.NoWait, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
 }
 
 // DeleteRequest is the request of sshkey delete: its target and its input.
@@ -113,7 +113,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (UserSshkeyDeleteResponse, error) {
-	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, sshkey.Behavior, "delete", in.Hostname, in.NoWait, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
+	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, behavior.Lookup("sshkey"), "delete", in.Hostname, in.NoWait, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
 }
 
 // Group is sshkey as an endpoint group, which its spec comes from.

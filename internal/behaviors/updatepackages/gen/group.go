@@ -46,7 +46,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageUpdatesCollectionResponse, error) {
-	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, updatepackages.Behavior, "list", in.Hostname, in.NoWait, updatepackages.ListInput{})
+	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("updates"), "list", in.Hostname, in.NoWait, updatepackages.ListInput{})
 }
 
 // UpdateRequest is the request of updates update: its target and its input.
@@ -75,7 +75,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (PackageUpdatesUpdateResponse, error) {
-	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, updatepackages.Behavior, "update", in.Hostname, in.NoWait, updatepackages.UpdateInput{})
+	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, behavior.Lookup("updates"), "update", in.Hostname, in.NoWait, updatepackages.UpdateInput{})
 }
 
 // Group is updates as an endpoint group, which its spec comes from.

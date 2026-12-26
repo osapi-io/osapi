@@ -47,7 +47,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PendingCollectionResponse, error) {
-	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, pending.Behavior, "list", in.Hostname, in.NoWait, pending.ListInput{})
+	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("pending"), "list", in.Hostname, in.NoWait, pending.ListInput{})
 }
 
 // GetRequest is the request of pending get: its target and its input.
@@ -83,7 +83,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (PendingGetResponse, error) {
-	return dispatch.Run[PendingGetResponse](ctx, d, pending.Behavior, "get", in.Hostname, in.NoWait, pending.GetInput{Job: in.Job})
+	return dispatch.Run[PendingGetResponse](ctx, d, behavior.Lookup("pending"), "get", in.Hostname, in.NoWait, pending.GetInput{Job: in.Job})
 }
 
 // Group is pending as an endpoint group, which its spec comes from.

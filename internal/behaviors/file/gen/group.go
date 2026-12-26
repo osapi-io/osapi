@@ -43,7 +43,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (FileGetResponse, error) {
-	return dispatch.Run[FileGetResponse](ctx, d, file.Behavior, "get", in.Hostname, in.NoWait, file.StatusInput{Path: in.Path})
+	return dispatch.Run[FileGetResponse](ctx, d, behavior.Lookup("file"), "get", in.Hostname, in.NoWait, file.StatusInput{Path: in.Path})
 }
 
 // UpdateRequest is the request of file update: its target and its input.
@@ -87,7 +87,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (FileUpdateResponse, error) {
-	return dispatch.Run[FileUpdateResponse](ctx, d, file.Behavior, "update", in.Hostname, in.NoWait, file.UpdateInput{ObjectName: in.Body.ObjectName, Content: in.Body.Content, Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[FileUpdateResponse](ctx, d, behavior.Lookup("file"), "update", in.Hostname, in.NoWait, file.UpdateInput{ObjectName: in.Body.ObjectName, Content: in.Body.Content, Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // DeleteRequest is the request of file delete: its target and its input.
@@ -123,7 +123,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (FileDeleteResponse, error) {
-	return dispatch.Run[FileDeleteResponse](ctx, d, file.Behavior, "delete", in.Hostname, in.NoWait, file.DeleteInput{Path: in.Body.Path})
+	return dispatch.Run[FileDeleteResponse](ctx, d, behavior.Lookup("file"), "delete", in.Hostname, in.NoWait, file.DeleteInput{Path: in.Body.Path})
 }
 
 // Group is file as an endpoint group, which its spec comes from.

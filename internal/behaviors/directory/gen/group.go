@@ -45,7 +45,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DirectoryGetResponse, error) {
-	return dispatch.Run[DirectoryGetResponse](ctx, d, directory.Behavior, "get", in.Hostname, in.NoWait, directory.GetInput{Path: in.Path})
+	return dispatch.Run[DirectoryGetResponse](ctx, d, behavior.Lookup("directory"), "get", in.Hostname, in.NoWait, directory.GetInput{Path: in.Path})
 }
 
 // UpdateRequest is the request of directory update: its target and its input.
@@ -84,7 +84,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (DirectoryUpdateResponse, error) {
-	return dispatch.Run[DirectoryUpdateResponse](ctx, d, directory.Behavior, "update", in.Hostname, in.NoWait, directory.UpdateInput{Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group})
+	return dispatch.Run[DirectoryUpdateResponse](ctx, d, behavior.Lookup("directory"), "update", in.Hostname, in.NoWait, directory.UpdateInput{Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group})
 }
 
 // DeleteRequest is the request of directory delete: its target and its input.
@@ -112,7 +112,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DirectoryDeleteResponse, error) {
-	return dispatch.Run[DirectoryDeleteResponse](ctx, d, directory.Behavior, "delete", in.Hostname, in.NoWait, directory.DeleteInput{Path: in.Body.Path, Recursive: in.Body.Recursive})
+	return dispatch.Run[DirectoryDeleteResponse](ctx, d, behavior.Lookup("directory"), "delete", in.Hostname, in.NoWait, directory.DeleteInput{Path: in.Body.Path, Recursive: in.Body.Recursive})
 }
 
 // Group is directory as an endpoint group, which its spec comes from.

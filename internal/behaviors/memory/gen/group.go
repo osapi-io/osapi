@@ -40,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (MemoryGetResponse, error) {
-	return dispatch.Run[MemoryGetResponse](ctx, d, memory.Behavior, "get", in.Hostname, in.NoWait, memory.GetInput{})
+	return dispatch.Run[MemoryGetResponse](ctx, d, behavior.Lookup("memory"), "get", in.Hostname, in.NoWait, memory.GetInput{})
 }
 
 // Group is memory as an endpoint group, which its spec comes from.
