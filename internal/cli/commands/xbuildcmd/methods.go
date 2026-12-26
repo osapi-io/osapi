@@ -55,8 +55,8 @@ func main() {
 const versionVar = checkout.Module + "/cmd.version"
 
 // Build builds an osapi binary with the extensions of in, through the
-// builder of gohai, with the flags of a release, and gives its path, its
-// SHA-256 and the steps after it.
+// builder of gohai, with the flags of a release and the UI of osapi, and
+// gives its path, its SHA-256 and the steps after it.
 func Build(
 	ctx context.Context,
 	d Deps,
@@ -80,35 +80,44 @@ func Build(
 	if fips := cmp.Or(d.Getenv("GOFIPS140"), d.FIPS); fips != "" {
 		r.env = append(r.env, "GOFIPS140="+fips)
 	}
-	if v := programVersion(o); v != "" {
-		r.ldflags += " -X " + versionVar + "=" + strings.TrimPrefix(v, "v")
+	// work is the directory of the copy of the osapi module: the directory of
+	// --dir, which xbuild keeps, or a temporary one, which it removes.
+	tmp := ""
+	work := func() (string, error) {
+		if in.Dir != "" {
+			return in.Dir, d.FS.MkdirAll(in.Dir, 0o755)
+		}
+		var err error
+		tmp, err = d.FS.MkdirTemp("", "osapi-xbuild-")
+
+		return tmp, err
+	}
+	defer func() {
+		if tmp != "" {
+			//nolint:errcheck // a copy left in the temporary directory changes nothing
+			_ = d.FS.RemoveAll(tmp)
+		}
+	}()
+	p, err := withUI(ctx, d, r, &o, work)
+	if err != nil {
+		return Output{}, fmt.Errorf("xbuild: %w", err)
+	}
+	if p.version != "" {
+		r.ldflags += " -X " + versionVar + "=" + strings.TrimPrefix(p.version, "v")
 	}
 	if err := xbuild.Build(ctx, d.FS, r, o); err != nil {
 		return Output{}, fmt.Errorf("xbuild: %w", err)
 	}
 
-	return result(d, in)
+	return result(d, in, p)
 }
 
-// programVersion is the release version that the binary of o builds osapi
-// from: the version of a --with of osapi, or else of this osapi. It is ""
-// for a checkout, and for a version that is not a release, such as latest.
-func programVersion(
-	o xbuild.Options,
-) string {
-	for _, w := range o.With {
-		if w.Package == o.Module {
-			return xbuild.Version(w.Version)
-		}
-	}
-
-	return o.Version
-}
-
-// result is the output of a build of in that wrote its binary.
+// result is the output of a build of in that wrote its binary, with the
+// UI of p.
 func result(
 	d Deps,
 	in Input,
+	p program,
 ) (Output, error) {
 	//nolint:errcheck // the builder wrote the binary at the Abs of the output
 	path, _ := d.FS.Abs(in.Output)
@@ -120,15 +129,22 @@ func result(
 	platform := cmp.Or(d.Getenv("GOOS"), runtime.GOOS) + "/" +
 		cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH)
 
+	next := []Step{
+		{Step: path + " version"},
+		{Step: path + " agent extension validate"},
+		{Step: "put " + platform + ": " + path + " in binaries, then osapi cluster apply"},
+	}
+	if p.next != "" {
+		next = append([]Step{{Step: p.next}}, next...)
+	}
+
 	return Output{
 		Path:     path,
 		SHA256:   hex.EncodeToString(sum[:]),
 		Platform: platform,
 		With:     in.With,
-		Next: []Step{
-			{Step: path + " version"},
-			{Step: path + " agent extension validate"},
-			{Step: "put " + platform + ": " + path + " in binaries, then osapi cluster apply"},
-		},
+		UI:       p.from != "",
+		UIFrom:   p.from,
+		Next:     next,
 	}, nil
 }

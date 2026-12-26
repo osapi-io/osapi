@@ -15,13 +15,17 @@ version, or &lt;package&gt;=&lt;dir&gt; for the module in a directory, such as
 one that you change. For a private module, set GOPRIVATE, such as
 GOPRIVATE=github.com/acme/\*.
 
-The binary builds from the version of this osapi. A development build of osapi
-has no version that go get can fetch: give --with
-github.com/osapi-io/osapi=&lt;dir&gt; for a checkout.
+The binary builds from the version of this osapi, and has the UI of that
+release: xbuild downloads osapi_&lt;version&gt;_ui.tar.gz of the release, checks
+it against checksums.txt of the release, and puts it in a copy of the osapi
+module. A development build of osapi has no version that go get can fetch: give
+--with github.com/osapi-io/osapi=&lt;dir&gt; for a checkout, whose ui/dist the
+binary gets. Run just react-build there first. With no ui/dist, the binary has
+no UI, and the output says so.
 
-It prints the path of the binary, its SHA-256, its platform, each --with and the
-steps after it. It writes no audit entry: it changes no host and no store of
-osapi.
+It prints the path of the binary, its SHA-256, its platform, each --with,
+whether it has the UI, and the steps after it. It writes no audit entry: it
+changes no host and no store of osapi.
 
 ```bash
 osapi xbuild [flags]
@@ -46,6 +50,8 @@ $ osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
   [38;2;10;143;176mSHA-256:[0m   9f2b4c7e1d0a8b3c6e5f4a2d1c0b9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b
   [38;2;10;143;176mPlatform:[0m  linux/amd64
   [38;2;10;143;176mWith:[0m      github.com/acme/gohai-raid@v1.2.0
+  [38;2;10;143;176mUI:[0m        yes
+  [38;2;10;143;176mUI from:[0m   the release v1.4.0
 
 [1;38;2;255;0;255mNext (3):[0m
   [38;2;176;48;176mSTEP[0m
@@ -62,6 +68,8 @@ With `--json`, the command prints:
   "sha256": "9f2b4c7e1d0a8b3c6e5f4a2d1c0b9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b",
   "platform": "linux/amd64",
   "with": ["github.com/acme/gohai-raid@v1.2.0"],
+  "ui": true,
+  "ui_from": "the release v1.4.0",
   "next": [
     {
       "step": "/home/alice/osapi version"

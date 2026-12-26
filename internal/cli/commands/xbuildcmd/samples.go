@@ -27,6 +27,8 @@ var sampleBuild = Output{
 	SHA256:   "9f2b4c7e1d0a8b3c6e5f4a2d1c0b9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b",
 	Platform: "linux/amd64",
 	With:     []string{"github.com/acme/gohai-raid@v1.2.0"},
+	UI:       true,
+	UIFrom:   "the release v1.4.0",
 	Next: []Step{
 		{Step: "/home/alice/osapi version"},
 		{Step: "/home/alice/osapi agent extension validate"},

@@ -44,12 +44,16 @@ var Group = command.Register(command.Define(
 			"that version, or <package>=<dir> for the module in a directory, such as\n"+
 			"one that you change. For a private module, set GOPRIVATE, such as\n"+
 			"GOPRIVATE=github.com/acme/*.\n\n"+
-			"The binary builds from the version of this osapi. A development build of\n"+
-			"osapi has no version that go get can fetch: give --with\n"+
-			"github.com/osapi-io/osapi=<dir> for a checkout.\n\n"+
-			"It prints the path of the binary, its SHA-256, its platform, each --with\n"+
-			"and the steps after it. It writes no audit entry: it changes no host and\n"+
-			"no store of osapi.").
+			"The binary builds from the version of this osapi, and has the UI of that\n"+
+			"release: xbuild downloads osapi_<version>_ui.tar.gz of the release,\n"+
+			"checks it against checksums.txt of the release, and puts it in a copy of\n"+
+			"the osapi module. A development build of osapi has no version that go get\n"+
+			"can fetch: give --with github.com/osapi-io/osapi=<dir> for a checkout,\n"+
+			"whose ui/dist the binary gets. Run just react-build there first. With no\n"+
+			"ui/dist, the binary has no UI, and the output says so.\n\n"+
+			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
+			"whether it has the UI, and the steps after it. It writes no audit entry:\n"+
+			"it changes no host and no store of osapi.").
 		Example("--with github.com/acme/gohai-raid@v1.2.0").
 		Prints(sampleBuild).
 		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json").

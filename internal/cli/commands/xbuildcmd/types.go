@@ -35,7 +35,11 @@ type Output struct {
 	SHA256   string   `              json:"sha256"   label:"SHA-256"`
 	Platform string   `              json:"platform"`
 	With     []string `              json:"with"`
-	Next     []Step   `              json:"next"`
+	// UI is whether the binary has the UI, and UIFrom where it is from: the
+	// release, or the ui/dist of a checkout.
+	UI     bool   `json:"ui"      label:"UI"`
+	UIFrom string `json:"ui_from" label:"UI from" none:"no UI"`
+	Next   []Step `json:"next"`
 }
 
 // Step is a step after the build.

@@ -21,9 +21,16 @@
 package xbuildcmd_test
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -33,10 +40,20 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
 )
 
+// releases is where the test serves the files of each release.
+const releases = "https://github.com/osapi-io/osapi/releases/download/"
+
 // call is a run of the go command that a test recorded.
 type call struct {
 	env  []string
 	args []string
+}
+
+// file is a file of a UI asset.
+type file struct {
+	name string
+	body string
+	dir  bool
 }
 
 type MethodsPublicTestSuite struct {
@@ -44,9 +61,18 @@ type MethodsPublicTestSuite struct {
 
 	fs    avfs.VFS
 	calls []call
-	// fail is the error of the run of each subcommand, such as version.
+	// fail is the error of the run of each subcommand, such as version or
+	// mod download.
 	fail map[string]error
 	env  map[string]string
+	// files are the files of the releases, by URL.
+	files map[string][]byte
+	// copied is the copy of the osapi module that the build replaces osapi
+	// with, and index the ui/dist/index.html of it when go build ran.
+	copied string
+	index  string
+	// noBinary makes go build write no binary.
+	noBinary bool
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
@@ -54,10 +80,66 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.calls = nil
 	s.fail = map[string]error{}
 	s.env = map[string]string{}
+	s.files = map[string][]byte{}
+	s.copied, s.index, s.noBinary = "", "", false
+	for _, v := range []string{"v1.3.0", "v1.4.0", "v1.5.0"} {
+		dir := "/mod/osapi@" + v
+		s.Require().NoError(s.fs.MkdirAll(dir+"/ui", 0o755))
+		s.Require().NoError(s.fs.WriteFile(dir+"/go.mod",
+			[]byte("module github.com/osapi-io/osapi\n"), 0o444))
+		s.Require().NoError(s.fs.WriteFile(dir+"/ui/embed.go", []byte("package ui\n"), 0o444))
+		s.release(v, s.asset(file{name: "ui/dist/index.html", body: "<html>" + v + "</html>"}))
+	}
 }
 
-// run is the go command of a test: it records each run, and go build
-// writes the binary at the path of -o.
+// release serves the UI asset data and checksums.txt of the release v.
+func (s *MethodsPublicTestSuite) release(
+	v string,
+	data []byte,
+) {
+	name := "osapi_" + strings.TrimPrefix(v, "v") + "_ui.tar.gz"
+	sum := sha256.Sum256(data)
+	s.files[releases+v+"/checksums.txt"] = []byte("aaaa  osapi_" + v + "_linux_amd64\n" +
+		hex.EncodeToString(sum[:]) + "  " + name + "\n")
+	s.files[releases+v+"/"+name] = data
+}
+
+// asset is a UI asset with files.
+func (s *MethodsPublicTestSuite) asset(
+	files ...file,
+) []byte {
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(zw)
+	for _, f := range files {
+		h := &tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body))}
+		if f.dir {
+			h.Typeflag = tar.TypeDir
+		}
+		s.Require().NoError(tw.WriteHeader(h))
+		_, err := tw.Write([]byte(f.body))
+		s.Require().NoError(err)
+	}
+	s.Require().NoError(tw.Close())
+	s.Require().NoError(zw.Close())
+
+	return b.Bytes()
+}
+
+// get serves the files of the releases.
+func (s *MethodsPublicTestSuite) get(
+	_ context.Context,
+	url string,
+) ([]byte, error) {
+	if data, ok := s.files[url]; ok {
+		return data, nil
+	}
+
+	return nil, errors.New("404 Not Found")
+}
+
+// run is the go command of a test: it records each run, go mod download
+// gives a module of /mod, and go build writes the binary at the path of -o.
 func (s *MethodsPublicTestSuite) run(
 	_ context.Context,
 	env []string,
@@ -65,16 +147,39 @@ func (s *MethodsPublicTestSuite) run(
 	args ...string,
 ) ([]byte, error) {
 	s.calls = append(s.calls, call{env: env, args: args})
-	sub := args[0]
-	if sub == "-C" {
-		sub = args[2]
+	words := args
+	if words[0] == "-C" {
+		words = words[2:]
+	}
+	sub := words[0]
+	if sub == "mod" {
+		sub += " " + words[1]
 	}
 	if err := s.fail[sub]; err != nil {
 		return nil, err
 	}
-	if sub == "build" {
-		out := args[slices.Index(args, "-o")+1]
-		s.Require().NoError(s.fs.WriteFile(out, []byte("osapi binary"), 0o755))
+	switch sub {
+	case "mod download":
+		_, v, _ := strings.Cut(words[len(words)-1], "@")
+		if v == "latest" {
+			v = "v1.5.0"
+		}
+
+		return json.Marshal(map[string]string{"Version": v, "Dir": "/mod/osapi@" + v})
+	case "mod edit":
+		for _, a := range words {
+			if dir, ok := strings.CutPrefix(a, "-replace=github.com/osapi-io/osapi="); ok {
+				s.copied = dir
+			}
+		}
+	case "build":
+		//nolint:errcheck // a checkout with no UI has no index.html
+		data, _ := s.fs.ReadFile(s.copied + "/ui/dist/index.html")
+		s.index = string(data)
+		if !s.noBinary {
+			out := args[slices.Index(args, "-o")+1]
+			s.Require().NoError(s.fs.WriteFile(out, []byte("osapi binary"), 0o755))
+		}
 	}
 
 	return nil, nil
@@ -84,6 +189,7 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 	return xbuildcmd.Deps{
 		FS:      s.fs,
 		Run:     s.run,
+		Get:     s.get,
 		Getenv:  func(key string) string { return s.env[key] },
 		Version: "v1.4.0",
 		FIPS:    "v1.26.0-cd900eea",
@@ -102,8 +208,23 @@ func (s *MethodsPublicTestSuite) build() call {
 	return call{}
 }
 
+// checkout writes a checkout of osapi at /src/osapi, with the UI when ui is
+// true.
+func (s *MethodsPublicTestSuite) checkout(
+	ui bool,
+) {
+	s.Require().NoError(s.fs.MkdirAll("/src/osapi/ui/dist", 0o755))
+	s.Require().NoError(s.fs.WriteFile("/src/osapi/go.mod",
+		[]byte("module github.com/osapi-io/osapi\n"), 0o644))
+	if ui {
+		s.Require().NoError(s.fs.WriteFile("/src/osapi/ui/dist/index.html",
+			[]byte("<html>checkout</html>"), 0o644))
+	}
+}
+
 func (s *MethodsPublicTestSuite) TestBuild() {
 	const raid = "github.com/acme/gohai-raid@v1.2.0"
+	const version = "-ldflags=-s -w -X github.com/osapi-io/osapi/cmd.version="
 	tests := []struct {
 		name         string
 		with         []string
@@ -112,7 +233,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 		validateFunc func(out xbuildcmd.Output, err error)
 	}{
 		{
-			name: "when it builds, it gives the path, the SHA-256 and the steps after it",
+			name: "when it builds, it gives the path, the SHA-256, the UI and the steps after it",
 			with: []string{raid},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
@@ -121,11 +242,26 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal("0591c9c8960c122e84fe35618a6a38e51f9e3f13fee8d5c3be3d6449ca2fec5d",
 					out.SHA256)
 				s.Equal([]string{raid}, out.With)
+				s.True(out.UI)
+				s.Equal("the release v1.4.0", out.UIFrom)
 				s.Equal([]xbuildcmd.Step{
 					{Step: "/tmp/osapi version"},
 					{Step: "/tmp/osapi agent extension validate"},
-					{Step: "put " + out.Platform + ": /tmp/osapi in binaries, then osapi cluster apply"},
+					{
+						Step: "put " + out.Platform + ": /tmp/osapi in binaries, then osapi cluster apply",
+					},
 				}, out.Next)
+			},
+		},
+		{
+			name: "when it builds from a release, the copy of osapi has the UI, and goes after the build",
+			with: []string{raid},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal("<html>v1.4.0</html>", s.index)
+				s.True(strings.HasPrefix(s.copied, "/tmp/osapi-xbuild-"))
+				_, err = s.fs.Stat(s.copied)
+				s.Error(err)
 			},
 		},
 		{
@@ -135,9 +271,8 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Require().NoError(err)
 				b := s.build()
 				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0-cd900eea"}, b.env)
-				s.Contains(b.args,
-					"-ldflags=-s -w -X github.com/osapi-io/osapi/cmd.version=1.4.0")
 				s.Equal("build", b.args[2])
+				s.Equal(version+"1.4.0", b.args[3])
 			},
 		},
 		{
@@ -164,36 +299,72 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 		},
 		{
-			name: "when a --with names a release of osapi, the binary has its version",
+			name: "when a --with names a release of osapi, the binary has its version and its UI",
 			with: []string{raid, "github.com/osapi-io/osapi@v1.3.0"},
-			validateFunc: func(_ xbuildcmd.Output, err error) {
+			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Contains(s.build().args,
-					"-ldflags=-s -w -X github.com/osapi-io/osapi/cmd.version=1.3.0")
+				s.Equal(version+"1.3.0", s.build().args[3])
+				s.Equal("<html>v1.3.0</html>", s.index)
+				s.Equal("the release v1.3.0", out.UIFrom)
 			},
 		},
 		{
-			name: "when a --with names a checkout of osapi, the binary has no version",
+			name: "when a --with names osapi with no version, the binary has the latest release",
+			with: []string{raid, "github.com/osapi-io/osapi"},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(version+"1.5.0", s.build().args[3])
+				s.Equal("the release v1.5.0", out.UIFrom)
+			},
+		},
+		{
+			name: "when a --with names osapi at a branch, the binary has no version and no UI",
+			with: []string{raid, "github.com/osapi-io/osapi@main"},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal("-ldflags=-s -w", s.build().args[3])
+				s.False(out.UI)
+				s.Empty(out.UIFrom)
+			},
+		},
+		{
+			name: "when a --with names a checkout of osapi, the binary has its UI and no version",
 			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
 			edit: func(d *xbuildcmd.Deps) {
 				d.Version = ""
-				s.Require().NoError(s.fs.MkdirAll("/src/osapi", 0o755))
-				s.Require().NoError(s.fs.WriteFile("/src/osapi/go.mod",
-					[]byte("module github.com/osapi-io/osapi\n"), 0o644))
+				s.checkout(true)
 			},
-			validateFunc: func(_ xbuildcmd.Output, err error) {
+			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Contains(s.build().args, "-ldflags=-s -w")
+				s.Equal("-ldflags=-s -w", s.build().args[3])
+				s.True(out.UI)
+				s.Equal("the checkout /src/osapi", out.UIFrom)
+				s.Len(out.Next, 3)
 			},
 		},
 		{
-			name: "when the build directory is the name of a subcommand, go build still has the flags",
+			name: "when the checkout has no ui/dist, the binary has no UI, and the first step builds it",
+			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
+			edit: func(_ *xbuildcmd.Deps) { s.checkout(false) },
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.False(out.UI)
+				s.Equal("run just react-build in /src/osapi, then this xbuild again, "+
+					"for a binary with the UI", out.Next[0].Step)
+			},
+		},
+		{
+			name: "when the build has --dir, the copy of osapi is in it, and stays",
 			with: []string{raid},
 			dir:  "/build",
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"-C", "/build", "build", "-ldflags=-s -w -X " +
-					"github.com/osapi-io/osapi/cmd.version=1.4.0"}, s.build().args[:4])
+				s.Equal("/build/osapi", s.copied)
+				_, err = s.fs.Stat("/build/osapi/ui/dist/index.html")
+				s.NoError(err)
+				// The directory has the name of a subcommand.
+				s.Equal([]string{"-C", "/build", "build", version + "1.4.0"},
+					s.build().args[:4])
 			},
 		},
 		{
@@ -233,13 +404,228 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 		{
 			name: "when go build writes no binary, it is the error",
 			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.noBinary = true },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "read the binary")
+			},
+		},
+		{
+			name: "when checksums.txt does not download, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.files = map[string][]byte{} },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err,
+					"download checksums.txt of the release v1.4.0: 404 Not Found")
+			},
+		},
+		{
+			name: "when the directory of --dir cannot be made, it is the error",
+			with: []string{raid},
+			dir:  "/file/build",
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.WriteFile("/file", nil, 0o644))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: mkdir /file")
+			},
+		},
+		{
+			name: "when no temporary directory can be made, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.RemoveAll("/tmp"))
+				s.Require().NoError(s.fs.WriteFile("/tmp", nil, 0o644))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: ")
+				s.Empty(s.calls)
+			},
+		},
+		{
+			name: "when go mod download fails, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.fail["mod download"] = errors.New("no such version") },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "download github.com/osapi-io/osapi@v1.4.0: no such version")
+			},
+		},
+		{
+			name: "when go mod download prints no JSON, it is the error",
+			with: []string{raid},
 			edit: func(d *xbuildcmd.Deps) {
 				d.Run = func(_ context.Context, _ []string, _ string, _ ...string) ([]byte, error) {
-					return nil, nil
+					return []byte("not json"), nil
 				}
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
-				s.ErrorContains(err, "read the binary")
+				s.ErrorContains(err, "read go mod download of github.com/osapi-io/osapi@v1.4.0")
+			},
+		},
+		{
+			name: "when checksums.txt does not name the UI asset, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.files[releases+"v1.4.0/checksums.txt"] = []byte("aaaa  osapi_1.4.0_linux_amd64\n")
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err,
+					"checksums.txt of the release v1.4.0 has no osapi_1.4.0_ui.tar.gz")
+			},
+		},
+		{
+			name: "when the UI asset does not download, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				delete(s.files, releases+"v1.4.0/osapi_1.4.0_ui.tar.gz")
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err,
+					"download osapi_1.4.0_ui.tar.gz of the release v1.4.0: 404 Not Found")
+			},
+		},
+		{
+			name: "when the UI asset does not have the SHA-256 of checksums.txt, it is refused",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.files[releases+"v1.4.0/osapi_1.4.0_ui.tar.gz"] = s.asset(
+					file{name: "ui/dist/index.html", body: "<html>changed</html>"})
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "osapi_1.4.0_ui.tar.gz does not have the SHA-256 "+
+					"of checksums.txt of the release v1.4.0")
+				s.Empty(s.copied)
+			},
+		},
+		{
+			name: "when the module of the release is not there, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.RemoveAll("/mod/osapi@v1.4.0"))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "copy the module of osapi v1.4.0")
+			},
+		},
+		{
+			name: "when a file of the module cannot be read, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.Symlink("/nowhere", "/mod/osapi@v1.4.0/gone"))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "copy the module of osapi v1.4.0")
+			},
+		},
+		{
+			name: "when the directory of the copy is a file, it is the error",
+			with: []string{raid},
+			dir:  "/build",
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.MkdirAll("/build", 0o755))
+				s.Require().NoError(s.fs.WriteFile("/build/osapi", nil, 0o644))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "copy the module of osapi v1.4.0")
+			},
+		},
+		{
+			name: "when a file of the copy is a directory, it is the error",
+			with: []string{raid},
+			dir:  "/build",
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.MkdirAll("/build/osapi/go.mod", 0o755))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "copy the module of osapi v1.4.0")
+			},
+		},
+		{
+			name: "when the UI asset has a directory, it has the files of the directory",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.release("v1.4.0", s.asset(
+					file{name: "ui/dist/assets", dir: true},
+					file{name: "ui/dist/assets/app.js", body: "app"},
+					file{name: "ui/dist/index.html", body: "<html>dir</html>"}))
+			},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.True(out.UI)
+				s.Equal("<html>dir</html>", s.index)
+			},
+		},
+		{
+			name: "when the UI asset is not gzip, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.release("v1.4.0", []byte("not a gzip stream at all")) },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "read the UI asset: gzip: invalid header")
+			},
+		},
+		{
+			name: "when the UI asset is not a tar, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.release("v1.4.0", gzipped([]byte("not a tar"))) },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "read the UI asset: unexpected EOF")
+			},
+		},
+		{
+			name: "when the UI asset ends in a file, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				var b bytes.Buffer
+				tw := tar.NewWriter(&b)
+				s.Require().NoError(tw.WriteHeader(&tar.Header{
+					Name: "ui/dist/index.html", Mode: 0o644, Size: 2048,
+				}))
+				_, err := tw.Write(make([]byte, 2048))
+				s.Require().NoError(err)
+				s.release("v1.4.0", gzipped(b.Bytes()[:1024]))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "read ui/dist/index.html of the UI asset: unexpected EOF")
+			},
+		},
+		{
+			name: "when the UI asset has a file outside ui/dist, it is refused",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.release("v1.4.0", s.asset(file{name: "ui/dist/../../etc/passwd", body: "x"}))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err,
+					"the UI asset has ui/dist/../../etc/passwd, which is not in ui/dist")
+			},
+		},
+		{
+			name: "when the UI asset has no index.html, it is refused",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.release("v1.4.0", s.asset(file{name: "ui/dist/app.js", body: "app"}))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "the UI asset has no ui/dist/index.html")
+			},
+		},
+		{
+			name: "when ui/dist of the module is a file, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.WriteFile("/mod/osapi@v1.4.0/ui/dist", nil, 0o444))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: mkdir ")
+			},
+		},
+		{
+			name: "when ui/dist/index.html of the module is a directory, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.MkdirAll("/mod/osapi@v1.4.0/ui/dist/index.html", 0o755))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "index.html")
 			},
 		},
 	}
@@ -258,6 +644,20 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			tc.validateFunc(out, err)
 		})
 	}
+}
+
+// gzipped is data in gzip.
+func gzipped(
+	data []byte,
+) []byte {
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	//nolint:errcheck // a write to a buffer does not fail
+	_, _ = zw.Write(data)
+	//nolint:errcheck // a close of a writer to a buffer does not fail
+	_ = zw.Close()
+
+	return b.Bytes()
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
