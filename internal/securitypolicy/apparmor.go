@@ -23,8 +23,10 @@ package securitypolicy
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Profile is the name of the AppArmor profile of the agent. The unit of the
@@ -102,6 +104,37 @@ func tree(
 	return p + "{,/**}"
 }
 
+// apparmorTarget reports whether the profile can have the target of r: no
+// white space, no !, no \ and no character of a pattern, a path that is
+// clean and absolute, or below a directory of homePathLabels in a home for a
+// read, and a program by its name. One bad path stops apparmor_parser for the
+// whole profile.
+func apparmorTarget(
+	r Rule,
+) bool {
+	if strings.ContainsFunc(r.Target, unicode.IsSpace) ||
+		strings.ContainsAny(r.Target, "\"{}[]*?^,!\\") {
+		return false
+	}
+	clean := path.Clean(r.Target) == r.Target
+	switch r.Access {
+	case Read, Watch:
+		if rest, ok := strings.CutPrefix(r.Target, "~/"); ok {
+			_, err := homeTypes(rest)
+
+			return clean && err == nil
+		}
+
+		return clean && strings.HasPrefix(r.Target, "/")
+	case Lock, Write, Connect:
+		return clean && strings.HasPrefix(r.Target, "/")
+	case Run:
+		return !strings.Contains(r.Target, "/")
+	}
+
+	return true
+}
+
 // apparmorAgent are the rules of the profile of the agent for rules, and
 // the rules that it wrote.
 func apparmorAgent(
@@ -118,7 +151,7 @@ func apparmorAgent(
 
 			continue
 		}
-		if strings.ContainsAny(r.Target, " \"{}[]*?^,") {
+		if !apparmorTarget(r) {
 			return nil, nil, fmt.Errorf(
 				"%s %s cannot be a path of the AppArmor profile",
 				r.Access,
@@ -131,7 +164,8 @@ func apparmorAgent(
 			add = []string{tree(r.Target) + " r,"}
 			if rest, ok := strings.CutPrefix(r.Target, "~/"); ok {
 				// The home of a user can be anywhere, such as /var/spool/lpd.
-				add = []string{"/**/" + rest + " r,"}
+				// A read of a directory is a read of each path below it.
+				add = []string{"/**/" + rest + "{,/**} r,"}
 			}
 		case Lock:
 			add = []string{tree(r.Target) + " rk,"}

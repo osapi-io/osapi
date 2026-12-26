@@ -6,9 +6,10 @@ It prints each problem with its behavior, method, rule and message, then the fix
 of each rule, and exits 1 when a rule fails. `osapi dsl behavior spec get`
 describes each part of a behavior.
 
-It checks the behaviors that are in this binary. A new behavior is in a build of
-its checkout: run `go run . dsl behavior validate` there, not the installed
-osapi.
+It checks the behaviors that are in this binary, and the policy of the agent
+that they and the gohai collectors of the binary make, the reads that a gohai
+extension declares too. A new behavior is in a build of its checkout: run
+`go run . dsl behavior validate` there, not the installed osapi.
 
 The rules:
 
@@ -178,6 +179,16 @@ The rules:
   operator calls it.
 - `writes`: Each path given to Writes is "\*" or an absolute path.Match pattern.
   Fix: Use a pattern such as "/etc/sysctl.d/osapi-\*.conf".
+- `policy`: The SELinux domain and the AppArmor profile of the agent can have
+  each read, run and write of each behavior and each gohai collector of the
+  binary, the reads that a gohai extension declares with collector.ContentReads
+  too. Fix: Give a clean absolute path, with no white space, no !, no \ and no
+  pattern, under a directory that has an SELinux label in osapi, such as /sys or
+  /srv, or a ~/ path below such a directory of a home, such as ~/.config/acme,
+  and a command whose first word is the name of a program. A path with no label
+  needs its label in pathLabels or homePathLabels, and a program that a gohai
+  extension runs needs its type in programLabels, bin_t too, of
+  internal/securitypolicy of osapi.
 
 `go test` runs the examples and refusals of each behavior on a fake host, and
 checks these. Each failure ends with its fix:

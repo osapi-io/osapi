@@ -347,9 +347,14 @@ func endpointDSLDeps() endpointdsl.Deps {
 func behaviorDSLDeps() behaviordsl.Deps {
 	return behaviordsl.Deps{
 		Behaviors: behavior.All,
-		Validate:  behavior.Validate,
-		Keys:      config.Keys,
-		Spec:      func() guide.Spec { return sdktypes.Append(collectors.Append(behavior.CurrentSpec(job.FactKeys()...))) },
+		Validate: func() []behavior.Problem {
+			return append(
+				behavior.Validate(),
+				securitypolicy.Problems(behavior.All(), collectors.List, install.AgentFiles)...,
+			)
+		},
+		Keys: config.Keys,
+		Spec: func() guide.Spec { return sdktypes.Append(collectors.Append(behavior.CurrentSpec(job.FactKeys()...))) },
 		OpenAPI: func(b *behavior.Behavior) (any, error) {
 			g := behavior.GroupOf(b)
 			if g == nil {

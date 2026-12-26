@@ -82,6 +82,7 @@ var pathLabels = map[string][]string{
 	"/run/systemd/userdb":              {"systemd_userdbd_runtime_t"},
 	"/run/udev":                        {"udev_var_run_t"},
 	"/run/user":                        {"user_tmp_t"},
+	"/srv":                             {"var_t"},
 	"/sys":                             {"sysfs_t"},
 	"/sys/fs/cgroup":                   {"cgroup_t"},
 	"/sys/fs/selinux":                  {"security_t"},
@@ -107,7 +108,9 @@ var pathLabels = map[string][]string{
 }
 
 // programLabels are the SELinux types of the programs that the agent runs,
-// by name, where the type is not bin_t.
+// by name, where the type is not bin_t. A program that only a gohai
+// extension runs needs an entry, bin_t too: the enforcing lab runs check
+// the bin_t of each built-in program, and nothing checks an extension.
 var programLabels = map[string][]string{
 	// A program that a caller names, as command exec runs, can be of each
 	// type of a program. It runs in the domain of the agent, so the domain
@@ -119,6 +122,7 @@ var programLabels = map[string][]string{
 	"hostname":   {"hostname_exec_t"},
 	"ip":         {"ifconfig_exec_t"},
 	"journalctl": {"journalctl_exec_t"},
+	"mdadm":      {"mdadm_exec_t"},
 	"rpm":        {"rpm_exec_t"},
 	"sh":         {"shell_exec_t"},
 	"sshd":       {"sshd_exec_t"},
@@ -145,7 +149,31 @@ var homeLabels = []string{
 // ssh_home_t is also the type of the private keys in ~/.ssh: only the modes
 // of the files keep them closed to the agent.
 var homePathLabels = map[string][]string{
-	".ssh": {"ssh_home_t"},
+	".config": {"config_home_t"},
+	".ssh":    {"ssh_home_t"},
+}
+
+// homeTypes are the types of rest, a path in the home of each user, from
+// homePathLabels by its first directory. Both renderers take a read in a
+// home only below such a directory: the AppArmor rule /**/<rest> matches at
+// each depth, so ~/shadow would match /etc/shadow, and the whole directory,
+// such as ~/.ssh, has the private keys of each user.
+func homeTypes(
+	rest string,
+) ([]string, error) {
+	dir, below, _ := strings.Cut(rest, "/")
+	types, ok := homePathLabels[dir]
+	switch {
+	case !ok:
+		return nil, fmt.Errorf(
+			"~/%s has no SELinux label in securitypolicy: add it to homePathLabels",
+			rest,
+		)
+	case below == "":
+		return nil, fmt.Errorf("~/%s is a whole directory of each home: name a path below it", rest)
+	}
+
+	return types, nil
 }
 
 // homeRules are the rules of a read of rest in the home of each user: the
@@ -153,12 +181,9 @@ var homePathLabels = map[string][]string{
 func homeRules(
 	rest string,
 ) ([]string, error) {
-	types, ok := homePathLabels[strings.Split(rest, "/")[0]]
-	if !ok {
-		return nil, fmt.Errorf(
-			"~/%s has no SELinux label in securitypolicy: add it to homePathLabels",
-			rest,
-		)
+	types, err := homeTypes(rest)
+	if err != nil {
+		return nil, err
 	}
 	var out []string
 	for _, t := range homeLabels {
@@ -176,6 +201,16 @@ func homeRules(
 	}
 
 	return out, nil
+}
+
+// fromExtension reports whether r comes from a gohai extension: the name of
+// an extension has a dot, and that of a built-in collector has none.
+func fromExtension(
+	r Rule,
+) bool {
+	name, ok := strings.CutPrefix(r.From, "collector ")
+
+	return ok && strings.Contains(name, ".")
 }
 
 // socketPeers are the domains that serve the sockets that the agent connects
@@ -427,6 +462,12 @@ func selinuxAgent(
 			continue
 		case Run:
 			types = programLabels[r.Target]
+			if types == nil && fromExtension(r) {
+				return nil, nil, fmt.Errorf(
+					"run %s has no SELinux type in securitypolicy: add it to programLabels",
+					r.Target,
+				)
+			}
 			if types == nil {
 				types = []string{"bin_t"}
 			}
