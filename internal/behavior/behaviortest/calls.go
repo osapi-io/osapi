@@ -33,7 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// sourceDir is where Run reads the Go files of the behavior under test: the
+// sourceDir is where Check reads the Go files of the behavior under test: the
 // directory of the test, which is the package of the behavior.
 var sourceDir = "."
 
@@ -41,7 +41,7 @@ var sourceDir = "."
 // method of a behavior that b requires, made without behavior.Call. Such a
 // call works, but skips the span and the metrics of the method, so a trace
 // does not show it as a step. A test of a behavior runs in the directory of
-// its package, so Run reads ".".
+// its package, so Check reads ".".
 func directCalls(
 	b *behavior.Behavior,
 	dir string,

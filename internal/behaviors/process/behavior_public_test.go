@@ -67,7 +67,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 				// An example signals no real process: the step's checks of the kernel
 				// have their own tests.
 				process.SetSend(func(int, syscall.Signal) error { return nil })
-				behaviortest.Run(s.T(), process.Behavior)
+				behaviortest.Check(s.T(), process.Behavior)
 			},
 		},
 	}

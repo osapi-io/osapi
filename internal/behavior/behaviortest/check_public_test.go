@@ -389,7 +389,7 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 					Example("Install tree", pkgIn{Name: "tree"}, pkgOut{Changed: true}, opts...),
 			)
 
-			got := behaviortest.Check(b)
+			got := behaviortest.Problems(b)
 
 			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {
@@ -399,7 +399,7 @@ func (s *CheckPublicTestSuite) TestExistsAfter() {
 	}
 }
 
-func (s *CheckPublicTestSuite) TestCheck() {
+func (s *CheckPublicTestSuite) TestProblems() {
 	wrote := behavior.Wrote(notePath, "hello")
 	readObject := func(ctx context.Context, p pkg, in pkgIn) (pkgOut, error) {
 		content, contentType, err := p.h.Objects.Object(ctx, in.Name)
@@ -423,7 +423,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					behavior.Prints("cat "+notePath, "hi")),
 		)
 
-		got := behaviortest.Check(b)
+		got := behaviortest.Problems(b)
 
 		s.Require().Len(got, len(tc.want))
 		for i, want := range tc.want {
@@ -461,7 +461,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				Example("Install tree", pkgIn{Name: "tree"}, pkgOut{Changed: true}, opts...),
 		)
 
-		got := behaviortest.Check(b)
+		got := behaviortest.Problems(b)
 
 		s.Require().Len(got, len(tc.want))
 		for i, want := range tc.want {
@@ -1075,7 +1075,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			opts := append([]behavior.Option{behavior.Node, tc.platform}, programs...)
 			b := behavior.Define("note", "A note", append(opts, tc.methods...)...)
 
-			problems := behaviortest.Check(b)
+			problems := behaviortest.Problems(b)
 
 			s.Len(problems, len(tc.want))
 			for i, want := range tc.want {
@@ -1099,7 +1099,7 @@ func (r *recorder) Error(args ...any) {
 	r.errs = append(r.errs, args[0].(string))
 }
 
-func (s *CheckPublicTestSuite) TestRun() {
+func (s *CheckPublicTestSuite) TestCheck() {
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -1118,7 +1118,7 @@ func (s *CheckPublicTestSuite) TestRun() {
 				)
 				r := &recorder{}
 
-				behaviortest.Run(r, b)
+				behaviortest.Check(r, b)
 
 				s.Len(r.errs, 1)
 				s.Contains(r.errs[0], "output")
@@ -1281,7 +1281,7 @@ func (s *CheckPublicTestSuite) TestWrites() {
 			)
 
 			var undeclared []string
-			for _, p := range behaviortest.Check(b) {
+			for _, p := range behaviortest.Problems(b) {
 				if strings.Contains(p, "does not declare it with behavior.Writes") {
 					undeclared = append(undeclared, p)
 				}
@@ -1324,7 +1324,7 @@ func (s *CheckPublicTestSuite) TestFileSpans() {
 			)
 
 			var spanless []string
-			for _, p := range behaviortest.Check(b) {
+			for _, p := range behaviortest.Problems(b) {
 				if strings.Contains(p, "so the trace has no file span") {
 					spanless = append(spanless, p)
 				}
@@ -1385,7 +1385,7 @@ func (s *CheckPublicTestSuite) TestDirectCalls() {
 			behaviortest.SetSourceDir(dir)
 
 			r := &recorder{}
-			behaviortest.Run(r, b)
+			behaviortest.Check(r, b)
 			// user has no methods, so no example calls tools: that is the
 			// used rule, which chain_public_test.go covers.
 			var errs []string
@@ -1410,7 +1410,7 @@ func (s *CheckPublicTestSuite) TestDirectCalls() {
 		behaviortest.SetSourceDir("/nonexistent")
 
 		r := &recorder{}
-		behaviortest.Run(r, behavior.Define("alone", "Alone", behavior.Node))
+		behaviortest.Check(r, behavior.Define("alone", "Alone", behavior.Node))
 		s.Empty(r.errs)
 	})
 }

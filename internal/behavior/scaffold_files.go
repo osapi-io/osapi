@@ -609,7 +609,7 @@ func (sc scaffold) behaviorTestFile() *jen.File {
 		"platform's provider, through the methods, and checks what each changes.",
 	)
 	suiteMethod(f, suite, "TestExamples", oneRow("each example holds on each platform",
-		jen.Qual(behaviortestPath, "Run").Call(s("T"), def.Clone()),
+		jen.Qual(behaviortestPath, "Check").Call(s("T"), def.Clone()),
 	)...)
 	suiteRunner(f, suite)
 

@@ -208,7 +208,7 @@ func withFixes(
 	return problems
 }
 
-// The checks that behaviortest.Run makes when go test runs a behavior's
+// The checks that behaviortest.Check makes when go test runs a behavior's
 // examples on a fake host, by the name in TestChecks.
 const (
 	TestOutput     = "output"

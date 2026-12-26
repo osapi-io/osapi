@@ -349,9 +349,9 @@ just test
 
 You wrote one test, of the provider. `methods_public_test.go` from the scaffold
 calls each method on a mock provider. `behavior_public_test.go` validates the
-definition. It has one line, `behaviortest.Run(s.T(), motd.Behavior)`, that runs
-the examples and refusals through the methods and the provider. osapi generates
-the rest from the definition:
+definition. It has one line, `behaviortest.Check(s.T(), motd.Behavior)`, that
+runs the examples and refusals through the methods and the provider. osapi
+generates the rest from the definition:
 
 | What                   | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

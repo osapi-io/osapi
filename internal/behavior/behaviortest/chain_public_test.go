@@ -285,10 +285,10 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 		})
 	}
 
-	s.Run("Run fails the tests on each one, with its fix", func() {
+	s.Run("Check fails the tests on each one, with its fix", func() {
 		b := behavior.Register(caller("lazy", false, behavior.Requires(echo)))
 		r := &recorder{}
-		behaviortest.Run(r, b)
+		behaviortest.Check(r, b)
 		s.Contains(r.errs, "lazy requires echo, and no example calls it. Fix: "+
 			behavior.ChainChecks.Fix(behavior.RuleUsed))
 	})

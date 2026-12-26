@@ -198,7 +198,7 @@ func splice(
 // tutorial puts the Go blocks of the page in the motd that the scaffold
 // wrote under root, as a reader does, and builds its tests in this
 // checkout. Then it runs the suite of the definition: behavior validate, and
-// the examples through behaviortest.Run. methods_public_test.go needs the
+// the examples through behaviortest.Check. methods_public_test.go needs the
 // mocks that go generate writes, so the build leaves it out.
 //
 //testshape:allow message the file and the output of go test tell what failed
@@ -239,7 +239,7 @@ func (s *ScaffoldPublicTestSuite) tutorial(
 	s.Require().NoError(s.fs.WriteFile(overlayFile, data, 0o644))
 
 	// The package is only in the overlay, so its test binary runs in the
-	// directory of the files: behaviortest.Run reads them there.
+	// directory of the files: behaviortest.Check reads them there.
 	bin := filepath.Join(root, "motd.test")
 	build := exec.CommandContext(s.T().Context(), "go", "test", "-c", "-vet=off",
 		"-overlay", overlayFile, "-o", bin, "./internal/behaviors/motd/")

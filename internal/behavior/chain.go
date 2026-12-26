@@ -511,7 +511,7 @@ func cycleFrom(
 // the metrics of that method, as the agent runs a method. A behavior calls
 // the behaviors it requires through Call, so a trace shows each one as its
 // own step: behavior.sysctl.create, then behavior.managedfile.update under
-// it. A direct call of fn skips the span, and behaviortest.Run fails it.
+// it. A direct call of fn skips the span, and behaviortest.Check fails it.
 //
 // Call checks in against its validate tags before fn runs, as the API does
 // for a served method, so an internal behavior's rules hold for each
