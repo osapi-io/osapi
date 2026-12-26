@@ -32,9 +32,9 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 )
 
-// Built-in fact key constants. These are the canonical @fact. reference
-// keys that agents resolve at execution time. All validation, resolution,
-// and API responses should reference these constants.
+// Built-in fact key constants. A key names its fact in lowercase words with
+// no underscore: a noun, such as arch, and a qualifier of the noun after a
+// dot, such as interface.primary.
 const (
 	KeyInterfacePrimary = "interface.primary"
 	KeyHostname         = "hostname"
@@ -42,21 +42,72 @@ const (
 	KeyKernel           = "kernel"
 	KeyFQDN             = "fqdn"
 	KeyContainerized    = "containerized"
+	KeyCPUCount         = "cpu.count"
+	KeyServiceManager   = "service.manager"
+	KeyPackageManager   = "package.manager"
+	KeyInterfaces       = "interfaces"
+	KeyRoutes           = "routes"
 )
 
 // Prefix is the reference prefix used in API request fields.
 const Prefix = "@fact."
 
-// BuiltInKeys returns the list of all built-in fact keys.
-func BuiltInKeys() []string {
-	return []string{
-		KeyInterfacePrimary,
-		KeyHostname,
-		KeyArch,
-		KeyKernel,
-		KeyFQDN,
-		KeyContainerized,
+// BuiltInKey is a built-in fact key.
+type BuiltInKey struct {
+	// Key is the key, such as cpu.count.
+	Key string
+	// Field is the JSON name of the fact in the facts of an agent, such as
+	// cpu_count, or "" for the hostname, which is the agent's own.
+	Field string
+	// Type is the Go type of the value, such as int.
+	Type string
+	// Description tells what the key gives.
+	Description string
+}
+
+// typeString is the type of a built-in key that is text.
+const typeString = "string"
+
+// builtIns are the built-in keys: the hostname, and a key for each fact of
+// job.FactsRegistration but its facts, which the gohai extensions give.
+var builtIns = []BuiltInKey{
+	{KeyInterfacePrimary, "primary_interface", typeString, "Primary network interface name"},
+	{KeyHostname, "", typeString, "Agent hostname"},
+	{KeyArch, "architecture", typeString, "CPU architecture"},
+	{KeyKernel, "kernel_version", typeString, "Kernel version"},
+	{KeyFQDN, "fqdn", typeString, "Fully qualified domain name"},
+	{KeyContainerized, "containerized", "bool", "Whether the agent is running inside a container"},
+	{KeyCPUCount, "cpu_count", "int", "Number of logical CPUs"},
+	{KeyServiceManager, "service_mgr", typeString, "Service manager, such as systemd"},
+	{KeyPackageManager, "package_mgr", typeString, "Package manager, such as apt or dnf"},
+	{
+		KeyInterfaces, "interfaces", "[]job.NetworkInterface",
+		"Network interfaces, each with its name, ipv4, ipv6, mac and family, as compact JSON",
+	},
+	{
+		KeyRoutes,
+		"routes",
+		"[]job.Route",
+		"Routing table, each route with its destination, gateway, interface, mask and metric, as compact JSON",
+	},
+}
+
+// BuiltInKeys are the built-in fact keys, each with the JSON name of its
+// fact, its type and its description.
+func BuiltInKeys() []BuiltInKey {
+	return slices.Clone(builtIns)
+}
+
+// builtIn is the built-in key key, and whether it is one.
+func builtIn(
+	key string,
+) (BuiltInKey, bool) {
+	i := slices.IndexFunc(builtIns, func(k BuiltInKey) bool { return k.Key == key })
+	if i < 0 {
+		return BuiltInKey{}, false
 	}
+
+	return builtIns[i], true
 }
 
 // ExtensionKey is a fact key of a gohai extension of the binary: its whole
@@ -99,7 +150,7 @@ func keysOf(
 	}
 	var keys []ExtensionKey
 	for _, c := range specs {
-		if slices.Contains(BuiltInKeys(), c.Name) {
+		if _, isBuiltIn := builtIn(c.Name); isBuiltIn {
 			return nil, fmt.Errorf(
 				"the gohai extension %s has the name of a built-in fact key: give it another name",
 				c.Name,
@@ -136,8 +187,9 @@ func IsKnownKey(
 	key string,
 ) bool {
 	_, ok := extensionKey(key)
+	_, isBuiltIn := builtIn(key)
 
-	return ok || slices.Contains(BuiltInKeys(), key)
+	return ok || isBuiltIn
 }
 
 // extensionKey is the ExtensionKey key, and whether the binary has it. When
@@ -179,43 +231,30 @@ func Value(
 	return text(key, val)
 }
 
-// builtInFields are the JSON names in the facts of an agent of the built-in
-// keys that the facts hold. The hostname is the agent's own, not a fact.
-var builtInFields = map[string]string{
-	KeyInterfacePrimary: "primary_interface",
-	KeyArch:             "architecture",
-	KeyKernel:           "kernel_version",
-	KeyFQDN:             "fqdn",
-	KeyContainerized:    "containerized",
-}
-
-// Resolve is the text of the fact key on a host, as an @fact. reference
-// resolves it: reg is the facts of the host as the JSON names of the facts
-// of the agent, such as .Facts of a template, and hostname is the name of
-// its agent. A key of a gohai extension is under facts of reg.
+// Resolve is the text of the fact key on a host, as an @fact. reference and
+// .Fact of a template resolve it: reg is the facts of the host by the JSON
+// names of job.FactsRegistration, and hostname is the name of its agent. A
+// key of a gohai extension is under facts of reg.
 func Resolve(
 	key string,
 	reg map[string]any,
 	hostname string,
 ) (string, error) {
+	k, ok := builtIn(key)
+	if !ok {
+		exts, _ := reg["facts"].(map[string]any)
+
+		return Value(key, exts)
+	}
+	val, ok := reg[k.Field]
 	if key == KeyHostname {
-		if hostname == "" {
-			return "", fmt.Errorf("the host has no fact %q", key)
-		}
-
-		return hostname, nil
+		val, ok = hostname, hostname != ""
 	}
-	if name, ok := builtInFields[key]; ok {
-		val, ok := reg[name]
-		if !ok {
-			return "", fmt.Errorf("the host has no fact %q", key)
-		}
-
-		return text(key, val)
+	if !ok {
+		return "", fmt.Errorf("the host has no fact %q", key)
 	}
-	exts, _ := reg["facts"].(map[string]any)
 
-	return Value(key, exts)
+	return text(key, val)
 }
 
 // text is val of the fact key as text: a string as it is, and another value

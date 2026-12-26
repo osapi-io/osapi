@@ -32,25 +32,6 @@ import (
 	factskeys "github.com/osapi-io/osapi/internal/facts"
 )
 
-// typeString is the type of a built-in fact key that is text.
-const typeString = "string"
-
-// builtIns are the description and the type of each built-in fact key.
-var builtIns = map[string]FactKeyEntry{
-	factskeys.KeyInterfacePrimary: {
-		Description: "Primary network interface name",
-		Type:        typeString,
-	},
-	factskeys.KeyHostname: {Description: "Agent hostname", Type: typeString},
-	factskeys.KeyArch:     {Description: "CPU architecture", Type: typeString},
-	factskeys.KeyKernel:   {Description: "Kernel version", Type: typeString},
-	factskeys.KeyFQDN:     {Description: "Fully qualified domain name", Type: typeString},
-	factskeys.KeyContainerized: {
-		Description: "Whether the agent is running inside a container",
-		Type:        "bool",
-	},
-}
-
 // extensionKeysFn is facts.ExtensionKeys, which a test replaces.
 var extensionKeysFn = factskeys.ExtensionKeys
 
@@ -68,10 +49,13 @@ func Facts(
 	}
 	builtIn := factskeys.BuiltInKeys()
 	keys := make([]FactKeyEntry, 0, len(builtIn)+len(exts))
-	for _, key := range builtIn {
-		e := builtIns[key]
-		e.Key, e.Builtin = key, true
-		keys = append(keys, e)
+	for _, k := range builtIn {
+		keys = append(keys, FactKeyEntry{
+			Key:         k.Key,
+			Description: k.Description,
+			Type:        k.Type,
+			Builtin:     true,
+		})
 	}
 	for _, k := range exts {
 		keys = append(keys, FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type})

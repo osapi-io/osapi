@@ -845,11 +845,16 @@ func CurrentSpec(
 // extensionKeysFn is facts.ExtensionKeys, which a test replaces.
 var extensionKeysFn = facts.ExtensionKeys
 
-// extensionKeysText is each fact key of the binary: the built-in keys, then
-// each key of the gohai extensions with its type and its description, as
+// extensionKeysText is each fact key of the binary with its type and its
+// description: the built-in keys, then each key of the gohai extensions, as
 // sentences of the spec.
 func extensionKeysText() string {
-	text := "The built-in keys: " + strings.Join(facts.BuiltInKeys(), ", ") + "."
+	builtIn := facts.BuiltInKeys()
+	parts := make([]string, 0, len(builtIn))
+	for _, k := range builtIn {
+		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description+".")
+	}
+	text := "The built-in keys: " + strings.Join(parts, " ")
 	keys, err := extensionKeysFn()
 	if err != nil {
 		return text + " The keys of the gohai extensions failed: " + err.Error() + "."
@@ -857,7 +862,7 @@ func extensionKeysText() string {
 	if len(keys) == 0 {
 		return text + " This binary has no gohai extension."
 	}
-	parts := make([]string, 0, len(keys))
+	parts = make([]string, 0, len(keys))
 	for _, k := range keys {
 		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description)
 	}

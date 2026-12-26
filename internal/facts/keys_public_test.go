@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -32,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
 type KeysPublicTestSuite struct {
@@ -41,27 +43,34 @@ type KeysPublicTestSuite struct {
 func (s *KeysPublicTestSuite) TestBuiltInKeys() {
 	tests := []struct {
 		name         string
-		validateFunc func([]string)
+		validateFunc func([]facts.BuiltInKey)
 	}{
 		{
-			name: "when called returns all six built-in keys",
-			validateFunc: func(keys []string) {
-				s.Len(keys, 6)
-				s.Contains(keys, facts.KeyInterfacePrimary)
-				s.Contains(keys, facts.KeyHostname)
-				s.Contains(keys, facts.KeyArch)
-				s.Contains(keys, facts.KeyKernel)
-				s.Contains(keys, facts.KeyFQDN)
-				s.Contains(keys, facts.KeyContainerized)
+			name: "when called has the hostname and each fact of the agent but its facts, with its type",
+			validateFunc: func(keys []facts.BuiltInKey) {
+				want := map[string]string{"": "string"}
+				t := reflect.TypeFor[job.FactsRegistration]()
+				for i := range t.NumField() {
+					if name := jsontag.Name(t.Field(i)); name != "facts" {
+						want[name] = t.Field(i).Type.String()
+					}
+				}
+				got := map[string]string{}
+				for _, k := range keys {
+					got[k.Field] = k.Type
+					s.NotEmpty(k.Description)
+					s.True(facts.IsKnownKey(k.Key))
+				}
+				s.Equal(want, got)
 			},
 		},
 		{
 			name: "when called twice returns independent slices",
-			validateFunc: func(_ []string) {
+			validateFunc: func(_ []facts.BuiltInKey) {
 				a := facts.BuiltInKeys()
 				b := facts.BuiltInKeys()
-				a[0] = "mutated"
-				s.NotEqual(a[0], b[0])
+				a[0].Key = "mutated"
+				s.NotEqual(a[0].Key, b[0].Key)
 			},
 		},
 	}
@@ -335,7 +344,14 @@ func (s *KeysPublicTestSuite) agentFacts() map[string]any {
 		KernelVersion:    "6.8.0-51-generic",
 		FQDN:             "web-01.example.com",
 		Containerized:    true,
-		Facts:            map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+		CPUCount:         4,
+		ServiceMgr:       "systemd",
+		PackageMgr:       "apt",
+		Interfaces:       []job.NetworkInterface{{Name: "eth0", IPv4: "10.0.0.5"}},
+		Routes: []job.Route{
+			{Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0"},
+		},
+		Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
 	})
 	s.Require().NoError(err)
 	var reg map[string]any
@@ -377,6 +393,11 @@ func (s *KeysPublicTestSuite) TestResolve() {
 					facts.KeyKernel:           "6.8.0-51-generic",
 					facts.KeyFQDN:             "web-01.example.com",
 					facts.KeyContainerized:    "true",
+					facts.KeyCPUCount:         "4",
+					facts.KeyServiceManager:   "systemd",
+					facts.KeyPackageManager:   "apt",
+					facts.KeyInterfaces:       `[{"ipv4":"10.0.0.5","name":"eth0"}]`,
+					facts.KeyRoutes:           `[{"destination":"0.0.0.0","gateway":"10.0.0.1","interface":"eth0"}]`,
 				}
 				got := map[string]string{}
 				for key := range want {
