@@ -56,7 +56,7 @@ The list has only IPv4 routes.
 ### Facts of gohai extensions
 
 A gohai extension is a collector of a module outside gohai, such as `acme.raid`.
-A custom build of osapi can have gohai extensions. The agent collects the fact
+A build of `osapi xbuild` can have gohai extensions. The agent collects the fact
 of each gohai extension of its binary with the built-in facts. It also collects
 an extension that is opt-in, because the build selected it.
 `osapi agent extension list` shows the gohai extensions of a binary.

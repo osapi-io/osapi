@@ -105,3 +105,4 @@ the flags of this build.
 - [`osapi skill install`](https://osapi-io.github.io/osapi/sidebar/usage/cli/skill/install)
 - [`osapi uninstall`](https://osapi-io.github.io/osapi/sidebar/usage/cli/uninstall)
 - [`osapi version`](https://osapi-io.github.io/osapi/sidebar/usage/cli/version)
+- [`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild)

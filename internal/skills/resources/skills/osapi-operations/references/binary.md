@@ -9,11 +9,38 @@ osapi version --json
 The output has the build of this binary: `version`, `commit`, `tree_state`,
 `build_date`, `go_version` and `platform`. It also has `extensions`, with an
 item for each extension that the binary has. An item has `name`, `kind`,
-`module` and `module_version`. osapi has no extension yet, so `extensions` is
-`[]`.
+`module` and `module_version`, as in `osapi agent extension list --json`. A
+release has no extension, so `extensions` is `[]`.
 
 [`osapi version`](https://osapi-io.github.io/osapi/sidebar/usage/cli/version)
 has the table and the JSON.
+
+## A build with extensions
+
+```bash
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 -o ./dist/osapi --json
+GOOS=linux GOARCH=arm64 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 \
+  -o ./dist/osapi-linux-arm64 --json
+osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid \
+  --with github.com/osapi-io/osapi=. --json   # in a checkout of osapi
+```
+
+`osapi xbuild` builds an osapi binary with each extension of `--with` compiled
+in, such as a gohai extension. It runs the go command, so the computer needs Go
+on `PATH`. `--with` takes `<package>`, `<package>@<version>` or
+`<package>=<dir>`. The binary builds from the version of this osapi, and has the
+UI of that release. A development build of osapi refuses: give
+`--with github.com/osapi-io/osapi=<dir>` for a checkout. Then the binary has the
+`ui/dist` of the checkout, and no UI when it has none.
+
+The output has `path`, `sha256`, `platform`, `with`, `ui`, `ui_from` and `next`,
+the steps after the build. `ui` is false for a binary with no UI. Run
+`<path> version --json` to see `extensions`. Give the `path` of each platform of
+the hosts in `binaries` of the cluster file: `osapi cluster apply` refuses a
+platform with no path when the binary that runs it has extensions.
+
+[`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild) has
+the flags and the JSON.
 
 ## Its skills in a repository
 

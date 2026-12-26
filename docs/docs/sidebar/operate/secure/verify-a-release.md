@@ -39,6 +39,15 @@ The output has the source of the binary of each platform. A path of `binaries`
 and the binary that runs the command are `not a verified release`: the command
 does not verify them. Thus verify the osapi that you run the command with.
 
+## The check of osapi xbuild
+
+[`osapi xbuild`](../../usage/cli/xbuild.md) downloads
+`osapi_<version>_ui.tar.gz`, the UI of the release that it builds from, and
+`checksums.txt`. The UI must have the SHA-256 that `checksums.txt` gives for its
+name, or the build stops. The check of `xbuild` reads no attestation. The
+release attests the UI as it attests a binary, so verify it as below to prove
+who built it.
+
 ## Verify a binary
 
 Use the [GitHub CLI](https://cli.github.com), with your account signed in.
