@@ -3,7 +3,9 @@
 Show the version of this binary.
 
 The build of this binary: the version that each component reports, the commit
-and the tree it was built from, and the Go that built it.
+and the tree it was built from, the Go that built it, and each extension that it
+has, with its kind, its module and the version of the module. osapi has no
+extension yet, so the list is empty.
 
 ```bash
 osapi version
@@ -30,6 +32,9 @@ $ osapi version
   [38;2;10;143;176mBuilt by:[0m  goreleaser
   [38;2;10;143;176mGo:[0m        go1.27.3
   [38;2;10;143;176mPlatform:[0m  linux/amd64
+
+[1;38;2;255;0;255mExtensions (0):[0m
+  [38;2;138;138;138mNone.[0m
 ```
 
 With `--json`, the command prints:
@@ -44,7 +49,8 @@ With `--json`, the command prints:
   "go_version": "go1.27.3",
   "platform": "linux/amd64",
   "compiler": "gc",
-  "module_checksum": "h1:Qm3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8="
+  "module_checksum": "h1:Qm3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8=",
+  "extensions": []
 }
 ```
 

@@ -23,13 +23,14 @@ package version
 // The sample output of the example, which the docs page of the command
 // shows as the CLI prints it.
 var sampleInfo = Info{
-	Version:   "v1.4.0",
-	Commit:    "e4a8b2dc5f0c7a1b9d3e6f2a8c4b0d7e1f5a9c3b",
-	TreeState: "clean",
-	BuildDate: "2026-01-14T18:22:05Z",
-	BuiltBy:   "goreleaser",
-	GoVersion: "go1.27.3",
-	Platform:  "linux/amd64",
-	Compiler:  "gc",
-	ModuleSum: "h1:Qm3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8=",
+	Version:    "v1.4.0",
+	Commit:     "e4a8b2dc5f0c7a1b9d3e6f2a8c4b0d7e1f5a9c3b",
+	TreeState:  "clean",
+	BuildDate:  "2026-01-14T18:22:05Z",
+	BuiltBy:    "goreleaser",
+	GoVersion:  "go1.27.3",
+	Platform:   "linux/amd64",
+	Compiler:   "gc",
+	ModuleSum:  "h1:Qm3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8=",
+	Extensions: []Extension{},
 }

@@ -41,7 +41,12 @@ func (s *MethodsPublicTestSuite) TestVersion() {
 		{
 			name: "it is the build info",
 			validateFunc: func() {
-				want := version.Info{Version: "v1.2.3", Commit: "abc", Platform: "linux/amd64"}
+				want := version.Info{
+					Version:    "v1.2.3",
+					Commit:     "abc",
+					Platform:   "linux/amd64",
+					Extensions: []version.Extension{},
+				}
 
 				got, err := version.Version(context.Background(),
 					version.Deps{Build: func() version.Info { return want }}, version.Input{})
