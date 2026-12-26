@@ -1139,8 +1139,16 @@ A fact of the agent that renders the template, by the key of its @fact.
 reference, such as .Fact "interface.primary" or .Fact "acme.raid.disks" of a
 gohai extension: a string as it is, and another value as compact JSON. The API
 refuses a key that is not a fact key of the binary. The built-in keys:
-interface.primary, hostname, arch, kernel, fqdn, containerized. This binary has
-no gohai extension.
+interface.primary (string): Primary network interface name. hostname (string):
+Agent hostname. arch (string): CPU architecture. kernel (string): Kernel
+version. fqdn (string): Fully qualified domain name. containerized (bool):
+Whether the agent is running inside a container. cpu.count (int): Number of
+logical CPUs. service.manager (string): Service manager, such as systemd.
+package.manager (string): Package manager, such as apt or dnf. interfaces
+(\[]job.NetworkInterface): Network interfaces, each with its name, ipv4, ipv6,
+mac and family, as compact JSON. routes (\[]job.Route): Routing table, each
+route with its destination, gateway, interface, mask and metric, as compact
+JSON. This binary has no gohai extension.
 
 Use: For a fact that differs from host to host, with the key of osapi client
 agent facts list.

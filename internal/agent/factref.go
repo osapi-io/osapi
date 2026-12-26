@@ -124,49 +124,16 @@ func resolveString(
 	return result, nil
 }
 
-// lookupFact resolves a fact key to its value.
+// lookupFact resolves a fact key to its value, as .Fact of a template does.
 func lookupFact(
 	key string,
 	f *job.FactsRegistration,
 	hostname string,
 ) (string, error) {
-	if f == nil {
+	reg := factsMap(f)
+	if reg == nil {
 		return "", fmt.Errorf("facts not available")
 	}
 
-	switch key {
-	case facts.KeyInterfacePrimary:
-		if f.PrimaryInterface == "" {
-			return "", fmt.Errorf("primary interface not set")
-		}
-		return f.PrimaryInterface, nil
-	case facts.KeyHostname:
-		if hostname == "" {
-			return "", fmt.Errorf("hostname not set")
-		}
-		return hostname, nil
-	case facts.KeyArch:
-		if f.Architecture == "" {
-			return "", fmt.Errorf("architecture not set")
-		}
-		return f.Architecture, nil
-	case facts.KeyKernel:
-		if f.KernelVersion == "" {
-			return "", fmt.Errorf("kernel version not set")
-		}
-		return f.KernelVersion, nil
-	case facts.KeyFQDN:
-		if f.FQDN == "" {
-			return "", fmt.Errorf("fqdn not set")
-		}
-		return f.FQDN, nil
-	case facts.KeyContainerized:
-		if f.Containerized {
-			return "true", nil
-		}
-		return "false", nil
-	default:
-		// A key of a gohai extension of the binary, such as acme.raid.disks.
-		return facts.Value(key, f.Facts)
-	}
+	return facts.Resolve(key, reg, hostname)
 }

@@ -57,6 +57,26 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			},
 		},
 		{
+			name: "when a built-in fact is a number or a list",
+			params: map[string]any{
+				"cmd": "echo @fact.cpu.count @fact.service.manager @fact.routes",
+			},
+			facts: &job.FactsRegistration{
+				CPUCount:   4,
+				ServiceMgr: "systemd",
+				Routes: []job.Route{
+					{Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0"},
+				},
+			},
+			hostname: "web-01",
+			validateFunc: func(result map[string]any) {
+				s.Equal(
+					`echo 4 systemd [{"destination":"0.0.0.0","gateway":"10.0.0.1","interface":"eth0"}]`,
+					result["cmd"],
+				)
+			},
+		},
+		{
 			name: "when hostname substitution",
 			params: map[string]any{
 				"target": "@fact.hostname",
@@ -275,7 +295,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &job.FactsRegistration{PrimaryInterface: ""},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "primary interface not set",
+			errContains: `the host has no fact "interface.primary"`,
 		},
 		{
 			name: "when hostname not set returns error",
@@ -285,7 +305,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &job.FactsRegistration{},
 			hostname:    "",
 			wantErr:     true,
-			errContains: "hostname not set",
+			errContains: `the host has no fact "hostname"`,
 		},
 		{
 			name: "when arch not set returns error",
@@ -295,7 +315,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &job.FactsRegistration{Architecture: ""},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "architecture not set",
+			errContains: `the host has no fact "arch"`,
 		},
 		{
 			name: "when kernel not set returns error",
@@ -305,7 +325,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &job.FactsRegistration{KernelVersion: ""},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "kernel version not set",
+			errContains: `the host has no fact "kernel"`,
 		},
 		{
 			name: "when fqdn not set returns error",
@@ -315,7 +335,7 @@ func (s *FactRefPublicTestSuite) TestResolveFacts() {
 			facts:       &job.FactsRegistration{FQDN: ""},
 			hostname:    "web-01",
 			wantErr:     true,
-			errContains: "fqdn not set",
+			errContains: `the host has no fact "fqdn"`,
 		},
 		{
 			name: "when non-string values pass through unchanged",

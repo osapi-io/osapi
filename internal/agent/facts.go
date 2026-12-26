@@ -314,12 +314,19 @@ func (a *Agent) factsCondition() job.Condition {
 // Uses JSON round-trip so the map automatically includes all fields
 // from FactsRegistration without hardcoding field names.
 func (a *Agent) GetFacts() map[string]any {
-	facts := a.cachedFacts.Load()
-	if facts == nil {
+	return factsMap(a.cachedFacts.Load())
+}
+
+// factsMap is fr by the JSON names of its facts, or nil when fr is nil or
+// does not encode.
+func factsMap(
+	fr *job.FactsRegistration,
+) map[string]any {
+	if fr == nil {
 		return nil
 	}
 
-	data, err := marshalJSON(facts)
+	data, err := marshalJSON(fr)
 	if err != nil {
 		return nil
 	}

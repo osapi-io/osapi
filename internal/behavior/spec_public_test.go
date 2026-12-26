@@ -365,8 +365,9 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 			name: "when the binary has a gohai extension, the term of .Fact lists each key",
 			validateFunc: func() {
 				got := term(behavior.CurrentSpec(), `.Fact "<key>"`)
-				s.Contains(got, "The built-in keys: interface.primary, hostname, arch, kernel, "+
-					"fqdn, containerized.")
+				s.Contains(got, "The built-in keys: interface.primary (string): Primary network "+
+					"interface name. hostname (string): Agent hostname.")
+				s.Contains(got, "cpu.count (int): Number of logical CPUs.")
 				s.Contains(
 					got,
 					"The keys of the gohai extensions: test.raid (collectorstest.Raid): "+

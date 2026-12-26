@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -93,18 +94,25 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 			validateFunc: func(got agent.FactKeysResponse, err error) {
 				s.Require().NoError(err)
 				s.Equal(len(got.Items), got.TotalItems)
-				s.Require().Len(got.Items, 8)
-				for _, k := range got.Items[:6] {
+				builtIn := len(facts.BuiltInKeys())
+				s.Require().Len(got.Items, builtIn+2)
+				for _, k := range got.Items[:builtIn] {
 					s.True(k.Builtin)
 					s.NotEmpty(k.Description, k.Key)
 					s.NotEmpty(k.Type)
 				}
 				s.Equal(agent.FactKeyEntry{
+					Key:         facts.KeyCPUCount,
+					Description: "Number of logical CPUs",
+					Type:        "int",
+					Builtin:     true,
+				}, got.Items[6])
+				s.Equal(agent.FactKeyEntry{
 					Key:         collectorstest.Name + ".disks",
 					Description: "The field disks of the fact of the gohai extension test.raid.",
 					Type:        "[]string",
-				}, got.Items[7])
-				s.Equal(collectorstest.Name, got.Items[6].Key)
+				}, got.Items[builtIn+1])
+				s.Equal(collectorstest.Name, got.Items[builtIn].Key)
 			},
 		},
 		{

@@ -93,20 +93,29 @@ is. The agent resolves it before it runs the operation.
 
 ### Available references
 
-| Reference                       | Resolves to                              | Example value        |
-| ------------------------------- | ---------------------------------------- | -------------------- |
-| `@fact.hostname`                | The hostname of the agent                | `web-01`             |
-| `@fact.arch`                    | CPU architecture                         | `x86_64`             |
-| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`   |
-| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com` |
-| `@fact.interface.primary`       | The default route interface              | `eth0`               |
-| `@fact.containerized`           | The agent runs in a container            | `true`               |
-| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`      |
-| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`  |
+| Reference                       | Resolves to                              | Example value              |
+| ------------------------------- | ---------------------------------------- | -------------------------- |
+| `@fact.hostname`                | The hostname of the agent                | `web-01`                   |
+| `@fact.arch`                    | CPU architecture                         | `x86_64`                   |
+| `@fact.kernel`                  | Kernel version                           | `6.8.0-51-generic`         |
+| `@fact.fqdn`                    | Fully qualified hostname                 | `web-01.example.com`       |
+| `@fact.interface.primary`       | The default route interface              | `eth0`                     |
+| `@fact.containerized`           | The agent runs in a container            | `true`                     |
+| `@fact.cpu.count`               | The number of logical CPUs               | `8`                        |
+| `@fact.service.manager`         | The service manager                      | `systemd`                  |
+| `@fact.package.manager`         | The package manager                      | `apt`                      |
+| `@fact.interfaces`              | The network interfaces, as compact JSON  | `[{"name":"eth0"}]`        |
+| `@fact.routes`                  | The routing table, as compact JSON       | `[{"gateway":"10.0.0.1"}]` |
+| `@fact.<vendor>.<name>.<field>` | A field of the fact of a gohai extension | `["sda","sdb"]`            |
+| `@fact.<vendor>.<name>`         | The fact of a gohai extension            | `{"disks":["sda"]}`        |
 
-The key of a field of a gohai extension has the JSON name of the field, such as
-`@fact.acme.raid.disks`. A string resolves to its text. A number or a boolean
-resolves to its text, such as `2`. An object or a list resolves to compact JSON.
+A built-in key names its fact in lowercase words with no underscore: a noun,
+such as `arch`, and a qualifier of the noun after a dot, such as
+`interface.primary` or `cpu.count`. The key of a field of a gohai extension has
+the JSON name of the field, such as `@fact.acme.raid.disks`. A string resolves
+to its text. A number or a boolean resolves to its text, such as `2`. An object
+or a list resolves to compact JSON, such as each interface of `@fact.interfaces`
+with its `name`, `ipv4`, `ipv6`, `mac` and `family`.
 
 `osapi client agent facts list` lists each key with its type and its
 description: the built-in keys, then the keys of each gohai extension of the
