@@ -533,7 +533,7 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 				{Platform: "rhel", Files: []string{"/mnt/raid", "~/.gnupg/raid"}},
 				{
 					Platform: "debian",
-					Files:    []string{"mnt/raid"},
+					Files:    []string{"mnt/raid", "~/shadow"},
 					Commands: []string{"/sbin/mdadm --detail"},
 				},
 			},
@@ -555,6 +555,7 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 				"collector acme.raid: /mnt/raid has no SELinux label in securitypolicy: add it to pathLabels",
 				"collector acme.raid: ~/.gnupg/raid has no SELinux label in securitypolicy: add it to homePathLabels",
 				"collector acme.raid: read mnt/raid cannot be a path of the AppArmor profile",
+				"collector acme.raid: read ~/shadow cannot be a path of the AppArmor profile",
 				"collector acme.raid: run /sbin/mdadm cannot be a path of the AppArmor profile",
 			},
 		},
@@ -731,6 +732,24 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			rules:  rule(securitypolicy.Read, "~/.config/acme/raid.conf"),
 			want: "(optional osapi_agent_home_config_home_t_file (allow osapi_agent_t config_home_t " +
 				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:    "SELinux: a whole directory of a home",
+			render:  securitypolicy.SELinuxAgent,
+			rules:   rule(securitypolicy.Read, "~/.ssh"),
+			wantErr: "~/.ssh is a whole directory of each home: name a path below it",
+		},
+		{
+			name:    "AppArmor: a read in a home under a directory with no label",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "~/shadow"),
+			wantErr: "read ~/shadow cannot be a path of the AppArmor profile",
+		},
+		{
+			name:    "AppArmor: a whole directory of a home",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "~/.config"),
+			wantErr: "read ~/.config cannot be a path of the AppArmor profile",
 		},
 		{
 			name:    "AppArmor: a path with a tab",

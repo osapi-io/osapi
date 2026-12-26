@@ -106,8 +106,9 @@ func tree(
 
 // apparmorTarget reports whether the profile can have the target of r: no
 // white space, no ! and no character of a pattern, a path that is clean and
-// absolute, or in a home for a read, and a program by its name. One bad path
-// stops apparmor_parser for the whole profile.
+// absolute, or below a directory of homePathLabels in a home for a read, and
+// a program by its name. One bad path stops apparmor_parser for the whole
+// profile.
 func apparmorTarget(
 	r Rule,
 ) bool {
@@ -118,7 +119,13 @@ func apparmorTarget(
 	clean := path.Clean(r.Target) == r.Target
 	switch r.Access {
 	case Read, Watch:
-		return clean && (strings.HasPrefix(r.Target, "/") || strings.HasPrefix(r.Target, "~/"))
+		if rest, ok := strings.CutPrefix(r.Target, "~/"); ok {
+			_, err := homeTypes(rest)
+
+			return clean && err == nil
+		}
+
+		return clean && strings.HasPrefix(r.Target, "/")
 	case Lock, Write, Connect:
 		return clean && strings.HasPrefix(r.Target, "/")
 	case Run:

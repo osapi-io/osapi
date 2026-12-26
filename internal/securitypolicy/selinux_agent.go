@@ -150,17 +150,37 @@ var homePathLabels = map[string][]string{
 	".ssh":    {"ssh_home_t"},
 }
 
+// homeTypes are the types of rest, a path in the home of each user, from
+// homePathLabels by its first directory. Both renderers take a read in a
+// home only below such a directory: the AppArmor rule /**/<rest> matches at
+// each depth, so ~/shadow would match /etc/shadow, and the whole directory,
+// such as ~/.ssh, has the private keys of each user.
+func homeTypes(
+	rest string,
+) ([]string, error) {
+	dir, below, _ := strings.Cut(rest, "/")
+	types, ok := homePathLabels[dir]
+	switch {
+	case !ok:
+		return nil, fmt.Errorf(
+			"~/%s has no SELinux label in securitypolicy: add it to homePathLabels",
+			rest,
+		)
+	case below == "":
+		return nil, fmt.Errorf("~/%s is a whole directory of each home: name a path below it", rest)
+	}
+
+	return types, nil
+}
+
 // homeRules are the rules of a read of rest in the home of each user: the
 // search of each home, and the read of the type of rest.
 func homeRules(
 	rest string,
 ) ([]string, error) {
-	types, ok := homePathLabels[strings.Split(rest, "/")[0]]
-	if !ok {
-		return nil, fmt.Errorf(
-			"~/%s has no SELinux label in securitypolicy: add it to homePathLabels",
-			rest,
-		)
+	types, err := homeTypes(rest)
+	if err != nil {
+		return nil, err
 	}
 	var out []string
 	for _, t := range homeLabels {
