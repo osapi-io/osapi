@@ -27,7 +27,6 @@
 package catalog
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -38,7 +37,7 @@ import (
 var Group = endpoint.Register(endpoint.Define(
 	"catalog",
 	"The catalog of what the controller serves",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.Title("Catalog API"),
 	endpoint.Tag("catalog", "Catalog",
 		"The behaviors, the permissions and the roles that the controller serves, for the UI."),

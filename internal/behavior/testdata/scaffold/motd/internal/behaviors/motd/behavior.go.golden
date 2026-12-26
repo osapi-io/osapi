@@ -22,8 +22,8 @@
 package motd
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Behavior is the motd definition. The routes, the agent's dispatch, the
@@ -33,7 +33,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"motd", "The \"message\" shown at login",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Config),
+	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Config(defaults),
 	behavior.Platform(behavior.PlatformLinux, newLinux),

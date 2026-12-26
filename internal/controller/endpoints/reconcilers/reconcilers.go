@@ -29,7 +29,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -45,7 +44,7 @@ var ErrNoControl = errors.New("the reconciler does not have the control")
 // Group is the reconciler group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"reconciler", "The reconcilers of osapi",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.Title("Reconciler API"),
 	endpoint.Tag("reconciler", "Reconciler",
 		"Show the background loops of osapi, and pause, resume and run those of the controller."),

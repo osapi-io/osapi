@@ -51,8 +51,9 @@ const (
 type Handler[D any] func(ctx context.Context, d D, r Request) (Result, error)
 
 // Step is the Deps of a reconciler whose work is one function of its process,
-// such as the write of a registration. RunStep is its handler.
-type Step func(ctx context.Context) error
+// such as the write of a registration. RunStep is its handler. It is an
+// alias, so that the Step of the extension kit is the same type.
+type Step = func(ctx context.Context) error
 
 // RunStep is the Handler of a reconciler whose Deps is a Step: it runs the step
 // one time.

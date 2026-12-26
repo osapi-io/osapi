@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	disk "github.com/osapi-io/osapi/internal/behaviors/disk"
@@ -51,14 +50,14 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (StatusGetResponse, error) {
-	return dispatch.Run[StatusGetResponse](ctx, d, status.Behavior, "get", in.Hostname, in.NoWait, status.GetInput{})
+	return dispatch.Run[StatusGetResponse](ctx, d, behavior.Lookup("status"), "get", in.Hostname, in.NoWait, status.GetInput{})
 }
 
 // Group is status as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"status",
 	"The status summary of a node",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("status_operations", "Status", "The status summary of a node"),

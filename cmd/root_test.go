@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -522,13 +523,20 @@ func inSet(
 }
 
 // TestSkillsTeachTheSDK: the SDK skill teaches each service from the SDK's
-// catalog, and each service in it has a doc to teach.
+// catalog, and each service in it has a doc to teach. It names each package
+// of the extension kit, whose names the catalog has.
 func (s *RootTestSuite) TestSkillsTeachTheSDK() {
 	text := userSkillsText(s.T())
 	for _, c := range []string{"osapi sdk list", "osapi sdk get"} {
 		if !strings.Contains(text, c) {
 			s.Failf("the SDK skill misses a command",
 				"the osapi-sdk skill must teach %s, the catalog of each service", c)
+		}
+	}
+	for _, p := range extension.Packages() {
+		if !strings.Contains(text, p.Path) {
+			s.Failf("the SDK skill misses a package of the kit",
+				"the osapi-sdk skill must name %s, a package of the extension kit", p.Path)
 		}
 	}
 	for _, svc := range sdkclient.Services() {
@@ -668,7 +676,7 @@ func (s *RootTestSuite) TestSkillsLinkTheirCommands() {
 // stops there and tells the person.
 func (s *RootTestSuite) TestSpecsEndWithNotYet() {
 	specs := map[string]guide.Spec{
-		"sdk":    sdkspec.Spec(types.All(), sdkclient.Services()),
+		"sdk":    sdkspec.Spec(types.All(), sdkclient.Services(), extension.Packages()),
 		"config": config.Spec(),
 	}
 	for _, p := range dslPages() {

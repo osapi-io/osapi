@@ -31,7 +31,7 @@ import (
 	"github.com/dave/jennifer/jen"
 	"github.com/spf13/cobra"
 
-	"github.com/osapi-io/osapi/internal/area"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // groupScaffoldGo is the scaffold's real sources, put back after a test
@@ -74,7 +74,7 @@ type registry struct {
 	locals       map[string]*LocalGroup
 	localBy      map[string]string
 	origins      map[*cobra.Command]Group
-	areas        map[*cobra.Command]area.Name
+	areas        map[*cobra.Command]types.Area
 	placeholders map[*cobra.Command]bool
 	deps         Deps
 }

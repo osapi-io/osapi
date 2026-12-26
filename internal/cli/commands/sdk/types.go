@@ -26,10 +26,12 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Kind is what a row of list is: a type or a service.
+// Kind is what a row of list is: a type, a service or a package of the
+// extension kit.
 type Kind string
 
 // The kinds of a row of list.
@@ -38,11 +40,13 @@ const (
 	KindType Kind = "type"
 	// KindService is a service of the client.
 	KindService Kind = "service"
+	// KindPackage is a package of the extension kit.
+	KindPackage Kind = "package"
 )
 
 // Values are the kinds of a row.
 func (Kind) Values() []Kind {
-	return []Kind{KindType, KindService}
+	return []Kind{KindType, KindService, KindPackage}
 }
 
 // Valid reports whether k is a kind of a row.
@@ -57,26 +61,28 @@ type ListInput struct{}
 type Item struct {
 	Kind  Kind   `json:"kind"`
 	Name  string `json:"name"`
-	Count int    `json:"count" doc:"The values of a type, or the methods of a service"`
-	Doc   string `json:"doc"                                                           render:"short=60"`
+	Count int    `json:"count" doc:"The values of a type, the methods of a service, or the names of a package"`
+	Doc   string `json:"doc"                                                                                   render:"short=60"`
 }
 
-// ListOutput is each type for values, then each service.
+// ListOutput is each type for values, then each service, then each package
+// of the extension kit.
 type ListOutput struct {
 	_     struct{} `title:"SDK"`
 	Items []Item   `            json:"items"`
 }
 
-// GetInput names a type or a service.
+// GetInput names a type, a service or a package of the extension kit.
 type GetInput struct {
-	Name string `json:"name" validate:"required" doc:"A type, such as ContentType, or a service, such as Hostname"`
+	Name string `json:"name" validate:"required" doc:"A type, such as ContentType, a service, such as Hostname, or a package of the extension kit, such as behavior"`
 }
 
-// GetOutput is the type or the service of the name.
+// GetOutput is the type, the service or the package of the name.
 type GetOutput struct {
-	_       struct{}            `title:"SDK"`
-	Type    *types.TypeSpec     `            json:"type,omitempty"`
-	Service *client.ServiceSpec `            json:"service,omitempty"`
+	_       struct{}               `title:"SDK"`
+	Type    *types.TypeSpec        `            json:"type,omitempty"`
+	Service *client.ServiceSpec    `            json:"service,omitempty"`
+	Package *extension.PackageSpec `            json:"package,omitempty"`
 }
 
 // SpecInput is the input of spec get, which has none.
@@ -96,6 +102,7 @@ type ValidateOutput struct {
 	_        struct{}          `title:"Validation"`
 	Types    int               `                   json:"types"`
 	Services int               `                   json:"services"`
+	Packages int               `                   json:"packages"`
 	Valid    bool              `                   json:"valid"`
 	Problems []sdkspec.Problem `                   json:"problems,omitempty"`
 	Fixes    map[string]any    `                   json:"fixes,omitempty"`

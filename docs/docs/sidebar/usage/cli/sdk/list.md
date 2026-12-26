@@ -19,10 +19,11 @@ The command prints:
 
 ```ansi
 $ osapi sdk list
-[1;38;2;0;213;255mSDK (2):[0m
+[1;38;2;0;213;255mSDK (3):[0m
   [38;2;10;143;176mKIND     [0m[38;2;10;143;176mNAME         [0m[38;2;10;143;176mCOUNT  [0m[38;2;10;143;176mDOC[0m
   type     [1mContentType[0m  2      ContentType is how a deploy treats a file.
   service  [1mHostname[0m     2      Read and set the hostname of each node.
+  package  [1mbehavior[0m     48     Package behavior is the DSL of an osapi behavior.
 ```
 
 With `--json`, the command prints:
@@ -41,6 +42,12 @@ With `--json`, the command prints:
       "name": "Hostname",
       "count": 2,
       "doc": "Read and set the hostname of each node."
+    },
+    {
+      "kind": "package",
+      "name": "behavior",
+      "count": 48,
+      "doc": "Package behavior is the DSL of an osapi behavior."
     }
   ]
 }

@@ -27,8 +27,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var (
@@ -57,7 +57,7 @@ var noStore503 = endpoint.Unavailable(ErrNoStore,
 var Group = endpoint.Register(endpoint.Define(
 	"file",
 	"Manage the files in the Object Store",
-	endpoint.Area(area.ObjectStore),
+	endpoint.Area(types.AreaObjectStore),
 	endpoint.SubDoc("stale", "Read the deployments whose file changed since"),
 	endpoint.Title("File Management API"),
 	endpoint.Tag("file_operations", "File", "Object Store file management operations."),

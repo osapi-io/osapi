@@ -62,9 +62,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                            | Default |
-| -------- | ---------------------------------------------------------------------- | ------- |
-| `--name` | A type, such as ContentType, or a service, such as Hostname (required) |         |
+| Flag     | Description                                                                                                              | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--name` | A type, such as ContentType, a service, such as Hostname, or a package of the extension kit, such as behavior (required) |         |
 
 ## Global flags
 

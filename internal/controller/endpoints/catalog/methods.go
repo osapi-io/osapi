@@ -132,7 +132,7 @@ func controllerMethods(
 ) []ControllerMethod {
 	out := []ControllerMethod{}
 	for _, g := range groups {
-		if g.Area != area.ObjectStore {
+		if g.Area != types.AreaObjectStore {
 			continue
 		}
 		for _, m := range g.Methods {

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	pending "github.com/osapi-io/osapi/internal/behaviors/pending"
@@ -47,7 +46,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PendingCollectionResponse, error) {
-	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, pending.Behavior, "list", in.Hostname, in.NoWait, pending.ListInput{})
+	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("pending"), "list", in.Hostname, in.NoWait, pending.ListInput{})
 }
 
 // GetRequest is the request of pending get: its target and its input.
@@ -83,14 +82,14 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (PendingGetResponse, error) {
-	return dispatch.Run[PendingGetResponse](ctx, d, pending.Behavior, "get", in.Hostname, in.NoWait, pending.GetInput{Job: in.Job})
+	return dispatch.Run[PendingGetResponse](ctx, d, behavior.Lookup("pending"), "get", in.Hostname, in.NoWait, pending.GetInput{Job: in.Job})
 }
 
 // Group is pending as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"pending",
 	"The changes that wait for the controller's confirm",
-	endpoint.Area(area.Node),
+	endpoint.Area(types.AreaNode),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("pending_operations", "Pending", "The changes that wait for the controller's confirm"),

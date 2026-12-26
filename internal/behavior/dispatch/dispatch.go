@@ -129,6 +129,11 @@ func Run[Out any](
 	input any,
 ) (Out, error) {
 	var out Out
+	// The generated route finds b by its name. A name that nothing
+	// registered is a mistake in the build: a 500, not a panic.
+	if b == nil {
+		return out, endpoint.Internal("the behavior of the route is not registered", nil)
+	}
 	m := b.Method(method)
 	// The controller step, such as a password hash, runs here, so what the
 	// job keeps has no plain secret.

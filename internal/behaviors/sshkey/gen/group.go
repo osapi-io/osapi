@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	sshkey "github.com/osapi-io/osapi/internal/behaviors/sshkey"
@@ -48,7 +47,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserSshkeyCollectionResponse, error) {
-	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, sshkey.Behavior, "list", in.Hostname, in.NoWait, sshkey.ListInput{Name: in.Name})
+	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, behavior.Lookup("sshkey"), "list", in.Hostname, in.NoWait, sshkey.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of sshkey create: its target and its input.
@@ -85,7 +84,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (UserSshkeyCreateResponse, error) {
-	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, sshkey.Behavior, "create", in.Hostname, in.NoWait, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
+	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, behavior.Lookup("sshkey"), "create", in.Hostname, in.NoWait, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
 }
 
 // DeleteRequest is the request of sshkey delete: its target and its input.
@@ -113,14 +112,14 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (UserSshkeyDeleteResponse, error) {
-	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, sshkey.Behavior, "delete", in.Hostname, in.NoWait, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
+	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, behavior.Lookup("sshkey"), "delete", in.Hostname, in.NoWait, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
 }
 
 // Group is sshkey as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"sshkey",
 	"The authorized SSH keys of a user",
-	endpoint.Area(area.Security),
+	endpoint.Area(types.AreaSecurity),
 	endpoint.Prefix("node/{hostname}/user/{name}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("sshkey_operations", "User SSH key", "The authorized SSH keys of a user"),

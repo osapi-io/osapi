@@ -27,8 +27,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrKindNotPermitted is a kind of event whose record the token cannot
@@ -38,7 +38,7 @@ var ErrKindNotPermitted = errors.New("the token does not have the read permissio
 // Group is the timeline group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"timeline", "The timeline of the fleet, or of one thing",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.Title("Timeline API"),
 	endpoint.Tag("timeline", "Timeline",
 		"What happened on the fleet, or to one thing, from the records that osapi already keeps."),

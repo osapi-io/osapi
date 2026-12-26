@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	disk "github.com/osapi-io/osapi/internal/behaviors/disk"
@@ -41,14 +40,14 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DiskGetResponse, error) {
-	return dispatch.Run[DiskGetResponse](ctx, d, disk.Behavior, "get", in.Hostname, in.NoWait, disk.GetInput{})
+	return dispatch.Run[DiskGetResponse](ctx, d, behavior.Lookup("disk"), "get", in.Hostname, in.NoWait, disk.GetInput{})
 }
 
 // Group is disk as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"disk",
 	"Get the disk usage of target hosts",
-	endpoint.Area(area.Hardware),
+	endpoint.Area(types.AreaHardware),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("disk_operations", "Disk", "Get the disk usage of target hosts"),

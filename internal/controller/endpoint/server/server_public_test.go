@@ -213,10 +213,17 @@ func (s *ServerPublicTestSuite) TestServe() {
 		// whose pattern does not compile reports, for a row with no
 		// request.
 		wantWiring string
+		// unregistered makes the route of a group that nothing registered.
+		unregistered bool
 	}{
 		{
 			name:       "when a pattern of the input does not compile, making the route reports it",
 			wantWiring: "endpoint thing get: the pattern of server_test.badPattern.ID",
+		},
+		{
+			name:         "when the group of the route is not registered, making the route reports it",
+			wantWiring:   "endpoint get: the group of the route is not registered",
+			unregistered: true,
 		},
 		{
 			name:     "when a method creates a resource, the Location header names it",
@@ -348,14 +355,22 @@ func (s *ServerPublicTestSuite) TestServe() {
 			if tc.wantWiring != "" {
 				srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, deps{})
 				s.Require().NoError(wiring.Take())
-				server.Serve(
+				g := group
+				if tc.unregistered {
+					g = nil
+				}
+				h := server.Serve(
 					srv,
-					group,
+					g,
 					"get",
 					func(context.Context, deps, badPattern) (thing, error) { return thing{}, nil },
 					func(*echo.Context) (badPattern, string, bool) { return badPattern{}, "", true },
 				)
 				s.ErrorContains(wiring.Take(), tc.wantWiring)
+				if tc.unregistered {
+					var internal *endpoint.InternalError
+					s.ErrorAs(h(nil), &internal)
+				}
 
 				return
 			}

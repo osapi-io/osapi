@@ -33,7 +33,7 @@ import (
 var Checks = guide.Checks{
 	{
 		Rule:     RuleName,
-		Requires: "The behavior and each method have a name of lowercase letters and digits, starting with a letter: the generators make Go names of it, so a dash does not compile. No behavior is named all.",
+		Requires: "The behavior and each method have a name of lowercase letters and digits, starting with a letter: the generators make Go names of it, so a dash does not compile. The name of an extension's behavior is <vendor>.<name>, two such words, and its Go names have no dot. No behavior is named all.",
 		Fix:      "Rename it, such as sysctl or connectivity. A name that is a Go keyword, such as package, takes osapi dsl behavior create --package for its Go package.",
 	},
 	{

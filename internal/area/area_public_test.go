@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/area"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type AreaPublicTestSuite struct {
@@ -36,23 +37,6 @@ func TestAreaPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AreaPublicTestSuite))
 }
 
-func (s *AreaPublicTestSuite) TestValid() {
-	tests := []struct {
-		name string
-		area area.Name
-		want bool
-	}{
-		{name: "when the area is one of All", area: area.Fleet, want: true},
-		{name: "when the area is not one of All", area: "kitchen", want: false},
-		{name: "when the area is empty", area: "", want: false},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			s.Equal(tt.want, area.Valid(tt.area))
-		})
-	}
-}
-
 func (s *AreaPublicTestSuite) TestAll() {
 	tests := []struct {
 		name string
@@ -61,12 +45,16 @@ func (s *AreaPublicTestSuite) TestAll() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			seen := map[area.Name]bool{}
+			seen := map[types.Area]bool{}
+			names := make([]types.Area, 0, len(area.All))
 			for _, a := range area.All {
 				s.NotEmpty(a.Label, a.Name)
 				s.False(seen[a.Name], a.Name)
 				seen[a.Name] = true
+				names = append(names, a.Name)
 			}
+			// The SDK's type has the same areas, in the same order.
+			s.Equal(types.Area("").Values(), names)
 		})
 	}
 }

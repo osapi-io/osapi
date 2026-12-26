@@ -187,6 +187,16 @@ func (s *DispatchPublicTestSuite) TestRun() {
 		check func()
 	}{
 		{
+			name: "when the behavior of the route is not registered, it is an internal error",
+			check: func() {
+				_, err := dispatch.Run[answer](context.Background(),
+					dispatch.Deps{JobClient: s.jobs}, nil, "get", "server1", false, kvIn{})
+				var internal *endpoint.InternalError
+				s.ErrorAs(err, &internal)
+				s.ErrorContains(err, "the behavior of the route is not registered")
+			},
+		},
+		{
 			name: "when a write does not wait, it answers 202 with the job, no rows and the span",
 			check: func() {
 				recorder := tracetest.NewSpanRecorder()

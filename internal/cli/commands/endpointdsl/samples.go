@@ -21,8 +21,8 @@
 package endpointdsl
 
 import (
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The names of the samples: a group, and its methods.
@@ -38,13 +38,13 @@ var (
 	sampleList = ListOutput{Items: []Summary{
 		{
 			Name:    sampleGroup,
-			Area:    area.Fleet,
+			Area:    types.AreaFleet,
 			Methods: []string{"status", methodList, "get", methodDrain, "undrain"},
 			Doc:     "Manage the agents in the fleet: discovery, drain and PKI enrollment",
 		},
 		{
 			Name:    "audit",
-			Area:    area.Audit,
+			Area:    types.AreaAudit,
 			Methods: []string{methodList, "export", "get"},
 			Doc:     "Read the audit log",
 		},
@@ -53,7 +53,7 @@ var (
 	sampleGet = GetOutput{
 		Name: sampleGroup,
 		Doc:  "Manage the agents in the fleet: discovery, drain and PKI enrollment",
-		Area: area.Fleet,
+		Area: types.AreaFleet,
 		Methods: []Method{
 			{
 				Name:        methodList,

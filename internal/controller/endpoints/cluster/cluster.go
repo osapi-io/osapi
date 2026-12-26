@@ -26,15 +26,15 @@ package cluster
 import (
 	"net/http"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/clusterspec"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Group is the cluster group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"cluster", "The Cluster spec: the hosts of osapi and what each runs",
-	endpoint.Area(area.Fleet),
+	endpoint.Area(types.AreaFleet),
 	endpoint.Title("Cluster API"),
 	endpoint.Tag("cluster", "Cluster",
 		"Read and write the Cluster spec, which the Cluster reconciler makes true on each host."),

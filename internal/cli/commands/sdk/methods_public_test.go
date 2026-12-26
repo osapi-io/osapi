@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -37,7 +38,8 @@ type MethodsPublicTestSuite struct {
 	suite.Suite
 }
 
-// deps is a small SDK: one type and one service with one method.
+// deps is a small SDK: one type and one service with one method, and one
+// package of the extension kit.
 func (s *MethodsPublicTestSuite) deps(
 	ts []types.TypeSpec,
 	ss []client.ServiceSpec,
@@ -45,6 +47,7 @@ func (s *MethodsPublicTestSuite) deps(
 	return sdk.Deps{
 		Types:    func() []types.TypeSpec { return ts },
 		Services: func() []client.ServiceSpec { return ss },
+		Packages: func() []extension.PackageSpec { return []extension.PackageSpec{kit} },
 	}
 }
 
@@ -61,6 +64,15 @@ var (
 			{Name: "Get", Doc: "Get it", HTTP: "GET /api/node/{hostname}/hostname", Examples: 1},
 		},
 	}
+	kit = extension.PackageSpec{
+		Name:     "behavior",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+		Synopsis: "Package behavior is a DSL.",
+		Doc:      "Package behavior is a DSL. It has names.",
+		Names: []extension.NameSpec{
+			{Name: "Define", Kind: "func", Decl: "func Define()", Doc: "Define makes one."},
+		},
+	}
 )
 
 func (s *MethodsPublicTestSuite) TestList() {
@@ -73,6 +85,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 	s.Equal([]sdk.Item{
 		{Kind: sdk.KindType, Name: "Shade", Count: 2, Doc: "Shade is a tone."},
 		{Kind: sdk.KindService, Name: "Hostname", Count: 1, Doc: "The hostname."},
+		{Kind: sdk.KindPackage, Name: "behavior", Count: 1, Doc: "Package behavior is a DSL."},
 	}, got.Items)
 }
 
@@ -109,6 +122,23 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the name is a package of the kit, it is the package",
+			in:   "behavior",
+			validateFunc: func(got sdk.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("behavior", got.Package.Name)
+				s.Nil(got.Type)
+			},
+		},
+		{
+			name: "when the name is the import path of a package of the kit, it is the package",
+			in:   "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+			validateFunc: func(got sdk.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("behavior", got.Package.Name)
+			},
+		},
+		{
 			name: "when nothing has the name, it says where to look",
 			in:   "nope",
 			validateFunc: func(_ sdk.GetOutput, err error) {
@@ -134,7 +164,7 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 				ts, ss := []types.TypeSpec{shade}, []client.ServiceSpec{network}
 				got, err := sdk.Spec(context.Background(), s.deps(ts, ss), sdk.SpecInput{})
 				s.Require().NoError(err)
-				s.Equal(sdkspec.Spec(ts, ss).Sections(), got.Kinds)
+				s.Equal(sdkspec.Spec(ts, ss, []extension.PackageSpec{kit}).Sections(), got.Kinds)
 			},
 		},
 	}
@@ -157,6 +187,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				s.Require().NoError(err)
 				s.True(got.Valid)
 				s.Equal(1, got.Types)
+				s.Equal(1, got.Packages)
 			},
 		},
 		{
@@ -190,7 +221,12 @@ func (s *MethodsPublicTestSuite) TestKind() {
 		want bool
 	}{
 		{name: "when the kind is known, it is valid", kind: sdk.KindService, want: true},
-		{name: "when the kind is not known, it is not valid", kind: sdk.Kind("package")},
+		{
+			name: "when the kind is a package of the kit, it is valid",
+			kind: sdk.KindPackage,
+			want: true,
+		},
+		{name: "when the kind is not known, it is not valid", kind: sdk.Kind("collector")},
 	}
 
 	for _, tc := range tests {

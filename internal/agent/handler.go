@@ -939,7 +939,7 @@ func methodOf(
 	if req.Category != job.CategoryBehavior {
 		return nil
 	}
-	name, method, _ := strings.Cut(req.Operation, ".")
+	name, method, _ := behavior.SplitOperation(req.Operation)
 	b := behavior.Lookup(name)
 	if b == nil {
 		return nil

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	updatepackages "github.com/osapi-io/osapi/internal/behaviors/updatepackages"
@@ -46,7 +45,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageUpdatesCollectionResponse, error) {
-	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, updatepackages.Behavior, "list", in.Hostname, in.NoWait, updatepackages.ListInput{})
+	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("updates"), "list", in.Hostname, in.NoWait, updatepackages.ListInput{})
 }
 
 // UpdateRequest is the request of updates update: its target and its input.
@@ -75,14 +74,14 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (PackageUpdatesUpdateResponse, error) {
-	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, updatepackages.Behavior, "update", in.Hostname, in.NoWait, updatepackages.UpdateInput{})
+	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, behavior.Lookup("updates"), "update", in.Hostname, in.NoWait, updatepackages.UpdateInput{})
 }
 
 // Group is updates as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"updates",
 	"The updates the package index has for the host",
-	endpoint.Area(area.Software),
+	endpoint.Area(types.AreaSoftware),
 	endpoint.Prefix("node/{hostname}/package"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("updates_operations", "Package updates", "The updates the package index has for the host"),

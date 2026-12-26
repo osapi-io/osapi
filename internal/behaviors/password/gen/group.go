@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	password "github.com/osapi-io/osapi/internal/behaviors/password"
@@ -49,14 +48,14 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (UserPasswordUpdateResponse, error) {
-	return dispatch.Run[UserPasswordUpdateResponse](ctx, d, password.Behavior, "update", in.Hostname, in.NoWait, password.UpdateInput{Name: in.Name, Password: in.Body.Password})
+	return dispatch.Run[UserPasswordUpdateResponse](ctx, d, behavior.Lookup("password"), "update", in.Hostname, in.NoWait, password.UpdateInput{Name: in.Name, Password: in.Body.Password})
 }
 
 // Group is password as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"password",
 	"The password of a user",
-	endpoint.Area(area.Security),
+	endpoint.Area(types.AreaSecurity),
 	endpoint.Prefix("node/{hostname}/user/{name}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("password_operations", "User password", "The password of a user"),

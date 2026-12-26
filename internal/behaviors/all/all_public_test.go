@@ -62,6 +62,9 @@ func (s *AllPublicTestSuite) TestEveryBehaviorIsValid() {
 	for _, b := range behavior.All() {
 		s.Run(b.Name, func() {
 			s.Empty(behavior.ValidateBehavior(b))
+			// The name rule takes <vendor>.<name> for an extension. A
+			// built-in has no dot, so the two cannot clash.
+			s.NotContains(b.Name, ".")
 		})
 	}
 }

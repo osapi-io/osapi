@@ -26,12 +26,12 @@ package route
 import (
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The host of the Linux examples: eth0 has a DHCP default route, the route
@@ -206,7 +206,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("Interface route"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Networking),
+	behavior.Area(types.AreaNetworking),
 	behavior.CLI,
 	behavior.Of(iface.Behavior),
 	// The one provider writes through netconfig, which has a provider for

@@ -26,8 +26,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var (
@@ -45,7 +45,7 @@ var notConfigured503 = endpoint.Unavailable(ErrNotConfigured,
 // Group is the audit group's definition.
 var Group = endpoint.Register(endpoint.Define(
 	"audit", "Read the audit log",
-	endpoint.Area(area.Audit),
+	endpoint.Area(types.AreaAudit),
 	endpoint.Title("Audit Log API"),
 	endpoint.Tag("audit", "Audit", "Audit log endpoints for viewing API activity."),
 	endpoint.Uses[Deps](),

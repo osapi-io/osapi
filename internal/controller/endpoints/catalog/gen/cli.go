@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/catalog"
 )
@@ -21,12 +22,12 @@ var catalogGetCmd = &cobra.Command{
 	Example: "  osapi client catalog get\n  osapi client catalog get --json",
 	Long:    "The catalog is what the UI reads after sign-in: each behavior with its\nmethods, the areas, the permissions, the built-in roles, the permission\nof each operation, the tones of the statuses and the counts, and the\nhost families. The controller builds it from its registries.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, catalog.Group, "get", catalog.GetInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("catalog"), "get", catalog.GetInput{})
 	},
 	Short: "Get the catalog of the controller",
 	Use:   "get",
 }
 
 func init() {
-	clicommand.AddCommands(catalog.Group, catalogGetCmd)
+	clicommand.AddCommands(endpoint.Lookup("catalog"), catalogGetCmd)
 }

@@ -229,6 +229,10 @@ var writeVerbs = map[string]bool{verbCreate: true, verbUpdate: true, verbDelete:
 
 var namePattern = pattern.New(`^[a-z][a-z0-9]*$`)
 
+// behaviorNamePattern is the name of a behavior: a word of namePattern, or
+// <vendor>.<name> of two such words for a behavior of an extension.
+var behaviorNamePattern = pattern.New(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$`)
+
 // reservedFields are what the platform puts in every per-host result, so an
 // output type that declares one would collide with it.
 var reservedFields = map[string]bool{
@@ -333,11 +337,12 @@ func ValidateBehavior(
 		})
 	}
 
-	if !namePattern.MatchString(b.Name) {
+	if !behaviorNamePattern.MatchString(b.Name) {
 		add(
 			"",
 			RuleName,
-			"name %q must be lowercase letters and digits, starting with a letter",
+			"name %q must be lowercase letters and digits, starting with a letter, "+
+				"or <vendor>.<name> of two such words",
 			b.Name,
 		)
 	}
@@ -388,7 +393,7 @@ func ValidateBehavior(
 			b.Doc,
 		)
 	}
-	if b.API && !area.Valid(b.Area) {
+	if b.API && !b.Area.Valid() {
 		add(
 			"",
 			RuleSurface,

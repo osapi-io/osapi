@@ -34,7 +34,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -63,7 +62,7 @@ type Group struct {
 	Doc string
 	// Area is the area of the group's operations, one of area.All, which
 	// Area sets.
-	Area area.Name
+	Area types.Area
 	// Title is the title of the group's spec. The full spec puts it in
 	// front of each tag, and the UI's client files take their names from
 	// the result, so a group that moves keeps the title it had.
@@ -107,7 +106,7 @@ func (f optionFunc) apply(
 // Area puts the group's operations in an area, one of area.All: the folder
 // of the SDK's page and its section of the docs site's SDK menu. endpoint validate refuses a group with none.
 func Area(
-	name area.Name,
+	name types.Area,
 ) Option {
 	return optionFunc(func(g *Group) { g.Area = name })
 }
@@ -335,7 +334,7 @@ func (g *Group) GroupName() string {
 
 // GroupArea is the group's Area, for the command layer: the heading that
 // its command is under in the help of its parent.
-func (g *Group) GroupArea() area.Name {
+func (g *Group) GroupArea() types.Area {
 	return g.Area
 }
 
@@ -398,9 +397,18 @@ var (
 func Register(
 	g *Group,
 ) *Group {
+	return RegisterBy(g, wiring.Caller())
+}
+
+// RegisterBy is Register for a package that registers g for the package by,
+// such as the extension kit of the SDK for the package that called it. The
+// error of a second registration names by.
+func RegisterBy(
+	g *Group,
+	by string,
+) *Group {
 	registryMu.Lock()
 	defer registryMu.Unlock()
-	by := wiring.Caller()
 	if _, ok := registry[g.Name]; ok {
 		wiring.Duplicate("endpoint group", g.Name, registeredBy[g.Name], by)
 

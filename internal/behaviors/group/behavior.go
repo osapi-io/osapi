@@ -27,9 +27,9 @@ package group
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // etcGroup is the /etc/group of the examples: a host with the group
@@ -64,7 +64,7 @@ var Behavior = behavior.Register(behavior.Define(
 	"group", "The groups of the host",
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Security),
+	behavior.Area(types.AreaSecurity),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.RunsIfPresent("id"),

@@ -28,8 +28,8 @@ package image
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The examples' image. The integration test runs the write examples on a
@@ -58,7 +58,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Title("Container image"),
 	behavior.Node,
 	behavior.API,
-	behavior.Area(area.Containers),
+	behavior.Area(types.AreaContainers),
 	behavior.CLI,
 	behavior.Platform(behavior.PlatformLinux, newCLI),
 	behavior.Runs("docker"),

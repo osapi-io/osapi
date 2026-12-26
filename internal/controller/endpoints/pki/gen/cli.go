@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 )
@@ -23,7 +24,7 @@ var pkiListCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, pki.Group, "list", pki.ListInput{Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "list", pki.ListInput{Hostname: hostname})
 	},
 	Short: "List the certificates of the fleet",
 	Use:   "list",
@@ -42,7 +43,7 @@ var pkiTlsCmd = &cobra.Command{
 		hostname, _ := cmd.Flags().GetString("hostname")
 		component, _ := cmd.Flags().GetString("component")
 
-		endpointcommand.Run(cmd, pki.Group, "tls", pki.TLSListInput{Hostname: hostname, Component: pki.Component(component)})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "tls", pki.TLSListInput{Hostname: hostname, Component: pki.Component(component)})
 	},
 	Short: "List the TLS of each component",
 	Use:   "list",
@@ -61,7 +62,7 @@ var pkiTlsgetCmd = &cobra.Command{
 		component, _ := cmd.Flags().GetString("component")
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, pki.Group, "tlsget", pki.TLSGetInput{Component: pki.Component(component), Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "tlsget", pki.TLSGetInput{Component: pki.Component(component), Hostname: hostname})
 	},
 	Short: "Get the TLS of one component",
 	Use:   "get",
@@ -80,7 +81,7 @@ var pkiGetCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		hostname, _ := cmd.Flags().GetString("hostname")
 
-		endpointcommand.Run(cmd, pki.Group, "get", pki.GetInput{Name: name, Hostname: hostname})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "get", pki.GetInput{Name: name, Hostname: hostname})
 	},
 	Short: "Get one certificate of a host",
 	Use:   "get",
@@ -96,7 +97,7 @@ var pkiRotationCmd = &cobra.Command{
 	Example: "  osapi client pki key get",
 	Long:    "Shows the controller's key, and during a rotation, each agent that the\nswitch waits for. The controller switches when each one has the next key,\nor when controller.pki.rotation_grace_period ends.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, pki.Group, "rotation", pki.RotationInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "rotation", pki.RotationInput{})
 	},
 	Short: "Show the rotation of the controller's key",
 	Use:   "get",
@@ -112,7 +113,7 @@ var pkiRotateCmd = &cobra.Command{
 	Example: "  osapi client pki key rotate",
 	Long:    "Starts the rotation of the controller's key. The agents take the next key\nin 10 seconds, and the controller switches when each one has it.\nosapi client pki key get shows the progress. An agent that is away\nfor the whole grace period needs a new admission.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, pki.Group, "rotate", pki.RotateInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "rotate", pki.RotateInput{})
 	},
 	Short: "Rotate the controller's key",
 	Use:   "rotate",
@@ -128,7 +129,7 @@ var pkiNatscertrotationCmd = &cobra.Command{
 	Example: "  osapi client pki nats get",
 	Long:    "Shows the NATS server's certificate, and during a rotation, each agent that\nthe switch waits for. The controller switches when each one trusts the next\ncertificate, or when controller.pki.rotation_grace_period ends.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, pki.Group, "natscertrotation", pki.CertRotationInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "natscertrotation", pki.CertRotationInput{})
 	},
 	Short: "Show the rotation of the NATS server's certificate",
 	Use:   "get",
@@ -144,7 +145,7 @@ var pkiNatscertrotateCmd = &cobra.Command{
 	Example: "  osapi client pki nats rotate",
 	Long:    "Starts the rotation of the NATS server's certificate. NATS makes the next\ncertificate, the agents trust it in 10 seconds, and NATS switches\nwhen each one does. osapi client pki nats get shows the progress.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, pki.Group, "natscertrotate", pki.CertRotateInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("pki"), "natscertrotate", pki.CertRotateInput{})
 	},
 	Short: "Rotate the NATS server's certificate",
 	Use:   "rotate",
@@ -160,5 +161,5 @@ func init() {
 	pkiGetCmd.Flags().String("name", "", "The name of the certificate, such as api or agent-metrics")
 	_ = pkiGetCmd.MarkFlagRequired("name")
 	pkiGetCmd.Flags().String("hostname", "", "The host of the certificate. Empty is the controller's host, which has the certificates of the controller")
-	clicommand.AddCommands(pki.Group, pkiListCmd, pkiTlsCmd, pkiTlsgetCmd, pkiGetCmd, pkiRotationCmd, pkiRotateCmd, pkiNatscertrotationCmd, pkiNatscertrotateCmd)
+	clicommand.AddCommands(endpoint.Lookup("pki"), pkiListCmd, pkiTlsCmd, pkiTlsgetCmd, pkiGetCmd, pkiRotationCmd, pkiRotateCmd, pkiNatscertrotationCmd, pkiNatscertrotateCmd)
 }

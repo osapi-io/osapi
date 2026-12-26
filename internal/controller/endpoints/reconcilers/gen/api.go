@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
 )
@@ -18,37 +19,37 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/reconciler",
 			Permission: "reconciler:read",
-			Handler:    server.Serve(s, reconcilers.Group, "list", reconcilers.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "list", reconcilers.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/reconciler/:name",
 			Permission: "reconciler:read",
-			Handler:    server.Serve(s, reconcilers.Group, "get", reconcilers.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "get", reconcilers.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/reconciler/:name/timeline",
 			Permission: "reconciler:read",
-			Handler:    server.Serve(s, reconcilers.Group, "timeline", reconcilers.Timeline, decodeTimeline),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "timeline", reconcilers.Timeline, decodeTimeline),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/reconciler/:name/pause",
 			Permission: "reconciler:write",
-			Handler:    server.Serve(s, reconcilers.Group, "pause", reconcilers.Pause, decodePause),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "pause", reconcilers.Pause, decodePause),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/reconciler/:name/resume",
 			Permission: "reconciler:write",
-			Handler:    server.Serve(s, reconcilers.Group, "resume", reconcilers.Resume, decodeResume),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "resume", reconcilers.Resume, decodeResume),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/reconciler/:name/run",
 			Permission: "reconciler:write",
-			Handler:    server.Serve(s, reconcilers.Group, "run", reconcilers.Run, decodeRun),
+			Handler:    server.Serve(s, endpoint.Lookup("reconciler"), "run", reconcilers.Run, decodeRun),
 		},
 	}
 }

@@ -57,11 +57,11 @@ const (
 // Commands writes gen/cli.go: one cobra command for each method, with its help,
 // its permission, its examples and a flag for each input field, and the
 // init that registers them under osapi client <group>, or under osapi for a
-// local group.
+// local group. group is the code that names g, such as its variable.
 func Commands(
 	f *jen.File,
 	g command.Group,
-	pkg string,
+	group jen.Code,
 ) {
 	_, isLocal := g.(*command.LocalGroup)
 	f.ImportAlias(commandPath, "clicommand")
@@ -76,9 +76,12 @@ func Commands(
 	names := make([]jen.Code, 0, len(methods))
 	for _, m := range methods {
 		// The command's variable has each word of the method, such as
-		// tokenRolesListCmd for roles list.
-		name := g.GroupName()
-		for _, w := range strings.Fields(m.MethodName()) {
+		// tokenRolesListCmd for roles list. The dot of an extension's
+		// <vendor>.<name> is not in a Go name: acme.hello get is
+		// acmeHelloGetCmd.
+		vendor, rest, _ := strings.Cut(g.GroupName(), ".")
+		name := vendor
+		for _, w := range append(strings.Fields(rest), strings.Fields(m.MethodName())...) {
 			name += upperFirst(w)
 		}
 		name += "Cmd"
@@ -206,15 +209,15 @@ func Commands(
 			run = append(run, jen.Line())
 		}
 		call := jen.Qual(runPath, "Run").Call(
-			jen.Id("cmd"), jen.Qual(pkg, "Group"), jen.Lit(m.MethodName()), in)
+			jen.Id("cmd"), group, jen.Lit(m.MethodName()), in)
 		if isLocal {
 			call = jen.Return(jen.Qual(commandPath, "Run").Call(
-				jen.Id("cmd"), jen.Qual(pkg, "Group"), jen.Lit(m.MethodName()), in))
+				jen.Id("cmd"), group, jen.Lit(m.MethodName()), in))
 		}
 		// A process has no input: it runs until the command's context ends.
 		if lm, ok := m.(*command.LocalMethod); ok && lm.IsProcess() {
 			call = jen.Return(jen.Qual(commandPath, "Serve").Call(
-				jen.Id("cmd"), jen.Qual(pkg, "Group"), jen.Lit(m.MethodName())))
+				jen.Id("cmd"), group, jen.Lit(m.MethodName())))
 			// Each key that Flag names is a flag that sets it.
 			if keys := lm.ConfigKeys(); len(keys) > 0 {
 				args := []jen.Code{jen.Id(name).Dot("Flags").Call()}
@@ -299,7 +302,7 @@ func Commands(
 	}
 
 	inits = append(inits, jen.Qual(commandPath, "AddCommands").Call(
-		append([]jen.Code{jen.Qual(pkg, "Group")}, names...)...))
+		append([]jen.Code{group}, names...)...))
 	f.Func().Id("init").Params().Block(inits...)
 }
 

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	hostname "github.com/osapi-io/osapi/internal/behaviors/hostname"
@@ -40,7 +39,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (HostnameGetResponse, error) {
-	return dispatch.Run[HostnameGetResponse](ctx, d, hostname.Behavior, "get", in.Hostname, in.NoWait, hostname.GetInput{})
+	return dispatch.Run[HostnameGetResponse](ctx, d, behavior.Lookup("hostname"), "get", in.Hostname, in.NoWait, hostname.GetInput{})
 }
 
 // UpdateRequest is the request of hostname update: its target and its input.
@@ -76,14 +75,14 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (HostnameUpdateResponse, error) {
-	return dispatch.Run[HostnameUpdateResponse](ctx, d, hostname.Behavior, "update", in.Hostname, in.NoWait, hostname.UpdateInput{Name: in.Body.Name})
+	return dispatch.Run[HostnameUpdateResponse](ctx, d, behavior.Lookup("hostname"), "update", in.Hostname, in.NoWait, hostname.UpdateInput{Name: in.Body.Name})
 }
 
 // Group is hostname as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"hostname",
 	"Get or set the hostname of target hosts",
-	endpoint.Area(area.Config),
+	endpoint.Area(types.AreaConfig),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("hostname_operations", "Hostname", "Get or set the hostname of target hosts"),

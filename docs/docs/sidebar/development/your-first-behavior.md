@@ -228,7 +228,7 @@ var Behavior = behavior.Register(behavior.Define(
     Name, "The message shown at login",
     behavior.Node,
     behavior.API,
-    behavior.Area(area.Config),
+    behavior.Area(types.AreaConfig),
     behavior.CLI,
     behavior.Config(defaults),
     behavior.Requires(managedfile.Behavior),

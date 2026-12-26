@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	memory "github.com/osapi-io/osapi/internal/behaviors/memory"
@@ -40,14 +39,14 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (MemoryGetResponse, error) {
-	return dispatch.Run[MemoryGetResponse](ctx, d, memory.Behavior, "get", in.Hostname, in.NoWait, memory.GetInput{})
+	return dispatch.Run[MemoryGetResponse](ctx, d, behavior.Lookup("memory"), "get", in.Hostname, in.NoWait, memory.GetInput{})
 }
 
 // Group is memory as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"memory",
 	"Get the memory usage of target hosts",
-	endpoint.Area(area.Hardware),
+	endpoint.Area(types.AreaHardware),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("memory_operations", "Memory", "Get the memory usage of target hosts"),

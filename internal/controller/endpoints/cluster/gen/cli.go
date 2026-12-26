@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 )
@@ -20,7 +21,7 @@ var clusterGetCmd = &cobra.Command{
 	Example: "  osapi client cluster get\n  osapi client cluster get --json",
 	Long:    "osapi cluster apply writes the spec. Its revision is what an update names.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, cluster.Group, "get", cluster.GetInput{})
+		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "get", cluster.GetInput{})
 	},
 	Short: "Get the Cluster spec",
 	Use:   "get",
@@ -42,7 +43,7 @@ var clusterUpdateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, cluster.Group, "update", cluster.UpdateInput{Revision: revision, File: fileData})
+		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "update", cluster.UpdateInput{Revision: revision, File: fileData})
 	},
 	Short: "Write the Cluster spec",
 	Use:   "update",
@@ -59,7 +60,7 @@ var clusterDeleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		revision, _ := cmd.Flags().GetInt("revision")
 
-		endpointcommand.Run(cmd, cluster.Group, "delete", cluster.DeleteInput{Revision: revision})
+		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "delete", cluster.DeleteInput{Revision: revision})
 	},
 	Short: "Delete the Cluster spec",
 	Use:   "delete",
@@ -71,5 +72,5 @@ func init() {
 	_ = clusterUpdateCmd.MarkFlagRequired("file")
 	clusterDeleteCmd.Flags().Int("revision", 0, "The revision that the caller read. A different revision is 409")
 	_ = clusterDeleteCmd.MarkFlagRequired("revision")
-	clicommand.AddCommands(cluster.Group, clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
+	clicommand.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
 }

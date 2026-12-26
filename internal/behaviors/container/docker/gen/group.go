@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	docker "github.com/osapi-io/osapi/internal/behaviors/container/docker"
@@ -56,7 +55,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (DockerCollectionResponse, error) {
-	return dispatch.Run[DockerCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, docker.Behavior, "list", in.Hostname, in.NoWait, docker.ListInput{State: in.State})
+	return dispatch.Run[DockerCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, behavior.Lookup("docker"), "list", in.Hostname, in.NoWait, docker.ListInput{State: in.State})
 }
 
 // GetRequest is the request of docker get: its target and its input.
@@ -78,7 +77,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DockerGetResponse, error) {
-	return dispatch.Run[DockerGetResponse](ctx, d, docker.Behavior, "get", in.Hostname, in.NoWait, docker.GetInput{Name: in.Name})
+	return dispatch.Run[DockerGetResponse](ctx, d, behavior.Lookup("docker"), "get", in.Hostname, in.NoWait, docker.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of docker create: its target and its input.
@@ -123,7 +122,7 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (DockerCreateResponse, error) {
-	return dispatch.Run[DockerCreateResponse](ctx, d, docker.Behavior, "create", in.Hostname, in.NoWait, docker.CreateInput{Name: in.Body.Name, Image: in.Body.Image, HostName: in.Body.HostName, DNS: in.Body.DNS, Command: in.Body.Command, Env: in.Body.Env, Ports: in.Body.Ports, Volumes: in.Body.Volumes, AutoStart: in.Body.AutoStart})
+	return dispatch.Run[DockerCreateResponse](ctx, d, behavior.Lookup("docker"), "create", in.Hostname, in.NoWait, docker.CreateInput{Name: in.Body.Name, Image: in.Body.Image, HostName: in.Body.HostName, DNS: in.Body.DNS, Command: in.Body.Command, Env: in.Body.Env, Ports: in.Body.Ports, Volumes: in.Body.Volumes, AutoStart: in.Body.AutoStart})
 }
 
 // DeleteRequest is the request of docker delete: its target and its input.
@@ -145,7 +144,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DockerDeleteResponse, error) {
-	return dispatch.Run[DockerDeleteResponse](ctx, d, docker.Behavior, "delete", in.Hostname, in.NoWait, docker.DeleteInput{Name: in.Name})
+	return dispatch.Run[DockerDeleteResponse](ctx, d, behavior.Lookup("docker"), "delete", in.Hostname, in.NoWait, docker.DeleteInput{Name: in.Name})
 }
 
 // StartRequest is the request of docker start: its target and its input.
@@ -167,7 +166,7 @@ func HandleStart(
 	d dispatch.Deps,
 	in StartRequest,
 ) (DockerStartResponse, error) {
-	return dispatch.Run[DockerStartResponse](ctx, d, docker.Behavior, "start", in.Hostname, in.NoWait, docker.StartInput{Name: in.Name})
+	return dispatch.Run[DockerStartResponse](ctx, d, behavior.Lookup("docker"), "start", in.Hostname, in.NoWait, docker.StartInput{Name: in.Name})
 }
 
 // StopRequest is the request of docker stop: its target and its input.
@@ -195,7 +194,7 @@ func HandleStop(
 	d dispatch.Deps,
 	in StopRequest,
 ) (DockerStopResponse, error) {
-	return dispatch.Run[DockerStopResponse](ctx, d, docker.Behavior, "stop", in.Hostname, in.NoWait, docker.StopInput{Name: in.Name, Timeout: in.Body.Timeout})
+	return dispatch.Run[DockerStopResponse](ctx, d, behavior.Lookup("docker"), "stop", in.Hostname, in.NoWait, docker.StopInput{Name: in.Name, Timeout: in.Body.Timeout})
 }
 
 // ExecRequest is the request of docker exec: its target and its input.
@@ -236,14 +235,14 @@ func HandleExec(
 	d dispatch.Deps,
 	in ExecRequest,
 ) (DockerExecResponse, error) {
-	return dispatch.Run[DockerExecResponse](ctx, d, docker.Behavior, "exec", in.Hostname, in.NoWait, docker.ExecInput{Name: in.Name, Command: in.Body.Command, Env: in.Body.Env, WorkingDir: in.Body.WorkingDir})
+	return dispatch.Run[DockerExecResponse](ctx, d, behavior.Lookup("docker"), "exec", in.Hostname, in.NoWait, docker.ExecInput{Name: in.Name, Command: in.Body.Command, Env: in.Body.Env, WorkingDir: in.Body.WorkingDir})
 }
 
 // Group is docker as an endpoint group, which its spec comes from.
 var Group = endpoint.Define(
 	"docker",
 	"The Docker containers of the host",
-	endpoint.Area(area.Containers),
+	endpoint.Area(types.AreaContainers),
 	endpoint.Prefix("node/{hostname}"),
 	endpoint.Uses[dispatch.Deps](),
 	endpoint.Tag("docker_operations", "Container", "The Docker containers of the host"),

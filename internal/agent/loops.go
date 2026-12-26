@@ -69,7 +69,7 @@ func (a *Agent) startLoops(
 		steps[agentpending.Reconciler] = a.reportPending
 	}
 	if s, err := readJoin(a.appFs, a.appConfig.Agent.PKI.KeyDir); err == nil && s.CredsFile != "" {
-		steps[agentrenew.Reconciler] = func(ctx context.Context) error {
+		steps[reconciler.Lookup(agentrenew.Reconciler.Name())] = func(ctx context.Context) error {
 			return a.renewIfDue(ctx, s)
 		}
 	}

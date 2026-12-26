@@ -29,10 +29,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/passwordhash"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // pwIn is the input of a method whose controller step hashes a password:
@@ -70,7 +70,7 @@ func withPassword(
 	step any,
 ) (*behavior.Behavior, *behavior.Method) {
 	b := behavior.Define("account", "Accounts", behavior.Node, onLinux,
-		behavior.API, behavior.Area(area.Config),
+		behavior.API, behavior.Area(types.AreaConfig),
 		behavior.Write("update", setPassword).Describe("Update").Before(step),
 	)
 

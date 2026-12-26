@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 )
@@ -18,7 +19,7 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/timeline",
 			Permission: "timeline:read",
-			Handler:    server.Serve(s, timeline.Group, "list", timeline.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("timeline"), "list", timeline.List, decodeList),
 		},
 	}
 }

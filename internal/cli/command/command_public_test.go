@@ -30,9 +30,9 @@ import (
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -63,10 +63,10 @@ func (g group) CommandPath() []string {
 // group is.
 type areaGroup struct {
 	group
-	area area.Name
+	area types.Area
 }
 
-func (g areaGroup) GroupArea() area.Name { return g.area }
+func (g areaGroup) GroupArea() types.Area { return g.area }
 
 type input struct {
 	Name string
@@ -298,17 +298,17 @@ func (s *CommandPublicTestSuite) TestGroupByArea() {
 			doc:  "The password",
 			path: []string{"zzarea", "zzuser", "zzpassword"},
 		},
-		area: area.Security,
+		area: types.AreaSecurity,
 	}
 	command.AddCommands(child, &cobra.Command{Use: "update"})
 	user := areaGroup{
 		group: group{name: "zzuser", doc: "The users", path: []string{"zzarea", "zzuser"}},
-		area:  area.Security,
+		area:  types.AreaSecurity,
 	}
 	command.AddCommands(user, &cobra.Command{Use: "list"})
 	svc := areaGroup{
 		group: group{name: "zzservice", doc: "The services", path: []string{"zzarea", "zzservice"}},
-		area:  area.Services,
+		area:  types.AreaServices,
 	}
 	command.AddCommands(svc, &cobra.Command{Use: "list"})
 	plain := group{name: "zzplain", doc: "No area", path: []string{"zzarea", "zzplain"}}
@@ -323,7 +323,7 @@ func (s *CommandPublicTestSuite) TestGroupByArea() {
 	found, _, err := parent.Find([]string{"zzarea", "zzuser"})
 	s.Require().NoError(err)
 	s.Equal("The users", found.Short)
-	s.Equal(string(area.Security), found.GroupID)
+	s.Equal(string(types.AreaSecurity), found.GroupID)
 
 	found, _, err = parent.Find([]string{"zzarea", "zzplain"})
 	s.Require().NoError(err)
@@ -341,6 +341,27 @@ func (s *CommandPublicTestSuite) TestAttach() {
 		name         string
 		validateFunc func()
 	}{
+		{
+			name: "when the group of the commands is not registered, the start stops with it",
+			validateFunc: func() {
+				var missing *group
+				command.AddCommands(
+					missing,
+					&cobra.Command{Use: "get"},
+					&cobra.Command{Use: "list"},
+				)
+				command.AddCommands(nil, &cobra.Command{Use: "set"})
+				err := wiring.Take()
+				s.ErrorContains(err, "commands get, list: their group is not registered")
+				s.ErrorContains(err, "commands set: their group is not registered")
+
+				parent := &cobra.Command{Use: "client"}
+				s.Require().NoError(command.Attach(parent, command.Deps{}))
+				for _, c := range parent.Commands() {
+					s.NotEqual("get", c.Name())
+				}
+			},
+		},
 		{
 			name: "a group attaches as a command with its doc and its commands",
 			validateFunc: func() {
