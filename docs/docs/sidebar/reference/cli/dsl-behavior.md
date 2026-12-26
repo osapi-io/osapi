@@ -112,3 +112,17 @@ List, describe and validate the behaviors this binary has.
 | ----------- | ------------------------------------------------------------- |
 | Method      | validate                                                      |
 | Description | Check every behavior against the rules the platform relies on |
+
+## [osapi dsl behavior verify](../../usage/cli/dsl/behavior/verify.md)
+
+|             |                                                                                |
+| ----------- | ------------------------------------------------------------------------------ |
+| Method      | verify                                                                         |
+| Description | Run a behavior's reads and write examples on this host, and report what failed |
+| Refuses     | no name                                                                        |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE | HELP                                       |
+| ------ | ------ | -------- | ------------------------------------------ |
+| --name | string | required | The behavior, from osapi dsl behavior list |

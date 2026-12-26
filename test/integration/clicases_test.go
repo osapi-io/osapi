@@ -207,6 +207,12 @@ var cliPolicies = map[string]cliPolicy{
 	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl reconciler create":    {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl behavior verify": {
+		skip: "runs each write example of a behavior on the agent of the host that runs it, " +
+			"which the hub of the lab does not have",
+		elsewhere: "BehaviorSmokeSuite with OSAPI_INTEGRATION_BEHAVIOR, which runs the same " +
+			"runner of internal/behavior/verify",
+	},
 	"dsl docs generate": {
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",

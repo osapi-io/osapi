@@ -61,7 +61,7 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 
 			s.privileged("disable", "sysctl")
 			defer s.privileged("enable", "sysctl")
-			stdout, _, code := runCLIStdin(cl.stdin, cl.args...)
+			stdout, _, code := runCLIStdin(cl.Stdin, cl.Args...)
 			if code == 0 {
 				var body struct {
 					Results []map[string]any `json:"results"`
@@ -88,7 +88,7 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		cl := commandLine(b, m, ex.Input)
 		s.reset(b, ex.Input)
 		defer s.reset(b, ex.Input)
-		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		stdout, stderr, code := runCLIStdin(cl.Stdin, cl.Args...)
 		s.Require().NoError(exitError(code, stderr))
 		var body struct {
 			JobID string `json:"job_id"`
@@ -113,7 +113,7 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		defer s.privileged("enable", "command")
 		// results fails each row that is not ok, so this row reads the
 		// output itself: its rows must be failed.
-		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		stdout, stderr, code := runCLIStdin(cl.Stdin, cl.Args...)
 		s.Require().NoError(exitError(code, stderr))
 		var body struct {
 			Results []map[string]any `json:"results"`
@@ -131,7 +131,7 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		const marker = "osapi-1910-marker"
 		cl := commandLine(b, b.Method("exec"),
 			command.ExecInput{Command: "echo", Args: []string{marker}})
-		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		stdout, stderr, code := runCLIStdin(cl.Stdin, cl.Args...)
 		s.Require().NoError(exitError(code, stderr))
 		var body struct {
 			JobID string `json:"job_id"`

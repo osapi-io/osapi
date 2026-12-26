@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/storekey"
@@ -343,7 +344,31 @@ func behaviorDSLDeps() behaviordsl.Deps {
 			return endpoint.OpenAPI(g)
 		},
 		Platform: func() behavior.PlatformName { return behavior.PlatformName(family.Detect()) },
+		Run:      verify.Binary(executable(), "-f", viper.GetString("osapiFile")),
+		MachineID: func() (string, error) {
+			id, err := identity.GetIdentity(osfs.New(), "")
+			if err != nil {
+				return "", err
+			}
+
+			return id.MachineID, nil
+		},
+		Records: func(ctx context.Context, since time.Time) ([]verify.Record, string) {
+			return verify.Records(ctx, verify.Output, nil, os.Geteuid(), since)
+		},
+		Tracer: startTracer,
 	}
+}
+
+// executable is the path of this binary, which verify runs its commands
+// with, or the name that it ran as when the system does not give the path.
+func executable() string {
+	path, err := os.Executable()
+	if err != nil {
+		return os.Args[0]
+	}
+
+	return path
 }
 
 // reconcilerDSLDeps is what the reconcilerdsl commands use.

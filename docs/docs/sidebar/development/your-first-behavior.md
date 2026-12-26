@@ -381,6 +381,18 @@ osapi client node motd update --target web-01 --value "Back at 5pm."
 
 Notice the second `update` reports no change: the host already has that message.
 
+Then verify the behavior on this host. `osapi dsl behavior verify` runs each
+read and each write example of `motd` on the agent of this host, and removes
+what each example made. It reports each example that failed, or that the policy
+of the agent recorded, with the declaration that its evidence points to. Run it
+with the binary that you started osapi with, because that build has `motd`:
+
+```bash
+osapi dsl behavior verify --name motd --json
+```
+
+[`osapi dsl behavior verify`](../usage/cli/dsl/behavior/verify.md) tells more.
+
 ## What we built
 
 One directory, one import line, and a behavior with:

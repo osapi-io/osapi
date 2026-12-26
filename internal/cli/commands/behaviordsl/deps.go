@@ -21,14 +21,18 @@
 package behaviordsl
 
 import (
+	"context"
+	"time"
+
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/guide"
 )
 
 // Deps is what the methods use: the behaviors, their problems, the config
-// keys their settings are, the spec of the DSL, and what makes a served
-// behavior's part of the OpenAPI spec.
+// keys their settings are, the spec of the DSL, what makes a served
+// behavior's part of the OpenAPI spec, and what verify runs on this host.
 type Deps struct {
 	Behaviors func() []*behavior.Behavior
 	Validate  func() []behavior.Problem
@@ -38,4 +42,16 @@ type Deps struct {
 	// Platform is the platform of this host, which privileges get renders
 	// for when no --platform names one.
 	Platform func() behavior.PlatformName
+	// Run runs a command of this binary, with the config file of the
+	// command that runs: each command of verify, as verify.Binary does.
+	Run func(ctx context.Context, stdin string, args ...string) (string, string, int)
+	// MachineID is the machine ID of this host, which verify finds the
+	// agent of this host by.
+	MachineID func() (string, error)
+	// Records reads the records of the agent's policy on this host since
+	// since, as root, and says from where: verify.Records.
+	Records func(ctx context.Context, since time.Time) ([]verify.Record, string)
+	// Tracer starts the tracer of the service name, and returns what
+	// stops it, as agent start does.
+	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
 }

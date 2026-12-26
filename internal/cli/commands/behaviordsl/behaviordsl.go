@@ -25,6 +25,7 @@ package behaviordsl
 
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	// Each behavior registers itself, so these commands read them.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/checkout"
@@ -38,8 +39,8 @@ var Group = command.Register(command.Define(
 	command.Long("A behavior is one thing that osapi manages on a host, for example kernel\n"+
 		"parameters. [Behaviors](../../../../architecture/behaviors.md) tells more.\n"+
 		"These commands read the definitions in the binary. Thus they need no config\n"+
-		"file and no controller. What they print always agrees with the build that\n"+
-		"you run."),
+		"file and no controller, except verify, which runs the examples through the\n"+
+		"controller. What they print always agrees with the build that you run."),
 	command.Under(command.ParentDSL),
 	command.Uses[Deps](),
 	command.SubDoc("method", "Show one method of a behavior in full"),
@@ -176,4 +177,27 @@ var Group = command.Register(command.Define(
 		Prints(sampleValidate).
 		Example("--json").
 		Handle(Validate),
+	command.Method[VerifyInput, verify.Report]("verify").
+		Short("Run a behavior's reads and write examples on this host, and report what failed").
+		Long("It runs each read of the behavior, and each write example with the calls\n"+
+			"before it, its second run and its reads back, on the agent of this host.\n"+
+			"It runs the commands of this binary through the controller that the config\n"+
+			"names, as a person runs them. Then it removes what each example made, and\n"+
+			"puts back what each example changed. Each command is a request of the API,\n"+
+			"with its audit entry.\n\n"+
+			"It reads the records of the agent's policy on this host as root, with sudo\n"+
+			"when you are not root. It reports each example that failed or that the\n"+
+			"policy recorded, with its rule and the declaration that its evidence\n"+
+			"points to, and exits 1 when one did. `osapi dsl behavior privileges get`\n"+
+			"shows what the behavior declares.\n\n"+
+			"`go test` runs the same examples on a fake host. Only a real host shows the\n"+
+			"sandbox of the agent's unit, the units of the broker and the security\n"+
+			"module. The integration suite of osapi gives the same report with\n"+
+			"`OSAPI_INTEGRATION_BEHAVIOR`.").
+		Example("--name sysctl").
+		Prints(sampleVerify).
+		Example("--name sysctl --json").
+		Fails("no name", VerifyInput{}).
+		NoAudit("each command that it runs is a request of the API, which writes its own audit entry").
+		Handle(Verify),
 ))
