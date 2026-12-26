@@ -182,6 +182,14 @@ export function FactInput({
                     <span className="text-small text-text-muted">
                       {f.description}
                     </span>
+                    {f.fields && (
+                      <span className="text-small text-text-muted">
+                        In a template:{" "}
+                        {Object.entries(f.fields)
+                          .map(([name, field]) => `${name} ${field}`)
+                          .join(", ")}
+                      </span>
+                    )}
                   </PopoverItem>
                 ))
               )}

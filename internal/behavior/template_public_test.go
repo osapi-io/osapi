@@ -413,6 +413,12 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			wantMsg: "content: reads .Nmae on facts.NetworkInterface, which has no field Nmae",
 		},
 		{
+			name: "when a range over a fact reads a field by its JSON name, it names the field",
+			in:   deployIn{Content: `{{range .Fact "interfaces"}}{{.ipv4}}{{end}}`},
+			wantMsg: "content: reads .ipv4 on facts.NetworkInterface, which has no field ipv4: " +
+				"the field of the JSON name ipv4 is .IPv4",
+		},
+		{
 			name:    "when a with over a fact reads a field of a field that is not a struct",
 			in:      deployIn{Content: `{{with .Fact "interface.primary"}}{{.Name}}{{end}}`},
 			wantMsg: "content: reads .Name on string, which has no field Name",

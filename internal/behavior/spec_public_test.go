@@ -360,8 +360,12 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 				s.Contains(got, "cpu.count (int): Number of logical CPUs.")
 				s.Contains(
 					got,
+					"Its fields in a template: name .Name, ipv4 .IPv4, ipv6 .IPv6, mac .MAC, family .Family.",
+				)
+				s.Contains(
+					got,
 					"The keys of the gohai extensions: test.raid (collectorstest.Raid): "+
-						"The fact of the gohai extension test.raid. test.raid.disks "+
+						"The fact of the gohai extension test.raid. Its fields in a template: disks .Disks. test.raid.disks "+
 						"([]string): The field disks of the fact of the gohai extension test.raid.",
 				)
 			},

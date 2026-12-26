@@ -223,9 +223,10 @@ a list that a fact gives, and reads the fields of each item:
 is a built-in key, such as `arch`, `cpu.count` or `interface.primary`, or a key
 of a gohai extension, such as `acme.raid.disks`. The value has the Go type of
 the key, which `osapi client agent facts list` shows: `cpu.count` is an `int`,
-and `interfaces` is a list of `facts.NetworkInterface`, with the fields `Name`,
-`IPv4`, `IPv6`, `MAC` and `Family`. Thus a template compares a number as a
-number, and goes over a list with `range`:
+and `interfaces` is a list of `facts.NetworkInterface`. A template reads a field
+by its Go name, such as `.IPv4`. `osapi client agent facts list` and the fact
+picker of the UI show it beside the JSON name of the field, `ipv4`. Thus a
+template compares a number as a number, and goes over a list with `range`:
 
 ```text
 arch = {{ .Fact "arch" }}

@@ -23,11 +23,12 @@ The command prints:
 
 ```ansi
 $ osapi client agent facts list
-[1;38;2;0;213;255mFact keys (3):[0m
-  [38;2;10;143;176mREFERENCE                [0m[38;2;10;143;176mDESCRIPTION                                                    [0m[38;2;10;143;176mTYPE[0m
-  @fact.hostname           Agent hostname                                                 [1mstring[0m
-  @fact.interface.primary  Primary network interface name                                 [1mstring[0m
-  @fact.acme.raid.disks    The field disks of the fact of the gohai extension acme.raid.  [1m[]string[0m
+[1;38;2;0;213;255mFact keys (4):[0m
+  [38;2;10;143;176mREFERENCE                [0m[38;2;10;143;176mDESCRIPTION                                                         [0m[38;2;10;143;176mTYPE                      [0m[38;2;10;143;176mFIELDS[0m
+  @fact.hostname           Agent hostname                                                      [1mstring[0m
+  @fact.interface.primary  Primary network interface name                                      [1mstring[0m
+  @fact.interfaces         Network interfaces, each with its Name, IPv4, IPv6, MAC and Family  [1m[]facts.NetworkInterface[0m  family:.Family, ipv4:.IPv4, ipv6:.IPv6, mac:.MAC, name:.Name
+  @fact.acme.raid.disks    The field disks of the fact of the gohai extension acme.raid.       [1m[]string[0m
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -50,12 +51,25 @@ With `--json`, the API's response:
       "builtin": true
     },
     {
+      "key": "interfaces",
+      "description": "Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
+      "type": "[]facts.NetworkInterface",
+      "builtin": true,
+      "fields": {
+        "family": ".Family",
+        "ipv4": ".IPv4",
+        "ipv6": ".IPv6",
+        "mac": ".MAC",
+        "name": ".Name"
+      }
+    },
+    {
       "key": "acme.raid.disks",
       "description": "The field disks of the fact of the gohai extension acme.raid.",
       "type": "[]string"
     }
   ],
-  "total_items": 3
+  "total_items": 4
 }
 ```
 

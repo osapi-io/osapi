@@ -21,6 +21,7 @@
 package behavior
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/facts"
@@ -766,7 +767,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTemplate,
 			Name: `.Fact "<key>"`,
-			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, with the Go type of the key: .Fact \"cpu.count\" is an int, and range .Fact \"interfaces\" reads each interface with its fields, such as .Name. A key of a gohai extension, such as .Fact \"acme.raid.disks\", has the type of its fact. The API refuses a key that is not a fact key of the binary, and a field that the type does not have. A template reads a list or an object only with .Fact: an @fact.<key> reference takes a key of one value.",
+			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, with the Go type of the key: .Fact \"cpu.count\" is an int, and range .Fact \"interfaces\" reads each interface with its fields, such as .Name. A key of a gohai extension, such as .Fact \"acme.raid.disks\", has the type of its fact. A template reads a field by its Go name, such as .IPv4, which osapi client agent facts list shows beside its JSON name, ipv4. The API refuses a key that is not a fact key of the binary, and a field that the type does not have. A template reads a list or an object only with .Fact: an @fact.<key> reference takes a key of one value.",
 			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
 		},
 		{
@@ -846,7 +847,7 @@ func extensionKeysText() string {
 	builtIn := facts.BuiltInKeys()
 	parts := make([]string, 0, len(builtIn))
 	for _, k := range builtIn {
-		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+".")
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+"."+fieldsText(k.Type))
 	}
 	text := "The built-in keys: " + strings.Join(parts, " ")
 	keys, err := extensionKeysFn()
@@ -858,8 +859,26 @@ func extensionKeysText() string {
 	}
 	parts = make([]string, 0, len(keys))
 	for _, k := range keys {
-		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description)
+		parts = append(parts, k.Key+" ("+k.Type.String()+"): "+k.Description+fieldsText(k.Type))
 	}
 
 	return text + " The keys of the gohai extensions: " + strings.Join(parts, " ")
+}
+
+// fieldsText is the fields of a list or an object fact of type t, each by
+// its JSON name with the name that a template reads, as a sentence of the
+// spec, or "" for a fact of one value.
+func fieldsText(
+	t reflect.Type,
+) string {
+	fields := facts.Fields(t)
+	if len(fields) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(fields))
+	for _, f := range fields {
+		parts = append(parts, f.Name+" ."+f.Template)
+	}
+
+	return " Its fields in a template: " + strings.Join(parts, ", ") + "."
 }

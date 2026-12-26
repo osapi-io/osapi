@@ -1147,20 +1147,24 @@ Use: For a value that names the host.
 A fact of the agent that renders the template, by the key of its @fact.
 reference, with the Go type of the key: .Fact "cpu.count" is an int, and range
 .Fact "interfaces" reads each interface with its fields, such as .Name. A key of
-a gohai extension, such as .Fact "acme.raid.disks", has the type of its fact.
-The API refuses a key that is not a fact key of the binary, and a field that the
-type does not have. A template reads a list or an object only with .Fact: an
-@fact.&lt;key&gt; reference takes a key of one value. The built-in keys:
-interface.primary (string): Primary network interface name. hostname (string):
-Agent hostname. arch (string): CPU architecture. kernel (string): Kernel
-version. fqdn (string): Fully qualified domain name. containerized (bool):
-Whether the agent is running inside a container. cpu.count (int): Number of
-logical CPUs. service.manager (string): Service manager, such as systemd.
-package.manager (string): Package manager, such as apt or dnf. interfaces
-(\[]facts.NetworkInterface): Network interfaces, each with its Name, IPv4, IPv6,
-MAC and Family. routes (\[]facts.Route): Routing table, each route with its
-Destination, Gateway, Interface, Mask and Metric. This binary has no gohai
-extension.
+a gohai extension, such as .Fact "acme.raid.disks", has the type of its fact. A
+template reads a field by its Go name, such as .IPv4, which osapi client agent
+facts list shows beside its JSON name, ipv4. The API refuses a key that is not a
+fact key of the binary, and a field that the type does not have. A template
+reads a list or an object only with .Fact: an @fact.&lt;key&gt; reference takes
+a key of one value. The built-in keys: interface.primary (string): Primary
+network interface name. hostname (string): Agent hostname. arch (string): CPU
+architecture. kernel (string): Kernel version. fqdn (string): Fully qualified
+domain name. containerized (bool): Whether the agent is running inside a
+container. cpu.count (int): Number of logical CPUs. service.manager (string):
+Service manager, such as systemd. package.manager (string): Package manager,
+such as apt or dnf. interfaces (\[]facts.NetworkInterface): Network interfaces,
+each with its Name, IPv4, IPv6, MAC and Family. Its fields in a template: name
+.Name, ipv4 .IPv4, ipv6 .IPv6, mac .MAC, family .Family. routes
+(\[]facts.Route): Routing table, each route with its Destination, Gateway,
+Interface, Mask and Metric. Its fields in a template: destination .Destination,
+gateway .Gateway, interface .Interface, mask .Mask, metric .Metric. This binary
+has no gohai extension.
 
 Use: For a fact that differs from host to host, with the key of osapi client
 agent facts list.

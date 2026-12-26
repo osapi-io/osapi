@@ -107,6 +107,14 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 					Type:        "int",
 					Builtin:     true,
 				}, got.Items[6])
+				s.Equal(map[string]string{
+					"name":   ".Name",
+					"ipv4":   ".IPv4",
+					"ipv6":   ".IPv6",
+					"mac":    ".MAC",
+					"family": ".Family",
+				}, got.Items[9].Fields)
+				s.Equal(map[string]string{"disks": ".Disks"}, got.Items[builtIn].Fields)
 				s.Equal(agent.FactKeyEntry{
 					Key:         collectorstest.Name + ".disks",
 					Description: "The field disks of the fact of the gohai extension test.raid.",

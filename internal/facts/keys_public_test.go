@@ -288,6 +288,41 @@ func (s *KeysPublicTestSuite) TestKeysOf() {
 	}
 }
 
+func (s *KeysPublicTestSuite) TestFields() {
+	tests := []struct {
+		name string
+		t    reflect.Type
+		want []facts.Field
+	}{
+		{
+			name: "when a fact is a list of objects, it has the fields of each item",
+			t:    reflect.TypeFor[[]facts.Route](),
+			want: []facts.Field{
+				{Name: "destination", Template: "Destination", Type: reflect.TypeFor[string]()},
+				{Name: "gateway", Template: "Gateway", Type: reflect.TypeFor[string]()},
+				{Name: "interface", Template: "Interface", Type: reflect.TypeFor[string]()},
+				{Name: "mask", Template: "Mask", Type: reflect.TypeFor[string]()},
+				{Name: "metric", Template: "Metric", Type: reflect.TypeFor[int]()},
+			},
+		},
+		{
+			name: "when a fact is an object behind a pointer in a map, it has its fields",
+			t:    reflect.TypeFor[map[string]*collectorstest.Raid](),
+			want: []facts.Field{
+				{Name: "disks", Template: "Disks", Type: reflect.TypeFor[[]string]()},
+			},
+		},
+		{name: "when a fact is one value, it has none", t: reflect.TypeFor[int]()},
+		{name: "when a fact is a list of values, it has none", t: reflect.TypeFor[[]string]()},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, facts.Fields(tt.t))
+		})
+	}
+}
+
 func (s *KeysPublicTestSuite) TestType() {
 	tests := []struct {
 		name     string

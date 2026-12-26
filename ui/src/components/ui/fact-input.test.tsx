@@ -15,6 +15,13 @@ const facts: FactKeyEntry[] = [
       "The field disks of the fact of the gohai extension acme.raid.",
     type: "[]string",
   },
+  {
+    key: "interfaces",
+    description: "Network interfaces",
+    type: "[]facts.NetworkInterface",
+    builtin: true,
+    fields: { ipv4: ".IPv4", name: ".Name" },
+  },
 ];
 
 void mock.module("@/hooks/use-facts", () => ({ useFacts: () => ({ facts }) }));
@@ -31,5 +38,14 @@ describe("FactInput", () => {
       expect(screen.getByText(f.type)).toBeTruthy();
       expect(screen.getByText(f.description ?? "")).toBeTruthy();
     }
+  });
+
+  test("the picker shows the name that a template reads beside each JSON name", () => {
+    render(<FactInput value="" onChange={() => {}} />);
+    fireEvent.click(screen.getByTitle("Insert @fact reference"));
+
+    expect(
+      screen.getByText("In a template: ipv4 .IPv4, name .Name"),
+    ).toBeTruthy();
   });
 });

@@ -28,6 +28,7 @@ package agent
 
 import (
 	"context"
+	"reflect"
 
 	factskeys "github.com/osapi-io/osapi/internal/facts"
 )
@@ -50,21 +51,32 @@ func Facts(
 	builtIn := factskeys.BuiltInKeys()
 	keys := make([]FactKeyEntry, 0, len(builtIn)+len(exts))
 	for _, k := range builtIn {
-		keys = append(keys, FactKeyEntry{
-			Key:         k.Key,
-			Description: k.Description,
-			Type:        k.Type.String(),
-			Builtin:     true,
-		})
+		keys = append(keys, entry(k.Key, k.Description, k.Type, true))
 	}
 	for _, k := range exts {
-		keys = append(
-			keys,
-			FactKeyEntry{Key: k.Key, Description: k.Description, Type: k.Type.String()},
-		)
+		keys = append(keys, entry(k.Key, k.Description, k.Type, false))
 	}
 
 	return FactKeysResponse{Items: keys, TotalItems: len(keys)}, nil
+}
+
+// entry is the fact key key, with the fields of a list or an object fact
+// of type t and the name of each in a template.
+func entry(
+	key string,
+	description string,
+	t reflect.Type,
+	builtIn bool,
+) FactKeyEntry {
+	e := FactKeyEntry{Key: key, Description: description, Type: t.String(), Builtin: builtIn}
+	for _, f := range factskeys.Fields(t) {
+		if e.Fields == nil {
+			e.Fields = map[string]string{}
+		}
+		e.Fields[f.Name] = "." + f.Template
+	}
+
+	return e
 }
 
 // FactsInput is the input of facts, which has none.
@@ -79,16 +91,17 @@ type FactKeysResponse struct {
 
 // FactKeyEntry is one fact key.
 type FactKeyEntry struct {
-	Key         string `json:"key"                   doc:"The fact key, such as 'interface.primary'."            label:"Reference" prefix:"@fact."`
-	Description string `json:"description,omitempty" doc:"Human-readable description of the fact."`
-	Type        string `json:"type"                  doc:"The Go type of the value, such as string or []string."`
-	Builtin     bool   `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                    render:"-"`
+	Key         string            `json:"key"                   doc:"The fact key, such as 'interface.primary'."                                                                                  label:"Reference" prefix:"@fact."`
+	Description string            `json:"description,omitempty" doc:"Human-readable description of the fact."`
+	Type        string            `json:"type"                  doc:"The Go type of the value, such as string or []string."`
+	Builtin     bool              `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                                                                                          render:"-"`
+	Fields      map[string]string `json:"fields,omitempty"      doc:"The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4."`
 }
 
 // sampleFacts is the sample answer of the list example, which the docs page
 // of the command shows as the CLI prints it.
 var sampleFacts = FactKeysResponse{
-	TotalItems: 3,
+	TotalItems: 4,
 	Items: []FactKeyEntry{
 		{Key: "hostname", Description: "Agent hostname", Type: "string", Builtin: true},
 		{
@@ -96,6 +109,19 @@ var sampleFacts = FactKeysResponse{
 			Description: "Primary network interface name",
 			Type:        "string",
 			Builtin:     true,
+		},
+		{
+			Key:         "interfaces",
+			Description: "Network interfaces, each with its Name, IPv4, IPv6, MAC and Family",
+			Type:        "[]facts.NetworkInterface",
+			Builtin:     true,
+			Fields: map[string]string{
+				"name":   ".Name",
+				"ipv4":   ".IPv4",
+				"ipv6":   ".IPv6",
+				"mac":    ".MAC",
+				"family": ".Family",
+			},
 		},
 		{
 			Key:         "acme.raid.disks",

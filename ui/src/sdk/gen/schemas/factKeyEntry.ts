@@ -4,12 +4,15 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { FactKeyEntryFields } from './factKeyEntryFields';
 
 export interface FactKeyEntry {
   /** Whether this is a built-in fact key. */
   builtin?: boolean;
   /** Human-readable description of the fact. */
   description?: string;
+  /** The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4. */
+  fields?: FactKeyEntryFields;
   /** The fact key, such as 'interface.primary'. */
   key: string;
   /** The Go type of the value, such as string or []string. */
