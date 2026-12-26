@@ -27,27 +27,32 @@
 // list of areas, so a change here changes each of them together.
 package area
 
-import "strings"
+import (
+	"strings"
 
-// Name is the name of an area, one of All.
-type Name string
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// Name is the name of an area, one of All. It is types.Area, so that an
+// extension declares its area with a type of the SDK.
+type Name = types.Area
 
 // The areas.
 const (
-	Services    Name = "services"
-	Software    Name = "software"
-	Config      Name = "config"
-	Node        Name = "node"
-	Logs        Name = "logs"
-	Networking  Name = "networking"
-	Security    Name = "security"
-	Containers  Name = "containers"
-	ObjectStore Name = "objectstore"
-	Secrets     Name = "secrets"
-	Command     Name = "command"
-	Hardware    Name = "hardware"
-	Audit       Name = "audit"
-	Fleet       Name = "fleet"
+	Services    = types.AreaServices
+	Software    = types.AreaSoftware
+	Config      = types.AreaConfig
+	Node        = types.AreaNode
+	Logs        = types.AreaLogs
+	Networking  = types.AreaNetworking
+	Security    = types.AreaSecurity
+	Containers  = types.AreaContainers
+	ObjectStore = types.AreaObjectStore
+	Secrets     = types.AreaSecrets
+	Command     = types.AreaCommand
+	Hardware    = types.AreaHardware
+	Audit       = types.AreaAudit
+	Fleet       = types.AreaFleet
 )
 
 // Area is one area: its name, and the label that a reader sees.

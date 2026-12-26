@@ -62,7 +62,7 @@ var definitions = []string{
 // compiles; this test is the guard.
 var typed = map[string]bool{
 	"github.com/osapi-io/osapi/internal/behavior.PlatformName": true,
-	"github.com/osapi-io/osapi/internal/area.Name":             true,
+	"github.com/osapi-io/osapi/pkg/sdk/types.Area":             true,
 	"github.com/osapi-io/osapi/pkg/sdk/types.Verb":             true,
 	"github.com/osapi-io/osapi/pkg/sdk/types.MethodKind":       true,
 	"github.com/osapi-io/osapi/internal/behavior.Placement":    true,
@@ -113,7 +113,7 @@ func (s *DocPublicTestSuite) TestFindsALiteral() {
 	}
 	s.Equal([]string{
 		"literals.go:32: \"debain\" as behavior.PlatformName",
-		"literals.go:33: \"hardwar\" as area.Name",
+		"literals.go:33: \"hardwar\" as types.Area",
 		"literals.go:34: \"helth:read\" as types.Permission",
 		"literals.go:37: \"raw\" as types.ContentType",
 	}, found)

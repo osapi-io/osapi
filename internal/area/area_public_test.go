@@ -62,11 +62,15 @@ func (s *AreaPublicTestSuite) TestAll() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			seen := map[area.Name]bool{}
+			names := make([]area.Name, 0, len(area.All))
 			for _, a := range area.All {
 				s.NotEmpty(a.Label, a.Name)
 				s.False(seen[a.Name], a.Name)
 				seen[a.Name] = true
+				names = append(names, a.Name)
 			}
+			// The SDK's type has the same areas, in the same order.
+			s.Equal(area.Name("").Values(), names)
 		})
 	}
 }

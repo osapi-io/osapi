@@ -1963,6 +1963,19 @@ Use: A field that takes one of these values: types.AgentState with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.Area`
+
+Area is an area of osapi, which groups its behaviors and its endpoint groups: a
+section of the Behaviors page of the UI, a folder of the pages of the SDK and of
+the reference pages, and a section of the menus of the docs site. Each behavior
+and each endpoint group declares one, an extension too. Values: services,
+software, config, node, logs, networking, security, containers, objectstore,
+secrets, command, hardware, audit, fleet.
+
+Use: A field that takes one of these values: types.Area with validate:"enum". A
+closed set that pkg/sdk/types does not have is a named type with Values and
+Valid in the package's types.go; validate refuses oneof.
+
 ### `types.ColumnKind`
 
 ColumnKind is what a field of an answer holds. Values: value, values, object,
