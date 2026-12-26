@@ -33,9 +33,9 @@ List, describe and check the Go SDK in this binary: its types and its services.
 
 ### Flags (1)
 
-| FLAG   | TYPE   | VALIDATE | HELP                                                        |
-| ------ | ------ | -------- | ----------------------------------------------------------- |
-| --name | string | required | A type, such as ContentType, or a service, such as Hostname |
+| FLAG   | TYPE   | VALIDATE | HELP                                                                                                          |
+| ------ | ------ | -------- | ------------------------------------------------------------------------------------------------------------- |
+| --name | string | required | A type, such as ContentType, a service, such as Hostname, or a package of the extension kit, such as behavior |
 
 ## [osapi sdk spec get](../../usage/cli/sdk/spec/get.md)
 

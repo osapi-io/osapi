@@ -2,17 +2,21 @@
 name: osapi-sdk
 description: >-
   Write a Go program that calls osapi through its SDK, pkg/sdk: the client of
-  the API and the types of its values. Use when asked to call osapi from Go,
-  to automate osapi in a program, or to read what the SDK can do. Do not use to
-  run osapi commands by hand (the osapi skill) or to change the code of osapi.
+  the API and the types of its values. Also read the extension kit of the SDK,
+  the packages that a behavior, an endpoint group or a reconciler is written
+  on. Use when asked to call osapi from Go, to automate osapi in a program, or
+  to read what the SDK can do. Do not use to run osapi commands by hand (the
+  osapi skill) or to change the code of osapi.
 ---
 
 # osapi SDK
 
-The Go SDK is two packages. `github.com/osapi-io/osapi/pkg/sdk/client` calls the
+The Go SDK has three parts. `github.com/osapi-io/osapi/pkg/sdk/client` calls the
 API of the controller. `github.com/osapi-io/osapi/pkg/sdk/types` has the
 vocabulary of the API: the permissions, the roles, the targets and each closed
 set of values, as types with constants.
+`github.com/osapi-io/osapi/pkg/sdk/extension` is the kit that the parts of osapi
+are written on ([The extension kit](#the-extension-kit)).
 
 ## Rules
 
@@ -25,9 +29,11 @@ set of values, as types with constants.
    - `osapi sdk get --name <Service> --json`: each method of a service, with the
      permission that it needs, its route, its input and its result.
    - `osapi sdk get --name <Type> --json`: the values of a type.
+   - `osapi sdk get --name <package> --json`: each name of a package of the
+     extension kit, with its declaration and its doc.
 
-   A program can read the same from the SDK: `types.All()` and
-   `client.Services()`.
+   A program can read the same from the SDK: `types.All()`, `client.Services()`
+   and `extension.Packages()`.
 
 2. **Use a type, never a string.** For each value of a closed set, use the
    constant of its type, such as `types.ContentRaw` or `types.TargetAll`. A
@@ -82,6 +88,25 @@ if err != nil {
 }
 job, err := c.Job.Wait(ctx, resp.Data.JobID)
 ```
+
+## The extension kit
+
+The built-in behaviors, endpoint groups and reconcilers of osapi are written on
+these packages. Each name is its own type, so a program outside osapi can use
+each one:
+
+- `github.com/osapi-io/osapi/pkg/sdk/extension/behavior`: the DSL of a behavior,
+  its methods and examples, and the `Host` of its provider.
+- `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
+  group and its methods.
+- `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a
+  reconciler and its handler.
+- `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
+  fails a test with each problem of a behavior, and `Problems(b)` returns them.
+
+Read the names of a package from the binary, with
+`osapi sdk get --name behavior --json`. Each release of osapi can change the kit
+until the first version of osapi is complete.
 
 `osapi sdk validate` checks that the SDK of the build agrees with its rules.
 

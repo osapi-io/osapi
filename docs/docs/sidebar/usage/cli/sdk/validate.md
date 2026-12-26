@@ -7,9 +7,10 @@ rule, and exits 1 when a rule fails.
 
 The rules:
 
-- `doc`: Each type, each service and each method of the SDK says what it is.
-  Fix: Give the type a doc comment, or the schema or the operation of the spec a
-  description, and run just generate.
+- `doc`: Each type, each service and each method of the SDK says what it is, and
+  each package of the extension kit and each of its names. Fix: Give the type,
+  the package or the name a doc comment, or the schema or the operation of the
+  spec a description, and run just generate.
 - `values`: Each type for values has at least one value. Fix: Give the type
   constants and list them in its Values.
 - `example`: Each method of the client has an example, which examples/sdk/client
@@ -37,8 +38,9 @@ The command prints:
 ```ansi
 $ osapi sdk validate
 [1;38;2;0;213;255mValidation:[0m
-  [38;2;10;143;176mTypes:[0m     25
+  [38;2;10;143;176mTypes:[0m     26
   [38;2;10;143;176mServices:[0m  1
+  [38;2;10;143;176mPackages:[0m  4
   [38;2;10;143;176mValid:[0m     yes
 ```
 
@@ -46,8 +48,9 @@ With `--json`, the command prints:
 
 ```json
 {
-  "types": 25,
+  "types": 26,
   "services": 1,
+  "packages": 4,
   "valid": true
 }
 ```

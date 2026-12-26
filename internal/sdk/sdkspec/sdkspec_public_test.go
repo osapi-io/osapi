@@ -27,6 +27,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -43,9 +44,18 @@ func (s *SDKSpecPublicTestSuite) TestSpec() {
 		[]client.ServiceSpec{
 			{Name: "Hostname", Doc: "The hostname.", Methods: []client.MethodSpec{{Name: "Get"}}},
 		},
+		[]extension.PackageSpec{{
+			Name:     "behavior",
+			Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+			Synopsis: "Package behavior is a DSL.",
+		}},
 	)
 
-	s.Len(spec.Of(sdkspec.KindPackage), 2)
+	s.Len(spec.Of(sdkspec.KindPackage), 3)
+	kit := spec.Of(sdkspec.KindKit)
+	s.Require().Len(kit, 1)
+	s.Equal("github.com/osapi-io/osapi/pkg/sdk/extension/behavior", kit[0].Name)
+	s.Equal("Package behavior is a DSL.", kit[0].Does)
 	calls := spec.Of(sdkspec.KindCall)
 	s.Require().Len(calls, 4)
 	s.Equal("NoWait: true", calls[2].Name)
@@ -64,12 +74,22 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 		name  string
 		ts    []types.TypeSpec
 		ss    []client.ServiceSpec
+		ps    []extension.PackageSpec
 		rules []string
 	}{
 		{
 			name: "when it is the SDK of this build, nothing breaks a rule",
 			ts:   types.All(),
 			ss:   client.Services(),
+			ps:   extension.Packages(),
+		},
+		{
+			name: "when a package of the kit and one of its names have no doc, both are reported",
+			ps: []extension.PackageSpec{{
+				Name:  "behavior",
+				Names: []extension.NameSpec{{Name: "Define"}, {Name: "Register", Doc: "Adds it."}},
+			}},
+			rules: []string{sdkspec.RuleDoc, sdkspec.RuleDoc},
 		},
 		{
 			name:  "when a type has no doc and no values, both are reported",
@@ -96,7 +116,7 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got []string
-			for _, p := range sdkspec.Validate(tc.ts, tc.ss) {
+			for _, p := range sdkspec.Validate(tc.ts, tc.ss, tc.ps) {
 				got = append(got, p.Rule)
 				s.NotEmpty(p.Fix, "each problem has its fix")
 			}

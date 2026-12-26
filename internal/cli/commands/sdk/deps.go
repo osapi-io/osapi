@@ -22,6 +22,7 @@ package sdk
 
 import (
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -31,4 +32,7 @@ type Deps struct {
 	Types func() []types.TypeSpec
 	// Services are the services of the client, client.Services in the binary.
 	Services func() []client.ServiceSpec
+	// Packages are the packages of the extension kit, extension.Packages in
+	// the binary.
+	Packages func() []extension.PackageSpec
 }
