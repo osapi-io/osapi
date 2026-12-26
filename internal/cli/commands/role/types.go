@@ -46,5 +46,5 @@ type GetInput struct {
 // ListOutput is each role: the built-in ones, then those of the config.
 type ListOutput struct {
 	_     struct{} `title:"Roles"`
-	Roles []Role   `              json:"roles"`
+	Items []Role   `              json:"items"`
 }

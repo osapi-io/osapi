@@ -400,10 +400,13 @@ the agent. Enable each behavior that a caller uses, not the internal behaviors
 that it uses. A behavior gets the read steps of each behavior that it uses, and
 the calls and the write steps that it names from it. For example, `dns` gets the
 `apply` and `generate` calls of `netconfig`, so enabling `dns` is enough.
-`osapi agent privileged list` shows the enabled behaviors and the behaviors that
-they reach. The broker reads the list at each request, so a change has an effect
-at once. When a behavior reads through a group, enabling it adds the group to
-the agent's unit, and the command restarts the agent.
+`osapi agent privileged list` shows a row for each behavior that the list
+enables, and for each behavior that an enabled behavior uses. The `GRANTED`
+column tells if the broker runs the work of the behavior. A name in the list
+that is not a behavior of this binary is not granted. The broker reads the list
+at each request, so a change has an effect at once. When a behavior reads
+through a group, enabling it adds the group to the agent's unit, and the command
+restarts the agent.
 
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
