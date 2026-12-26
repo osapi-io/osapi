@@ -98,7 +98,7 @@ func SetExtensionKeysErr(
 // ErrExtensionKeys is an error of the fact keys of the gohai extensions.
 var ErrExtensionKeys = errors.New("no catalog")
 
-// ResetExtensionKeysFn puts facts.ExtensionKeys back.
-func ResetExtensionKeysFn() {
+// ResetExtensionKeysErr puts facts.ExtensionKeys back.
+func ResetExtensionKeysErr() {
 	extensionKeysFn = facts.ExtensionKeys
 }

@@ -274,9 +274,9 @@ func (a *Agent) leaveOutFact(
 		slog.String("extension", name), slog.String("status", string(status)),
 		slog.String("error", why))
 	trace.SpanFromContext(ctx).AddEvent("facts.extension_left_out", trace.WithAttributes(
-		attribute.String("extension", name),
-		attribute.String("status", string(status)),
-		attribute.String("error", why),
+		attribute.String("osapi.extension", name),
+		attribute.String("osapi.status", string(status)),
+		attribute.String("osapi.error", why),
 	))
 
 	return incompleteFact(name, status, why)

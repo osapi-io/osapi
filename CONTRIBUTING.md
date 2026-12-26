@@ -397,13 +397,13 @@ such as the TypeScript permissions of the UI, does not use jen.
 
 ### Descriptions as data
 
-Each DSL, the Go SDK and gohai's collectors describe themselves as data, and the
-binary prints it: `osapi dsl <dsl>`, `osapi sdk` and `osapi agent collector`,
-each with `list`, `get --name`, `spec get` and `validate`. Change the data (a
-spec term, a check, a doc comment, an example), never a copy of it. A new part
-that describes itself gets the four commands in the same change, and
-`cmd/root_test.go` fails without them. A change to a collector goes in gohai
-first. The rule is in
+Each DSL, the Go SDK, gohai's collectors and the gohai extensions of the binary
+describe themselves as data, and the binary prints it: `osapi dsl <dsl>`,
+`osapi sdk`, `osapi agent collector` and `osapi agent extension`, each with
+`list`, `get --name`, `spec get` and `validate`. Change the data (a spec term, a
+check, a doc comment, an example), never a copy of it. A new part that describes
+itself gets the four commands in the same change, and `cmd/root_test.go` fails
+without them. A change to a collector goes in gohai first. The rule is in
 [Keep the descriptions in sync](https://github.com/osapi-io/specs/blob/main/CONTRIBUTING.md#keep-the-descriptions-in-sync).
 
 ### Test doubles

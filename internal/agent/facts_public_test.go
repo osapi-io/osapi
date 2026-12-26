@@ -461,9 +461,9 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			} else {
 				s.Require().Len(events, 1)
 				s.Equal("facts.extension_left_out", events[0].Name)
-				s.Equal(collectorstest.Name, attrs(events[0].Attributes)["extension"])
-				s.Contains(attrs(events[0].Attributes)["error"], tt.wantLeftOut)
-				s.NotEmpty(attrs(events[0].Attributes)["status"])
+				s.Equal(collectorstest.Name, attrs(events[0].Attributes)["osapi.extension"])
+				s.Contains(attrs(events[0].Attributes)["osapi.error"], tt.wantLeftOut)
+				s.NotEmpty(attrs(events[0].Attributes)["osapi.status"])
 				s.Contains(s.logs.String(), "leave out the fact of a gohai extension")
 				s.Contains(s.logs.String(), "extension="+collectorstest.Name)
 			}

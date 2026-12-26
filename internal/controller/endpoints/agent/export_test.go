@@ -29,7 +29,7 @@ func SetExtensionKeysErr(
 	extensionKeysFn = func() ([]factskeys.ExtensionKey, error) { return nil, err }
 }
 
-// ResetExtensionKeysFn puts facts.ExtensionKeys back.
-func ResetExtensionKeysFn() {
+// ResetExtensionKeysErr puts facts.ExtensionKeys back.
+func ResetExtensionKeysErr() {
 	extensionKeysFn = factskeys.ExtensionKeys
 }

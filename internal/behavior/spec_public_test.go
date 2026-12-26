@@ -319,6 +319,10 @@ func (s *SpecPublicTestSuite) TestCurrentChainSpec() {
 	}
 }
 
+func (s *SpecPublicTestSuite) TearDownSubTest() {
+	behavior.ResetExtensionKeysErr()
+}
+
 func (s *SpecPublicTestSuite) TestCurrentSpec() {
 	behavior.Reset()
 	defer behavior.Reset()
@@ -326,42 +330,77 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 		behavior.Read("get", get), behavior.Write("update", set)))
 	behavior.Register(behavior.Define("kv", "Key values", behavior.Node, behavior.Read("get", get)))
 
-	spec := behavior.CurrentSpec()
-
-	s.Empty(spec.Of(behavior.KindBlock))
-
-	for _, t := range behavior.CurrentSpec("architecture", "fqdn").Of(behavior.KindTemplate) {
-		if t.Name == ".Facts.<key>" {
-			s.Contains(t.Does, "The keys: architecture, fqdn.")
-		}
-	}
-	for _, t := range behavior.Spec.Of(behavior.KindTemplate) {
-		s.NotContains(t.Does, "The keys:")
-	}
-
-	// The keys of .Fact are those of the gohai extensions of the binary.
-	fact := func() string {
-		for _, t := range behavior.CurrentSpec().Of(behavior.KindTemplate) {
-			if t.Name == `.Fact "<key>"` {
+	// term is the Does of the template term name of spec.
+	term := func(spec guide.Spec, name string) string {
+		for _, t := range spec.Of(behavior.KindTemplate) {
+			if t.Name == name {
 				return t.Does
 			}
 		}
 
 		return ""
 	}
-	s.Contains(fact(), "The built-in keys: interface.primary, hostname, arch, kernel, fqdn, "+
-		"containerized.")
-	s.Contains(
-		fact(),
-		"The keys of the gohai extensions: test.raid (collectorstest.Raid): The fact of the gohai "+
-			"extension test.raid, as compact JSON. test.raid.disks ([]string): The field disks of "+
-			"the fact of the gohai extension test.raid.",
-	)
-	defer behavior.ResetExtensionKeysFn()
-	behavior.SetExtensionKeysErr(nil)
-	s.Contains(fact(), "This binary has no gohai extension.")
-	behavior.SetExtensionKeysErr(behavior.ErrExtensionKeys)
-	s.Contains(fact(), "The keys of the gohai extensions failed: no catalog.")
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func()
+	}{
+		{
+			name: "when the behaviors have no block, the spec has none",
+			validateFunc: func() {
+				s.Empty(behavior.CurrentSpec().Of(behavior.KindBlock))
+			},
+		},
+		{
+			name: "when it gets the keys of .Facts, the term of .Facts lists them",
+			validateFunc: func() {
+				s.Contains(term(behavior.CurrentSpec("architecture", "fqdn"), ".Facts.<key>"),
+					"The keys: architecture, fqdn.")
+				for _, t := range behavior.Spec.Of(behavior.KindTemplate) {
+					s.NotContains(t.Does, "The keys:")
+				}
+			},
+		},
+		{
+			name: "when the binary has a gohai extension, the term of .Fact lists each key",
+			validateFunc: func() {
+				got := term(behavior.CurrentSpec(), `.Fact "<key>"`)
+				s.Contains(got, "The built-in keys: interface.primary, hostname, arch, kernel, "+
+					"fqdn, containerized.")
+				s.Contains(
+					got,
+					"The keys of the gohai extensions: test.raid (collectorstest.Raid): "+
+						"The fact of the gohai extension test.raid, as compact JSON. test.raid.disks "+
+						"([]string): The field disks of the fact of the gohai extension test.raid.",
+				)
+			},
+		},
+		{
+			name:  "when the binary has no gohai extension, the term of .Fact says so",
+			setup: func() { behavior.SetExtensionKeysErr(nil) },
+			validateFunc: func() {
+				s.Contains(term(behavior.CurrentSpec(), `.Fact "<key>"`),
+					"This binary has no gohai extension.")
+			},
+		},
+		{
+			name:  "when the keys of the gohai extensions fail, the term of .Fact says why",
+			setup: func() { behavior.SetExtensionKeysErr(behavior.ErrExtensionKeys) },
+			validateFunc: func() {
+				s.Contains(term(behavior.CurrentSpec(), `.Fact "<key>"`),
+					"The keys of the gohai extensions failed: no catalog.")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.setup != nil {
+				tt.setup()
+			}
+			tt.validateFunc()
+		})
+	}
 }
 
 func (s *SpecPublicTestSuite) TestTestChecks() {

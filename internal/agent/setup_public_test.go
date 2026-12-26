@@ -65,7 +65,7 @@ func (s *SetupPublicTestSuite) SetupSubTest() {
 func (s *SetupPublicTestSuite) TearDownSubTest() {
 	agent.ResetPlatformFns()
 	agent.ResetNewGohaiFn()
-	agent.ResetExtensionKeysFn()
+	agent.ResetExtensionKeysErr()
 }
 
 // freePort returns a port that nothing listens on now.

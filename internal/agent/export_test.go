@@ -1479,8 +1479,8 @@ func SetExtensionKeysErr(
 	extensionKeysFn = func() ([]facts.ExtensionKey, error) { return nil, err }
 }
 
-// ResetExtensionKeysFn puts facts.ExtensionKeys back.
-func ResetExtensionKeysFn() {
+// ResetExtensionKeysErr puts facts.ExtensionKeys back.
+func ResetExtensionKeysErr() {
 	extensionKeysFn = facts.ExtensionKeys
 }
 
@@ -1489,4 +1489,13 @@ func ExportFactsCondition(
 	a *Agent,
 ) job.Condition {
 	return a.factsCondition()
+}
+
+// SetIncompleteFacts sets the reason of the FactsIncomplete condition of a,
+// as a run of its facts does.
+func SetIncompleteFacts(
+	a *Agent,
+	reason string,
+) {
+	a.incompleteFacts.Store(&reason)
 }

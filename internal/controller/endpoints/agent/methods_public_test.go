@@ -68,6 +68,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	agent.ResetExtensionKeysErr()
 }
 
 func (s *MethodsPublicTestSuite) deps() agent.Deps {
@@ -118,7 +119,6 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer agent.ResetExtensionKeysFn()
 			if tc.setup != nil {
 				tc.setup()
 			}
