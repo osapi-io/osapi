@@ -190,23 +190,27 @@ func Under(
 var (
 	localMu sync.RWMutex
 	locals  = map[string]*LocalGroup{}
+	// localBy is the package that registered each command path.
+	localBy = map[string]string{}
 )
 
 // Register adds g to the local groups the CLI has, and returns it. Two
 // groups with one command path are a mistake in the code: Register reports
-// it to wiring and keeps the first.
+// it to wiring, with the two packages, and keeps the first.
 func Register(
 	g *LocalGroup,
 ) *LocalGroup {
 	localMu.Lock()
 	defer localMu.Unlock()
 	key := g.Path()
+	by := wiring.Caller()
 	if _, ok := locals[key]; ok {
-		wiring.Report(fmt.Errorf("command: group %q registered twice", key))
+		wiring.Duplicate("command group", key, localBy[key], by)
 
 		return g
 	}
 	locals[key] = g
+	localBy[key] = by
 	if g.ConfigPrefix != "" {
 		settings.Own(g.ConfigPrefix, key, g.ConfigDefaults)
 	}

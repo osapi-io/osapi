@@ -240,16 +240,6 @@ func Validate() []Problem {
 	all := All()
 	problems := make([]Problem, 0, len(all))
 
-	mu.RLock()
-	for _, name := range duplicates {
-		problems = append(problems, Problem{
-			Behavior: name,
-			Rule:     RuleDuplicate,
-			Message:  "registered more than once",
-		})
-	}
-	mu.RUnlock()
-
 	for _, b := range all {
 		problems = append(problems, ValidateBehavior(b)...)
 	}

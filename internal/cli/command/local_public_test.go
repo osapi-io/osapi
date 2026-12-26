@@ -235,6 +235,7 @@ func (s *LocalPublicTestSuite) TestConfig() {
 }
 
 func (s *LocalPublicTestSuite) TestRegistry() {
+	const pkg = "github.com/osapi-io/osapi/internal/cli/command_test"
 	a := command.Register(command.Define("zzregb", "B"))
 	b := command.Register(command.Define("zzrega", "A", command.Under("zzup")))
 
@@ -268,7 +269,10 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 	s.Less(ix, iy)
 	s.Require().NoError(wiring.Take())
 	command.Register(command.Define("zzregb", "B again"))
-	s.EqualError(wiring.Take(), `command: group "zzregb" registered twice`)
+	s.EqualError(
+		wiring.Take(),
+		`command group "zzregb" is registered by `+pkg+" and again by "+pkg+": rename one of them",
+	)
 }
 
 func (s *LocalPublicTestSuite) TestProvide() {

@@ -44,20 +44,19 @@ type Problem struct {
 
 // The rules that Validate checks, by the name that a Problem reports.
 const (
-	RuleName      = "name"
-	RuleDoes      = "does"
-	RuleKind      = "kind"
-	RuleHandler   = "handler"
-	RuleSource    = "source"
-	RuleBucket    = "bucket"
-	RuleEvery     = "every"
-	RuleProcess   = "process"
-	RuleMode      = "mode"
-	RuleWorkers   = "workers"
-	RuleResync    = "resync"
-	RuleDeadline  = "deadline"
-	RuleAllows    = "allows"
-	RuleDuplicate = "duplicate"
+	RuleName     = "name"
+	RuleDoes     = "does"
+	RuleKind     = "kind"
+	RuleHandler  = "handler"
+	RuleSource   = "source"
+	RuleBucket   = "bucket"
+	RuleEvery    = "every"
+	RuleProcess  = "process"
+	RuleMode     = "mode"
+	RuleWorkers  = "workers"
+	RuleResync   = "resync"
+	RuleDeadline = "deadline"
+	RuleAllows   = "allows"
 )
 
 // Checks are the rules of a definition, with what each requires and its
@@ -127,11 +126,6 @@ var Checks = guide.Checks{
 		Rule:     RuleAllows,
 		Requires: "Each permission of Allows is resource:verb, with a verb of osapi.",
 		Fix:      "Use the permission of the behavior method that Fix runs, such as hostname:write.",
-	},
-	{
-		Rule:     RuleDuplicate,
-		Requires: "No two reconcilers have the same name.",
-		Fix:      "Rename one of them.",
 	},
 }
 
@@ -221,12 +215,6 @@ func Validate(
 		if m == nil || !slices.Contains(verbs, types.Verb(m[1])) {
 			add(RuleAllows, "%s allows %q", d.Name, p)
 		}
-	}
-	mu.RLock()
-	dup := slices.Contains(duplicates, d.Name)
-	mu.RUnlock()
-	if dup {
-		add(RuleDuplicate, "two reconcilers have the name %s", d.Name)
 	}
 
 	return out

@@ -25,8 +25,9 @@ The rules:
   osapi-dns-eth0.yaml for eth0, not osapi-dns-&lt;interface&gt;.yaml.
 - `methods`: The behavior has one or more methods. Fix: Add behavior.Read or
   behavior.Write to Define.
-- `duplicate`: Each behavior is registered one time, and each method name is
-  used one time. Fix: Rename or remove the second one.
+- `duplicate`: Each method name is used one time. A second behavior with a
+  registered name stops the start, with the two packages. Fix: Rename or remove
+  the second one.
 - `verb`: A read is named list, get or status. A write is named create, update
   or delete. An action, declared with Action, is named for what it does with one
   of the CLI's actions, such as restart, and not with a standard verb. Fix:

@@ -70,3 +70,47 @@ func (s *WiringPublicTestSuite) TestTake() {
 		})
 	}
 }
+
+// register stands in for a Register that keeps the package of its caller.
+func register() string {
+	return wiring.Caller()
+}
+
+func (s *WiringPublicTestSuite) TestCaller() {
+	tests := []struct {
+		name string
+		want string
+	}{
+		{
+			name: "when a registry asks, it is the package that called the registry",
+			want: "github.com/osapi-io/osapi/internal/wiring_test",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, register())
+		})
+	}
+}
+
+func (s *WiringPublicTestSuite) TestDuplicate() {
+	tests := []struct {
+		name string
+		want string
+	}{
+		{
+			name: "when a name is registered twice, the error names the two packages",
+			want: `behavior "sysctl" is registered by example.com/a and again by example.com/b: rename one of them`,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			//nolint:errcheck // it clears the errors of an earlier test
+			_ = wiring.Take()
+			wiring.Duplicate("behavior", "sysctl", "example.com/a", "example.com/b")
+			s.EqualError(wiring.Take(), tt.want)
+		})
+	}
+}

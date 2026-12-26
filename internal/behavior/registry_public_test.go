@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 type RegistryPublicTestSuite struct {
@@ -42,50 +43,51 @@ func (s *RegistryPublicTestSuite) TearDownTest() {
 }
 
 func (s *RegistryPublicTestSuite) TestRegister() {
+	const pkg = "github.com/osapi-io/osapi/internal/behavior_test"
+	first := behavior.Define("sysctl", "x", behavior.Node)
 	tests := []struct {
-		name          string
-		register      func() *behavior.Behavior
-		wantDuplicate bool
+		name     string
+		register func()
+		wantErr  string
 	}{
 		{
-			name: "when registered once it returns the behavior",
-			register: func() *behavior.Behavior {
-				return behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
+			name: "when registered once it is in the registry",
+			register: func() {
+				behavior.Register(first)
 			},
 		},
 		{
 			name: "when the same value is registered twice it is not a clash",
-			register: func() *behavior.Behavior {
-				b := behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
-
-				return behavior.Register(b)
+			register: func() {
+				behavior.Register(behavior.Register(first))
 			},
 		},
 		{
-			name: "when another behavior takes the name it is a clash",
-			register: func() *behavior.Behavior {
-				behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
-
-				return behavior.Register(behavior.Define("sysctl", "y", behavior.Node))
+			name: "when another behavior takes the name the first stays and the start stops",
+			register: func() {
+				behavior.Register(first)
+				behavior.Register(behavior.Define("sysctl", "y", behavior.Node))
 			},
-			wantDuplicate: true,
+			wantErr: `behavior "sysctl" is registered by ` + pkg + " and again by " + pkg +
+				": rename one of them",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			behavior.Reset()
+			s.Require().NoError(wiring.Take())
 
-			b := tc.register()
+			tc.register()
 
-			assert.Same(s.T(), b, behavior.Lookup("sysctl"))
-			duplicate := false
-			for _, p := range behavior.Validate() {
-				if p.Rule == behavior.RuleDuplicate {
-					duplicate = true
-				}
+			assert.Same(s.T(), first, behavior.Lookup("sysctl"))
+			err := wiring.Take()
+			if tc.wantErr == "" {
+				s.NoError(err)
+
+				return
 			}
-			assert.Equal(s.T(), tc.wantDuplicate, duplicate)
+			s.EqualError(err, tc.wantErr)
 		})
 	}
 }

@@ -438,6 +438,7 @@ func (s *EndpointPublicTestSuite) TestPath() {
 }
 
 func (s *EndpointPublicTestSuite) TestRegistry() {
+	const pkg = "github.com/osapi-io/osapi/internal/controller/endpoint_test"
 	g := endpoint.Register(endpoint.Define("zzregistry", "A test group"))
 
 	tests := []struct {
@@ -462,7 +463,11 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 			validateFunc: func() {
 				s.Require().NoError(wiring.Take())
 				endpoint.Register(endpoint.Define("zzregistry", "Again"))
-				s.EqualError(wiring.Take(), `endpoint: group "zzregistry" registered twice`)
+				s.EqualError(
+					wiring.Take(),
+					`endpoint group "zzregistry" is registered by `+pkg+" and again by "+pkg+
+						": rename one of them",
+				)
 				s.Same(g, endpoint.Lookup("zzregistry"), "the first group stays")
 			},
 		},

@@ -231,7 +231,6 @@ func (s *ValidatePublicTestSuite) TestChecks() {
 				reconciler.RuleResync,
 				reconciler.RuleDeadline,
 				reconciler.RuleAllows,
-				reconciler.RuleDuplicate,
 			},
 		},
 	}

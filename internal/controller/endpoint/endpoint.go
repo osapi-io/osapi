@@ -388,22 +388,26 @@ func (g *Group) CommandPermission(
 var (
 	registryMu sync.RWMutex
 	registry   = map[string]*Group{}
+	// registeredBy is the package that registered each name.
+	registeredBy = map[string]string{}
 )
 
 // Register adds g to the groups the controller has, and returns it. Two
 // groups with one name are a mistake in the code: Register reports it to
-// wiring and keeps the first.
+// wiring, with the two packages, and keeps the first.
 func Register(
 	g *Group,
 ) *Group {
 	registryMu.Lock()
 	defer registryMu.Unlock()
+	by := wiring.Caller()
 	if _, ok := registry[g.Name]; ok {
-		wiring.Report(fmt.Errorf("endpoint: group %q registered twice", g.Name))
+		wiring.Duplicate("endpoint group", g.Name, registeredBy[g.Name], by)
 
 		return g
 	}
 	registry[g.Name] = g
+	registeredBy[g.Name] = by
 
 	return g
 }
