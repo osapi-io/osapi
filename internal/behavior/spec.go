@@ -45,7 +45,6 @@ const (
 	KindTag        = "tag"
 	KindTemplate   = "template"
 	KindGenerated  = "generated"
-	KindNotYet     = "not-yet"
 )
 
 // Spec is every term of the behavior DSL. osapi dsl behavior spec get prints it, so
@@ -67,7 +66,7 @@ var Spec = guide.Spec{
 		{Kind: KindTag, Title: "Tags on input, output and settings fields"},
 		{Kind: KindTemplate, Title: "What a template reads"},
 		{Kind: KindGenerated, Title: "Generated, never edited"},
-		{Kind: KindNotYet, Title: "Not supported yet"},
+		guide.NotYet,
 	},
 	Terms: []guide.Term{
 		{
@@ -800,13 +799,13 @@ var Spec = guide.Spec{
 			When: generatedHint,
 		},
 		{
-			Kind: KindNotYet,
+			Kind: guide.KindNotYet,
 			Name: "Streaming and uploads",
 			Does: "A method that streams its output, or that takes a file in its request. A behavior reads an object that osapi client file upload stored, with the object building block.",
-			When: "Stop, and tell the person what is missing. Do not build around it.",
+			When: guide.StopWhen,
 		},
 		{
-			Kind: KindNotYet,
+			Kind: guide.KindNotYet,
 			Name: "Extensions",
 			Does: "A behavior in a module other than osapi. osapi loads no behavior from a different module, and the packages that one needs are under internal/. Build each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is the module github.com/osapi-io/osapi. osapi dsl behavior create writes only there. With only the binary, spec get, list, get, privileges get and validate read the behaviors in the binary.",
 			When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",

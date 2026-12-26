@@ -107,13 +107,13 @@ func Create(
 	ctx context.Context,
 	d Deps,
 	in CreateInput,
-) (Key, error) {
+) (CreateOutput, error) {
 	s, err := find(d, in.Name)
 	if err != nil {
-		return Key{}, err
+		return CreateOutput{}, err
 	}
 	if s.typ == typeJetStream {
-		return Key{}, fmt.Errorf("%s: %w: NATS makes it at its first start, when "+
+		return CreateOutput{}, fmt.Errorf("%s: %w: NATS makes it at its first start, when "+
 			"nats.server.jetstream.key_file names a file that does not exist", s.name, ErrNoCreate)
 	}
 	if s.typ == typeAgentEKey {
@@ -126,10 +126,13 @@ func Create(
 	case k.State == StateOK && s.name == agentName && halfAgent(d):
 		// An agent made before it had an encryption key gets it now.
 	case k.State == StateOK:
-		return Key{}, fmt.Errorf("%s: %w: %s", s.name, ErrExists, rotateHint(s))
+		return CreateOutput{}, fmt.Errorf("%s: %w: %s", s.name, ErrExists, rotateHint(s))
 	default:
-		return Key{}, fmt.Errorf("%s is %s: osapi does not replace a key that it cannot read",
-			s.name, k.State)
+		return CreateOutput{}, fmt.Errorf(
+			"%s is %s: osapi does not replace a key that it cannot read",
+			s.name,
+			k.State,
+		)
 	}
 	switch s.typ {
 	case typeSigning:
@@ -140,22 +143,64 @@ func Create(
 			opts = append(opts, pki.WithAdminRead())
 		}
 		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
-			return Key{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
+			return CreateOutput{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
 		}
 	default:
 		if s.file == "" {
-			return Key{}, fmt.Errorf("vault %q has no key_file: set it to the file to write, "+
-				"or put the key in its key_env", strings.TrimPrefix(s.name, vaultPrefix))
+			return CreateOutput{}, fmt.Errorf(
+				"vault %q has no key_file: set it to the file to write, "+
+					"or put the key in its key_env",
+				strings.TrimPrefix(s.name, vaultPrefix),
+			)
 		}
 		if _, err := natsvault.CreateKey(ctx, d.FS, s.file); err != nil {
-			return Key{}, fmt.Errorf("%s: %w", s.name, err)
+			return CreateOutput{}, fmt.Errorf("%s: %w", s.name, err)
 		}
 	}
 	k := read(d, s)
 	audit.RecordLocal(ctx, d.Audit, "key.create", s.name, summary(k))
 
-	return k, nil
+	return CreateOutput{Key: k, Next: createNext(s)}, nil
 }
+
+// createNext are the steps after the create of the key of s.
+func createNext(
+	s source,
+) []Step {
+	switch {
+	case s.name == agentName:
+		return agentCreateNext
+	case s.typ == typeVault:
+		return vaultCreateNext
+	default:
+		return controllerCreateNext
+	}
+}
+
+// The steps after a create and a rotation, for each kind of key.
+var (
+	agentCreateNext = []Step{
+		{Step: "admit this machine: osapi pki key get --name agent --json gives the command"},
+	}
+	vaultCreateNext = []Step{
+		{Step: "keep a copy of the key apart from the backup of the values that it encrypts"},
+	}
+	controllerCreateNext = []Step{
+		{Step: "start the controller: it uses this key, and makes none"},
+	}
+	agentRotateNext = []Step{
+		{Step: "in 10 seconds, the running agent uses the new keys: osapi client agent list"},
+	}
+	controllerRotateNext = []Step{
+		{Step: "watch the switch, and the agents that it waits for: osapi client pki key get"},
+	}
+	vaultRotateNext = []Step{
+		{Step: "keep a copy of the new key apart from the backup of the values"},
+	}
+	jetStreamRotateNext = []Step{
+		{Step: "keep a copy of the new key apart from the backup of the store"},
+	}
+)
 
 // Rotate makes a new key in place of the one with the name. The agent's two
 // keys go to the controller, which takes them in place of the admitted ones.
@@ -211,7 +256,7 @@ func Rotate(
 		fmt.Sprintf("%s values=%d", summary(k), n),
 	)
 
-	return RotateOutput{Key: k, Values: n}, nil
+	return RotateOutput{Key: k, Values: n, Next: vaultRotateNext}, nil
 }
 
 // rotateJetStream copies the JetStream store to the key in file, which the
@@ -233,7 +278,7 @@ func rotateJetStream(
 		FS: d.FS, StoreDir: d.Config.NATS.Server.StoreDir, KeyFile: s.file,
 		NewKey: key, Unit: d.Unit,
 	})
-	out := RotateOutput{Streams: len(res.Streams)}
+	out := RotateOutput{Streams: len(res.Streams), Next: jetStreamRotateNext}
 	for _, c := range res.Streams {
 		out.Messages += c.Messages
 		out.Consumers += c.Consumers
@@ -270,7 +315,7 @@ func rotateAgent(
 	k := read(d, s)
 	audit.RecordLocal(ctx, d.Audit, "key.rotate", s.name, summary(k))
 
-	return RotateOutput{Key: k}, nil
+	return RotateOutput{Key: k, Next: agentRotateNext}, nil
 }
 
 // rotateController starts the rotation of the controller's key, on the
@@ -307,7 +352,7 @@ func rotateController(
 	k := read(d, s)
 	audit.RecordLocal(ctx, d.Audit, "key.rotate", s.name, summary(k)+" next="+status.Next)
 
-	return RotateOutput{Key: k, Next: status.Next}, nil
+	return RotateOutput{Key: k, NextKey: status.Next, Next: controllerRotateNext}, nil
 }
 
 // find is the key named name.

@@ -22,15 +22,22 @@ package clidocs
 
 // GenerateInput is the root of the repository whose pages to write.
 type GenerateInput struct {
-	Root string `json:"root" validate:"omitempty" doc:"Root of the osapi repository" default:"."`
+	Path string `json:"path" validate:"omitempty" doc:"The osapi checkout to write into" default:"."`
 }
 
-// GenerateOutput is how many pages of each kind generate wrote.
+// GenerateOutput is how many pages of each kind generate wrote, and the
+// steps after it.
 type GenerateOutput struct {
 	_         struct{} `title:"Docs"`
 	CLI       int      `             json:"cli"       label:"CLI pages"`
 	DSL       int      `             json:"dsl"       label:"DSL pages"`
 	Reference int      `             json:"reference" label:"Reference pages"`
+	Next      []Step   `             json:"next"`
+}
+
+// Step is a step after generate.
+type Step struct {
+	Step string `json:"step"`
 }
 
 // CLIInput is where to write the pages.
@@ -59,7 +66,7 @@ type DSLOutput struct {
 
 // ReferenceInput is the root of the repository whose reference to write.
 type ReferenceInput struct {
-	Root string `json:"root" validate:"omitempty" doc:"Root of the osapi repository" default:"."`
+	Path string `json:"path" validate:"omitempty" doc:"The osapi checkout to write into" default:"."`
 }
 
 // ReferenceOutput is how many pages the reference has.

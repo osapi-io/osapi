@@ -131,3 +131,14 @@ client file upload. Methods: get.
 
 Use: Require it, and call its methods with Call. osapi dsl behavior get --name
 object shows its inputs.
+
+## Not supported yet
+
+### `Extensions`
+
+A chain in a module other than osapi, or a building block of one. osapi loads no
+behavior from a different module, so each step of a chain is a behavior of this
+binary.
+
+Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
+design.

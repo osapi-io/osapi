@@ -42,7 +42,7 @@ func ExportReport(
 	return h.undeclared
 }
 
-// SetSourceDir sets the directory Run reads Go files from.
+// SetSourceDir sets the directory Check reads Go files from.
 func SetSourceDir(
 	dir string,
 ) {

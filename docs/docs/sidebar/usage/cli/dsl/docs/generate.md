@@ -23,7 +23,7 @@ osapi dsl docs generate [flags]
 
 ```bash
 osapi dsl docs generate
-osapi dsl docs generate --root ~/src/osapi
+osapi dsl docs generate --path ~/src/osapi
 ```
 
 ## Result
@@ -36,6 +36,11 @@ $ osapi dsl docs generate
   [38;2;10;143;176mCLI pages:[0m        244
   [38;2;10;143;176mDSL pages:[0m        4
   [38;2;10;143;176mReference pages:[0m  93
+
+[1;38;2;255;0;255mNext (2):[0m
+  [38;2;176;48;176mSTEP[0m
+  format the pages with prettier, as just cli-docs-generate does
+  commit the pages that changed: just cli-docs-gen-check fails on a stale page
 ```
 
 With `--json`, the command prints:
@@ -44,15 +49,23 @@ With `--json`, the command prints:
 {
   "cli": 244,
   "dsl": 4,
-  "reference": 93
+  "reference": 93,
+  "next": [
+    {
+      "step": "format the pages with prettier, as just cli-docs-generate does"
+    },
+    {
+      "step": "commit the pages that changed: just cli-docs-gen-check fails on a stale page"
+    }
+  ]
 }
 ```
 
 ## Flags
 
-| Flag     | Description                  | Default |
-| -------- | ---------------------------- | ------- |
-| `--root` | Root of the osapi repository | `.`     |
+| Flag     | Description                      | Default |
+| -------- | -------------------------------- | ------- |
+| `--path` | The osapi checkout to write into | `.`     |
 
 ## Global flags
 

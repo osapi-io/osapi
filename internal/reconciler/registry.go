@@ -25,14 +25,15 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+
+	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 var (
 	mu       sync.RWMutex
 	registry = map[string]*Definition{}
-	// duplicates are the names that two definitions registered. Validate
-	// reports them.
-	duplicates []string
+	// registeredBy is the package that registered each name.
+	registeredBy = map[string]string{}
 )
 
 // The errors of the framework.
@@ -68,16 +69,24 @@ func Ended(
 }
 
 // Register adds d to the registry. Each reconciler's package calls it in
-// a var of its package, as behavior.Register does.
+// a var of its package, as behavior.Register does. A second definition with
+// a name that is registered stays out of the registry, and the start stops
+// with an error that names the two packages.
 func Register(
 	d *Definition,
 ) *Definition {
 	mu.Lock()
 	defer mu.Unlock()
-	if prev, ok := registry[d.Name]; ok && prev != d {
-		duplicates = append(duplicates, d.Name)
+	by := wiring.Caller()
+	if prev, ok := registry[d.Name]; ok {
+		if prev != d {
+			wiring.Duplicate("reconciler", d.Name, registeredBy[d.Name], by)
+		}
+
+		return d
 	}
 	registry[d.Name] = d
+	registeredBy[d.Name] = by
 
 	return d
 }

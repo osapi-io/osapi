@@ -112,7 +112,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Run(s.T(), hostname.Behavior)
+				behaviortest.Check(s.T(), hostname.Behavior)
 			},
 		},
 	}

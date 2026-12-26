@@ -20,7 +20,7 @@ osapi nats auth operator update [flags]
 ## Examples
 
 ```bash
-osapi nats auth operator update --out /etc/osapi/nats
+osapi nats auth operator update --dir /etc/osapi/nats
 ```
 
 ## Result
@@ -28,7 +28,7 @@ osapi nats auth operator update --out /etc/osapi/nats
 The command prints:
 
 ```ansi
-$ osapi nats auth operator update --out /etc/osapi/nats
+$ osapi nats auth operator update --dir /etc/osapi/nats
 [1;38;2;0;213;255mNATS auth:[0m
 
 [1;38;2;255;0;255mFiles (14):[0m
@@ -47,6 +47,11 @@ $ osapi nats auth operator update --out /etc/osapi/nats
   setup       /etc/osapi/nats/setup.creds
   operator    /etc/osapi/nats/system-signing.nk
   controller  /etc/osapi/nats/system.creds
+
+[1;38;2;255;209;0mNext (2):[0m
+  [38;2;176;143;0mSTEP[0m
+  restart the NATS server, which reads resolver.conf when it starts
+  restart the controller, for its new credentials
 ```
 
 With `--json`, the command prints:
@@ -110,6 +115,14 @@ With `--json`, the command prints:
       "role": "controller",
       "path": "/etc/osapi/nats/system.creds"
     }
+  ],
+  "next": [
+    {
+      "step": "restart the NATS server, which reads resolver.conf when it starts"
+    },
+    {
+      "step": "restart the controller, for its new credentials"
+    }
   ]
 }
 ```
@@ -118,7 +131,7 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                                  | Default |
 | --------- | ------------------------------------------------------------------------------------------------------------ | ------- |
-| `--out`   | The directory that operator create wrote: update reads its keys there, and writes the files again (required) |         |
+| `--dir`   | The directory that operator create wrote: update reads its keys there, and writes the files again (required) |         |
 | `--print` | Also print the server's resolver file                                                                        |         |
 
 ## Global flags

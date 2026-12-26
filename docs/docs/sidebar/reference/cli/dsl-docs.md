@@ -25,6 +25,6 @@ Write the generated pages of the docs site.
 
 ### Flags (1)
 
-| FLAG   | TYPE   | VALIDATE  | HELP                         |
-| ------ | ------ | --------- | ---------------------------- |
-| --root | string | omitempty | Root of the osapi repository |
+| FLAG   | TYPE   | VALIDATE  | HELP                             |
+| ------ | ------ | --------- | -------------------------------- |
+| --path | string | omitempty | The osapi checkout to write into |

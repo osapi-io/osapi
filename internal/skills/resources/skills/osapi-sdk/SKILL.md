@@ -84,3 +84,6 @@ job, err := c.Job.Wait(ctx, resp.Data.JobID)
 ```
 
 `osapi sdk validate` checks that the SDK of the build agrees with its rules.
+
+[references/pages.md](references/pages.md) links the page of each command that
+this skill names.

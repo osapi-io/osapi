@@ -59,7 +59,7 @@ Do these steps on the host of NATS and the controller.
    credentials.
 
    To make the credentials yourself, run
-   `osapi nats auth operator create --out /etc/osapi/nats` and merge its
+   `osapi nats auth operator create --dir /etc/osapi/nats` and merge its
    `osapi-nats.yaml` into `/etc/osapi/nats.yaml` and
    `/etc/osapi/controller.yaml`. A server with `nats.server.auth.resolver_file`
    uses those, and makes nothing.
@@ -333,7 +333,7 @@ Each way also needs the controller's user and setup's user in the same account.
 ### Operator mode
 
 ```bash
-osapi nats auth operator create --out /etc/osapi/nats --print
+osapi nats auth operator create --dir /etc/osapi/nats --print
 ```
 
 1. Load `resolver.conf` into the config of your server, with `include`. It has
@@ -358,7 +358,7 @@ third scoped key with the role `controller-key`, which may publish
 ### Static users
 
 ```bash
-osapi nats auth password create --out /etc/osapi/nats --print
+osapi nats auth password create --dir /etc/osapi/nats --print
 ```
 
 1. Load the `authorization` block of `nats-server.conf` into the config of your
@@ -389,7 +389,7 @@ osapi nats auth password create --out /etc/osapi/nats --print
 ### Nkeys
 
 ```bash
-osapi nats auth nkey create --out /etc/osapi/nats --print
+osapi nats auth nkey create --dir /etc/osapi/nats --print
 ```
 
 1. Load the `authorization` block of `nats-server.conf` into the config of your
@@ -418,8 +418,8 @@ Each decision is an entry of the audit log, `nats.connect`.
 1. Make the issuer key and the nkeys:
 
    ```bash
-   osapi nats auth operator create --out /etc/osapi/nats   # account.nk is the issuer
-   osapi nats auth nkey create --out /etc/osapi/nats-nkeys
+   osapi nats auth operator create --dir /etc/osapi/nats   # account.nk is the issuer
+   osapi nats auth nkey create --dir /etc/osapi/nats-nkeys
    ```
 
    The second command makes an nkey for setup, for the controller and for the
@@ -544,7 +544,7 @@ the `reconcile` bucket of the reconcilers, the `cluster` bucket of the Cluster
 spec, or the inbox of each user:
 
 ```bash
-osapi nats auth operator update --out /etc/osapi/nats
+osapi nats auth operator update --dir /etc/osapi/nats
 ```
 
 Then restart the NATS server, which reads `resolver.conf` at its start, and the

@@ -1171,28 +1171,6 @@ The full spec, the SDK, the UI client and the API pages, from just generate.
 Use: Change the definition, then generate. A generated test that fails is fixed
 in the definition or in internal/behavior/gen.
 
-## Not supported yet
-
-### `Streaming and uploads`
-
-A method that streams its output, or that takes a file in its request. A
-behavior reads an object that osapi client file upload stored, with the object
-building block.
-
-Use: Stop, and tell the person what is missing. Do not build around it.
-
-### `Extensions`
-
-A behavior in a module other than osapi. osapi loads no behavior from a
-different module, and the packages that one needs are under internal/. Build
-each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is
-the module github.com/osapi-io/osapi. osapi dsl behavior create writes only
-there. With only the binary, spec get, list, get, privileges get and validate
-read the behaviors in the binary.
-
-Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
-design.
-
 ## gohai collectors
 
 ### `platform`
@@ -2176,3 +2154,25 @@ SpanStatus is whether the work of a span failed. Values: ok, error.
 Use: A field that takes one of these values: types.SpanStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
+
+## Not supported yet
+
+### `Streaming and uploads`
+
+A method that streams its output, or that takes a file in its request. A
+behavior reads an object that osapi client file upload stored, with the object
+building block.
+
+Use: Stop, and tell the person what is missing. Do not build around it.
+
+### `Extensions`
+
+A behavior in a module other than osapi. osapi loads no behavior from a
+different module, and the packages that one needs are under internal/. Build
+each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is
+the module github.com/osapi-io/osapi. osapi dsl behavior create writes only
+there. With only the binary, spec get, list, get, privileges get and validate
+read the behaviors in the binary.
+
+Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
+design.

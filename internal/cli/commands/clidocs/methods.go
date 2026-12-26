@@ -48,14 +48,14 @@ const (
 	dslDir = "docs/docs/sidebar/development/dsl"
 )
 
-// Generate writes each generated page of the docs site under in.Root: the
+// Generate writes each generated page of the docs site under in.Path: the
 // page of each command, of each DSL and of the reference.
 func Generate(
 	ctx context.Context,
 	d Deps,
 	in GenerateInput,
 ) (GenerateOutput, error) {
-	root := in.Root
+	root := in.Path
 	if root == "" {
 		root = "."
 	}
@@ -67,12 +67,24 @@ func Generate(
 	if err != nil {
 		return GenerateOutput{}, err
 	}
-	ref, err := WriteReference(ctx, d, ReferenceInput{Root: root})
+	ref, err := WriteReference(ctx, d, ReferenceInput{Path: root})
 	if err != nil {
 		return GenerateOutput{}, err
 	}
 
-	return GenerateOutput{CLI: c.Pages, DSL: ds.Pages, Reference: ref.Pages}, nil
+	return GenerateOutput{
+		CLI:       c.Pages,
+		DSL:       ds.Pages,
+		Reference: ref.Pages,
+		Next:      generateNext,
+	}, nil
+}
+
+// generateNext are the steps after generate: the pages are not formatted,
+// and just cli-docs-generate runs prettier on them after it.
+var generateNext = []Step{
+	{Step: "format the pages with prettier, as just cli-docs-generate does"},
+	{Step: "commit the pages that changed: just cli-docs-gen-check fails on a stale page"},
 }
 
 // WriteCLI writes the page of each command of the binary into the
@@ -166,7 +178,7 @@ func WriteReference(
 	d Deps,
 	in ReferenceInput,
 ) (ReferenceOutput, error) {
-	root := in.Root
+	root := in.Path
 	if root == "" {
 		root = "."
 	}

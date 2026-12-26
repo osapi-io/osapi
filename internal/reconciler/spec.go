@@ -43,6 +43,7 @@ var Spec = guide.Spec{
 		{Kind: KindFix, Title: "A fix on a host"},
 		{Kind: KindRun, Title: "How the framework runs it"},
 		{Kind: KindCheck, Title: "What holds a reconciler to its spec"},
+		guide.NotYet,
 	},
 	Terms: []guide.Term{
 		{
@@ -218,6 +219,12 @@ var Spec = guide.Spec{
 			Name: "osapi dsl reconciler validate",
 			Does: "Checks each registered reconciler against Checks. A test of internal/reconcilers/all runs it, so `just test` fails on a reconciler that breaks a rule.",
 			When: "After each change to a reconciler.",
+		},
+		{
+			Kind: guide.KindNotYet,
+			Name: "Extensions",
+			Does: "A reconciler in a module other than osapi. An extension has behaviors and endpoint groups, and no reconciler. Build each reconciler in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
+			When: guide.StopWhen,
 		},
 	},
 }

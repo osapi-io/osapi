@@ -69,6 +69,10 @@ $ osapi pki key rotate --name vault:default
   [38;2;176;48;176mApproved:[0m   yes
   [38;2;176;48;176mKey ID:[0m     b8e14a2c9d3f6071
   [38;2;176;48;176mKeys:[0m       1
+
+[1;38;2;255;209;0mNext (1):[0m
+  [38;2;176;143;0mSTEP[0m
+  keep a copy of the new key apart from the backup of the values
 ```
 
 With `--json`, the command prints:
@@ -86,7 +90,12 @@ With `--json`, the command prints:
     "key_id": "b8e14a2c9d3f6071",
     "keys": 1
   },
-  "values": 12
+  "values": 12,
+  "next": [
+    {
+      "step": "keep a copy of the new key apart from the backup of the values"
+    }
+  ]
 }
 ```
 

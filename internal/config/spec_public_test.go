@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/guide"
 )
 
 type SpecPublicTestSuite struct {
@@ -66,16 +67,20 @@ func (s *SpecPublicTestSuite) TestSpecOf() {
 	s.Equal("No description. Type: map.", spec.Of("agent")[0].Does, "an empty default is not shown")
 }
 
-// TestSpec has a term for each key.
+// TestSpec has a term for each key, then what is not built.
 func (s *SpecPublicTestSuite) TestSpec() {
 	tests := []struct {
 		name         string
 		validateFunc func()
 	}{
 		{
-			name: "it has a term for each key",
+			name: "it has a term for each key, and a not-yet section at the end",
 			validateFunc: func() {
-				s.Len(config.Spec().Terms, len(config.Keys()))
+				spec := config.Spec()
+				notYet := spec.Of(guide.KindNotYet)
+				s.Len(spec.Terms, len(config.Keys())+len(notYet))
+				s.NotEmpty(notYet)
+				s.Equal(guide.NotYet, spec.Kinds[len(spec.Kinds)-1])
 			},
 		},
 	}

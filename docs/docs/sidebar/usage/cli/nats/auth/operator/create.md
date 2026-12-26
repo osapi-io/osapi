@@ -33,7 +33,7 @@ osapi nats auth operator create [flags]
 ## Examples
 
 ```bash
-osapi nats auth operator create --out /etc/osapi/nats
+osapi nats auth operator create --dir /etc/osapi/nats
 ```
 
 ## Result
@@ -41,7 +41,7 @@ osapi nats auth operator create --out /etc/osapi/nats
 The command prints:
 
 ```ansi
-$ osapi nats auth operator create --out /etc/osapi/nats
+$ osapi nats auth operator create --dir /etc/osapi/nats
 [1;38;2;0;213;255mNATS auth:[0m
 
 [1;38;2;255;0;255mFiles (14):[0m
@@ -60,6 +60,12 @@ $ osapi nats auth operator create --out /etc/osapi/nats
   setup       /etc/osapi/nats/setup.creds
   operator    /etc/osapi/nats/system-signing.nk
   controller  /etc/osapi/nats/system.creds
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
+  include resolver.conf in the NATS config, and set max_control_line: 32KB
+  merge osapi-nats.yaml into the controller config, without its nats.server
+  osapi nats setup
 ```
 
 With `--json`, the command prints:
@@ -123,6 +129,17 @@ With `--json`, the command prints:
       "role": "controller",
       "path": "/etc/osapi/nats/system.creds"
     }
+  ],
+  "next": [
+    {
+      "step": "include resolver.conf in the NATS config, and set max_control_line: 32KB"
+    },
+    {
+      "step": "merge osapi-nats.yaml into the controller config, without its nats.server"
+    },
+    {
+      "step": "osapi nats setup"
+    }
   ]
 }
 ```
@@ -131,8 +148,8 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                            | Default |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--dir`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--force` | Replace the files of a setup that the directory has. Without it, a create refuses such a directory     |         |
-| `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 
 ## Global flags

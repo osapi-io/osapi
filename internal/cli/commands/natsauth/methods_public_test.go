@@ -87,7 +87,7 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				)
 				d.Audit = w.Write
 				out := s.T().TempDir()
-				_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Out: out})
+				_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Dir: out})
 				s.Require().NoError(err)
 				seed, err := os.ReadFile(filepath.Join(out, "account.nk"))
 				s.Require().NoError(err)
@@ -95,11 +95,15 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				got, err := natsauth.OperatorUpdate(
 					ctx,
 					d,
-					natsauth.UpdateInput{Out: out, Print: true},
+					natsauth.UpdateInput{Dir: out, Print: true},
 				)
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Contains(got.Server, "resolver_preload")
+				s.Equal([]natsauth.Step{
+					{Step: "restart the NATS server, which reads resolver.conf when it starts"},
+					{Step: "restart the controller, for its new credentials"},
+				}, got.Next)
 				after, err := os.ReadFile(filepath.Join(out, "account.nk"))
 				s.Require().NoError(err)
 				s.Equal(seed, after)
@@ -114,7 +118,7 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				_, err := natsauth.OperatorUpdate(
 					ctx,
 					s.deps(),
-					natsauth.UpdateInput{Out: s.T().TempDir()},
+					natsauth.UpdateInput{Dir: s.T().TempDir()},
 				)
 				s.ErrorContains(err, "read operator.nk")
 			},
@@ -139,11 +143,18 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := natsauth.Password(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: out, Print: true},
+					natsauth.CreateInput{Dir: out, Print: true},
 				)
 				s.Require().NoError(err)
 				s.Len(got.Files, 2)
 				s.Contains(got.Server, "authorization")
+				s.Equal([]natsauth.Step{
+					{Step: "load the authorization block of nats-server.conf into the NATS config"},
+					{
+						Step: "give the controller its user, and the join its users, from nats-server.conf",
+					},
+					{Step: "osapi nats setup, as the setup user"},
+				}, got.Next)
 				info, err := os.Stat(out)
 				s.Require().NoError(err)
 				s.Equal("-rwx------", info.Mode().Perm().String())
@@ -155,11 +166,20 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := natsauth.Operator(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: s.T().TempDir()},
+					natsauth.CreateInput{Dir: s.T().TempDir()},
 				)
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Empty(got.Server)
+				s.Equal([]natsauth.Step{
+					{
+						Step: "include resolver.conf in the NATS config, and set max_control_line: 32KB",
+					},
+					{
+						Step: "merge osapi-nats.yaml into the controller config, without its nats.server",
+					},
+					{Step: "osapi nats setup"},
+				}, got.Next)
 			},
 		},
 		{
@@ -168,11 +188,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := natsauth.NKey(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: s.T().TempDir(), Print: true},
+					natsauth.CreateInput{Dir: s.T().TempDir(), Print: true},
 				)
 				s.Require().NoError(err)
 				s.Len(got.Files, 5)
 				s.Contains(got.Server, "nkey:")
+				s.Equal([]natsauth.Step{
+					{Step: "load the authorization block of nats-server.conf into the NATS config"},
+					{Step: "give the controller controller.nk, as osapi-nats.yaml shows"},
+					{Step: "osapi nats setup, with setup.nk"},
+				}, got.Next)
 			},
 		},
 		{
@@ -182,7 +207,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Require().NoError(os.Mkdir(out, 0o755))
 				s.Require().NoError(os.Chmod(out, 0o755))
 
-				_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Out: out})
+				_, err := natsauth.Password(ctx, s.deps(), natsauth.CreateInput{Dir: out})
 
 				s.Require().NoError(err)
 				info, err := os.Stat(out)
@@ -209,7 +234,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d := s.deps()
 				d.FS = vfs
 
-				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
+				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Dir: "/nats"})
 
 				s.ErrorContains(err, "set the mode of /nats: chmod: denied")
 			},
@@ -222,7 +247,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				_, err := natsauth.Password(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: filepath.Join(file, "nats")},
+					natsauth.CreateInput{Dir: filepath.Join(file, "nats")},
 				)
 				s.ErrorContains(err, "make ")
 			},
@@ -231,12 +256,12 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			name: "a directory with the files of a setup is refused, and they stay",
 			validateFunc: func() {
 				dir := s.T().TempDir()
-				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Dir: dir})
 				s.Require().NoError(err)
 				before, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
 				s.Require().NoError(err)
 
-				_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Dir: dir})
 
 				s.ErrorContains(err, dir+" has a setup (setup.nk, controller.nk, agent.nk, "+
 					"osapi-nats.yaml, nats-server.conf)")
@@ -252,7 +277,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				dir := s.T().TempDir()
 				s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.nk"), nil, 0o600))
 
-				_, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				_, err := natsauth.Operator(ctx, s.deps(), natsauth.CreateInput{Dir: dir})
 
 				s.ErrorContains(err, dir+" has a setup (account.nk)")
 			},
@@ -261,7 +286,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			name: "--force replaces the files of a setup",
 			validateFunc: func() {
 				dir := s.T().TempDir()
-				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
+				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Dir: dir})
 				s.Require().NoError(err)
 				before, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
 				s.Require().NoError(err)
@@ -269,7 +294,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				got, err := natsauth.NKey(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: dir, Force: true},
+					natsauth.CreateInput{Dir: dir, Force: true},
 				)
 
 				s.Require().NoError(err)
@@ -297,7 +322,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d := s.deps()
 				d.FS = vfs
 
-				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Out: "/nats"})
+				_, err := natsauth.Password(ctx, d, natsauth.CreateInput{Dir: "/nats"})
 
 				s.ErrorContains(err, "check /nats/osapi-nats.yaml: stat: denied")
 			},
@@ -310,7 +335,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				_, err := natsauth.Password(
 					ctx,
 					s.deps(),
-					natsauth.CreateInput{Out: dir, Force: true},
+					natsauth.CreateInput{Dir: dir, Force: true},
 				)
 				s.Error(err)
 			},
@@ -329,7 +354,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					})
 				d.Audit = w.Write
 				out := s.T().TempDir()
-				_, err := natsauth.Operator(context.Background(), d, natsauth.CreateInput{Out: out})
+				_, err := natsauth.Operator(context.Background(), d, natsauth.CreateInput{Dir: out})
 				s.Require().NoError(err)
 				s.Require().Len(entries, 1)
 				s.Equal(audit.ActorLocal, entries[0].Actor)

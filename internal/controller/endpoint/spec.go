@@ -40,7 +40,6 @@ const (
 	KindTag        = "tag"
 	KindCheck      = "check"
 	KindGenerated  = "generated"
-	KindNotYet     = "not-yet"
 )
 
 // Spec is every term of the endpoint DSL. osapi dsl endpoint spec get
@@ -58,7 +57,7 @@ var Spec = guide.Spec{
 		{Kind: KindTag, Title: "Tags on input and output fields"},
 		{Kind: KindCheck, Title: "What holds a group to its spec"},
 		{Kind: KindGenerated, Title: "Generated, never edited"},
-		{Kind: KindNotYet, Title: "Not supported yet"},
+		guide.NotYet,
 	},
 	Terms: []guide.Term{
 		{
@@ -732,7 +731,7 @@ var Spec = guide.Spec{
 			When: whenGenerated,
 		},
 		{
-			Kind: KindNotYet,
+			Kind: guide.KindNotYet,
 			Name: "Extensions",
 			Does: "An endpoint in a module other than osapi. osapi loads no endpoint from a different module, and the packages that one needs are under internal/. Build each endpoint in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
 			When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",

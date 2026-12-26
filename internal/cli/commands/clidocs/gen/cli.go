@@ -11,20 +11,20 @@ import (
 )
 
 var docsGenerateCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi dsl docs generate\n\x1b[1;38;2;0;213;255mDocs:\x1b[0m\n  \x1b[38;2;10;143;176mCLI pages:\x1b[0m        244\n  \x1b[38;2;10;143;176mDSL pages:\x1b[0m        4\n  \x1b[38;2;10;143;176mReference pages:\x1b[0m  93\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"cli\": 244,\n  \"dsl\": 4,\n  \"reference\": 93\n}\n```"},
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi dsl docs generate\n\x1b[1;38;2;0;213;255mDocs:\x1b[0m\n  \x1b[38;2;10;143;176mCLI pages:\x1b[0m        244\n  \x1b[38;2;10;143;176mDSL pages:\x1b[0m        4\n  \x1b[38;2;10;143;176mReference pages:\x1b[0m  93\n\n\x1b[1;38;2;255;0;255mNext (2):\x1b[0m\n  \x1b[38;2;176;48;176mSTEP\x1b[0m\n  format the pages with prettier, as just cli-docs-generate does\n  commit the pages that changed: just cli-docs-gen-check fails on a stale page\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"cli\": 244,\n  \"dsl\": 4,\n  \"reference\": 93,\n  \"next\": [\n    {\n      \"step\": \"format the pages with prettier, as just cli-docs-generate does\"\n    },\n    {\n      \"step\": \"commit the pages that changed: just cli-docs-gen-check fails on a stale page\"\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
-	Example:     "  osapi dsl docs generate\n  osapi dsl docs generate --root ~/src/osapi",
+	Example:     "  osapi dsl docs generate\n  osapi dsl docs generate --path ~/src/osapi",
 	Long:        "It writes each generated page of the docs site from this binary, and\nremoves each generated page that no command, DSL or group has now:\n\n- a page for each command, under `docs/docs/sidebar/usage/cli`;\n- a page for each DSL, under `docs/docs/sidebar/development/dsl`, from the\n  spec that the `spec get` command of the DSL prints;\n- a page for each behavior, chain, endpoint group and local group, under\n  `docs/docs/sidebar/reference`, from the output of its `list` or `get`\n  command, such as `osapi dsl behavior get --name dns`.\n\nA DSL page that a person wrote stays. `just cli-docs-generate` runs it, and\n`just test` checks that the pages match the binary.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		root, _ := cmd.Flags().GetString("root")
+		path, _ := cmd.Flags().GetString("path")
 
-		return clicommand.Run(cmd, clidocs.Group, "generate", clidocs.GenerateInput{Root: root})
+		return clicommand.Run(cmd, clidocs.Group, "generate", clidocs.GenerateInput{Path: path})
 	},
 	Short: "Write the CLI, DSL and reference pages of the docs site",
 	Use:   "generate",
 }
 
 func init() {
-	docsGenerateCmd.Flags().String("root", ".", "Root of the osapi repository")
+	docsGenerateCmd.Flags().String("path", ".", "The osapi checkout to write into")
 	clicommand.AddCommands(clidocs.Group, docsGenerateCmd)
 }

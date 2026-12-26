@@ -72,6 +72,7 @@ type registry struct {
 	registered   []entry
 	printers     []GroupPrinter
 	locals       map[string]*LocalGroup
+	localBy      map[string]string
 	origins      map[*cobra.Command]Group
 	areas        map[*cobra.Command]area.Name
 	placeholders map[*cobra.Command]bool
@@ -92,6 +93,7 @@ func ResetRegistry() {
 			registered:   slices.Clone(registered),
 			printers:     slices.Clone(printers),
 			locals:       maps.Clone(locals),
+			localBy:      maps.Clone(localBy),
 			origins:      maps.Clone(origins),
 			areas:        maps.Clone(areas),
 			placeholders: maps.Clone(placeholders),
@@ -103,6 +105,7 @@ func ResetRegistry() {
 	registered = slices.Clone(initial.registered)
 	printers = slices.Clone(initial.printers)
 	locals = maps.Clone(initial.locals)
+	localBy = maps.Clone(initial.localBy)
 	origins = maps.Clone(initial.origins)
 	areas = maps.Clone(initial.areas)
 	placeholders = maps.Clone(initial.placeholders)

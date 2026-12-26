@@ -252,7 +252,7 @@ func Create(
 	_ Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	root := in.Root
+	root := in.Path
 	if root == "" {
 		root = "."
 	}

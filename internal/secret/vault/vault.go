@@ -41,6 +41,8 @@ import (
 var (
 	mu    sync.RWMutex
 	types = map[string]Type{}
+	// registeredBy is the package that registered each name.
+	registeredBy = map[string]string{}
 )
 
 // Define is a type of vault: name, what it is in one line, and build, which
@@ -66,18 +68,20 @@ func Define[C any](
 
 // Register adds t to the types that the controller and the config check
 // know, and returns it. Two types with one name are a mistake in the code:
-// Register reports it to wiring and keeps the first.
+// Register reports it to wiring, with the two packages, and keeps the first.
 func Register(
 	t Type,
 ) Type {
 	mu.Lock()
 	defer mu.Unlock()
+	by := wiring.Caller()
 	if _, ok := types[t.Name]; ok {
-		wiring.Report(fmt.Errorf("vault: type %q registered twice", t.Name))
+		wiring.Duplicate("vault type", t.Name, registeredBy[t.Name], by)
 
 		return t
 	}
 	types[t.Name] = t
+	registeredBy[t.Name] = by
 
 	return t
 }
@@ -90,6 +94,7 @@ func Unregister(
 	mu.Lock()
 	defer mu.Unlock()
 	delete(types, name)
+	delete(registeredBy, name)
 }
 
 // Lookup is the registered type name.

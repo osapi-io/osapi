@@ -38,7 +38,6 @@ The rules:
 - `allows`: Each permission of Allows is resource:verb, with a verb of osapi.
   Fix: Use the permission of the behavior method that Fix runs, such as
   hostname:write.
-- `duplicate`: No two reconcilers have the same name. Fix: Rename one of them.
 
 ```bash
 osapi dsl reconciler validate

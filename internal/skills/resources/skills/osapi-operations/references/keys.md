@@ -53,3 +53,8 @@ The controller switches to it when each admitted agent that reported within
 `controller.pki.rotation_grace_period` has it, or when that period ends.
 `osapi client pki key get --json` shows `next` and, for each agent, `has_next`.
 An agent that is away for the whole period needs a new admission.
+
+`pki key create --json` has the key as `key`. `pki key create` and
+`pki key rotate` have `next`, the steps after the command. On the controller's
+host, `pki key rotate --name controller --json` also has `next_key`, the
+fingerprint of the key that the controller switches to.

@@ -43,6 +43,32 @@ rules apply in osapi:
 
 Report the UI results with the CLI and the integration results.
 
+## Skills
+
+The skills of osapi are in the binary, under `internal/skills/resources/`.
+`osapi skill list` lists them, `osapi skill get --name <skill>` prints one, and
+`osapi skill install` writes the skills of `skills/` into a repository for
+Claude Code or Codex, with the osapi section of `AGENTS.md`, from
+`internal/skills/section.md`. Each skill sends the agent to the commands of the
+binary, such as `osapi dsl behavior spec get --json`. Do not copy the output of
+a command into a skill.
+
+| Skill                                                                                  | Use it to                                                                 |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [osapi](internal/skills/resources/skills/osapi/SKILL.md)                               | Read and change hosts through osapi                                       |
+| [osapi-operations](internal/skills/resources/skills/osapi-operations/SKILL.md)         | Run osapi itself: start it, configure it, make tokens, find what is wrong |
+| [osapi-sdk](internal/skills/resources/skills/osapi-sdk/SKILL.md)                       | Write a Go program that uses the osapi SDK                                |
+| [build-a-behavior](internal/skills/resources/dev-skills/build-a-behavior/SKILL.md)     | Build or change a behavior                                                |
+| [break-a-behavior](internal/skills/resources/dev-skills/break-a-behavior/SKILL.md)     | Attack the root declarations of a behavior                                |
+| [build-an-endpoint](internal/skills/resources/dev-skills/build-an-endpoint/SKILL.md)   | Build or change an endpoint group of the controller                       |
+| [build-a-command](internal/skills/resources/dev-skills/build-a-command/SKILL.md)       | Build or change a local command group                                     |
+| [build-a-reconciler](internal/skills/resources/dev-skills/build-a-reconciler/SKILL.md) | Build or change a reconciler                                              |
+| [build-a-dsl](internal/skills/resources/dev-skills/build-a-dsl/SKILL.md)               | Change what the DSLs share, or add a DSL                                  |
+
+The skills of `dev-skills/` are for a checkout of osapi. `osapi skill install`
+does not install them. `.claude/skills/<skill>/SKILL.md` points an agent at
+`go run . skill get --name <skill>`.
+
 ## Where the rules come from
 
 [CONTRIBUTING.md](CONTRIBUTING.md#before-you-start) names the design pages. If a

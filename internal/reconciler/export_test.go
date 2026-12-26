@@ -146,19 +146,12 @@ func ResetScaffold() {
 	scaffoldSources = reconcilerScaffoldGo
 }
 
-// Unregister removes name from the registry, and forgets its duplicate,
-// for testing.
+// Unregister removes name from the registry, for testing.
 func Unregister(
 	name string,
 ) {
 	mu.Lock()
 	defer mu.Unlock()
 	delete(registry, name)
-	kept := duplicates[:0]
-	for _, n := range duplicates {
-		if n != name {
-			kept = append(kept, n)
-		}
-	}
-	duplicates = kept
+	delete(registeredBy, name)
 }

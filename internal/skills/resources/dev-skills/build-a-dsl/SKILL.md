@@ -61,9 +61,12 @@ it. Read it before you start.
    write again and again, and that osapi turns into more than one thing. One
    more behavior, endpoint group or local command is not a DSL: use its skill.
 2. **Write the spec and the checks first.** Declare a `guide.Spec` with a term
-   for each exported part, and a `guide.Checks` with each rule. Copy the spec
-   test and the checks test of an existing DSL, so a part without a term or a
-   rule without a check fails `just test`.
+   for each exported part, and a `guide.Checks` with each rule. End the spec
+   with `guide.NotYet`, and a term of `guide.KindNotYet` for each part that is
+   not built, with `When: guide.StopWhen`. Copy the spec test and the checks
+   test of an existing DSL, so a part without a term or a rule without a check
+   fails `just test`. Add the spec to `dslPages` in `cmd/commands.go`:
+   `TestSpecsEndWithNotYet` fails a spec that does not end with `guide.NotYet`.
 3. **Give each value from a fixed set a type.** A named type, its constants, and
    a validate rule that refuses a value outside the set. Go converts an untyped
    string literal to the type, so the rule is the guard. Struct tags use the

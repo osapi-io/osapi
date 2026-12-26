@@ -76,6 +76,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				s.Positive(got.CLI)
 				s.Equal(1, got.DSL)
 				s.Equal(1, got.Reference)
+				s.Len(got.Next, 2)
 				s.FileExists(filepath.Join(dir, "docs/docs/sidebar/development/dsl/behavior.md"))
 				s.FileExists(filepath.Join(dir, "docs/docs/sidebar/reference/cli/x.md"))
 			},
@@ -128,7 +129,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			got, err := clidocs.Generate(
 				context.Background(),
 				tc.deps,
-				clidocs.GenerateInput{Root: dir},
+				clidocs.GenerateInput{Path: dir},
 			)
 			tc.validateFunc(dir, got, err)
 		})
@@ -332,7 +333,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				got, err := clidocs.WriteReference(
 					context.Background(),
 					d,
-					clidocs.ReferenceInput{Root: root},
+					clidocs.ReferenceInput{Path: root},
 				)
 
 				s.Require().NoError(err)
@@ -370,7 +371,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return nil, errors.New("no registry") },
-				}, clidocs.ReferenceInput{Root: root})
+				}, clidocs.ReferenceInput{Path: root})
 				s.ErrorContains(err, "no registry")
 
 				bad := []clidocs.Page{
@@ -378,7 +379,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				}
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return bad, nil },
-				}, clidocs.ReferenceInput{Root: root})
+				}, clidocs.ReferenceInput{Path: root})
 				s.ErrorContains(err, "x.md")
 
 				file := filepath.Join(root, "file")
@@ -386,14 +387,14 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				inFile := []clidocs.Page{{Path: "file/sub/x.md", Title: "X"}}
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return inFile, nil },
-				}, clidocs.ReferenceInput{Root: root})
+				}, clidocs.ReferenceInput{Path: root})
 				s.Error(err)
 
 				s.Require().NoError(os.MkdirAll(filepath.Join(root, "ro"), 0o555))
 				inRO := []clidocs.Page{{Path: "ro/x.md", Title: "X"}}
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages: func() ([]clidocs.Page, error) { return inRO, nil },
-				}, clidocs.ReferenceInput{Root: root})
+				}, clidocs.ReferenceInput{Path: root})
 				s.Error(err)
 			},
 		},
@@ -422,7 +423,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				}
 
 				_, err := clidocs.WriteReference(context.Background(),
-					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
+					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Path: root})
 
 				s.Require().NoError(err)
 				got, err := os.ReadFile(metrics)
@@ -442,13 +443,13 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				_, err = clidocs.WriteReference(context.Background(), clidocs.Deps{
 					Pages:  none,
 					Tables: func(string, string) (string, error) { return "", errors.New("no config") },
-				}, clidocs.ReferenceInput{Root: root})
+				}, clidocs.ReferenceInput{Path: root})
 				s.ErrorContains(err, "metrics.md: no config")
 
 				s.Require().NoError(os.Chmod(metrics, 0o000))
 				defer func() { s.NoError(os.Chmod(metrics, 0o644)) }()
 				_, err = clidocs.WriteReference(context.Background(),
-					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
+					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Path: root})
 				s.Error(err)
 
 				s.Require().NoError(os.Chmod(metrics, 0o644))
@@ -456,7 +457,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				clidocs.SetHostFS(renameFails("metrics.md"))
 				defer clidocs.ResetHostFS()
 				_, err = clidocs.WriteReference(context.Background(),
-					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
+					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Path: root})
 				s.ErrorContains(err, "injected rename error")
 			},
 		},

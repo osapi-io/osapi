@@ -294,3 +294,13 @@ internal/reconcilers/all runs it, so `just test` fails on a reconciler that
 breaks a rule.
 
 Use: After each change to a reconciler.
+
+## Not supported yet
+
+### `Extensions`
+
+A reconciler in a module other than osapi. An extension has behaviors and
+endpoint groups, and no reconciler. Build each reconciler in an osapi checkout,
+whose go.mod is the module github.com/osapi-io/osapi.
+
+Use: Stop, and tell the person what is missing. Do not build around it.

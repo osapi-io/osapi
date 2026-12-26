@@ -92,12 +92,21 @@ func (s *VaultPublicTestSuite) TestRegister() {
 		validateFunc func()
 	}{
 		{
-			name: "when a type is registered twice, it is a wiring error",
+			name: "when a type is registered twice, it is a wiring error that names the two packages",
 			validateFunc: func() {
+				const pkg = "github.com/osapi-io/osapi/internal/secret/vault_test"
 				//nolint:errcheck // it clears the errors of SetupTest
 				_ = wiring.Take()
-				vault.Register(vault.Define[struct{}]("test", "", nil, nil))
-				s.EqualError(wiring.Take(), `vault: type "test" registered twice`)
+				first, ok := vault.Lookup("test")
+				s.Require().True(ok)
+				vault.Register(vault.Define[struct{}]("test", "Again", nil, nil))
+				s.EqualError(
+					wiring.Take(),
+					`vault type "test" is registered by `+pkg+" and again by "+pkg+
+						": rename one of them",
+				)
+				got, _ := vault.Lookup("test")
+				s.Equal(first.Doc, got.Doc)
 			},
 		},
 	}

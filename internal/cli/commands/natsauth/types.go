@@ -22,14 +22,14 @@ package natsauth
 
 // CreateInput is the input of a create.
 type CreateInput struct {
-	Out   string `json:"out"   validate:"required"  doc:"The directory that the files go to. It is made when it is not there, and gets the mode 0700"`
+	Dir   string `json:"dir"   validate:"required"  doc:"The directory that the files go to. It is made when it is not there, and gets the mode 0700"`
 	Print bool   `json:"print" validate:"omitempty" doc:"Also print the server's part: its authorization block, or its resolver file"`
 	Force bool   `json:"force" validate:"omitempty" doc:"Replace the files of a setup that the directory has. Without it, a create refuses such a directory"`
 }
 
 // UpdateInput is the input of an update.
 type UpdateInput struct {
-	Out   string `json:"out"   validate:"required"  doc:"The directory that operator create wrote: update reads its keys there, and writes the files again"`
+	Dir   string `json:"dir"   validate:"required"  doc:"The directory that operator create wrote: update reads its keys there, and writes the files again"`
 	Print bool   `json:"print" validate:"omitempty" doc:"Also print the server's resolver file"`
 }
 
@@ -39,10 +39,16 @@ type Written struct {
 	Path string `json:"path"`
 }
 
-// CreateOutput is what a create wrote. It never holds a secret, except
-// Server with --print, which the operator asked for.
+// CreateOutput is what a create wrote, and the steps after it. It never
+// holds a secret, except Server with --print, which the operator asked for.
 type CreateOutput struct {
 	_      struct{}  `title:"NATS auth"`
 	Files  []Written `                  json:"files"`
 	Server string    `                  json:"server,omitempty" label:"Server config"`
+	Next   []Step    `                  json:"next"`
+}
+
+// Step is a step after a create or an update.
+type Step struct {
+	Step string `json:"step"`
 }

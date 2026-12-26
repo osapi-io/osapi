@@ -40,8 +40,8 @@ type ChainRun struct {
 }
 
 // Chains runs each example of each method of b once, on the first platform
-// that serves it, as Check does, and records its calls. An example that the
-// fake host cannot set up is left out: Check reports it.
+// that serves it, as Problems does, and records its calls. An example that the
+// fake host cannot set up is left out: Problems reports it.
 func Chains(
 	b *behavior.Behavior,
 ) []ChainRun {
@@ -91,7 +91,7 @@ func Chains(
 // call that gives a secret to a field that is not a secret.Value, a call
 // that fails in an example that succeeds, and a requirement of b that no
 // example calls. osapi dsl chain validate
-// reports them, and Run fails the tests of b on them.
+// reports them, and Check fails the tests of b on them.
 func ChainProblems(
 	b *behavior.Behavior,
 ) []behavior.Problem {

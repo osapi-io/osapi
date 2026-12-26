@@ -82,14 +82,15 @@ func buildInfo() versioncmd.Info {
 	v := buildVersion(version, commit, date, builtBy, treeState)
 
 	return versioncmd.Info{
-		Version:   v.GitVersion,
-		Commit:    v.GitCommit,
-		TreeState: v.GitTreeState,
-		BuildDate: v.BuildDate,
-		BuiltBy:   v.BuiltBy,
-		GoVersion: v.GoVersion,
-		Platform:  v.Platform,
-		Compiler:  v.Compiler,
-		ModuleSum: v.ModuleSum,
+		Version:    v.GitVersion,
+		Commit:     v.GitCommit,
+		TreeState:  v.GitTreeState,
+		BuildDate:  v.BuildDate,
+		BuiltBy:    v.BuiltBy,
+		GoVersion:  v.GoVersion,
+		Platform:   v.Platform,
+		Compiler:   v.Compiler,
+		ModuleSum:  v.ModuleSum,
+		Extensions: []versioncmd.Extension{},
 	}
 }

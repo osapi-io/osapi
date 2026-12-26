@@ -90,6 +90,29 @@ func (s *GuidePublicTestSuite) TestSections() {
 				s.Empty(got[1].Terms)
 			},
 		},
+		{
+			name: "when a kind is appended after not-yet, not-yet is still the last section",
+			validateFunc: func() {
+				spec := guide.Spec{
+					Kinds: []guide.Kind{
+						{Kind: "option", Title: "Options"},
+						guide.NotYet,
+						{Kind: "type", Title: "Types"},
+					},
+					Terms: []guide.Term{
+						{Kind: "option", Name: "Node"},
+						{Kind: guide.KindNotYet, Name: "Extensions", When: guide.StopWhen},
+					},
+				}
+
+				got := spec.Sections()
+				s.Require().Len(got, 3)
+				s.Equal([]string{"option", "type", guide.KindNotYet}, []string{
+					got[0].Kind, got[1].Kind, got[2].Kind,
+				})
+				s.Equal("Extensions", got[2].Terms[0].Name)
+			},
+		},
 	}
 
 	for _, tc := range tests {

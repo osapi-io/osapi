@@ -88,5 +88,6 @@ var (
 		sampleJetStream,
 		sampleVault,
 	}}
-	sampleRotate = RotateOutput{Key: sampleVault, Values: 12}
+	sampleRotate = RotateOutput{Key: sampleVault, Values: 12, Next: vaultRotateNext}
+	sampleCreate = CreateOutput{Key: sampleVault, Next: vaultCreateNext}
 )

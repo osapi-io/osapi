@@ -28,7 +28,7 @@ Make the NATS authentication of osapi, a credential for each role.
 
 | FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
 | ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --dir   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
 | --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
 | --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |
 
@@ -44,7 +44,7 @@ Make the NATS authentication of osapi, a credential for each role.
 
 | FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
 | ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --dir   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
 | --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
 | --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |
 
@@ -60,7 +60,7 @@ Make the NATS authentication of osapi, a credential for each role.
 
 | FLAG    | TYPE   | VALIDATE  | HELP                                                                                              |
 | ------- | ------ | --------- | ------------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that operator create wrote: update reads its keys there, and writes the files again |
+| --dir   | string | required  | The directory that operator create wrote: update reads its keys there, and writes the files again |
 | --print | bool   | omitempty | Also print the server's resolver file                                                             |
 
 ## [osapi nats auth nkey create](../../usage/cli/nats/auth/nkey/create.md)
@@ -75,6 +75,6 @@ Make the NATS authentication of osapi, a credential for each role.
 
 | FLAG    | TYPE   | VALIDATE  | HELP                                                                                               |
 | ------- | ------ | --------- | -------------------------------------------------------------------------------------------------- |
-| --out   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
+| --dir   | string | required  | The directory that the files go to. It is made when it is not there, and gets the mode 0700        |
 | --print | bool   | omitempty | Also print the server's part: its authorization block, or its resolver file                        |
 | --force | bool   | omitempty | Replace the files of a setup that the directory has. Without it, a create refuses such a directory |

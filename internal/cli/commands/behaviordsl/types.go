@@ -246,7 +246,7 @@ type CreateInput struct {
 	Description string   `json:"description" validate:"required"  doc:"What it manages, in one line"`
 	Package     string   `json:"package"     validate:"omitempty" doc:"The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages"`
 	Requires    []string `json:"requires"    validate:"omitempty" doc:"Behaviors it is built on, such as managedfile: it writes the Requires, the host.Require and a provider field of each"`
-	Root        string   `json:"root"        validate:"omitempty" doc:"The osapi checkout to write into"                                                                                     default:"."`
+	Path        string   `json:"path"        validate:"omitempty" doc:"The osapi checkout to write into"                                                                                     default:"."`
 }
 
 // CreateOutput is the files that create wrote, and the steps after it.

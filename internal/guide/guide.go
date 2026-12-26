@@ -54,14 +54,34 @@ type Section struct {
 	Terms []Term `json:"terms"            table:"blocks"`
 }
 
-// Sections are the kinds of s in order, each with its terms.
+// KindNotYet is the kind of the terms that a spec does not build yet. Its
+// section is the last of each spec, and each of its terms tells an agent to
+// stop and tell the person.
+const KindNotYet = "not-yet"
+
+// NotYet is the kind of the last section of each spec.
+var NotYet = Kind{Kind: KindNotYet, Title: "Not supported yet"}
+
+// StopWhen is the When of a term of NotYet.
+const StopWhen = "Stop, and tell the person what is missing. Do not build around it."
+
+// Sections are the kinds of s in order, each with its terms. The section of
+// NotYet is last, also after a section that a spec appends, such as the
+// types of the SDK.
 func (s Spec) Sections() []Section {
 	out := make([]Section, 0, len(s.Kinds))
+	var notYet []Section
 	for _, k := range s.Kinds {
-		out = append(out, Section{Kind: k.Kind, Title: k.Title, Terms: s.Of(k.Kind)})
+		sec := Section{Kind: k.Kind, Title: k.Title, Terms: s.Of(k.Kind)}
+		if k.Kind == KindNotYet {
+			notYet = append(notYet, sec)
+
+			continue
+		}
+		out = append(out, sec)
 	}
 
-	return out
+	return append(out, notYet...)
 }
 
 // Spec is every term of a DSL or format, in groups.

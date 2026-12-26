@@ -20,7 +20,7 @@ osapi nats auth password create [flags]
 ## Examples
 
 ```bash
-osapi nats auth password create --out /etc/osapi/nats
+osapi nats auth password create --dir /etc/osapi/nats
 ```
 
 ## Result
@@ -28,13 +28,19 @@ osapi nats auth password create --out /etc/osapi/nats
 The command prints:
 
 ```ansi
-$ osapi nats auth password create --out /etc/osapi/nats
+$ osapi nats auth password create --dir /etc/osapi/nats
 [1;38;2;0;213;255mNATS auth:[0m
 
 [1;38;2;255;0;255mFiles (2):[0m
   [38;2;176;48;176mROLE    [0m[38;2;176;48;176mPATH[0m
   osapi   /etc/osapi/nats/osapi-nats.yaml
   server  /etc/osapi/nats/nats-server.conf
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
+  load the authorization block of nats-server.conf into the NATS config
+  give the controller its user, and the join its users, from nats-server.conf
+  osapi nats setup, as the setup user
 ```
 
 With `--json`, the command prints:
@@ -50,6 +56,17 @@ With `--json`, the command prints:
       "role": "server",
       "path": "/etc/osapi/nats/nats-server.conf"
     }
+  ],
+  "next": [
+    {
+      "step": "load the authorization block of nats-server.conf into the NATS config"
+    },
+    {
+      "step": "give the controller its user, and the join its users, from nats-server.conf"
+    },
+    {
+      "step": "osapi nats setup, as the setup user"
+    }
   ]
 }
 ```
@@ -58,8 +75,8 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                            | Default |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--dir`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--force` | Replace the files of a setup that the directory has. Without it, a create refuses such a directory     |         |
-| `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 
 ## Global flags

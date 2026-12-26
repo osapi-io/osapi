@@ -69,6 +69,18 @@ type ListOutput struct {
 	Items []Key `json:"items"`
 }
 
+// CreateOutput is the key that create made, and the steps after it.
+type CreateOutput struct {
+	_    struct{} `title:"Created"`
+	Key  Key      `                json:"key"`
+	Next []Step   `                json:"next"`
+}
+
+// Step is a step after a create or a rotation.
+type Step struct {
+	Step string `json:"step"`
+}
+
 // RotateOutput is the key after a rotation, and, for a vault, how many
 // values the new key encrypted again, or, for the JetStream store, what the
 // new key encrypts.
@@ -76,10 +88,11 @@ type RotateOutput struct {
 	_         struct{} `title:"Rotated"`
 	Key       Key      `                json:"key"`
 	Values    int      `                json:"values,omitempty"`
-	Next      string   `                json:"next,omitempty"      doc:"The fingerprint of the key that the controller switches to, for a rotation of the controller's key."`
+	NextKey   string   `                json:"next_key,omitempty"  doc:"The fingerprint of the key that the controller switches to, for a rotation of the controller's key."`
 	Streams   int      `                json:"streams,omitempty"   doc:"The streams and KV buckets that a rotation of the JetStream key copied to the new key."`
 	Messages  uint64   `                json:"messages,omitempty"  doc:"The messages of those streams."`
 	Consumers int      `                json:"consumers,omitempty" doc:"The consumers of those streams."`
+	Next      []Step   `                json:"next"`
 }
 
 // Key is a key of osapi on this host as list and get show it. It never

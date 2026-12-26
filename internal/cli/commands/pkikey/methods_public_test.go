@@ -380,10 +380,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		setup   func(d *pkikey.Deps)
 		wantErr string
 		check   func(pkikey.Key)
+		// wantNext is the step after the create.
+		wantNext string
 	}{
 		{
-			name: "a vault key, audited by its ID",
-			in:   "vault:default",
+			name:     "a vault key, audited by its ID",
+			in:       "vault:default",
+			wantNext: "keep a copy of the key apart from the backup of the values that it encrypts",
 			check: func(k pkikey.Key) {
 				s.Equal(pkikey.StateOK, k.State)
 				s.Require().Len(s.audits, 1)
@@ -397,8 +400,9 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			wantErr: "jetstream: osapi pki key create does not make this key: NATS makes it at its first start",
 		},
 		{
-			name: "the two keys of the agent, by the name of either",
-			in:   "agent-encryption",
+			name:     "the two keys of the agent, by the name of either",
+			in:       "agent-encryption",
+			wantNext: "admit this machine: osapi pki key get --name agent --json gives the command",
 			check: func(k pkikey.Key) {
 				s.Equal("agent", k.Name)
 				s.Equal(pkikey.StateOK, k.State)
@@ -418,9 +422,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name:  "a vault key",
-			in:    "vault:default",
-			check: func(k pkikey.Key) { s.Equal(1, k.Keys) },
+			name:     "a vault key",
+			in:       "vault:default",
+			check:    func(k pkikey.Key) { s.Equal(1, k.Keys) },
+			wantNext: "keep a copy of the key apart from the backup of the values that it encrypts",
+		},
+		{
+			name:     "the controller's key",
+			in:       "controller",
+			check:    func(k pkikey.Key) { s.Equal(pkikey.StateOK, k.State) },
+			wantNext: "start the controller: it uses this key, and makes none",
 		},
 		{
 			name: "the controller's key that is there names its rotate",
@@ -494,7 +505,10 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				return
 			}
 			s.Require().NoError(err)
-			tc.check(got)
+			tc.check(got.Key)
+			if tc.wantNext != "" {
+				s.Equal([]pkikey.Step{{Step: tc.wantNext}}, got.Next)
+			}
 		})
 	}
 }
@@ -751,7 +765,17 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			}
 			s.Require().NoError(err)
 			s.Equal(0, got.Values)
-			s.Equal(tc.next, got.Next != "")
+			s.Equal(tc.next, got.NextKey != "")
+			step := "keep a copy of the new key apart from the backup of the values"
+			switch {
+			case tc.jetstream:
+				step = "keep a copy of the new key apart from the backup of the store"
+			case tc.agent:
+				step = "in 10 seconds, the running agent uses the new keys: osapi client agent list"
+			case tc.next:
+				step = "watch the switch, and the agents that it waits for: osapi client pki key get"
+			}
+			s.Equal([]pkikey.Step{{Step: step}}, got.Next)
 			s.Require().Len(s.audits, 1)
 			s.Equal("key.rotate", s.audits[0].Action)
 			if tc.jetstream {

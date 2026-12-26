@@ -36,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/guide"
 )
 
 type SpecPublicTestSuite struct {
@@ -244,7 +245,7 @@ func (s *SpecPublicTestSuite) TestSpecKinds() {
 		s.NotEmpty(t.When)
 		// A term not yet built names only what the DSL cannot do: an action
 		// that runs the caller's command is .PermitAs(types.VerbExec).
-		if t.Kind == behavior.KindNotYet {
+		if t.Kind == guide.KindNotYet {
 			s.NotContains(t.Does, "no execute permission")
 		}
 	}
@@ -298,7 +299,10 @@ func (s *SpecPublicTestSuite) TestCurrentChainSpec() {
 
 	spec := behavior.CurrentChainSpec()
 
-	s.Equal(behavior.KindBlock, spec.Kinds[len(spec.Kinds)-1].Kind)
+	s.Equal(
+		[]string{behavior.KindBlock, guide.KindNotYet},
+		[]string{spec.Kinds[len(spec.Kinds)-2].Kind, spec.Kinds[len(spec.Kinds)-1].Kind},
+	)
 	blocks := spec.Of(behavior.KindBlock)
 	s.Require().Len(blocks, 1)
 	s.Equal("files", blocks[0].Name)

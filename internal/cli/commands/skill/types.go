@@ -50,17 +50,26 @@ type GetOutput struct {
 
 // InstallInput is where to install the skills, and for which tools.
 type InstallInput struct {
-	Path  string `json:"path" validate:"omitempty"           doc:"The repository to install into; the current directory without it"         default:"."`
-	Tools []Tool `json:"tool" validate:"omitempty,dive,enum" doc:"Agent tool to install for: claude, codex (repeatable); claude without it"`
+	Path  string `json:"path"  validate:"omitempty"           doc:"The repository to install into; the current directory without it"                 default:"."`
+	Tools []Tool `json:"tool"  validate:"omitempty,dive,enum" doc:"Agent tool to install for: claude, codex (repeatable); claude without it"`
+	Check bool   `json:"check" validate:"omitempty"           doc:"Change no file: list each file that is not current, and exit 1 when there is one"`
 }
 
-// InstallOutput is each file install wrote, and how many changed.
+// InstallOutput is each file install wrote, or with check each file that is
+// not current, and the steps after it.
 type InstallOutput struct {
 	_       struct{}        `title:"Skills"`
 	Version string          `               json:"version"`
 	Tools   []Tool          `               json:"tools"`
+	Check   bool            `               json:"check"`
 	Changed int             `               json:"changed"`
 	Files   []skills.Result `               json:"files"`
+	Next    []Step          `               json:"next"`
+}
+
+// Step is a step after install.
+type Step struct {
+	Step string `json:"step"`
 }
 
 // Tool is an AI agent tool that osapi installs its skills for.

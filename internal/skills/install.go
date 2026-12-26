@@ -24,6 +24,9 @@ package skills
 
 import (
 	"bytes"
+	// embed gives Section its text, from section.md.
+	_ "embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -40,18 +43,22 @@ type Tool struct {
 	Name string
 	// SkillsDir is where the tool reads skills, relative to the repository.
 	SkillsDir string
-	// Instructions is the file the tool reads on every session, where osapi
-	// keeps a short managed section pointing at the skill.
-	Instructions string
+	// Pointer is the file that the tool reads in each session in place of
+	// AGENTS.md, which gets a section that imports AGENTS.md, or "" for a
+	// tool that reads AGENTS.md.
+	Pointer string
 }
 
 // Tools are the supported tools, by name.
 var Tools = map[string]Tool{
-	"claude": {Name: "claude", SkillsDir: ".claude/skills", Instructions: "CLAUDE.md"},
-	"codex":  {Name: "codex", SkillsDir: ".agents/skills", Instructions: "AGENTS.md"},
+	"claude": {Name: "claude", SkillsDir: ".claude/skills", Pointer: "CLAUDE.md"},
+	"codex":  {Name: "codex", SkillsDir: ".agents/skills"},
 }
 
-// Status says what Install did to one file.
+// Instructions is the file of each tool where osapi keeps its section.
+const Instructions = "AGENTS.md"
+
+// Status says what Install did to one file, or with check, what it would do.
 type Status string
 
 const (
@@ -79,46 +86,57 @@ const (
 	endMarker   = "<!-- osapi:end -->"
 )
 
-// section is osapi's part of a tool's instructions file.
-func section(
-	version string,
-) string {
-	return beginMarker + `
-## osapi
+// Section is osapi's section of AGENTS.md, between the markers. It names
+// the commands and the skills, and copies no rule, so it changes only when
+// they move. just md-fmt formats section.md, so a repository that formats
+// its markdown with mdformat does not change it, and a check stays clean.
+//
+//go:embed section.md
+var Section string
 
-This repository operates hosts through osapi (version ` + version + `). Use the
-osapi skill to change hosts and the osapi-operations skill to run osapi itself. Run ` + "`osapi help <command> --json`" + ` before a command and
-` + "`osapi dsl behavior method get --name <behavior> --method <method> --json`" + ` before a request,
-and pass ` + "`--json`" + ` to every command. This section is written by
-` + "`osapi skill install`" + `; edit outside it.
-` + endMarker + "\n"
-}
+// pointer is the section of a Pointer file: an import of AGENTS.md.
+const pointer = beginMarker + "\n\n@" + Instructions + "\n\n" + endMarker + "\n"
 
 // Install writes every skill in src, a directory of skills, into root for each
-// tool, removes files an older osapi wrote that this one no longer ships, and
-// writes osapi's section of each tool's instructions file. Running it again
-// is how the skills are upgraded to match the binary.
+// tool, removes files an older osapi wrote that this one no longer ships,
+// writes osapi's section of AGENTS.md, and a section that imports AGENTS.md
+// in the Pointer file of each tool that has one. Running it again is how the
+// skills are upgraded to match the binary. With check, Install changes no
+// file, and gives the status that each file would get: each one that is not
+// Unchanged is not current.
 func Install(
 	vfs avfs.VFS,
 	root string,
 	tools []Tool,
 	src fs.FS,
-	version string,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 
 	for _, tool := range tools {
-		r, err := installSkills(vfs, root, tool, src)
+		r, err := installSkills(vfs, root, tool, src, check)
 		if err != nil {
 			return results, err
 		}
 		results = append(results, r...)
-
-		res, err := writeSection(vfs, filepath.Join(root, tool.Instructions), version)
+	}
+	if len(tools) == 0 {
+		return results, nil
+	}
+	status, err := writeSection(vfs, filepath.Join(root, Instructions), Section, check)
+	if err != nil {
+		return results, err
+	}
+	results = append(results, Result{Path: Instructions, Status: status})
+	for _, tool := range tools {
+		if tool.Pointer == "" {
+			continue
+		}
+		status, err := writePointer(vfs, filepath.Join(root, tool.Pointer), check)
 		if err != nil {
 			return results, err
 		}
-		results = append(results, Result{Path: tool.Instructions, Status: res})
+		results = append(results, Result{Path: tool.Pointer, Status: status})
 	}
 
 	return results, nil
@@ -129,6 +147,7 @@ func installSkills(
 	root string,
 	tool Tool,
 	src fs.FS,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 	shipped := map[string]bool{}
@@ -147,7 +166,7 @@ func installSkills(
 
 		rel := path.Join(tool.SkillsDir, p)
 		shipped[rel] = true
-		status, err := writeFile(vfs, filepath.Join(root, filepath.FromSlash(rel)), data)
+		status, err := writeFile(vfs, filepath.Join(root, filepath.FromSlash(rel)), data, check)
 		if err != nil {
 			return err
 		}
@@ -159,7 +178,7 @@ func installSkills(
 		return results, fmt.Errorf("install skills for %s: %w", tool.Name, err)
 	}
 
-	removed, err := removeStale(vfs, root, tool, skillDirs, shipped)
+	removed, err := removeStale(vfs, root, tool, skillDirs, shipped, check)
 
 	return append(results, removed...), err
 }
@@ -173,6 +192,7 @@ func removeStale(
 	tool Tool,
 	skillDirs map[string]bool,
 	shipped map[string]bool,
+	check bool,
 ) ([]Result, error) {
 	var results []Result
 
@@ -184,7 +204,16 @@ func removeStale(
 
 	for _, name := range names {
 		dir := filepath.Join(root, filepath.FromSlash(path.Join(tool.SkillsDir, name)))
-		err := avfs.WalkDir(vfs, dir, func(p string, d fs.DirEntry, err error) error {
+		_, err := vfs.Stat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			// With check, the directory of a skill that is not installed
+			// is not there, and has no file of an older osapi.
+			continue
+		}
+		if err != nil {
+			return results, fmt.Errorf("read %s: %w", dir, err)
+		}
+		err = avfs.WalkDir(vfs, dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
@@ -194,8 +223,10 @@ func removeStale(
 			if shipped[rel] {
 				return nil
 			}
-			if err := vfs.Remove(p); err != nil {
-				return err
+			if !check {
+				if err := vfs.Remove(p); err != nil {
+					return err
+				}
 			}
 			results = append(results, Result{Path: rel, Status: Removed})
 
@@ -209,10 +240,13 @@ func removeStale(
 	return results, nil
 }
 
+// writeFile writes data to p, and tells what changed. With check, it tells
+// what would change, and writes nothing.
 func writeFile(
 	vfs avfs.VFS,
 	p string,
 	data []byte,
+	check bool,
 ) (Status, error) {
 	old, err := vfs.ReadFile(p)
 	if err == nil && bytes.Equal(old, data) {
@@ -221,6 +255,9 @@ func writeFile(
 	status := Updated
 	if err != nil {
 		status = Created
+	}
+	if check {
+		return status, nil
 	}
 
 	if err := vfs.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -233,20 +270,19 @@ func writeFile(
 	return status, nil
 }
 
-// writeSection puts osapi's section in an instructions file: replacing the
-// one between the markers, or appending one when there is none. A file with
-// one marker, or with the end before the begin, is an error: appending to it
-// would add one more section on each run.
+// writeSection puts text, a section between the markers, in an
+// instructions file: replacing the one between the markers, or appending one
+// when there is none. A file with one marker, or with the end before the
+// begin, is an error: appending to it would add one more section on each run.
 func writeSection(
 	vfs avfs.VFS,
 	p string,
-	version string,
+	text string,
+	check bool,
 ) (Status, error) {
-	text := section(version)
-
 	old, err := vfs.ReadFile(p)
 	if err != nil {
-		return writeFile(vfs, p, []byte(text))
+		return writeFile(vfs, p, []byte(text), check)
 	}
 
 	content := string(old)
@@ -275,5 +311,37 @@ func writeSection(
 		next = content + sep + text
 	}
 
-	return writeFile(vfs, p, []byte(next))
+	return writeFile(vfs, p, []byte(next), check)
+}
+
+// writePointer puts the section that imports AGENTS.md in the Pointer file p,
+// unless the text of the repository in p already imports it.
+func writePointer(
+	vfs avfs.VFS,
+	p string,
+	check bool,
+) (Status, error) {
+	if old, err := vfs.ReadFile(p); err == nil && importsInstructions(string(old)) {
+		return Unchanged, nil
+	}
+
+	return writeSection(vfs, p, pointer, check)
+}
+
+// importsInstructions tells whether content, outside osapi's section, has a
+// line that imports AGENTS.md.
+func importsInstructions(
+	content string,
+) bool {
+	begin, end := strings.Index(content, beginMarker), strings.Index(content, endMarker)
+	if begin >= 0 && end > begin {
+		content = content[:begin] + content[end+len(endMarker):]
+	}
+	for line := range strings.Lines(content) {
+		if strings.TrimSpace(line) == "@"+Instructions {
+			return true
+		}
+	}
+
+	return false
 }

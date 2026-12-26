@@ -232,7 +232,7 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 					Example("A probe", tc.in, probeOut{Seen: tc.want}, tc.options...),
 			)
 
-			problems := behaviortest.Check(b)
+			problems := behaviortest.Problems(b)
 
 			if tc.wantErr != "" {
 				s.Require().NotEmpty(problems)
@@ -402,7 +402,7 @@ func (s *FakeHostPublicTestSuite) TestEscalate() {
 				tc.method,
 			)
 
-			got := behaviortest.Check(b)
+			got := behaviortest.Problems(b)
 
 			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {

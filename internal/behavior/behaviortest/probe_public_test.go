@@ -204,7 +204,7 @@ func probed(
 	b *behavior.Behavior,
 ) []string {
 	var out []string
-	for _, p := range behaviortest.Check(b) {
+	for _, p := range behaviortest.Problems(b) {
 		if strings.Contains(p, ": with ") && strings.Contains(p, " in ") {
 			out = append(out, p)
 		}

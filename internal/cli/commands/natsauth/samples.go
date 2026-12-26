@@ -34,14 +34,14 @@ var (
 	samplePassword = CreateOutput{Files: []Written{
 		{Role: roleOSAPI, Path: sampleConfig},
 		{Role: roleServer, Path: "/etc/osapi/nats/nats-server.conf"},
-	}}
+	}, Next: passwordNext}
 	sampleNKey = CreateOutput{Files: []Written{
 		{Role: "setup", Path: "/etc/osapi/nats/setup.nk"},
 		{Role: roleController, Path: "/etc/osapi/nats/controller.nk"},
 		{Role: "agent", Path: "/etc/osapi/nats/agent.nk"},
 		{Role: roleOSAPI, Path: sampleConfig},
 		{Role: roleServer, Path: "/etc/osapi/nats/nats-server.conf"},
-	}}
+	}, Next: nkeyNext}
 	sampleOperator = CreateOutput{Files: []Written{
 		{Role: roleController, Path: "/etc/osapi/nats/account.jwt"},
 		{Role: nameOperator, Path: "/etc/osapi/nats/account.nk"},
@@ -57,5 +57,6 @@ var (
 		{Role: "setup", Path: "/etc/osapi/nats/setup.creds"},
 		{Role: nameOperator, Path: "/etc/osapi/nats/system-signing.nk"},
 		{Role: roleController, Path: "/etc/osapi/nats/system.creds"},
-	}}
+	}, Next: operatorNext}
+	sampleUpdate = CreateOutput{Files: sampleOperator.Files, Next: updateNext}
 )

@@ -16,6 +16,7 @@ internal/skills/resources/
   skills/                  the skills that osapi skill install installs
     osapi/
     osapi-operations/
+    osapi-sdk/
   dev-skills/              the skills for a person who changes osapi
     build-a-behavior/
       SKILL.md             the frontmatter and the procedure
@@ -24,13 +25,15 @@ internal/skills/resources/
     break-a-behavior/      attacks the root declarations of a behavior
     build-a-command/
     build-a-dsl/           what the three DSLs share, and how to add a DSL
+    build-a-reconciler/
     build-an-endpoint/
 ```
 
 `internal/skills` embeds all of `resources/`. It also has the code that installs
 the skills (`osapi skill install`) and serves them (`osapi skill`).
 
-- `osapi skill install` writes each skill in `skills/` into a repository.
+- `osapi skill install` writes each skill in `skills/` into a repository. With
+  `--check`, it writes nothing, and exits 1 when a file is not current.
 - `osapi skill list` lists each skill. `osapi skill get --name <skill>` prints
   its `SKILL.md`, and `--reference <file>` prints one of its other files.
 
@@ -48,6 +51,10 @@ each skill that tells about it, in the same pull request. That includes the
 skills that `osapi skill install` installs, not only the skills in
 `dev-skills/`. Do not wait until a feature is complete. Write in the skill what
 is not built yet, so that an agent stops there and does not build around it.
+
+A skill in `skills/` links the docs page of each command that it names, in its
+`references/pages.md`, as the skills of gohai do. `TestSkillsLinkTheirCommands`
+in `cmd/` fails a skill that names a command in code and does not link its page.
 
 ## Change a skill
 
@@ -75,9 +82,10 @@ is not built yet, so that an agent stops there and does not build around it.
 3. For a skill in `dev-skills/`, add the pointer in `.claude/skills/<skill>/`.
 4. Run the tests of the package.
 
-Do not run mdformat on `internal/skills/resources/`. `just md-fmt` excludes it.
-mdformat changes the frontmatter into a heading, and then agents do not find the
-skill.
+`just md-fmt` formats `internal/skills/resources/` too. It runs mdformat with
+the `mdformat-frontmatter` plugin, which keeps the frontmatter of a `SKILL.md`.
+Without the plugin, mdformat changes the frontmatter into a heading, and then
+agents do not find the skill. Thus run `just md-fmt`, not mdformat alone.
 
 ## Measure a skill
 

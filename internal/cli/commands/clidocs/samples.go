@@ -24,4 +24,4 @@ package clidocs
 // shows as the CLI prints it.
 // sampleGenerate is the sample output of generate, which the docs page of
 // the command shows as the CLI prints it.
-var sampleGenerate = GenerateOutput{CLI: 244, DSL: 4, Reference: 93}
+var sampleGenerate = GenerateOutput{CLI: 244, DSL: 4, Reference: 93, Next: generateNext}

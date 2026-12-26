@@ -26,6 +26,9 @@ package wiring
 
 import (
 	"errors"
+	"fmt"
+	"runtime"
+	"strings"
 	"sync"
 )
 
@@ -52,4 +55,38 @@ func Take() error {
 	errs = nil
 
 	return err
+}
+
+// Caller is the package of the function that called the caller of Caller:
+// the package that registers a part, such as
+// github.com/osapi-io/osapi/internal/behaviors/sysctl. A registry keeps it
+// with each name, so the error of a name that two packages register names
+// the two.
+func Caller() string {
+	pc, _, _, _ := runtime.Caller(2)
+	// A name is the path of the package, a dot, then the function, such as
+	// .../behaviors/sysctl.init or .../endpoint_test.(*Suite).TestX.func1.
+	name := runtime.FuncForPC(pc).Name()
+	slash := strings.LastIndex(name, "/") + 1
+	pkg, _, _ := strings.Cut(name[slash:], ".")
+
+	return name[:slash] + pkg
+}
+
+// Duplicate reports kind name, which the package second registers when the
+// package first registered it already. The first stays, and the start stops
+// with the error.
+func Duplicate(
+	kind string,
+	name string,
+	first string,
+	second string,
+) {
+	Report(fmt.Errorf(
+		"%s %q is registered by %s and again by %s: rename one of them",
+		kind,
+		name,
+		first,
+		second,
+	))
 }

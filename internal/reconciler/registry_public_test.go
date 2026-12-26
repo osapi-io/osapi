@@ -22,12 +22,12 @@ package reconciler_test
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 type RegistryPublicTestSuite struct {
@@ -57,32 +57,37 @@ func (s *RegistryPublicTestSuite) TestEnded() {
 }
 
 func (s *RegistryPublicTestSuite) TestRegister() {
+	const pkg = "github.com/osapi-io/osapi/internal/reconciler_test"
 	tests := []struct {
-		name          string
-		twice         bool
-		wantDuplicate bool
+		name    string
+		twice   bool
+		wantErr string
 	}{
-		{name: "when a name registers one time, it is not a duplicate"},
+		{name: "when a name registers one time, the start has no error"},
 		{
-			name:          "when two definitions have the name, validate reports it",
-			twice:         true,
-			wantDuplicate: true,
+			name:  "when two definitions have the name, the first stays and the start stops",
+			twice: true,
+			wantErr: `reconciler "registrytest" is registered by ` + pkg +
+				" and again by " + pkg + ": rename one of them",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			s.Require().NoError(wiring.Take())
 			d := reconciler.Register(reconciler.Define("registrytest", "Does a thing.", handle))
 			if tc.twice {
-				d = reconciler.Register(reconciler.Define("registrytest", "Does a thing.", handle))
+				reconciler.Register(reconciler.Define("registrytest", "Does a thing.", handle))
 			}
 
 			s.Same(d, reconciler.Lookup("registrytest"))
-			rules := make([]string, 0, 1)
-			for _, p := range reconciler.Validate(d) {
-				rules = append(rules, p.Rule)
+			err := wiring.Take()
+			if tc.wantErr == "" {
+				s.NoError(err)
+
+				return
 			}
-			s.Equal(tc.wantDuplicate, slices.Contains(rules, reconciler.RuleDuplicate))
+			s.EqualError(err, tc.wantErr)
 		})
 	}
 }

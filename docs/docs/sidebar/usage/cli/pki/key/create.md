@@ -30,31 +30,44 @@ The command prints:
 
 ```ansi
 $ osapi pki key create --name vault:default
-[1;38;2;0;213;255mKey:[0m
-  [38;2;10;143;176mName:[0m       vault:default
-  [38;2;10;143;176mKind:[0m       encryption
-  [38;2;10;143;176mComponent:[0m  vault
-  [38;2;10;143;176mState:[0m      ok
-  [38;2;10;143;176mFile:[0m       /var/lib/osapi/controller/secrets.key
-  [38;2;10;143;176mAlgorithm:[0m  AES-256-GCM
-  [38;2;10;143;176mApproved:[0m   yes
-  [38;2;10;143;176mKey ID:[0m     b8e14a2c9d3f6071
-  [38;2;10;143;176mKeys:[0m       1
+[1;38;2;0;213;255mCreated:[0m
+
+[1;38;2;255;0;255mKey:[0m
+  [38;2;176;48;176mName:[0m       vault:default
+  [38;2;176;48;176mKind:[0m       encryption
+  [38;2;176;48;176mComponent:[0m  vault
+  [38;2;176;48;176mState:[0m      ok
+  [38;2;176;48;176mFile:[0m       /var/lib/osapi/controller/secrets.key
+  [38;2;176;48;176mAlgorithm:[0m  AES-256-GCM
+  [38;2;176;48;176mApproved:[0m   yes
+  [38;2;176;48;176mKey ID:[0m     b8e14a2c9d3f6071
+  [38;2;176;48;176mKeys:[0m       1
+
+[1;38;2;255;209;0mNext (1):[0m
+  [38;2;176;143;0mSTEP[0m
+  keep a copy of the key apart from the backup of the values that it encrypts
 ```
 
 With `--json`, the command prints:
 
 ```json
 {
-  "name": "vault:default",
-  "kind": "encryption",
-  "component": "vault",
-  "state": "ok",
-  "file": "/var/lib/osapi/controller/secrets.key",
-  "algorithm": "AES-256-GCM",
-  "approved": true,
-  "key_id": "b8e14a2c9d3f6071",
-  "keys": 1
+  "key": {
+    "name": "vault:default",
+    "kind": "encryption",
+    "component": "vault",
+    "state": "ok",
+    "file": "/var/lib/osapi/controller/secrets.key",
+    "algorithm": "AES-256-GCM",
+    "approved": true,
+    "key_id": "b8e14a2c9d3f6071",
+    "keys": 1
+  },
+  "next": [
+    {
+      "step": "keep a copy of the key apart from the backup of the values that it encrypts"
+    }
+  ]
 }
 ```
 

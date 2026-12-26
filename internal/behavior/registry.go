@@ -31,11 +31,14 @@ import (
 
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/wiring"
 )
 
 var (
 	mu       sync.RWMutex
 	registry = map[string]*Behavior{}
+	// registeredBy is the package that registered each name.
+	registeredBy = map[string]string{}
 )
 
 // Register adds b to the registry and returns it, so a behavior's package
@@ -44,24 +47,28 @@ var (
 //	var Behavior = behavior.Register(behavior.Define("sysctl", ...))
 //
 // A behavior is registered when its package is imported, and
-// internal/behaviors/all imports every one. Registering two behaviors with the same
-// name keeps the last; dsl behavior validate reports the clash.
+// internal/behaviors/all imports every one. A second behavior with a name
+// that is registered stays out of the registry, and the start stops with an
+// error that names the two packages.
 func Register(
 	b *Behavior,
 ) *Behavior {
 	mu.Lock()
 	defer mu.Unlock()
 
-	if prev, ok := registry[b.Name]; ok && prev != b {
-		duplicates = append(duplicates, b.Name)
+	by := wiring.Caller()
+	if prev, ok := registry[b.Name]; ok {
+		if prev != b {
+			wiring.Duplicate("behavior", b.Name, registeredBy[b.Name], by)
+		}
+
+		return b
 	}
 	registry[b.Name] = b
+	registeredBy[b.Name] = by
 
 	return b
 }
-
-// duplicates records names registered more than once, for Validate.
-var duplicates []string
 
 // All returns every registered behavior, in the order of the words of its
 // command: a group's behaviors are with each other, and a behavior that Of
@@ -98,7 +105,7 @@ func Reset() {
 	defer mu.Unlock()
 
 	registry = map[string]*Behavior{}
-	duplicates = nil
+	registeredBy = map[string]string{}
 }
 
 // DigestFields are the JSON names of the input fields tagged

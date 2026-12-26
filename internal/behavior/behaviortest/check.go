@@ -37,15 +37,15 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Run checks b with Check and reports each problem as a test error. It also
+// Check checks b with Problems and reports each problem as a test error. It also
 // reads the Go files of the test's directory, which is the package of b, and
 // fails a direct call of a method of a behavior b requires.
-func Run(
+func Check(
 	t testing.TB,
 	b *behavior.Behavior,
 ) {
 	t.Helper()
-	for _, p := range Check(b) {
+	for _, p := range Problems(b) {
 		t.Error(p)
 	}
 	for _, p := range directCalls(b, sourceDir) {
@@ -56,7 +56,7 @@ func Run(
 	}
 }
 
-// Check runs every example of every method of b on a fake host, once per
+// Problems runs every example of every method of b on a fake host, once per
 // platform b declares, with that platform's provider, and returns what went
 // wrong. For each example:
 //
@@ -76,7 +76,7 @@ func Run(
 // For each refusal declared with Fails, the call fails with an error that
 // contains its text. And each string of the input is probed with hostile
 // values, as checkProbes describes.
-func Check(
+func Problems(
 	b *behavior.Behavior,
 ) []string {
 	var problems []string
@@ -344,7 +344,7 @@ func methodFor(
 	return nil
 }
 
-// panicked is the error of a call whose provider panicked. Check reports it
+// panicked is the error of a call whose provider panicked. Problems reports it
 // as a problem, so one panic keeps the rest of the problems.
 type panicked struct{ value any }
 

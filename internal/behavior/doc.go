@@ -133,7 +133,7 @@
 //     missing required field are checked against the generated spec;
 //   - every example's flags, given to its generated command, send its input.
 //
-// A behavior's own test calls behaviortest.Run, which osapi dsl behavior create
+// A behavior's own test calls behaviortest.Check, which osapi dsl behavior create
 // writes; the examples and refusals reach the methods through the provider. A
 // test by hand is only for what an example cannot show.
 //

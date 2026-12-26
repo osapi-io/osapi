@@ -53,7 +53,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleDuplicate,
-		Requires: "Each behavior is registered one time, and each method name is used one time.",
+		Requires: "Each method name is used one time. A second behavior with a registered name stops the start, with the two packages.",
 		Fix:      "Rename or remove the second one.",
 	},
 	{
@@ -208,7 +208,7 @@ func withFixes(
 	return problems
 }
 
-// The checks that behaviortest.Run makes when go test runs a behavior's
+// The checks that behaviortest.Check makes when go test runs a behavior's
 // examples on a fake host, by the name in TestChecks.
 const (
 	TestOutput     = "output"

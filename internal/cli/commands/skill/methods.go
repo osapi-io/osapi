@@ -23,7 +23,9 @@ package skill
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/skills"
 )
 
@@ -56,6 +58,7 @@ func Get(
 }
 
 // Install installs the skills of the binary for each tool, claude without one.
+// With Check, it changes no file, and fails when a file is not current.
 func Install(
 	_ context.Context,
 	d Deps,
@@ -74,7 +77,7 @@ func Install(
 		tools = append(tools, skills.Tools[string(n)])
 	}
 
-	results, err := skills.Install(d.FS, root, tools, d.Installed, d.Version())
+	results, err := skills.Install(d.FS, root, tools, d.Installed, in.Check)
 	if err != nil {
 		return InstallOutput{}, err
 	}
@@ -84,6 +87,48 @@ func Install(
 			changed++
 		}
 	}
+	out := InstallOutput{
+		Version: d.Version(),
+		Tools:   names,
+		Check:   in.Check,
+		Changed: changed,
+		Files:   results,
+		Next:    installNext(root, names, in.Check, changed),
+	}
+	if in.Check && changed > 0 {
+		return out, command.Fail()
+	}
 
-	return InstallOutput{Version: d.Version(), Tools: names, Changed: changed, Files: results}, nil
+	return out, nil
+}
+
+// installNext are the steps after an install of tools into root: after an
+// install, commit the files and check them in CI; after a check that found
+// a file that is not current, install. A check that found none has no step.
+func installNext(
+	root string,
+	tools []Tool,
+	check bool,
+	changed int,
+) []Step {
+	run := "osapi skill install"
+	if root != "." {
+		run += " --path " + root
+	}
+	names := make([]string, 0, len(tools))
+	for _, t := range tools {
+		names = append(names, string(t))
+	}
+	run += " --tool " + strings.Join(names, ",")
+	switch {
+	case check && changed > 0:
+		return []Step{{Step: run}}
+	case check:
+		return []Step{}
+	default:
+		return []Step{
+			{Step: "commit the files that changed"},
+			{Step: run + " --check, in CI after each upgrade of osapi"},
+		}
+	}
 }
