@@ -32,7 +32,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
@@ -49,7 +48,7 @@ func (s *KeysPublicTestSuite) TestBuiltInKeys() {
 			name: "when called has the hostname and each fact of the agent but its facts, with its type",
 			validateFunc: func(keys []facts.BuiltInKey) {
 				want := map[string]string{"": "string"}
-				t := reflect.TypeFor[job.FactsRegistration]()
+				t := reflect.TypeFor[facts.Registration]()
 				for i := range t.NumField() {
 					if name := jsontag.Name(t.Field(i)); name != "facts" {
 						want[name] = t.Field(i).Type.String()
@@ -336,9 +335,9 @@ func (s *KeysPublicTestSuite) TestValue() {
 }
 
 // agentFacts are the facts of an agent as the JSON names of
-// job.FactsRegistration, as a template reads them.
+// facts.Registration, as a template reads them.
 func (s *KeysPublicTestSuite) agentFacts() map[string]any {
-	data, err := json.Marshal(job.FactsRegistration{
+	data, err := json.Marshal(facts.Registration{
 		PrimaryInterface: "eth0",
 		Architecture:     "x86_64",
 		KernelVersion:    "6.8.0-51-generic",
@@ -347,8 +346,8 @@ func (s *KeysPublicTestSuite) agentFacts() map[string]any {
 		CPUCount:         4,
 		ServiceMgr:       "systemd",
 		PackageMgr:       "apt",
-		Interfaces:       []job.NetworkInterface{{Name: "eth0", IPv4: "10.0.0.5"}},
-		Routes: []job.Route{
+		Interfaces:       []facts.NetworkInterface{{Name: "eth0", IPv4: "10.0.0.5"}},
+		Routes: []facts.Route{
 			{Destination: "0.0.0.0", Gateway: "10.0.0.1", Interface: "eth0"},
 		},
 		Facts: map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},

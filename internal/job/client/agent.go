@@ -37,6 +37,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -445,7 +446,7 @@ func (c *Client) mergeFacts(
 		return
 	}
 
-	var facts job.FactsRegistration
+	var facts facts.Registration
 	if err := json.Unmarshal(entry.Value(), &facts); err != nil {
 		return
 	}

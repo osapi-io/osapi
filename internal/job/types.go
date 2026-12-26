@@ -27,6 +27,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -311,39 +312,6 @@ type FileState struct {
 	Metadata     map[string]string `json:"metadata,omitempty"`
 }
 
-// NetworkInterface represents a network interface with its address.
-type NetworkInterface struct {
-	Name   string `json:"name"`
-	IPv4   string `json:"ipv4,omitempty"`
-	IPv6   string `json:"ipv6,omitempty"`
-	MAC    string `json:"mac,omitempty"`
-	Family string `json:"family,omitempty"`
-}
-
-// Route represents a network routing table entry.
-type Route struct {
-	Destination string `json:"destination"`
-	Gateway     string `json:"gateway"`
-	Interface   string `json:"interface"`
-	Mask        string `json:"mask,omitempty"`
-	Metric      int    `json:"metric,omitempty"`
-}
-
-// FactsRegistration represents an agent's facts entry in the facts KV bucket.
-type FactsRegistration struct {
-	Architecture     string             `json:"architecture,omitempty"`
-	KernelVersion    string             `json:"kernel_version,omitempty"`
-	CPUCount         int                `json:"cpu_count,omitempty"`
-	FQDN             string             `json:"fqdn,omitempty"`
-	ServiceMgr       string             `json:"service_mgr,omitempty"`
-	PackageMgr       string             `json:"package_mgr,omitempty"`
-	Containerized    bool               `json:"containerized"`
-	Interfaces       []NetworkInterface `json:"interfaces,omitempty"`
-	PrimaryInterface string             `json:"primary_interface,omitempty"`
-	Routes           []Route            `json:"routes,omitempty"`
-	Facts            map[string]any     `json:"facts,omitempty"`
-}
-
 // Condition represents a node condition evaluated agent-side.
 type Condition struct {
 	Type               types.ConditionType `json:"type"`
@@ -560,11 +528,11 @@ type AgentInfo struct {
 	// PackageMgr is the package manager (e.g., apt, yum).
 	PackageMgr string `json:"package_mgr,omitempty"`
 	// Interfaces contains network interface information.
-	Interfaces []NetworkInterface `json:"interfaces,omitempty"`
+	Interfaces []facts.NetworkInterface `json:"interfaces,omitempty"`
 	// PrimaryInterface is the name of the interface used for the default route.
 	PrimaryInterface string `json:"primary_interface,omitempty"`
 	// Routes contains the network routing table.
-	Routes []Route `json:"routes,omitempty"`
+	Routes []facts.Route `json:"routes,omitempty"`
 	// Facts contains arbitrary key-value facts collected by the agent.
 	Facts map[string]any `json:"facts,omitempty"`
 	// Conditions contains the evaluated node conditions.

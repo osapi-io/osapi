@@ -28,6 +28,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
@@ -151,10 +152,10 @@ func (s *AgentPublicTestSuite) TestNoteRegistration() {
 	})
 }
 
-func facts(iface, ip string) job.FactsRegistration {
-	return job.FactsRegistration{
+func factsOf(iface, ip string) facts.Registration {
+	return facts.Registration{
 		PrimaryInterface: iface,
-		Interfaces: []job.NetworkInterface{
+		Interfaces: []facts.NetworkInterface{
 			{Name: "lo", IPv4: "127.0.0.1"},
 			{Name: iface, IPv4: ip},
 		},
@@ -166,37 +167,45 @@ func (s *AgentPublicTestSuite) TestNoteFacts() {
 		name     string
 		previous any
 		bucket   string
-		facts    []job.FactsRegistration
+		facts    []facts.Registration
 		want     []string
 	}{
 		{
 			name:     "a new address against the facts before the start",
-			previous: facts("eth0", "192.0.2.5"),
+			previous: factsOf("eth0", "192.0.2.5"),
 			bucket:   "facts",
-			facts:    []job.FactsRegistration{facts("eth0", "192.0.2.9")},
+			facts:    []facts.Registration{factsOf("eth0", "192.0.2.9")},
 			want:     []string{"address_changed: eth0 192.0.2.5 → eth0 192.0.2.9"},
 		},
 		{
 			name:   "the same address writes nothing",
 			bucket: "facts",
-			facts:  []job.FactsRegistration{facts("eth0", "192.0.2.5"), facts("eth0", "192.0.2.5")},
+			facts: []facts.Registration{
+				factsOf("eth0", "192.0.2.5"),
+				factsOf("eth0", "192.0.2.5"),
+			},
 		},
 		{
 			name:   "facts with no primary address keep the address",
 			bucket: "facts",
-			facts: []job.FactsRegistration{
-				facts("eth0", "192.0.2.5"), {PrimaryInterface: "eth0"}, facts("eth0", "192.0.2.5"),
+			facts: []facts.Registration{
+				factsOf(
+					"eth0",
+					"192.0.2.5",
+				),
+				{PrimaryInterface: "eth0"},
+				factsOf("eth0", "192.0.2.5"),
 			},
 		},
 		{
 			name:     "previous facts that are not JSON are no baseline",
 			previous: "not facts",
 			bucket:   "facts",
-			facts:    []job.FactsRegistration{facts("eth0", "192.0.2.5")},
+			facts:    []facts.Registration{factsOf("eth0", "192.0.2.5")},
 		},
 		{
 			name:  "an agent with no facts bucket starts from its first facts",
-			facts: []job.FactsRegistration{facts("eth0", "192.0.2.5"), facts("eth1", "192.0.2.6")},
+			facts: []facts.Registration{factsOf("eth0", "192.0.2.5"), factsOf("eth1", "192.0.2.6")},
 			want:  []string{"address_changed: eth0 192.0.2.5 → eth1 192.0.2.6"},
 		},
 	}

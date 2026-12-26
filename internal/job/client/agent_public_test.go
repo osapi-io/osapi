@@ -37,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -996,7 +997,7 @@ func agentRegistrationJSONWithMachineID(
 
 // factsRegistrationJSON returns valid facts registration JSON with sample data.
 func factsRegistrationJSON() []byte {
-	facts := job.FactsRegistration{
+	facts := facts.Registration{
 		Architecture:     "x86_64",
 		KernelVersion:    "5.15.0",
 		CPUCount:         4,
