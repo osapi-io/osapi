@@ -42,6 +42,22 @@ func TestBinaryPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BinaryPublicTestSuite))
 }
 
+// xbuilt is the read of the build info of a binary that osapi xbuild built
+// for linux/amd64, with the module dep.
+func xbuilt(
+	dep string,
+) func(io.ReaderAt) (*debug.BuildInfo, error) {
+	return func(io.ReaderAt) (*debug.BuildInfo, error) {
+		return &debug.BuildInfo{
+			Path: "osapi.invalid/xbuild",
+			Deps: []*debug.Module{{Path: dep, Version: "v0.0.0"}},
+			Settings: []debug.BuildSetting{
+				{Key: "GOOS", Value: "linux"}, {Key: "GOARCH", Value: "amd64"},
+			},
+		}, nil
+	}
+}
+
 func (s *BinaryPublicTestSuite) TestBuildOf() {
 	tests := []struct {
 		name string
@@ -58,6 +74,16 @@ func (s *BinaryPublicTestSuite) TestBuildOf() {
 			read: func(io.ReaderAt) (*debug.BuildInfo, error) { return nil, errors.New("boom") },
 		},
 		{name: "when the file is not a Go binary, the build is empty", read: buildinfo.Read},
+		{
+			name: "when osapi xbuild built the binary, its main package is osapi",
+			read: xbuilt("github.com/osapi-io/osapi"),
+			want: install.Build{Main: osapiMain, OS: "linux", Arch: "amd64"},
+		},
+		{
+			name: "when the main package of xbuild has no osapi module, it is not osapi",
+			read: xbuilt("github.com/acme/gohai-raid"),
+			want: install.Build{Main: "osapi.invalid/xbuild", OS: "linux", Arch: "amd64"},
+		},
 	}
 
 	for _, tc := range tests {

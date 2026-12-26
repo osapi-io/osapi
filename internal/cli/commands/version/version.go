@@ -35,7 +35,8 @@ var Group = command.Register(command.Define(
 		Long("The build of this binary: the version that each component reports, the\n"+
 			"commit and the tree it was built from, the Go that built it, and each\n"+
 			"extension that it has, with its kind, its module and the version of the\n"+
-			"module. osapi has no extension yet, so the list is empty.").
+			"module. A release has no extension: osapi xbuild builds a binary with\n"+
+			"extensions.").
 		Example("").
 		Prints(sampleInfo).
 		Example("--json").

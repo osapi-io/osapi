@@ -65,3 +65,13 @@ type Reads struct {
 	// Commands are the commands that it runs.
 	Commands []string `json:"commands"`
 }
+
+// Item is an item of gohai extension list --json: a gohai extension of the
+// binary, its kind, and the module and the version of the module of its
+// package.
+type Item struct {
+	Name          string `json:"name"`
+	Kind          string `json:"kind"`
+	Module        string `json:"module"`
+	ModuleVersion string `json:"module_version"`
+}

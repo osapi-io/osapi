@@ -34,6 +34,16 @@ archives:
     ids: [osapi]
     formats:
     - binary
+  # The module of osapi does not have ui/dist, which is not in git. osapi
+  # xbuild downloads this archive of its version, checks it against
+  # checksums.txt, and embeds it in the binary that it builds.
+  - id: ui
+    meta: true
+    name_template: "{{ .ProjectName }}_{{ .Version }}_ui"
+    formats:
+    - tar.gz
+    files:
+      - ui/dist/**
 checksum:
   name_template: 'checksums.txt'
   # The attestation of the assets has each file of checksums.txt.

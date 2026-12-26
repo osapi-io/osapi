@@ -20,9 +20,14 @@
 
 package version
 
+import "github.com/osapi-io/osapi/internal/behavior/collectors"
+
 // Deps is what the version group's method uses.
 type Deps struct {
 	// Build is the build of the binary, which the release sets with
 	// -ldflags in cmd/.
 	Build func() Info
+	// Extensions are the extensions of the binary: the gohai extensions of
+	// gohai's extension list.
+	Extensions func() ([]collectors.Item, error)
 }

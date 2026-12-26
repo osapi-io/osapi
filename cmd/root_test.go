@@ -457,11 +457,15 @@ func userSkillsText(t *testing.T) string {
 	return b.String()
 }
 
-// groups is the path of each command that has commands under it, below root.
+// groups is the path of each command that has commands under it, below root,
+// and of each command of the root, such as version and xbuild.
 func groups(c *cobra.Command, out map[string]bool) {
 	for _, sub := range c.Commands() {
 		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
 			continue
+		}
+		if !c.HasParent() {
+			out[sub.Name()] = true
 		}
 		if sub.HasSubCommands() {
 			out[strings.TrimPrefix(sub.CommandPath(), "osapi ")] = true

@@ -28,6 +28,7 @@ import (
 	"strings"
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
+	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/sigstore/sigstore-go/pkg/verify"
 	"go.opentelemetry.io/otel/attribute"
@@ -53,6 +54,26 @@ const (
 	releaseIssuer   = "https://token.actions.githubusercontent.com"
 	releaseWorkflow = "https://github.com/osapi-io/osapi/.github/workflows/release.yml@refs/tags/"
 )
+
+// Verify passes when attestations.jsonl of the release of version has an
+// attestation of data, the file name of the release, that the release
+// workflow of osapi signed for its tag. It is the check that apply makes of a
+// release, for another command, such as osapi xbuild, which checks
+// checksums.txt of a release before it trusts a file in it. get downloads a
+// file of the release, and trustedRoot reads the trusted root of Sigstore, as
+// Get and TrustedRoot of Deps do.
+func Verify(
+	ctx context.Context,
+	get func(ctx context.Context, url string) ([]byte, error),
+	trustedRoot func(ctx context.Context, url string) (root.TrustedMaterial, error),
+	version string,
+	name string,
+	data []byte,
+) error {
+	s := &store{d: Deps{Get: get, TrustedRoot: trustedRoot, Version: version}}
+
+	return s.verify(ctx, name, data)
+}
 
 // verify passes when an attestation of the release has the SHA-256 of data,
 // the file name of the release, is in the transparency log of Sigstore, and

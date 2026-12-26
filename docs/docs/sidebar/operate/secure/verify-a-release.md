@@ -39,6 +39,22 @@ The output has the source of the binary of each platform. A path of `binaries`
 and the binary that runs the command are `not a verified release`: the command
 does not verify them. Thus verify the osapi that you run the command with.
 
+## The check of osapi xbuild
+
+[`osapi xbuild`](../../usage/cli/xbuild.md) downloads
+`osapi_<version>_ui.tar.gz`, the UI of the release that it builds from, and
+`checksums.txt`. Before it uses the UI, it makes sure that:
+
+- `checksums.txt` has an attestation in `attestations.jsonl` that passes the
+  check of `osapi cluster apply`: the release workflow of osapi made it, for the
+  tag of that version, and the transparency log of Sigstore has it.
+- The UI has the SHA-256 that `checksums.txt` gives for its name.
+
+When a check does not pass, the build stops and tells the file and the reason.
+The check needs GitHub and `tuf-repo-cdn.sigstore.dev`, as the check of `apply`
+does. A build from a checkout, with `--with github.com/osapi-io/osapi=<dir>`,
+uses the UI of the checkout and checks no attestation.
+
 ## Verify a binary
 
 Use the [GitHub CLI](https://cli.github.com), with your account signed in.

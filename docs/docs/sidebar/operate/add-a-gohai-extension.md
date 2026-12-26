@@ -25,34 +25,56 @@ The gohai docs have the steps. Do them first:
 
 ## Build osapi with the extension
 
-In a checkout of osapi, add a file that imports the package of the extension.
-Its `init` registers the extension. Then build osapi for the platform of the
-hosts:
+[`osapi xbuild`](../usage/cli/xbuild.md) builds an osapi binary with the
+extension compiled in. It runs the go command, so install
+[Go](https://go.dev/dl) first. Build one binary for each platform of the hosts:
 
 ```bash
-cd osapi
-cat > extensions.go <<'GO'
-package main
-
-import _ "github.com/acme/gohai-raid"
-GO
-go get github.com/acme/gohai-raid@v1.2.0
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o ./dist/osapi-linux-amd64 .
+GOOS=linux GOARCH=amd64 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 \
+  -o ./dist/osapi-linux-amd64
+GOOS=linux GOARCH=arm64 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 \
+  -o ./dist/osapi-linux-arm64
 ```
 
-For a private module, set `GOPRIVATE`, such as `GOPRIVATE=github.com/acme/*`.
-Then the go command gets the module from git, with the credentials of git.
+`--with` takes the package of the extension, as `gohai xbuild` does:
+`<package>`, `<package>@<version>`, or `<package>=<dir>` for a module in a
+directory. Give `--with` one time for each extension. For a private module, set
+`GOPRIVATE`, such as `GOPRIVATE=github.com/acme/*`. Then the go command gets the
+module from git, with the credentials of git.
+
+The binary builds from the version of the osapi that runs `xbuild`, with the
+flags of its release. It has the UI of that release: `xbuild` downloads the UI
+of the release, and checks it against `checksums.txt` of the release and its
+attestation ([Verify a release](secure/verify-a-release.md)). The output has the
+path of the binary, its SHA-256 and the steps after it.
+
+A development build of osapi has no release to build from. In a checkout of
+osapi, run `just react-build`, then give the checkout as a `--with`:
+
+```bash
+osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid \
+  --with github.com/osapi-io/osapi=. -o ./dist/osapi
+```
+
+The binary then has the UI of the checkout. With no `ui/dist`, it has no UI, and
+the output says so.
 
 ## Check the build
 
-Run the commands of the extension with the build. They read the extensions of
-the binary that runs them:
+Build the binary for this computer too, with no `GOOS` and `GOARCH`. Then run
+the commands of the extension with it. They read the extensions of the binary
+that runs them:
 
 ```bash
-./dist/osapi-linux-amd64 agent extension list
-./dist/osapi-linux-amd64 agent extension get --name acme.raid
-./dist/osapi-linux-amd64 agent extension validate --json
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 -o ./dist/osapi
+./dist/osapi version
+./dist/osapi agent extension list
+./dist/osapi agent extension get --name acme.raid
+./dist/osapi agent extension validate --json
 ```
+
+`version` lists the extensions of the binary, with the module and the version of
+each.
 
 `validate` exits 1 when the extension breaks a rule of gohai, with each problem
 and its fix. `get` shows the fields of the fact, and the files and the commands
@@ -66,12 +88,16 @@ platform of the hosts in `binaries` of the cluster file, then run
 `osapi cluster apply` ([Run the fleet](fleet.md)):
 
 ```yaml
-binaries: { linux/amd64: ./dist/osapi-linux-amd64 }
+binaries:
+  {
+    linux/amd64: ./dist/osapi-linux-amd64,
+    linux/arm64: ./dist/osapi-linux-arm64
+  }
 ```
 
-`apply` copies the binary that runs it to a host of its own platform. Thus run
-`apply` with the build when the hosts have the platform of this computer. A
-build of a checkout is not a verified release.
+A release does not have the extension. Thus `apply` that a binary with
+extensions runs refuses a platform with no path in `binaries`, and downloads no
+release for it. A build of `xbuild` is not a verified release.
 [Verify a release](secure/verify-a-release.md) tells what `apply` checks.
 
 ## Read the fact

@@ -63,6 +63,10 @@ type Deps struct {
 	// Version is the version of this binary, whose release has the binary
 	// of another platform.
 	Version string
+	// Extensions gives the names of the extensions of this binary, which
+	// osapi xbuild built. A release has none, so the run downloads no
+	// release for a binary with extensions.
+	Extensions func() []string
 	// Platform is the OS and the CPU of this binary, such as linux/amd64.
 	Platform string
 	// Get downloads the file at url, such as a binary of a release.

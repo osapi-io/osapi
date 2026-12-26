@@ -37,6 +37,7 @@ import (
 	"github.com/theupdateframework/go-tuf/v2/metadata/fetcher"
 	"golang.org/x/crypto/ssh/agent"
 
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -131,6 +132,7 @@ func clusterDeps() cluster.Deps {
 		Get:         download,
 		TrustedRoot: trustedRoot,
 		Version:     appVersion(),
+		Extensions:  collectors.ExtensionNames,
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
 			return client.New(url, token, client.WithHTTPTransport(t))

@@ -805,8 +805,9 @@ func (s *MethodsPublicTestSuite) deps(
 
 			return s.sigstore, nil
 		},
-		Version:  "1.0.0",
-		Platform: "linux/amd64",
+		Version:    "1.0.0",
+		Extensions: func() []string { return nil },
+		Platform:   "linux/amd64",
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
 		},
@@ -2898,6 +2899,22 @@ telemetry:
 					err,
 					"the host 192.0.2.11, linux/arm64: read the binary of binaries",
 				)
+			},
+		},
+		{
+			name: "when this binary has extensions, a host of another CPU with no binary is refused",
+			edit: func(d *cluster.Deps) {
+				record(d)
+				d.Extensions = func() []string { return []string{"acme.raid", "acme.ups"} }
+			},
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "this binary has the extensions acme.raid, acme.ups, which "+
+					"a release does not have: give the binary of linux/arm64 that osapi xbuild "+
+					"built in binaries of the cluster file")
+				s.Empty(gets)
 			},
 		},
 		{

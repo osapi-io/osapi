@@ -170,6 +170,66 @@ func (s *CollectorsPublicTestSuite) TestExtensions() {
 	}
 }
 
+func (s *CollectorsPublicTestSuite) TestExtensionItems() {
+	tests := []struct {
+		name         string
+		command      func() *cobra.Command
+		validateFunc func(items []collectors.Item, err error)
+	}{
+		{
+			name: "when the binary has a gohai extension, it is an item with its kind and module",
+			validateFunc: func(items []collectors.Item, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(items, 1)
+				s.Equal(collectorstest.Name, items[0].Name)
+				s.Equal("collector", items[0].Kind)
+				s.Equal("github.com/osapi-io/osapi", items[0].Module)
+			},
+		},
+		{
+			name: "when the list of the extensions fails",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "extension",
+					DisableFlagParsing: true,
+					RunE:               func(*cobra.Command, []string) error { return errors.New("no catalog") },
+				}
+			},
+			validateFunc: func(items []collectors.Item, err error) {
+				s.EqualError(err, "osapi agent extension list: no catalog")
+				s.Nil(items)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.command != nil {
+				collectors.SetNewExtensionCommandFn(tc.command)
+			}
+			tc.validateFunc(collectors.ExtensionItems())
+		})
+	}
+}
+
+func (s *CollectorsPublicTestSuite) TestExtensionNames() {
+	tests := []struct {
+		name string
+		want []string
+	}{
+		{
+			name: "when the binary has a gohai extension, it has its name",
+			want: []string{collectorstest.Name},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, collectors.ExtensionNames())
+		})
+	}
+}
+
 func (s *CollectorsPublicTestSuite) TestAppend() {
 	base := guide.Spec{
 		Kinds: []guide.Kind{{Kind: "definition", Title: "Definition"}},

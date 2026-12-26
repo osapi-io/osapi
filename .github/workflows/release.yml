@@ -59,6 +59,14 @@ jobs:
       # stops it here.
       - name: Each binary is the FIPS build
         run: just go-fips-build-check dist/*/osapi
+      # osapi xbuild embeds the UI asset of its version in a custom build,
+      # after it checks it against checksums.txt. A release whose asset has no
+      # UI, or is not in checksums.txt, stops here.
+      - name: The UI asset has the UI
+        run: |
+          asset="osapi_${GITHUB_REF_NAME#v}_ui.tar.gz"
+          tar -tzf "dist/$asset" | grep -x 'ui/dist/index.html' > /dev/null
+          grep -q "  $asset\$" dist/checksums.txt
       # gh attestation verify checks these two attestations. The action takes
       # one kind of subject for each call: the assets that checksums.txt lists,
       # then checksums.txt, which does not list itself.

@@ -28,9 +28,9 @@ The rules:
   component reads, dsl for the definitions of osapi, skill for the skills in the
   binary, sdk for the Go SDK in the binary, cluster for the hosts of a cluster
   file over SSH, and client for a call to the API. A local group calls no API,
-  so it is never under client. Only install, uninstall and version are commands
-  of the root itself. Fix: Put the group Under the command.Parent of the
-  component whose process or files it works on, or of dsl for a command for
+  so it is never under client. Only install, uninstall, version and xbuild are
+  commands of the root itself. Fix: Put the group Under the command.Parent of
+  the component whose process or files it works on, or of dsl for a command for
   authors. Add a word to command.RootGroups only as a decision of the owner,
   recorded in the specs cli.md.
 - `help`: Each method has a Short, and a method with input has an Example. Each
