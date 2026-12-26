@@ -232,7 +232,7 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 		},
 		Getenv:  func(key string) string { return s.env[key] },
 		Version: "v1.4.0",
-		FIPS:    "v1.26.0-cd900eea",
+		FIPS:    "v1.26.0",
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
 			return func(context.Context) error { return nil }, nil
 		},
@@ -314,7 +314,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
 				b := s.build()
-				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0-cd900eea"}, b.env)
+				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0"}, b.env)
 				s.Equal("build", b.args[2])
 				s.Equal(version+"1.4.0", b.args[3])
 			},

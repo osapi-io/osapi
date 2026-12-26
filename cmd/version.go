@@ -23,6 +23,7 @@ package cmd
 import (
 	"cmp"
 	"runtime/debug"
+	"strings"
 
 	goversion "github.com/caarlos0/go-version"
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
@@ -123,7 +124,9 @@ func releaseVersion() string {
 
 // buildFIPS is the GOFIPS140 of the build of this binary, from its build
 // info, or "" when it has none. osapi xbuild builds with it, as the release
-// builds with the GOFIPS140 of .mise.toml.
+// builds with the GOFIPS140 of .mise.toml. The build info names the snapshot
+// of the module, such as v1.26.0-cd900eea, which a go command before
+// go1.27.5 refuses as a value of GOFIPS140. Thus the suffix goes: v1.26.0.
 func buildFIPS() string {
 	info, ok := readBuildInfo()
 	if !ok {
@@ -131,7 +134,9 @@ func buildFIPS() string {
 	}
 	for _, s := range info.Settings {
 		if s.Key == "GOFIPS140" {
-			return s.Value
+			version, _, _ := strings.Cut(s.Value, "-")
+
+			return version
 		}
 	}
 

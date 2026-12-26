@@ -98,11 +98,18 @@ func (s *VersionTestSuite) TestBuildFIPS() {
 		want string
 	}{
 		{
-			name: "when the build had GOFIPS140, it is the module",
+			name: "when the build had GOFIPS140, it is the version of the module, with no snapshot",
 			info: &debug.BuildInfo{Settings: []debug.BuildSetting{
 				{Key: "GOOS", Value: "linux"}, {Key: "GOFIPS140", Value: "v1.26.0-cd900eea"},
 			}},
-			want: "v1.26.0-cd900eea",
+			want: "v1.26.0",
+		},
+		{
+			name: "when the GOFIPS140 of the build has no snapshot, it is the value",
+			info: &debug.BuildInfo{Settings: []debug.BuildSetting{
+				{Key: "GOFIPS140", Value: "latest"},
+			}},
+			want: "latest",
 		},
 		{
 			name: "when the build had no GOFIPS140, it is empty",
