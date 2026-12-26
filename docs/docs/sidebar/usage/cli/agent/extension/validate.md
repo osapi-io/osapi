@@ -25,6 +25,19 @@ The rules:
   read. Fix: Give collector.New the option collector.Unprivileged() or
   collector.Privileged(needs, without, status). Run the extension as a user that
   is not root to find what it lacks.
+- `reads`: Each read that collector.ContentReads gives for debian, rhel and
+  darwin is one that a policy can allow. A file is a clean absolute path below
+  /, or a path in the home of each user that starts with ~/. It has no space and
+  none of the characters "\*?\[]&#123;&#125;&lt;&gt;^,, thus no pattern such as
+  \* and no placeholder such as &lt;device&gt;: a policy allows the file and
+  each path below it. A command starts with the name of its program, such as
+  mdadm, with no / and none of those characters: a policy allows the program by
+  its name. An argument can be a placeholder, such as mdadm --detail
+  &lt;device&gt;. A read that gohai extension get shows already can be in the
+  list too. Fix: Give collector.ContentReads a function that returns, for each
+  platform, the directory that holds the files, such as /sys/block, and each
+  command as the name of its program and its arguments, such as mdadm --detail
+  &lt;device&gt;.
 - `panic`: The code of the extension that is not a test calls no panic and no
   helper that panics, such as regexp.MustCompile. go test checks the code with
   extensiontest.Check. Fix: Return an error from collect. Handle the error of a
