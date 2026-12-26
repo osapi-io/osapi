@@ -414,9 +414,13 @@ lists these keys with the built-in keys, each with its Go type.
 
 An `@fact.<key>` reference in a string input takes only a scalar key, one value:
 a string, a number or a bool, such as `@fact.interface.primary` or
-`@fact.acme.raid.level`. The API refuses a list or an object key, such as
-`@fact.interfaces` or `@fact.acme.raid.disks`, before it queues the job. A
-template reads any key with its type, also a list or an object:
+`@fact.acme.raid.level`. A field with a fact validator (`ip_or_fact`,
+`interface_name`, `alphanum_or_fact` or `fact_refs`, which the arguments of
+`command exec` and the command line of `command shell` have) refuses a list or
+an object key, such as `@fact.interfaces` or `@fact.acme.raid.disks`, before the
+API queues the job. In another string field, such as the `cwd` or the `command`
+of `command exec`, the job fails on the agent. A template reads any key with its
+type, also a list or an object:
 `{{ range .Fact "acme.raid.disks" }}{{ . }}{{ end }}`. It reads a field of an
 object by its Go name, such as
 `{{ range .Fact "interfaces" }}{{ .IPv4 }}{{ end }}`. In

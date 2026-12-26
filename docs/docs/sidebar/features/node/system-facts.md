@@ -225,11 +225,9 @@ booleans.
 
 A template reads a fact with the same key as a reference, such as
 `{{ .Fact "interface.primary" }}` or `{{ .Fact "cpu.count" }}`. Each fact has a
-key, and a template reads a fact only with `.Fact`. In a template, the value has
-the Go type of the key, also for a list or an object: a template goes over a
-list with `range`, such as `{{ range .Fact "interfaces" }}{{ .Name }}{{ end }}`.
-[Template rendering](../config/file-management.md#template-rendering) has the
-fields of a template.
+key, and a template reads a fact only with `.Fact`.
+[Read a fact by its key](../config/file-management.md#read-a-fact-by-its-key)
+tells how a template reads a list or an object fact.
 
 ## See the facts
 

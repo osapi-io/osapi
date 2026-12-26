@@ -163,11 +163,11 @@ When `content_type` is `template`, the agent processes the content as a Go
 `text/template` before it writes the file to disk. The template context has
 these top-level fields:
 
-| Field           | Description                                           |
-| --------------- | ----------------------------------------------------- |
-| `.Fact "<key>"` | A fact, by the key of its `@fact.` reference (string) |
-| `.Vars`         | The template variables from the user (map)            |
-| `.Hostname`     | The hostname of the target agent (string)             |
+| Field           | Description                                                           |
+| --------------- | --------------------------------------------------------------------- |
+| `.Fact "<key>"` | A fact, by the key of its `@fact.` reference (the Go type of the key) |
+| `.Vars`         | The template variables from the user (map)                            |
+| `.Hostname`     | The hostname of the target agent (string)                             |
 
 ### Example template
 
