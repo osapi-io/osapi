@@ -40,12 +40,14 @@ var agentCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(agentCmd)
 
-	// gohai's own collector commands, as gohai collector has them: the agent
-	// reads its facts through these collectors, and the two binaries print
-	// the same thing from the same code (osapi-io/osapi#1364).
-	agentCmd.AddCommand(collectors.NewCommand())
+	// gohai's own collector and extension commands, as gohai collector and
+	// gohai extension have them: the agent reads its facts through these
+	// collectors, and the two binaries print the same thing from the same
+	// code (osapi-io/osapi#1364). They read the persistent --json of osapi.
+	agentCmd.AddCommand(collectors.NewCommand(), collectors.NewExtensionCommand())
 	// They describe the build, not a host, so they read no config.
-	skipConfigCmds["osapi agent collector"] = true
+	skipConfigCmds[collectors.CommandPath] = true
+	skipConfigCmds[collectors.ExtensionCommandPath] = true
 
 	// Each behavior's settings, as --<behavior>-<setting> flags bound to
 	// behaviors.<behavior>.<setting>. The agent runs the methods that read

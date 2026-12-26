@@ -48,6 +48,9 @@ const Kind = "collector"
 // CommandPath is where osapi mounts gohai's collector command.
 const CommandPath = "osapi agent collector"
 
+// ExtensionCommandPath is where osapi mounts gohai's extension command.
+const ExtensionCommandPath = "osapi agent extension"
+
 // listFn is List, which a test replaces.
 var listFn = List
 
@@ -58,6 +61,13 @@ var newCommandFn = NewCommand
 // command and List both use it, so the two print the same collectors.
 func NewCommand() *cobra.Command {
 	return cmd.NewCollectorCommand(CommandPath)
+}
+
+// NewExtensionCommand is gohai's extension command, mounted at
+// ExtensionCommandPath. It shows and checks the gohai extensions of the
+// binary.
+func NewExtensionCommand() *cobra.Command {
+	return cmd.NewExtensionCommand(ExtensionCommandPath)
 }
 
 // List is each collector as gohai's collector command prints it with list

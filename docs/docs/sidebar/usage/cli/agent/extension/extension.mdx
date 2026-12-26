@@ -1,0 +1,13 @@
+# Extension
+
+List, describe, validate and start the extensions this binary has.
+
+An extension is a collector of a module outside gohai, such as acme.raid. Its
+init registers it with gohai.Register, so a binary that gohai xbuild built with
+the module has it. These commands read the extensions of the binary, so what
+they print always agrees with the build that you run. create writes the skeleton
+of a new extension module.
+
+import DocCardList from '@theme/DocCardList';
+
+<DocCardList />

@@ -386,6 +386,19 @@ and use the same `namespace` as `nats.server.namespace`.
 An agent's name is `agent.hostname`, or the host's own name when that is empty.
 Its `agent.labels`, at most five, are what a `group:web` style target matches.
 
+The agent reads the facts of its host through the gohai collectors of its
+binary. A gohai extension is a collector of a module outside gohai, such as
+`acme.raid`, that a custom build of osapi has. These commands show and check the
+gohai extensions of the binary that runs them:
+
+```sh
+osapi agent extension list --json                  # each extension: kind, module, version
+osapi agent extension get --name acme.raid --json  # its fields, and what it reads
+osapi agent extension spec get --json              # the parts of an extension
+osapi agent extension validate --json              # each problem, with its fix
+osapi agent extension create --name acme.raid      # the module of a new extension
+```
+
 Each component also has a metrics port, `*.metrics.port`, which serves
 `/metrics`, `/health` and `/health/ready` without a token, for a process
 supervisor or a load balancer.
