@@ -1,0 +1,122 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package behavior
+
+import (
+	"github.com/osapi-io/osapi/internal/behavior"
+)
+
+// ExampleOption is a part of an example: what the host has before the
+// example runs, or what the example changes on it. The fake host of the
+// tests sets up each one, and checks each change.
+type ExampleOption interface {
+	example() behavior.HostOption
+}
+
+// exampleOption is an ExampleOption of the internal DSL.
+type exampleOption struct {
+	o behavior.HostOption
+}
+
+func (o exampleOption) example() behavior.HostOption {
+	return o.o
+}
+
+// hostOptions are the internal options of opts.
+func hostOptions(
+	opts []ExampleOption,
+) []behavior.HostOption {
+	in := make([]behavior.HostOption, 0, len(opts))
+	for _, o := range opts {
+		in = append(in, o.example())
+	}
+
+	return in
+}
+
+// After runs another method of the behavior with input before the example:
+// the method whose input type input is. Use it for the state that the
+// example needs, such as a value that an update set.
+func After(
+	input any,
+) ExampleOption {
+	return exampleOption{behavior.After(input)}
+}
+
+// Exists gives the host a file at path that holds content before the
+// example runs.
+func Exists(
+	path string,
+	content string,
+) ExampleOption {
+	return exampleOption{behavior.Exists(path, content)}
+}
+
+// ExistsAfter gives the host a file at path that holds content after the
+// command line after runs: a file that a program changes, such as
+// /etc/timezone after timedatectl set-timezone. Give the file before with
+// Exists.
+func ExistsAfter(
+	after string,
+	path string,
+	content string,
+) ExampleOption {
+	return exampleOption{behavior.ExistsAfter(after, path, content)}
+}
+
+// Links gives the host a symbolic link at path to target before the
+// example runs, such as /etc/localtime to the zone file of the timezone.
+func Links(
+	path string,
+	target string,
+) ExampleOption {
+	return exampleOption{behavior.Links(path, target)}
+}
+
+// Wrote says that the example leaves path holding exactly content.
+func Wrote(
+	path string,
+	content string,
+) ExampleOption {
+	return exampleOption{behavior.Wrote(path, content)}
+}
+
+// Ran says that the example runs the program name with args, as root or as
+// the agent.
+func Ran(
+	name string,
+	args ...string,
+) ExampleOption {
+	return exampleOption{behavior.Ran(name, args...)}
+}
+
+// Reads says what a read of the behavior answers after a write example: the
+// read whose input type input is, run with input, answers want. fields names
+// the fields of want to compare; with none, each field of want that is not
+// its zero value. The integration test runs it on a live host, so a write
+// that reports changed but does nothing fails.
+func Reads(
+	input any,
+	want any,
+	fields ...string,
+) ExampleOption {
+	return exampleOption{behavior.Reads(input, want, fields...)}
+}
