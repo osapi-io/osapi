@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">File management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="File management | OSAPI"><meta data-rh="true" name="description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><meta data-rh="true" property="og:description" content="osapi uploads files to a central Object Store and deploys them to managed hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/config/file-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"File management","item":"https://osapi-io.github.io/osapi/sidebar/features/config/file-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.68aeab30.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.4708c6de.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -195,14 +195,10 @@ these top-level fields:</p>
 
 
 
-
-
-
-
-<table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody><tr><td><code>.Fact &quot;&lt;key&gt;&quot;</code></td><td>A fact, by the key of its <code>@fact.</code> reference (string)</td></tr><tr><td><code>.Facts</code></td><td>Each fact that the agent collected, by its JSON name (map)</td></tr><tr><td><code>.Vars</code></td><td>The template variables from the user (map)</td></tr><tr><td><code>.Hostname</code></td><td>The hostname of the target agent (string)</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody><tr><td><code>.Fact &quot;&lt;key&gt;&quot;</code></td><td>A fact, by the key of its <code>@fact.</code> reference (the Go type of the key)</td></tr><tr><td><code>.Vars</code></td><td>The template variables from the user (map)</td></tr><tr><td><code>.Hostname</code></td><td>The hostname of the target agent (string)</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-template">Example template<a href="#example-template" class="hash-link" aria-label="Direct link to Example template" title="Direct link to Example template" translate="no">​</a></h3>
 <p>A configuration file that changes for each host:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain"># Generated for {{ .Hostname }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">listen_address = {{ .Vars.listen_address }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">workers = {{ .Facts.cpu_count }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">arch = {{ .Fact &quot;arch&quot; }}</span><br></div></code></pre></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain"># Generated for {{ .Hostname }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">listen_address = {{ .Vars.listen_address }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">workers = {{ .Fact &quot;cpu.count&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">arch = {{ .Fact &quot;arch&quot; }}</span><br></div></code></pre></div></div>
 <p>Deploy it with template variables:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">file</span><span class="token plain"> update </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    --object-name app.conf.tmpl </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token parameter variable" style="color:#6b5cff">--path</span><span class="token plain"> /etc/app/app.conf </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    --content-type template </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token parameter variable" style="color:#6b5cff">--vars</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#6b5cff">listen_address</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token number" style="color:#6b5cff">0.0</span><span class="token plain">.0.0:8080 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> _all</span><br></div></code></pre></div></div>
 <p>Each agent renders the template with its own facts and hostname. Thus the same
@@ -212,110 +208,38 @@ template gives a different configuration for each host in a fleet.</p>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ if eq .Vars.env &quot;prod&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">log_level = warn</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ else }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">log_level = debug</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ end }}</span><br></div></code></pre></div></div>
 <p>Each value of <code>.Vars</code> is a string, from the CLI, the SDK and the API. A key that
 the template reads and the call does not give fails the deploy. A loop goes over
-a list that a fact gives:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ range .Facts.interfaces }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"># {{ .name }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ end }}</span><br></div></code></pre></div></div>
+a list that a fact gives, and reads the fields of each item:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ range .Fact &quot;interfaces&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"># {{ .Name }} {{ .IPv4 }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ end }}</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-a-fact-by-its-key">Read a fact by its key<a href="#read-a-fact-by-its-key" class="hash-link" aria-label="Direct link to Read a fact by its key" title="Direct link to Read a fact by its key" translate="no">​</a></h3>
 <p><code>.Fact</code> reads a fact with the key of its <code>@fact.</code> reference, as a request does
 (<a class="" href="/osapi/sidebar/features/node/system-facts#available-references">Available references</a>). The key
-is a built-in key, such as <code>arch</code> or <code>interface.primary</code>, or a key of a gohai
-extension, such as <code>acme.raid.disks</code>. A string is its text. A different value is
-compact JSON:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">arch = {{ .Fact &quot;arch&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">iface = {{ .Fact &quot;interface.primary&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">disks = {{ .Fact &quot;acme.raid.disks&quot; }}</span><br></div></code></pre></div></div>
-<p>A key that is not a fact key of the binary fails the deploy. When the request
-has the template, the API refuses it before it queues the job.
-<code>osapi client agent facts list</code> shows the keys.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-facts-that-have-no-key">The facts that have no key<a href="#the-facts-that-have-no-key" class="hash-link" aria-label="Direct link to The facts that have no key" title="Direct link to The facts that have no key" translate="no">​</a></h3>
-<p><code>.Facts</code> is a flat map of each fact of the agent. osapi makes it from the
-<code>FactsRegistration</code> of the agent, through JSON. Use it for a fact that has no
-<code>@fact.</code> key, such as <code>cpu_count</code> or <code>interfaces</code>. Use dot syntax (<code>.Facts.key</code>)
-for keys that are valid Go identifiers:</p>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>Key</th><th>Type</th><th>Description</th><th>Example</th></tr></thead><tbody><tr><td><code>architecture</code></td><td>string</td><td>CPU architecture</td><td><code>amd64</code>, <code>arm64</code></td></tr><tr><td><code>kernel_version</code></td><td>string</td><td>OS kernel version</td><td><code>6.8.0-51</code></td></tr><tr><td><code>cpu_count</code></td><td>number</td><td>Logical CPU count</td><td><code>8</code></td></tr><tr><td><code>fqdn</code></td><td>string</td><td>Fully qualified domain name</td><td><code>web-01.lan</code></td></tr><tr><td><code>service_mgr</code></td><td>string</td><td>Init system</td><td><code>systemd</code></td></tr><tr><td><code>package_mgr</code></td><td>string</td><td>System package manager</td><td><code>apt</code></td></tr><tr><td><code>containerized</code></td><td>boolean</td><td>The agent runs in a container</td><td><code>true</code></td></tr><tr><td><code>primary_interface</code></td><td>string</td><td>Name of the default route interface</td><td><code>eth0</code></td></tr><tr><td><code>interfaces</code></td><td>[]object</td><td>Network interfaces</td><td><em>(see below)</em></td></tr><tr><td><code>routes</code></td><td>[]object</td><td>IP routing table</td><td><em>(see below)</em></td></tr></tbody></table>
-<p>Get a fact that has no key with dot syntax:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">cpus = {{ .Facts.cpu_count }}</span><br></div></code></pre></div></div>
-<div class="theme-admonition theme-admonition-caution admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.893 1.5c-.183-.31-.52-.5-.887-.5s-.703.19-.886.5L.138 13.499a.98.98 0 0 0 0 1.001c.193.31.53.501.886.501h13.964c.367 0 .704-.19.877-.5a1.03 1.03 0 0 0 .01-1.002L8.893 1.5zm.133 11.497H6.987v-2.003h2.039v2.003zm0-3.004H6.987V5.987h2.039v4.006z"></path></svg></span>Missing key behavior</div><div class="admonitionContent_BuS1"><p>Templates use the Go <code>missingkey=error</code> option. If you use dot syntax for a key
-that does not exist, for example <code>{{ .Vars.missing }}</code> or <code>{{ .Facts.bogus }}</code>,
-the deploy <strong>fails with an error</strong>. It does not write <code>&lt;no value&gt;</code>.</p><p>But <code>{{ index .Facts &quot;nonexistent&quot; }}</code> uses the built-in Go <code>index</code> function. It
-returns the zero value of the map value type, and writes <code>&lt;no value&gt;</code> without an
-error. <strong>Use dot syntax, not <code>index</code></strong>, to get facts. Then a typo fails at
-deploy time.</p></div></div>
+is a built-in key, such as <code>arch</code>, <code>cpu.count</code> or <code>interface.primary</code>, or a key
+of a gohai extension, such as <code>acme.raid.disks</code>. The value has the Go type of
+the key, which <code>osapi client agent facts list</code> shows: <code>cpu.count</code> is an <code>int</code>,
+and <code>interfaces</code> is a list of <code>types.NetworkInterface</code>. A template reads a field
+by its Go name, such as <code>.IPv4</code>. <code>osapi client agent facts list</code> and the fact
+picker of the UI show it beside the JSON name of the field, <code>ipv4</code>. Thus a
+template compares a number as a number, and goes over a list with <code>range</code>:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">arch = {{ .Fact &quot;arch&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ if gt (.Fact &quot;cpu.count&quot;) 4 }}workers = 8{{ end }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">iface = {{ .Fact &quot;interface.primary&quot; }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ range .Fact &quot;routes&quot; }}route = {{ .Destination }} via {{ .Gateway }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ end }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ range .Fact &quot;acme.raid.disks&quot; }}disk = {{ . }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">{{ end }}</span><br></div></code></pre></div></div>
+<p>A key that is not a fact key of the binary fails the deploy, and so does a field
+that the type of the fact does not have, such as <code>.Nmae</code> in a <code>range</code> over
+<code>interfaces</code>. When the request has the template, the API refuses it before it
+queues the job. <code>osapi client file upload</code> with <code>--content-type template</code> checks
+the template in the same way before it stores the object, but not its vars,
+because a deploy gives them later. <code>osapi client agent facts list</code> shows the
+keys.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-key-that-does-not-exist">A key that does not exist<a href="#a-key-that-does-not-exist" class="hash-link" aria-label="Direct link to A key that does not exist" title="Direct link to A key that does not exist" translate="no">​</a></h3>
+<p>Templates use the Go <code>missingkey=error</code> option. A key that the template reads
+and the data does not have, for example <code>{{ .Vars.missing }}</code>, fails the deploy.
+It does not write <code>&lt;no value&gt;</code>. A fact that the host does not have, for example
+<code>{{ .Fact &quot;cpu.count&quot; }}</code> on a host with no CPU count, also fails the deploy.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="meta-provider-templates">Meta provider templates<a href="#meta-provider-templates" class="hash-link" aria-label="Direct link to Meta provider templates" title="Direct link to Meta provider templates" translate="no">​</a></h3>
 <p>The domains that deploy files, for example service management and certificate
 management, get template support automatically. When the uploaded object has
 <code>content_type: template</code>, the file provider renders it at deploy time. The meta
 provider does not need to set the content type.</p>
 <p>For example, a systemd unit file template:</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">[Unit]</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">Description=App on {{ .Hostname }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">[Service]</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">ExecStart=/usr/bin/app --cpus {{ .Facts.cpu_count }}</span><br></div></code></pre></div></div>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">[Unit]</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">Description=App on {{ .Hostname }}</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">[Service]</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">ExecStart=/usr/bin/app --cpus {{ .Fact &quot;cpu.count&quot; }}</span><br></div></code></pre></div></div>
 <p>Upload it as a template. Then deploy it through the service API:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">file</span><span class="token plain"> upload </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> my-unit </span><span class="token parameter variable" style="color:#6b5cff">--file</span><span class="token plain"> app.service --content-type template</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">service</span><span class="token plain"> create </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> my-app </span><span class="token parameter variable" style="color:#6b5cff">--object</span><span class="token plain"> my-unit</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="staleness-detection">Staleness detection<a href="#staleness-detection" class="hash-link" aria-label="Direct link to Staleness detection" title="Direct link to Staleness detection" translate="no">​</a></h2>
@@ -362,6 +286,6 @@ the permission of each method.</p>
 and roles</li>
 <li class=""><a class="" href="/osapi/sidebar/architecture">Architecture</a>: an overview of the system
 design</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/software/package-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Package management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/config/ntp-management"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">NTP management</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-it-does" class="table-of-contents__link toc-highlight">What it does</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#file-upload-flow" class="table-of-contents__link toc-highlight">File upload flow</a></li><li><a href="#file-deploy-flow" class="table-of-contents__link toc-highlight">File deploy flow</a></li><li><a href="#file-undeploy-flow" class="table-of-contents__link toc-highlight">File undeploy flow</a></li><li><a href="#sha-based-idempotency" class="table-of-contents__link toc-highlight">SHA-based idempotency</a></li></ul></li><li><a href="#protected-paths" class="table-of-contents__link toc-highlight">Protected paths</a></li><li><a href="#protected-objects" class="table-of-contents__link toc-highlight">Protected objects</a></li><li><a href="#template-rendering" class="table-of-contents__link toc-highlight">Template rendering</a><ul><li><a href="#example-template" class="table-of-contents__link toc-highlight">Example template</a></li><li><a href="#conditions-and-loops" class="table-of-contents__link toc-highlight">Conditions and loops</a></li><li><a href="#read-a-fact-by-its-key" class="table-of-contents__link toc-highlight">Read a fact by its key</a></li><li><a href="#the-facts-that-have-no-key" class="table-of-contents__link toc-highlight">The facts that have no key</a></li><li><a href="#meta-provider-templates" class="table-of-contents__link toc-highlight">Meta provider templates</a></li></ul></li><li><a href="#staleness-detection" class="table-of-contents__link toc-highlight">Staleness detection</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/software/package-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Package management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/config/ntp-management"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">NTP management</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-it-does" class="table-of-contents__link toc-highlight">What it does</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#file-upload-flow" class="table-of-contents__link toc-highlight">File upload flow</a></li><li><a href="#file-deploy-flow" class="table-of-contents__link toc-highlight">File deploy flow</a></li><li><a href="#file-undeploy-flow" class="table-of-contents__link toc-highlight">File undeploy flow</a></li><li><a href="#sha-based-idempotency" class="table-of-contents__link toc-highlight">SHA-based idempotency</a></li></ul></li><li><a href="#protected-paths" class="table-of-contents__link toc-highlight">Protected paths</a></li><li><a href="#protected-objects" class="table-of-contents__link toc-highlight">Protected objects</a></li><li><a href="#template-rendering" class="table-of-contents__link toc-highlight">Template rendering</a><ul><li><a href="#example-template" class="table-of-contents__link toc-highlight">Example template</a></li><li><a href="#conditions-and-loops" class="table-of-contents__link toc-highlight">Conditions and loops</a></li><li><a href="#read-a-fact-by-its-key" class="table-of-contents__link toc-highlight">Read a fact by its key</a></li><li><a href="#a-key-that-does-not-exist" class="table-of-contents__link toc-highlight">A key that does not exist</a></li><li><a href="#meta-provider-templates" class="table-of-contents__link toc-highlight">Meta provider templates</a></li></ul></li><li><a href="#staleness-detection" class="table-of-contents__link toc-highlight">Staleness detection</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

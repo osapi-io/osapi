@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">System facts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="System facts | OSAPI"><meta data-rh="true" name="description" content="Agents collect system facts automatically. A fact is a typed property of the"><meta data-rh="true" property="og:description" content="Agents collect system facts automatically. A fact is a typed property of the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/node/system-facts" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"System facts","item":"https://osapi-io.github.io/osapi/sidebar/features/node/system-facts"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.68aeab30.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.4708c6de.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -127,6 +127,8 @@ processes a job, it replaces each <code>@fact.*</code> token in the request data
 value from its cached facts. The CLI and the API send the <code>@fact.*</code> string as it
 is. The agent resolves it before it runs the operation.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="available-references">Available references<a href="#available-references" class="hash-link" aria-label="Direct link to Available references" title="Direct link to Available references" translate="no">​</a></h3>
+<p>A reference takes a scalar key: a fact of one value, a string, a number or a
+boolean. It resolves to the text of the value.</p>
 
 
 
@@ -177,16 +179,40 @@ is. The agent resolves it before it runs the operation.</p>
 
 
 
-<table><thead><tr><th>Reference</th><th>Resolves to</th><th>Example value</th></tr></thead><tbody><tr><td><code>@fact.hostname</code></td><td>The hostname of the agent</td><td><code>web-01</code></td></tr><tr><td><code>@fact.arch</code></td><td>CPU architecture</td><td><code>x86_64</code></td></tr><tr><td><code>@fact.kernel</code></td><td>Kernel version</td><td><code>6.8.0-51-generic</code></td></tr><tr><td><code>@fact.fqdn</code></td><td>Fully qualified hostname</td><td><code>web-01.example.com</code></td></tr><tr><td><code>@fact.interface.primary</code></td><td>The default route interface</td><td><code>eth0</code></td></tr><tr><td><code>@fact.containerized</code></td><td>The agent runs in a container</td><td><code>true</code></td></tr><tr><td><code>@fact.&lt;vendor&gt;.&lt;name&gt;.&lt;field&gt;</code></td><td>A field of the fact of a gohai extension</td><td><code>[&quot;sda&quot;,&quot;sdb&quot;]</code></td></tr><tr><td><code>@fact.&lt;vendor&gt;.&lt;name&gt;</code></td><td>The fact of a gohai extension</td><td><code>{&quot;disks&quot;:[&quot;sda&quot;]}</code></td></tr></tbody></table>
-<p>The key of a field of a gohai extension has the JSON name of the field, such as
-<code>@fact.acme.raid.disks</code>. A string resolves to its text. A number or a boolean
-resolves to its text, such as <code>2</code>. An object or a list resolves to compact JSON.</p>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Reference</th><th>Resolves to</th><th>Example value</th></tr></thead><tbody><tr><td><code>@fact.hostname</code></td><td>The hostname of the agent</td><td><code>web-01</code></td></tr><tr><td><code>@fact.arch</code></td><td>CPU architecture</td><td><code>x86_64</code></td></tr><tr><td><code>@fact.kernel</code></td><td>Kernel version</td><td><code>6.8.0-51-generic</code></td></tr><tr><td><code>@fact.fqdn</code></td><td>Fully qualified hostname</td><td><code>web-01.example.com</code></td></tr><tr><td><code>@fact.interface.primary</code></td><td>The default route interface</td><td><code>eth0</code></td></tr><tr><td><code>@fact.containerized</code></td><td>The agent runs in a container</td><td><code>true</code></td></tr><tr><td><code>@fact.cpu.count</code></td><td>The number of logical CPUs</td><td><code>8</code></td></tr><tr><td><code>@fact.service.manager</code></td><td>The service manager</td><td><code>systemd</code></td></tr><tr><td><code>@fact.package.manager</code></td><td>The package manager</td><td><code>apt</code></td></tr><tr><td><code>@fact.&lt;vendor&gt;.&lt;name&gt;.&lt;field&gt;</code></td><td>A field of one value of a fact of an extension</td><td><code>raid10</code></td></tr></tbody></table>
+<p>A built-in key names its fact in lowercase words with no underscore: a noun,
+such as <code>arch</code>, and a qualifier of the noun after a dot, such as
+<code>interface.primary</code> or <code>cpu.count</code>. The key of a field of a gohai extension has
+the JSON name of the field, such as <code>@fact.acme.raid.level</code>.</p>
+<p>A list or an object, such as <code>interfaces</code>, <code>routes</code> or the whole fact of a gohai
+extension, is not one value. A template reads it with <code>.Fact</code>
+(<a href="#templates" class="">Templates</a>). A reference to it is refused, with an error that
+names the key and its type.</p>
 <p><code>osapi client agent facts list</code> lists each key with its type and its
 description: the built-in keys, then the keys of each gohai extension of the
-binary. The fact picker of the UI shows the same list. A field that takes a fact
-reference, such as <code>--interface-name</code>, refuses a key that is not in the list
-before the API queues the job. In a different field, the job fails on the agent
-with an error that names the reference.</p>
+binary. Its <code>reference</code> column says whether a reference can take the key. The
+fact picker of the UI offers only those keys, and shows a list or an object with
+the reason. These fields refuse a key that is not in the list, and a list or an
+object, before the API queues the job:</p>
+<ul>
+<li class="">a field that takes an address or a fact, such as <code>--address</code> of
+<code>node connectivity ping</code> (<code>ip_or_fact</code>)</li>
+<li class="">a field that takes an interface, such as <code>--interface-name</code> (<code>interface_name</code>)</li>
+<li class="">the arguments and the command line of <code>node command exec</code> and
+<code>node command shell</code> (<code>fact_refs</code>)</li>
+</ul>
+<p>In a different field, the job fails on the agent with an error that names the
+reference.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="usage-examples">Usage examples<a href="#usage-examples" class="hash-link" aria-label="Direct link to Usage examples" title="Direct link to Usage examples" translate="no">​</a></h3>
 <p>Get the DNS configuration of the primary network interface:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> dns get </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  --interface-name @fact.interface.primary</span><br></div></code></pre></div></div>
@@ -194,8 +220,8 @@ with an error that names the reference.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">echo</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--args</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;@fact.hostname&quot;</span><br></div></code></pre></div></div>
 <p>Use more than one reference in one command:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">echo</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--args</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;@fact.interface.primary on @fact.hostname&quot;</span><br></div></code></pre></div></div>
-<p>Print the disks that the gohai extension <code>acme.raid</code> found:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">echo</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--args</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;@fact.acme.raid.disks&quot;</span><br></div></code></pre></div></div>
+<p>Print the RAID level that the gohai extension <code>acme.raid</code> found:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01 </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">echo</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--args</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;@fact.acme.raid.level&quot;</span><br></div></code></pre></div></div>
 <p>Use fact references with a broadcast target:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">command</span><span class="token plain"> </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--command</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">ip</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--args</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;addr,show,dev,@fact.interface.primary&quot;</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> _all</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-it-works">How it works<a href="#how-it-works" class="hash-link" aria-label="Direct link to How it works" title="Direct link to How it works" translate="no">​</a></h3>
@@ -217,7 +243,7 @@ yet, or the fact key does not exist.</p>
 <p>Fact references work in <strong>all string values</strong> of an API request that goes to an
 agent. The agent resolves all <code>@fact.*</code> tokens before it gives the data to the
 provider. No endpoint needs special code. If a field accepts a string, it
-accepts a fact reference.</p>
+accepts a reference to a scalar key.</p>
 <p>This includes:</p>
 <ul>
 <li class=""><strong>Single strings</strong>: <code>--interface @fact.interface.primary</code></li>
@@ -232,11 +258,10 @@ domains</li>
 booleans.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="templates">Templates<a href="#templates" class="hash-link" aria-label="Direct link to Templates" title="Direct link to Templates" translate="no">​</a></h3>
 <p>A template reads a fact with the same key as a reference, such as
-<code>{{ .Fact &quot;interface.primary&quot; }}</code> or <code>{{ .Fact &quot;acme.raid.disks&quot; }}</code>. A fact
-that has no key, such as the CPU count, is a field of <code>.Facts</code>, such as
-<code>{{ .Facts.cpu_count }}</code>.
-<a class="" href="/osapi/sidebar/features/config/file-management#template-rendering">Template rendering</a> has the
-fields of a template.</p>
+<code>{{ .Fact &quot;interface.primary&quot; }}</code> or <code>{{ .Fact &quot;cpu.count&quot; }}</code>. Each fact has a
+key, and a template reads a fact only with <code>.Fact</code>.
+<a class="" href="/osapi/sidebar/features/config/file-management#read-a-fact-by-its-key">Read a fact by its key</a>
+tells how a template reads a list or an object fact.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="see-the-facts">See the facts<a href="#see-the-facts" class="hash-link" aria-label="Direct link to See the facts" title="Direct link to See the facts" translate="no">​</a></h2>
 <p>Use <code>agent get</code> to see all the facts of one agent:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent get </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01</span><br></div></code></pre></div></div>
