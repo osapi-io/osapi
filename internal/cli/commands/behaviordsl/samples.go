@@ -22,6 +22,7 @@ package behaviordsl
 
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -234,6 +235,18 @@ var (
 	}}}
 
 	sampleValidate = ValidateOutput{Behaviors: 33, Valid: true}
+	sampleVerify   = verify.Report{
+		Behavior: sampleBehavior, Target: "web-01", Records: "on this host with sudo",
+		Examples: 9, Problems: []verify.Problem{{
+			Example: "sysctl update A managed parameter", Rule: verify.RuleRecorded,
+			Message: `audit: type=1400 : apparmor="ALLOWED" operation="open" ` +
+				`profile="osapi-agent" name="/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf"`,
+			Fix: "Declare the collector read, the program or the label of the record.",
+		}},
+		Fixes: map[string]any{
+			verify.RuleRecorded: "Declare the collector read, the program or the label of the record.",
+		},
+	}
 )
 
 // The sample of privileges get.

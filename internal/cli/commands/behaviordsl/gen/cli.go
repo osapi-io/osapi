@@ -134,6 +134,20 @@ var behaviorValidateCmd = &cobra.Command{
 	Use:   "validate",
 }
 
+var behaviorVerifyCmd = &cobra.Command{
+	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi dsl behavior verify --name sysctl\n\x1b[1;38;2;0;213;255mVerification:\x1b[0m\n  \x1b[38;2;10;143;176mBehavior:\x1b[0m  sysctl\n  \x1b[38;2;10;143;176mTarget:\x1b[0m    web-01\n  \x1b[38;2;10;143;176mRecords:\x1b[0m   on this host with sudo\n  \x1b[38;2;10;143;176mExamples:\x1b[0m  9\n  \x1b[38;2;10;143;176mValid:\x1b[0m     no\n\n\x1b[1;38;2;255;0;255mProblems (1):\x1b[0m\n  \x1b[38;2;176;48;176mEXAMPLE                            \x1b[0m\x1b[38;2;176;48;176mRULE      \x1b[0m\x1b[38;2;176;48;176mMESSAGE                                                                          \x1b[0m\x1b[38;2;176;48;176mFIX\x1b[0m\n  sysctl update A managed parameter  recorded  audit: type=1400 : apparmor=\"ALLOWED\" operation=\"open\" profile=\"osapi-agent\" n…  Declare the collector read, the program or the label of the record.\n\n\x1b[1;38;2;255;209;0mFixes:\x1b[0m\n  \x1b[38;2;176;143;0mrecorded:\x1b[0m  Declare the collector read, the program or the label of the record.\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"behavior\": \"sysctl\",\n  \"target\": \"web-01\",\n  \"records\": \"on this host with sudo\",\n  \"examples\": 9,\n  \"valid\": false,\n  \"problems\": [\n    {\n      \"example\": \"sysctl update A managed parameter\",\n      \"rule\": \"recorded\",\n      \"message\": \"audit: type=1400 : apparmor=\\\"ALLOWED\\\" operation=\\\"open\\\" profile=\\\"osapi-agent\\\" name=\\\"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf\\\"\",\n      \"fix\": \"Declare the collector read, the program or the label of the record.\"\n    }\n  ],\n  \"fixes\": {\n    \"recorded\": \"Declare the collector read, the program or the label of the record.\"\n  }\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi dsl behavior verify --name sysctl\n  osapi dsl behavior verify --name sysctl --json",
+	Long:        "It runs each read of the behavior, and each write example with the calls\nbefore it, its second run and its reads back, on the agent of this host.\nIt runs the commands of this binary through the controller that the config\nnames, as a person runs them. Then it removes what each example made, and\nputs back what each example changed. Each command is a request of the API,\nwith its audit entry.\n\nIt reads the records of the agent's policy on this host as root, with sudo\nwhen you are not root. It reports each example that failed or that the\npolicy recorded, with its rule and the declaration that its evidence\npoints to, and exits 1 when one did. `osapi dsl behavior privileges get`\nshows what the behavior declares.\n\n`go test` runs the same examples on a fake host. Only a real host shows the\nsandbox of the agent's unit, the units of the broker and the security\nmodule. The integration suite of osapi gives the same report with\n`OSAPI_INTEGRATION_BEHAVIOR`.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		name, _ := cmd.Flags().GetString("name")
+
+		return clicommand.Run(cmd, behaviordsl.Group, "verify", behaviordsl.VerifyInput{Name: name})
+	},
+	Short: "Run a behavior's reads and write examples on this host, and report what failed",
+	Use:   "verify",
+}
+
 func init() {
 	behaviorGetCmd.Flags().String("name", "", "The behavior, from osapi dsl behavior list")
 	_ = behaviorGetCmd.MarkFlagRequired("name")
@@ -153,5 +167,7 @@ func init() {
 	behaviorCreateCmd.Flags().String("package", "", "The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages")
 	behaviorCreateCmd.Flags().StringSlice("requires", nil, "Behaviors it is built on, such as managedfile: it writes the Requires, the host.Require and a provider field of each")
 	behaviorCreateCmd.Flags().String("root", ".", "The osapi checkout to write into")
-	clicommand.AddCommands(behaviordsl.Group, behaviorListCmd, behaviorGetCmd, behaviorMethodGetCmd, behaviorOpenapiGetCmd, behaviorPrivilegesGetCmd, behaviorCreateCmd, behaviorSpecGetCmd, behaviorValidateCmd)
+	behaviorVerifyCmd.Flags().String("name", "", "The behavior, from osapi dsl behavior list")
+	_ = behaviorVerifyCmd.MarkFlagRequired("name")
+	clicommand.AddCommands(behaviordsl.Group, behaviorListCmd, behaviorGetCmd, behaviorMethodGetCmd, behaviorOpenapiGetCmd, behaviorPrivilegesGetCmd, behaviorCreateCmd, behaviorSpecGetCmd, behaviorValidateCmd, behaviorVerifyCmd)
 }

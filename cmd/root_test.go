@@ -125,6 +125,14 @@ func (s *RootTestSuite) TestSkipConfig() {
 			validateFunc: skips("client agent list", false),
 		},
 		{
+			name:         "when the command is dsl behavior verify it reads the config",
+			validateFunc: skips("dsl behavior verify --name sysctl", false),
+		},
+		{
+			name:         "when the command is dsl behavior get it skips the config",
+			validateFunc: skips("dsl behavior get --name sysctl", true),
+		},
+		{
 			name:         "when the command is controller join token create it reads the config",
 			validateFunc: skips("controller join token create", false),
 		},

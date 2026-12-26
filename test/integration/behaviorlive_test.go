@@ -25,12 +25,10 @@ package integration_test
 import (
 	"encoding/json"
 	"os"
-	"reflect"
-	"strconv"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -41,9 +39,9 @@ import (
 // purpose, such as a name that the path's pattern refuses: the proxy would
 // count it against the run.
 func (s *BehaviorSmokeSuite) rawResults(
-	c call,
+	c verify.Call,
 ) (int, string, []map[string]any) {
-	stdout, stderr, code := runDirect(s.T().TempDir(), c.stdin, c.args...)
+	stdout, stderr, code := runDirect(s.T().TempDir(), c.Stdin, c.Args...)
 	var body struct {
 		Results []map[string]any `json:"results"`
 	}
@@ -76,7 +74,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 				count++
 				s.Run(b.Name+" "+m.Name+" a limit over 1000", func() {
 					c := commandLine(b, m, m.Examples[0].Input)
-					c.args = append(c.args, "--limit", "1001")
+					c.Args = append(c.Args, "--limit", "1001")
 					code, stderr, _ := s.rawResults(c)
 					s.NotRegexp(connectionError, stderr)
 					s.NotZero(code)
@@ -100,7 +98,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 					c := commandLine(b, m, r.Input)
 					code, stderr, rows := s.rawResults(c)
 					s.T().Logf("%s: it failed for its connection, not its input",
-						clip(strings.Join(c.args, " ")))
+						clip(strings.Join(c.Args, " ")))
 					s.NotRegexp(
 						connectionError,
 						stderr,
@@ -111,7 +109,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 					for _, row := range rows {
 						if row["status"] == "ok" || row["status"] == "pending" {
 							s.Failf("a refusal succeeded",
-								"%s: %v", strings.Join(c.args, " "), row)
+								"%s: %v", strings.Join(c.Args, " "), row)
 						}
 					}
 				})
@@ -142,153 +140,19 @@ func (s *BehaviorSmokeSuite) ruleRefuses(
 // that makes its item with a call of the behavior runs that call first, so
 // it runs with the writes.
 func (s *BehaviorSmokeSuite) TestKeyedReads() {
-	writes := runWrites || os.Getenv("OSAPI_INTEGRATION_WRITE_BEHAVIORS") == "1"
 	for _, b := range behavior.All() {
-		if !b.CLI || !verifies(b) {
+		if !verifies(b) {
 			continue
 		}
-		for _, m := range b.Methods {
-			if m.Verb != types.VerbRead || (len(m.PathKeys()) == 0 && !needsInput(m)) {
-				continue
-			}
+		for _, m := range verify.KeyedReads(b) {
 			if !s.served(b, m) {
 				continue
 			}
 			for _, ex := range m.Examples {
-				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
-					defer s.track(b.Name + " " + m.Name + " " + ex.Doc)()
-					switch {
-					case ex.NotLive != "":
-						s.T().Skip("runs on the fake host only: " + ex.NotLive)
-					case !b.ExampleRunsOn(ex, s.platform()):
-						s.T().
-							Skipf("an example of %v, and the target is %s", ex.Platforms, s.platform())
-					}
-					var calls []behavior.Given
-					for _, g := range ex.Given {
-						if g.Kind == behavior.GivenCall {
-							calls = append(calls, g)
-						}
-					}
-					for _, g := range calls {
-						on, before := methodFor(b, g.Input)
-						s.Require().NotNil(before)
-						if !on.RunsOnHost(before, s.platform()) {
-							s.T().Skipf("makes its item with %s %s, which does not run on %s: %s",
-								on.Name, before.Name, s.platform(), before.LimitReason)
-						}
-					}
-					if len(calls) > 0 {
-						if !writes {
-							s.T().
-								Skip("makes its item with a write: set OSAPI_INTEGRATION_WRITES=1")
-						}
-						defer s.restore(b)()
-						made := madeBy(b, ex)
-						defer s.remove(made)
-						s.store(ex.Given)
-						for _, g := range calls {
-							on, before := methodFor(b, g.Input)
-							s.Require().NotNil(before)
-							s.results(commandLine(on, before, g.Input))
-						}
-					}
-					s.results(commandLine(b, m, s.liveInput(ex)))
+					s.check(s.runner().KeyedRead(s.T().Context(), b, m, ex))
 				})
 			}
 		}
 	}
-}
-
-// liveInput is the input of ex with each field that ex marks Live set to
-// the target's fact (osapi-io/osapi#1541).
-func (s *BehaviorSmokeSuite) liveInput(
-	ex behavior.Example,
-) any {
-	if len(ex.Live) == 0 {
-		return ex.Input
-	}
-	v := reflect.New(reflect.TypeOf(ex.Input)).Elem()
-	v.Set(reflect.ValueOf(ex.Input))
-	for _, l := range ex.Live {
-		f, ok := liveField(v, l.Field)
-		s.T().Logf("%T has no field %s", ex.Input, l.Field)
-		s.Require().True(ok)
-		value := s.fact(l.Fact)
-		switch f.Kind() {
-		case reflect.String:
-			f.SetString(value)
-		case reflect.Int, reflect.Int32, reflect.Int64:
-			n, err := strconv.Atoi(value)
-			s.Require().NoError(err)
-			f.SetInt(int64(n))
-		default:
-			s.FailNowf("a live field is a string or an int", "%s of %T", l.Field, ex.Input)
-		}
-	}
-
-	return v.Interface()
-}
-
-// liveField is the field of the struct v whose JSON name is name.
-func liveField(
-	v reflect.Value,
-	name string,
-) (reflect.Value, bool) {
-	for i := range v.NumField() {
-		if jsontag.Tagged(v.Type().Field(i)) == name {
-			return v.Field(i), true
-		}
-	}
-
-	return reflect.Value{}, false
-}
-
-// fact is the target's value of fact.
-func (s *BehaviorSmokeSuite) fact(
-	fact behavior.Fact,
-) string {
-	switch fact {
-	case behavior.FactInterface:
-		return s.primaryInterface()
-	case behavior.FactAdminGroup, behavior.FactUser:
-		return "root"
-	case behavior.FactPID:
-		return "1"
-	case behavior.FactSSHService:
-		if s.platform() == behavior.PlatformDebian {
-			return "ssh"
-		}
-
-		return "sshd"
-	case behavior.FactSSHUnit:
-		return s.fact(behavior.FactSSHService) + ".service"
-	}
-	s.FailNow("no value for the fact " + string(fact))
-
-	return ""
-}
-
-// primaryInterface is the primary interface of the target, as agent get
-// reports it.
-func (s *BehaviorSmokeSuite) primaryInterface() string {
-	out, stderr, code := runCLI("client", "agent", "list", "--json")
-	s.T().Log(stderr)
-	s.Require().Zero(code)
-	var resp struct {
-		Items []struct {
-			Hostname         string `json:"hostname"`
-			PrimaryInterface string `json:"primary_interface"`
-		} `json:"items"`
-	}
-	s.Require().NoError(parseJSON(out, &resp))
-	for _, a := range resp.Items {
-		if (target == "_any" || a.Hostname == target) && a.PrimaryInterface != "" {
-			return a.PrimaryInterface
-		}
-	}
-	s.FailNow("no agent of the target " + target + " reports its primary interface")
-
-	return ""
 }

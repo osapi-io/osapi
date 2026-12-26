@@ -63,8 +63,12 @@ var (
 
 	// optionalConfigCmds are the commands, by their path, that run on the
 	// defaults when the config file that -f names is not there: a new cluster
-	// has none. They read a file that is there.
-	optionalConfigCmds = map[string]bool{"osapi cluster apply": true}
+	// has none. They read a file that is there, also under a command of
+	// skipConfigCmds: verify sends its spans as the config says.
+	optionalConfigCmds = map[string]bool{
+		"osapi cluster apply":       true,
+		"osapi dsl behavior verify": true,
+	}
 )
 
 // rootCmd represents the base command when called without any subcommands.
@@ -128,7 +132,8 @@ func init() {
 
 // skipConfig reports whether the command being run needs no config file.
 func skipConfig() bool {
-	return cli.SkipsConfig(rootCmd, os.Args[1:], skipConfigCmds)
+	return cli.SkipsConfig(rootCmd, os.Args[1:], skipConfigCmds) &&
+		!cli.SkipsConfig(rootCmd, os.Args[1:], optionalConfigCmds)
 }
 
 // initConfig reads the config file into appConfig. A file that does not

@@ -24,6 +24,7 @@ package integration_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -45,6 +46,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -719,48 +721,15 @@ func runAgainst(
 }
 
 // confirmed waits for the controller's confirm of a write whose rows are
-// pending: a netplan change is pending until the controller confirms it, in
-// a few seconds. Each pending row then gets the final status of its job, ok
-// when it was confirmed and failed when the rescue rolled it back, so the
-// next call finds the change managed.
+// pending, as verify.Runner.Confirmed does: each pending row then gets the
+// final status of its job.
 func confirmed(
 	stdout string,
 	rows []map[string]any,
 ) {
-	pending := false
-	for _, r := range rows {
-		pending = pending || r["status"] == "pending"
-	}
-	if !pending {
-		return
-	}
-	var body struct {
-		JobID string `json:"job_id"`
-	}
-	if parseJSON(stdout, &body) != nil || body.JobID == "" {
-		return
-	}
-	final := "failed"
-	deadline := time.Now().Add(2 * time.Minute)
-	for time.Now().Before(deadline) {
-		out, _, code := runCLI("client", "job", "get", "--id", body.JobID, "--json")
-		var job struct {
-			Status string `json:"status"`
-		}
-		if code == 0 && parseJSON(out, &job) == nil &&
-			(job.Status == "completed" || job.Status == "failed") {
-			final = map[string]string{"completed": "ok", "failed": "failed"}[job.Status]
-
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	for _, r := range rows {
-		if r["status"] == "pending" {
-			r["status"] = final
-			if final == "ok" {
-				delete(r, "error")
-			}
-		}
-	}
+	verify.Runner{
+		Run: func(_ context.Context, stdin string, args ...string) (string, string, int) {
+			return runCLIStdin(stdin, args...)
+		},
+	}.Confirmed(context.Background(), stdout, rows)
 }

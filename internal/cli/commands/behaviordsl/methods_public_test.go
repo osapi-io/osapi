@@ -26,17 +26,25 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/behaviordsl"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodsPublicTestSuite struct {
@@ -586,6 +594,143 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			tc.validateFunc(
 				behaviordsl.Validate(context.Background(), d, behaviordsl.ValidateInput{}),
 			)
+		})
+	}
+}
+
+// banner is a behavior with one read of its own, for verify.
+var banner = &behavior.Behavior{
+	Name: "banner", CLI: true,
+	Platforms: []*behavior.PlatformProvider{{Name: behavior.PlatformLinux}},
+	Methods:   []*behavior.Method{{Name: "list", Verb: types.VerbRead}},
+}
+
+// The command lines of verify against the agent m1, and their answers.
+const (
+	agentsLine = "client agent list --json"
+	bannerLine = "client node banner list --target m1 --json"
+	agentsJSON = `{"items":[{"hostname":"web-01","machine_id":"m1","os_info":{"family":"debian"}}]}`
+)
+
+func (s *MethodsPublicTestSuite) TestVerify() {
+	tests := []struct {
+		name         string
+		in           behaviordsl.VerifyInput
+		answers      map[string]string
+		machineID    error
+		tracer       error
+		records      string
+		validateFunc func(got verify.Report, err error, calls []string, spans []sdktrace.ReadOnlySpan)
+	}{
+		{
+			name:    "when each read passes and the policy records nothing, it is valid, with its span",
+			in:      behaviordsl.VerifyInput{Name: "banner"},
+			answers: map[string]string{agentsLine: agentsJSON, bannerLine: `{"results":[]}`},
+			validateFunc: func(got verify.Report, err error, calls []string, spans []sdktrace.ReadOnlySpan) {
+				s.Require().NoError(err)
+				s.True(got.Valid)
+				s.Equal("web-01", got.Target)
+				s.Equal(1, got.Examples)
+				s.Equal("on this host", got.Records)
+				s.Equal([]string{agentsLine, bannerLine}, calls)
+				s.Require().Len(spans, 1)
+				s.Equal("behavior.verify", spans[0].Name())
+				s.Contains(spans[0].Attributes(), attribute.String("osapi.behavior", "banner"))
+				s.Contains(spans[0].Attributes(), attribute.Int("osapi.verify.examples", 1))
+			},
+		},
+		{
+			name:    "when a read fails, it fails with the report",
+			in:      behaviordsl.VerifyInput{Name: "banner"},
+			answers: map[string]string{agentsLine: agentsJSON},
+			validateFunc: func(got verify.Report, err error, _ []string, spans []sdktrace.ReadOnlySpan) {
+				s.ErrorIs(err, command.FailedError{})
+				s.False(got.Valid)
+				s.Equal(verify.RuleFailed, got.Problems[0].Rule)
+				s.Require().Len(spans, 1)
+				s.Contains(spans[0].Attributes(), attribute.Int("osapi.verify.problems", 1))
+			},
+		},
+		{
+			name:    "when the policy recorded, it fails with the record",
+			in:      behaviordsl.VerifyInput{Name: "banner"},
+			answers: map[string]string{agentsLine: agentsJSON, bannerLine: `{"results":[]}`},
+			records: `apparmor="DENIED" name=/etc/motd`,
+			validateFunc: func(got verify.Report, err error, _ []string, _ []sdktrace.ReadOnlySpan) {
+				s.ErrorIs(err, command.FailedError{})
+				s.Equal(verify.RuleRecorded, got.Problems[0].Rule)
+			},
+		},
+		{
+			name: "when no behavior has the name, it is an error",
+			in:   behaviordsl.VerifyInput{Name: "nope"},
+			validateFunc: func(_ verify.Report, err error, calls []string, _ []sdktrace.ReadOnlySpan) {
+				s.ErrorContains(err, `no behavior named "nope"`)
+				s.Empty(calls)
+			},
+		},
+		{
+			name: "when the behavior has no commands, it is an error",
+			in:   behaviordsl.VerifyInput{Name: "managedfile"},
+			validateFunc: func(_ verify.Report, err error, calls []string, _ []sdktrace.ReadOnlySpan) {
+				s.ErrorContains(err, "managedfile has no commands")
+				s.Empty(calls)
+			},
+		},
+		{
+			name:      "when the machine ID of this host is not there, it is an error, and the tracer may fail",
+			in:        behaviordsl.VerifyInput{Name: "banner"},
+			machineID: errors.New("no machine ID"),
+			tracer:    errors.New("no exporter"),
+			validateFunc: func(_ verify.Report, err error, _ []string, _ []sdktrace.ReadOnlySpan) {
+				s.EqualError(err, "read the machine ID of this host: no machine ID")
+			},
+		},
+		{
+			name:    "when no agent is on this host, it is an error",
+			in:      behaviordsl.VerifyInput{Name: "banner"},
+			answers: map[string]string{agentsLine: `{"items":[]}`},
+			validateFunc: func(_ verify.Report, err error, _ []string, _ []sdktrace.ReadOnlySpan) {
+				s.ErrorContains(
+					err,
+					"verify runs on the host of an agent: no agent of the controller is m1",
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			spans := tracetest.NewSpanRecorder()
+			before := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(before)
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			var calls []string
+			d := s.deps()
+			d.Behaviors = func() []*behavior.Behavior { return append(behavior.All(), banner) }
+			d.Run = func(_ context.Context, _ string, args ...string) (string, string, int) {
+				line := strings.Join(args, " ")
+				calls = append(calls, line)
+				out, ok := tc.answers[line]
+				if !ok {
+					return "", "no answer", 1
+				}
+
+				return out, "", 0
+			}
+			d.MachineID = func() (string, error) { return "m1", tc.machineID }
+			d.Records = func(_ context.Context, since time.Time) ([]verify.Record, string) {
+				if tc.records == "" {
+					return nil, "on this host"
+				}
+
+				return []verify.Record{{At: since.Add(time.Hour), Text: tc.records}}, "on this host"
+			}
+			d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+				return func(context.Context) error { return nil }, tc.tracer
+			}
+			got, err := behaviordsl.Verify(context.Background(), d, tc.in)
+			tc.validateFunc(got, err, calls, spans.Ended())
 		})
 	}
 }

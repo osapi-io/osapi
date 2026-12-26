@@ -287,3 +287,8 @@ type ValidateOutput struct {
 	Problems  []behavior.Problem `                   json:"problems,omitempty"`
 	Fixes     map[string]any     `                   json:"fixes,omitempty"`
 }
+
+// VerifyInput names the behavior to verify.
+type VerifyInput struct {
+	Name string `json:"name" validate:"required" doc:"The behavior, from osapi dsl behavior list"`
+}

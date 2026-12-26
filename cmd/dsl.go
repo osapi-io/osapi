@@ -30,7 +30,9 @@ var dslCmd = &cobra.Command{
 	Use: "dsl",
 	// Its help is its purpose in command.RootGroups, which DescribeRoot gives it.
 	Long: "These commands read the definitions in the binary. Thus they need no config\n" +
-		"file and no controller, and what they print agrees with the build that you run.",
+		"file and no controller, and what they print agrees with the build that you run.\n" +
+		"osapi dsl behavior verify is the exception: it runs the examples of a behavior\n" +
+		"through the controller that the config names.",
 }
 
 func init() {

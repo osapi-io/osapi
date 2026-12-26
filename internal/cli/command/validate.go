@@ -72,7 +72,7 @@ var Actions = map[string]bool{
 	"status": true, "fingerprint": true, "liveness": true, "ready": true,
 	"generate": true, verbValidate: true, "setup": true, "rotate": true,
 	"reveal": true, "rescue": true, "pause": true, "resume": true, "run": true,
-	"apply": true, "reset": true,
+	"apply": true, "reset": true, "verify": true,
 }
 
 // RootGroup is a word directly under osapi, and what goes under it.
