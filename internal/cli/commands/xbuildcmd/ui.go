@@ -38,8 +38,10 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // releases is where the files of each release of osapi are.
@@ -146,7 +148,7 @@ func asset(
 	version string,
 ) ([]byte, error) {
 	name := "osapi_" + strings.TrimPrefix(version, "v") + "_ui.tar.gz"
-	sums, err := d.Get(ctx, releases+version+"/"+checksumsFile)
+	sums, err := get(ctx, d, releases+version+"/"+checksumsFile)
 	if err != nil {
 		return nil, fmt.Errorf("download %s of the release %s: %w", checksumsFile, version, err)
 	}
@@ -159,7 +161,7 @@ func asset(
 	if want == "" {
 		return nil, fmt.Errorf("%s of the release %s has no %s", checksumsFile, version, name)
 	}
-	data, err := d.Get(ctx, releases+version+"/"+name)
+	data, err := get(ctx, d, releases+version+"/"+name)
 	if err != nil {
 		return nil, fmt.Errorf("download %s of the release %s: %w", name, version, err)
 	}
@@ -169,6 +171,22 @@ func asset(
 	}
 
 	return data, nil
+}
+
+// get downloads url. Its span xbuild.download has the URL and the size.
+func get(
+	ctx context.Context,
+	d Deps,
+	url string,
+) (data []byte, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "xbuild.download",
+		attribute.String("osapi.url", url))
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.size", len(data)))
+		err = opspan.End(span, err)
+	}()
+
+	return d.Get(ctx, url)
 }
 
 // copyTree copies the directory src to dst, with each file writable: the

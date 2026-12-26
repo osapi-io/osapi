@@ -30,9 +30,14 @@ import (
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
+
+// tracerName names the spans of osapi xbuild.
+const tracerName = "osapi-xbuild"
 
 // mainFile is the main.go of a binary that osapi xbuild builds: the main of
 // osapi.
@@ -56,12 +61,24 @@ const versionVar = checkout.Module + "/cmd.version"
 
 // Build builds an osapi binary with the extensions of in, through the
 // builder of gohai, with the flags of a release and the UI of osapi, and
-// gives its path, its SHA-256 and the steps after it.
+// gives its path, its SHA-256 and the steps after it. The build is a root
+// span xbuild.build with each --with. It writes no audit entry: it changes
+// no host and no store of osapi.
 func Build(
 	ctx context.Context,
 	d Deps,
 	in Input,
-) (Output, error) {
+) (out Output, err error) {
+	stop, err := d.Tracer(ctx, tracerName)
+	if err != nil {
+		return Output{}, err
+	}
+	//nolint:errcheck // the build is done: a flush that fails loses only its spans
+	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
+	ctx, span := opspan.Root(ctx, tracerName, "xbuild.build",
+		attribute.StringSlice("osapi.with", in.With))
+	defer func() { err = opspan.End(span, err) }()
+
 	o := xbuild.Options{
 		Module:  checkout.Module,
 		Main:    []byte(mainFile),

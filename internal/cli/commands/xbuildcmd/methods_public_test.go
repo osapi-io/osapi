@@ -30,12 +30,17 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
 )
@@ -73,9 +78,15 @@ type MethodsPublicTestSuite struct {
 	index  string
 	// noBinary makes go build write no binary.
 	noBinary bool
+	// previous is the tracer provider before the sub-test, and recorder has
+	// the spans of the sub-test.
+	previous trace.TracerProvider
+	recorder *tracetest.SpanRecorder
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
+	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.fs = memfs.New()
 	s.calls = nil
 	s.fail = map[string]error{}
@@ -90,6 +101,25 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 		s.Require().NoError(s.fs.WriteFile(dir+"/ui/embed.go", []byte("package ui\n"), 0o444))
 		s.release(v, s.asset(file{name: "ui/dist/index.html", body: "<html>" + v + "</html>"}))
 	}
+}
+
+func (s *MethodsPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
+}
+
+// spans are the name of each span that ended, with its attributes.
+func (s *MethodsPublicTestSuite) spans() []string {
+	ended := s.recorder.Ended()
+	out := make([]string, 0, len(ended))
+	for _, sp := range ended {
+		line := sp.Name()
+		for _, a := range sp.Attributes() {
+			line += " " + string(a.Key) + "=" + a.Value.String()
+		}
+		out = append(out, line)
+	}
+
+	return out
 }
 
 // release serves the UI asset data and checksums.txt of the release v.
@@ -193,6 +223,9 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 		Getenv:  func(key string) string { return s.env[key] },
 		Version: "v1.4.0",
 		FIPS:    "v1.26.0-cd900eea",
+		Tracer: func(context.Context, string) (func(context.Context) error, error) {
+			return func(context.Context) error { return nil }, nil
+		},
 	}
 }
 
@@ -626,6 +659,56 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "index.html")
+			},
+		},
+		{
+			name: "when it builds, it has a span of the build, of each go command and each download",
+			with: []string{raid},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				sums := releases + "v1.4.0/checksums.txt"
+				asset := releases + "v1.4.0/osapi_1.4.0_ui.tar.gz"
+				s.Equal([]string{
+					"xbuild.go osapi.subcommand=mod download",
+					"xbuild.download osapi.url=" + sums + " osapi.size=" +
+						strconv.Itoa(len(s.files[sums])),
+					"xbuild.download osapi.url=" + asset + " osapi.size=" +
+						strconv.Itoa(len(s.files[asset])),
+					"xbuild.go osapi.subcommand=version",
+					"xbuild.go osapi.subcommand=mod init",
+					"xbuild.go osapi.subcommand=mod edit",
+					"xbuild.go osapi.subcommand=get",
+					"xbuild.go osapi.subcommand=mod tidy",
+					"xbuild.go osapi.subcommand=build",
+					`xbuild.build osapi.with=["` + raid + `"]`,
+				}, s.spans())
+				s.Len(out.SHA256, 64)
+			},
+		},
+		{
+			name: "when a go command fails, its span and the span of the build have the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.fail["mod tidy"] = errors.New("missing go.sum entry") },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "go mod tidy: missing go.sum entry")
+				ended := s.recorder.Ended()
+				s.Equal("xbuild.go", ended[len(ended)-2].Name())
+				s.Equal("missing go.sum entry", ended[len(ended)-2].Status().Description)
+				s.Equal("xbuild.build", ended[len(ended)-1].Name())
+				s.Contains(ended[len(ended)-1].Status().Description, "missing go.sum entry")
+			},
+		},
+		{
+			name: "when the tracer does not start, it is the error",
+			with: []string{raid},
+			edit: func(d *xbuildcmd.Deps) {
+				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+					return nil, errors.New("no exporter")
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "no exporter")
+				s.Empty(s.calls)
 			},
 		},
 	}

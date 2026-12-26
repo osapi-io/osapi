@@ -53,7 +53,9 @@ var Group = command.Register(command.Define(
 			"ui/dist, the binary has no UI, and the output says so.\n\n"+
 			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
 			"whether it has the UI, and the steps after it. It writes no audit entry:\n"+
-			"it changes no host and no store of osapi.").
+			"it changes no host and no store of osapi. With tracing on, the build is a\n"+
+			"span xbuild.build, with a span for each run of the go command and each\n"+
+			"download.").
 		Example("--with github.com/acme/gohai-raid@v1.2.0").
 		Prints(sampleBuild).
 		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json").

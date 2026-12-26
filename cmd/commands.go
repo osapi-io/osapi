@@ -214,6 +214,7 @@ func init() {
 			Getenv:  os.Getenv,
 			Version: releaseVersion(),
 			FIPS:    buildFIPS(),
+			Tracer:  startTracer,
 		}
 	})
 

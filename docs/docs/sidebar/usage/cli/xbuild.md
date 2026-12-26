@@ -25,7 +25,8 @@ no UI, and the output says so.
 
 It prints the path of the binary, its SHA-256, its platform, each --with,
 whether it has the UI, and the steps after it. It writes no audit entry: it
-changes no host and no store of osapi.
+changes no host and no store of osapi. With tracing on, the build is a span
+xbuild.build, with a span for each run of the go command and each download.
 
 ```bash
 osapi xbuild [flags]

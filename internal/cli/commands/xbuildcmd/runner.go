@@ -28,6 +28,10 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // Run runs the command name with args, with the environment of this
@@ -61,7 +65,7 @@ func Run(
 
 // runner is the source.Runner that the builder of gohai runs the go command
 // with. It adds the flags of a release: env to each run, and ldflags to go
-// build.
+// build. Each run is a span xbuild.go with its subcommand.
 type runner struct {
 	run     func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
 	env     []string
@@ -73,7 +77,7 @@ func (r runner) Execute(
 	ctx context.Context,
 	name string,
 	args ...string,
-) ([]byte, error) {
+) (out []byte, err error) {
 	// The builder runs go -C <dir> <subcommand> ...: the directory can have
 	// the name of a subcommand, so the words after it are the subcommand.
 	at := 0
@@ -85,6 +89,9 @@ func (r runner) Execute(
 	if sub == "mod" && len(words) > 1 {
 		sub += " " + words[1]
 	}
+	ctx, span := opspan.Start(ctx, tracerName, "xbuild.go",
+		attribute.String("osapi.subcommand", sub))
+	defer func() { err = opspan.End(span, err) }()
 	if sub == "build" {
 		args = slices.Insert(slices.Clone(args), at+1, "-ldflags="+r.ldflags)
 	}
