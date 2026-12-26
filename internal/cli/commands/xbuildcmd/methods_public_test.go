@@ -78,6 +78,8 @@ type MethodsPublicTestSuite struct {
 	index  string
 	// noBinary makes go build write no binary.
 	noBinary bool
+	// gets are the URLs that the build downloaded.
+	gets []string
 	// verified are the files that the check of a release checked, and
 	// verifyErr the error of the check.
 	verified  []string
@@ -97,7 +99,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.env = map[string]string{}
 	s.files = map[string][]byte{}
 	s.copied, s.index, s.noBinary = "", "", false
-	s.verified, s.verifyErr = nil, nil
+	s.verified, s.verifyErr, s.gets = nil, nil, nil
 	for _, v := range []string{"v1.3.0", "v1.4.0", "v1.5.0"} {
 		dir := "/mod/osapi@" + v
 		s.Require().NoError(s.fs.MkdirAll(dir+"/ui", 0o755))
@@ -166,6 +168,7 @@ func (s *MethodsPublicTestSuite) get(
 	_ context.Context,
 	url string,
 ) ([]byte, error) {
+	s.gets = append(s.gets, url)
 	if data, ok := s.files[url]; ok {
 		return data, nil
 	}
@@ -237,6 +240,20 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 			return func(context.Context) error { return nil }, nil
 		},
 	}
+}
+
+// subcommands are the subcommands of the runs of the go command.
+func (s *MethodsPublicTestSuite) subcommands() []string {
+	out := make([]string, 0, len(s.calls))
+	for _, c := range s.calls {
+		words := c.args
+		if words[0] == "-C" {
+			words = words[2:]
+		}
+		out = append(out, words[0])
+	}
+
+	return out
 }
 
 // build is the run of go build, which has the flags of the release.
@@ -444,7 +461,9 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			edit: func(d *xbuildcmd.Deps) { d.Version = "" },
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "give --with github.com/osapi-io/osapi=<dir>")
-				s.Empty(s.calls)
+				s.Empty(s.gets)
+				s.Empty(s.verified)
+				s.Equal([]string{"version"}, s.subcommands())
 			},
 		},
 		{
@@ -452,6 +471,9 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{"github.com/osapi-io/osapi@v1.3.0"},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "no extension: give --with <package> for each extension")
+				s.Empty(s.calls)
+				s.Empty(s.gets)
+				s.Empty(s.verified)
 			},
 		},
 		{
@@ -462,6 +484,9 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "osapi xbuild runs the go command: install Go")
+				s.Equal([]string{"version"}, s.subcommands())
+				s.Empty(s.gets)
+				s.Empty(s.verified)
 			},
 		},
 		{
@@ -509,7 +534,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "xbuild: ")
-				s.Empty(s.calls)
+				s.Equal([]string{"version"}, s.subcommands())
 			},
 		},
 		{
@@ -740,6 +765,9 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				sums := releases + "v1.4.0/checksums.txt"
 				asset := releases + "v1.4.0/osapi_1.4.0_ui.tar.gz"
 				s.Equal([]string{
+					// xbuild runs go version before the download; the builder runs it
+					// again.
+					"xbuild.go osapi.subcommand=version",
 					"xbuild.go osapi.subcommand=mod download",
 					"xbuild.download osapi.url=" + sums + " osapi.size=" +
 						strconv.Itoa(len(s.files[sums])),

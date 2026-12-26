@@ -25,8 +25,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
@@ -115,6 +117,18 @@ func Build(
 			_ = d.FS.RemoveAll(tmp)
 		}
 	}()
+	// withUI downloads and verifies a release, so the refusals of the builder
+	// that need neither come first: no extension, and no go command.
+	if !slices.ContainsFunc(o.With, func(w xbuild.With) bool { return w.Package != o.Module }) {
+		return Output{}, errors.New(
+			"xbuild: no extension: give --with <package> for each extension",
+		)
+	}
+	if _, err := r.Execute(ctx, "go", "version"); err != nil {
+		return Output{}, fmt.Errorf(
+			"xbuild: osapi xbuild runs the go command: install Go from https://go.dev/dl "+
+				"and put it on PATH: %w", err)
+	}
 	p, err := withUI(ctx, d, r, &o, work)
 	if err != nil {
 		return Output{}, fmt.Errorf("xbuild: %w", err)
