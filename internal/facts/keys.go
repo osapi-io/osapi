@@ -198,6 +198,39 @@ func fieldsOf(
 	return out
 }
 
+// Field is a field of a fact that is an object, or of each item of a list
+// fact: its name in JSON, which a listing of the facts shows, and its name
+// in a template, such as ipv4 and IPv4.
+type Field struct {
+	// Name is the JSON name, such as ipv4.
+	Name string
+	// Template is the Go name that a template reads, such as IPv4.
+	Template string
+	// Type is the Go type of the value, such as string.
+	Type reflect.Type
+}
+
+// Fields are the fields of a fact of type t, or of each of its items when
+// t is a list or a map, with their names in a template. A fact of one value
+// has none.
+func Fields(
+	t reflect.Type,
+) []Field {
+	for t.Kind() == reflect.Slice || t.Kind() == reflect.Map || t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	fields := fieldsOf(t)
+	if len(fields) == 0 {
+		return nil
+	}
+	out := make([]Field, 0, len(fields))
+	for _, f := range fields {
+		out = append(out, Field{Name: jsontag.Name(f), Template: f.Name, Type: f.Type})
+	}
+
+	return out
+}
+
 // IsKnownKey reports whether key is a built-in key or a key of a gohai
 // extension of the binary.
 func IsKnownKey(

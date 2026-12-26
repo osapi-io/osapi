@@ -402,9 +402,21 @@ func missingField(
 				continue
 			}
 		}
+		msg := fmt.Sprintf(
+			"reads .%s on %s, which has no field %s",
+			strings.Join(path, "."),
+			t,
+			name,
+		)
+		// A listing of the facts shows the JSON name of a field: name the
+		// field that a template reads in its place.
+		for _, f := range facts.Fields(t) {
+			if f.Name == name {
+				msg += fmt.Sprintf(": the field of the JSON name %s is .%s", name, f.Template)
+			}
+		}
 
-		return fmt.Sprintf("reads .%s on %s, which has no field %s",
-			strings.Join(path, "."), t, name)
+		return msg
 	}
 
 	return ""

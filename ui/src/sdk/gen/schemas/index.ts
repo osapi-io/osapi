@@ -143,6 +143,7 @@ export * from './eventKind';
 export * from './expiry';
 export * from './exportAuditResponse';
 export * from './factKeyEntry';
+export * from './factKeyEntryFields';
 export * from './factKeysResponse';
 export * from './fieldIn';
 export * from './fieldKind';
