@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Validate | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/validate"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Validate | OSAPI"><meta data-rh="true" name="description" content="Check every extension, and each schema file, against the rules, and print the"><meta data-rh="true" property="og:description" content="Check every extension, and each schema file, against the rules, and print the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/validate"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/validate" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/validate" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Agent","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/"},{"@type":"ListItem","position":4,"name":"Extension","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/"},{"@type":"ListItem","position":5,"name":"Validate","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/validate"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.9f94cab0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.7bba49c4.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -35,6 +35,19 @@ what a run that is not root gives, or that it reads nothing that only root can
 read. Fix: Give collector.New the option collector.Unprivileged() or
 collector.Privileged(needs, without, status). Run the extension as a user that
 is not root to find what it lacks.</li>
+<li class=""><code>reads</code>: Each read that collector.ContentReads gives for debian, rhel and
+darwin is one that a policy can allow. A file is a clean absolute path below
+/, or a path in the home of each user that starts with ~/. It has no space and
+none of the characters &quot;*?[]{}&lt;&gt;^,, thus no pattern such as
+* and no placeholder such as &lt;device&gt;: a policy allows the file and
+each path below it. A command starts with the name of its program, such as
+mdadm, with no / and none of those characters: a policy allows the program by
+its name. An argument can be a placeholder, such as mdadm --detail
+&lt;device&gt;. A read that gohai extension get shows already can be in the
+list too. Fix: Give collector.ContentReads a function that returns, for each
+platform, the directory that holds the files, such as /sys/block, and each
+command as the name of its program and its arguments, such as mdadm --detail
+&lt;device&gt;.</li>
 <li class=""><code>panic</code>: The code of the extension that is not a test calls no panic and no
 helper that panics, such as regexp.MustCompile. go test checks the code with
 extensiontest.Check. Fix: Return an error from collect. Handle the error of a
