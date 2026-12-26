@@ -133,6 +133,10 @@ const (
 	// named match or limit and its item no field named truncated, and the
 	// field that .Match names is a string field of its item.
 	RuleList = "list"
+	// RulePolicy: the SELinux domain and the AppArmor profile of the agent
+	// can have each rule of the model of the binary, the reads of each
+	// gohai extension too. securitypolicy.Problems checks it.
+	RulePolicy = "policy"
 )
 
 // tagProblems are the RuleTag problems of t's fields, and of the fields of

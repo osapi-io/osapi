@@ -165,7 +165,9 @@ var Group = command.Register(command.Define(
 		Long("It prints each problem with its behavior, method, rule and message, then\n"+
 			"the fix of each rule, and exits 1 when a rule fails. `osapi dsl behavior spec\n"+
 			"get` describes each part of a behavior.\n\n"+
-			"It checks the behaviors that are in this binary. A new behavior is in a build\n"+
+			"It checks the behaviors that are in this binary, and the policy of the agent\n"+
+			"that they and the gohai collectors of the binary make, the reads that a gohai\n"+
+			"extension declares too. A new behavior is in a build\n"+
 			"of its checkout: run `go run . dsl behavior validate` there, not the\n"+
 			"installed osapi.\n\n"+
 			"The rules:\n\n"+behavior.Checks.Help()+"\n"+

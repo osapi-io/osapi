@@ -212,6 +212,46 @@ func AppArmor(
 	return b.String(), nil
 }
 
+// Problems are the rules of the model of behaviors, the collectors that
+// list gives and agent that the SELinux domain or the AppArmor profile
+// cannot have, such as a read that a gohai extension declares under a path
+// with no SELinux label. Each names its declaration and its target, so the
+// author of an extension finds it before osapi install refuses the policy.
+// osapi dsl behavior validate prints them.
+func Problems(
+	behaviors []*behavior.Behavior,
+	list func() ([]collectors.Spec, error),
+	agent Agent,
+) []behavior.Problem {
+	problem := func(msg string) behavior.Problem {
+		return behavior.Problem{
+			Rule:    behavior.RulePolicy,
+			Message: msg,
+			Fix:     behavior.Checks.Fix(behavior.RulePolicy),
+		}
+	}
+	specs, err := list()
+	if err != nil {
+		return []behavior.Problem{problem("list the collectors: " + err.Error())}
+	}
+	var out []behavior.Problem
+	for _, p := range []struct {
+		families []behavior.PlatformName
+		render   func([]Rule) ([]string, []Rule, error)
+	}{
+		{selinuxFamilies, selinuxAgent},
+		{apparmorFamilies, apparmorAgent},
+	} {
+		for _, r := range models(behaviors, specs, agent, p.families) {
+			if _, _, err := p.render([]Rule{r}); err != nil {
+				out = append(out, problem(r.From+": "+err.Error()))
+			}
+		}
+	}
+
+	return out
+}
+
 // mountRules are the rules of the mount points of paths and of each
 // directory above one, one for each type and class, sorted.
 func mountRules(

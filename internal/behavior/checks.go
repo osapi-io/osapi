@@ -195,6 +195,11 @@ var Checks = guide.Checks{
 		Requires: "Each path given to Writes is \"*\" or an absolute path.Match pattern.",
 		Fix:      "Use a pattern such as \"/etc/sysctl.d/osapi-*.conf\".",
 	},
+	{
+		Rule:     RulePolicy,
+		Requires: "The SELinux domain and the AppArmor profile of the agent can have each read, run and write of each behavior and each gohai collector of the binary, the reads that a gohai extension declares with collector.ContentReads too.",
+		Fix:      "Give a clean absolute path or a ~/ path, with no pattern, under a directory that has an SELinux label in osapi, such as /sys, /srv or ~/.config, and a command whose first word is the name of a program. A path with no label needs its label in pathLabels or homePathLabels of internal/securitypolicy of osapi.",
+	},
 }
 
 // withFixes sets the fix of each problem from its rule.

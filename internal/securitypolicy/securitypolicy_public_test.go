@@ -22,6 +22,7 @@ package securitypolicy_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -518,6 +519,61 @@ func (s *SecurityPolicyPublicTestSuite) TestModels() {
 			_, wrote, err := tc.render(model)
 			s.Require().NoError(err)
 			s.Equal(model, wrote)
+		})
+	}
+}
+
+func (s *SecurityPolicyPublicTestSuite) TestProblems() {
+	// acme is the spec that gohai extension get prints for an extension
+	// that declares reads that a policy cannot have.
+	acme := func() ([]collectors.Spec, error) {
+		return []collectors.Spec{{
+			Name: "acme.raid",
+			Reads: []collectors.Reads{
+				{Platform: "rhel", Files: []string{"/mnt/raid", "~/.gnupg/raid"}},
+				{
+					Platform: "debian",
+					Files:    []string{"mnt/raid"},
+					Commands: []string{"/sbin/mdadm --detail"},
+				},
+			},
+		}}, nil
+	}
+	tests := []struct {
+		name string
+		list func() ([]collectors.Spec, error)
+		want []string
+	}{
+		{
+			name: "when each read of each extension of the binary has a rule, there is no problem",
+			list: collectors.List,
+		},
+		{
+			name: "when an extension declares a read that a policy cannot have",
+			list: acme,
+			want: []string{
+				"collector acme.raid: /mnt/raid has no SELinux label in securitypolicy: add it to pathLabels",
+				"collector acme.raid: ~/.gnupg/raid has no SELinux label in securitypolicy: add it to homePathLabels",
+				"collector acme.raid: read mnt/raid cannot be a path of the AppArmor profile",
+				"collector acme.raid: run /sbin/mdadm cannot be a path of the AppArmor profile",
+			},
+		},
+		{
+			name: "when the list of the collectors fails",
+			list: func() ([]collectors.Spec, error) { return nil, errors.New("no catalog") },
+			want: []string{"list the collectors: no catalog"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var got []string
+			for _, p := range securitypolicy.Problems(nil, tc.list, agent) {
+				s.Equal(behavior.RulePolicy, p.Rule)
+				s.Equal(behavior.Checks.Fix(behavior.RulePolicy), p.Fix)
+				got = append(got, p.Message)
+			}
+			s.Equal(tc.want, got)
 		})
 	}
 }
