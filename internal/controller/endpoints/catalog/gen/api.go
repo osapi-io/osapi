@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/catalog"
 )
@@ -18,7 +19,7 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/catalog",
 			Permission: "catalog:read",
-			Handler:    server.Serve(s, catalog.Group, "get", catalog.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("catalog"), "get", catalog.Get, decodeGet),
 		},
 	}
 }

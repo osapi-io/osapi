@@ -50,6 +50,7 @@ import (
 const module = "github.com/osapi-io/osapi"
 
 const (
+	endpointPath  = module + "/internal/controller/endpoint"
 	serverPath    = module + "/internal/controller/endpoint/server"
 	referencePath = module + "/internal/cli/reference"
 	cobraPath     = "github.com/spf13/cobra"
@@ -128,8 +129,11 @@ func group(
 		return err
 	}
 
+	// The group by its name: a group written on the extension kit has a Group
+	// of the kit's own type.
+	group := jen.Qual(endpointPath, "Lookup").Call(jen.Lit(g.Name))
 	api := newFile(pkg)
-	routegen.Routes(api, g, pkg)
+	routegen.Routes(api, g, group)
 	if err := w.Go(filepath.Join(dir, "api.go"), api); err != nil {
 		return err
 	}
@@ -141,7 +145,7 @@ func group(
 	}
 
 	cli := newFile(pkg)
-	commandgen.Commands(cli, g, pkg)
+	commandgen.Commands(cli, g, group)
 
 	return w.Go(filepath.Join(dir, "cli.go"), cli)
 }
@@ -152,6 +156,7 @@ func newFile(
 ) *jen.File {
 	f := jen.NewFilePathName(pkg+"/gen", "gen")
 	f.HeaderComment(generated)
+	f.ImportName(endpointPath, "endpoint")
 	f.ImportName(serverPath, "server")
 	f.ImportName(echoPath, "echo")
 	f.ImportName(pkg, pkg[strings.LastIndex(pkg, "/")+1:])

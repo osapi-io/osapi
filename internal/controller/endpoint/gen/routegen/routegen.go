@@ -44,11 +44,11 @@ const (
 
 // Routes writes gen/api.go: the group's routes, each with its verb, its echo
 // path, its permission and the handler that Serve makes, and the init that
-// registers them.
+// registers them. group is the code that names g, such as its variable.
 func Routes(
 	f *jen.File,
 	g *endpoint.Group,
-	pkg string,
+	group jen.Code,
 ) {
 	f.Comment("Routes are the " + g.Name + " group's endpoints, as its definition declares them.")
 
@@ -60,7 +60,7 @@ func Routes(
 			jen.Id("Permission").Op(":").Lit(string(g.Permission(m))),
 			jen.Id("Handler").Op(":").Qual(serverPath, "Serve").Call(
 				jen.Id("s"),
-				jen.Qual(pkg, "Group"),
+				group,
 				jen.Lit(m.Name),
 				handler(m.Handler()),
 				jen.Id(decoderName(m)),

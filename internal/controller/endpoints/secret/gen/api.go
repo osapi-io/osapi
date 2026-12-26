@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/secret"
 )
@@ -18,43 +19,43 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/secret",
 			Permission: "secret:read",
-			Handler:    server.Serve(s, secret.Group, "vaults", secret.VaultList, decodeVaults),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "vaults", secret.VaultList, decodeVaults),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/secret/:vault",
 			Permission: "secret:read",
-			Handler:    server.Serve(s, secret.Group, "list", secret.List, decodeList),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "list", secret.List, decodeList),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/secret/:vault/:key",
 			Permission: "secret:read",
-			Handler:    server.Serve(s, secret.Group, "get", secret.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "get", secret.Get, decodeGet),
 		},
 		{
 			Method:     http.MethodGet,
 			Path:       "/api/secret/:vault/:key/value",
 			Permission: "secret:reveal",
-			Handler:    server.Serve(s, secret.Group, "reveal", secret.Reveal, decodeReveal),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "reveal", secret.Reveal, decodeReveal),
 		},
 		{
 			Method:     http.MethodPost,
 			Path:       "/api/secret/:vault",
 			Permission: "secret:write",
-			Handler:    server.Serve(s, secret.Group, "create", secret.Create, decodeCreate),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "create", secret.Create, decodeCreate),
 		},
 		{
 			Method:     http.MethodPut,
 			Path:       "/api/secret/:vault/:key",
 			Permission: "secret:write",
-			Handler:    server.Serve(s, secret.Group, "update", secret.Update, decodeUpdate),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "update", secret.Update, decodeUpdate),
 		},
 		{
 			Method:     http.MethodDelete,
 			Path:       "/api/secret/:vault/:key",
 			Permission: "secret:write",
-			Handler:    server.Serve(s, secret.Group, "delete", secret.Delete, decodeDelete),
+			Handler:    server.Serve(s, endpoint.Lookup("secret"), "delete", secret.Delete, decodeDelete),
 		},
 	}
 }

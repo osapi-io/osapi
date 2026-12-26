@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 )
@@ -28,7 +29,7 @@ var auditListCmd = &cobra.Command{
 		status, _ := cmd.Flags().GetInt("status")
 		target, _ := cmd.Flags().GetString("target")
 
-		endpointcommand.Run(cmd, audit.Group, "list", audit.ListInput{Limit: limit, Offset: offset, Writes: writes, User: user, Operation: operation, Status: status, Target: target})
+		endpointcommand.Run(cmd, endpoint.Lookup("audit"), "list", audit.ListInput{Limit: limit, Offset: offset, Writes: writes, User: user, Operation: operation, Status: status, Target: target})
 	},
 	Short: "List audit log entries",
 	Use:   "list",
@@ -46,7 +47,7 @@ var auditExportCmd = &cobra.Command{
 		after, _ := cmd.Flags().GetString("after")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, audit.Group, "export", audit.ExportInput{After: after, Limit: limit})
+		endpointcommand.Run(cmd, endpoint.Lookup("audit"), "export", audit.ExportInput{After: after, Limit: limit})
 	},
 	Short: "Show each audit log entry, a page at a time",
 	Use:   "export",
@@ -63,7 +64,7 @@ var auditGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 
-		endpointcommand.Run(cmd, audit.Group, "get", audit.GetInput{ID: id})
+		endpointcommand.Run(cmd, endpoint.Lookup("audit"), "get", audit.GetInput{ID: id})
 	},
 	Short: "Get a single audit log entry",
 	Use:   "get",
@@ -81,5 +82,5 @@ func init() {
 	auditExportCmd.Flags().Int("limit", 1000, "The most entries of the page")
 	auditGetCmd.Flags().String("id", "", "The audit entry ID")
 	_ = auditGetCmd.MarkFlagRequired("id")
-	clicommand.AddCommands(audit.Group, auditListCmd, auditExportCmd, auditGetCmd)
+	clicommand.AddCommands(endpoint.Lookup("audit"), auditListCmd, auditExportCmd, auditGetCmd)
 }

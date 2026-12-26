@@ -5,6 +5,7 @@ package gen
 import (
 	"net/http"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
 )
@@ -18,7 +19,7 @@ func Routes(
 			Method:     http.MethodGet,
 			Path:       "/api/telemetry/trace/:id",
 			Permission: "trace:read",
-			Handler:    server.Serve(s, telemetry.Group, "get", telemetry.Get, decodeGet),
+			Handler:    server.Serve(s, endpoint.Lookup("telemetry"), "get", telemetry.Get, decodeGet),
 		},
 	}
 }

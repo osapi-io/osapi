@@ -68,7 +68,7 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			f := jen.NewFile("gen")
-			commandgen.Commands(f, tc.group, "zz")
+			commandgen.Commands(f, tc.group, jen.Qual("zz", "Group"))
 			got := fmt.Sprintf("%#v", f)
 			for _, w := range tc.want {
 				s.Contains(got, w)

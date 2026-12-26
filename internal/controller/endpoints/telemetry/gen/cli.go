@@ -7,6 +7,7 @@ import (
 
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
 )
@@ -24,7 +25,7 @@ var telemetryGetCmd = &cobra.Command{
 		id, _ := cmd.Flags().GetString("id")
 		all, _ := cmd.Flags().GetBool("all")
 
-		endpointcommand.Run(cmd, telemetry.Group, "get", telemetry.TraceInput{ID: id, All: all})
+		endpointcommand.Run(cmd, endpoint.Lookup("telemetry"), "get", telemetry.TraceInput{ID: id, All: all})
 	},
 	Short: "Show the span tree of a trace",
 	Use:   "get",
@@ -34,5 +35,5 @@ func init() {
 	telemetryGetCmd.Flags().String("id", "", "The trace ID, which a command prints after its job ID, 32 hexadecimal characters")
 	_ = telemetryGetCmd.MarkFlagRequired("id")
 	telemetryGetCmd.Flags().Bool("all", false, "Show the NATS calls too, the reads and writes of the job queue")
-	clicommand.AddCommands(telemetry.Group, telemetryGetCmd)
+	clicommand.AddCommands(endpoint.Lookup("telemetry"), telemetryGetCmd)
 }
