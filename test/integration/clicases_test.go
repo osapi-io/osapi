@@ -217,6 +217,12 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
 	},
+	"xbuild": {
+		skip: "builds a binary with the go command and fetches the modules of its --with, " +
+			"and the build of the suite is a development build, which xbuild refuses " +
+			"without a checkout of osapi",
+		elsewhere: "the unit tests of internal/cli/commands/xbuildcmd, with a fake go command",
+	},
 	"pki key create": {
 		skip: "makes a key on the host, and refuses one that is there: the suite's server made " +
 			"each key that it uses, and sets no JetStream key_file; its unit tests make each kind",
