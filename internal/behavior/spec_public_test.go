@@ -349,9 +349,14 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 
 		return ""
 	}
-	s.Contains(fact(), "The keys: test.raid (collectorstest.Raid): The fact of the gohai "+
-		"extension test.raid, as compact JSON. test.raid.disks ([]string): The field disks of "+
-		"the fact of the gohai extension test.raid.")
+	s.Contains(fact(), "The built-in keys: interface.primary, hostname, arch, kernel, fqdn, "+
+		"containerized.")
+	s.Contains(
+		fact(),
+		"The keys of the gohai extensions: test.raid (collectorstest.Raid): The fact of the gohai "+
+			"extension test.raid, as compact JSON. test.raid.disks ([]string): The field disks of "+
+			"the fact of the gohai extension test.raid.",
+	)
 	defer behavior.ResetExtensionKeysFn()
 	behavior.SetExtensionKeysErr(nil)
 	s.Contains(fact(), "This binary has no gohai extension.")

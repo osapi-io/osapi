@@ -203,9 +203,10 @@ booleans.
 
 ### Templates
 
-A template reads a fact of a gohai extension with the same key, such as
-`{{ .Fact "acme.raid.disks" }}`. It reads a built-in fact as a field of
-`.Facts`, such as `{{ .Facts.architecture }}`.
+A template reads a fact with the same key as a reference, such as
+`{{ .Fact "interface.primary" }}` or `{{ .Fact "acme.raid.disks" }}`. A fact
+that has no key, such as the CPU count, is a field of `.Facts`, such as
+`{{ .Facts.cpu_count }}`.
 [Template rendering](../config/file-management.md#template-rendering) has the
 fields of a template.
 

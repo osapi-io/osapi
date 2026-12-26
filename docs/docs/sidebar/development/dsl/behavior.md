@@ -1067,7 +1067,7 @@ Use: On an input that holds a whole file or a document.
 The rule of a string input that holds a Go template, whose .Vars are in the
 input field vars, a map\[string]string. The rule refuses a template that does
 not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname,
-reads a .Fact key that no gohai extension of the binary has, or reads a var the
+reads a .Fact key that is not a fact key of the binary, or reads a var the
 request does not give, on the field, before a job is queued. Each such method
 gets a generated 400 test.
 
@@ -1124,21 +1124,26 @@ Use: For a value that names the host.
 
 ### `.Facts.<key>`
 
-A fact of the agent that renders the template. Facts are known only on each
-host, so a fact that a host does not have fails on that host. The keys:
-architecture, kernel_version, cpu_count, fqdn, service_mgr, package_mgr,
-containerized, interfaces, primary_interface, routes, facts.
+A fact of the agent that renders the template by its JSON name, for a fact that
+has no @fact. key, such as cpu_count or interfaces. A fact that has a key is
+.Fact "&lt;key&gt;". Facts are known only on each host, so a fact that a host
+does not have fails on that host. The keys: architecture, kernel_version,
+cpu_count, fqdn, service_mgr, package_mgr, containerized, interfaces,
+primary_interface, routes, facts.
 
 Use: For a value that differs from host to host.
 
 ### `.Fact "<key>"`
 
-The fact of a gohai extension of the binary, by the key of its @fact. reference,
-such as .Fact "acme.raid.disks": a string as it is, and another value as compact
-JSON. The API refuses a key that no gohai extension of the binary has. This
-binary has no gohai extension.
+A fact of the agent that renders the template, by the key of its @fact.
+reference, such as .Fact "interface.primary" or .Fact "acme.raid.disks" of a
+gohai extension: a string as it is, and another value as compact JSON. The API
+refuses a key that is not a fact key of the binary. The built-in keys:
+interface.primary, hostname, arch, kernel, fqdn, containerized. This binary has
+no gohai extension.
 
-Use: For a fact that a gohai extension collects.
+Use: For a fact that differs from host to host, with the key of osapi client
+agent facts list.
 
 ## Generated, never edited
 

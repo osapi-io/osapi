@@ -51,16 +51,13 @@ type TemplateData struct {
 	Hostname string
 }
 
-// Fact is the fact of a gohai extension of the binary by the key of its
-// @fact. reference, such as {{ .Fact "acme.raid.disks" }}: a string as it
-// is, and another value as compact JSON. Facts has the facts of the
-// extensions under facts.
+// Fact is a fact of the agent by the key of its @fact. reference, such as
+// {{ .Fact "interface.primary" }} or {{ .Fact "acme.raid.disks" }}, a key of
+// a gohai extension: a string as it is, and another value as compact JSON.
 func (d TemplateData) Fact(
 	key string,
 ) (string, error) {
-	exts, _ := d.Facts["facts"].(map[string]any)
-
-	return facts.Value(key, exts)
+	return facts.Resolve(key, d.Facts, d.Hostname)
 }
 
 // fieldFact is the method Fact of TemplateData.
@@ -152,9 +149,9 @@ func init() {
 
 // checkTemplate says why the template in fl does not render on a host, before
 // a job is queued: it does not parse, it starts a field with other than
-// .Facts, .Fact, .Vars or .Hostname, it reads a .Fact "<key>" that no gohai
-// extension of the binary has, or it reads a .Vars.<name> that the field
-// that the rule names does not have. The values of the facts are known only
+// .Facts, .Fact, .Vars or .Hostname, it reads a .Fact "<key>" that is not a
+// fact key of the binary, or it reads a .Vars.<name> that the field that the
+// rule names does not have. The values of the facts are known only
 // on each host, so they are not checked here.
 func checkTemplate(
 	_ context.Context,
@@ -184,9 +181,9 @@ func checkTemplate(
 				"reads .%s; a template reads only .Facts, .Fact, .Vars and .Hostname",
 				strings.Join(field, "."),
 			), nil
-		case field[0] == fieldFact && len(field) > 1 && !facts.IsExtensionKey(field[1]):
-			return fmt.Sprintf("reads .Fact %q, which no gohai extension of the binary has; "+
-				"a built-in fact is a field of .Facts", field[1]), nil
+		case field[0] == fieldFact && len(field) > 1 && !facts.IsKnownKey(field[1]):
+			return fmt.Sprintf("reads .Fact %q, which is not a fact key: "+
+				"osapi client agent facts list shows the keys", field[1]), nil
 		case field[0] == "Vars" && len(field) > 1:
 			if _, ok := given[field[1]]; !ok {
 				return fmt.Sprintf("reads .Vars.%s, which %s does not have",

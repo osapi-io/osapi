@@ -163,12 +163,12 @@ When `content_type` is `template`, the agent processes the content as a Go
 `text/template` before it writes the file to disk. The template context has
 these top-level fields:
 
-| Field           | Description                                                 |
-| --------------- | ----------------------------------------------------------- |
-| `.Facts`        | The system facts that the agent collected (map)             |
-| `.Fact "<key>"` | The fact of a gohai extension, by its `@fact.` key (string) |
-| `.Vars`         | The template variables from the user (map)                  |
-| `.Hostname`     | The hostname of the target agent (string)                   |
+| Field           | Description                                                |
+| --------------- | ---------------------------------------------------------- |
+| `.Fact "<key>"` | A fact, by the key of its `@fact.` reference (string)      |
+| `.Facts`        | Each fact that the agent collected, by its JSON name (map) |
+| `.Vars`         | The template variables from the user (map)                 |
+| `.Hostname`     | The hostname of the target agent (string)                  |
 
 ### Example template
 
@@ -178,7 +178,7 @@ A configuration file that changes for each host:
 # Generated for {{ .Hostname }}
 listen_address = {{ .Vars.listen_address }}
 workers = {{ .Facts.cpu_count }}
-arch = {{ .Facts.architecture }}
+arch = {{ .Fact "arch" }}
 ```
 
 Deploy it with template variables:
@@ -217,11 +217,30 @@ a list that a fact gives:
 {{ end }}
 ```
 
-### Available fact keys
+### Read a fact by its key
 
-The facts are a flat map. osapi makes it from the `FactsRegistration` of the
-agent, through JSON. Use dot syntax (`.Facts.key`) for keys that are valid Go
-identifiers:
+`.Fact` reads a fact with the key of its `@fact.` reference, as a request does
+([Available references](../node/system-facts.md#available-references)). The key
+is a built-in key, such as `arch` or `interface.primary`, or a key of a gohai
+extension, such as `acme.raid.disks`. A string is its text. A different value is
+compact JSON:
+
+```text
+arch = {{ .Fact "arch" }}
+iface = {{ .Fact "interface.primary" }}
+disks = {{ .Fact "acme.raid.disks" }}
+```
+
+A key that is not a fact key of the binary fails the deploy. When the request
+has the template, the API refuses it before it queues the job.
+`osapi client agent facts list` shows the keys.
+
+### The facts that have no key
+
+`.Facts` is a flat map of each fact of the agent. osapi makes it from the
+`FactsRegistration` of the agent, through JSON. Use it for a fact that has no
+`@fact.` key, such as `cpu_count` or `interfaces`. Use dot syntax (`.Facts.key`)
+for keys that are valid Go identifiers:
 
 | Key                 | Type     | Description                         | Example          |
 | ------------------- | -------- | ----------------------------------- | ---------------- |
@@ -236,30 +255,11 @@ identifiers:
 | `interfaces`        | []object | Network interfaces                  | _(see below)_    |
 | `routes`            | []object | IP routing table                    | _(see below)_    |
 
-Get a scalar fact with dot syntax:
+Get a fact that has no key with dot syntax:
 
 ```text
-arch = {{ .Facts.architecture }}
 cpus = {{ .Facts.cpu_count }}
 ```
-
-For keys with underscores, `{{ .Facts.kernel_version }}` and
-`{{ index .Facts "kernel_version" }}` both work.
-
-### Facts of gohai extensions
-
-`.Fact` reads the fact of a gohai extension with the key of its `@fact.`
-reference, such as `acme.raid.disks`
-([Facts of gohai extensions](../node/system-facts.md#facts-of-gohai-extensions)).
-A string is its text. A different value is compact JSON:
-
-```text
-disks = {{ .Fact "acme.raid.disks" }}
-```
-
-A `.Fact` key that no gohai extension of the binary has fails the deploy. When
-the request has the template, the API refuses it before it queues the job.
-`osapi client agent facts list` shows the keys.
 
 :::caution Missing key behavior
 

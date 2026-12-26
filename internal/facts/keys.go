@@ -135,17 +135,9 @@ func keysOf(
 func IsKnownKey(
 	key string,
 ) bool {
-	return slices.Contains(BuiltInKeys(), key) || IsExtensionKey(key)
-}
-
-// IsExtensionKey reports whether key is a key of a gohai extension of the
-// binary.
-func IsExtensionKey(
-	key string,
-) bool {
 	_, ok := extensionKey(key)
 
-	return ok
+	return ok || slices.Contains(BuiltInKeys(), key)
 }
 
 // extensionKey is the ExtensionKey key, and whether the binary has it. When
@@ -183,6 +175,55 @@ func Value(
 	if !ok {
 		return "", fmt.Errorf("the host has no fact %q", key)
 	}
+
+	return text(key, val)
+}
+
+// builtInFields are the JSON names in the facts of an agent of the built-in
+// keys that the facts hold. The hostname is the agent's own, not a fact.
+var builtInFields = map[string]string{
+	KeyInterfacePrimary: "primary_interface",
+	KeyArch:             "architecture",
+	KeyKernel:           "kernel_version",
+	KeyFQDN:             "fqdn",
+	KeyContainerized:    "containerized",
+}
+
+// Resolve is the text of the fact key on a host, as an @fact. reference
+// resolves it: reg is the facts of the host as the JSON names of the facts
+// of the agent, such as .Facts of a template, and hostname is the name of
+// its agent. A key of a gohai extension is under facts of reg.
+func Resolve(
+	key string,
+	reg map[string]any,
+	hostname string,
+) (string, error) {
+	if key == KeyHostname {
+		if hostname == "" {
+			return "", fmt.Errorf("the host has no fact %q", key)
+		}
+
+		return hostname, nil
+	}
+	if name, ok := builtInFields[key]; ok {
+		val, ok := reg[name]
+		if !ok {
+			return "", fmt.Errorf("the host has no fact %q", key)
+		}
+
+		return text(key, val)
+	}
+	exts, _ := reg["facts"].(map[string]any)
+
+	return Value(key, exts)
+}
+
+// text is val of the fact key as text: a string as it is, and another value
+// as compact JSON.
+func text(
+	key string,
+	val any,
+) (string, error) {
 	if s, isString := val.(string); isString {
 		return s, nil
 	}

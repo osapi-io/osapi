@@ -729,7 +729,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `validate:"template=vars"`,
-			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname, reads a .Fact key that no gohai extension of the binary has, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
+			Does: "The rule of a string input that holds a Go template, whose .Vars are in the input field vars, a map[string]string. The rule refuses a template that does not parse, that reads a field other than .Facts, .Fact, .Vars and .Hostname, reads a .Fact key that is not a fact key of the binary, or reads a var the request does not give, on the field, before a job is queued. Each such method gets a generated 400 test.",
 			When: "On an input that holds a template, such as the content of a file. Render it with Render.",
 		},
 		{
@@ -766,14 +766,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTemplate,
 			Name: ".Facts.<key>",
-			Does: "A fact of the agent that renders the template. Facts are known only on each host, so a fact that a host does not have fails on that host.",
+			Does: "A fact of the agent that renders the template by its JSON name, for a fact that has no @fact. key, such as cpu_count or interfaces. A fact that has a key is .Fact \"<key>\". Facts are known only on each host, so a fact that a host does not have fails on that host.",
 			When: "For a value that differs from host to host.",
 		},
 		{
 			Kind: KindTemplate,
 			Name: `.Fact "<key>"`,
-			Does: "The fact of a gohai extension of the binary, by the key of its @fact. reference, such as .Fact \"acme.raid.disks\": a string as it is, and another value as compact JSON. The API refuses a key that no gohai extension of the binary has.",
-			When: "For a fact that a gohai extension collects.",
+			Does: "A fact of the agent that renders the template, by the key of its @fact. reference, such as .Fact \"interface.primary\" or .Fact \"acme.raid.disks\" of a gohai extension: a string as it is, and another value as compact JSON. The API refuses a key that is not a fact key of the binary.",
+			When: "For a fact that differs from host to host, with the key of osapi client agent facts list.",
 		},
 		{
 			Kind: KindGenerated,
@@ -845,20 +845,22 @@ func CurrentSpec(
 // extensionKeysFn is facts.ExtensionKeys, which a test replaces.
 var extensionKeysFn = facts.ExtensionKeys
 
-// extensionKeysText is each fact key of the gohai extensions of the binary,
-// with its type and its description, as a sentence of the spec.
+// extensionKeysText is each fact key of the binary: the built-in keys, then
+// each key of the gohai extensions with its type and its description, as
+// sentences of the spec.
 func extensionKeysText() string {
+	text := "The built-in keys: " + strings.Join(facts.BuiltInKeys(), ", ") + "."
 	keys, err := extensionKeysFn()
 	if err != nil {
-		return "The keys of the gohai extensions failed: " + err.Error() + "."
+		return text + " The keys of the gohai extensions failed: " + err.Error() + "."
 	}
 	if len(keys) == 0 {
-		return "This binary has no gohai extension."
+		return text + " This binary has no gohai extension."
 	}
 	parts := make([]string, 0, len(keys))
 	for _, k := range keys {
 		parts = append(parts, k.Key+" ("+k.Type+"): "+k.Description)
 	}
 
-	return "The keys: " + strings.Join(parts, " ")
+	return text + " The keys of the gohai extensions: " + strings.Join(parts, " ")
 }

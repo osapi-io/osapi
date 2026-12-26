@@ -21,6 +21,7 @@
 package facts_test
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -30,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 type KeysPublicTestSuite struct {
@@ -320,6 +322,103 @@ func (s *KeysPublicTestSuite) TestValue() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.validateFunc(facts.Value(tt.key, tt.facts))
+		})
+	}
+}
+
+// agentFacts are the facts of an agent as the JSON names of
+// job.FactsRegistration, as a template reads them.
+func (s *KeysPublicTestSuite) agentFacts() map[string]any {
+	data, err := json.Marshal(job.FactsRegistration{
+		PrimaryInterface: "eth0",
+		Architecture:     "x86_64",
+		KernelVersion:    "6.8.0-51-generic",
+		FQDN:             "web-01.example.com",
+		Containerized:    true,
+		Facts:            map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+	})
+	s.Require().NoError(err)
+	var reg map[string]any
+	s.Require().NoError(json.Unmarshal(data, &reg))
+
+	return reg
+}
+
+func (s *KeysPublicTestSuite) TestResolve() {
+	tests := []struct {
+		name         string
+		key          string
+		hostname     string
+		empty        bool
+		validateFunc func(got string, err error)
+	}{
+		{
+			name:     "when the key is hostname, it is the name of the agent",
+			key:      facts.KeyHostname,
+			hostname: "web-01",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("web-01", got)
+			},
+		},
+		{
+			name: "when the agent has no name, it has no hostname",
+			key:  facts.KeyHostname,
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "hostname"`)
+			},
+		},
+		{
+			name: "when each built-in key is a field of the facts of the agent",
+			validateFunc: func(_ string, _ error) {
+				want := map[string]string{
+					facts.KeyInterfacePrimary: "eth0",
+					facts.KeyArch:             "x86_64",
+					facts.KeyKernel:           "6.8.0-51-generic",
+					facts.KeyFQDN:             "web-01.example.com",
+					facts.KeyContainerized:    "true",
+				}
+				got := map[string]string{}
+				for key := range want {
+					v, err := facts.Resolve(key, s.agentFacts(), "web-01")
+					s.Require().NoError(err)
+					got[key] = v
+				}
+				s.Equal(want, got)
+			},
+		},
+		{
+			name:  "when the facts do not have a built-in fact",
+			key:   facts.KeyArch,
+			empty: true,
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `the host has no fact "arch"`)
+			},
+		},
+		{
+			name: "when the key is a field of a gohai extension",
+			key:  "test.raid.disks",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal(`["sda"]`, got)
+			},
+		},
+		{
+			name: "when the key is not a fact key",
+			key:  "custom.gateway",
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, `unknown fact key "custom.gateway"`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			reg := s.agentFacts()
+			if tt.empty {
+				reg = map[string]any{}
+			}
+			tt.validateFunc(facts.Resolve(tt.key, reg, tt.hostname))
 		})
 	}
 }

@@ -78,8 +78,10 @@ type TemplatePublicTestSuite struct {
 func (s *TemplatePublicTestSuite) TestRender() {
 	data := behavior.TemplateData{
 		Facts: map[string]any{
-			"architecture": "arm64",
-			"facts":        map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
+			"architecture":      "arm64",
+			"primary_interface": "eth0",
+			"containerized":     true,
+			"facts":             map[string]any{"test.raid": map[string]any{"disks": []any{"sda"}}},
 		},
 		Vars:     map[string]string{"region": "west"},
 		Hostname: "web-01",
@@ -100,6 +102,16 @@ func (s *TemplatePublicTestSuite) TestRender() {
 			name: "when the template reads the fact of a gohai extension by its key",
 			text: `{{.Fact "test.raid.disks"}} {{.Fact "test.raid"}}`,
 			want: `["sda"] {"disks":["sda"]}`,
+		},
+		{
+			name: "when the template reads a built-in fact by its key",
+			text: `{{.Fact "hostname"}} {{.Fact "interface.primary"}} {{.Fact "arch"}} {{.Fact "containerized"}}`,
+			want: "web-01 eth0 arm64 true",
+		},
+		{
+			name:    "when the host does not have a built-in fact",
+			text:    `{{.Fact "kernel"}}`,
+			wantErr: `the host has no fact "kernel"`,
 		},
 		{
 			name:    "when the template reads a fact key that no gohai extension has",
@@ -299,9 +311,13 @@ func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 			},
 		},
 		{
-			name:    "when .Fact reads a key that no gohai extension has",
-			in:      deployIn{Content: `{{.Fact "hostname"}}`},
-			wantMsg: `content: reads .Fact "hostname", which no gohai extension of the binary has; a built-in fact is a field of .Facts`,
+			name: "when .Fact reads a built-in key it passes",
+			in:   deployIn{Content: `{{.Fact "hostname"}} {{.Fact "interface.primary"}}`},
+		},
+		{
+			name:    "when .Fact reads a key that is not a fact key",
+			in:      deployIn{Content: `{{.Fact "custom.gateway"}}`},
+			wantMsg: `content: reads .Fact "custom.gateway", which is not a fact key: osapi client agent facts list shows the keys`,
 		},
 		{
 			name:    "when the template reads another field",
