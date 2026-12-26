@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Working with an agent | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/agents"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Working with an agent | OSAPI"><meta data-rh="true" name="description" content="An AI coding agent can operate osapi. The agent never logs in to a host. It runs"><meta data-rh="true" property="og:description" content="An AI coding agent can operate osapi. The agent never logs in to a host. It runs"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/agents"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/agents" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/agents" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Working with an agent","item":"https://osapi-io.github.io/osapi/sidebar/agents"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.97310a36.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ca032b5c.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.688f9d13.js" defer="defer"></script>
 </head>
 <body>
@@ -19,8 +19,8 @@ controller checks it before a host sees it.</p>
 <ol>
 <li class="">Run osapi and make a token, as <a class="" href="/osapi/#get-started">Get started</a> shows.</li>
 <li class="">In the repository the agent works in, run
-<a class="" href="/osapi/sidebar/usage/cli/skill/install"><code>osapi skill install</code></a>. It installs two skills
-and points the tool&#x27;s instructions file at them.</li>
+<a class="" href="/osapi/sidebar/usage/cli/skill/install"><code>osapi skill install</code></a>. It installs the skills,
+and writes the osapi section of <code>AGENTS.md</code>, which names them.</li>
 <li class="">Start the agent in that repository, with the token in its environment as
 <code>OSAPI_API_CLIENT_SECURITY_BEARER_TOKEN</code>.</li>
 </ol>
@@ -41,7 +41,11 @@ and points the tool&#x27;s instructions file at them.</li>
 
 
 
-<table><thead><tr><th>Skill</th><th>The agent uses it to</th></tr></thead><tbody><tr><td><code>osapi</code></td><td>Read and change hosts: kernel parameters, packages, services, users, files, DNS, NTP and the rest</td></tr><tr><td><code>osapi-operations</code></td><td>Run osapi itself: start it, check its configuration, make and check tokens, find why it is unhealthy</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>Skill</th><th>The agent uses it to</th></tr></thead><tbody><tr><td><code>osapi</code></td><td>Read and change hosts: kernel parameters, packages, services, users, files, DNS, NTP and the rest</td></tr><tr><td><code>osapi-operations</code></td><td>Run osapi itself: start it, check its configuration, make and check tokens, find why it is unhealthy</td></tr><tr><td><code>osapi-sdk</code></td><td>Write a Go program that calls osapi through its SDK, from the catalog of the binary</td></tr></tbody></table>
 <p><code>--tool</code> selects the agent tool. Repeat it for more than one tool:</p>
 
 
@@ -63,9 +67,13 @@ and points the tool&#x27;s instructions file at them.</li>
 
 
 
-<table><thead><tr><th><code>--tool</code></th><th>Skills go to</th><th>Instructions file</th></tr></thead><tbody><tr><td><code>claude</code> (default)</td><td><code>.claude/skills/osapi/</code></td><td><code>CLAUDE.md</code></td></tr><tr><td><code>codex</code></td><td><code>.agents/skills/osapi/</code></td><td><code>AGENTS.md</code></td></tr></tbody></table>
+<table><thead><tr><th><code>--tool</code></th><th>Skills go to</th><th>Instructions file</th></tr></thead><tbody><tr><td><code>claude</code> (default)</td><td><code>.claude/skills/osapi/</code></td><td><code>AGENTS.md</code>, which <code>CLAUDE.md</code> imports</td></tr><tr><td><code>codex</code></td><td><code>.agents/skills/osapi/</code></td><td><code>AGENTS.md</code></td></tr></tbody></table>
+<p>For claude, <code>osapi skill install</code> writes a section in <code>CLAUDE.md</code> with the line
+<code>@AGENTS.md</code>, unless <code>CLAUDE.md</code> already has that line.</p>
 <p>Run <code>osapi skill install</code> again after you upgrade osapi, so that the skills
-agree with the binary.</p>
+agree with the binary. With <code>--check</code>, it changes no file. It lists each file
+that is not current, and exits 1 when there is one. Run it in CI after each
+upgrade of osapi.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="connect-an-mcp-client">Connect an MCP client<a href="#connect-an-mcp-client" class="hash-link" aria-label="Direct link to Connect an MCP client" title="Direct link to Connect an MCP client" translate="no">​</a></h2>
 <p>The controller serves the Model Context Protocol (MCP) at <code>/mcp</code>, on the
 listener and with the TLS of the API. Each method of a behavior is one tool,

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Core concepts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/concepts"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Core concepts | OSAPI"><meta data-rh="true" name="description" content="These are the parts of osapi. Each section tells what the part is and where to"><meta data-rh="true" property="og:description" content="These are the parts of osapi. Each section tells what the part is and where to"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/concepts"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Core concepts","item":"https://osapi-io.github.io/osapi/sidebar/concepts"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.97310a36.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ca032b5c.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.688f9d13.js" defer="defer"></script>
 </head>
 <body>
@@ -87,11 +87,12 @@ an agent on one Linux host, each as a service with its own user.</p>
 <p>Each agent has an identity. The controller signs each job, and an agent signs
 each answer. Refer to <a class="" href="/osapi/sidebar/architecture/agent-identity">Agent identity</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="skill">Skill<a href="#skill" class="hash-link" aria-label="Direct link to Skill" title="Direct link to Skill" translate="no">​</a></h2>
-<p>A skill tells an agent how to use osapi. <code>osapi skill install</code> installs two
+<p>A skill tells an agent how to use osapi. <code>osapi skill install</code> installs three
 skills:</p>
 <ul>
 <li class=""><code>osapi</code>, which reads and changes hosts</li>
 <li class=""><code>osapi-operations</code>, which runs osapi itself</li>
+<li class=""><code>osapi-sdk</code>, which writes a Go program that uses osapi</li>
 </ul>
 <p>The skills tell the agent to ask the binary what exists. They do not keep a copy
 of the docs. Refer to <a class="" href="/osapi/sidebar/agents">Working with an agent</a>.</p>
