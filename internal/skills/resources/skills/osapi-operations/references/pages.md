@@ -7,7 +7,7 @@ the flags of this build.
 
 - [`osapi agent collector get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/collector/get)
 - [`osapi agent collector list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/collector/list)
-- [`osapi agent collector spec`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/collector/spec)
+- [`osapi agent collector spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/collector/spec/get)
 - [`osapi agent extension create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/create)
 - [`osapi agent extension get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/get)
 - [`osapi agent extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/extension/list)

@@ -10,7 +10,7 @@ osapi client agent config update --hostname web-01 --labels group=db --json
 osapi client agent facts list --json            # the keys of @fact references, with their types
 osapi agent collector list --json               # what the agent collects, by category
 osapi agent collector get --name <name> --json
-osapi agent collector spec --json               # the parts of a collector
+osapi agent collector spec get --json           # the parts of a collector
 ```
 
 ## The audit log
