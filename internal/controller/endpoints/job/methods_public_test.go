@@ -753,10 +753,11 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			target: "web-01",
 			role:   types.RoleAdmin,
 			setup: func() {
-				if behavior.Lookup("acme.hello") == nil {
-					behavior.Register(behavior.Define("acme.hello", "An extension's behavior",
-						behavior.Node, behavior.Read("get", readHello)))
-				}
+				// The behavior of an extension is in the registry of this row
+				// only: the other tests see the built-ins.
+				behavior.Register(behavior.Define("acme.hello", "An extension's behavior",
+					behavior.Node, behavior.Read("get", readHello)))
+				s.T().Cleanup(func() { behavior.Unregister("acme.hello") })
 				qj := execJob("web-01")
 				qj.Operation["type"] = "behavior.acme.hello.get"
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)

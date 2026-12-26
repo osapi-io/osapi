@@ -117,6 +117,19 @@ func Reset() {
 	registeredBy = map[string]string{}
 }
 
+// Unregister removes the behavior with name from the registry. A test of a
+// package that has the built-ins registers a behavior of its own, and removes
+// it when it ends, so that the next test does not see it.
+func Unregister(
+	name string,
+) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	delete(registry, name)
+	delete(registeredBy, name)
+}
+
 // DigestFields are the JSON names of the input fields tagged
 // audit:"digest" of each method of each registered behavior, keyed by its
 // operation, such as command.exec, and by its route, such as

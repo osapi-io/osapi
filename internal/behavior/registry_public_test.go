@@ -244,6 +244,30 @@ func (s *RegistryPublicTestSuite) TestReset() {
 	}
 }
 
+func (s *RegistryPublicTestSuite) TestUnregister() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a behavior is removed, the others stay and its name is free",
+			validateFunc: func() {
+				kept := behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
+				behavior.Register(behavior.Define("acme.hello", "x", behavior.Node))
+				behavior.Unregister("acme.hello")
+				s.Nil(behavior.Lookup("acme.hello"))
+				s.Same(kept, behavior.Lookup("sysctl"))
+				behavior.Register(behavior.Define("acme.hello", "x", behavior.Node))
+				s.NoError(wiring.Take())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func TestRegistryPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RegistryPublicTestSuite))
 }

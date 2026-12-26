@@ -406,3 +406,4 @@ behavior.RegisterBy(by string)	identity	the package that registers, which the er
 behavior.SplitOperation(op string)	identity	a job operation, as Operation writes it
 endpoint.RegisterBy(by string)	identity	the package that registers, which the error of a second registration names
 reconciler.RegisterBy(by string)	identity	the package that registers, which the error of a second registration names
+behavior.Unregister(name string)	identity	a name that the registry, the route or the command path holds
