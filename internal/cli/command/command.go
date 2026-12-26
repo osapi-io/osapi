@@ -260,11 +260,23 @@ var (
 const SubKey = "osapi.endpoint.sub"
 
 // AddCommands adds a group's generated commands. Each gen/cli.go calls it
-// from init.
+// from init. The commands of an endpoint group find it by its name, and a
+// name that nothing registered is a mistake in the build: the start stops
+// with it.
 func AddCommands(
 	g Group,
 	cmds ...*cobra.Command,
 ) {
+	if v := reflect.ValueOf(g); !v.IsValid() || v.Kind() == reflect.Pointer && v.IsNil() {
+		names := make([]string, 0, len(cmds))
+		for _, c := range cmds {
+			names = append(names, c.Name())
+		}
+		wiring.Report(fmt.Errorf("commands %s: their group is not registered",
+			strings.Join(names, ", ")))
+
+		return
+	}
 	registered = append(registered, entry{group: g, cmds: cmds})
 }
 

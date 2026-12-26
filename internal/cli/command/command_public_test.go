@@ -32,6 +32,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -340,6 +341,27 @@ func (s *CommandPublicTestSuite) TestAttach() {
 		name         string
 		validateFunc func()
 	}{
+		{
+			name: "when the group of the commands is not registered, the start stops with it",
+			validateFunc: func() {
+				var missing *group
+				command.AddCommands(
+					missing,
+					&cobra.Command{Use: "get"},
+					&cobra.Command{Use: "list"},
+				)
+				command.AddCommands(nil, &cobra.Command{Use: "set"})
+				err := wiring.Take()
+				s.ErrorContains(err, "commands get, list: their group is not registered")
+				s.ErrorContains(err, "commands set: their group is not registered")
+
+				parent := &cobra.Command{Use: "client"}
+				s.Require().NoError(command.Attach(parent, command.Deps{}))
+				for _, c := range parent.Commands() {
+					s.NotEqual("get", c.Name())
+				}
+			},
+		},
 		{
 			name: "a group attaches as a command with its doc and its commands",
 			validateFunc: func() {
