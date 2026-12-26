@@ -45,13 +45,17 @@ export function FactInput({
     open,
   );
 
-  const filtered = filter
+  const matched = filter
     ? facts.filter(
         (f) =>
           f.key.startsWith(filter.toLowerCase()) ||
           (f.description ?? "").toLowerCase().startsWith(filter.toLowerCase()),
       )
     : facts;
+  // The picker inserts an @fact. reference, which takes only a key that the
+  // API marks as a reference. A list or an object shows, but is not insertable.
+  const filtered = matched.filter((f) => f.reference);
+  const others = matched.filter((f) => !f.reference);
 
   const handleSelect = (key: string) => {
     onChange(`@fact.${key}`);
@@ -97,7 +101,11 @@ export function FactInput({
       if (activeIndex >= 0) {
         e.preventDefault();
         handleSelect(filtered[activeIndex].key);
-      } else if (filter && filtered.length < facts.length) {
+      } else if (
+        filter &&
+        filtered.length > 0 &&
+        filtered.length < facts.length
+      ) {
         e.preventDefault();
         handleSelect(filtered[0].key);
       }
@@ -160,7 +168,7 @@ export function FactInput({
               </p>
             </div>
             <div ref={listRef}>
-              {filtered.length === 0 ? (
+              {filtered.length === 0 && others.length === 0 ? (
                 <p className="px-3 py-2 text-small text-text-muted">
                   No matching facts
                 </p>
@@ -193,6 +201,29 @@ export function FactInput({
                   </PopoverItem>
                 ))
               )}
+              {others.map((f) => (
+                <div
+                  key={f.key}
+                  className="flex flex-col px-3 py-1.5 opacity-60"
+                  aria-disabled="true"
+                >
+                  <span className="text-body font-medium text-text-muted">
+                    {f.key}{" "}
+                    <span className="text-small font-normal">{f.type}</span>
+                  </span>
+                  <span className="text-small text-text-muted">
+                    {`Not one value: a template reads it with .Fact "${f.key}"`}
+                  </span>
+                  {f.fields && (
+                    <span className="text-small text-text-muted">
+                      In a template:{" "}
+                      {Object.entries(f.fields)
+                        .map(([name, field]) => `${name} ${field}`)
+                        .join(", ")}
+                    </span>
+                  )}
+                </div>
+              ))}
             </div>
           </PopoverPanel>
         )}

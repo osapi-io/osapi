@@ -7,7 +7,7 @@ osapi client agent list --json                  # each agent: state, labels, con
 osapi client agent get --hostname web-01 --json # one agent, with its timeline
 osapi client agent drain --hostname web-01      # it takes no new job; undrain to resume
 osapi client agent config update --hostname web-01 --labels group=db --json
-osapi client agent facts list --json            # each fact key, its type, and the template name of each field
+osapi client agent facts list --json            # each fact key, its type, whether a reference takes it, its fields
 osapi agent collector list --json               # what the agent collects, by category
 osapi agent collector get --name <name> --json
 osapi agent collector spec get --json           # the parts of a collector

@@ -121,8 +121,10 @@ names the key and its type.
 
 `osapi client agent facts list` lists each key with its type and its
 description: the built-in keys, then the keys of each gohai extension of the
-binary. The fact picker of the UI shows the same list. These fields refuse a key
-that is not in the list, and a list or an object, before the API queues the job:
+binary. Its `reference` column says whether a reference can take the key. The
+fact picker of the UI offers only those keys, and shows a list or an object with
+the reason. These fields refuse a key that is not in the list, and a list or an
+object, before the API queues the job:
 
 - a field that takes an address or a fact, such as `--address` of
   `node connectivity ping` (`ip_or_fact`)

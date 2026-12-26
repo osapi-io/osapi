@@ -68,7 +68,13 @@ func entry(
 	t reflect.Type,
 	builtIn bool,
 ) FactKeyEntry {
-	e := FactKeyEntry{Key: key, Description: description, Type: t.String(), Builtin: builtIn}
+	e := FactKeyEntry{
+		Key:         key,
+		Description: description,
+		Type:        t.String(),
+		Builtin:     builtIn,
+		Reference:   factskeys.ReferenceProblem(key, false) == "",
+	}
 	for _, f := range factskeys.Fields(t) {
 		if e.Fields == nil {
 			e.Fields = map[string]string{}
@@ -91,10 +97,11 @@ type FactKeysResponse struct {
 
 // FactKeyEntry is one fact key.
 type FactKeyEntry struct {
-	Key         string            `json:"key"                   doc:"The fact key, such as 'interface.primary'."                                                                                  label:"Reference" prefix:"@fact."`
+	Key         string            `json:"key"                   doc:"The fact key, such as 'interface.primary'."                                                                                                     label:"Key"`
 	Description string            `json:"description,omitempty" doc:"Human-readable description of the fact."`
 	Type        string            `json:"type"                  doc:"The Go type of the value, such as string or []string."`
-	Builtin     bool              `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                                                                                          render:"-"`
+	Builtin     bool              `json:"builtin,omitempty"     doc:"Whether this is a built-in fact key."                                                                                                                       render:"-"`
+	Reference   bool              `json:"reference"             doc:"Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact."`
 	Fields      map[string]string `json:"fields,omitempty"      doc:"The fields of a list or an object fact: the JSON name of each, with the name that a template reads, such as ipv4 and .IPv4."`
 }
 
@@ -103,12 +110,19 @@ type FactKeyEntry struct {
 var sampleFacts = FactKeysResponse{
 	TotalItems: 4,
 	Items: []FactKeyEntry{
-		{Key: "hostname", Description: "Agent hostname", Type: "string", Builtin: true},
+		{
+			Key:         "hostname",
+			Description: "Agent hostname",
+			Type:        "string",
+			Builtin:     true,
+			Reference:   true,
+		},
 		{
 			Key:         "interface.primary",
 			Description: "Primary network interface name",
 			Type:        "string",
 			Builtin:     true,
+			Reference:   true,
 		},
 		{
 			Key:         "interfaces",

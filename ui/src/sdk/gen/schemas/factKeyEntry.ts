@@ -15,6 +15,8 @@ export interface FactKeyEntry {
   fields?: FactKeyEntryFields;
   /** The fact key, such as 'interface.primary'. */
   key: string;
+  /** Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact. */
+  reference: boolean;
   /** The Go type of the value, such as string or []string. */
   type: string;
 }

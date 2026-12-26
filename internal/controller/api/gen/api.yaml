@@ -13919,12 +13919,16 @@ components:
         key:
           description: The fact key, such as 'interface.primary'.
           type: string
+        reference:
+          description: 'Whether an @fact. reference can take the key: true for a key of one value, a string, a number or a bool. A template reads each key with .Fact.'
+          type: boolean
         type:
           description: The Go type of the value, such as string or []string.
           type: string
       required:
         - key
         - type
+        - reference
       type: object
     FactKeysResponse:
       properties:

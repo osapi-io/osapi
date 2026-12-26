@@ -324,7 +324,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOutput,
 			Name: `prefix:"..."`,
-			Does: "Is text in front of each value of the field, such as @fact. in front of a fact key.",
+			Does: "Is text in front of each value of the field, such as -- in front of a flag.",
 			When: "When a person types the value with the prefix.",
 		},
 		{

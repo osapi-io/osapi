@@ -187,6 +187,10 @@ type FactKeyEntry struct {
 	// The fact key, such as 'interface.primary'.
 	Key string `json:"key"`
 
+	// Whether an @fact. reference can take the key: true for a key of one value, a
+	// string, a number or a bool. A template reads each key with .Fact.
+	Reference bool `json:"reference"`
+
 	// The Go type of the value, such as string or []string.
 	Type string `json:"type"`
 }
