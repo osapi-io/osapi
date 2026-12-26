@@ -1473,3 +1473,10 @@ func SetExtensionKeysErr(
 func ResetExtensionKeysFn() {
 	extensionKeysFn = facts.ExtensionKeys
 }
+
+// ExportFactsCondition is the FactsIncomplete condition of a.
+func ExportFactsCondition(
+	a *Agent,
+) job.Condition {
+	return a.factsCondition()
+}

@@ -46,9 +46,9 @@ type Raid struct {
 	Disks []string `json:"disks"`
 }
 
-// Extension is test.raid. It fails when File does not read. It is opt-in,
-// so it runs only when a caller names it, as the agent names each extension
-// of its build.
+// Extension is test.raid. It fails when File does not read, and its fact
+// is partial when File names no disk. It is opt-in, so it runs only when a
+// caller names it, as the agent names each extension of its build.
 var Extension = collector.New(
 	Name,
 	collector.CategoryHardware,
@@ -61,7 +61,8 @@ func init() {
 	gohai.Register(Extension)
 }
 
-// collect is the fact of the host of src: each word of File.
+// collect is the fact of the host of src: each word of File, with an error
+// when it has none.
 func collect(
 	_ context.Context,
 	src source.Sources,
@@ -72,5 +73,10 @@ func collect(
 		return nil, fmt.Errorf("read %s: %w", File, err)
 	}
 
-	return &Raid{Disks: strings.Fields(string(data))}, nil
+	raid := &Raid{Disks: strings.Fields(string(data))}
+	if len(raid.Disks) == 0 {
+		return raid, fmt.Errorf("%s names no disk", File)
+	}
+
+	return raid, nil
 }

@@ -184,6 +184,10 @@ const (
 	// agent's keys are not the keys that it admitted: the controller refuses
 	// each result that the agent signs (osapi-io/osapi#1484).
 	ConditionKeyMismatch ConditionType = "KeyMismatch"
+	// ConditionFactsIncomplete is set while the last facts of the agent do
+	// not have the full fact of a gohai extension: one that failed, is
+	// partial or is over 64 KiB. Its reason names each one with its status.
+	ConditionFactsIncomplete ConditionType = "FactsIncomplete"
 )
 
 // Values are each scheduling state of an agent.
@@ -202,6 +206,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionMemoryPressure, ConditionHighLoad, ConditionDiskPressure,
 		ConditionDrainStuck, ConditionConsumersUnavailable,
 		ConditionProcessMemoryPressure, ConditionProcessHighCPU, ConditionKeyMismatch,
+		ConditionFactsIncomplete,
 	}
 }
 

@@ -35,6 +35,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // factCollectors are the gohai collectors whose facts the agent stores.
@@ -178,10 +179,15 @@ func failedCollector(
 	return "", ""
 }
 
+// statusTooLarge is the status of a gohai extension whose fact is over
+// maxExtensionFact, in the FactsIncomplete condition.
+const statusTooLarge gohai.Status = "too large"
+
 // extensionFacts is the fact of each gohai extension of the binary in f, by
 // its name, or nil when there is none. A failed extension does not stop the
 // built-in facts: extensionFacts leaves it out, and also a fact over
-// maxExtensionFact, with a warning and an event on the span of the run.
+// maxExtensionFact, with a warning and an event on the span of the run. The
+// FactsIncomplete condition names each of them, and each partial fact.
 func (a *Agent) extensionFacts(
 	ctx context.Context,
 	f *gohai.Facts,
@@ -194,24 +200,38 @@ func (a *Agent) extensionFacts(
 		err = unmarshalJSON(data, &all)
 	}
 	out := map[string]any{}
+	var incomplete []string
 	for _, e := range gohai.Extensions() {
 		name := e.Name()
 		raw, ok := all[name]
 		switch {
 		case err != nil:
-			a.leaveOutFact(ctx, name, "decode the facts: "+err.Error())
+			incomplete = append(incomplete,
+				a.leaveOutFact(ctx, name, gohai.StatusFailed, "decode the facts: "+err.Error()))
 		case f.Status[name] == gohai.StatusFailed:
-			a.leaveOutFact(ctx, name, f.Errors[name])
+			incomplete = append(incomplete,
+				a.leaveOutFact(ctx, name, gohai.StatusFailed, f.Errors[name]))
 		case len(raw) > maxExtensionFact:
-			a.leaveOutFact(ctx, name, fmt.Sprintf(
-				"the fact has %d bytes, over the limit of %d", len(raw), maxExtensionFact))
+			incomplete = append(incomplete, a.leaveOutFact(ctx, name, statusTooLarge, fmt.Sprintf(
+				"the fact has %d bytes, over the limit of %d", len(raw), maxExtensionFact)))
 		case ok:
+			if f.Status[name] == gohai.StatusPartial {
+				incomplete = append(
+					incomplete,
+					incompleteFact(name, gohai.StatusPartial, f.Errors[name]),
+				)
+			}
 			var v any
 			//nolint:errcheck // raw is a part of the JSON that decoded above
 			_ = json.Unmarshal(raw, &v)
 			out[name] = v
 		}
 	}
+	reason := ""
+	if len(incomplete) > 0 {
+		reason = "gohai extensions with no full fact: " + strings.Join(incomplete, "; ")
+	}
+	a.incompleteFacts.Store(&reason)
 	if len(out) == 0 {
 		return nil
 	}
@@ -220,18 +240,51 @@ func (a *Agent) extensionFacts(
 }
 
 // leaveOutFact logs that the agent leaves out the fact of the gohai
-// extension name, and why, and adds it as an event to the span of ctx.
+// extension name, with its status and why, and adds it as an event to the
+// span of ctx. It is the part of name in the FactsIncomplete condition.
 func (a *Agent) leaveOutFact(
 	ctx context.Context,
 	name string,
+	status gohai.Status,
 	why string,
-) {
+) string {
 	a.factsLogger.Warn("leave out the fact of a gohai extension",
-		slog.String("extension", name), slog.String("error", why))
+		slog.String("extension", name), slog.String("status", string(status)),
+		slog.String("error", why))
 	trace.SpanFromContext(ctx).AddEvent("facts.extension_left_out", trace.WithAttributes(
 		attribute.String("extension", name),
+		attribute.String("status", string(status)),
 		attribute.String("error", why),
 	))
+
+	return incompleteFact(name, status, why)
+}
+
+// incompleteFact is the gohai extension name, with its status and why, as
+// the FactsIncomplete condition names it.
+func incompleteFact(
+	name string,
+	status gohai.Status,
+	why string,
+) string {
+	return fmt.Sprintf("%s (%s): %s", name, status, why)
+}
+
+// factsCondition is the FactsIncomplete condition of the agent, from the
+// last facts that it collected.
+func (a *Agent) factsCondition() job.Condition {
+	var reason string
+	if p := a.incompleteFacts.Load(); p != nil {
+		reason = *p
+	}
+	on := reason != ""
+
+	return job.Condition{
+		Type:               types.ConditionFactsIncomplete,
+		Status:             on,
+		Reason:             reason,
+		LastTransitionTime: transitionTime(types.ConditionFactsIncomplete, on, a.prevConditions),
+	}
 }
 
 // GetFacts returns the agent's current facts as a flat map suitable for

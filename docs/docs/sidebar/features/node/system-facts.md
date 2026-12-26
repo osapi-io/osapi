@@ -67,13 +67,15 @@ The agent puts the fact of each extension under its name in `facts`:
 
 The agent leaves out the fact of an extension that failed, and a fact that is
 larger than 64 KiB. Then it logs a warning with the name of the extension and
-the error. One entry of the KV bucket has all the facts of a host, and a large
-fact can make the entry larger than the NATS payload limit of 1 MiB. The agent
-does not start when gohai refuses an extension of its binary, for example two
-extensions with one name, or an extension with the name of a built-in fact key.
+the error. The `FactsIncomplete` condition of the agent names each such
+extension, and each extension whose fact is partial, with its status. One entry
+of the KV bucket has all the facts of a host, and a large fact can make the
+entry larger than the NATS payload limit of 1 MiB. The agent does not start when
+gohai refuses an extension of its binary, for example two extensions with one
+name, or an extension with the name of a built-in fact key.
 
-The agent runs gohai as the user `osapi`. Thus an extension that reads as root
-gives the fact of a read that is not root.
+The agent runs gohai as the user `osapi`. Thus an extension that needs root for
+a read gives the fact of a read that is not root.
 
 ## Fact references (`@fact.*`)
 

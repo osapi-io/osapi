@@ -170,6 +170,9 @@ type Agent struct {
 	// The refresh goroutine replaces it while job goroutines read it, so it is
 	// swapped as a whole rather than mutated in place.
 	cachedFacts atomic.Pointer[job.FactsRegistration]
+	// incompleteFacts is the reason of the FactsIncomplete condition: each
+	// gohai extension that the last facts do not have in full, or "".
+	incompleteFacts atomic.Pointer[string]
 
 	// lifecycleMu guards state and the consumer context below. A transition is
 	// a state change and a consumer start or stop together, so the two must be

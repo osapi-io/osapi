@@ -18,6 +18,7 @@ is wrong. The operator does not need to read the raw metrics.
 | `DrainStuck`           | A drain waits for its consumers > 1m       | Drain            |
 | `ConsumersUnavailable` | A job consumer cannot be made or bound     | Job consumers    |
 | `KeyMismatch`          | The agent's keys are not the admitted keys | The controller   |
+| `FactsIncomplete`      | A gohai extension has no full fact         | Facts            |
 
 The agent evaluates each condition at each heartbeat, and keeps:
 
@@ -34,6 +35,15 @@ run, for example when the stream has its maximum number of consumers. The reason
 gives the number of consumers and the error of one of them. The agent logs the
 error and tries again each 10 seconds. While the condition holds, the agent can
 miss jobs, and a broadcast can show a `timeout` row for it.
+
+`FactsIncomplete` holds while the last facts of the agent do not have the full
+fact of a gohai extension: the extension failed, its fact is partial, or its
+fact is larger than 64 KiB. The reason names each such extension with its status
+(`failed`, `partial` or `too large`) and its error. An extension that needs root
+for a read can give a partial or a failed fact, because the agent runs gohai as
+the user `osapi`.
+[Facts of gohai extensions](../features/node/system-facts.md#facts-of-gohai-extensions)
+tells which facts the agent keeps.
 
 `KeyMismatch` is the one condition that the controller sets, not the agent. It
 holds while the fingerprint of the keys that the agent reports is not the

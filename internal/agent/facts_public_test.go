@@ -54,6 +54,7 @@ import (
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type FactsPublicTestSuite struct {
@@ -243,6 +244,25 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					collectorstest.Name: map[string]any{"disks": []any{"sda", "sdb"}},
 				})
 			},
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.Equal(types.ConditionFactsIncomplete, cond.Type)
+				s.False(cond.Status)
+				s.Empty(cond.Reason)
+			},
+		},
+		{
+			name: "when the fact of the gohai extension is partial, the entry has it and the condition names it",
+			setupMock: func() {
+				s.collectExtension(map[string]string{collectorstest.File: "\n"})
+				s.expectFacts(map[string]any{collectorstest.Name: map[string]any{"disks": []any{}}})
+			},
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.True(cond.Status)
+				s.Equal("gohai extensions with no full fact: test.raid (partial): "+
+					collectorstest.File+" names no disk", cond.Reason)
+			},
 		},
 		{
 			name: "when the gohai extension fails, the entry leaves it out and the run goes on",
@@ -251,6 +271,15 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.expectFacts(nil)
 			},
 			wantLeftOut: "read " + collectorstest.File,
+			validateFunc: func() {
+				cond := agent.ExportFactsCondition(s.testAgent)
+				s.True(cond.Status)
+				s.Contains(
+					cond.Reason,
+					"gohai extensions with no full fact: test.raid (failed): read "+
+						collectorstest.File,
+				)
+			},
 		},
 		{
 			name: "when the fact of the gohai extension is over 64 KiB, the entry leaves it out",
@@ -261,6 +290,12 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.expectFacts(nil)
 			},
 			wantLeftOut: "over the limit of 65536",
+			validateFunc: func() {
+				s.Contains(
+					agent.ExportFactsCondition(s.testAgent).Reason,
+					"test.raid (too large): ",
+				)
+			},
 		},
 		{
 			name: "when the facts of gohai do not encode, the entry leaves each extension out",
@@ -408,6 +443,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.Equal("facts.extension_left_out", events[0].Name)
 				s.Equal(collectorstest.Name, attrs(events[0].Attributes)["extension"])
 				s.Contains(attrs(events[0].Attributes)["error"], tt.wantLeftOut)
+				s.NotEmpty(attrs(events[0].Attributes)["status"])
 				s.Contains(s.logs.String(), "leave out the fact of a gohai extension")
 				s.Contains(s.logs.String(), "extension="+collectorstest.Name)
 			}

@@ -54,6 +54,14 @@ func (s *CollectorstestPublicTestSuite) TestExtension() {
 			},
 		},
 		{
+			name:  "when the file names no disk, the fact is partial",
+			files: map[string]string{collectorstest.File: "\n"},
+			validateFunc: func(f *gohai.Facts) {
+				s.Equal(gohai.StatusPartial, f.Status[collectorstest.Name])
+				s.Equal(collectorstest.File+" names no disk", f.Errors[collectorstest.Name])
+			},
+		},
+		{
 			name:  "when the file does not read, it fails",
 			files: map[string]string{},
 			validateFunc: func(f *gohai.Facts) {
