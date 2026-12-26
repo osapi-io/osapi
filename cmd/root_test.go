@@ -553,6 +553,112 @@ func (s *RootTestSuite) TestSkillsPointAtNoSource() {
 	}
 }
 
+// docsCLI is the URL of the CLI pages of the docs site. The page of a
+// command is at its words after osapi, joined by a slash.
+const docsCLI = "https://osapi-io.github.io/osapi/sidebar/usage/cli/"
+
+// commandWords are the words after osapi in a command, such as "client job
+// list" of osapi client job list --json, or of /usr/local/bin/osapi.
+var commandWords = regexp.MustCompile(`(?:^|[\s\x60/])osapi((?: [a-z][a-z-]*)+)`)
+
+// codeSpan is a span of code in a line of markdown.
+var codeSpan = regexp.MustCompile("`[^`]+`")
+
+// commandPaths adds the path of each command below c, less osapi, to out.
+func commandPaths(
+	c *cobra.Command,
+	out map[string]bool,
+) {
+	for _, sub := range c.Commands() {
+		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
+			continue
+		}
+		out[strings.TrimPrefix(sub.CommandPath(), "osapi ")] = true
+		commandPaths(sub, out)
+	}
+}
+
+// namedCommands are the commands of known that text names in code: in a
+// span of code, or in a line of a fenced block. Each is the longest path of
+// known that the words start with.
+func namedCommands(
+	text string,
+	known map[string]bool,
+) []string {
+	out := map[string]bool{}
+	fenced := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fenced = !fenced
+
+			continue
+		}
+		code := codeSpan.FindAllString(line, -1)
+		if fenced {
+			code = []string{line}
+		}
+		for _, c := range code {
+			for _, m := range commandWords.FindAllStringSubmatch(c, -1) {
+				words := strings.Fields(m[1])
+				for n := len(words); n > 0; n-- {
+					if p := strings.Join(words[:n], " "); known[p] {
+						out[p] = true
+
+						break
+					}
+				}
+			}
+		}
+	}
+	names := make([]string, 0, len(out))
+	for c := range out {
+		names = append(names, c)
+	}
+	sort.Strings(names)
+
+	return names
+}
+
+// TestSkillsLinkTheirCommands: each skill that a user installs links the
+// page of each command that it names, so an agent with only the binary finds
+// the flags, the examples and the JSON of the command.
+func (s *RootTestSuite) TestSkillsLinkTheirCommands() {
+	known := map[string]bool{}
+	commandPaths(rootCmd, known)
+	dirs, err := fs.ReadDir(skills.Installed(), ".")
+	s.Require().NoError(err)
+	s.Require().NotEmpty(dirs)
+	for _, d := range dirs {
+		s.Run(d.Name(), func() {
+			var b strings.Builder
+			err := fs.WalkDir(
+				skills.Installed(),
+				d.Name(),
+				func(p string, e fs.DirEntry, err error) error {
+					if err != nil || e.IsDir() {
+						return err
+					}
+					data, err := fs.ReadFile(skills.Installed(), p)
+					b.Write(data)
+
+					return err
+				},
+			)
+			s.Require().NoError(err)
+			text := b.String()
+			commands := namedCommands(text, known)
+			s.NotEmpty(commands)
+			var unlinked []string
+			for _, c := range commands {
+				if !strings.Contains(text, "("+docsCLI+strings.ReplaceAll(c, " ", "/")+")") {
+					unlinked = append(unlinked, c)
+				}
+			}
+			s.Empty(unlinked)
+		})
+	}
+}
+
 // TestSpecsEndWithNotYet: each DSL spec, and the spec of the SDK, ends with
 // what is not built, so an agent that reads to the end stops there and
 // tells the person.

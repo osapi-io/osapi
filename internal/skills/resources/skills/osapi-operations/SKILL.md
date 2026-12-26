@@ -52,3 +52,4 @@ skill.
 | Setting up NATS, the controller, a config             | [references/setup.md](references/setup.md)               |
 | Agents, timeline, jobs, audit, files, secrets, traces | [references/fleet.md](references/fleet.md)               |
 | Connecting an MCP client to the controller            | [references/mcp.md](references/mcp.md)                   |
+| The flags, the examples and the JSON of a command     | [references/pages.md](references/pages.md)               |

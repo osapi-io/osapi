@@ -50,6 +50,10 @@ skills that `osapi skill install` installs, not only the skills in
 `dev-skills/`. Do not wait until a feature is complete. Write in the skill what
 is not built yet, so that an agent stops there and does not build around it.
 
+A skill in `skills/` links the docs page of each command that it names, in its
+`references/pages.md`, as the skills of gohai do. `TestSkillsLinkTheirCommands`
+in `cmd/` fails a skill that names a command in code and does not link its page.
+
 ## Change a skill
 
 1. Edit the files under `internal/skills/resources/`. Do not edit the pointer in
