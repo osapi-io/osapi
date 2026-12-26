@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.cb8dfa67.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.b819be1b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.49ad0359.js" defer="defer"></script>
 </head>
 <body>
@@ -466,10 +466,13 @@ the agent. Enable each behavior that a caller uses, not the internal behaviors
 that it uses. A behavior gets the read steps of each behavior that it uses, and
 the calls and the write steps that it names from it. For example, <code>dns</code> gets the
 <code>apply</code> and <code>generate</code> calls of <code>netconfig</code>, so enabling <code>dns</code> is enough.
-<code>osapi agent privileged list</code> shows the enabled behaviors and the behaviors that
-they reach. The broker reads the list at each request, so a change has an effect
-at once. When a behavior reads through a group, enabling it adds the group to
-the agent&#x27;s unit, and the command restarts the agent.</p>
+<code>osapi agent privileged list</code> shows a row for each behavior that the list
+enables, and for each behavior that an enabled behavior uses. The <code>GRANTED</code>
+column tells if the broker runs the work of the behavior. A name in the list
+that is not a behavior of this binary is not granted. The broker reads the list
+at each request, so a change has an effect at once. When a behavior reads
+through a group, enabling it adds the group to the agent&#x27;s unit, and the command
+restarts the agent.</p>
 <p>The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.</p>
 <p>When <code>enable</code> or <code>disable</code> changes the list, it writes the audit entry
