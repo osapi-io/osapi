@@ -20,7 +20,7 @@ osapi nats auth operator update [flags]
 ## Examples
 
 ```bash
-osapi nats auth operator update --out /etc/osapi/nats
+osapi nats auth operator update --dir /etc/osapi/nats
 ```
 
 ## Result
@@ -28,7 +28,7 @@ osapi nats auth operator update --out /etc/osapi/nats
 The command prints:
 
 ```ansi
-$ osapi nats auth operator update --out /etc/osapi/nats
+$ osapi nats auth operator update --dir /etc/osapi/nats
 [1;38;2;0;213;255mNATS auth:[0m
 
 [1;38;2;255;0;255mFiles (14):[0m
@@ -118,7 +118,7 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                                  | Default |
 | --------- | ------------------------------------------------------------------------------------------------------------ | ------- |
-| `--out`   | The directory that operator create wrote: update reads its keys there, and writes the files again (required) |         |
+| `--dir`   | The directory that operator create wrote: update reads its keys there, and writes the files again (required) |         |
 | `--print` | Also print the server's resolver file                                                                        |         |
 
 ## Global flags

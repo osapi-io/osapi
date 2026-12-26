@@ -48,14 +48,14 @@ const (
 	dslDir = "docs/docs/sidebar/development/dsl"
 )
 
-// Generate writes each generated page of the docs site under in.Root: the
+// Generate writes each generated page of the docs site under in.Path: the
 // page of each command, of each DSL and of the reference.
 func Generate(
 	ctx context.Context,
 	d Deps,
 	in GenerateInput,
 ) (GenerateOutput, error) {
-	root := in.Root
+	root := in.Path
 	if root == "" {
 		root = "."
 	}
@@ -67,7 +67,7 @@ func Generate(
 	if err != nil {
 		return GenerateOutput{}, err
 	}
-	ref, err := WriteReference(ctx, d, ReferenceInput{Root: root})
+	ref, err := WriteReference(ctx, d, ReferenceInput{Path: root})
 	if err != nil {
 		return GenerateOutput{}, err
 	}
@@ -166,7 +166,7 @@ func WriteReference(
 	d Deps,
 	in ReferenceInput,
 ) (ReferenceOutput, error) {
-	root := in.Root
+	root := in.Path
 	if root == "" {
 		root = "."
 	}

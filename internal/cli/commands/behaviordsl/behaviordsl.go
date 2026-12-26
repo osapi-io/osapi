@@ -136,14 +136,14 @@ var Group = command.Register(command.Define(
 			"it writes `behavior.Requires`, the `host.Require` in the builder and a\n"+
 			"field of the provider. You write each `behavior.Call`: until an example\n"+
 			"calls a required behavior, the tests fail the rule `used`.\n\n"+
-			"`--root` is an osapi checkout: a directory with a `go.mod` whose first line is\n"+
+			"`--path` is an osapi checkout: a directory with a `go.mod` whose first line is\n"+
 			"`"+checkout.Marker+"`, such as a clone of osapi-io/osapi. It\n"+
 			"refuses a different directory with `is not an osapi checkout`. osapi cannot\n"+
 			"load a behavior from a different module yet, so the binary alone cannot\n"+
 			"build a behavior.").
 		Example(`--name motd --description "The message shown at login"`).
 		Prints(sampleCreate).
-		Example(`--name motd --description "The message shown at login" --root ~/src/osapi`).
+		Example(`--name motd --description "The message shown at login" --path ~/src/osapi`).
 		Example(`--name ntpconf --description "The NTP config" --requires managedfile`).
 		Fails("no name", CreateInput{Description: "x"}).
 		Fails("no description", CreateInput{Name: "x"}).

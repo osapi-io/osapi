@@ -97,7 +97,7 @@ List, describe and validate the behaviors this binary has.
 | --description | string    | required  | What it manages, in one line                                                                                         |
 | --package     | string    | omitempty | The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages |
 | --requires    | \[]string | omitempty | Behaviors it is built on, such as managedfile: it writes the Requires, the host.Require and a provider field of each |
-| --root        | string    | omitempty | The osapi checkout to write into                                                                                     |
+| --path        | string    | omitempty | The osapi checkout to write into                                                                                     |
 
 ## [osapi dsl behavior spec get](../../usage/cli/dsl/behavior/spec/get.md)
 

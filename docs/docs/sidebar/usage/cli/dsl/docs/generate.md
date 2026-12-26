@@ -23,7 +23,7 @@ osapi dsl docs generate [flags]
 
 ```bash
 osapi dsl docs generate
-osapi dsl docs generate --root ~/src/osapi
+osapi dsl docs generate --path ~/src/osapi
 ```
 
 ## Result
@@ -50,9 +50,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                  | Default |
-| -------- | ---------------------------- | ------- |
-| `--root` | Root of the osapi repository | `.`     |
+| Flag     | Description                      | Default |
+| -------- | -------------------------------- | ------- |
+| `--path` | The osapi checkout to write into | `.`     |
 
 ## Global flags
 

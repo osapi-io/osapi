@@ -66,7 +66,7 @@ func OperatorUpdate(
 	d Deps,
 	in UpdateInput,
 ) (CreateOutput, error) {
-	return write(ctx, d, in.Out, in.Print, "natsauth.update", nameOperator, natsauth.UpdateOperator)
+	return write(ctx, d, in.Dir, in.Print, "natsauth.update", nameOperator, natsauth.UpdateOperator)
 }
 
 // NKey makes an nkey for each osapi role.
@@ -78,7 +78,7 @@ func NKey(
 	return create(ctx, d, in, "nkey", natsauth.NKeyFiles, natsauth.NKey)
 }
 
-// create makes in.Out, mode 0700, and writes the files of fn to it. The
+// create makes in.Dir, mode 0700, and writes the files of fn to it. The
 // directory holds the seeds of the keys, so a directory that is there
 // already gets the mode 0700 too.
 func create(
@@ -89,19 +89,19 @@ func create(
 	files []string,
 	fn func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error),
 ) (CreateOutput, error) {
-	if err := d.FS.MkdirAll(in.Out, 0o700); err != nil {
-		return CreateOutput{}, fmt.Errorf("make %s: %w", in.Out, err)
+	if err := d.FS.MkdirAll(in.Dir, 0o700); err != nil {
+		return CreateOutput{}, fmt.Errorf("make %s: %w", in.Dir, err)
 	}
 	if !in.Force {
-		if err := refuseSetup(d.FS, in.Out, files); err != nil {
+		if err := refuseSetup(d.FS, in.Dir, files); err != nil {
 			return CreateOutput{}, err
 		}
 	}
-	if err := d.FS.Chmod(in.Out, 0o700); err != nil {
-		return CreateOutput{}, fmt.Errorf("set the mode of %s: %w", in.Out, err)
+	if err := d.FS.Chmod(in.Dir, 0o700); err != nil {
+		return CreateOutput{}, fmt.Errorf("set the mode of %s: %w", in.Dir, err)
 	}
 
-	return write(ctx, d, in.Out, in.Print, "natsauth.create", kind, fn)
+	return write(ctx, d, in.Dir, in.Print, "natsauth.create", kind, fn)
 }
 
 // refuseSetup is an error that names each of files that dir has: a create

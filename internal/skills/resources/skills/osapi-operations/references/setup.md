@@ -24,9 +24,9 @@ For a NATS server that osapi does not run, make the credentials of each role,
 then give the administrator the server's part (`--print`):
 
 ```sh
-osapi nats auth operator create --out /etc/osapi/nats --print --json   # recommended: JWTs that expire and renew
-osapi nats auth password create --out /etc/osapi/nats --print --json   # static users
-osapi nats auth nkey create --out /etc/osapi/nats --print --json       # nkeys; a join then goes over HTTPS
+osapi nats auth operator create --dir /etc/osapi/nats --print --json   # recommended: JWTs that expire and renew
+osapi nats auth password create --dir /etc/osapi/nats --print --json   # static users
+osapi nats auth nkey create --dir /etc/osapi/nats --print --json       # nkeys; a join then goes over HTTPS
 ```
 
 Each writes `osapi-nats.yaml`, the part of the config to merge. Keep

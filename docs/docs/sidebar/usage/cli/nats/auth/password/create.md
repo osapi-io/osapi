@@ -20,7 +20,7 @@ osapi nats auth password create [flags]
 ## Examples
 
 ```bash
-osapi nats auth password create --out /etc/osapi/nats
+osapi nats auth password create --dir /etc/osapi/nats
 ```
 
 ## Result
@@ -28,7 +28,7 @@ osapi nats auth password create --out /etc/osapi/nats
 The command prints:
 
 ```ansi
-$ osapi nats auth password create --out /etc/osapi/nats
+$ osapi nats auth password create --dir /etc/osapi/nats
 [1;38;2;0;213;255mNATS auth:[0m
 
 [1;38;2;255;0;255mFiles (2):[0m
@@ -58,8 +58,8 @@ With `--json`, the command prints:
 
 | Flag      | Description                                                                                            | Default |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------- |
+| `--dir`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--force` | Replace the files of a setup that the directory has. Without it, a create refuses such a directory     |         |
-| `--out`   | The directory that the files go to. It is made when it is not there, and gets the mode 0700 (required) |         |
 | `--print` | Also print the server's part: its authorization block, or its resolver file                            |         |
 
 ## Global flags

@@ -22,7 +22,7 @@ package clidocs
 
 // GenerateInput is the root of the repository whose pages to write.
 type GenerateInput struct {
-	Root string `json:"root" validate:"omitempty" doc:"Root of the osapi repository" default:"."`
+	Path string `json:"path" validate:"omitempty" doc:"The osapi checkout to write into" default:"."`
 }
 
 // GenerateOutput is how many pages of each kind generate wrote.
@@ -59,7 +59,7 @@ type DSLOutput struct {
 
 // ReferenceInput is the root of the repository whose reference to write.
 type ReferenceInput struct {
-	Root string `json:"root" validate:"omitempty" doc:"Root of the osapi repository" default:"."`
+	Path string `json:"path" validate:"omitempty" doc:"The osapi checkout to write into" default:"."`
 }
 
 // ReferenceOutput is how many pages the reference has.

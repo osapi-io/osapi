@@ -22,14 +22,14 @@ package natsauth
 
 // CreateInput is the input of a create.
 type CreateInput struct {
-	Out   string `json:"out"   validate:"required"  doc:"The directory that the files go to. It is made when it is not there, and gets the mode 0700"`
+	Dir   string `json:"dir"   validate:"required"  doc:"The directory that the files go to. It is made when it is not there, and gets the mode 0700"`
 	Print bool   `json:"print" validate:"omitempty" doc:"Also print the server's part: its authorization block, or its resolver file"`
 	Force bool   `json:"force" validate:"omitempty" doc:"Replace the files of a setup that the directory has. Without it, a create refuses such a directory"`
 }
 
 // UpdateInput is the input of an update.
 type UpdateInput struct {
-	Out   string `json:"out"   validate:"required"  doc:"The directory that operator create wrote: update reads its keys there, and writes the files again"`
+	Dir   string `json:"dir"   validate:"required"  doc:"The directory that operator create wrote: update reads its keys there, and writes the files again"`
 	Print bool   `json:"print" validate:"omitempty" doc:"Also print the server's resolver file"`
 }
 

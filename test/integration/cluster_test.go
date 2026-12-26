@@ -108,7 +108,7 @@ func startNATSCluster(
 	}
 	// The config has the namespace of the subjects of each role.
 	if out, err := exec.Command(binaryPath, "-f", cfgPath, "nats", "auth", "operator", "create",
-		"--out", c.auth, "--json").CombinedOutput(); err != nil {
+		"--dir", c.auth, "--json").CombinedOutput(); err != nil {
 		return c, fmt.Errorf("osapi nats auth operator create: %v: %s", err, redact(string(out)))
 	}
 	ports, err := freePorts(2 * clusterSize)

@@ -54,7 +54,7 @@ var Group = command.Register(command.Define(
 			"the authorization block of a NATS server that osapi does not run. Each file\n"+
 			"is mode 0600, and no password is on the command line. `--print` also\n"+
 			"prints the server's block.\n\n"+refuses).
-		Example("--out /etc/osapi/nats").
+		Example("--dir /etc/osapi/nats").
 		Prints(samplePassword).
 		Fails("no directory", CreateInput{}).
 		Audits("natsauth.create").
@@ -81,7 +81,7 @@ var Group = command.Register(command.Define(
 			"signing key (`operator-signing.nk`), and sends it to the server as a\n"+
 			"user of the system account (`system.creds`), which may send only that\n"+
 			"update. `--print` also prints the resolver file.\n\n"+refuses).
-		Example("--out /etc/osapi/nats").
+		Example("--dir /etc/osapi/nats").
 		Prints(sampleOperator).
 		Fails("no directory", CreateInput{}).
 		Audits("natsauth.create").
@@ -99,7 +99,7 @@ var Group = command.Register(command.Define(
 			"its user and no agent joins again. Restart the NATS server, which reads the\n"+
 			"resolver file at its start, then the controller, for its new credentials.\n"+
 			"It needs `operator.nk` and `account.nk`.").
-		Example("--out /etc/osapi/nats").
+		Example("--dir /etc/osapi/nats").
 		Prints(sampleOperator).
 		Fails("no directory", UpdateInput{}).
 		Audits("natsauth.update").
@@ -115,7 +115,7 @@ var Group = command.Register(command.Define(
 			"Each file is mode 0600. A join over NATS needs a password or a JWT for its\n"+
 			"bootstrap user: use `password create` or `operator create` for it.\n"+
 			"`--print` also prints the server's block.\n\n"+refuses).
-		Example("--out /etc/osapi/nats").
+		Example("--dir /etc/osapi/nats").
 		Prints(sampleNKey).
 		Fails("no directory", CreateInput{}).
 		Audits("natsauth.create").

@@ -472,7 +472,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					context.Background(),
 					s.deps(),
 					behaviordsl.CreateInput{
-						Name: "scaffoldtesta", Description: "The neighbor table", Root: root,
+						Name: "scaffoldtesta", Description: "The neighbor table", Path: root,
 					},
 				)
 				s.Require().NoError(err)
@@ -494,7 +494,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			name: "when the name is not valid, it is an error",
 			validateFunc: func() {
 				_, err := behaviordsl.Create(context.Background(), s.deps(),
-					behaviordsl.CreateInput{Name: "Bad", Description: "x", Root: root})
+					behaviordsl.CreateInput{Name: "Bad", Description: "x", Path: root})
 				s.Error(err)
 			},
 		},

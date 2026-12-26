@@ -22,7 +22,7 @@ writes `behavior.Requires`, the `host.Require` in the builder and a field of the
 provider. You write each `behavior.Call`: until an example calls a required
 behavior, the tests fail the rule `used`.
 
-`--root` is an osapi checkout: a directory with a `go.mod` whose first line is
+`--path` is an osapi checkout: a directory with a `go.mod` whose first line is
 `module github.com/osapi-io/osapi`, such as a clone of osapi-io/osapi. It
 refuses a different directory with `is not an osapi checkout`. osapi cannot load
 a behavior from a different module yet, so the binary alone cannot build a
@@ -36,7 +36,7 @@ osapi dsl behavior create [flags]
 
 ```bash
 osapi dsl behavior create --name motd --description "The message shown at login"
-osapi dsl behavior create --name motd --description "The message shown at login" --root ~/src/osapi
+osapi dsl behavior create --name motd --description "The message shown at login" --path ~/src/osapi
 osapi dsl behavior create --name ntpconf --description "The NTP config" --requires managedfile
 ```
 
@@ -119,8 +119,8 @@ With `--json`, the command prints:
 | `--description` | What it manages, in one line (required)                                                                              |         |
 | `--name`        | The behavior's name: lowercase letters and digits (required)                                                         |         |
 | `--package`     | The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages |         |
+| `--path`        | The osapi checkout to write into                                                                                     | `.`     |
 | `--requires`    | Behaviors it is built on, such as managedfile: it writes the Requires, the host.Require and a provider field of each |         |
-| `--root`        | The osapi checkout to write into                                                                                     | `.`     |
 
 ## Global flags
 

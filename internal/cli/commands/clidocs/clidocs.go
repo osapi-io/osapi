@@ -43,7 +43,7 @@ var Group = command.Register(command.Define(
 			"`just test` checks that the pages match the binary.").
 		Example("").
 		Prints(sampleGenerate).
-		Example("--root ~/src/osapi").
+		Example("--path ~/src/osapi").
 		NoAudit("writes the CLI pages of a checkout, which are not a state of osapi").
 		Handle(Generate),
 ))
