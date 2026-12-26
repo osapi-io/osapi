@@ -108,8 +108,9 @@ func ExtensionItems() ([]Item, error) {
 // ExtensionNames are the names of the gohai extensions of the binary, in
 // the order of gohai.Extensions.
 func ExtensionNames() []string {
-	names := []string{}
-	for _, e := range gohai.Extensions() {
+	exts := gohai.Extensions()
+	names := make([]string, 0, len(exts))
+	for _, e := range exts {
 		names = append(names, e.Name())
 	}
 

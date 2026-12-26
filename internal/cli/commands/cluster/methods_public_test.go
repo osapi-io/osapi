@@ -805,8 +805,9 @@ func (s *MethodsPublicTestSuite) deps(
 
 			return s.sigstore, nil
 		},
-		Version:  "1.0.0",
-		Platform: "linux/amd64",
+		Version:    "1.0.0",
+		Extensions: func() []string { return nil },
+		Platform:   "linux/amd64",
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
 		},
@@ -2904,7 +2905,7 @@ telemetry:
 			name: "when this binary has extensions, a host of another CPU with no binary is refused",
 			edit: func(d *cluster.Deps) {
 				record(d)
-				d.Extensions = []string{"acme.raid", "acme.ups"}
+				d.Extensions = func() []string { return []string{"acme.raid", "acme.ups"} }
 			},
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},

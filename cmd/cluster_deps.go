@@ -132,7 +132,7 @@ func clusterDeps() cluster.Deps {
 		Get:         download,
 		TrustedRoot: trustedRoot,
 		Version:     appVersion(),
-		Extensions:  collectors.ExtensionNames(),
+		Extensions:  collectors.ExtensionNames,
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
 			return client.New(url, token, client.WithHTTPTransport(t))

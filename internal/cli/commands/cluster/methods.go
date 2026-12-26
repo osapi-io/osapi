@@ -662,10 +662,10 @@ func (s *store) sum(
 
 		return s.sums[platform], nil
 	}
-	if len(s.d.Extensions) > 0 {
+	if exts := s.d.Extensions(); len(exts) > 0 {
 		return "", fmt.Errorf("this binary has the extensions %s, which a release does not "+
 			"have: give the binary of %s that osapi xbuild built in binaries of the cluster file",
-			strings.Join(s.d.Extensions, ", "), platform)
+			strings.Join(exts, ", "), platform)
 	}
 	if s.checksums == nil {
 		sums, err := s.get(ctx, checksumsFile)
