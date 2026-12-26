@@ -807,6 +807,12 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			wantErr: "read /srv/acme! cannot be a path of the AppArmor profile",
 		},
 		{
+			name:    "AppArmor: a path with a backslash",
+			render:  securitypolicy.AppArmorAgent,
+			rules:   rule(securitypolicy.Read, "/srv/acme\\"),
+			wantErr: "read /srv/acme\\ cannot be a path of the AppArmor profile",
+		},
+		{
 			name:    "AppArmor: a read that is not an absolute path",
 			render:  securitypolicy.AppArmorAgent,
 			rules:   rule(securitypolicy.Read, "srv/acme"),

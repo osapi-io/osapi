@@ -198,7 +198,7 @@ var Checks = guide.Checks{
 	{
 		Rule:     RulePolicy,
 		Requires: "The SELinux domain and the AppArmor profile of the agent can have each read, run and write of each behavior and each gohai collector of the binary, the reads that a gohai extension declares with collector.ContentReads too.",
-		Fix:      "Give a clean absolute path, with no white space, no ! and no pattern, under a directory that has an SELinux label in osapi, such as /sys or /srv, or a ~/ path below such a directory of a home, such as ~/.config/acme, and a command whose first word is the name of a program. A path with no label needs its label in pathLabels or homePathLabels, and a program that only a gohai extension runs needs its type in programLabels, bin_t too, of internal/securitypolicy of osapi.",
+		Fix:      "Give a clean absolute path, with no white space, no !, no \\ and no pattern, under a directory that has an SELinux label in osapi, such as /sys or /srv, or a ~/ path below such a directory of a home, such as ~/.config/acme, and a command whose first word is the name of a program. A path with no label needs its label in pathLabels or homePathLabels, and a program that a gohai extension runs needs its type in programLabels, bin_t too, of internal/securitypolicy of osapi.",
 	},
 }
 
