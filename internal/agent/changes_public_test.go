@@ -152,7 +152,10 @@ func (s *AgentPublicTestSuite) TestNoteRegistration() {
 	})
 }
 
-func factsOf(iface, ip string) facts.Registration {
+func factsOf(
+	iface string,
+	ip string,
+) facts.Registration {
 	return facts.Registration{
 		PrimaryInterface: iface,
 		Interfaces: []facts.NetworkInterface{
