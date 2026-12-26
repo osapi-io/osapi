@@ -145,6 +145,44 @@ func (s *ReportPublicTestSuite) TestNewReport() {
 	}
 }
 
+func (s *ReportPublicTestSuite) TestInterrupted() {
+	tests := []struct {
+		name         string
+		rep          verify.Report
+		validateFunc func(got verify.Report)
+	}{
+		{
+			name: "when the report was valid, it is not, with the problem of the interrupt",
+			rep:  verify.Report{Behavior: "motd", Examples: 3, Valid: true},
+			validateFunc: func(got verify.Report) {
+				s.False(got.Valid)
+				s.Equal(3, got.Examples)
+				s.Require().Len(got.Problems, 1)
+				s.Equal(verify.RuleInterrupted, got.Problems[0].Rule)
+				s.Equal("the run was interrupted: context canceled", got.Problems[0].Message)
+				s.Equal(got.Problems[0].Fix, got.Fixes[verify.RuleInterrupted])
+			},
+		},
+		{
+			name: "when the report has problems, the interrupt is one more",
+			rep: verify.Report{
+				Problems: []verify.Problem{{Rule: verify.RuleFailed, Message: "changed is false"}},
+				Fixes:    map[string]any{verify.RuleFailed: "read the error"},
+			},
+			validateFunc: func(got verify.Report) {
+				s.Len(got.Problems, 2)
+				s.Len(got.Fixes, 2)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(tt.rep.Interrupted(context.Canceled))
+		})
+	}
+}
+
 func (s *ReportPublicTestSuite) TestRecordsScript() {
 	tests := []struct {
 		name string

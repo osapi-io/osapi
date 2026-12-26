@@ -35,7 +35,8 @@ import (
 // readBack runs each read back of ex on the target after ex ran there, and
 // fails f unless a row answers its want, or for ReadsNone unless none does.
 // A read can lag the write, as the state of a container does, so it runs
-// again until the wait of r ends.
+// again until the wait of r ends, or ctx ends: then the cleanup starts at
+// once.
 func (r Runner) readBack(
 	ctx context.Context,
 	f *Finding,
@@ -54,7 +55,7 @@ func (r Runner) readBack(
 		var problem string
 		for deadline := time.Now().Add(r.wait(15 * time.Second)); ; r.pause() {
 			problem = r.readBackProblem(ctx, c, rb, want)
-			if problem == "" || time.Now().After(deadline) {
+			if problem == "" || time.Now().After(deadline) || ctx.Err() != nil {
 				break
 			}
 		}

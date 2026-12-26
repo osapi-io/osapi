@@ -38,7 +38,8 @@ import (
 // Verify runs the reads and the write examples of one behavior on the agent
 // of this host, with the commands of this binary, and reports each that
 // failed or that the agent's policy recorded, with the declaration that its
-// evidence points to. When one did, it is the report with command.Fail.
+// evidence points to. When one did, or an interrupt stopped the run, it is
+// the report with command.Fail.
 // The run has the root span behavior.verify, and each command that it runs
 // is a child span. Each command is a request of the API, with its own
 // audit entry, so the run writes none.
@@ -88,6 +89,9 @@ func Verify(
 	findings := r.Behavior(ctx, b)
 	records, from := d.Records(ctx, since)
 	out = verify.NewReport(b.Name, agent.Hostname, from, findings, records)
+	if err := ctx.Err(); err != nil {
+		out = out.Interrupted(err)
+	}
 	if !out.Valid {
 		return out, command.Fail()
 	}

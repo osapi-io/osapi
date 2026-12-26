@@ -541,7 +541,8 @@ const statusFailed = "failed"
 // are pending: a netplan change is pending until the controller confirms
 // it, in a few seconds. Each pending row then gets the final status of its
 // job: ok when the controller confirmed it, and failed when the rescue
-// rolled it back. Thus the next call finds the change managed.
+// rolled it back, or when the wait or ctx ends first. Thus the next call
+// finds the change managed.
 func (r Runner) Confirmed(
 	ctx context.Context,
 	stdout string,
@@ -571,7 +572,7 @@ func (r Runner) Confirmed(
 
 			break
 		}
-		if time.Now().After(deadline) {
+		if time.Now().After(deadline) || ctx.Err() != nil {
 			break
 		}
 	}

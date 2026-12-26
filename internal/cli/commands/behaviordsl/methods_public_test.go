@@ -642,6 +642,7 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 		machineID    error
 		tracer       error
 		records      string
+		cancelAt     string
 		validateFunc func(got verify.Report, err error, calls []string, spans []sdktrace.ReadOnlySpan)
 	}{
 		{
@@ -680,6 +681,24 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 				s.True(strings.HasPrefix(calls[3], own))
 				s.True(strings.HasSuffix(calls[3], "-web-02"))
 				s.Equal("client node hostname update --target m1 --json --name web-01", calls[5])
+			},
+		},
+		{
+			name: "when an interrupt comes during the cleanup of an example, the cleanup ends, " +
+				"and the run is not valid",
+			in: behaviordsl.VerifyInput{Name: "hostname"},
+			answers: map[string]string{
+				agentsLine: agentsJSON, nameLine: nameJSON,
+				"client node hostname update --target m1 --json --name": updateJSON,
+			},
+			cancelAt: "client node hostname update --target m1 --json --name web-01",
+			validateFunc: func(got verify.Report, err error, calls []string, _ []sdktrace.ReadOnlySpan) {
+				s.ErrorIs(err, command.FailedError{})
+				s.False(got.Valid)
+				s.Equal(2, got.Examples)
+				s.Require().Len(got.Problems, 1)
+				s.Equal(verify.RuleInterrupted, got.Problems[0].Rule)
+				s.Equal(nameLine, calls[len(calls)-1])
 			},
 		},
 		{
@@ -748,6 +767,8 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 			before := otel.GetTracerProvider()
 			defer otel.SetTracerProvider(before)
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
 			var calls []string
 			d := s.deps()
 			d.Behaviors = func() []*behavior.Behavior {
@@ -757,6 +778,9 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 			d.Run = func(_ context.Context, _ string, args ...string) (string, string, int) {
 				line := strings.Join(args, " ")
 				calls = append(calls, line)
+				if line == tc.cancelAt {
+					cancel()
+				}
 				key := ""
 				for k := range tc.answers {
 					if strings.HasPrefix(line, k) && len(k) > len(key) {
@@ -781,7 +805,7 @@ func (s *MethodsPublicTestSuite) TestVerify() {
 			d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
 				return func(context.Context) error { return nil }, tc.tracer
 			}
-			got, err := behaviordsl.Verify(context.Background(), d, tc.in)
+			got, err := behaviordsl.Verify(ctx, d, tc.in)
 			tc.validateFunc(got, err, calls, spans.Ended())
 		})
 	}

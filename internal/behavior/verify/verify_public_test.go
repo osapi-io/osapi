@@ -927,6 +927,7 @@ func (s *VerifyPublicTestSuite) TestExample() {
 		answers      map[string][]answer
 		setup        func(r *verify.Runner)
 		cancelAt     string
+		canceled     bool
 		validateFunc func(f *verify.Finding, calls []string)
 	}{
 		{
@@ -1437,6 +1438,28 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			},
 		},
 		{
+			name:     "when the run was interrupted before the example, the reset still runs",
+			answers:  passing(),
+			canceled: true,
+			validateFunc: func(f *verify.Finding, calls []string) {
+				s.Equal([]string{updateLine + ": exit -1: context canceled"}, f.Problems)
+				s.Equal([]string{deleteLine, updateLine, deleteLine}, calls)
+			},
+		},
+		{
+			name:     "when the run is interrupted, the read back does not wait before the cleanup",
+			answers:  passing(),
+			cancelAt: jobLine,
+			setup:    func(r *verify.Runner) { r.Wait = 0 },
+			validateFunc: func(f *verify.Finding, calls []string) {
+				s.Contains(f.Problems, updateLine+": exit -1: context canceled")
+				s.Equal(
+					[]string{deleteLine, updateLine, jobLine, updateLine, getLine, deleteLine},
+					calls,
+				)
+			},
+		},
+		{
 			name: "when the run is interrupted during the example of hostname, the name goes back",
 			b:    hostname,
 			answers: map[string][]answer{
@@ -1510,6 +1533,9 @@ func (s *VerifyPublicTestSuite) TestExample() {
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
+			if tt.canceled {
+				cancel()
+			}
 			sc := &script{answers: tt.answers, cancelAt: tt.cancelAt, cancel: cancel}
 			r := s.runner(sc)
 			if tt.setup != nil {
@@ -1523,11 +1549,12 @@ func (s *VerifyPublicTestSuite) TestExample() {
 func (s *VerifyPublicTestSuite) TestConfirmed() {
 	pending := []map[string]any{{"status": "pending", "error": "not yet"}, {"status": "ok"}}
 	tests := []struct {
-		name    string
-		stdout  string
-		rows    []map[string]any
-		answers map[string][]answer
-		want    []map[string]any
+		name     string
+		stdout   string
+		rows     []map[string]any
+		answers  map[string][]answer
+		canceled bool
+		want     []map[string]any
 	}{
 		{
 			name: "when no row is pending, it does nothing",
@@ -1557,6 +1584,14 @@ func (s *VerifyPublicTestSuite) TestConfirmed() {
 			want:    []map[string]any{{"status": "failed", "error": "rolled back"}},
 		},
 		{
+			name:     "when the run is interrupted, it does not wait, and a pending row failed",
+			stdout:   `{"job_id":"j1"}`,
+			rows:     []map[string]any{{"status": "pending"}},
+			answers:  map[string][]answer{jobLine: {{stdout: `{"status":"running"}`}}},
+			canceled: true,
+			want:     []map[string]any{{"status": "failed"}},
+		},
+		{
 			name:    "when the job does not end in the wait, a pending row failed",
 			stdout:  `{"job_id":"j1"}`,
 			rows:    []map[string]any{{"status": "pending"}},
@@ -1571,7 +1606,18 @@ func (s *VerifyPublicTestSuite) TestConfirmed() {
 			for _, r := range tt.rows {
 				rows = append(rows, maps.Clone(r))
 			}
-			s.runner(&script{answers: tt.answers}).Confirmed(context.Background(), tt.stdout, rows)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			r := s.runner(&script{answers: tt.answers})
+			if tt.canceled {
+				// The wait of the job is two minutes then, which a test
+				// that waits fails.
+				r.Wait = 0
+				cancel()
+			}
+			start := time.Now()
+			r.Confirmed(ctx, tt.stdout, rows)
+			s.Less(time.Since(start), 5*time.Second)
 			s.Equal(tt.want, rows)
 		})
 	}

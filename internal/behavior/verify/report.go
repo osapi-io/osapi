@@ -95,6 +95,9 @@ const (
 	RuleRecorded = "recorded"
 	// RuleFailed is a failure whose evidence names no declaration.
 	RuleFailed = "failed"
+	// RuleInterrupted is a run that an interrupt stopped: it started no read
+	// or example after it.
+	RuleInterrupted = "interrupted"
 )
 
 // fixes is the declaration that the evidence of each rule points to.
@@ -105,6 +108,8 @@ var fixes = map[string]string{
 		"label of /etc.",
 	RuleRecorded: "Declare the collector read, the program or the label of the record.",
 	RuleFailed:   "The error names no declaration: read the error.",
+	RuleInterrupted: "Run verify again: the run did not start the reads and the examples " +
+		"after the interrupt.",
 }
 
 // unitFailed is an exit of a unit that systemd ends before its program
@@ -210,6 +215,25 @@ func NewReport(
 			rep.Fixes[p.Rule] = p.Fix
 		}
 	}
+
+	return rep
+}
+
+// Interrupted is rep with the problem that err, the end of the context of
+// the run, stopped it. The report is then not valid, because the run did
+// not start each read and example.
+func (rep Report) Interrupted(
+	err error,
+) Report {
+	rep.Problems = append(rep.Problems, Problem{
+		Rule: RuleInterrupted, Message: "the run was interrupted: " + err.Error(),
+		Fix: fixes[RuleInterrupted],
+	})
+	rep.Valid = false
+	if rep.Fixes == nil {
+		rep.Fixes = map[string]any{}
+	}
+	rep.Fixes[RuleInterrupted] = fixes[RuleInterrupted]
 
 	return rep
 }
