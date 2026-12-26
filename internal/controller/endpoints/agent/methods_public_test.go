@@ -34,6 +34,8 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
+	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -90,6 +92,20 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 		validateFunc func(agent.FactKeysResponse, error)
 	}{
 		{
+			name: "when the CLI prints the keys, each shows whether a reference takes it and its fields",
+			validateFunc: func(got agent.FactKeysResponse, err error) {
+				s.Require().NoError(err)
+				m := &cli.Markdown{}
+				s.Require().NoError(command.Render(m, "agent", got))
+				out := m.String()
+				s.Contains(out, "REFERENCE")
+				s.Regexp(`\| cpu\.count +\|.*\| yes +\|`, out)
+				s.Regexp(`\| interfaces +\|.*\| no +\| `+
+					`family:\.Family, ipv4:\.IPv4, ipv6:\.IPv6, mac:\.MAC, name:\.Name`, out)
+				s.Regexp(`\| test\.raid\.disks +\|.*\| no +\|`, out)
+			},
+		},
+		{
 			name: "when the binary has a gohai extension, each built-in key, then each key of the extension",
 			validateFunc: func(got agent.FactKeysResponse, err error) {
 				s.Require().NoError(err)
@@ -106,7 +122,11 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 					Description: "Number of logical CPUs",
 					Type:        "int",
 					Builtin:     true,
+					Reference:   true,
 				}, got.Items[6])
+				s.False(got.Items[9].Reference)
+				s.False(got.Items[builtIn].Reference)
+				s.False(got.Items[builtIn+1].Reference)
 				s.Equal(map[string]string{
 					"name":   ".Name",
 					"ipv4":   ".IPv4",

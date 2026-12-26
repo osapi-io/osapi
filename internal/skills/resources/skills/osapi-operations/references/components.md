@@ -419,12 +419,13 @@ a string, a number or a bool, such as `@fact.interface.primary` or
 template reads any key with its type, also a list or an object:
 `{{ range .Fact "acme.raid.disks" }}{{ . }}{{ end }}`. It reads a field of an
 object by its Go name, such as
-`{{ range .Fact "interfaces" }}{{ .IPv4 }}{{ end }}`. `fields` of each key in
-`osapi client agent facts list --json` gives the name that a template reads
-beside the JSON name, such as `"ipv4": ".IPv4"`. The agent leaves out the fact
-of an extension that failed, or a fact over 64 KiB, and logs a warning with its
-name. `agent.facts.disabled` in the config of the agent lists the collectors
-that it does not run, such as `acme.raid`.
+`{{ range .Fact "interfaces" }}{{ .IPv4 }}{{ end }}`. In
+`osapi client agent facts list --json`, `reference` of each key says whether a
+reference takes it, and `fields` gives the name that a template reads beside the
+JSON name, such as `"ipv4": ".IPv4"`. The agent leaves out the fact of an
+extension that failed, or a fact over 64 KiB, and logs a warning with its name.
+`agent.facts.disabled` in the config of the agent lists the collectors that it
+does not run, such as `acme.raid`.
 [Add a gohai extension to osapi](https://osapi-io.github.io/osapi/sidebar/operate/add-a-gohai-extension)
 tells how to build osapi with an extension and put the build on the hosts.
 
