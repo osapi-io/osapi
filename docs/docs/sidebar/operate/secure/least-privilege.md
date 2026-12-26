@@ -319,9 +319,12 @@ agent. The list comes from what the code declares:
 | The process group of each program that the agent runs                                | process                 |
 
 The reads of a gohai extension are what `osapi agent extension get` shows: the
-reads of the extension on an empty host of each platform. A read that the
-extension makes only on a host with content, such as a file that a different
-file names, is not in the policy.
+reads of the extension on an empty host of each platform, and the reads that it
+declares for a host with content with `collector.ContentReads`. A read of a path
+in a home, such as `~/.config/acme`, is a read in the home of each user. A read
+of a path that the tables of the policy do not label, such as `/mnt/raid`, stops
+the policy. `osapi dsl behavior validate` shows each such read, with the
+extension and the path, as a problem of the rule `policy`.
 
 The needs of a program and of the code of a behavior are in `programNeeds` and
 `behaviorNeeds` of `internal/securitypolicy`. For example, `df` reads the size

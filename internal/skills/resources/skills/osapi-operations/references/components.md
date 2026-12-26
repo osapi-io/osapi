@@ -397,7 +397,14 @@ osapi agent extension get --name acme.raid --json  # its fields, and what it rea
 osapi agent extension spec get --json              # the parts of an extension
 osapi agent extension validate --json              # each problem, with its fix
 osapi agent extension create --name acme.raid      # the module of a new extension
+osapi dsl behavior validate --json                 # the rule policy: each read has a rule
 ```
+
+What an extension reads has the reads that it declares for a host with content,
+with `collector.ContentReads`. The policy of the agent has a rule for each read.
+A read that the policy cannot have, such as a path with no SELinux label, is a
+problem of the rule `policy` of `osapi dsl behavior validate`, with the
+extension and the path.
 
 The agent collects the fact of each gohai extension of its binary. `facts` of
 `osapi client agent get --json` has the fact under the name of the extension. A

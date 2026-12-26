@@ -83,6 +83,7 @@ the flags of this build.
 - [`osapi controller start`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/start)
 - [`osapi controller token generate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/token/generate)
 - [`osapi controller token validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/token/validate)
+- [`osapi dsl behavior validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/validate)
 - [`osapi dsl endpoint get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/get)
 - [`osapi dsl reconciler list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/list)
 - [`osapi install`](https://osapi-io.github.io/osapi/sidebar/usage/cli/install)
