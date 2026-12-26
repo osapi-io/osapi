@@ -102,12 +102,15 @@ func (s *ReconcilerPublicTestSuite) TestDefine() {
 
 func (s *ReconcilerPublicTestSuite) TestRegister() {
 	tests := []struct {
-		name    string
-		wantErr string
+		name         string
+		validateFunc func(err error)
 	}{
 		{
-			name:    "when a second reconciler has the name, the error names the package of the test",
-			wantErr: "registered by github.com/osapi-io/osapi/pkg/sdk/extension/reconciler_test",
+			name: "when a second reconciler has the name, the error names the package of the test",
+			validateFunc: func(err error) {
+				s.ErrorContains(err,
+					"registered by github.com/osapi-io/osapi/pkg/sdk/extension/reconciler_test")
+			},
 		},
 	}
 
@@ -115,7 +118,7 @@ func (s *ReconcilerPublicTestSuite) TestRegister() {
 		s.Run(tc.name, func() {
 			reconciler.Register(reconciler.Define("acme-twice", "x", reconciler.RunStep))
 			reconciler.Register(reconciler.Define("acme-twice", "x", reconciler.RunStep))
-			s.ErrorContains(wiring.Take(), tc.wantErr)
+			tc.validateFunc(wiring.Take())
 		})
 	}
 }
@@ -177,20 +180,33 @@ func (s *ReconcilerPublicTestSuite) TestHandler() {
 }
 
 func (s *ReconcilerPublicTestSuite) TestRunStep() {
+	errBoom := errors.New("boom")
 	tests := []struct {
-		name string
-		err  error
+		name         string
+		err          error
+		validateFunc func(res reconciler.Result, err error)
 	}{
-		{name: "when the step succeeds"},
-		{name: "when the step fails", err: errors.New("boom")},
+		{
+			name: "when the step succeeds",
+			validateFunc: func(res reconciler.Result, err error) {
+				s.Equal(reconciler.Result{}, res)
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the step fails",
+			err:  errBoom,
+			validateFunc: func(res reconciler.Result, err error) {
+				s.Equal(reconciler.Result{}, res)
+				s.ErrorIs(err, errBoom)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			res, err := reconciler.RunStep(context.Background(),
-				func(context.Context) error { return tc.err }, reconciler.Request{Key: "k"})
-			s.Equal(reconciler.Result{}, res)
-			s.Equal(tc.err, err)
+			tc.validateFunc(reconciler.RunStep(context.Background(),
+				func(context.Context) error { return tc.err }, reconciler.Request{Key: "k"}))
 		})
 	}
 }
