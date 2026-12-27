@@ -22,6 +22,8 @@ package behavior_test
 
 import (
 	"context"
+	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
@@ -154,12 +156,47 @@ func (s *HostPublicTestSuite) TestFacts() {
 		validateFunc func()
 	}{
 		{
-			name: "when the agent gives its facts, an extension reads them typed, and gives them back",
+			name: "when the agent gives its facts, an extension reads a copy of them, typed, and gives it back",
 			validateFunc: func() {
 				want := &types.Facts{CPUCount: 4, Architecture: "arm64"}
 				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return want }})
-				s.Same(want, h.Facts())
-				s.Same(want, behavior.ExportInternal(h).Facts())
+				s.Equal(want, h.Facts())
+				s.NotSame(want, h.Facts())
+				s.Equal(want, behavior.ExportInternal(h).Facts())
+			},
+		},
+		{
+			name: "when the agent has no facts yet, an extension reads nil",
+			validateFunc: func() {
+				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return nil }})
+				s.Nil(h.Facts())
+			},
+		},
+		{
+			name: "when an extension writes into its copy, the facts of the agent do not change",
+			validateFunc: func() {
+				agent := agentFacts()
+				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return agent }})
+				writeInto(h.Facts())
+				s.Equal(agentFacts(), agent)
+				s.Equal(agentFacts(), h.Facts())
+			},
+		},
+		{
+			name: "when an extension writes into its copy while the agent reads its facts, nothing races",
+			validateFunc: func() {
+				agent := agentFacts()
+				h := behavior.ExportHostOf(host.Host{Facts: func() *types.Facts { return agent }})
+				var wg sync.WaitGroup
+				for range 4 {
+					wg.Go(func() { writeInto(h.Facts()) })
+					wg.Go(func() {
+						_, err := json.Marshal(agent)
+						s.NoError(err)
+					})
+				}
+				wg.Wait()
+				s.Equal(agentFacts(), agent)
 			},
 		},
 		{
@@ -174,6 +211,37 @@ func (s *HostPublicTestSuite) TestFacts() {
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
 	}
+}
+
+// agentFacts are facts with each kind of value that a copy must not share:
+// a list of interfaces and of routes, and an extension fact with a map and
+// a list in it, as JSON decodes them.
+func agentFacts() *types.Facts {
+	return &types.Facts{
+		Interfaces: []types.NetworkInterface{{Name: "eth0"}},
+		Routes:     []types.Route{{Destination: "0.0.0.0"}},
+		Facts: map[string]any{
+			"acme.raid": map[string]any{
+				"disks": []any{"sda", map[string]any{"name": "sdb"}},
+				"count": float64(2),
+			},
+		},
+	}
+}
+
+// writeInto changes each value of f that agentFacts gives, as an extension
+// that writes into its facts would.
+func writeInto(
+	f *types.Facts,
+) {
+	f.Interfaces[0].Name = "changed"
+	f.Routes[0].Destination = "changed"
+	raid := f.Facts["acme.raid"].(map[string]any)
+	disks := raid["disks"].([]any)
+	disks[0] = "changed"
+	disks[1].(map[string]any)["name"] = "changed"
+	raid["count"] = float64(0)
+	f.Facts["acme.new"] = true
 }
 
 func TestHostPublicTestSuite(t *testing.T) {
