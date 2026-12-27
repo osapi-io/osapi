@@ -405,6 +405,14 @@ starts with the `DO NOT EDIT` header. These are the exceptions:
 - A library part that writes no file is named for what it holds: `layout`, the
   house layout of a jen group, and `sdkmodel`, the model of the SDK that its
   writers read.
+- A generated part of a public package is a `*.gen.go` file in that package, not
+  in a `gen/` directory, because a user imports the path of the package. These
+  are the services and the types of `pkg/sdk/client`, the permissions of
+  `pkg/sdk/types` and the catalog of `pkg/sdk/extension`.
+- The examples of the SDK, in `examples/sdk/client`, are programs that a user
+  reads and runs from their own path.
+- A mock is a `*.gen.go` file in the `mocks` package beside its interface, as
+  [Test doubles](#test-doubles) says.
 
 A generator built with jen is hard to read as the code that it writes. Thus the
 output of `osapi dsl behavior create` has golden copies in
