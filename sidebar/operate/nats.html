@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">2. NATS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="2. NATS | OSAPI"><meta data-rh="true" name="description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><meta data-rh="true" property="og:description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"2. NATS","item":"https://osapi-io.github.io/osapi/sidebar/operate/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.7ccfbc7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.887537b9.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -483,13 +483,16 @@ time of the last reconnect. The name is <code>nats.server.name</code>, or the ho
 the NATS server. After NATS moves, the name and the address show where each
 agent reconnected.</p>
 <p>The credentials of <code>operator create</code> have the subjects of the version that made
-them, and so has the template of the agents&#x27; signing key in <code>resolver.conf</code>.
-osapi&#x27;s NATS server compares the templates of the scoped signing keys in
-<code>account.jwt</code> with the ones of its version at each start. When they are not the
-same, it signs the account and the credentials again with the same keys, before
-it reads <code>resolver.conf</code>. It writes the audit entry <code>natsauth.update</code> and the
-span <code>nats.operator.update</code>. Restart the controller after that, for its new
-credentials.</p>
+them, and so has the template of the agents&#x27; signing key in <code>resolver.conf</code>. At
+each start, osapi&#x27;s NATS server compares them with the ones of its version. It
+compares the templates of the scoped signing keys in <code>account.jwt</code>, and the
+users of <code>setup.creds</code>, <code>controller.creds</code> and <code>agent.creds</code>: their permissions,
+and that the account key signed each of them with no expiry. When one of them is
+not the same, the server signs the account and the credentials again before it
+reads <code>resolver.conf</code>. The signing keys stay, so each agent keeps its user. The
+three users of the credentials files get new keys. The server writes the audit
+entry <code>natsauth.update</code> and the span <code>nats.operator.update</code>. Restart the
+controller after that, for its new credentials.</p>
 <p>For a server that osapi does not run, sign them again after an upgrade that
 changes a subject, such as <code>join.rotate</code> for the rotation of an agent&#x27;s keys,
 the <code>reconcile</code> bucket of the reconcilers, the <code>cluster</code> bucket of the Cluster
