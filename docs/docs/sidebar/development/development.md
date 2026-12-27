@@ -28,12 +28,12 @@ contribute:
 ## Build in osapi, or in an extension
 
 A built-in behavior, endpoint group or command is built in the osapi repository.
-A behavior or an endpoint group of an extension is built in a module of its own,
-on the extension kit, `pkg/sdk/extension`, as a built-in is. It requires and
-calls a building block with its types, from `pkg/sdk/extension/blocks`.
-`osapi extension generate` writes its generated code, and `osapi xbuild` builds
-a binary with it. A command group is not a part of an extension. [osapi#1064]
-has the design of extensions.
+A behavior, an endpoint group or a reconciler of an extension is built in a
+module of its own, on the extension kit, `pkg/sdk/extension`, as a built-in is.
+It requires and calls a building block with its types, from
+`pkg/sdk/extension/blocks`. `osapi extension generate` writes its generated
+code, and `osapi xbuild` builds a binary with it. A command group is not a part
+of an extension. [osapi#1064] has the design of extensions.
 
 You build a built-in in an osapi checkout: a clone of `osapi-io/osapi`, whose
 `go.mod` is the module `github.com/osapi-io/osapi`. `osapi dsl behavior create`
