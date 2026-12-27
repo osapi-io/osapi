@@ -1075,7 +1075,7 @@ func (m *Method) Keys() []string {
 	if len(m.keys) > 0 {
 		return m.keys
 	}
-	for _, f := range fields(m.In) {
+	for _, f := range jsontag.Fields(m.In) {
 		if f.Tag.Get("in") == inPath && !slices.Contains(m.prefix, jsontag.Name(f)) {
 			return []string{jsontag.Name(f)}
 		}

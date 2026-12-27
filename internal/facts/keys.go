@@ -170,7 +170,7 @@ func keysOf(
 			Description: "The fact of the gohai extension " + name + ".",
 			decode:      e.Decode,
 		})
-		for _, f := range fieldsOf(t) {
+		for _, f := range jsontag.Fields(t) {
 			field := jsontag.Name(f)
 			keys = append(keys, ExtensionKey{
 				Key:         name + "." + field,
@@ -184,24 +184,6 @@ func keysOf(
 	}
 
 	return keys, nil
-}
-
-// fieldsOf are the fields of t that JSON has, when t is a struct: each
-// exported field with a JSON name, as gohai describes the fields of a fact.
-func fieldsOf(
-	t reflect.Type,
-) []reflect.StructField {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	var out []reflect.StructField
-	for i := range t.NumField() {
-		if f := t.Field(i); f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
-	}
-
-	return out
 }
 
 // Field is a field of a fact that is an object, or of each item of a list
@@ -225,7 +207,7 @@ func Fields(
 	for t.Kind() == reflect.Slice || t.Kind() == reflect.Map || t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	fields := fieldsOf(t)
+	fields := jsontag.Fields(t)
 	if len(fields) == 0 {
 		return nil
 	}
@@ -332,7 +314,7 @@ func field(
 	v reflect.Value,
 	name string,
 ) (any, error) {
-	for _, f := range fieldsOf(v.Type()) {
+	for _, f := range jsontag.Fields(v.Type()) {
 		if jsontag.Name(f) != name {
 			continue
 		}

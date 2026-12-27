@@ -1172,7 +1172,7 @@ func exampleInput(
 		if !eq && i+1 < len(words) && !strings.HasPrefix(words[i+1], "-") {
 			value = words[i+1]
 		}
-		for _, f := range structFields(t) {
+		for _, f := range jsontag.Fields(t) {
 			if FlagName(f) == name && f.Type.Kind() == reflect.String {
 				v.FieldByIndex(f.Index).SetString(strings.Trim(value, `"'`))
 			}
