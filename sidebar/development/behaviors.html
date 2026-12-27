@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a behavior | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a behavior | OSAPI"><meta data-rh="true" name="description" content="A behavior is one thing that osapi manages on a host, for example kernel"><meta data-rh="true" property="og:description" content="A behavior is one thing that osapi manages on a host, for example kernel"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a behavior","item":"https://osapi-io.github.io/osapi/sidebar/development/behaviors"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e5469ef5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1accc7ea.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -18,13 +18,15 @@ from the definition: the API routes, the dispatch of the agent, the CLI
 commands, the OpenAPI spec, the docs pages and the telemetry. It also builds the
 tests of each layer above the provider. A new behavior is one directory under
 <code>internal/behaviors/</code> and one import line. <code>osapi dsl behavior create</code> writes
-both.</p>
+both. A behavior is written on <code>pkg/sdk/extension/behavior</code>, the behavior
+package of the extension kit, which forwards to the DSL in <code>internal/behavior</code>.</p>
 <p>osapi serves a behavior under <code>/api</code> and <code>osapi client node</code>, next to the
 hand-written domains that did not move yet. A behavior that replaces a
 hand-written domain deletes that domain in the same change: the two never run
 side by side. <code>internal/behaviors/sysctl</code> is the reference.
-<code>osapi dsl behavior spec get</code> lists each option, and
-<code>go doc ./internal/behavior</code> shows the Go API, with examples that run as tests.</p>
+<code>osapi dsl behavior spec get</code> lists each option, <code>osapi sdk get --name behavior</code>
+lists each name of the kit, and <code>go doc ./pkg/sdk/extension/behavior</code> shows its
+Go API.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-layout">The layout<a href="#the-layout" class="hash-link" aria-label="Direct link to The layout" title="Direct link to The layout" translate="no">​</a></h2>
 <p>Every behavior has the same files, so a reader, a reviewer or an agent finds the
 same thing in the same place.

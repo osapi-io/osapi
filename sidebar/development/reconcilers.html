@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a reconciler | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/reconcilers"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a reconciler | OSAPI"><meta data-rh="true" name="description" content="A reconciler is a background loop of osapi. It makes the observed state of osapi"><meta data-rh="true" property="og:description" content="A reconciler is a background loop of osapi. It makes the observed state of osapi"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/reconcilers" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a reconciler","item":"https://osapi-io.github.io/osapi/sidebar/development/reconcilers"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e5469ef5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.1accc7ea.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.dfbe5b05.js" defer="defer"></script>
 </head>
 <body>
@@ -18,11 +18,12 @@ in the controller, in each agent or in the NATS server, not in a request. A
 change on a host is a <a class="" href="/osapi/sidebar/development/behaviors">behavior</a>, and a reconciler of the
 controller calls it with <code>reconciler.Fix</code>.</p>
 <p>A reconciler is one directory, <code>internal/reconcilers/&lt;name&gt;/</code>, and one import in
-<code>internal/reconcilers/all</code>. The DSL is in <code>internal/reconciler</code>. The definition
-gives its name, what it owns, its process, its sources, its mode and its
-handler. The framework gives the queue, the backoff, the deadline, the lease,
-the status and the pause. <code>internal/reconcilers/hostname</code> is a complete
-reconciler.</p>
+<code>internal/reconcilers/all</code>. A reconciler is written on
+<code>pkg/sdk/extension/reconciler</code>, the reconciler package of the extension kit,
+which forwards to the DSL in <code>internal/reconciler</code>. The definition gives its
+name, what it owns, its process, its sources, its mode and its handler. The
+framework gives the queue, the backoff, the deadline, the lease, the status and
+the pause. <code>internal/reconcilers/hostname</code> is a complete reconciler.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="steps">Steps<a href="#steps" class="hash-link" aria-label="Direct link to Steps" title="Direct link to Steps" translate="no">​</a></h2>
 <ol>
 <li class="">Write the layout: <code>go run . dsl reconciler create --name &lt;name&gt;</code>.</li>
