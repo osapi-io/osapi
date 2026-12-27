@@ -70,25 +70,59 @@ func (s *ServerPublicTestSuite) TestDecode() {
 				s.Equal(noteInput{Name: "a", Limit: 3}, in)
 			},
 		},
-		{
-			name: "when the group serves a method, its handler is made",
-			validateFunc: func() {
-				g := endpoint.Define("rtnote", "Notes",
-					endpoint.Uses[deps](), endpoint.Get[noteInput, note]("get"))
-				h := server.Serve(
-					server.New(slog.Default(), nil, nil, deps{}),
-					g,
-					"get",
-					func(context.Context, deps, noteInput) (note, error) { return note{}, nil },
-					func(*echo.Context) (noteInput, string, bool) { return noteInput{}, "", true },
-				)
-				s.NotNil(h)
-			},
-		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *ServerPublicTestSuite) TestServe() {
+	tests := []struct {
+		name     string
+		decode   func(*echo.Context) (noteInput, string, bool)
+		wantCode int
+		wantBody string
+	}{
+		{
+			name: "when the request decodes, the handler answers with the output of run",
+			decode: func(*echo.Context) (noteInput, string, bool) {
+				return noteInput{Name: "a"}, "", true
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"name":"a"}`,
+		},
+		{
+			name: "when the request does not decode, the handler refuses it",
+			decode: func(*echo.Context) (noteInput, string, bool) {
+				return noteInput{}, "name is required", false
+			},
+			wantCode: http.StatusBadRequest,
+			wantBody: "name is required",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			g := endpoint.Define("rtnote", "Notes",
+				endpoint.Uses[deps](), endpoint.Get[noteInput, note]("get"))
+			h := server.Serve(
+				server.New(slog.Default(), nil, nil, deps{}),
+				g,
+				"get",
+				func(_ context.Context, _ deps, in noteInput) (note, error) {
+					return note{Name: in.Name}, nil
+				},
+				tc.decode,
+			)
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodGet, "/", http.NoBody), rec)
+
+			s.Require().NoError(h(c))
+
+			s.Equal(tc.wantCode, rec.Code)
+			s.Contains(rec.Body.String(), tc.wantBody)
+		})
 	}
 }
 
