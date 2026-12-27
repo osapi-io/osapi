@@ -764,7 +764,8 @@ func Current(
 		}
 	}
 	for _, role := range staticRoles {
-		if !credsCurrent(fs, filepath.Join(dir, string(role)+".creds"), perms[role]) {
+		path := filepath.Join(dir, string(role)+".creds")
+		if !credsCurrent(fs, path, ac.Subject, perms[role]) {
 			return false
 		}
 	}
@@ -772,12 +773,14 @@ func Current(
 	return true
 }
 
-// credsCurrent is whether the user of the credentials in path has p, the
-// permissions of its role in this version, with its own key in place of
-// bus.UserTemplate.
+// credsCurrent is whether the credentials in path are what newCreds makes
+// for a role with the permissions p in this version: a user that the
+// account key signed, with no expiry and no bearer token, the seed of that
+// user, and p with its own key in place of bus.UserTemplate.
 func credsCurrent(
 	fs avfs.VFS,
 	path string,
+	account string,
 	p bus.Permissions,
 ) bool {
 	data, err := fs.ReadFile(path)
@@ -789,13 +792,23 @@ func credsCurrent(
 		return false
 	}
 	uc, err := jwt.DecodeUserClaims(token)
+	if err != nil || uc.Issuer != account || uc.Expires != 0 || uc.BearerToken {
+		return false
+	}
+	kp, err := jwt.ParseDecoratedNKey(data)
 	if err != nil {
 		return false
 	}
+	if pub, err := kp.PublicKey(); err != nil || pub != uc.Subject {
+		return false
+	}
 	p = p.ForUser(uc.Subject)
+	resp := uc.Resp == nil
+	if p.Responses {
+		resp = uc.Resp != nil && *uc.Resp == natsjwt.Response
+	}
 
-	return same(uc.Pub.Allow, p.Publish) && same(uc.Sub.Allow, p.Subscribe) &&
-		(uc.Resp != nil) == p.Responses
+	return same(uc.Pub.Allow, p.Publish) && same(uc.Sub.Allow, p.Subscribe) && resp
 }
 
 // same is whether a and b have the same subjects, in any order.
