@@ -124,7 +124,10 @@ func Get(
 }
 
 // find is the group with the command path: a local group by its path, or
-// any group by its command path.
+// a group of the API by its command path. A flat local group has the
+// command path of its parent, such as agent for the group agent agent, so
+// the second search leaves the local groups out: Lookup finds them, and the
+// answer does not depend on the order in which the groups registered.
 func find(
 	path string,
 ) command.Group {
@@ -132,6 +135,9 @@ func find(
 		return g
 	}
 	for _, g := range command.Groups() {
+		if _, local := g.(*command.LocalGroup); local {
+			continue
+		}
 		if strings.Join(g.CommandPath(), " ") == path {
 			return g
 		}
