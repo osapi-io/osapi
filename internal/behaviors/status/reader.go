@@ -23,14 +23,13 @@ package status
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/disk"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/behaviors/load"
 	"github.com/osapi-io/osapi/internal/behaviors/memory"
 	osb "github.com/osapi-io/osapi/internal/behaviors/os"
 	"github.com/osapi-io/osapi/internal/behaviors/uptime"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the status with the providers of the behaviors it
@@ -45,15 +44,15 @@ type reader struct {
 }
 
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &reader{
-		hostname: host.Require[hostname.Provider](h, hostname.Behavior),
-		uptime:   host.Require[uptime.Provider](h, uptime.Behavior),
-		os:       host.Require[osb.Provider](h, osb.Behavior),
-		load:     host.Require[load.Provider](h, load.Behavior),
-		memory:   host.Require[memory.Provider](h, memory.Behavior),
-		disk:     host.Require[disk.Provider](h, disk.Behavior),
+		hostname: behavior.Require[hostname.Provider](h, hostname.Behavior),
+		uptime:   behavior.Require[uptime.Provider](h, uptime.Behavior),
+		os:       behavior.Require[osb.Provider](h, osb.Behavior),
+		load:     behavior.Require[load.Provider](h, load.Behavior),
+		memory:   behavior.Require[memory.Provider](h, memory.Behavior),
+		disk:     behavior.Require[disk.Provider](h, disk.Behavior),
 	}, nil
 }
 

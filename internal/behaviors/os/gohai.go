@@ -27,7 +27,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the distribution with gohai's platform collector, through
@@ -37,7 +37,7 @@ type reader struct {
 }
 
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &reader{src: h.Sources()}, nil
 }

@@ -27,8 +27,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/filesystem"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // localTypes are the filesystem types of local disks. Network, virtual and
@@ -46,7 +45,7 @@ type reader struct {
 }
 
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &reader{src: h.Sources()}, nil
 }

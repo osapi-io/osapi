@@ -31,12 +31,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type ProviderPublicTestSuite struct {
@@ -44,7 +44,7 @@ type ProviderPublicTestSuite struct {
 }
 
 // exec is the output of each command line, and the error of each line
-// that fails. mock makes the generated host.Exec that answers it.
+// that fails. mock makes the generated behavior.Exec that answers it.
 type exec struct {
 	out map[string]string
 	err map[string]error
@@ -52,14 +52,14 @@ type exec struct {
 
 func (e exec) mock(
 	t *testing.T,
-) host.Exec {
+) behavior.Exec {
 	answer := func(_ context.Context, name string, args []string) (string, error) {
 		line := strings.Join(append([]string{name}, args...), " ")
 
 		return e.out[line], e.err[line]
 	}
 	m := hostmocks.NewMockExec(gomock.NewController(t))
-	behaviortest.ReadsThroughRunCmd(m)
+	extensiontest.ReadsThroughRunCmd(m)
 	m.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(answer).AnyTimes()
 	m.EXPECT().
 		RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -82,9 +82,9 @@ func (s *ProviderPublicTestSuite) build(
 		s.Require().NoError(fs.MkdirAll(filepath.Dir(path), 0o755))
 		s.Require().NoError(fs.WriteFile(path, []byte(content), 0o444))
 	}
-	p, err := hostname.Behavior.Provider(
-		platform,
-		host.Host{FS: fs, Exec: e.mock(s.T()), Container: container},
+	p, err := internalbehavior.Lookup(hostname.Behavior.Name()).Provider(
+		internalbehavior.PlatformName(platform),
+		behavior.Host{FS: fs, Exec: e.mock(s.T()), Container: container},
 	)
 	s.Require().NoError(err)
 

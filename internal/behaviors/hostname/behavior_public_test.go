@@ -27,35 +27,15 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch/servertest"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(hostname.Behavior, behavior.Lookup("hostname"))
-				s.Empty(behavior.ValidateBehavior(hostname.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestHeldName sends a request whose name a different machine has through the
@@ -112,7 +92,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), hostname.Behavior)
+				extensiontest.Check(s.T(), hostname.Behavior)
 			},
 		},
 	}

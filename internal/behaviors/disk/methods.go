@@ -23,7 +23,7 @@ package disk
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Get is the usage of each local filesystem of the host.

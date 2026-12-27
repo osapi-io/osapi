@@ -27,7 +27,7 @@ package hostname
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -94,8 +94,8 @@ var Behavior = behavior.Register(behavior.Define(
 // The update compares with the name that gohai reads, through hostname.
 func named(
 	name string,
-) []behavior.HostOption {
-	return []behavior.HostOption{
+) []behavior.ExampleOption {
+	return []behavior.ExampleOption{
 		behavior.Prints("hostname", "localhost\n"),
 		behavior.Prints("hostname -s", "localhost\n"),
 		behavior.PrintsAfter("hostnamectl set-hostname "+name, "hostname", name+"\n"),

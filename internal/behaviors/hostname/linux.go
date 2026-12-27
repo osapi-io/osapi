@@ -26,20 +26,19 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux reads the kernel's hostname and sets it with hostnamectl.
 type linux struct {
 	src       source.Sources
-	h         host.Host
+	h         behavior.Host
 	container bool
 }
 
 // newLinux is the provider on Linux.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{src: h.Sources(), h: h, container: h.Container}, nil
 }
@@ -68,7 +67,7 @@ func (l *linux) SetHostname(
 	if current == name {
 		return false, nil
 	}
-	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "set",
+	if _, err := behavior.Escalate[struct{}](ctx, l.h, Name, "set",
 		StepInput{Name: name}); err != nil {
 		return false, fmt.Errorf("set the hostname: %w", err)
 	}
