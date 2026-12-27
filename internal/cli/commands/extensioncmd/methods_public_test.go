@@ -138,6 +138,9 @@ func (s *MethodsPublicTestSuite) run(
 	if err := s.fail[k]; err != nil {
 		return nil, err
 	}
+	if k == "mod tidy" {
+		s.Equal("-e", args[len(args)-1])
+	}
 	if k == "build" {
 		data, err := s.fs.ReadFile(args[1] + "/extensions.go")
 		s.Require().NoError(err)

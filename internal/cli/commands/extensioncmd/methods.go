@@ -369,13 +369,21 @@ func (r runner) Execute(
 	args ...string,
 ) (out []byte, err error) {
 	// The builder and this command run go -C <dir> <subcommand> ...
-	words := args
-	if len(words) >= 2 && words[0] == "-C" {
-		words = words[2:]
+	at := 0
+	if len(args) >= 2 && args[0] == "-C" {
+		at = 2
 	}
+	words := args[at:]
 	ctx, span := opspan.Start(ctx, tracerName, "extension.go",
 		attribute.String("osapi.subcommand", strings.Join(words[:min(len(words), 1)], " ")))
 	defer func() { err = opspan.End(span, err) }()
+	// The tests of a linked package can import a gen package of the module,
+	// such as a test of the routes of a group, which the first pass has not
+	// written yet. go mod tidy loads them, so it runs with -e, and the build
+	// compiles no test.
+	if len(words) == 2 && words[0] == "mod" && words[1] == "tidy" {
+		args = append(slices.Clone(args), "-e")
+	}
 
 	return r.run(ctx, nil, name, args...)
 }
