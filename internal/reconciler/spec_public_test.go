@@ -58,6 +58,7 @@ var notDSL = map[string]bool{
 	"All":                  true,
 	"Lookup":               true,
 	"RegisterBy":           true,
+	"RegisteredBy":         true,
 	"Unregister":           true,
 	"Buckets":              true,
 	"Modes":                true,

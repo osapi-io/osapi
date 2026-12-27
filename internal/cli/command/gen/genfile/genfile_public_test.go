@@ -299,6 +299,43 @@ func indexOf(
 	return -1
 }
 
+func (s *GenfilePublicTestSuite) TestDir() {
+	tests := []struct {
+		name    string
+		pkg     string
+		wantDir string
+		wantOK  bool
+	}{
+		{
+			name:    "when the package is under the module, its directory is relative",
+			pkg:     "example.com/acme/hello",
+			wantDir: "hello",
+			wantOK:  true,
+		},
+		{
+			name:    "when the package is the module, its directory is .",
+			pkg:     "example.com/acme",
+			wantDir: ".",
+			wantOK:  true,
+		},
+		{
+			name:    "when the package is of a different module, the module does not have it",
+			pkg:     "example.com/acmex/hello",
+			wantDir: "example.com/acmex/hello",
+			wantOK:  false,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			dir, ok := genfile.Dir("example.com/acme", tc.pkg)
+
+			s.Equal(tc.wantDir, dir)
+			s.Equal(tc.wantOK, ok)
+		})
+	}
+}
+
 func TestGenfilePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GenfilePublicTestSuite))
 }

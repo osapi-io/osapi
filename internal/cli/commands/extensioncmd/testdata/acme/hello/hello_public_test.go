@@ -18,69 +18,43 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package main
+package hello_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"example.com/acme/hello"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
-type APITestSuite struct {
+type HelloPublicTestSuite struct {
 	suite.Suite
 }
 
-type sizeIn struct {
-	Size *int `json:"size"`
-}
-
-type sizeOut struct {
-	Changed bool `json:"changed"`
-}
-
-// setSize is a write whose example input has no Go literal: a pointer to an
-// int.
-func setSize(
-	_ context.Context,
-	_ struct{},
-	_ sizeIn,
-) (sizeOut, error) {
-	return sizeOut{}, nil
-}
-
-func (s *APITestSuite) TestResponseCases() {
-	size := 3
-
+// TestBehavior checks the definition, and runs every example and refusal on
+// a fake host with each platform's provider, through the methods, and checks
+// what each changes.
+func (s *HelloPublicTestSuite) TestBehavior() {
 	tests := []struct {
 		name         string
-		b            *behavior.Behavior
-		validateFunc func(cases []httpCase, err error)
+		validateFunc func()
 	}{
 		{
-			name: "when an example's input has no Go literal, it is an error, not a test of the wrong input",
-			b: behavior.Define("size", "No literal", behavior.Node, behavior.API,
-				behavior.Write("set", setSize).Describe("Set it").
-					Example("A size", sizeIn{Size: &size}, sizeOut{}),
-			),
-			validateFunc: func(cases []httpCase, err error) {
-				s.ErrorContains(err, `example "A size": Size: a *int has no Go literal here`)
-				s.Nil(cases)
+			name: "the behavior is registered and valid, and each example holds on each platform",
+			validateFunc: func() {
+				extensiontest.Check(s.T(), hello.Behavior)
 			},
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			cases, err := responseCases(tc.b, tc.b.Method("set"))
-
-			tc.validateFunc(cases, err)
-		})
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
-func TestAPITestSuite(t *testing.T) {
-	suite.Run(t, new(APITestSuite))
+func TestHelloPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(HelloPublicTestSuite))
 }

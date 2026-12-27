@@ -92,7 +92,7 @@ test: linux-tune
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
 go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check md-link-check prose-check"
-go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
+go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check extension-generate-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
 # and the shared 20000 gave 7 shards of over 3 minutes each.
@@ -189,6 +189,60 @@ reconciler-scaffold-check:
     go run . dsl reconciler create --name scaffoldcheck --description "A scaffold check." >/dev/null
     go run . dsl reconciler validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     go test -count=1 ./internal/reconcilers/... ./internal/controller/
+
+# Fail when an extension module that osapi extension generate writes into
+# does not pass its tests, or does not build with osapi xbuild
+#
+# As the scaffold checks do for osapi: the recipe copies the module of
+# internal/cli/commands/extensioncmd/testdata/acme to a temporary
+# directory, with osapi replaced by this checkout. It runs the generators
+# there with go tool osapi, as an author does, and checks that it wrote only
+# the gen directory of each part. Then it runs the tests of the module, then
+# osapi xbuild, and validates the parts in the binary. The checkout itself
+# does not change.
+extension-generate-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root=$PWD
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp -R internal/cli/commands/extensioncmd/testdata/acme "$tmp/acme"
+    cd "$tmp/acme"
+    go mod edit -replace "github.com/osapi-io/osapi=$root"
+    # The module imports its gen packages, which do not exist yet.
+    go mod tidy -e >/dev/null 2>&1
+    sums() { find . -type f ! -name go.mod ! -name go.sum -exec shasum {} + | LC_ALL=C sort -k2; }
+    before=$(sums)
+    go tool osapi extension generate
+    # The generated code of a part is in its gen directory, as a built-in's
+    # is, and the run changes, adds or removes no other file.
+    changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
+    want='./greet/gen/api.go
+    ./greet/gen/api.yaml
+    ./greet/gen/cli.go
+    ./greet/gen/decode.go
+    ./hello/gen/api.go
+    ./hello/gen/api.yaml
+    ./hello/gen/api_public_test.go
+    ./hello/gen/cli.go
+    ./hello/gen/cli_public_test.go
+    ./hello/gen/decode.go
+    ./hello/gen/group.go'
+    if [ "$changed" != "$(sed 's/^ *//' <<<"$want")" ]; then
+        diff <(sed 's/^ *//' <<<"$want") <(echo "$changed") || true
+        echo "osapi extension generate wrote other files than the gen directory of each part" >&2
+        exit 1
+    fi
+    go mod tidy
+    go vet ./...
+    go test -count=1 ./...
+    go tool osapi xbuild --with example.com/acme=. --with "github.com/osapi-io/osapi=$root" \
+        -o "$tmp/osapi" >/dev/null
+    for dsl in behavior endpoint reconciler; do
+        "$tmp/osapi" dsl "$dsl" validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
+    done
+    "$tmp/osapi" client node acme.hello get --help >/dev/null
+    "$tmp/osapi" client acmegreet list --help >/dev/null
 
 # Fail when a behavior's own code is not fully covered
 #

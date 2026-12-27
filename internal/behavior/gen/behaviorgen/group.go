@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package main
+package behaviorgen
 
 import (
 	"fmt"
@@ -36,9 +36,9 @@ import (
 )
 
 const (
-	endpointPath = module + "/pkg/sdk/extension/runtime/endpoint"
-	dispatchPath = module + "/pkg/sdk/extension/runtime/dispatch"
-	typesPath    = module + "/pkg/sdk/types"
+	endpointPath = Module + "/pkg/sdk/extension/runtime/endpoint"
+	dispatchPath = Module + "/pkg/sdk/extension/runtime/dispatch"
+	typesPath    = Module + "/pkg/sdk/types"
 )
 
 // hostnameDoc is the description of the target of each behavior method.
@@ -76,8 +76,9 @@ const (
 // and the method of the group. The endpoint layer makes b's spec from it.
 func groupFile(
 	b *behavior.Behavior,
+	rel string,
 ) (*jen.File, error) {
-	f := genFile(b)
+	f := genFile(b, rel)
 	f.ImportName(endpointPath, "endpoint")
 	f.ImportName(dispatchPath, "dispatch")
 

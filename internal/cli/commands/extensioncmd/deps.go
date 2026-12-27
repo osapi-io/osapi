@@ -18,30 +18,24 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package main
+package extensioncmd
 
 import (
-	"github.com/osapi-io/osapi/internal/behavior"
+	"context"
+
+	"github.com/avfs/avfs"
 )
 
-const (
-	cobraPath       = "github.com/spf13/cobra"
-	commandtestPath = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/commandtest"
-	suitePath       = "github.com/stretchr/testify/suite"
-)
-
-// served is the gen package of each behavior with an API or a CLI, which
-// internal/behaviors/all/gen imports, so a binary gets every behavior's
-// commands and routes with one import.
-func served(
-	bs []*behavior.Behavior,
-) []string {
-	var out []string
-	for _, b := range bs {
-		if b.API || b.CLI {
-			out = append(out, pkgPath(b)+"/gen")
-		}
-	}
-
-	return out
+// Deps is what osapi extension generate uses.
+type Deps struct {
+	// FS is the file system of this computer: the module and the build of
+	// the program of the generators.
+	FS avfs.VFS
+	// Run runs the command name with args and the variables of env added to
+	// the environment of this process, and returns its standard output, as
+	// xbuildcmd.Run does.
+	Run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
+	// Tracer starts the tracer of the command, and gives the function that
+	// flushes its spans.
+	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
 }

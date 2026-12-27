@@ -58,6 +58,7 @@ import (
 	configcmd "github.com/osapi-io/osapi/internal/cli/commands/config"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/endpointdsl"
+	"github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	natsauthcmd "github.com/osapi-io/osapi/internal/cli/commands/natsauth"
@@ -209,6 +210,9 @@ func init() {
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
 		return versioncmd.Deps{Build: buildInfo, Extensions: collectors.ExtensionItems}
+	})
+	command.Provide(extensioncmd.Group, func() extensioncmd.Deps {
+		return extensioncmd.Deps{FS: appFs, Run: xbuildcmd.Run, Tracer: startTracer}
 	})
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
 		return xbuildcmd.Deps{

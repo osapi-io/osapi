@@ -92,6 +92,33 @@ func (s *RegistryPublicTestSuite) TestRegister() {
 	}
 }
 
+func (s *RegistryPublicTestSuite) TestRegisteredBy() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a package registers the reconciler, it is that package",
+			validateFunc: func() {
+				reconciler.Register(reconciler.Define("registeredby", "Does a thing.", handle))
+				defer reconciler.Unregister("registeredby")
+				s.Equal("github.com/osapi-io/osapi/internal/reconciler_test",
+					reconciler.RegisteredBy("registeredby"))
+			},
+		},
+		{
+			name: "when no package registers the name, it is empty",
+			validateFunc: func() {
+				s.Empty(reconciler.RegisteredBy("registrynone"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func (s *RegistryPublicTestSuite) TestAll() {
 	tests := []struct {
 		name string
