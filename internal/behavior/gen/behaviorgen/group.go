@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -152,7 +153,7 @@ func groupFile(
 		// The definition by its name: a behavior written on the extension kit
 		// has a Behavior of the kit's own type.
 		lookup := jen.Qual(dispatchPath, "Lookup").Call(jen.Lit(b.Name))
-		f.Func().Id(handle).Add(params(
+		f.Func().Id(handle).Add(layout.Params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("d").Qual(dispatchPath, "Deps"),
 			jen.Id("in").Id(req),
@@ -236,7 +237,7 @@ func groupFile(
 	}, methods...)
 
 	f.Comment("Group is " + b.Name + " as an endpoint group, which its spec comes from.")
-	f.Var().Id("Group").Op("=").Qual(endpointPath, "Define").Add(multi("(", ")", opts...))
+	f.Var().Id("Group").Op("=").Qual(endpointPath, "Define").Add(layout.Multi("(", ")", opts...))
 	f.Line()
 	// The behavior runtime prints each method's answer as the result
 	// table, so the group registers no printer of its own.
