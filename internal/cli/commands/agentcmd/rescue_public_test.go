@@ -42,6 +42,9 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
+	// The rescue of netconfig is a declaration of the behavior, so the
+	// tests of a netplan change register it.
+	_ "github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"

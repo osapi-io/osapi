@@ -113,7 +113,8 @@ each one:
     deployed file (`FileState`) and the providers of the required behaviors
     (`Required`). `ReadsFiles` declares what the code of a provider reads, for
     the policy of the agent. `KeepsState` declares a behavior whose providers
-    keep a record in `FileState`.
+    keep a record in `FileState`. `Rescues` declares how the rescue of a pending
+    change puts the config of a provider back.
   - The tests: `Provider` builds a provider on a `Host` that a test gives, with
     mocks of the required ones, and `Build` builds it as the agent does.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
@@ -121,7 +122,10 @@ each one:
   failure of the controller with `Internal`, and a status with its output with
   `Answer`.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a
-  reconciler and its handler.
+  reconciler and its handler. `Watch` and `WatchKeys` put the keys of a bucket
+  of osapi in its queue. `Fix` runs a method of a behavior as the API runs it,
+  with the permissions that `Allows` gives the reconciler, and writes an audit
+  entry.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
   fails a test with each problem of a behavior, and `Problems(b)` returns them.
   `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of

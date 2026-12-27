@@ -125,6 +125,9 @@ type Behavior struct {
 	// the agent, past what they write and what gohai reads, declared with
 	// ReadsFiles. The policy of the agent lets it read them.
 	ReadFiles []string
+	// Rescuers are the rescues of its providers by platform, declared with
+	// Rescues, for a write that is a pending change.
+	Rescuers map[PlatformName]Rescue
 	// KeepsState is set when its providers keep a record in the file-state
 	// bucket, declared with KeepsState.
 	KeepsState bool

@@ -99,6 +99,16 @@ var Behavior = behavior.Register(behavior.Define(
 	// move them.
 	behavior.Writes(DefaultDir+"/"+rescue.SysctlFiles),
 	// The other files that set a parameter, which sysctl --system reads.
+	// sysctl has no command that loads a tree of files: the rescue puts the
+	// conf file back, or removes it, and sets the key to the value that the
+	// unit kept. behaviors.sysctl.dir moves the conf files, and the rescue
+	// moves with them.
+	behavior.Rescues(behavior.PlatformLinux, behavior.Rescue{
+		ConfigDir: DefaultDir,
+		Files:     rescue.SysctlFiles,
+		Key:       rescue.SysctlKeyOf,
+		Perm:      0o644,
+	}),
 	behavior.ReadsFiles(
 		"/etc/sysctl.conf",
 		"/lib/sysctl.d",

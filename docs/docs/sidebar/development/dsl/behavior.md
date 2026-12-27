@@ -278,6 +278,17 @@ such call is a file span in a trace. "\*" is the path that the caller names.
 Use: For each path, also when a required behavior, such as managedfile, does the
 write.
 
+### `Rescues(platform, behavior.Rescue{ConfigDir, Files, Command, ...})`
+
+Declares how the rescue of a pending change puts back the config of the provider
+of platform, and applies it: the directory, the files of osapi in it, and the
+commands that the rescue runs. A host whose platform has no Rescue gets the one
+of linux.
+
+Use: For a write that can cut the host off, such as a change of the network or
+of a kernel parameter: the agent starts a rescue unit, and the rescue puts the
+config back unless the change is confirmed.
+
 ### `ReadsFiles("/etc/sysctl.conf")`
 
 Lists the files and the directories that the code of the providers reads as the
