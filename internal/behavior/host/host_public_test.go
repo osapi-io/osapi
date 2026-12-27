@@ -311,7 +311,9 @@ func (s *HostPublicTestSuite) TestBuild() {
 		return behavior.Define("user", "Users", behavior.Node,
 			behavior.Requires(filesB),
 			behavior.Platform("debian", func(h host.Host) (user, error) {
-				return user{files: host.Require[files](h, filesB)}, nil
+				f, _ := h.Required[filesB.Name].(files)
+
+				return user{files: f}, nil
 			}),
 		)
 	}
@@ -408,7 +410,9 @@ func (s *HostPublicTestSuite) TestBuilder() {
 		return behavior.Define(name, name, behavior.Node,
 			behavior.Requires(store),
 			behavior.Platform("debian", func(h host.Host) (*counted, error) {
-				return host.Require[*counted](h, store), nil
+				c, _ := h.Required[store.Name].(*counted)
+
+				return c, nil
 			}),
 		)
 	}
@@ -613,28 +617,6 @@ type files struct{ dir string }
 
 // user is a provider built on files.
 type user struct{ files files }
-
-func (s *HostPublicTestSuite) TestRequire() {
-	b := behavior.Define("files", "Files")
-	tests := []struct {
-		name string
-		h    host.Host
-		want files
-	}{
-		{
-			name: "a built provider is the answer",
-			h:    host.Host{Required: map[string]any{"files": files{dir: "/srv"}}},
-			want: files{dir: "/srv"},
-		},
-		{name: "a provider not built reads as the zero value"},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, host.Require[files](tc.h, b))
-		})
-	}
-}
 
 func (s *HostPublicTestSuite) TestEscalate() {
 	tests := []struct {

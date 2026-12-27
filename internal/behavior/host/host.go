@@ -96,7 +96,7 @@ type Host struct {
 	// behavior.Config, or its defaults before the config is read.
 	Settings any
 	// Required are the providers of the behaviors this one requires, by
-	// behavior name, built for the same host. Require reads one.
+	// behavior name, built for the same host. Require of the kit reads one.
 	Required map[string]any
 	// Facts are the agent's facts, typed, for a template that a provider
 	// renders with behavior.Render. The agent gives the facts it collected
@@ -339,19 +339,6 @@ type Exec interface {
 		cwd string,
 		timeout int,
 	) (*exec.CmdResult, error)
-}
-
-// Require is the provider of a behavior that h's behavior declared with
-// behavior.Requires, as P, its provider type. It is the zero value when that
-// behavior has no provider on this platform, which a builder answers with
-// behavior.ErrUnsupported.
-func Require[P any](
-	h Host,
-	b *behavior.Behavior,
-) P {
-	p, _ := h.Required[b.Name].(P)
-
-	return p
 }
 
 // Settings is h's settings as T, the struct the behavior passed to
