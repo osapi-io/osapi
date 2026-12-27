@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ChainPublicTestSuite struct {
@@ -236,6 +237,12 @@ func (s *ChainPublicTestSuite) TestCall() {
 				h := behavior.Host{Required: map[string]any{"acme.base": g}}
 				s.Same(g, behavior.Require[*greeter](h, b))
 				s.Nil(behavior.Require[*greeter](behavior.Host{}, b))
+			},
+		},
+		{
+			name: "when a reconciler allows a method of the behavior, it is the permission of the behavior",
+			validateFunc: func(b *behavior.Behavior) {
+				s.Equal(types.Permission("acme.base:write"), b.Permission(types.VerbWrite))
 			},
 		},
 		{
