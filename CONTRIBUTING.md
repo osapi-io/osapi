@@ -384,11 +384,27 @@ The generators that use jen:
   the tests of each behavior.
 - `osapi dsl behavior create` writes the first files of a new behavior, from
   `internal/behavior/scaffold_files.go`.
-- `internal/cli/command/gen` writes the CLI commands of each local group, each
-  endpoint group and each behavior.
+- `internal/cli/command/gen/commandgen` writes the CLI commands of each local
+  group, each endpoint group and each behavior. `internal/cli/command/gen` runs
+  it for the local groups.
 - `osapi dsl command create` writes the first files of a new local group, from
   `internal/cli/command/scaffold_files.go`, with golden copies in
   `internal/cli/command/testdata/scaffold/`.
+
+Each generator has one layout. `<domain>/gen/` is the generator program, the
+package main that `go generate` runs, such as
+`internal/controller/endpoint/gen`. Its library parts are
+`<domain>/gen/<what>gen`, named for what each writes, such as `routegen`,
+`specgen` and `behaviorgen`. The generated output of a definition is in a `gen/`
+directory beside it, such as `internal/behaviors/timezone/gen/`, and each file
+starts with the `DO NOT EDIT` header. These are the exceptions:
+
+- `internal/behavior/gen/group` is a second program. It reads the endpoint group
+  that the gen package of the first program registers, so it runs in a build of
+  its own, after the first.
+- A library part that writes no file is named for what it holds: `layout`, the
+  house layout of a jen group, and `sdkmodel`, the model of the SDK that its
+  writers read.
 
 A generator built with jen is hard to read as the code that it writes. Thus the
 output of `osapi dsl behavior create` has golden copies in
