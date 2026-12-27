@@ -289,10 +289,10 @@ that no tag can say, such as "not found", or a check the provider makes as well,
 such as of a program's argument, holds with the provider's error.
 
 Work that two behaviors share is a building block, not a copy. A building block
-is public: its package is `pkg/sdk/extension/blocks/<name>`, as managedfile,
+is public: its package is `pkg/sdk/extension/behaviors/<name>`, as managedfile,
 object and netconfig are, so an extension calls it with its types.
 `osapi dsl behavior create` writes under `internal/behaviors`; move the package
-of a new block to `pkg/sdk/extension/blocks/<name>`, with its import in
+of a new block to `pkg/sdk/extension/behaviors/<name>`, with its import in
 `internal/behaviors/all`. The internal `netconfig` behavior keeps the network
 config of an interface in three parts: interface writes the config part, dns the
 dns part, and route the routes part. dns, interface and route require it. On the

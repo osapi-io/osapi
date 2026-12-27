@@ -28,8 +28,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile/mocks"
 )
 
 type MethodsPublicTestSuite struct {

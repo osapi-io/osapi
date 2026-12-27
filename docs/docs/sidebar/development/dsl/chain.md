@@ -47,8 +47,8 @@ Requires, the behavior.Require and a field of the provider; you write each Call.
 
 ### `A building block in an extension`
 
-The package of each building block is under pkg/sdk/extension/blocks, such as
-pkg/sdk/extension/blocks/managedfile. It has the Behavior, the Provider, the
+The package of each building block is under pkg/sdk/extension/behaviors, such as
+pkg/sdk/extension/behaviors/managedfile. It has the Behavior, the Provider, the
 methods and their types of the block. Thus an extension requires and calls a
 block with its types, as a built-in does.
 
@@ -60,7 +60,7 @@ behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).
 ### `Make a building block`
 
 Generic work that no block does yet becomes a new internal behavior. A block is
-public, so its package is pkg/sdk/extension/blocks/&lt;name&gt;: osapi dsl
+public, so its package is pkg/sdk/extension/behaviors/&lt;name&gt;: osapi dsl
 behavior create writes under internal/behaviors, and the author moves the
 package there. The behavior that needs it requires it.
 
@@ -128,8 +128,8 @@ Files osapi writes on a host and keeps a record of. Methods: get, status,
 update, delete.
 
 Use: Require it, and call its methods with Call. An extension imports its
-package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile. osapi
-dsl behavior get --name managedfile shows its inputs.
+package, github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile.
+osapi dsl behavior get --name managedfile shows its inputs.
 
 ### `netconfig`
 
@@ -137,8 +137,8 @@ The network config of an interface that osapi keeps, written and applied.
 Methods: update, delete, get.
 
 Use: Require it, and call its methods with Call. An extension imports its
-package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig. osapi dsl
-behavior get --name netconfig shows its inputs.
+package, github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig. osapi
+dsl behavior get --name netconfig shows its inputs.
 
 ### `object`
 
@@ -146,7 +146,7 @@ The objects of the object store of the fleet, such as a file uploaded with osapi
 client file upload. Methods: get.
 
 Use: Require it, and call its methods with Call. An extension imports its
-package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object. osapi dsl
+package, github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object. osapi dsl
 behavior get --name object shows its inputs.
 
 ## Not supported yet

@@ -32,8 +32,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 )
 
 // initsys.SystemdDir is where systemd reads the units of the administrator, and prefix

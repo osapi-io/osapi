@@ -39,8 +39,8 @@ import (
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile/mocks"
 )
 
 type StepsPublicTestSuite struct {

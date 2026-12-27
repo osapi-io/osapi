@@ -137,14 +137,14 @@ each one:
 
 - The building blocks, which a behavior requires and calls with their types:
 
-  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile`: a file
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile`: a file
     that osapi manages. `Steps` declares the privileged steps that write the
     paths of the behavior, and `Through` gives the provider that writes through
     them.
-  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object`: an object of
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object`: an object of
     the object store of osapi.
-  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig`: the netplan
-    or NetworkManager file of an interface.
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig`: the
+    netplan or NetworkManager file of an interface.
 
   Each has `Behavior`, `Provider`, its methods and their types:
   `behavior.Requires(managedfile.Behavior)`,

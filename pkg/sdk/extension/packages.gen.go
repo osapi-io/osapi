@@ -1059,7 +1059,7 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "WriteInput",
 		}},
-		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile",
 		Synopsis: "Package managedfile is the managedfile behavior: files osapi writes on a host and keeps a record of, so it can tell its own files from the rest, leave a file alone when it already holds what was asked, and stop managing one.",
 	}, {
 		Doc:  "Package netconfig is the netconfig behavior: the network config of an\ninterface that osapi keeps, in parts that the dns, interface and route\nbehaviors write, applied with the network program of the host's family.",
@@ -1200,7 +1200,7 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "UpdateInput",
 		}},
-		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig",
 		Synopsis: "Package netconfig is the netconfig behavior: the network config of an interface that osapi keeps, in parts that the dns, interface and route behaviors write, applied with the network program of the host's family.",
 	}, {
 		Doc:  "Package object is the object behavior: the objects of the Object Store of\nthe fleet, which other behaviors read, such as the content of a file.",
@@ -1231,7 +1231,7 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "Provider",
 		}},
-		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object",
 		Synopsis: "Package object is the object behavior: the objects of the Object Store of the fleet, which other behaviors read, such as the content of a file.",
 	}, {
 		Doc:  "Package endpoint is the DSL of an osapi endpoint group: the routes of the\ncontroller that are not the methods of a behavior, such as the Cluster\nspec. A group is a Go value, and osapi builds each other part from it: the\nroutes, the permission of each one, the API spec, the CLI commands and\ntheir docs pages.\n\nThe built-in groups of osapi and the groups of an extension are written\nwith this package in the same way:\n\n\tvar Group = endpoint.Register(endpoint.Define(\n\t\t\"acme.notes\", \"The notes of the fleet\",\n\t\tendpoint.Area(types.AreaFleet),\n\t\tendpoint.Tag(\"acme_notes\", \"Notes\", \"Read the notes of the fleet.\"),\n\t\tendpoint.Uses[Deps](),\n\t\tendpoint.Get[GetInput, Notes](\"get\").\n\t\t\tHandle(Get).\n\t\t\tID(\"GetAcmeNotes\").\n\t\t\tDescribe(\"Get the notes\").\n\t\t\tReturns(\"The notes.\"),\n\t))\n\nA method is a function of its deps, its input and its output: Handle\nnames it. The controller gives the deps of the group, the struct that\nUses names, when it starts.",

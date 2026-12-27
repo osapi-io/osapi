@@ -30,7 +30,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rescue"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 

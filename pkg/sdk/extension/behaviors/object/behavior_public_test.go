@@ -18,47 +18,41 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netconfig_test
+package object_test
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
-type OthersPublicTestSuite struct {
+type BehaviorPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *OthersPublicTestSuite) TestOthers() {
+// TestExamples runs every example and refusal on a fake host with each
+// platform's provider, through the methods, and checks what each changes.
+func (s *BehaviorPublicTestSuite) TestExamples() {
 	tests := []struct {
-		name    string
-		matches []string
-		want    string
+		name         string
+		validateFunc func()
 	}{
 		{
-			name:    "when the definition matches other interfaces",
-			matches: []string{"enp0s1", "enp0s2", "enp0s3"},
-			want:    "enp0s1, enp0s3",
-		},
-		{
-			name:    "when the definition matches only the name",
-			matches: []string{"enp0s2"},
-			want:    "any interface it matches later",
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				extensiontest.Check(s.T(), object.Behavior)
+			},
 		},
 	}
+
 	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(
-				tc.want,
-				netconfig.ExportOthers(netconfig.ExportDefinition{Matches: tc.matches}, "enp0s2"),
-			)
-		})
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
-func TestOthersPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(OthersPublicTestSuite))
+func TestBehaviorPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(BehaviorPublicTestSuite))
 }

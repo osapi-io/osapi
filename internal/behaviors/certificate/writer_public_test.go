@@ -37,10 +37,10 @@ import (
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	managedfilemocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
-	objectmocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	managedfilemocks "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
+	objectmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object/mocks"
 )
 
 const (

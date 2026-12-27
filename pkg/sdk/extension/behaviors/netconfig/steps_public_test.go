@@ -35,7 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 )
 
 type StepsPublicTestSuite struct {

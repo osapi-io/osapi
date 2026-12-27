@@ -31,8 +31,8 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 )
 
 // prefix starts the file name of each CA that osapi deploys. A CA of the

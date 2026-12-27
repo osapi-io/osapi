@@ -572,7 +572,7 @@ func Call[P any, In any, Out any](
 }
 
 // Func is the name of the method's Go function, such as
-// github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile.Update.
+// github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile.Update.
 func (m *Method) Func() string {
 	return m.fn
 }
@@ -615,13 +615,13 @@ var ChainSpec = guide.Spec{
 		{
 			Kind: KindCompose,
 			Name: "A building block in an extension",
-			Does: "The package of each building block is under pkg/sdk/extension/blocks, such as pkg/sdk/extension/blocks/managedfile. It has the Behavior, the Provider, the methods and their types of the block. Thus an extension requires and calls a block with its types, as a built-in does.",
+			Does: "The package of each building block is under pkg/sdk/extension/behaviors, such as pkg/sdk/extension/behaviors/managedfile. It has the Behavior, the Provider, the methods and their types of the block. Thus an extension requires and calls a block with its types, as a built-in does.",
 			When: "In a behavior of an extension that uses a block: behavior.Requires(managedfile.Behavior), behavior.Require[managedfile.Provider](h, managedfile.Behavior), and behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).",
 		},
 		{
 			Kind: KindCompose,
 			Name: "Make a building block",
-			Does: "Generic work that no block does yet becomes a new internal behavior. A block is public, so its package is pkg/sdk/extension/blocks/<name>: osapi dsl behavior create writes under internal/behaviors, and the author moves the package there. The behavior that needs it requires it.",
+			Does: "Generic work that no block does yet becomes a new internal behavior. A block is public, so its package is pkg/sdk/extension/behaviors/<name>: osapi dsl behavior create writes under internal/behaviors, and the author moves the package there. The behavior that needs it requires it.",
 			When: "When the work is not about the one thing that the behavior manages, or a second behavior would need it.",
 		},
 		{

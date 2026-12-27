@@ -296,7 +296,7 @@ provider checks for it.
 
 `linux_public_test.go` tests what an example cannot show, such as an error of
 `managedfile`. The mock of a required behavior is the mock of its provider, from
-`pkg/sdk/extension/blocks/managedfile/mocks`. It has the methods of
+`pkg/sdk/extension/behaviors/managedfile/mocks`. It has the methods of
 `managedfile.Provider`, such as `Write` and `Read`, not the methods of the
 behavior, such as `update`. `behavior.Call` maps one to the other:
 

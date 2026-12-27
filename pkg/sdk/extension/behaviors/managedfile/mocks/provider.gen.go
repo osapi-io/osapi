@@ -13,7 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
-	managedfile "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	managedfile "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	gomock "go.uber.org/mock/gomock"
 )
 

@@ -20,7 +20,7 @@
 
 package route
 
-import "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+import "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 
 // ExportNewLinux exposes newLinux for testing.
 var ExportNewLinux = newLinux

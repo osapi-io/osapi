@@ -58,7 +58,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/updatepackages"
 	_ "github.com/osapi-io/osapi/internal/behaviors/uptime"
 	_ "github.com/osapi-io/osapi/internal/behaviors/user"
-	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
-	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 )

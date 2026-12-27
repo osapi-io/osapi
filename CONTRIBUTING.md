@@ -125,7 +125,9 @@ just deps
 - **`internal/behaviors/`.** The behaviors. Each behavior is a directory. Its
   definition builds its routes, agent dispatch, commands, spec and docs.
   [Building a behavior][building-a-behavior] gives the layout that each behavior
-  follows.
+  follows. A behavior that others require, such as managedfile, is in
+  `pkg/sdk/extension/behaviors/<name>/`, so that an extension can require it
+  too.
 - **`internal/behavior/`.** The framework that defines behaviors, and its tools:
   the host that a provider is built from, the test harnesses, the spec builder
   and the generator. `command/` runs the generated commands, and `server/`
