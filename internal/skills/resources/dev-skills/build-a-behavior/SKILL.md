@@ -303,12 +303,12 @@ NetworkManager refuses the keyfile, the file gets back the content that it had.
 asks gohai whether the host has an interface.
 
 A provider reads the host through gohai, never directly. Find the fact under
-"gohai collectors" in `osapi dsl behavior spec get`. Build that collector in the
-builder with the constructor that the spec gives, such as
-`dns.NewWith(h.Sources())`, so the provider reads the host that the agent or the
-test gives. Each example's fake host gives what the collector reads: an `Exists`
-for each file and a `Prints` for each command that the spec lists for the
-platform. A fact that no collector has is a change to gohai first, by its
+"gohai collectors" in `osapi dsl behavior spec get`. Read it with the key of its
+collector, such as `dns.Key.Collect(ctx, h.Sources(), nil)`, which gives the
+typed `*dns.Info`. Thus the provider reads the host that the agent or the test
+gives. Each example's fake host gives what the collector reads: an `Exists` for
+each file and a `Prints` for each command that the spec lists for the platform.
+A fact that no collector has is a change to gohai first, by its
 `docs/adding-a-collector.md`. Do not read the file or run the command in osapi
 to work around a missing fact.
 
