@@ -81,6 +81,8 @@ func (s *RegistryPublicTestSuite) TestRegister() {
 			}
 
 			s.Same(d, reconciler.Lookup("registrytest"))
+			s.Equal(pkg, reconciler.RegisteredBy("registrytest"))
+			s.Empty(reconciler.RegisteredBy("registrynone"))
 			err := wiring.Take()
 			if tc.wantErr == "" {
 				s.NoError(err)

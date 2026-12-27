@@ -124,6 +124,19 @@ func Lookup(
 	return registry[name]
 }
 
+// RegisteredBy is the package that registered the reconciler with name,
+// or "" when no package registered it. osapi extension generate reads it to
+// find the reconcilers of a module, as a Definition has no type of its
+// package.
+func RegisteredBy(
+	name string,
+) string {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	return registeredBy[name]
+}
+
 // Unregister removes the reconciler with name from the registry. A test that
 // registers one of its own removes it when it ends, so that a second run
 // of the test registers it again.

@@ -26,8 +26,13 @@ var sampleGenerate = GenerateOutput{
 	Module: "github.com/acme/osapi-hello",
 	Dir:    "/home/alice/osapi-hello",
 	OSAPI:  "v1.4.0",
+	Parts: []Part{
+		{Kind: "behavior", Name: "acme.hello"},
+		{Kind: "endpoint group", Name: "acmegreet"},
+		{Kind: "reconciler", Name: "acme-tick"},
+	},
 	Generated: []string{
-		"github.com/acme/osapi-hello/greeting/gen",
+		"github.com/acme/osapi-hello/greet/gen",
 		"github.com/acme/osapi-hello/hello/gen",
 	},
 	Next: []Step{

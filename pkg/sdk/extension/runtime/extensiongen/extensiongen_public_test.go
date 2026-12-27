@@ -22,12 +22,17 @@ package extensiongen_test
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 )
@@ -39,13 +44,18 @@ type ExtensiongenPublicTestSuite struct {
 // osapi is the module of osapi, whose built-in parts the program links.
 const osapi = "github.com/osapi-io/osapi"
 
+// testPackage is the package of the test, which registers the parts of its
+// rows.
+const testPackage = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen_test"
+
 func (s *ExtensiongenPublicTestSuite) TestMain() {
 	tests := []struct {
 		name         string
 		args         func(root string) []string
 		setup        func()
+		stdout       io.Writer
 		wantCode     int
-		validateFunc func(root string, stderr string)
+		validateFunc func(root string, stdout string, stderr string)
 	}{
 		{
 			name: "when the pass of the parts runs, each behavior gets its group",
@@ -53,11 +63,83 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				return []string{"--root", root, "--module", osapi, "--pass", extensiongen.PassParts}
 			},
 			wantCode: 0,
-			validateFunc: func(root string, _ string) {
+			validateFunc: func(root string, _ string, _ string) {
 				s.FileExists(filepath.Join(root, "internal/behaviors/timezone/gen/group.go"))
 				s.FileExists(
 					filepath.Join(root, "internal/controller/endpoints/cluster/gen/api.go"),
 				)
+			},
+		},
+		{
+			name: "when the pass of the parts runs, it writes the parts of the module",
+			args: func(root string) []string {
+				return []string{"--root", root, "--module", osapi, "--pass", extensiongen.PassParts}
+			},
+			wantCode: 0,
+			validateFunc: func(_ string, stdout string, _ string) {
+				var got extensiongen.Parts
+				s.Require().NoError(json.Unmarshal([]byte(stdout), &got))
+				s.Contains(got.Behaviors, "timezone")
+				s.Contains(got.Groups, "cluster")
+			},
+		},
+		{
+			name: "when the module registers only a reconciler, the parts have it",
+			args: func(root string) []string {
+				return []string{
+					"--root",
+					root,
+					"--module",
+					testPackage,
+					"--pass",
+					extensiongen.PassParts,
+				}
+			},
+			setup: func() {
+				reconciler.Register(reconciler.Define("acme-tick", "Does nothing.",
+					func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					}))
+			},
+			wantCode: 0,
+			validateFunc: func(_ string, stdout string, _ string) {
+				s.JSONEq(`{"behaviors":[],"groups":[],"reconcilers":["acme-tick"]}`, stdout)
+				reconciler.Unregister("acme-tick")
+			},
+		},
+		{
+			name: "when the parts cannot be written, the pass fails",
+			args: func(root string) []string {
+				return []string{
+					"--root",
+					root,
+					"--module",
+					"example.com/none",
+					"--pass",
+					extensiongen.PassParts,
+				}
+			},
+			stdout:   failing{},
+			wantCode: 1,
+			validateFunc: func(_ string, _ string, stderr string) {
+				s.Contains(stderr, "write the parts: closed")
+			},
+		},
+		{
+			name: "when the module registers no part, the parts are empty",
+			args: func(root string) []string {
+				return []string{
+					"--root",
+					root,
+					"--module",
+					"example.com/none",
+					"--pass",
+					extensiongen.PassParts,
+				}
+			},
+			wantCode: 0,
+			validateFunc: func(_ string, stdout string, _ string) {
+				s.JSONEq(`{"behaviors":[],"groups":[],"reconcilers":[]}`, stdout)
 			},
 		},
 		{
@@ -73,7 +155,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				}
 			},
 			wantCode: 0,
-			validateFunc: func(root string, _ string) {
+			validateFunc: func(root string, _ string, _ string) {
 				entries, err := os.ReadDir(root)
 				s.Require().NoError(err)
 				s.Empty(entries)
@@ -92,7 +174,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				}
 			},
 			wantCode: 1,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "has no endpoint group")
 			},
 		},
@@ -105,7 +187,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				return []string{"--root", file, "--module", osapi, "--pass", extensiongen.PassParts}
 			},
 			wantCode: 1,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "osapi extension generate:")
 			},
 		},
@@ -121,7 +203,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				}
 			},
 			wantCode: 1,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "osapi extension generate:")
 			},
 		},
@@ -134,7 +216,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				wiring.Duplicate("behavior", "acme.twice", "example.com/a", "example.com/b")
 			},
 			wantCode: 1,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "acme.twice")
 			},
 		},
@@ -144,7 +226,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				return []string{"--root", root, "--module", osapi, "--pass", "all"}
 			},
 			wantCode: 1,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, `no pass "all"`)
 			},
 		},
@@ -152,7 +234,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			name:     "when a flag is not one, the code is 2",
 			args:     func(string) []string { return []string{"--nope"} },
 			wantCode: 2,
-			validateFunc: func(_ string, stderr string) {
+			validateFunc: func(_ string, _ string, stderr string) {
 				s.Contains(stderr, "nope")
 			},
 		},
@@ -164,15 +246,24 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			if tc.setup != nil {
 				tc.setup()
 			}
-			var stderr bytes.Buffer
+			var stdout, stderr bytes.Buffer
+			var out io.Writer = &stdout
+			if tc.stdout != nil {
+				out = tc.stdout
+			}
 
-			code := extensiongen.Main(tc.args(root), &stderr)
+			code := extensiongen.Main(tc.args(root), out, &stderr)
 
 			s.Equal(tc.wantCode, code)
-			tc.validateFunc(root, stderr.String())
+			tc.validateFunc(root, stdout.String(), stderr.String())
 		})
 	}
 }
+
+// failing is a standard output that is closed.
+type failing struct{}
+
+func (failing) Write([]byte) (int, error) { return 0, errors.New("closed") }
 
 func TestExtensiongenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ExtensiongenPublicTestSuite))

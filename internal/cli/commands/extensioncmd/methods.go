@@ -22,6 +22,7 @@ package extensioncmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -55,7 +56,7 @@ import (
 )
 
 func main() {
-	os.Exit(extensiongen.Main(os.Args[1:], os.Stderr))
+	os.Exit(extensiongen.Main(os.Args[1:], os.Stdout, os.Stderr))
 }
 `
 
@@ -115,28 +116,63 @@ func Generate(
 	}()
 	bin := filepath.Join(tmp, "generate")
 	p := pass{d: d, r: r, program: program, bin: bin, dir: dir, module: module}
-	if err := p.run(ctx, extensiongen.PassParts, parts); err != nil {
+	text, err := p.run(ctx, extensiongen.PassParts, parts)
+	if err != nil {
 		return GenerateOutput{}, err
 	}
+	var found extensiongen.Parts
+	if err := json.Unmarshal(text, &found); err != nil {
+		return GenerateOutput{}, fmt.Errorf("read the parts of the pass parts: %w", err)
+	}
+	out = GenerateOutput{Module: module, Dir: dir, OSAPI: from, Parts: partsOf(found)}
+	if len(out.Parts) == 0 {
+		return GenerateOutput{}, fmt.Errorf(
+			"the module %s registers no part of osapi: register a behavior, an endpoint "+
+				"group or a reconciler in the init of a package of the module", module)
+	}
+	xbuildStep := Step{Step: "osapi xbuild --with " + module + "=" + dir}
 	if pkgs, err = packages(ctx, r, dir); err != nil {
 		return GenerateOutput{}, err
 	}
-	gens := generated(pkgs, module)
-	if err := p.run(ctx, extensiongen.PassGroups, append(parts, gens...)); err != nil {
+	out.Generated = generated(pkgs, module)
+	// A reconciler, or a behavior with no API and no CLI, has no generated
+	// code.
+	if len(out.Generated) == 0 {
+		out.Next = []Step{xbuildStep}
+
+		return out, nil
+	}
+	if _, err := p.run(ctx, extensiongen.PassGroups, append(parts, out.Generated...)); err != nil {
 		return GenerateOutput{}, err
 	}
+	out.Next = []Step{
+		{Step: "go test ./..."},
+		{Step: "git add each gen directory, and commit"},
+		xbuildStep,
+	}
 
-	return GenerateOutput{
-		Module:    module,
-		Dir:       dir,
-		OSAPI:     from,
-		Generated: gens,
-		Next: []Step{
-			{Step: "go test ./..."},
-			{Step: "git add each gen directory, and commit"},
-			{Step: "osapi xbuild --with " + module + "=" + dir},
-		},
-	}, nil
+	return out, nil
+}
+
+// partsOf are the parts of found, by kind.
+func partsOf(
+	found extensiongen.Parts,
+) []Part {
+	out := []Part{}
+	for _, k := range []struct {
+		kind  string
+		names []string
+	}{
+		{"behavior", found.Behaviors},
+		{"endpoint group", found.Groups},
+		{"reconciler", found.Reconcilers},
+	} {
+		for _, n := range k.names {
+			out = append(out, Part{Kind: k.kind, Name: n})
+		}
+	}
+
+	return out
 }
 
 // moduleOf is the path and the directory of the module that dir is in.
@@ -215,7 +251,9 @@ func packages(
 		return nil, fmt.Errorf("list the packages of the module: %w", err)
 	}
 	var out []pkg
-	for line := range strings.Lines(strings.TrimSpace(string(text))) {
+	// A package that imports nothing ends its line with a tab, which a trim
+	// of the whole text would cut.
+	for line := range strings.Lines(string(text)) {
 		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
 		if len(fields) != 4 {
 			continue
@@ -259,7 +297,7 @@ func generated(
 	pkgs []pkg,
 	module string,
 ) []string {
-	var out []string
+	out := []string{}
 	for _, p := range pkgs {
 		if p.files > 0 && isGen(p.path, module) {
 			out = append(out, p.path)
@@ -288,12 +326,13 @@ type pass struct {
 	module  string
 }
 
-// run builds the program with pkgs of the module, and runs the pass name.
+// run builds the program with pkgs of the module, runs the pass name, and
+// returns its standard output.
 func (p pass) run(
 	ctx context.Context,
 	name string,
 	pkgs []string,
-) (err error) {
+) (out []byte, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "extension.pass",
 		attribute.String("osapi.pass", name))
 	defer func() { err = opspan.End(span, err) }()
@@ -307,14 +346,14 @@ func (p pass) run(
 		o.With = append(o.With, xbuild.With{Package: path, Dir: p.dir})
 	}
 	if err := xbuild.Build(ctx, p.d.FS, p.r, o); err != nil {
-		return fmt.Errorf("build the generators for the pass %s: %w", name, err)
+		return nil, fmt.Errorf("build the generators for the pass %s: %w", name, err)
 	}
-	if _, err := p.d.Run(ctx, nil, p.bin,
-		"--root", p.dir, "--module", p.module, "--pass", name); err != nil {
-		return fmt.Errorf("the pass %s: %w", name, err)
+	out, err = p.d.Run(ctx, nil, p.bin, "--root", p.dir, "--module", p.module, "--pass", name)
+	if err != nil {
+		return nil, fmt.Errorf("the pass %s: %w", name, err)
 	}
 
-	return nil
+	return out, nil
 }
 
 // runner is the source.Runner of the go command: each run is a span

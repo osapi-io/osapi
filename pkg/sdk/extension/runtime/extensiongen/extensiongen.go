@@ -32,19 +32,23 @@
 package extensiongen
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/gen/behaviorgen"
 	// The built-in behaviors register, so a behavior of the extension that
 	// requires one resolves.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/groupgen"
 	// The built-in groups register, as each binary of osapi has them.
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	// The validators register, which the examples of a behavior check.
 	_ "github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -62,12 +66,23 @@ const (
 	PassGroups = "groups"
 )
 
+// Parts are the names of the parts that the packages of a module register,
+// by kind. The pass of the parts writes them to its standard output, as
+// JSON, so osapi extension generate knows a module that registers none.
+type Parts struct {
+	Behaviors   []string `json:"behaviors"`
+	Groups      []string `json:"groups"`
+	Reconcilers []string `json:"reconcilers"`
+}
+
 // Main runs one pass of the generators on the parts of the module --module,
 // in the directory --root, and returns the exit code of the program: 0, 1
-// when the pass fails, or 2 for a flag that it does not know. It writes the
-// error to stderr.
+// when the pass fails, or 2 for a flag that it does not know. The pass of
+// the parts writes the Parts of the module to stdout. Main writes the error
+// to stderr.
 func Main(
 	args []string,
+	stdout io.Writer,
 	stderr io.Writer,
 ) int {
 	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
@@ -81,7 +96,7 @@ func Main(
 	// A generated page shows each time in UTC, so it does not change with
 	// the time zone of the computer that writes it.
 	time.Local = time.UTC
-	if err := run(*root, *module, *pass); err != nil {
+	if err := run(*root, *module, *pass, stdout); err != nil {
 		fmt.Fprintln(stderr, "osapi extension generate:", err)
 
 		return 1
@@ -95,6 +110,7 @@ func run(
 	root string,
 	module string,
 	pass string,
+	stdout io.Writer,
 ) error {
 	// A name registered twice, or a behavior that requires one that no
 	// package registers, stops the pass, as it stops the start of osapi.
@@ -110,6 +126,9 @@ func run(
 		if _, err := groupgen.Write(w, module); err != nil {
 			return err
 		}
+		if err := json.NewEncoder(stdout).Encode(partsOf(module)); err != nil {
+			return fmt.Errorf("write the parts: %w", err)
+		}
 	case PassGroups:
 		if _, err := behaviorgen.Groups(w, module); err != nil {
 			return err
@@ -119,4 +138,33 @@ func run(
 	}
 
 	return w.Flush()
+}
+
+// partsOf are the parts that the packages of module register.
+func partsOf(
+	module string,
+) Parts {
+	in := func(pkg string) bool {
+		_, ok := genfile.Dir(module, pkg)
+
+		return ok
+	}
+	out := Parts{Behaviors: []string{}, Groups: []string{}, Reconcilers: []string{}}
+	for _, b := range behavior.All() {
+		if len(b.Methods) > 0 && in(b.Methods[0].In.PkgPath()) {
+			out.Behaviors = append(out.Behaviors, b.Name)
+		}
+	}
+	for _, g := range endpoint.All() {
+		if g.Deps != nil && in(g.Deps.PkgPath()) {
+			out.Groups = append(out.Groups, g.Name)
+		}
+	}
+	for _, d := range reconciler.All() {
+		if in(reconciler.RegisteredBy(d.Name)) {
+			out.Reconcilers = append(out.Reconcilers, d.Name)
+		}
+	}
+
+	return out
 }

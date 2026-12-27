@@ -47,10 +47,16 @@ $ osapi extension generate
   [38;2;10;143;176mModule:[0m     github.com/acme/osapi-hello
   [38;2;10;143;176mDir:[0m        /home/alice/osapi-hello
   [38;2;10;143;176mosapi:[0m      v1.4.0
-  [38;2;10;143;176mGenerated:[0m  github.com/acme/osapi-hello/greeting/gen, github.com/acme/osapi-hello/hello/gen
+  [38;2;10;143;176mGenerated:[0m  github.com/acme/osapi-hello/greet/gen, github.com/acme/osapi-hello/hello/gen
 
-[1;38;2;255;0;255mNext (3):[0m
-  [38;2;176;48;176mSTEP[0m
+[1;38;2;255;0;255mParts (3):[0m
+  [38;2;176;48;176mKIND            [0m[38;2;176;48;176mNAME[0m
+  behavior        [1macme.hello[0m
+  endpoint group  [1macmegreet[0m
+  reconciler      [1macme-tick[0m
+
+[1;38;2;255;209;0mNext (3):[0m
+  [38;2;176;143;0mSTEP[0m
   go test ./...
   git add each gen directory, and commit
   osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello
@@ -63,8 +69,22 @@ With `--json`, the command prints:
   "module": "github.com/acme/osapi-hello",
   "dir": "/home/alice/osapi-hello",
   "osapi": "v1.4.0",
+  "parts": [
+    {
+      "kind": "behavior",
+      "name": "acme.hello"
+    },
+    {
+      "kind": "endpoint group",
+      "name": "acmegreet"
+    },
+    {
+      "kind": "reconciler",
+      "name": "acme-tick"
+    }
+  ],
   "generated": [
-    "github.com/acme/osapi-hello/greeting/gen",
+    "github.com/acme/osapi-hello/greet/gen",
     "github.com/acme/osapi-hello/hello/gen"
   ],
   "next": [

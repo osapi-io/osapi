@@ -44,14 +44,16 @@ const (
 )
 
 // parts is the first list of the packages of the module: before the first
-// pass, with no gen package.
+// pass, with no gen package. Its last package imports nothing, so its line
+// ends with a tab.
 const parts = "example.com/acme\tacme\t1\texample.com/acme/hello/gen fmt\n" +
 	"example.com/acme/hello\thello\t1\tcontext fmt\n" +
 	"example.com/acme/tick\ttick\t1\tcontext\n" +
 	"example.com/acme/cmd/acme\tmain\t1\tfmt\n" +
 	"example.com/acme/docs\t\t0\t\n" +
 	"a line of the wrong shape\n" +
-	"example.com/acme/bad\tbad\tmany\t\n"
+	"example.com/acme/bad\tbad\tmany\t\n" +
+	"example.com/acme/plain\tplain\t1\t\n"
 
 // withGen is the list after the first pass, with the gen package of hello.
 const withGen = parts + "example.com/acme/hello/gen\tgen\t1\texample.com/acme/hello\n"
@@ -86,6 +88,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.answers = map[string]string{
 		"list module": module + "\t" + dir + "\n",
 		"list osapi":  "v1.4.0\t\n",
+		"pass parts":  `{"behaviors":["acme.hello"],"groups":[],"reconcilers":["acme-tick"]}`,
 	}
 	s.fail = map[string]error{}
 	s.lists = []string{parts, withGen}
@@ -188,9 +191,13 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			name: "when the module requires a version of osapi, two passes run with it",
 			validateFunc: func(out extensioncmd.GenerateOutput) {
 				s.Equal(extensioncmd.GenerateOutput{
-					Module:    module,
-					Dir:       dir,
-					OSAPI:     "v1.4.0",
+					Module: module,
+					Dir:    dir,
+					OSAPI:  "v1.4.0",
+					Parts: []extensioncmd.Part{
+						{Kind: "behavior", Name: "acme.hello"},
+						{Kind: "reconciler", Name: "acme-tick"},
+					},
 					Generated: []string{"example.com/acme/hello/gen"},
 					Next: []extensioncmd.Step{
 						{Step: "go test ./..."},
@@ -207,8 +214,8 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				// package, and the second the gen packages too.
 				s.Require().Len(s.linked, 2)
 				for i, pkgs := range [][]string{
-					{"example.com/acme/hello", "example.com/acme/tick"},
-					{"example.com/acme/hello", "example.com/acme/tick", "example.com/acme/hello/gen"},
+					{"example.com/acme/hello", "example.com/acme/tick", "example.com/acme/plain"},
+					{"example.com/acme/hello", "example.com/acme/tick", "example.com/acme/plain", "example.com/acme/hello/gen"},
 				} {
 					for _, p := range pkgs {
 						s.Contains(s.linked[i], `_ "`+p+`"`)
@@ -235,6 +242,32 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 				s.Equal("/src/osapi", out.OSAPI)
 				s.NotContains(s.calls, "get")
 			},
+		},
+		{
+			name: "when the module has only a reconciler, there is nothing to generate",
+			setup: func() {
+				s.answers["pass parts"] = `{"behaviors":[],"groups":[],"reconcilers":["acme-tick"]}`
+				s.lists = []string{parts, parts}
+			},
+			validateFunc: func(out extensioncmd.GenerateOutput) {
+				s.Equal([]extensioncmd.Part{{Kind: "reconciler", Name: "acme-tick"}}, out.Parts)
+				s.Equal([]string{}, out.Generated)
+				s.Equal([]extensioncmd.Step{
+					{Step: "osapi xbuild --with " + module + "=" + dir},
+				}, out.Next)
+				s.NotContains(s.calls, "pass groups")
+				s.Len(s.linked, 1)
+			},
+		},
+		{
+			name:    "when the module registers no part, the run refuses it",
+			setup:   func() { s.answers["pass parts"] = `{"behaviors":[],"groups":[],"reconcilers":[]}` },
+			wantErr: "the module example.com/acme registers no part of osapi",
+		},
+		{
+			name:    "when the pass of the parts does not give its parts, the run stops",
+			setup:   func() { s.answers["pass parts"] = "acme.hello" },
+			wantErr: "read the parts of the pass parts",
 		},
 		{
 			name: "when the tracer does not start, the run stops",

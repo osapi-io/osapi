@@ -33,9 +33,18 @@ type GenerateOutput struct {
 	// OSAPI is the osapi that the program of the generators linked: the
 	// version that the module requires, or the directory of its replace.
 	OSAPI string `json:"osapi" label:"osapi"`
-	// Generated is each gen package of the module after the run.
-	Generated []string `json:"generated"`
+	// Parts are the parts that the packages of the module register.
+	Parts []Part `json:"parts"`
+	// Generated is each gen package of the module after the run, or none
+	// when no part has generated code, such as a reconciler.
+	Generated []string `json:"generated" none:"nothing to generate"`
 	Next      []Step   `json:"next"`
+}
+
+// Part is a part that the module registers: its kind and its name.
+type Part struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
 }
 
 // Step is a step after the run.
