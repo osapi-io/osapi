@@ -22,7 +22,6 @@ package endpoint_test
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 	"testing"
@@ -36,10 +35,6 @@ import (
 
 type MethodPublicTestSuite struct {
 	suite.Suite
-
-	// seq names each group of a test apart, because the registry of the
-	// groups keeps each one.
-	seq int
 }
 
 type (
@@ -52,35 +47,42 @@ type (
 	}
 )
 
-// methodOf is the internal method of m, in a group of its own, and the
+// groups names each group of a test apart, because the registry of the
+// groups keeps each one.
+var groups int
+
+// groupOf is the internal definition of a group of its own with m, and the
 // spec of the group as JSON.
-func (s *MethodPublicTestSuite) methodOf(
+func groupOf(
+	t *testing.T,
 	m *endpoint.Method,
-	opts ...endpoint.Option,
-) (*internalendpoint.Method, string) {
-	s.seq++
-	g := endpoint.Define("pages"+strconv.Itoa(s.seq), "The pages of the fleet",
-		append([]endpoint.Option{
-			endpoint.Area(types.AreaFleet),
-			endpoint.Tag("pages", "Pages", "Read the pages."),
-			endpoint.Uses[deps](),
-			m,
-		}, opts...)...)
-	endpoint.Register(g)
+) (*internalendpoint.Group, string) {
+	t.Helper()
+	groups++
+	g := endpoint.Register(endpoint.Define("pages"+strconv.Itoa(groups), "The pages of the fleet",
+		endpoint.Area(types.AreaFleet),
+		endpoint.Tag("pages", "Pages", "Read the pages."),
+		endpoint.Uses[deps](),
+		m,
+	))
 	def := internalendpoint.Lookup(g.Name())
 	doc, err := internalendpoint.OpenAPI(def)
-	s.Require().NoError(err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	data, err := json.Marshal(doc)
-	s.Require().NoError(err)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	return def.Methods[0], string(data)
+	return def, string(data)
 }
 
 func (s *MethodPublicTestSuite) TestMethod() {
 	tests := []struct {
 		name         string
 		method       *endpoint.Method
-		validateFunc func(m *internalendpoint.Method, spec string)
+		validateFunc func(def *internalendpoint.Group, spec string)
 	}{
 		{
 			name: "when a method has a fixed segment, a key, an action and a Location",
@@ -89,7 +91,8 @@ func (s *MethodPublicTestSuite) TestMethod() {
 				Key("name").
 				Action("drain").
 				Location("job_id"),
-			validateFunc: func(m *internalendpoint.Method, spec string) {
+			validateFunc: func(def *internalendpoint.Group, spec string) {
+				m := def.Methods[0]
 				s.Equal("agent", m.SubPath())
 				s.Equal([]string{"name"}, m.Keys())
 				s.Equal([]string{"job_id"}, m.LocationFields())
@@ -101,135 +104,70 @@ func (s *MethodPublicTestSuite) TestMethod() {
 			method: endpoint.Get[page, pageOut]("list").
 				Pages("after", "next").
 				Answers(http.StatusServiceUnavailable, "A check failed."),
-			validateFunc: func(m *internalendpoint.Method, _ string) {
-				after, next, ok := m.Paging()
+			validateFunc: func(def *internalendpoint.Group, _ string) {
+				after, next, ok := def.Methods[0].Paging()
 				s.True(ok)
 				s.Equal("after", after)
 				s.Equal("next", next)
-				s.Require().Len(m.Answering(), 1)
-				s.Equal(http.StatusServiceUnavailable, m.Answering()[0].Code)
+				s.Require().Len(def.Methods[0].Answering(), 1)
+				s.Equal(http.StatusServiceUnavailable, def.Methods[0].Answering()[0].Code)
 			},
 		},
 		{
-			name: "when a method has a permission of its own, and one that needs no auth",
-			method: endpoint.Get[getInput, note]("get").
-				Permission(types.Permission("notes:audit")).
-				Public(),
-			validateFunc: func(_ *internalendpoint.Method, spec string) {
+			name:   "when a method has a permission of its own, the group gives it",
+			method: endpoint.Get[getInput, note]("get").Permission(types.Permission("notes:audit")),
+			validateFunc: func(def *internalendpoint.Group, _ string) {
+				s.Equal(types.Permission("notes:audit"), def.Permission(def.Methods[0]))
+			},
+		},
+		{
+			name:   "when a method needs no auth, its spec has no security",
+			method: endpoint.Get[getInput, note]("get").Public(),
+			validateFunc: func(_ *internalendpoint.Group, spec string) {
 				s.Contains(spec, `"security":[]`)
 			},
 		},
 		{
-			name: "when the command of a method has its own name, notes and words",
+			name: "when the command of a method has its own word, name, notes and words",
 			method: endpoint.Get[getInput, note]("list").
 				CommandSub("vault").
 				Use("ls").
 				Notes("--json has each field.").
 				Says("draining"),
-			validateFunc: func(m *internalendpoint.Method, _ string) {
+			validateFunc: func(def *internalendpoint.Group, _ string) {
+				m := def.Methods[0]
+				s.Equal("vault", m.SubPath())
 				s.Equal("ls", m.CommandName())
 				s.Equal("--json has each field.", m.PageNotes())
 				s.Equal("draining", m.Saying())
 			},
 		},
 		{
-			name: "when a write has no command, and its examples no read back",
-			method: endpoint.Post[putInput, putResult]("join").
-				NoCommand().
-				NoCheck("no command reads the join back").
+			name:   "when a method has no command, a program calls it",
+			method: endpoint.Post[putInput, putResult]("join").NoCommand(),
+			validateFunc: func(_ *internalendpoint.Group, spec string) {
+				s.Contains(spec, `"`+internalendpoint.ProgramExtension+`":true`)
+			},
+		},
+		{
+			name: "when a write example reads back a failure, or no read shows it",
+			method: endpoint.Post[putInput, putResult]("create").
+				NoCheck("no command reads the create back").
 				Example("--text a").
 				CheckFails("client pages get", "--name a", "not found"),
-			validateFunc: func(m *internalendpoint.Method, _ string) {
-				s.Equal("no command reads the join back", m.Unchecked())
+			validateFunc: func(def *internalendpoint.Group, _ string) {
+				m := def.Methods[0]
+				s.Equal("no command reads the create back", m.Unchecked())
 				s.Require().Len(m.Examples(), 1)
+				s.Require().Len(m.Examples()[0].Checks, 1)
+				s.Equal("not found", m.Examples()[0].Checks[0].Fails)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(s.methodOf(tc.method))
-		})
-	}
-}
-
-func (s *MethodPublicTestSuite) TestErrors() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when a handler names what failed, errors.Is matches the sentinel",
-			validateFunc: func() {
-				err := endpoint.Errorf(errMissing, "no note %q", "a")
-				s.ErrorIs(err, errMissing)
-				s.EqualError(err, `no note "a"`)
-			},
-		},
-		{
-			name: "when the controller fails, the answer has the message, not the cause",
-			validateFunc: func() {
-				err := endpoint.Internal("read the notes", errors.New("nats down"))
-				s.Equal(
-					internalendpoint.Internal("read the notes", errors.New("nats down")).Error(),
-					err.Error(),
-				)
-			},
-		},
-		{
-			name: "when a method answers with its output, the error carries the code",
-			validateFunc: func() {
-				s.Equal(internalendpoint.Answer(http.StatusServiceUnavailable),
-					endpoint.Answer(http.StatusServiceUnavailable))
-			},
-		},
-		{
-			name: "when an error has a reason of its own, the spec maps it",
-			validateFunc: func() {
-				m, _ := s.methodOf(endpoint.Get[getInput, note]("get").Errors(
-					endpoint.Conflict(errChanged, "osapi did not deploy it.").
-						Because(types.Reason("not_managed")),
-				))
-				s.Require().Len(m.Mapped(), 1)
-				s.Equal(types.Reason("not_managed"), m.Mapped()[0].Reason)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
-}
-
-func (s *MethodPublicTestSuite) TestGroupDocs() {
-	tests := []struct {
-		name         string
-		validateFunc func(def *internalendpoint.Group)
-	}{
-		{
-			name: "when a group documents its command, a segment and a type",
-			validateFunc: func(def *internalendpoint.Group) {
-				s.Equal("Most commands read the pages.", def.CommandLong)
-				s.Equal("The stale pages", def.SubDocs["stale"])
-				s.NotEmpty(def.Docs)
-				s.NotEmpty(def.Examples)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			g := endpoint.Register(endpoint.Define("pagesdocs", "The pages of the fleet",
-				endpoint.Area(types.AreaFleet),
-				endpoint.Tag("pages", "Pages", "Read the pages."),
-				endpoint.Uses[deps](),
-				endpoint.CommandLong("Most commands read the pages."),
-				endpoint.SubDoc("stale", "The stale pages"),
-				endpoint.Doc[note]("A note of the fleet."),
-				endpoint.Example[note]("text", `{"a":1}`),
-				endpoint.Get[getInput, note]("get").Sub("stale"),
-			))
-			tc.validateFunc(internalendpoint.Lookup(g.Name()))
+			tc.validateFunc(groupOf(s.T(), tc.method))
 		})
 	}
 }

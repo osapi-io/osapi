@@ -139,6 +139,29 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 				for _, code := range []string{"400", "403", "404", "409", "503"} {
 					s.NotNil(op.Responses.Value(code))
 				}
+				var get *openapi3.Operation
+				for _, item := range doc.Paths.Map() {
+					if item.Get != nil {
+						get = item.Get
+					}
+				}
+				s.Require().NotNil(get)
+				s.Equal("Get the note", get.Summary)
+				s.Equal("Returns the note of the name.", get.Description)
+				s.Equal("The note.", *get.Responses.Value("200").Value.Description)
+				s.Equal(note{Text: "a"}, read.Examples()[0].Output)
+				s.Require().Len(read.Examples()[0].Checks, 1)
+				s.Equal("client notes get", read.Examples()[0].Checks[0].Command)
+				admin := map[string]bool{}
+				for _, d := range def.Declared() {
+					admin[d.Where] = d.AdminOnly
+				}
+				s.Equal(map[string]bool{
+					"notes get":    false,
+					"notes update": true,
+					"notes create": true,
+					"notes delete": true,
+				}, admin)
 				s.Empty(internalendpoint.Validate(def))
 			},
 		},
@@ -217,6 +240,39 @@ func (s *EndpointPublicTestSuite) TestRegister() {
 			endpoint.Register(endpoint.Define("twice", "x"))
 			endpoint.Register(endpoint.Define("twice", "x"))
 			tc.validateFunc(wiring.Take())
+		})
+	}
+}
+
+func (s *EndpointPublicTestSuite) TestGroupDocs() {
+	tests := []struct {
+		name         string
+		validateFunc func(def *internalendpoint.Group)
+	}{
+		{
+			name: "when a group documents its command, a segment and a type",
+			validateFunc: func(def *internalendpoint.Group) {
+				s.Equal("Most commands read the pages.", def.CommandLong)
+				s.Equal("The stale pages", def.SubDocs["stale"])
+				s.Equal("A note of the fleet.", def.Docs[reflect.TypeFor[note]()])
+				s.Equal(`{"a":1}`, def.Examples[reflect.TypeFor[note]()]["text"])
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			g := endpoint.Register(endpoint.Define("pagesdocs", "The pages of the fleet",
+				endpoint.Area(types.AreaFleet),
+				endpoint.Tag("pages", "Pages", "Read the pages."),
+				endpoint.Uses[deps](),
+				endpoint.CommandLong("Most commands read the pages."),
+				endpoint.SubDoc("stale", "The stale pages"),
+				endpoint.Doc[note]("A note of the fleet."),
+				endpoint.Example[note]("text", `{"a":1}`),
+				endpoint.Get[getInput, note]("get").Sub("stale"),
+			))
+			tc.validateFunc(internalendpoint.Lookup(g.Name()))
 		})
 	}
 }
