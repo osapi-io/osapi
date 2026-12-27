@@ -230,8 +230,8 @@ func newController(
 	reconcilers, err = newReconcilers(
 		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
 		map[*reconciler.Definition]reconciler.Step{
-			healthmetrics.Reconciler:       reporter.RefreshMetrics,
-			controllerheartbeat.Reconciler: hb.Write,
+			reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
+			reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
 		},
 		hb.Event,
 	)

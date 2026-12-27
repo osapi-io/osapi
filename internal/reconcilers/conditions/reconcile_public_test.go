@@ -33,9 +33,9 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	notifymocks "github.com/osapi-io/osapi/internal/controller/notify/mocks"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

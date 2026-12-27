@@ -35,6 +35,7 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentfacts"
 )
 
@@ -129,7 +130,7 @@ func (a *Agent) applyConfig(
 	}
 	a.lifecycleMu.Unlock()
 	if refacts {
-		a.wake(ctx, agentfacts.Reconciler)
+		a.wake(ctx, reconciler.Lookup(agentfacts.Reconciler.Name()))
 	}
 
 	a.logger.Info("applied the agent's config",

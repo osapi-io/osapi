@@ -154,9 +154,9 @@ func ExportCerts(
 func SetFollowInterval(
 	d time.Duration,
 ) {
-	for i, src := range natsfollow.Reconciler.Sources {
+	for i, src := range reconciler.Lookup(natsfollow.Reconciler.Name()).Sources {
 		if src.Every > 0 {
-			natsfollow.Reconciler.Sources[i].Every = d
+			reconciler.Lookup(natsfollow.Reconciler.Name()).Sources[i].Every = d
 		}
 	}
 }

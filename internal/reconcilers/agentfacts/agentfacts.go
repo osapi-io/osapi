@@ -26,7 +26,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconciler is the agent-facts reconciler's definition. osapi dsl reconciler

@@ -56,20 +56,56 @@ func (s *AllPublicTestSuite) TestLoops() {
 		deadline time.Duration
 		noPause  bool
 	}{
-		{"agent-config", reconciler.ProcessAgent, 10 * time.Second, 10 * time.Second, false},
+		{
+			"agent-config",
+			reconciler.ProcessAgent,
+			10 * time.Second,
+			10 * time.Second,
+			false,
+		},
 		{"agent-enroll", reconciler.ProcessAgent, 10 * time.Second, 10 * time.Second, true},
 		// The config can change the interval of the facts: the source is Once.
 		{"agent-facts", reconciler.ProcessAgent, 0, time.Minute, false},
-		{"agent-follow", reconciler.ProcessAgent, 10 * time.Second, 10 * time.Second, false},
-		{"agent-heartbeat", reconciler.ProcessAgent, 10 * time.Second, 10 * time.Second, true},
-		{"agent-pending", reconciler.ProcessAgent, 5 * time.Second, 10 * time.Second, false},
+		{
+			"agent-follow",
+			reconciler.ProcessAgent,
+			10 * time.Second,
+			10 * time.Second,
+			false,
+		},
+		{
+			"agent-heartbeat",
+			reconciler.ProcessAgent,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
+		{
+			"agent-pending",
+			reconciler.ProcessAgent,
+			5 * time.Second,
+			10 * time.Second,
+			false,
+		},
 		{"agent-renew", reconciler.ProcessAgent, time.Minute, time.Minute, false},
-		{"auth-callout", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"auth-callout",
+			reconciler.ProcessController,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
 		{
 			"controller-heartbeat", reconciler.ProcessController,
 			10 * time.Second, 10 * time.Second, true,
 		},
-		{"controller-key", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"controller-key",
+			reconciler.ProcessController,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
 		{
 			"controller-key-requests",
 			reconciler.ProcessNATS,
@@ -77,16 +113,46 @@ func (s *AllPublicTestSuite) TestLoops() {
 			10 * time.Second,
 			true,
 		},
-		{"health-metrics", reconciler.ProcessController, 15 * time.Second, time.Minute, false},
+		{
+			"health-metrics",
+			reconciler.ProcessController,
+			15 * time.Second,
+			time.Minute,
+			false,
+		},
 		{"nats-follow", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, false},
-		{"nats-heartbeat", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, true},
+		{
+			"nats-heartbeat",
+			reconciler.ProcessNATS,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
 		{
 			"enrollment-requests", reconciler.ProcessController,
 			10 * time.Second, 10 * time.Second, true,
 		},
-		{"join-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
-		{"renew-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
-		{"rotate-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"join-requests",
+			reconciler.ProcessController,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
+		{
+			"renew-requests",
+			reconciler.ProcessController,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
+		{
+			"rotate-requests",
+			reconciler.ProcessController,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
 	}
 
 	for _, tc := range tests {

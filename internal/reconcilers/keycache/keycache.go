@@ -25,7 +25,7 @@ package keycache
 
 import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // name is the name of the reconciler. Its principal in the audit log is

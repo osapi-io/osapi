@@ -23,8 +23,8 @@ package revocation
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // tracerName is the tracer of the revocation reconciler.

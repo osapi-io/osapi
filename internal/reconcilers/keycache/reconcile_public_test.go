@@ -37,9 +37,10 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // machineID is the machine of the record that each row changes.
@@ -85,7 +86,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				}, spans[0].Attributes())
 				s.Require().NotNil(e)
 				s.Equal(audit.ActorReconciler, e.Actor)
-				s.Equal(keycache.Reconciler.Principal(), e.User)
+				s.Equal(internalreconciler.Lookup(keycache.Reconciler.Name()).Principal(), e.User)
 				s.Equal("agent.key.forget", e.Action)
 				s.Equal(machineID, e.Target)
 				s.Equal(http.StatusOK, e.ResponseCode)

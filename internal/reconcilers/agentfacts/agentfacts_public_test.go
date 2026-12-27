@@ -28,8 +28,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentfacts"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 type AgentFactsPublicTestSuite struct {

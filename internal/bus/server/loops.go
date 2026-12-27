@@ -69,13 +69,13 @@ func (s *Server) StartLoops(
 		s.log.Warn("no registry KV bucket, NATS heartbeat skipped")
 	} else {
 		s.heartbeat = heartbeat.New(s.log, s.registration(version, conditions, crypto))
-		steps[natsheartbeat.Reconciler] = s.heartbeat.Write
+		steps[reconciler.Lookup(natsheartbeat.Reconciler.Name())] = s.heartbeat.Write
 		// A switch of the certificate is an event of the timeline of the server.
 		s.certs.Event = s.heartbeat.Event
 	}
 	if s.followKey {
-		steps[natsfollow.Reconciler] = s.followControllerKey
-		steps[controllerkeyrequests.Reconciler] = reconciler.Keep(
+		steps[reconciler.Lookup(natsfollow.Reconciler.Name())] = s.followControllerKey
+		steps[reconciler.Lookup(controllerkeyrequests.Reconciler.Name())] = reconciler.Keep(
 			func(context.Context) (*nats.Subscription, error) { return s.serveControllerKey(ctx) },
 			s.nc.Refusal,
 		).Check
@@ -95,7 +95,7 @@ func (s *Server) StartLoops(
 		// The key of a controller is taken from the return of StartLoops. A ctx
 		// that ended takes none.
 		//nolint:errcheck // see above
-		_ = s.loops.Wake(ctx, controllerkeyrequests.Reconciler.Name)
+		_ = s.loops.Wake(ctx, controllerkeyrequests.Reconciler.Name())
 	}
 
 	return nil

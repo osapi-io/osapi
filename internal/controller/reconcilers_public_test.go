@@ -85,17 +85,17 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 		{
 			name: "each reconciler gets the deps that the controller gives it",
 			validateFunc: func() {
-				s.Equal(host, hostname.Reconciler.Provided())
-				s.Equal(revoke, revocation.Reconciler.Provided())
-				s.Equal(stale, stalemachine.Reconciler.Provided())
-				s.Equal(key, controllerkey.Reconciler.Provided())
-				s.Equal(cert, natscert.Reconciler.Provided())
-				s.Equal(cond, conditions.Reconciler.Provided())
-				s.Equal(pending, pendingconfirm.Reconciler.Provided())
-				s.Equal(keys, keycache.Reconciler.Provided())
-				s.Equal(spec, cluster.Reconciler.Provided())
+				s.Equal(host, reconciler.Lookup(hostname.Reconciler.Name()).Provided())
+				s.Equal(revoke, reconciler.Lookup(revocation.Reconciler.Name()).Provided())
+				s.Equal(stale, reconciler.Lookup(stalemachine.Reconciler.Name()).Provided())
+				s.Equal(key, reconciler.Lookup(controllerkey.Reconciler.Name()).Provided())
+				s.Equal(cert, reconciler.Lookup(natscert.Reconciler.Name()).Provided())
+				s.Equal(cond, reconciler.Lookup(conditions.Reconciler.Name()).Provided())
+				s.Equal(pending, reconciler.Lookup(pendingconfirm.Reconciler.Name()).Provided())
+				s.Equal(keys, reconciler.Lookup(keycache.Reconciler.Name()).Provided())
+				s.Equal(spec, reconciler.Lookup(cluster.Reconciler.Name()).Provided())
 				for d, want := range map[*reconciler.Definition]error{
-					joinrequests.Reconciler: errJoin, renewrequests.Reconciler: errRenew,
+					reconciler.Lookup(joinrequests.Reconciler.Name()): errJoin, reconciler.Lookup(renewrequests.Reconciler.Name()): errRenew,
 				} {
 					step, ok := d.Provided().(reconciler.Step)
 					s.Require().True(ok)
@@ -119,8 +119,8 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 					KeyCache:      keys,
 					Cluster:       spec,
 					Steps: map[*reconciler.Definition]reconciler.Step{
-						joinrequests.Reconciler:  func(context.Context) error { return errJoin },
-						renewrequests.Reconciler: func(context.Context) error { return errRenew },
+						reconciler.Lookup(joinrequests.Reconciler.Name()):  func(context.Context) error { return errJoin },
+						reconciler.Lookup(renewrequests.Reconciler.Name()): func(context.Context) error { return errRenew },
 					},
 				}))
 

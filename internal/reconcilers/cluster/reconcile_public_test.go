@@ -36,9 +36,10 @@ import (
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -441,7 +442,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 							Purge: true,
 						}).Return(nil),
 					s.admission.EXPECT().
-						DeleteBy(gomock.Any(), cluster.Reconciler.Principal(), leavingID).
+						DeleteBy(gomock.Any(), internalreconciler.Lookup(cluster.Reconciler.Name()).Principal(), leavingID).
 						Return(nil),
 				)
 			},
@@ -781,7 +782,7 @@ func (s *ReconcilePublicTestSuite) TestInstall() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.ErrorIs(tc.run(), reconciler.ErrDeps)
+			s.ErrorIs(tc.run(), internalreconciler.ErrDeps)
 		})
 	}
 }
@@ -795,7 +796,7 @@ func (s *ReconcilePublicTestSuite) TestReconciler() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			d := cluster.Reconciler
+			d := internalreconciler.Lookup(cluster.Reconciler.Name())
 			s.Equal("Cluster", d.Kind)
 			s.Equal(4, d.Workers)
 			s.Equal(time.Hour, d.Resync)
@@ -803,7 +804,7 @@ func (s *ReconcilePublicTestSuite) TestReconciler() {
 				d.Allows,
 				behavior.Lookup(install.Behavior.Name()).Permission("write"),
 			)
-			s.Empty(reconciler.Validate(d))
+			s.Empty(internalreconciler.Validate(d))
 		})
 	}
 }

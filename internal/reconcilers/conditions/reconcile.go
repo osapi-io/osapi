@@ -34,7 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

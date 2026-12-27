@@ -23,7 +23,7 @@ package pendingconfirm
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconcile settles the pending change of the marker key,

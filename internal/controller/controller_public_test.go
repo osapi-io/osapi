@@ -365,7 +365,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				cfg := startServer(s.T())
 				nextFP = unwrittenSwitch(s.T(), cfg)
 				controller.SetNewManagerFn(func(c reconciler.Config) (*reconciler.Manager, error) {
-					c.Definitions = []*reconciler.Definition{controllerkey.Reconciler}
+					c.Definitions = []*reconciler.Definition{
+						reconciler.Lookup(controllerkey.Reconciler.Name()),
+					}
 
 					return reconciler.New(c)
 				})
@@ -419,7 +421,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				s.Require().NoError(os.WriteFile(cfg.Controller.Join.SigningKeyFile, seed, 0o600))
 				return cfg
 			},
-			wantHandlers: []*reconciler.Definition{renewrequests.Reconciler},
+			wantHandlers: []*reconciler.Definition{
+				reconciler.Lookup(renewrequests.Reconciler.Name()),
+			},
 		},
 		{
 			name: "when the join is through a server's auth callout serves it",
@@ -441,7 +445,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 					NoError(os.WriteFile(cfg.Controller.Join.Callout.IssuerKeyFile, seed, 0o600))
 				return cfg
 			},
-			wantHandlers: []*reconciler.Definition{authcallout.Reconciler},
+			wantHandlers: []*reconciler.Definition{
+				reconciler.Lookup(authcallout.Reconciler.Name()),
+			},
 		},
 		{
 			name: "when the issuer key of the auth callout does not load does not start",
@@ -686,12 +692,16 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			// Each request handler that the config has subscribes: its
 			// reconciler finds no error.
 			handlers := append([]*reconciler.Definition{
-				enrollmentrequests.Reconciler, joinrequests.Reconciler, rotaterequests.Reconciler,
+				reconciler.Lookup(
+					enrollmentrequests.Reconciler.Name(),
+				),
+				reconciler.Lookup(joinrequests.Reconciler.Name()),
+				reconciler.Lookup(rotaterequests.Reconciler.Name()),
 			}, tc.wantHandlers...)
 			// The health metrics and the heartbeat are steps of each controller.
 			s.Len(got.Steps, len(handlers)+2)
-			s.Contains(got.Steps, healthmetrics.Reconciler)
-			s.Contains(got.Steps, controllerheartbeat.Reconciler)
+			s.Contains(got.Steps, reconciler.Lookup(healthmetrics.Reconciler.Name()))
+			s.Contains(got.Steps, reconciler.Lookup(controllerheartbeat.Reconciler.Name()))
 			for _, d := range handlers {
 				s.Require().Contains(got.Steps, d)
 				s.NoError(got.Steps[d](ctx))

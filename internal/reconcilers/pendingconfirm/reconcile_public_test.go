@@ -29,9 +29,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 type ReconcilePublicTestSuite struct {

@@ -1076,7 +1076,7 @@ func (s *ServerPublicTestSuite) TestStop() {
 				server.SetNewManagerFn(func(
 					cfg reconciler.Config, steps map[*reconciler.Definition]reconciler.Step,
 				) (*reconciler.Manager, error) {
-					steps[natsfollow.Reconciler] = func(ctx context.Context) error {
+					steps[reconciler.Lookup(natsfollow.Reconciler.Name())] = func(ctx context.Context) error {
 						log.Info("loop runs")
 						<-ctx.Done()
 						log.Info("loop stopped")

@@ -26,8 +26,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/pki"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	internalreconciler "github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/natsfollow"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 type NATSFollowPublicTestSuite struct {
@@ -47,9 +48,9 @@ func (s *NATSFollowPublicTestSuite) TestReconciler() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			watch := natsfollow.Reconciler.Sources[0]
+			watch := internalreconciler.Lookup(natsfollow.Reconciler.Name()).Sources[0]
 
-			s.Equal(reconciler.BucketState, watch.Bucket)
+			s.Equal(internalreconciler.BucketState, watch.Bucket)
 			s.Equal(pki.ControllerKeyStateKey, watch.Pattern)
 			s.Equal([]string{reconciler.Tick}, watch.Keys(pki.ControllerKeyStateKey, tc.value))
 		})

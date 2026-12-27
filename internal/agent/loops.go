@@ -50,34 +50,34 @@ func (a *Agent) startLoops(
 	ctx context.Context,
 ) error {
 	steps := map[*reconciler.Definition]reconciler.Step{
-		agentconfig.Reconciler: a.followConfig,
-		agentfollow.Reconciler: a.follow,
+		reconciler.Lookup(agentconfig.Reconciler.Name()): a.followConfig,
+		reconciler.Lookup(agentfollow.Reconciler.Name()): a.follow,
 	}
 	if a.registryBucket != "" {
-		steps[agentheartbeat.Reconciler] = a.heartbeat
+		steps[reconciler.Lookup(agentheartbeat.Reconciler.Name())] = a.heartbeat
 	}
 	if a.State() == types.AgentPending {
 		answer := reconciler.Keep(
 			func(context.Context) (*nats.Subscription, error) { return a.serveEnrollment(ctx) },
 			a.natsClient.Refusal,
 		)
-		steps[agentenroll.Reconciler] = func(ctx context.Context) error {
+		steps[reconciler.Lookup(agentenroll.Reconciler.Name())] = func(ctx context.Context) error {
 			return a.enroll(ctx, answer)
 		}
 	}
 	if a.pending != nil {
-		steps[agentpending.Reconciler] = a.reportPending
+		steps[reconciler.Lookup(agentpending.Reconciler.Name())] = a.reportPending
 	}
 	if s, err := readJoin(a.appFs, a.appConfig.Agent.PKI.KeyDir); err == nil && s.CredsFile != "" {
 		steps[reconciler.Lookup(agentrenew.Reconciler.Name())] = func(ctx context.Context) error {
 			return a.renewIfDue(ctx, s)
 		}
 	}
-	err := reconciler.Provide(agentfacts.Reconciler,
+	err := reconciler.Provide(reconciler.Lookup(agentfacts.Reconciler.Name()),
 		func() agentfacts.Deps { return agentfacts.Deps{Collect: a.collectFacts} })
 	loops, merr := newManagerFn(reconciler.Config{
 		Process:     reconciler.ProcessAgent,
-		Definitions: []*reconciler.Definition{agentfacts.Reconciler},
+		Definitions: []*reconciler.Definition{reconciler.Lookup(agentfacts.Reconciler.Name())},
 		Log:         a.logger,
 	}, steps)
 	if err := errors.Join(err, merr); err != nil {
@@ -118,7 +118,7 @@ func (a *Agent) wakeForRenames(
 			return
 		case done := <-a.renamed:
 			//nolint:errcheck // the error is the end of ctx, or an agent with no registry
-			_ = a.loops.Wake(ctx, agentheartbeat.Reconciler.Name)
+			_ = a.loops.Wake(ctx, agentheartbeat.Reconciler.Name())
 			close(done)
 		}
 	}
@@ -138,7 +138,7 @@ func (a *Agent) follow(
 	a.natsCertNext.Store(&nextCert)
 	nowCurrent, nowNext := a.controllerKeys()
 	if nowCurrent != current || nowNext != next || cert == nil || *cert != nextCert {
-		a.wake(ctx, agentheartbeat.Reconciler)
+		a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
 	}
 
 	return errors.Join(keyErr, certErr)
@@ -158,7 +158,7 @@ func (a *Agent) followConfig(
 	configErr := a.applyConfig(ctx)
 	_, applied := a.settings()
 	if a.State() != state || a.pkiFingerprint() != fingerprint || applied != version {
-		a.wake(ctx, agentheartbeat.Reconciler)
+		a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
 	}
 
 	return errors.Join(drainErr, configErr)
