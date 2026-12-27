@@ -537,9 +537,9 @@ users of `setup.creds`, `controller.creds` and `agent.creds`: their permissions,
 and that the account key signed each of them with no expiry. When one of them is
 not the same, the server signs the account and the credentials again before it
 reads `resolver.conf`. The signing keys stay, so each agent keeps its user. The
-three users of the credentials files get new keys. It writes the audit entry
-`natsauth.update` and the span `nats.operator.update`. Restart the controller
-after that, for its new credentials.
+three users of the credentials files get new keys. The server writes the audit
+entry `natsauth.update` and the span `nats.operator.update`. Restart the
+controller after that, for its new credentials.
 
 For a server that osapi does not run, sign them again after an upgrade that
 changes a subject, such as `join.rotate` for the rotation of an agent's keys,
