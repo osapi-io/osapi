@@ -103,8 +103,16 @@ var Group = command.Register(command.Define(
 			"its host. For an\n"+
 			"https URL, it trusts only the certificate whose fingerprint the host\n"+
 			"of the controller reports, so a self-signed one works. Then it\n"+
-			"enables install on each host, with osapi agent privileged enable, and\n"+
-			"reads the machine ID of the agent with osapi pki key get. It uploads\n"+
+			"enables install on each host, with osapi agent privileged enable, at\n"+
+			"each run. The Cluster reconciler upgrades and fixes a host through its\n"+
+			"agent with install update. The broker runs that work only when the\n"+
+			"enabled list names install. install is root equivalent. It writes the\n"+
+			"units, the configs and the binaries of the services that root starts.\n"+
+			"It also loads the SELinux module and the AppArmor profile. Thus each\n"+
+			"host of a cluster has one root-equivalent behavior enabled, also when\n"+
+			"the cluster file gives it no privileged list. The privileged list of a\n"+
+			"host names what its agent can do as root beyond that. Then it reads\n"+
+			"the machine ID of the agent with osapi pki key get. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
 			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
