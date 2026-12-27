@@ -22,12 +22,17 @@ package behavior
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"maps"
+	"net"
+	"runtime/debug"
 	"slices"
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -68,6 +73,76 @@ type Host struct {
 	// Resolver resolves names for gohai, such as the FQDN of the host. Nil is
 	// the resolver of the system.
 	Resolver source.Resolver
+	// Required are the providers of the behaviors that Requires declares, by
+	// the name of the behavior, built for the same host. Require reads one.
+	Required map[string]any
+	// Escalator runs a privileged step of a behavior as root. Escalate
+	// calls it. It is nil in the host of a step, which runs as root.
+	Escalator Escalator
+	// Root runs a call that Root declares as root: the root broker of the
+	// agent. Nil runs it as the user of the process, as a privileged step
+	// does, which runs as root.
+	Root RootRunner
+	// Objects reads the objects that osapi stores, such as a file that
+	// osapi client file upload stored. It is nil when the agent has no
+	// object store.
+	Objects Objects
+	// FileState keeps the record of each file that osapi deployed, in the
+	// KV bucket FileStateBucket. It is nil when the agent has no store.
+	FileState FileState
+	// FileStateBucket is the KV bucket of FileState.
+	FileStateBucket string
+	// CommandEnabled reports whether the root broker enables command, the
+	// one program that a caller names. RunsCommands reads it.
+	CommandEnabled func() bool
+	// ListenICMP opens an ICMP datagram socket for network, udp4 or udp6, as
+	// the user of the agent. Nil is a host with no ICMP socket.
+	ListenICMP func(network string) (net.PacketConn, error)
+	// BuildInfo reads the build info of a Go binary. Nil is
+	// debug/buildinfo.Read. ReadBuildInfo reads it.
+	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
+}
+
+// Escalator runs the privileged step step of the behavior behavior as
+// root, with in as its input, and gives the JSON of its output.
+type Escalator interface {
+	Escalate(
+		ctx context.Context,
+		behavior string,
+		step string,
+		in any,
+	) ([]byte, error)
+}
+
+// RootRunner runs one call of a behavior as root, that Root declares.
+type RootRunner interface {
+	RunRoot(
+		ctx context.Context,
+		behavior string,
+		program string,
+		args []string,
+		stdin string,
+	) (stdout string, stderr string, exitCode int, err error)
+}
+
+// Objects reads the objects of the object store of the fleet.
+type Objects interface {
+	// Object is the content of the object name, and the content type that
+	// its uploader gave it. An object that is not there is an error that
+	// wraps ErrNotFound.
+	Object(
+		ctx context.Context,
+		name string,
+	) (content []byte, contentType types.ContentType, err error)
+}
+
+// FileState reads and writes the record of a file that osapi deployed, in
+// a KV bucket of NATS.
+type FileState interface {
+	// KVGet is the entry of key in bucket.
+	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
+	// KVPut writes value at key in bucket, and gives its revision.
+	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
 }
 
 // Exec runs the programs of a provider. A program that runs as root is one
@@ -147,6 +222,20 @@ func (h Host) ID() string {
 	return h.internal().ID()
 }
 
+// RunsCommands reports whether the host runs a command that a caller
+// names: CommandEnabled is set and true. A method that runs such a command
+// returns ErrCommandDisabled when it is false.
+func (h Host) RunsCommands() bool {
+	return h.internal().RunsCommands()
+}
+
+// ReadBuildInfo reads the build info of the Go binary r, with BuildInfo.
+func (h Host) ReadBuildInfo(
+	r io.ReaderAt,
+) (*debug.BuildInfo, error) {
+	return h.internal().ReadBuildInfo(r)
+}
+
 // Settings are the settings of the behavior on h, as T: the struct that
 // Config declares. A builder reads them, because it cannot name the
 // behavior that it builds for.
@@ -171,12 +260,37 @@ func hostOf(
 		Facts:     copyFacts(h.Facts),
 		Now:       h.Now,
 		Resolver:  h.Resolver,
+		Required:  h.Required,
+		Escalator: h.Escalator,
+		Root:      h.Root,
+		Objects:   h.Objects,
+		FileState: h.FileState,
+
+		FileStateBucket: h.FileStateBucket,
+		CommandEnabled:  h.CommandEnabled,
+		ListenICMP:      h.ListenICMP,
+		BuildInfo:       h.BuildInfo,
 	}
 	if h.Exec != nil {
 		out.Exec = publicExec{h.Exec}
 	}
 
 	return out
+}
+
+// hostFrom is the Host of h: the internal host that the agent gives a
+// builder or a step, or a Host that a test gives.
+func hostFrom(
+	h any,
+) (Host, error) {
+	switch v := h.(type) {
+	case host.Host:
+		return hostOf(v), nil
+	case Host:
+		return v, nil
+	}
+
+	return Host{}, fmt.Errorf("the builder takes a Host, not a %T", h)
 }
 
 // copyFacts gives a deep copy of the facts of get at each call, or is nil
@@ -244,6 +358,16 @@ func (h Host) internal() host.Host {
 		Facts:     h.Facts,
 		Now:       h.Now,
 		Resolver:  h.Resolver,
+		Required:  h.Required,
+		Escalator: h.Escalator,
+		Root:      h.Root,
+		Objects:   h.Objects,
+		FileState: h.FileState,
+
+		FileStateBucket: h.FileStateBucket,
+		CommandEnabled:  h.CommandEnabled,
+		ListenICMP:      h.ListenICMP,
+		BuildInfo:       h.BuildInfo,
 	}
 	switch e := h.Exec.(type) {
 	case nil:

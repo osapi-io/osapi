@@ -171,6 +171,31 @@ func (s *BehaviorPublicTestSuite) TestPlatform() {
 			},
 		},
 		{
+			name: "when a test builds the provider with a Host, the builder gets it",
+			validateFunc: func() {
+				b := behavior.Register(behavior.Define("acme.kit", "x",
+					behavior.Node,
+					behavior.Platform(behavior.PlatformLinux, newGreeter),
+				))
+				p, err := internalbehavior.Lookup(b.Name()).Provider(internalbehavior.PlatformLinux,
+					behavior.Host{Hostname: func() string { return "web-02" }})
+				s.Require().NoError(err)
+				s.Equal("web-02", p.(*greeter).host.Name())
+			},
+		},
+		{
+			name: "when the builder gets a host that is not a Host, an error",
+			validateFunc: func() {
+				b := behavior.Register(behavior.Define("acme.wrong", "x",
+					behavior.Node,
+					behavior.Platform(behavior.PlatformLinux, newGreeter),
+				))
+				_, err := internalbehavior.Lookup(b.Name()).Provider(internalbehavior.PlatformLinux,
+					"web-02")
+				s.ErrorContains(err, "takes a Host, not a string")
+			},
+		},
+		{
 			name: "when a platform is named, it is the family that gohai names",
 			validateFunc: func() {
 				s.Equal(string(internalbehavior.PlatformLinux), string(behavior.PlatformLinux))

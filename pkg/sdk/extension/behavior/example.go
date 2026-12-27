@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ExampleOption is a part of an example: what the host has before the
@@ -119,4 +120,130 @@ func Reads(
 	fields ...string,
 ) ExampleOption {
 	return exampleOption{behavior.Reads(input, want, fields...)}
+}
+
+// Prints gives the host a command that prints output when it runs.
+func Prints(
+	command string,
+	output string,
+) ExampleOption {
+	return exampleOption{behavior.Prints(command, output)}
+}
+
+// PrintsAfter gives the host a command that prints output after another
+// command line, after, runs: state that a program keeps, not a file. Give
+// the first answer with Prints.
+func PrintsAfter(
+	after string,
+	command string,
+	output string,
+) ExampleOption {
+	return exampleOption{behavior.PrintsAfter(after, command, output)}
+}
+
+// Exits gives the host a command that exits with code when it runs. A
+// command with no Exits exits 0.
+func Exits(
+	command string,
+	code int,
+) ExampleOption {
+	return exampleOption{behavior.Exits(command, code)}
+}
+
+// Stored gives the object store of the fleet the object name, with content
+// and its content type, raw or template, as osapi client file upload
+// stores it.
+func Stored(
+	name string,
+	content string,
+	contentType types.ContentType,
+) ExampleOption {
+	return exampleOption{behavior.Stored(name, content, contentType)}
+}
+
+// MadeDir says that the example leaves path a directory with mode, in
+// octal with four digits, such as 2750.
+func MadeDir(
+	path string,
+	mode string,
+) ExampleOption {
+	return exampleOption{behavior.MadeDir(path, mode)}
+}
+
+// Removed says that the example leaves path absent.
+func Removed(
+	path string,
+) ExampleOption {
+	return exampleOption{behavior.Removed(path)}
+}
+
+// ReadsNone says that after a write example no row of the read whose input
+// type input is answers want, or the read reports the item not found: the
+// example removed it. fields names the fields of want to compare.
+func ReadsNone(
+	input any,
+	want any,
+	fields ...string,
+) ExampleOption {
+	return exampleOption{behavior.ReadsNone(input, want, fields...)}
+}
+
+// NoReadBack says why no read of the behavior shows what a write example
+// changed, such as the run of a command, whose output is its result.
+func NoReadBack(
+	why string,
+) ExampleOption {
+	return exampleOption{behavior.NoReadBack(why)}
+}
+
+// NotLive keeps a write example off the live host of the integration test,
+// and says why, for a state that the methods of the behavior cannot give a
+// real host. The tests still run it on the fake host.
+func NotLive(
+	why string,
+) ExampleOption {
+	return exampleOption{behavior.NotLive(why)}
+}
+
+// OnPlatform limits the example to platforms, for a read whose answer is
+// the platform's own, such as the name of the operating system.
+func OnPlatform(
+	platforms ...PlatformName,
+) ExampleOption {
+	return exampleOption{behavior.OnPlatform(platformNames(platforms)...)}
+}
+
+// Fact is a value of the live host of the integration test that the input
+// of an example takes, in place of the value that it names for the fake
+// host.
+type Fact string
+
+// The facts that Live can give.
+const (
+	// FactInterface is the primary network interface of the host, such as
+	// enp0s1, as agent get reports it.
+	FactInterface Fact = "interface"
+	// FactAdminGroup is the group of the administrator: root.
+	FactAdminGroup Fact = "admin_group"
+	// FactUser is a user that each host has: root.
+	FactUser Fact = "user"
+	// FactPID is a process that each host runs: 1, the init process.
+	FactPID Fact = "pid"
+	// FactSSHService is the service of the SSH server: ssh on the Debian
+	// family, sshd on the others.
+	FactSSHService Fact = "ssh_service"
+	// FactSSHUnit is the systemd unit of FactSSHService, such as
+	// ssh.service.
+	FactSSHUnit Fact = "ssh_unit"
+)
+
+// Live says that on the live host of the integration test, the input field
+// field, by its JSON name, takes fact in place of the value of the example,
+// such as an interface that the host has. The provider tests keep the
+// value of the example.
+func Live(
+	field string,
+	fact Fact,
+) ExampleOption {
+	return exampleOption{behavior.Live(field, behavior.Fact(fact))}
 }

@@ -13,9 +13,185 @@ import (
 	context "context"
 	reflect "reflect"
 
+	jetstream "github.com/nats-io/nats.go/jetstream"
 	behavior "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockEscalator is a mock of Escalator interface.
+type MockEscalator struct {
+	ctrl     *gomock.Controller
+	recorder *MockEscalatorMockRecorder
+	isgomock struct{}
+}
+
+// MockEscalatorMockRecorder is the mock recorder for MockEscalator.
+type MockEscalatorMockRecorder struct {
+	mock *MockEscalator
+}
+
+// NewMockEscalator creates a new mock instance.
+func NewMockEscalator(ctrl *gomock.Controller) *MockEscalator {
+	mock := &MockEscalator{ctrl: ctrl}
+	mock.recorder = &MockEscalatorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockEscalator) EXPECT() *MockEscalatorMockRecorder {
+	return m.recorder
+}
+
+// Escalate mocks base method.
+func (m *MockEscalator) Escalate(ctx context.Context, arg1, step string, in any) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Escalate", ctx, arg1, step, in)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Escalate indicates an expected call of Escalate.
+func (mr *MockEscalatorMockRecorder) Escalate(ctx, arg1, step, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Escalate", reflect.TypeOf((*MockEscalator)(nil).Escalate), ctx, arg1, step, in)
+}
+
+// MockRootRunner is a mock of RootRunner interface.
+type MockRootRunner struct {
+	ctrl     *gomock.Controller
+	recorder *MockRootRunnerMockRecorder
+	isgomock struct{}
+}
+
+// MockRootRunnerMockRecorder is the mock recorder for MockRootRunner.
+type MockRootRunnerMockRecorder struct {
+	mock *MockRootRunner
+}
+
+// NewMockRootRunner creates a new mock instance.
+func NewMockRootRunner(ctrl *gomock.Controller) *MockRootRunner {
+	mock := &MockRootRunner{ctrl: ctrl}
+	mock.recorder = &MockRootRunnerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRootRunner) EXPECT() *MockRootRunnerMockRecorder {
+	return m.recorder
+}
+
+// RunRoot mocks base method.
+func (m *MockRootRunner) RunRoot(ctx context.Context, arg1, program string, args []string, stdin string) (string, string, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RunRoot", ctx, arg1, program, args, stdin)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(int)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// RunRoot indicates an expected call of RunRoot.
+func (mr *MockRootRunnerMockRecorder) RunRoot(ctx, arg1, program, args, stdin any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunRoot", reflect.TypeOf((*MockRootRunner)(nil).RunRoot), ctx, arg1, program, args, stdin)
+}
+
+// MockObjects is a mock of Objects interface.
+type MockObjects struct {
+	ctrl     *gomock.Controller
+	recorder *MockObjectsMockRecorder
+	isgomock struct{}
+}
+
+// MockObjectsMockRecorder is the mock recorder for MockObjects.
+type MockObjectsMockRecorder struct {
+	mock *MockObjects
+}
+
+// NewMockObjects creates a new mock instance.
+func NewMockObjects(ctrl *gomock.Controller) *MockObjects {
+	mock := &MockObjects{ctrl: ctrl}
+	mock.recorder = &MockObjectsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockObjects) EXPECT() *MockObjectsMockRecorder {
+	return m.recorder
+}
+
+// Object mocks base method.
+func (m *MockObjects) Object(ctx context.Context, name string) ([]byte, types.ContentType, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Object", ctx, name)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(types.ContentType)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Object indicates an expected call of Object.
+func (mr *MockObjectsMockRecorder) Object(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Object", reflect.TypeOf((*MockObjects)(nil).Object), ctx, name)
+}
+
+// MockFileState is a mock of FileState interface.
+type MockFileState struct {
+	ctrl     *gomock.Controller
+	recorder *MockFileStateMockRecorder
+	isgomock struct{}
+}
+
+// MockFileStateMockRecorder is the mock recorder for MockFileState.
+type MockFileStateMockRecorder struct {
+	mock *MockFileState
+}
+
+// NewMockFileState creates a new mock instance.
+func NewMockFileState(ctrl *gomock.Controller) *MockFileState {
+	mock := &MockFileState{ctrl: ctrl}
+	mock.recorder = &MockFileStateMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockFileState) EXPECT() *MockFileStateMockRecorder {
+	return m.recorder
+}
+
+// KVGet mocks base method.
+func (m *MockFileState) KVGet(ctx context.Context, bucket, key string) (jetstream.KeyValueEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "KVGet", ctx, bucket, key)
+	ret0, _ := ret[0].(jetstream.KeyValueEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// KVGet indicates an expected call of KVGet.
+func (mr *MockFileStateMockRecorder) KVGet(ctx, bucket, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "KVGet", reflect.TypeOf((*MockFileState)(nil).KVGet), ctx, bucket, key)
+}
+
+// KVPut mocks base method.
+func (m *MockFileState) KVPut(ctx context.Context, bucket, key string, value []byte) (uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "KVPut", ctx, bucket, key, value)
+	ret0, _ := ret[0].(uint64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// KVPut indicates an expected call of KVPut.
+func (mr *MockFileStateMockRecorder) KVPut(ctx, bucket, key, value any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "KVPut", reflect.TypeOf((*MockFileState)(nil).KVPut), ctx, bucket, key, value)
+}
 
 // MockExec is a mock of Exec interface.
 type MockExec struct {

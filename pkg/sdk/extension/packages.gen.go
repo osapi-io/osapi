@@ -8,6 +8,16 @@ func Packages() []PackageSpec {
 		Doc:  "Package behavior is the DSL of an osapi behavior: one area of a host that\nosapi manages, such as its timezone. A behavior is a Go value, and osapi\nbuilds each other part from it: the route, the agent's dispatch, the CLI\ncommand, the permission, the API spec, the docs page and the tests above\nthe provider.\n\nThe built-in behaviors of osapi and the behaviors of an extension are\nwritten with this package in the same way:\n\n\tvar Behavior = behavior.Register(behavior.Define(\n\t\t\"acme.hello\", \"The greeting of the host\",\n\t\tbehavior.Node,\n\t\tbehavior.API,\n\t\tbehavior.CLI,\n\t\tbehavior.Area(types.AreaConfig),\n\t\tbehavior.Platform(behavior.PlatformLinux, newLinux),\n\t\tbehavior.Read(\"get\", Get).\n\t\t\tDescribe(\"Get the greeting\").\n\t\t\tExample(\"A host with a greeting\", GetInput{}, Entry{Text: \"hello\"},\n\t\t\t\tbehavior.Exists(\"/etc/acme/hello\", \"hello\\n\"),\n\t\t\t),\n\t))\n\nA method is a function of the provider, its input and its output. The\nprovider is what Platform builds for the platform of the host, from the\nHost. Each example of a method is a test: extensiontest.Check runs it on a\nfake host. The name of an extension's behavior is <vendor>.<name>; a\nbuilt-in name has no dot, so the two cannot clash.",
 		Name: "behavior",
 		Names: []NameSpec{{
+			Decl: "const AnyProgram = \"*\"",
+			Doc:  "AnyProgram is the program name that Runs takes for each program: a behavior that runs the program that its caller names, such as command.",
+			Kind: "const",
+			Name: "AnyProgram",
+		}, {
+			Decl: "const MaxLimit = 1000",
+			Doc:  "MaxLimit is the most items of a list on each host that a request can ask for.",
+			Kind: "const",
+			Name: "MaxLimit",
+		}, {
 			Decl: "var ErrUnsupported error",
 			Doc:  "ErrUnsupported is an operation that the platform of the host does not support. The method reports skipped, not failed.",
 			Kind: "var",
@@ -33,10 +43,105 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "ErrInvalid",
 		}, {
+			Decl: "var ErrCommandDisabled error",
+			Doc:  "ErrCommandDisabled is a command that a caller names on a host whose root broker does not enable command. A method that runs such a command returns it when Host.RunsCommands is false.",
+			Kind: "var",
+			Name: "ErrCommandDisabled",
+		}, {
+			Decl: "var ErrNoEscalator error",
+			Doc:  "ErrNoEscalator is Escalate on a host with no Escalator, such as the host of a privileged step.",
+			Kind: "var",
+			Name: "ErrNoEscalator",
+		}, {
+			Decl: "var AccountCaps []string",
+			Doc:  "AccountCaps are the capabilities that the account tools need as root: /etc/shadow has mode 0000 on the RHEL family, and the tools set the owner and the mode of each file that they write.",
+			Kind: "var",
+			Name: "AccountCaps",
+		}, {
+			Decl: "var AccountFiles []string",
+			Doc:  "AccountFiles are the files that the account tools of shadow-utils, such as useradd and chpasswd, write in /etc.",
+			Kind: "var",
+			Name: "AccountFiles",
+		}, {
+			Decl: "func Call[P, In, Out any](ctx context.Context, b *Behavior, fn func(ctx context.Context, p P, in In) (Out, error), p P, in In) (Out, error)",
+			Doc:  "Call runs fn, a method of b, with p, the provider of b, in the span and the metrics of that method, as the agent runs a method. Call checks in against the validate tags of the method first: an input that breaks one is an error, and fn does not run. A direct call of fn has no span, and extensiontest.Check fails it. out, err := behavior.Call(ctx, managedfile, managedfile.Update, d.files, in)",
+			Kind: "func",
+			Name: "Call",
+		}, {
+			Decl: "func Escalate[Out any](ctx context.Context, h Host, behaviorName string, step string, in any) (Out, error)",
+			Doc:  "Escalate runs the privileged step step of the behavior behaviorName as root, with in as its input, and decodes its output. The root broker of the agent runs the step in a transient unit. A host with no Escalator, such as the host of a step, gives ErrNoEscalator.",
+			Kind: "func",
+			Name: "Escalate",
+		}, {
+			Decl: "func IgnoreNotFound(err error) error",
+			Doc:  "IgnoreNotFound is err, or nil when err is ErrNotFound: a delete of a thing that the host does not have changes nothing.",
+			Kind: "func",
+			Name: "IgnoreNotFound",
+		}, {
+			Decl: "func JobCreated(ctx context.Context) time.Time",
+			Doc:  "JobCreated is when the controller made the job that runs in ctx, or the zero time when no job runs.",
+			Kind: "func",
+			Name: "JobCreated",
+		}, {
+			Decl: "func OctalMode(mode io/fs.FileMode) string",
+			Doc:  "OctalMode is mode in octal with four digits, as MadeDir takes it: its permission bits, and 2000 for its setgid bit.",
+			Kind: "func",
+			Name: "OctalMode",
+		}, {
+			Decl: "func Partial(err error) error",
+			Doc:  "Partial marks err as the error of a read in part: a provider returns its fact with it, and the method returns the fact with the warnings of Split. A nil err is nil.",
+			Kind: "func",
+			Name: "Partial",
+		}, {
+			Decl: "func PrivilegeWarning(p github.com/osapi-io/gohai/pkg/gohai/collector.Privilege) []string",
+			Doc:  "PrivilegeWarning is the warning of a read that ran a gohai collector as a user that is not root, as the agent does: what such a run cannot read, from the Privilege that the collector declares.",
+			Kind: "func",
+			Name: "PrivilegeWarning",
+		}, {
+			Decl: "func PrivilegedArgs(behaviorName string, step string) []string",
+			Doc:  "PrivilegedArgs are the arguments of osapi that run the step of the behavior as root, in the transient unit that the broker starts. An example of a method that runs the step names them with Ran.",
+			Kind: "func",
+			Name: "PrivilegedArgs",
+		}, {
+			Decl: "func Render(text string, data TemplateData) (string, error)",
+			Doc:  "Render renders text, a Go template, with data. A key that data does not have is an error, not an empty value.",
+			Kind: "func",
+			Name: "Render",
+		}, {
+			Decl: "func Require[P any](h Host, b *Behavior) P",
+			Doc:  "Require is the provider of b, a behavior that Requires declares, built for the same host. It is the zero P when the host has no provider of b, such as on a platform that b does not serve.",
+			Kind: "func",
+			Name: "Require",
+		}, {
+			Decl: "func RootGroup(group string) bool",
+			Doc:  "RootGroup reports whether group gives root to its members, such as sudo or wheel.",
+			Kind: "func",
+			Name: "RootGroup",
+		}, {
+			Decl: "func RootGroups() []string",
+			Doc:  "RootGroups are the groups that give root, which the agent is in none of. It is a copy.",
+			Kind: "func",
+			Name: "RootGroups",
+		}, {
+			Decl: "func RootOnly(p string) bool",
+			Doc:  "RootOnly reports whether only root can read p, a clean absolute path, such as /etc/shadow or a path under /root. The agent reads such a path only in a read step.",
+			Kind: "func",
+			Name: "RootOnly",
+		}, {
 			Decl: "func Settings[T any](h Host) T",
 			Doc:  "Settings are the settings of the behavior on h, as T: the struct that Config declares. A builder reads them, because it cannot name the behavior that it builds for.",
 			Kind: "func",
 			Name: "Settings",
+		}, {
+			Decl: "func Split(err error) ([]string, error)",
+			Doc:  "Split is the warnings of a read in part, and nil, when Partial marked err. Else it is no warnings and err.",
+			Kind: "func",
+			Name: "Split",
+		}, {
+			Decl: "func Warnings(err error) []string",
+			Doc:  "Warnings are the parts of err, a read that gohai made in part: each error that errors.Join joined, as text, or none for a nil err.",
+			Kind: "func",
+			Name: "Warnings",
 		}, {
 			Decl: "type Behavior struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "Behavior is a defined behavior. Define makes one, and Register adds it to osapi.",
@@ -47,6 +152,11 @@ func Packages() []PackageSpec {
 			Doc:  "Define makes a behavior with its name, a sentence that says what it is, and its options: where it runs, its area, its platforms and its methods.",
 			Kind: "func",
 			Name: "Define",
+		}, {
+			Decl: "func Lookup(name string) *Behavior",
+			Doc:  "Lookup is the behavior that osapi registered with name, or nil. An extension finds a built-in behavior that it requires by its name: behavior.Requires(behavior.Lookup(\"managedfile\"))",
+			Kind: "func",
+			Name: "Lookup",
 		}, {
 			Decl: "func Register(b *Behavior) *Behavior",
 			Doc:  "Register adds b to osapi and returns it, so that a package defines and registers its behavior in one statement, in init: var Behavior = behavior.Register(behavior.Define(...)) A second behavior with the same name stops the start of osapi with an error that names the two packages.",
@@ -62,6 +172,11 @@ func Packages() []PackageSpec {
 			Doc:  "CmdResult is the result of RunCmdFull.",
 			Kind: "type",
 			Name: "CmdResult",
+		}, {
+			Decl: "type Escalator interface {\n\tEscalate(\n\t\tctx context.Context,\n\t\tbehavior string,\n\t\tstep string,\n\t\tin any,\n\t) ([]byte, error)\n}",
+			Doc:  "Escalator runs the privileged step step of the behavior behavior as root, with in as its input, and gives the JSON of its output.",
+			Kind: "type",
+			Name: "Escalator",
 		}, {
 			Decl: "type ExampleOption interface {\n\t// contains filtered or unexported methods\n}",
 			Doc:  "ExampleOption is a part of an example: what the host has before the example runs, or what the example changes on it. The fake host of the tests sets up each one, and checks each change.",
@@ -83,10 +198,50 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "ExistsAfter",
 		}, {
+			Decl: "func Exits(command string, code int) ExampleOption",
+			Doc:  "Exits gives the host a command that exits with code when it runs. A command with no Exits exits 0.",
+			Kind: "func",
+			Name: "Exits",
+		}, {
 			Decl: "func Links(path string, target string) ExampleOption",
 			Doc:  "Links gives the host a symbolic link at path to target before the example runs, such as /etc/localtime to the zone file of the timezone.",
 			Kind: "func",
 			Name: "Links",
+		}, {
+			Decl: "func Live(field string, fact Fact) ExampleOption",
+			Doc:  "Live says that on the live host of the integration test, the input field field, by its JSON name, takes fact in place of the value of the example, such as an interface that the host has. The provider tests keep the value of the example.",
+			Kind: "func",
+			Name: "Live",
+		}, {
+			Decl: "func MadeDir(path string, mode string) ExampleOption",
+			Doc:  "MadeDir says that the example leaves path a directory with mode, in octal with four digits, such as 2750.",
+			Kind: "func",
+			Name: "MadeDir",
+		}, {
+			Decl: "func NoReadBack(why string) ExampleOption",
+			Doc:  "NoReadBack says why no read of the behavior shows what a write example changed, such as the run of a command, whose output is its result.",
+			Kind: "func",
+			Name: "NoReadBack",
+		}, {
+			Decl: "func NotLive(why string) ExampleOption",
+			Doc:  "NotLive keeps a write example off the live host of the integration test, and says why, for a state that the methods of the behavior cannot give a real host. The tests still run it on the fake host.",
+			Kind: "func",
+			Name: "NotLive",
+		}, {
+			Decl: "func OnPlatform(platforms ...PlatformName) ExampleOption",
+			Doc:  "OnPlatform limits the example to platforms, for a read whose answer is the platform's own, such as the name of the operating system.",
+			Kind: "func",
+			Name: "OnPlatform",
+		}, {
+			Decl: "func Prints(command string, output string) ExampleOption",
+			Doc:  "Prints gives the host a command that prints output when it runs.",
+			Kind: "func",
+			Name: "Prints",
+		}, {
+			Decl: "func PrintsAfter(after string, command string, output string) ExampleOption",
+			Doc:  "PrintsAfter gives the host a command that prints output after another command line, after, runs: state that a program keeps, not a file. Give the first answer with Prints.",
+			Kind: "func",
+			Name: "PrintsAfter",
 		}, {
 			Decl: "func Ran(name string, args ...string) ExampleOption",
 			Doc:  "Ran says that the example runs the program name with args, as root or as the agent.",
@@ -98,6 +253,21 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Reads",
 		}, {
+			Decl: "func ReadsNone(input any, want any, fields ...string) ExampleOption",
+			Doc:  "ReadsNone says that after a write example no row of the read whose input type input is answers want, or the read reports the item not found: the example removed it. fields names the fields of want to compare.",
+			Kind: "func",
+			Name: "ReadsNone",
+		}, {
+			Decl: "func Removed(path string) ExampleOption",
+			Doc:  "Removed says that the example leaves path absent.",
+			Kind: "func",
+			Name: "Removed",
+		}, {
+			Decl: "func Stored(name string, content string, contentType github.com/osapi-io/osapi/pkg/sdk/types.ContentType) ExampleOption",
+			Doc:  "Stored gives the object store of the fleet the object name, with content and its content type, raw or template, as osapi client file upload stores it.",
+			Kind: "func",
+			Name: "Stored",
+		}, {
 			Decl: "func Wrote(path string, content string) ExampleOption",
 			Doc:  "Wrote says that the example leaves path holding exactly content.",
 			Kind: "func",
@@ -108,7 +278,57 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "Exec",
 		}, {
-			Decl: "type Host struct {\n\t// Platform is the family of the host, as gohai names it, such as debian.\n\tPlatform PlatformName\n\t// Container is true when the agent runs in a container.\n\tContainer bool\n\t// Hostname is the hostname of the agent now. Name reads it.\n\tHostname func() string\n\t// MachineID is the machine ID of the agent, which a rename does not\n\t// change. ID reads it.\n\tMachineID func() string\n\t// Logger is the logger of the agent.\n\tLogger *slog.Logger\n\t// FS is the filesystem that a provider reads and writes.\n\tFS avfs.VFS\n\t// Exec runs the programs of a provider.\n\tExec Exec\n\t// Settings are the settings of the behavior, which Config declares.\n\t// Settings reads them.\n\tSettings any\n\t// Facts are the facts that the agent collected last, typed, or nil\n\t// before it collects them. Nil is no facts. Each call gives a new deep\n\t// copy, so a provider can change it and the agent's facts stay the same.\n\tFacts func() *types.Facts\n\t// Now is the clock of the host. A test gives a fixed time. Time reads it.\n\tNow func() time.Time\n\t// Resolver resolves names for gohai, such as the FQDN of the host. Nil is\n\t// the resolver of the system.\n\tResolver source.Resolver\n}",
+			Decl: "type Fact string",
+			Doc:  "Fact is a value of the live host of the integration test that the input of an example takes, in place of the value that it names for the fake host.",
+			Kind: "type",
+			Name: "Fact",
+		}, {
+			Decl: "const FactInterface Fact = \"interface\"",
+			Doc:  "FactInterface is the primary network interface of the host, such as enp0s1, as agent get reports it.",
+			Kind: "const",
+			Name: "FactInterface",
+		}, {
+			Decl: "const FactAdminGroup Fact = \"admin_group\"",
+			Doc:  "FactAdminGroup is the group of the administrator: root.",
+			Kind: "const",
+			Name: "FactAdminGroup",
+		}, {
+			Decl: "const FactUser Fact = \"user\"",
+			Doc:  "FactUser is a user that each host has: root.",
+			Kind: "const",
+			Name: "FactUser",
+		}, {
+			Decl: "const FactPID Fact = \"pid\"",
+			Doc:  "FactPID is a process that each host runs: 1, the init process.",
+			Kind: "const",
+			Name: "FactPID",
+		}, {
+			Decl: "const FactSSHService Fact = \"ssh_service\"",
+			Doc:  "FactSSHService is the service of the SSH server: ssh on the Debian family, sshd on the others.",
+			Kind: "const",
+			Name: "FactSSHService",
+		}, {
+			Decl: "const FactSSHUnit Fact = \"ssh_unit\"",
+			Doc:  "FactSSHUnit is the systemd unit of FactSSHService, such as ssh.service.",
+			Kind: "const",
+			Name: "FactSSHUnit",
+		}, {
+			Decl: "type FileMode uint32",
+			Doc:  "FileMode is the mode of a file in the input of a privileged step, as chmod takes it: the permission bits and the special bits, such as 0o644. Its record is octal with four digits, such as 0644.",
+			Kind: "type",
+			Name: "FileMode",
+		}, {
+			Decl: "func (FileMode).String() string",
+			Doc:  "String is the mode in octal with four digits, such as 0644.",
+			Kind: "method",
+			Name: "FileMode.String",
+		}, {
+			Decl: "type FileState interface {\n\t// KVGet is the entry of key in bucket.\n\tKVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)\n\t// KVPut writes value at key in bucket, and gives its revision.\n\tKVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)\n}",
+			Doc:  "FileState reads and writes the record of a file that osapi deployed, in a KV bucket of NATS.",
+			Kind: "type",
+			Name: "FileState",
+		}, {
+			Decl: "type Host struct {\n\t// Platform is the family of the host, as gohai names it, such as debian.\n\tPlatform PlatformName\n\t// Container is true when the agent runs in a container.\n\tContainer bool\n\t// Hostname is the hostname of the agent now. Name reads it.\n\tHostname func() string\n\t// MachineID is the machine ID of the agent, which a rename does not\n\t// change. ID reads it.\n\tMachineID func() string\n\t// Logger is the logger of the agent.\n\tLogger *slog.Logger\n\t// FS is the filesystem that a provider reads and writes.\n\tFS avfs.VFS\n\t// Exec runs the programs of a provider.\n\tExec Exec\n\t// Settings are the settings of the behavior, which Config declares.\n\t// Settings reads them.\n\tSettings any\n\t// Facts are the facts that the agent collected last, typed, or nil\n\t// before it collects them. Nil is no facts. Each call gives a new deep\n\t// copy, so a provider can change it and the agent's facts stay the same.\n\tFacts func() *types.Facts\n\t// Now is the clock of the host. A test gives a fixed time. Time reads it.\n\tNow func() time.Time\n\t// Resolver resolves names for gohai, such as the FQDN of the host. Nil is\n\t// the resolver of the system.\n\tResolver source.Resolver\n\t// Required are the providers of the behaviors that Requires declares, by\n\t// the name of the behavior, built for the same host. Require reads one.\n\tRequired map[string]any\n\t// Escalator runs a privileged step of a behavior as root. Escalate\n\t// calls it. It is nil in the host of a step, which runs as root.\n\tEscalator Escalator\n\t// Root runs a call that Root declares as root: the root broker of the\n\t// agent. Nil runs it as the user of the process, as a privileged step\n\t// does, which runs as root.\n\tRoot RootRunner\n\t// Objects reads the objects that osapi stores, such as a file that\n\t// osapi client file upload stored. It is nil when the agent has no\n\t// object store.\n\tObjects Objects\n\t// FileState keeps the record of each file that osapi deployed, in the\n\t// KV bucket FileStateBucket. It is nil when the agent has no store.\n\tFileState FileState\n\t// FileStateBucket is the KV bucket of FileState.\n\tFileStateBucket string\n\t// CommandEnabled reports whether the root broker enables command, the\n\t// one program that a caller names. RunsCommands reads it.\n\tCommandEnabled func() bool\n\t// ListenICMP opens an ICMP datagram socket for network, udp4 or udp6, as\n\t// the user of the agent. Nil is a host with no ICMP socket.\n\tListenICMP func(network string) (net.PacketConn, error)\n\t// BuildInfo reads the build info of a Go binary. Nil is\n\t// debug/buildinfo.Read. ReadBuildInfo reads it.\n\tBuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)\n}",
 			Doc:  "Host is the host of one agent, as the builder of a provider sees it. The agent gives it to each builder that Platform declares, one time, at its start. A test gives a Host with a filesystem in memory and an Exec of its own.",
 			Kind: "type",
 			Name: "Host",
@@ -122,6 +342,16 @@ func Packages() []PackageSpec {
 			Doc:  "Name is the hostname of the agent now, or \"\" when the host gives none.",
 			Kind: "method",
 			Name: "Host.Name",
+		}, {
+			Decl: "func (Host).ReadBuildInfo(r io.ReaderAt) (*runtime/debug.BuildInfo, error)",
+			Doc:  "ReadBuildInfo reads the build info of the Go binary r, with BuildInfo.",
+			Kind: "method",
+			Name: "Host.ReadBuildInfo",
+		}, {
+			Decl: "func (Host).RunsCommands() bool",
+			Doc:  "RunsCommands reports whether the host runs a command that a caller names: CommandEnabled is set and true. A method that runs such a command returns ErrCommandDisabled when it is false.",
+			Kind: "method",
+			Name: "Host.RunsCommands",
 		}, {
 			Decl: "func (Host).Sources() github.com/osapi-io/gohai/pkg/gohai/source.Sources",
 			Doc:  "Sources are the sources of gohai on the host: its filesystem, its programs and its clock. A provider reads a fact of the host with gohai through them, as the agent reads its facts.",
@@ -138,6 +368,11 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "Method",
 		}, {
+			Decl: "func Action[P, In, Out any](name string, fn func(ctx context.Context, p P, in In) (Out, error)) *Method",
+			Doc:  "Action declares a write named for what it does to the host, such as restart or reboot, which no create, update or delete says. Its permission is <name>:execute, and its route is POST on the path of the method with its name after it.",
+			Kind: "func",
+			Name: "Action",
+		}, {
 			Decl: "func Read[P, In, Out any](name string, fn func(ctx context.Context, p P, in In) (Out, error)) *Method",
 			Doc:  "Read declares a method that reads the host, such as get or list. fn is the method: it takes the provider P, the input In of the call, and returns its output Out.",
 			Kind: "func",
@@ -153,10 +388,25 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Method.AdminOnly",
 		}, {
+			Decl: "func (*Method).Always() *Method",
+			Doc:  "Always marks a method that changes the host each time that it runs, such as restart. It reports changed: true on each run.",
+			Kind: "method",
+			Name: "Method.Always",
+		}, {
+			Decl: "func (*Method).Before(fn any) *Method",
+			Doc:  "Before gives the method a step on the controller: fn runs in the route before osapi sends the job, as func(ctx context.Context, in In) (In, error). It changes the input that the caller sent into the input that the agent gets, such as a password into its hash.",
+			Kind: "method",
+			Name: "Method.Before",
+		}, {
 			Decl: "func (*Method).Describe(doc string) *Method",
 			Doc:  "Describe is what the method does, in one line, such as \"Get the timezone of the host\". The CLI, the spec and the docs show it.",
 			Kind: "method",
 			Name: "Method.Describe",
+		}, {
+			Decl: "func (*Method).Disrupts(why string) *Method",
+			Doc:  "Disrupts marks a method that takes the host down, such as a reboot, and says why. The integration test never runs it on a live host.",
+			Kind: "method",
+			Name: "Method.Disrupts",
 		}, {
 			Decl: "func (*Method).Example(doc string, input any, output any, opts ...ExampleOption) *Method",
 			Doc:  "Example is an input of the method and the output that it gives, on a host that opts set up. The tests run each example on a fake host, and the docs show it. opts also say what the example changes on the host.",
@@ -173,15 +423,60 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Method.Fails",
 		}, {
+			Decl: "func (*Method).Key(field string) *Method",
+			Doc:  "Key names the input field, by its JSON name, that the path addresses, such as name in /user/{name}.",
+			Kind: "method",
+			Name: "Method.Key",
+		}, {
+			Decl: "func (*Method).Match(field string) *Method",
+			Doc:  "Match names the string field of an item, by its JSON name, that the match of a list reads, such as key for sysctl. A list whose items have a name reads it with no Match.",
+			Kind: "method",
+			Name: "Method.Match",
+		}, {
+			Decl: "func (*Method).NotAFact(why string) *Method",
+			Doc:  "NotAFact marks a read that runs a command outside gohai, and says why: what it reads is not a fact of the host, such as the updates that the package index has.",
+			Kind: "method",
+			Name: "Method.NotAFact",
+		}, {
+			Decl: "func (*Method).On(platforms ...PlatformName) *Method",
+			Doc:  "On limits the method to platforms. On each other platform the method reports skipped.",
+			Kind: "method",
+			Name: "Method.On",
+		}, {
+			Decl: "func (*Method).PermitAs(verb github.com/osapi-io/osapi/pkg/sdk/types.Verb) *Method",
+			Doc:  "PermitAs makes the permission of an action <name>:<verb>, not <name>:execute, such as docker:exec. The verb is one that only the admin role gets: types.VerbShell or types.VerbExec.",
+			Kind: "method",
+			Name: "Method.PermitAs",
+		}, {
+			Decl: "func (*Method).ReadsNothing(why string) *Method",
+			Doc:  "ReadsNothing says why no read of the behavior shows what the write changes, for a write whose result is its own output, such as the output of a command that it runs.",
+			Kind: "method",
+			Name: "Method.ReadsNothing",
+		}, {
 			Decl: "func (*Method).Root(program string, args ...any) *Method",
 			Doc:  "Root declares a program that the method runs as root, and the exact shape of its arguments: each one a string, a Segment or an Arg. The root broker of the agent runs the program only with arguments of that shape: Root(\"timedatectl\", \"set-timezone\", behavior.Arg( behavior.Class(\"[A-Za-z0-9_+]\", 1), behavior.Class(\"[A-Za-z0-9_+/-]\", 0, 31)))",
 			Kind: "method",
 			Name: "Method.Root",
 		}, {
+			Decl: "func (*Method).RootCall(c *RootCall) *Method",
+			Doc:  "RootCall gives c, a call that Root makes, to this method only.",
+			Kind: "method",
+			Name: "Method.RootCall",
+		}, {
 			Decl: "func (*Method).Runs(programs ...string) *Method",
 			Doc:  "Runs declares the programs that the method runs as the agent. The agent warns at its start when one is not installed, and the policy of the agent lets it run them.",
 			Kind: "method",
 			Name: "Method.Runs",
+		}, {
+			Decl: "func (*Method).Shell() *Method",
+			Doc:  "Shell makes the permission of an action <name>:shell: the action runs a shell command line. It is PermitAs(types.VerbShell).",
+			Kind: "method",
+			Name: "Method.Shell",
+		}, {
+			Decl: "type Objects interface {\n\t// Object is the content of the object name, and the content type that\n\t// its uploader gave it. An object that is not there is an error that\n\t// wraps ErrNotFound.\n\tObject(\n\t\tctx context.Context,\n\t\tname string,\n\t) (content []byte, contentType types.ContentType, err error)\n}",
+			Doc:  "Objects reads the objects of the object store of the fleet.",
+			Kind: "type",
+			Name: "Objects",
 		}, {
 			Decl: "type Option interface {\n\t// contains filtered or unexported methods\n}",
 			Doc:  "Option is a part of the definition of a behavior: a placement, an area, the settings, a platform or a method.",
@@ -203,6 +498,11 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "CLI",
 		}, {
+			Decl: "var Internal Option",
+			Doc:  "Internal marks a behavior that only other behaviors use. It gets no route, no command, no spec and no permission. osapi dsl behavior list and get show it, with the behaviors that use it.",
+			Kind: "var",
+			Name: "Internal",
+		}, {
 			Decl: "func Area(area github.com/osapi-io/osapi/pkg/sdk/types.Area) Option",
 			Doc:  "Area puts the behavior in an area of osapi, which groups it in the UI and in the docs.",
 			Kind: "func",
@@ -213,10 +513,75 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Config",
 		}, {
+			Decl: "func Groups(names ...string) Option",
+			Doc:  "Groups declares the groups that the agent joins for the behavior, such as systemd-journal to read the logs. A group that gives root is refused.",
+			Kind: "func",
+			Name: "Groups",
+		}, {
+			Decl: "func Of(parent *Behavior) Option",
+			Doc:  "Of puts the items of the behavior under an item of parent: Of on sshkey with user as parent gives /api/node/{hostname}/user/{name}/sshkey. Each input has the key of parent, and the permissions are those of parent.",
+			Kind: "func",
+			Name: "Of",
+		}, {
+			Decl: "func Options(opts ...Option) Option",
+			Doc:  "Options is opts as one Option, such as the steps that a package declares for each behavior that uses it.",
+			Kind: "func",
+			Name: "Options",
+		}, {
 			Decl: "func Platform[P any](name PlatformName, build func(h Host) (P, error)) Option",
 			Doc:  "Platform declares the provider of the behavior on a platform: build makes it from the host, one time, when the agent starts. P is the type that the methods of the behavior take, usually an interface.",
 			Kind: "func",
 			Name: "Platform",
+		}, {
+			Decl: "func Relaxes(settings ...Relax) Option",
+			Doc:  "Relaxes declares the settings of the sandbox of the agent that the behavior turns off, such as ProtectKernelTunables for sysctl.",
+			Kind: "func",
+			Name: "Relaxes",
+		}, {
+			Decl: "func Requires(behaviors ...*Behavior) Option",
+			Doc:  "Requires declares the behaviors that this one is built on. The agent builds the provider of each one first, and the builder of this behavior reads it with Require. The provider then runs a method of a required behavior with Call, on the same host, in the same job.",
+			Kind: "func",
+			Name: "Requires",
+		}, {
+			Decl: "func Runs(programs ...string) Option",
+			Doc:  "Runs declares the programs that the providers of the behavior run as the agent, such as ip. The agent warns when one is not installed, and the docs page lists them. A program that Root declares is not declared again.",
+			Kind: "func",
+			Name: "Runs",
+		}, {
+			Decl: "func RunsIfPresent(programs ...string) Option",
+			Doc:  "RunsIfPresent declares the programs that the providers run only when the host has them, such as zfs. The agent and the integration test do not require them.",
+			Kind: "func",
+			Name: "RunsIfPresent",
+		}, {
+			Decl: "func RunsOnPlatform(platform PlatformName, programs ...string) Option",
+			Doc:  "RunsOnPlatform declares the programs that the providers run as the agent on platform only, such as a program that only the Debian family has.",
+			Kind: "func",
+			Name: "RunsOnPlatform",
+		}, {
+			Decl: "func Title(title string) Option",
+			Doc:  "Title gives the behavior the title that a person reads, when the name with a capital letter does not read well: an initialism such as DNS, two words such as Container image, or a child such as User SSH key.",
+			Kind: "func",
+			Name: "Title",
+		}, {
+			Decl: "func Under(parent *Behavior) Option",
+			Doc:  "Under puts the behavior under the collection of parent, with no key of parent, such as the sources of the log at /api/node/{hostname}/log/source. The permissions are those of parent.",
+			Kind: "func",
+			Name: "Under",
+		}, {
+			Decl: "func UsesCalls(b *Behavior, calls ...string) Option",
+			Doc:  "UsesCalls declares the calls as root of b, a required behavior, that the provider runs, by the names that Named gives them. To enable this behavior grants its own calls and only these calls of b.",
+			Kind: "func",
+			Name: "UsesCalls",
+		}, {
+			Decl: "func UsesSteps(b *Behavior, steps ...string) Option",
+			Doc:  "UsesSteps declares the write steps of b, a required behavior, that the provider runs. To enable this behavior grants its own steps, the read steps of each behavior that it requires, and only these write steps.",
+			Kind: "func",
+			Name: "UsesSteps",
+		}, {
+			Decl: "func Validator(tag string, check func(value string) bool, schema func(t Target), message string) Option",
+			Doc:  "Validator declares the validate tag tag for the input fields of the behavior. check tells if a value is valid, schema puts the rule in the spec, and a value that fails reads \"<value> <message>\". The server checks it before it sends a job.",
+			Kind: "func",
+			Name: "Validator",
 		}, {
 			Decl: "func Writes(paths ...string) Option",
 			Doc:  "Writes declares the paths that the providers of the behavior write. The policy of the agent lets the agent write them, and nothing more.",
@@ -243,6 +608,116 @@ func Packages() []PackageSpec {
 			Kind: "const",
 			Name: "PlatformSUSE",
 		}, {
+			Decl: "type PrivilegedStep struct {\n\t// contains filtered or unexported fields\n}",
+			Doc:  "PrivilegedStep is a typed function of a behavior that runs as root and checks its own input there. Privileged makes one, and it is an Option of Define. A provider runs it with Escalate.",
+			Kind: "type",
+			Name: "PrivilegedStep",
+		}, {
+			Decl: "func Privileged[In, Out any](name string, fn func(ctx context.Context, h Host, in In) (Out, error)) *PrivilegedStep",
+			Doc:  "Privileged declares a privileged step of the behavior. fn runs as root, with the host of the step, on the input after its checks pass. Its output goes back to the provider that runs Escalate.",
+			Kind: "func",
+			Name: "Privileged",
+		}, {
+			Decl: "func (*PrivilegedStep).Arg(name string, pattern string) *PrivilegedStep",
+			Doc:  "Arg declares the check of the input field name, by its JSON name: its value, as text, matches the whole of pattern. Each field of the input has one. A value never starts with - and never holds .., whatever the pattern.",
+			Kind: "method",
+			Name: "PrivilegedStep.Arg",
+		}, {
+			Decl: "func (*PrivilegedStep).Data(name string, maxBytes int) *PrivilegedStep",
+			Doc:  "Data declares the input field name as data, such as the content of a file: it is never an argument of a program, so only its length is checked, at most maxBytes. The record of the step has its length and its SHA-256, not its value.",
+			Kind: "method",
+			Name: "PrivilegedStep.Data",
+		}, {
+			Decl: "func (*PrivilegedStep).Describe(text string) *PrivilegedStep",
+			Doc:  "Describe says what the step does.",
+			Kind: "method",
+			Name: "PrivilegedStep.Describe",
+		}, {
+			Decl: "func (*PrivilegedStep).MaxRuntime(d time.Duration) *PrivilegedStep",
+			Doc:  "MaxRuntime is the longest time that the step runs. The unit of the step stops after it.",
+			Kind: "method",
+			Name: "PrivilegedStep.MaxRuntime",
+		}, {
+			Decl: "func (*PrivilegedStep).Needs(caps ...string) *PrivilegedStep",
+			Doc:  "Needs declares the capabilities that the step needs as root, such as CAP_KILL.",
+			Kind: "method",
+			Name: "PrivilegedStep.Needs",
+		}, {
+			Decl: "func (*PrivilegedStep).Read() *PrivilegedStep",
+			Doc:  "Read marks a read step: a read of a file that only root can read. It writes nothing, and its output has only fixed fields that hold no secret. A read method can run it.",
+			Kind: "method",
+			Name: "PrivilegedStep.Read",
+		}, {
+			Decl: "func (*PrivilegedStep).Refuses(patterns ...string) *PrivilegedStep",
+			Doc:  "Refuses declares path.Match patterns that no argument can match, such as the kernel parameters that run a program as root.",
+			Kind: "method",
+			Name: "PrivilegedStep.Refuses",
+		}, {
+			Decl: "func (*PrivilegedStep).Relaxes(settings ...Relax) *PrivilegedStep",
+			Doc:  "Relaxes turns off settings of the sandbox of the unit of this step only. The other steps of the behavior keep them.",
+			Kind: "method",
+			Name: "PrivilegedStep.Relaxes",
+		}, {
+			Decl: "func (*PrivilegedStep).RootEquivalent() *PrivilegedStep",
+			Doc:  "RootEquivalent marks a step that no check makes safe, such as sysctl. The docs page of the behavior says so.",
+			Kind: "method",
+			Name: "PrivilegedStep.RootEquivalent",
+		}, {
+			Decl: "func (*PrivilegedStep).Runs(programs ...string) *PrivilegedStep",
+			Doc:  "Runs declares the programs that the step runs as root.",
+			Kind: "method",
+			Name: "PrivilegedStep.Runs",
+		}, {
+			Decl: "func (*PrivilegedStep).Secret() *PrivilegedStep",
+			Doc:  "Secret marks the field of the last Arg as a secret. The record of the step has its name and its length, never its value.",
+			Kind: "method",
+			Name: "PrivilegedStep.Secret",
+		}, {
+			Decl: "func (*PrivilegedStep).Writes(paths ...string) *PrivilegedStep",
+			Doc:  "Writes declares the paths that the step writes, as path.Match patterns. The filesystem of the step refuses each other path.",
+			Kind: "method",
+			Name: "PrivilegedStep.Writes",
+		}, {
+			Decl: "type Relax string",
+			Doc:  "Relax is a setting of the sandbox of the agent that a behavior turns off for each of its calls and steps. The privileges page names the cost of each.",
+			Kind: "type",
+			Name: "Relax",
+		}, {
+			Decl: "const ProtectKernelTunables Relax = \"ProtectKernelTunables\"",
+			Doc:  "ProtectKernelTunables lets root write /proc/sys and /sys, as sysctl does.",
+			Kind: "const",
+			Name: "ProtectKernelTunables",
+		}, {
+			Decl: "const ProtectHome Relax = \"ProtectHome\"",
+			Doc:  "ProtectHome lets root read and write the home of each user.",
+			Kind: "const",
+			Name: "ProtectHome",
+		}, {
+			Decl: "const ProtectKernelModules Relax = \"ProtectKernelModules\"",
+			Doc:  "ProtectKernelModules lets root load and remove a kernel module.",
+			Kind: "const",
+			Name: "ProtectKernelModules",
+		}, {
+			Decl: "const ProtectClock Relax = \"ProtectClock\"",
+			Doc:  "ProtectClock lets root set the clock of the host.",
+			Kind: "const",
+			Name: "ProtectClock",
+		}, {
+			Decl: "const PrivateDevices Relax = \"PrivateDevices\"",
+			Doc:  "PrivateDevices lets root read and write each device node.",
+			Kind: "const",
+			Name: "PrivateDevices",
+		}, {
+			Decl: "const ProtectSystem Relax = \"ProtectSystem\"",
+			Doc:  "ProtectSystem lets root write each file of the host, as a package manager does. It is for a root-equivalent behavior only.",
+			Kind: "const",
+			Name: "ProtectSystem",
+		}, {
+			Decl: "const NoNewPrivileges Relax = \"NoNewPrivileges\"",
+			Doc:  "NoNewPrivileges lets a program change its SELinux domain when it runs, as the docker command does. It is for a root-equivalent behavior only.",
+			Kind: "const",
+			Name: "NoNewPrivileges",
+		}, {
 			Decl: "type RootArg struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "RootArg is one argument of a program that runs as root, made of segments.",
 			Kind: "type",
@@ -252,6 +727,71 @@ func Packages() []PackageSpec {
 			Doc:  "Arg is one argument made of segments in sequence, such as a unit name with a fixed prefix and suffix.",
 			Kind: "func",
 			Name: "Arg",
+		}, {
+			Decl: "type RootCall struct {\n\t// contains filtered or unexported fields\n}",
+			Doc:  "RootCall is a program that a provider runs as root, with the exact shape of its arguments. Root makes one. As an Option of Define, each method of the behavior can run it. Method.RootCall gives it to one method.",
+			Kind: "type",
+			Name: "RootCall",
+		}, {
+			Decl: "func Root(program string, args ...any) *RootCall",
+			Doc:  "Root declares a program that the providers of the behavior run as root, and the exact shape of its arguments: each one a string, a Segment or an Arg. The root broker of the agent runs the program only with arguments of that shape: behavior.Root(\"systemctl\", \"start\", behavior.Arg(behavior.Lit(\"osapi-\"), behavior.Class(\"[a-z]\", 1, 8), behavior.Lit(\".service\")))",
+			Kind: "func",
+			Name: "Root",
+		}, {
+			Decl: "func RootOnPlatform(platform PlatformName, program string, args ...any) *RootCall",
+			Doc:  "RootOnPlatform is Root for the provider of platform only, such as update-ca-certificates on debian.",
+			Kind: "func",
+			Name: "RootOnPlatform",
+		}, {
+			Decl: "func (*RootCall).As(user string) *RootCall",
+			Doc:  "As runs the program as user, not as root, with no capability, such as chronyc as the user of chrony.",
+			Kind: "method",
+			Name: "RootCall.As",
+		}, {
+			Decl: "func (*RootCall).MaxRuntime(d time.Duration) *RootCall",
+			Doc:  "MaxRuntime is the longest time that the call runs. The broker stops it after that.",
+			Kind: "method",
+			Name: "RootCall.MaxRuntime",
+		}, {
+			Decl: "func (*RootCall).Named(name string) *RootCall",
+			Doc:  "Named gives the call a name, which UsesCalls of another behavior names.",
+			Kind: "method",
+			Name: "RootCall.Named",
+		}, {
+			Decl: "func (*RootCall).Needs(caps ...string) *RootCall",
+			Doc:  "Needs declares the capabilities that the call needs as root, such as CAP_KILL.",
+			Kind: "method",
+			Name: "RootCall.Needs",
+		}, {
+			Decl: "func (*RootCall).Reads(paths ...string) *RootCall",
+			Doc:  "Reads declares the paths that the program reads as input. The agent cannot write them, because a path that it writes lets it choose what root does.",
+			Kind: "method",
+			Name: "RootCall.Reads",
+		}, {
+			Decl: "func (*RootCall).Relaxes(settings ...Relax) *RootCall",
+			Doc:  "Relaxes declares the settings of the sandbox that the unit of the call turns off, in addition to those of its behavior.",
+			Kind: "method",
+			Name: "RootCall.Relaxes",
+		}, {
+			Decl: "func (*RootCall).RootEquivalent() *RootCall",
+			Doc:  "RootEquivalent marks a call that no shape of its arguments makes safe, such as docker. The docs page of the behavior says so.",
+			Kind: "method",
+			Name: "RootCall.RootEquivalent",
+		}, {
+			Decl: "func (*RootCall).Stdin() *RootCall",
+			Doc:  "Stdin marks a call that reads data on its standard input, such as a file that a program loads. The broker gives standard input to no other call.",
+			Kind: "method",
+			Name: "RootCall.Stdin",
+		}, {
+			Decl: "func (*RootCall).Writes(paths ...string) *RootCall",
+			Doc:  "Writes declares the files that the program writes itself, such as /etc/passwd for useradd. The unit of the call keeps each other path read-only, also for root.",
+			Kind: "method",
+			Name: "RootCall.Writes",
+		}, {
+			Decl: "type RootRunner interface {\n\tRunRoot(\n\t\tctx context.Context,\n\t\tbehavior string,\n\t\tprogram string,\n\t\targs []string,\n\t\tstdin string,\n\t) (stdout string, stderr string, exitCode int, err error)\n}",
+			Doc:  "RootRunner runs one call of a behavior as root, that Root declares.",
+			Kind: "type",
+			Name: "RootRunner",
 		}, {
 			Decl: "type Segment struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "Segment is a part of an argument of a program that runs as root.",
@@ -272,6 +812,16 @@ func Packages() []PackageSpec {
 			Doc:  "OneOf is a segment that is one of values.",
 			Kind: "func",
 			Name: "OneOf",
+		}, {
+			Decl: "type Target interface {\n\t// Enum sets the values that the field can have.\n\tEnum(values []string)\n\t// Pattern sets the regular expression that the value matches.\n\tPattern(re string)\n\t// Format sets the JSON Schema format of the value.\n\tFormat(format string)\n\t// Bound sets min, max or len: the length of a string, the items of an\n\t// array, or the value of a number.\n\tBound(rule string, n float64)\n\t// Describe adds a sentence to the description of the value, for what the\n\t// rule checks and its pattern cannot say.\n\tDescribe(text string)\n}",
+			Doc:  "Target is the schema of an input field that a validate tag constrains.",
+			Kind: "type",
+			Name: "Target",
+		}, {
+			Decl: "type TemplateData struct {\n\t// Facts are the facts of the host, or nil.\n\tFacts *types.Facts\n\t// Vars are the variables that the input of the call gives.\n\tVars map[string]string\n\t// Hostname is the hostname of the host.\n\tHostname string\n}",
+			Doc:  "TemplateData is the data of a template that a behavior renders, such as a file of a configuration with the facts of the host in it.",
+			Kind: "type",
+			Name: "TemplateData",
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
 		Synopsis: "Package behavior is the DSL of an osapi behavior: one area of a host that osapi manages, such as its timezone.",
@@ -459,6 +1009,11 @@ func Packages() []PackageSpec {
 			Doc:  "Problems are the problems of b, each as a sentence: each rule of the definition that b breaks, as osapi dsl behavior validate finds it, then each example and each refusal that does not hold on the fake host, on each platform of b.",
 			Kind: "func",
 			Name: "Problems",
+		}, {
+			Decl: "func ReadsThroughRunCmd(m *github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks.MockExec)",
+			Doc:  "ReadsThroughRunCmd makes each RunReadCmd of m answer what RunCmd of m answers. A provider that reads a fact with gohai, through h.Sources(), runs RunReadCmd. Thus a test that sets only the RunCmd of each program tests the read too.",
+			Kind: "func",
+			Name: "ReadsThroughRunCmd",
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest",
 		Synopsis: "Package extensiontest is the test kit of the extension kit of the SDK.",

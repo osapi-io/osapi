@@ -22,7 +22,6 @@ package behavior
 
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -144,6 +143,15 @@ func Platform[P any](
 ) Option {
 	return option{behavior.Platform(
 		behavior.PlatformName(name),
-		func(h host.Host) (P, error) { return build(hostOf(h)) },
+		func(h any) (P, error) {
+			kh, err := hostFrom(h)
+			if err != nil {
+				var zero P
+
+				return zero, err
+			}
+
+			return build(kh)
+		},
 	)}
 }

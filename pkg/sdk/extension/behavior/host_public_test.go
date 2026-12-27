@@ -23,6 +23,9 @@ package behavior_test
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -77,11 +80,27 @@ func (s *HostPublicTestSuite) TestHost() {
 			},
 		},
 		{
+			name: "when the host enables command and reads the build info of a binary",
+			h: behavior.Host{
+				CommandEnabled: func() bool { return true },
+				BuildInfo: func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return &debug.BuildInfo{Path: "acme"}, nil
+				},
+			},
+			validateFunc: func(h behavior.Host) {
+				s.True(h.RunsCommands())
+				info, err := h.ReadBuildInfo(strings.NewReader(""))
+				s.Require().NoError(err)
+				s.Equal("acme", info.Path)
+			},
+		},
+		{
 			name: "when the host gives nothing",
 			validateFunc: func(h behavior.Host) {
 				s.Empty(h.Name())
 				s.Empty(h.ID())
 				s.Equal(settings{}, behavior.Settings[settings](h))
+				s.False(h.RunsCommands())
 			},
 		},
 	}
@@ -134,6 +153,43 @@ func (s *HostPublicTestSuite) TestExec() {
 					RunCmdFull(context.Background(), "date", nil, "", 0)
 				s.NoError(err)
 				s.Equal(&exec.CmdResult{Stderr: "no"}, r)
+			},
+		},
+		{
+			name: "when the agent gives the rest of its host, the host keeps each part both ways",
+			validateFunc: func() {
+				esc := mocks.NewMockEscalator(s.ctrl)
+				root := mocks.NewMockRootRunner(s.ctrl)
+				objects := mocks.NewMockObjects(s.ctrl)
+				state := mocks.NewMockFileState(s.ctrl)
+				required := map[string]any{"managedfile": "p"}
+				in := host.Host{
+					Required:        required,
+					Escalator:       esc,
+					Root:            root,
+					Objects:         objects,
+					FileState:       state,
+					FileStateBucket: "file-state",
+					CommandEnabled:  func() bool { return true },
+					ListenICMP:      host.ListenICMP,
+				}
+				h := behavior.ExportHostOf(in)
+				s.Equal(required, h.Required)
+				s.Same(esc, h.Escalator)
+				s.Same(root, h.Root)
+				s.Same(objects, h.Objects)
+				s.Same(state, h.FileState)
+				s.Equal("file-state", h.FileStateBucket)
+				s.True(h.RunsCommands())
+				s.NotNil(h.ListenICMP)
+				back := behavior.ExportInternal(h)
+				s.Equal(required, back.Required)
+				s.Same(esc, back.Escalator)
+				s.Same(root, back.Root)
+				s.Same(objects, back.Objects)
+				s.Same(state, back.FileState)
+				s.Equal("file-state", back.FileStateBucket)
+				s.True(back.RunsCommands())
 			},
 		},
 		{

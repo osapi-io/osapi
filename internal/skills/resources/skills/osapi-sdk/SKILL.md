@@ -101,12 +101,24 @@ each one:
   its methods and examples, and the `Host` of its provider. `Host.Facts` gives
   the facts that the agent collected last as a `*types.Facts`, typed, as the
   built-in behaviors read them.
+  - The chain: `Requires` declares a behavior that this one is built on,
+    `Lookup` finds a built-in behavior by its name, `Require` gives its provider
+    to the builder, and `Call` runs one of its methods in the span of that
+    method.
+  - The privileged steps: `Privileged` declares a typed step that runs as root
+    and checks its own input. A provider runs it with `Escalate`. `Root`
+    declares a program that runs as root, with the exact shape of its arguments.
+  - The host: `Host` also gives the object store (`Objects`), the record of each
+    deployed file (`FileState`) and the providers of the required behaviors
+    (`Required`).
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
   group and its methods.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a
   reconciler and its handler.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
   fails a test with each problem of a behavior, and `Problems(b)` returns them.
+  `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of
+  gohai with its `RunCmd`.
 
 Read the names of a package from the binary, with
 `osapi sdk get --name behavior --json`. Each release of osapi can change the kit
