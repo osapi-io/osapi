@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -149,7 +148,7 @@ func (a *Agent) finishDrain(
 	if cordoned {
 		a.logger.Info("all consumers stopped, agent cordoned")
 		a.timelineEvent(ctx, hostname, "cordoned", "All jobs completed")
-		a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
+		a.wake(ctx, agentheartbeat.Reconciler.Name())
 	}
 }
 

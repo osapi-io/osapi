@@ -28,7 +28,11 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
+	// The rescue reads the declarations of netconfig and sysctl, so the
+	// tests of a rescue register them.
+	_ "github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/behaviors/pending"
+	_ "github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )

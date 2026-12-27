@@ -198,7 +198,11 @@ func newReconcilers(
 	// A reconciler that the config turns off does not run, and no command
 	// lists it.
 	off := map[*reconciler.Definition]bool{}
-	for _, d := range []*reconciler.Definition{reconciler.Lookup(renewrequests.Reconciler.Name()), reconciler.Lookup(authcallout.Reconciler.Name())} {
+	for _, name := range []string{
+		renewrequests.Reconciler.Name(),
+		authcallout.Reconciler.Name(),
+	} {
+		d := reconciler.Lookup(name)
 		off[d] = enrolled.requests[d] == nil
 	}
 	if clusterStore == nil {

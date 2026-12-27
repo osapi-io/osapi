@@ -88,19 +88,14 @@ func (s *KeycachePublicTestSuite) SetupTest() {
 	log := slog.New(slog.DiscardHandler)
 	s.a = admission.NewWatcher(log, nil, s.nc, enrollmentBucket, nil, false, "")
 	s.b = admission.NewWatcher(log, nil, s.nc, enrollmentBucket, nil, false, "")
-	s.Require().
-		NoError(reconciler.Provide(reconciler.Lookup(keycache.Reconciler.Name()),
-			func() keycache.Deps { return keycache.Deps{Keys: s.b} }))
+	s.Require().NoError(reconciler.Provide(reconciler.Lookup(keycache.Reconciler.Name()),
+		func() keycache.Deps { return keycache.Deps{Keys: s.b} }))
 	m, err := reconciler.New(reconciler.Config{
-		KV:     s.nc,
-		Bucket: reconcileBucket,
-		Buckets: map[reconciler.Bucket]string{
-			reconciler.BucketEnrollment: enrollmentBucket,
-		},
-		Host: "controller-b",
-		Definitions: []*reconciler.Definition{
-			reconciler.Lookup(keycache.Reconciler.Name()),
-		},
+		KV:          s.nc,
+		Bucket:      reconcileBucket,
+		Buckets:     map[reconciler.Bucket]string{reconciler.BucketEnrollment: enrollmentBucket},
+		Host:        "controller-b",
+		Definitions: []*reconciler.Definition{reconciler.Lookup(keycache.Reconciler.Name())},
 	})
 	s.Require().NoError(err)
 	ctx, cancel := context.WithCancel(context.Background())

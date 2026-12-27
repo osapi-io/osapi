@@ -146,6 +146,16 @@ func (s *ReconcilerPublicTestSuite) TestProvide() {
 			},
 			wantErr: reconciler.ErrDeps,
 		},
+		{
+			name: "when the definition is nil, such as a name that nothing registered, it is ErrNoReconciler",
+			provide: func(*reconciler.Definition) error {
+				return reconciler.Provide(
+					reconciler.Lookup("nosuch"),
+					func() deps { return deps{} },
+				)
+			},
+			wantErr: reconciler.ErrNoReconciler,
+		},
 	}
 
 	for _, tc := range tests {

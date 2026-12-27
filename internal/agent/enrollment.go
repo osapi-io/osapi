@@ -32,7 +32,6 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -254,7 +253,7 @@ func (a *Agent) handleEnrollmentResponse(
 	a.state = types.AgentReady
 	a.startConsumersLocked()
 	a.lifecycleMu.Unlock()
-	a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
+	a.wake(ctx, agentheartbeat.Reconciler.Name())
 
 	a.pkiLogger.Info(
 		"admitted, agent is now ready",

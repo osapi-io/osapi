@@ -256,6 +256,9 @@ func Provide[D any](
 	def *Definition,
 	deps func() D,
 ) error {
+	if def == nil {
+		return fmt.Errorf("%w: a nil definition has no deps", ErrNoReconciler)
+	}
 	if def.depsType != reflect.TypeFor[D]() {
 		return fmt.Errorf("%w: %s takes %s, not %s",
 			ErrDeps, def.Name, def.depsType, reflect.TypeFor[D]())

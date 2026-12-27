@@ -100,8 +100,6 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	}
 }
 
-// TestRootCalls holds the shapes of the calls of the rescue and the check:
-// each takes the unit of a job, and only that unit.
 // TestRescues: the rescue of each platform runs the commands of netplan or
 // of NetworkManager that the definition declares, and nothing that a
 // snapshot names.
@@ -137,6 +135,8 @@ func (s *BehaviorPublicTestSuite) TestRescues() {
 	}
 }
 
+// TestRootCalls holds the shapes of the calls of the rescue and the check:
+// each takes the unit of a job, and only that unit.
 func (s *BehaviorPublicTestSuite) TestRootCalls() {
 	const job = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 	tests := []struct {

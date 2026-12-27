@@ -218,9 +218,10 @@ func (s *Store) interfaces(
 const platformLinux = "linux"
 
 // rescuer is the rescue of the provider of the behavior name on the
-// platform of the store: the one declared for that platform, or else the one for linux, as
-// the agent picks a provider. The platform comes from the host, not from
-// the snapshot, so a snapshot cannot pick the commands that root runs.
+// platform of the store: the one declared for that platform, or else the
+// one for linux, as the agent picks a provider. The platform comes from the
+// host, not from the snapshot, so a snapshot cannot pick the commands that
+// root runs.
 func (s *Store) rescuer(
 	name string,
 ) (rescuer, bool) {

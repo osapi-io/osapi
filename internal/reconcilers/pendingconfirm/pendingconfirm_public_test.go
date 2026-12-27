@@ -178,12 +178,10 @@ func (s *PendingConfirmPublicTestSuite) TestReconciler() {
 				func() pendingconfirm.Deps { return pendingconfirm.Deps{Jobs: jobs} },
 			))
 			m, err := reconciler.New(reconciler.Config{
-				KV:     nc,
-				Bucket: "reconcile",
-				Host:   "controller-01",
-				Buckets: map[reconciler.Bucket]string{
-					reconciler.BucketJobs: "jobs",
-				},
+				KV:      nc,
+				Bucket:  "reconcile",
+				Host:    "controller-01",
+				Buckets: map[reconciler.Bucket]string{reconciler.BucketJobs: "jobs"},
 				Definitions: []*reconciler.Definition{
 					reconciler.Lookup(pendingconfirm.Reconciler.Name()),
 				},

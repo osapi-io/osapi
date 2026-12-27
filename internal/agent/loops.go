@@ -90,12 +90,12 @@ func (a *Agent) startLoops(
 	return nil
 }
 
-// wake runs the loop d now, for a new value that does not wait for the
+// wake runs the loop name now, for a new value that does not wait for the
 // interval. It does not wait for the run: a ctx that ended ends the wait at
 // once, and the run goes on.
 func (a *Agent) wake(
 	ctx context.Context,
-	d *reconciler.Definition,
+	name string,
 ) {
 	if a.loops == nil {
 		return
@@ -103,7 +103,7 @@ func (a *Agent) wake(
 	ended, cancel := context.WithCancel(ctx)
 	cancel()
 	//nolint:errcheck // the error is the end of the ctx, or a loop that does not run
-	_ = a.loops.Wake(ended, d.Name)
+	_ = a.loops.Wake(ended, name)
 }
 
 // wakeForRenames registers the agent again for each job that renamed its host,
@@ -138,7 +138,7 @@ func (a *Agent) follow(
 	a.natsCertNext.Store(&nextCert)
 	nowCurrent, nowNext := a.controllerKeys()
 	if nowCurrent != current || nowNext != next || cert == nil || *cert != nextCert {
-		a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
+		a.wake(ctx, agentheartbeat.Reconciler.Name())
 	}
 
 	return errors.Join(keyErr, certErr)
@@ -158,7 +158,7 @@ func (a *Agent) followConfig(
 	configErr := a.applyConfig(ctx)
 	_, applied := a.settings()
 	if a.State() != state || a.pkiFingerprint() != fingerprint || applied != version {
-		a.wake(ctx, reconciler.Lookup(agentheartbeat.Reconciler.Name()))
+		a.wake(ctx, agentheartbeat.Reconciler.Name())
 	}
 
 	return errors.Join(drainErr, configErr)
