@@ -91,8 +91,9 @@ type RootGroup struct {
 // goes where it runs and what it touches: client for a call to the API,
 // controller, agent or nats for the process or the files of that component
 // on this host, config for the config that each component reads, dsl for
-// the definitions of osapi, skill for the skills in the binary, sdk for the Go SDK in the binary,
-// and cluster for the hosts of a cluster file, over SSH. Only
+// the definitions of osapi, extension for an extension module, skill for the
+// skills in the binary, sdk for the Go SDK in the binary, and cluster for the
+// hosts of a cluster file, over SSH. Only
 // install, uninstall, version and xbuild act on the whole binary or host. TestCommandShape fails
 // on any other word. A new word is a decision of the owner, recorded in the
 // specs cli.md.
@@ -128,6 +129,7 @@ var RootGroups = []RootGroup{
 		Purpose: "Install osapi on the hosts of a cluster file over SSH, and remove it",
 	},
 	{Name: "dsl", Purpose: "Describe, check and document the definitions of osapi, for authors"},
+	{Name: "extension", Purpose: "Generate the code of an extension module of osapi, for authors"},
 	{Name: "client", Purpose: "Call the API of the controller"},
 }
 

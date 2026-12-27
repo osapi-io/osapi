@@ -34,6 +34,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/config"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/endpointdsl"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/join"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/natsauth"

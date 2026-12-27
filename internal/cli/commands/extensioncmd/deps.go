@@ -1,0 +1,41 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package extensioncmd
+
+import (
+	"context"
+
+	"github.com/avfs/avfs"
+)
+
+// Deps is what osapi extension generate uses.
+type Deps struct {
+	// FS is the file system of this computer: the module and the build of
+	// the program of the generators.
+	FS avfs.VFS
+	// Run runs the command name with args and the variables of env added to
+	// the environment of this process, and returns its standard output, as
+	// xbuildcmd.Run does.
+	Run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
+	// Tracer starts the tracer of the command, and gives the function that
+	// flushes its spans.
+	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
+}

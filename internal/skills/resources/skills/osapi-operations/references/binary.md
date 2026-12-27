@@ -44,6 +44,29 @@ platform with no path when the binary that runs it has extensions.
 [`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild) has
 the flags and the JSON.
 
+## The code of an extension
+
+```bash
+go tool osapi extension generate --json                # in the module of the extension
+osapi extension generate --dir ../osapi-hello --json
+```
+
+`osapi extension generate` runs the generators of osapi on the behaviors and the
+endpoint groups of an extension module, as osapi runs them on its own. It writes
+the gen package of each part: the endpoint group of a behavior, its spec, its
+routes, its decoders, its commands and their tests. The module pins osapi with a
+`tool` directive, and the generators build from the osapi that the module
+requires. The command runs the go command, so the computer needs Go on `PATH`.
+
+The output has `module`, `dir`, `osapi`, `generated` and `next`. `osapi` is the
+version of osapi that the generators built from, or the directory of a
+`replace`. `generated` has each gen package. After the command, run
+`go test ./...`, commit each gen directory, and build a binary with
+`osapi xbuild --with <module>=<dir>`.
+
+[`osapi extension generate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/generate)
+has the flags and the JSON.
+
 ## Its skills in a repository
 
 ```bash
