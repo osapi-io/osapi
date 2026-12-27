@@ -22,6 +22,7 @@ package endpoint
 
 import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Error is an error that a method returns, with its status and a sentence
@@ -71,4 +72,43 @@ func Unavailable(
 	doc string,
 ) Error {
 	return Error{e: endpoint.Unavailable(err, doc)}
+}
+
+// Because is e with reason in place of the reason of its status, such as
+// not_managed for a 409 of a thing that osapi did not deploy.
+func (e Error) Because(
+	reason types.Reason,
+) Error {
+	return Error{e: e.e.Because(reason)}
+}
+
+// Errorf is an error whose text is the message, and that errors.Is matches
+// to sentinel. A handler returns it to answer with the status that Errors
+// maps sentinel to, and with a message that names what it was called with,
+// such as no pending agent with hostname "web-01".
+func Errorf(
+	sentinel error,
+	format string,
+	args ...any,
+) error {
+	return endpoint.Errorf(sentinel, format, args...)
+}
+
+// Internal is a failure of the controller whose cause stays out of the
+// answer: the caller gets msg and a 500, and the log gets the cause, such as
+// the address of a backend that the controller could not read.
+func Internal(
+	msg string,
+	cause error,
+) error {
+	return endpoint.Internal(msg, cause)
+}
+
+// Answer is the error that a method returns with its output, to answer
+// code with that output: a status that Answers adds, such as the 503 of a
+// probe.
+func Answer(
+	code int,
+) error {
+	return endpoint.Answer(code)
 }

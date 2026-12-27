@@ -117,7 +117,9 @@ each one:
   - The tests: `Provider` builds a provider on a `Host` that a test gives, with
     mocks of the required ones, and `Build` builds it as the agent does.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
-  group and its methods.
+  group and its methods. A handler answers a mapped error with `Errorf`, a
+  failure of the controller with `Internal`, and a status with its output with
+  `Answer`.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a
   reconciler and its handler.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
