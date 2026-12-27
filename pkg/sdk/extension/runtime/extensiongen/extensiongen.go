@@ -36,7 +36,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/gen/behaviorgen"
@@ -79,7 +78,9 @@ type Parts struct {
 // in the directory --root, and returns the exit code of the program: 0, 1
 // when the pass fails, or 2 for a flag that it does not know. The pass of
 // the parts writes the Parts of the module to stdout. Main writes the error
-// to stderr.
+// to stderr. A generated page shows each time in the zone of the process,
+// so osapi extension generate runs the program with TZ=UTC: Main changes
+// no global of the process, which other goroutines read.
 func Main(
 	args []string,
 	stdout io.Writer,
@@ -93,9 +94,6 @@ func Main(
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	// A generated page shows each time in UTC, so it does not change with
-	// the time zone of the computer that writes it.
-	time.Local = time.UTC
 	if err := run(*root, *module, *pass, stdout); err != nil {
 		fmt.Fprintln(stderr, "osapi extension generate:", err)
 

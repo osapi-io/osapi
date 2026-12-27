@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -129,12 +130,19 @@ func key(
 // says.
 func (s *MethodsPublicTestSuite) run(
 	_ context.Context,
-	_ []string,
+	env []string,
 	name string,
 	args ...string,
 ) ([]byte, error) {
 	k := key(name, args)
 	s.calls = append(s.calls, k)
+	// The program of the generators runs in UTC, and the go command in the
+	// zone of the computer.
+	if strings.HasPrefix(k, "pass ") {
+		s.Equal([]string{"TZ=UTC"}, env)
+	} else {
+		s.Empty(env)
+	}
 	if err := s.fail[k]; err != nil {
 		return nil, err
 	}

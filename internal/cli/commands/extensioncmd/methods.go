@@ -348,7 +348,10 @@ func (p pass) run(
 	if err := xbuild.Build(ctx, p.d.FS, p.r, o); err != nil {
 		return nil, fmt.Errorf("build the generators for the pass %s: %w", name, err)
 	}
-	out, err = p.d.Run(ctx, nil, p.bin, "--root", p.dir, "--module", p.module, "--pass", name)
+	// A generated page shows each time in UTC, so it does not change with the
+	// time zone of the computer that writes it.
+	out, err = p.d.Run(ctx, []string{"TZ=UTC"}, p.bin,
+		"--root", p.dir, "--module", p.module, "--pass", name)
 	if err != nil {
 		return nil, fmt.Errorf("the pass %s: %w", name, err)
 	}
