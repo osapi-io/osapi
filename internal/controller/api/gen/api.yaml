@@ -4137,11 +4137,11 @@ paths:
           in: query
           name: after
           schema:
-            maxLength: 20
-            pattern: ^[0-9]*$
+            maxLength: 41
+            pattern: ^([0-9]+([.][0-9]+)?)?$
             type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,max=20
+            validate: omitempty,max=41
       responses:
         "200":
           content:
@@ -17049,7 +17049,7 @@ components:
             $ref: '#/components/schemas/Event'
           type: array
         next:
-          description: 'The after of the next page: the time of the last event of the page, in unix nanoseconds. Empty on the last page.'
+          description: 'The after of the next page: the time of the last event of the page, in unix nanoseconds, and, after a dot, the sequence of the audit log below which the next page reads it. Empty on the last page.'
           type: string
       required:
         - items

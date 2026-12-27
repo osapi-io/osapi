@@ -39,15 +39,15 @@ type ListInput struct {
 	Certificate string              `json:"certificate,omitempty" in:"query" validate:"omitempty,min=1,max=255" doc:"Only the timeline of one certificate, by its name: the changes of it in the audit log."                                        example:"nats"`
 	Component   types.ComponentType `json:"component,omitempty"   in:"query" validate:"omitempty,enum"          doc:"Only the timeline of one process of osapi, controller or nats: the changes of its keys and its certificates in the audit log." example:"controller"`
 	Secret      string              `json:"secret,omitempty"      in:"query" validate:"omitempty,max=193"       doc:"Only the timeline of one key of a vault, as <vault>/<key>: the changes of it in the audit log."                                example:"default/registry-token"               pattern:"^([^/]+/[^/]+)?$"`
-	Limit       int                 `json:"limit,omitempty"       in:"query" validate:"omitempty,min=1,max=500" doc:"The most events of the page (1-500)."                                                                                                                                                                    default:"100"`
-	After       string              `json:"after,omitempty"       in:"query" validate:"omitempty,max=20"        doc:"The next of the page before: the page has the events older than it. Empty for the first page."                                                                                pattern:"^[0-9]*$"`
+	Limit       int                 `json:"limit,omitempty"       in:"query" validate:"omitempty,min=1,max=500" doc:"The most events of the page (1-500)."                                                                                                                                                                           default:"100"`
+	After       string              `json:"after,omitempty"       in:"query" validate:"omitempty,max=41"        doc:"The next of the page before: the page has the events older than it. Empty for the first page."                                                                                pattern:"^([0-9]+([.][0-9]+)?)?$"`
 }
 
 // ListResponse is a page of the timeline, newest first.
 type ListResponse struct {
 	_     struct{} `schema:"Timeline" title:"Timeline"`
-	Items []Item   `                                   json:"items"          doc:"The events of the page, newest first."                                                                            empty:"No event matches."`
-	Next  string   `                                   json:"next,omitempty" doc:"The after of the next page: the time of the last event of the page, in unix nanoseconds. Empty on the last page."`
+	Items []Item   `                                   json:"items"          doc:"The events of the page, newest first."                                                                                                                                                                empty:"No event matches."`
+	Next  string   `                                   json:"next,omitempty" doc:"The after of the next page: the time of the last event of the page, in unix nanoseconds, and, after a dot, the sequence of the audit log below which the next page reads it. Empty on the last page."`
 }
 
 // Item is one event: when it happened, its record, its host, why, what it

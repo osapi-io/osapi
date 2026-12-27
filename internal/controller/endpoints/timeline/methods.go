@@ -140,8 +140,11 @@ func list(
 	in ListInput,
 ) (ListResponse, error) {
 	limit := cmp.Or(in.Limit, defaultLimit)
+	at, seq, _ := strings.Cut(in.After, ".")
 	//nolint:errcheck // After is digits; past the int64 maximum it gives the maximum, the first page
-	before, _ := strconv.ParseInt(in.After, 10, 64)
+	before, _ := strconv.ParseInt(at, 10, 64)
+	//nolint:errcheck // After is digits; no sequence reads the log from its newest entry
+	from, _ := strconv.ParseUint(seq, 10, 64)
 	var names map[string]string
 	if d.Hostnames != nil {
 		names = d.Hostnames(ctx)
@@ -153,6 +156,7 @@ func list(
 	}
 
 	var all []Item
+	var logPage *page
 	for _, r := range records {
 		if in.Kind != "" && in.Kind != r.kind || !in.only(r.things) {
 			continue
@@ -165,12 +169,15 @@ func list(
 
 			continue
 		}
-		p := &page{limit: limit, names: names}
+		p := &page{limit: limit, names: names, from: from}
 		if err := r.read(ctx, d, in, before, p, keep); err != nil {
 			return ListResponse{}, endpoint.Internal(
 				"failed to read the "+string(r.kind)+" events",
 				err,
 			)
+		}
+		if r.kind == types.EventAudit {
+			logPage = p
 		}
 		all = append(all, p.items...)
 	}
@@ -188,7 +195,11 @@ func list(
 		}
 	}
 	if cut < len(all) {
-		out.Next = strconv.FormatInt(all[cut-1].Time.UnixNano(), 10)
+		last := all[cut-1].Time
+		out.Next = strconv.FormatInt(last.UnixNano(), 10)
+		if seq := logPage.next(last); seq > 0 {
+			out.Next += "." + strconv.FormatUint(seq, 10)
+		}
 	}
 
 	return out, nil
@@ -198,11 +209,35 @@ func list(
 // that the record gives, newest first, each event after them with the time
 // of the last of them, and one event more, which tells that the record has
 // more. names is the hostname of each machine ID, for the words of an
-// event.
+// event. The audit log has its read in sequences, not in time: from is the
+// sequence below which the read starts, 0 for the newest entry, seqs is the
+// sequence of each item, and low is the oldest sequence that the read got.
 type page struct {
 	limit int
 	items []Item
 	names map[string]string
+	from  uint64
+	seqs  []uint64
+	low   uint64
+}
+
+// next is the sequence below which the next page reads the audit log, when
+// the last event of this page is at last: one more than the newest item
+// that this page leaves out, or low when the page has each item. Thus the
+// next page does not read the newer entries again. 0 is no audit log.
+func (p *page) next(
+	last time.Time,
+) uint64 {
+	if p == nil {
+		return 0
+	}
+	for i, it := range p.items {
+		if it.Time.Before(last) {
+			return p.seqs[i] + 1
+		}
+	}
+
+	return p.low
 }
 
 // add keeps it, and reports whether the page takes another event.
@@ -454,7 +489,7 @@ func keyName(
 
 // fromAudit is each entry of the audit log that no request made, an entry
 // with an actor, or each change of the thing that in names. The scan reads
-// the log newest first until the page is full.
+// the log newest first, below the sequence p.from, until the page is full.
 func fromAudit(
 	ctx context.Context,
 	d Deps,
@@ -467,8 +502,12 @@ func fromAudit(
 		return nil
 	}
 	thing := !in.only(nil)
+	// A read that gets no entry keeps the sequence of after: with 0, the
+	// next page would read the log from its newest entry again.
+	p.low = p.from
 
-	return d.Store.Scan(ctx, 0, func(e audit.Entry) bool {
+	return d.Store.Scan(ctx, p.from, func(e audit.Entry) bool {
+		p.low = e.Seq
 		if thing && !about(in, e) || !thing && e.Actor == "" {
 			return true
 		}
@@ -480,8 +519,12 @@ func fromAudit(
 		if e.Actor == "" {
 			it.Reason, it.Message = e.Result(), e.Words()
 		}
+		if !older(it, before) || !keep(it) {
+			return true
+		}
+		p.seqs = append(p.seqs, e.Seq)
 
-		return !older(it, before) || !keep(it) || p.add(it)
+		return p.add(it)
 	})
 }
 

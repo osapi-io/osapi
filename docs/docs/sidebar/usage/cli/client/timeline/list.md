@@ -35,7 +35,7 @@ $ osapi client timeline list
   [38;2;138;138;138m1m[0m   agent  web-01  drain            Drain initiated                                                            user ops@example.com
   [38;2;138;138;138m18m[0m  job    _all    [38;5;222mpartial_failure[0m  node.package.update: apt-get: unable to lock the administration directory  agent web-02
   [38;2;138;138;138m30m[0m  audit  -       cert.switch      Switched a certificate tls                                                 system controller
-  [38;2;10;143;176mNext:[0m  1768469400000000000
+  [38;2;10;143;176mNext:[0m  1768469400000000000.48213
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -81,7 +81,7 @@ With `--json`, the API's response:
       "object": "a3f7c2d1-5b8e-4f6a-9c0d-1e2f3a4b5c6d"
     }
   ],
-  "next": "1768469400000000000"
+  "next": "1768469400000000000.48213"
 }
 ```
 
