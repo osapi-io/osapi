@@ -76,6 +76,38 @@ func (s *SettingsPublicTestSuite) TestOwn() {
 	}
 }
 
+func (s *SettingsPublicTestSuite) TestDisown() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when by owns the prefix, the prefix is free again",
+			validateFunc: func() {
+				settings.Own("zzfree", "zz free start", 1)
+				settings.Disown("zzfree", "zz free start")
+				_, ok := settings.Of("zzfree")
+				s.False(ok)
+			},
+		},
+		{
+			name: "when a different owner has the prefix, it stays",
+			validateFunc: func() {
+				settings.Own("zzkept", "zz kept start", 1)
+				defer settings.Disown("zzkept", "zz kept start")
+				settings.Disown("zzkept", "zz other start")
+				got, ok := settings.Of("zzkept")
+				s.Require().True(ok)
+				s.Equal("zz kept start", got.By)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func TestSettingsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SettingsPublicTestSuite))
 }

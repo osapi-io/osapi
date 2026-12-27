@@ -217,9 +217,10 @@ func (s *LocalPublicTestSuite) TestConfig() {
 			name: "the section is a setting of its group, with its defaults",
 			validateFunc: func() {
 				type section struct{ Port int }
-				command.Register(
+				g := command.Register(
 					command.Define("zzowner", "O", command.Config("zzsection", section{Port: 1})),
 				)
+				defer command.Unregister(g)
 
 				got, ok := settings.Of("zzsection")
 				s.Require().True(ok)
@@ -273,6 +274,65 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 		wiring.Take(),
 		`command group "zzregb" is registered by `+pkg+" and again by "+pkg+": rename one of them",
 	)
+}
+
+func (s *LocalPublicTestSuite) TestUnregister() {
+	// names are the names of the groups whose commands AddCommands added.
+	names := func() []string {
+		groups := command.Groups()
+		out := make([]string, 0, len(groups))
+		for _, g := range groups {
+			out = append(out, g.GroupName())
+		}
+
+		return out
+	}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the group is local, it and its commands are gone",
+			validateFunc: func() {
+				g := command.Register(command.Define("zzunlocal", "U"))
+				command.AddCommands(g, &cobra.Command{Use: "get"})
+				command.Unregister(g)
+				s.Nil(command.Lookup("zzunlocal"))
+				s.NotContains(names(), "zzunlocal")
+			},
+		},
+		{
+			name: "when the group calls the API, its commands are gone",
+			validateFunc: func() {
+				command.AddCommands(group{name: "zzunapi"}, &cobra.Command{Use: "get"})
+				command.Unregister(group{name: "zzunapi"})
+				s.NotContains(names(), "zzunapi")
+			},
+		},
+		{
+			name: "when the group owns a config section, the section is free again",
+			validateFunc: func() {
+				g := command.Register(
+					command.Define("zzunconfig", "C", command.Config("zzunsection", struct{}{})),
+				)
+				command.Unregister(g)
+				_, ok := settings.Of("zzunsection")
+				s.False(ok)
+			},
+		},
+		{
+			name: "when a different group has its path, that group stays",
+			validateFunc: func() {
+				kept := command.Register(command.Define("zzunkept", "K"))
+				command.Unregister(command.Define("zzunkept", "Another"))
+				s.Same(kept, command.Lookup("zzunkept"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LocalPublicTestSuite) TestProvide() {

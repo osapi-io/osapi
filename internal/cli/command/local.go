@@ -229,6 +229,23 @@ func Lookup(
 	return locals[path]
 }
 
+// Unregister removes g: the commands that AddCommands added for it, and a
+// local group that Register added, with the config section that it owns. A
+// test that registers a group removes it when it ends, so that a second run
+// of the test, such as go test -count=2, registers it again.
+func Unregister(
+	g Group,
+) {
+	localMu.Lock()
+	defer localMu.Unlock()
+	if lg, ok := g.(*LocalGroup); ok && locals[lg.Path()] == lg {
+		delete(locals, lg.Path())
+		delete(localBy, lg.Path())
+		settings.Disown(lg.ConfigPrefix, lg.Path())
+	}
+	registered = slices.DeleteFunc(registered, func(e entry) bool { return same(e.group, g) })
+}
+
 // All is each registered local group, by command path.
 func All() []*LocalGroup {
 	localMu.RLock()

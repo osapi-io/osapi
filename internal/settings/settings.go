@@ -66,6 +66,20 @@ func Own(
 	owners[prefix] = Owner{Prefix: prefix, By: by, Defaults: defaults}
 }
 
+// Disown removes the owner of the section prefix, when by owns it. A test
+// that registers an owner removes it when it ends, so that a second run of
+// the test, such as go test -count=2, registers it again.
+func Disown(
+	prefix string,
+	by string,
+) {
+	mu.Lock()
+	defer mu.Unlock()
+	if owners[prefix].By == by {
+		delete(owners, prefix)
+	}
+}
+
 // Of is the owner of the section prefix.
 func Of(
 	prefix string,
