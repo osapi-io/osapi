@@ -59,8 +59,10 @@ behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).
 
 ### `Make a building block`
 
-Generic work that no block does yet becomes a new internal behavior. The
-behavior that needs it requires it.
+Generic work that no block does yet becomes a new internal behavior. A block is
+public, so its package is pkg/sdk/extension/blocks/&lt;name&gt;: osapi dsl
+behavior create writes under internal/behaviors, and the author moves the
+package there. The behavior that needs it requires it.
 
 Use: When the work is not about the one thing that the behavior manages, or a
 second behavior would need it.
