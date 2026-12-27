@@ -121,6 +121,10 @@ type Behavior struct {
 	// Writes lists the paths its providers write, remove or change the mode
 	// of, as path.Match patterns, declared with Writes. "*" is any path.
 	Writes []string
+	// ReadFiles lists the paths that the code of its providers reads as
+	// the agent, past what they write and what gohai reads, declared with
+	// ReadsFiles. The policy of the agent lets it read them.
+	ReadFiles []string
 	// KeepsState is set when its providers keep a record in the file-state
 	// bucket, declared with KeepsState.
 	KeepsState bool
@@ -130,6 +134,10 @@ type Behavior struct {
 	// GroupNames are the groups that the agent joins for it, declared with
 	// Groups.
 	GroupNames []string
+
+	// ref marks a reference that Ref made to a behavior that no package
+	// registered yet. Resolve puts the registered one in its place.
+	ref bool
 }
 
 // Option configures a behavior in Define.

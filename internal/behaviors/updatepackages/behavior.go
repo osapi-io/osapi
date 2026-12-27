@@ -45,6 +45,8 @@ const mirrorPublishes = "a mirror can publish new metadata between two refreshes
 var Behavior = behavior.Register(behavior.Define(
 	"updates", "The updates the package index has for the host",
 	behavior.Title("Package updates"),
+	// The time of the last update of the index of apt.
+	behavior.ReadsFiles("/var/lib/apt/lists"),
 	behavior.Node,
 	behavior.Under(packages.Behavior),
 	behavior.API,

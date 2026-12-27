@@ -276,7 +276,7 @@ checks these. Each failure ends with its fix:
 - `called`: A provider calls only the behaviors that its behavior requires. The
   agent builds the provider of each required behavior, and no other. Fix: Add
   the behavior that it calls to behavior.Requires, and read its provider with
-  host.Require.
+  behavior.Require.
 - `used`: An example calls each behavior that a behavior requires. A requirement
   that no example calls is not tested, or is not needed. Fix: Add an example
   whose provider calls the required behavior, or remove the requirement.

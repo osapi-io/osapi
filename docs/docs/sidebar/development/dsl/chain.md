@@ -73,7 +73,7 @@ rule that holds only a request, such as not_osapi_path, passes.
 Use: Each time a provider uses a required behavior. A direct call fails the
 tests.
 
-### `host.Require[P](h)`
+### `behavior.Require[P](h, b)`
 
 Returns the provider of a required behavior, in a builder.
 

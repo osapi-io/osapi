@@ -109,6 +109,9 @@ var Behavior = behavior.Register(behavior.Define(
 	"install", "The install of osapi on a host",
 	behavior.Node,
 	behavior.Requires(requires...),
+	// The sum of the binary that a caller names, at the path where the
+	// install puts it.
+	behavior.ReadsFiles("/usr/local/bin/osapi"),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	// Root runs the chain of the install in the step of each method.
 	behavior.Options(steps()...),

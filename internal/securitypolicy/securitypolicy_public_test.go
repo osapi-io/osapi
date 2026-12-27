@@ -455,19 +455,24 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			got := securitypolicy.Model(
-				[]*behavior.Behavior{probe("updates"), probe(
-					"a",
-					behavior.Runs(
-						"chronyc", "tracking", "systemctl", "sshd", "apt", "zypper", "netplan",
+				[]*behavior.Behavior{
+					probe("updates", behavior.ReadsFiles("/var/lib/apt/lists")),
+					probe(
+						"a",
+						behavior.Runs(
+							"chronyc", "tracking", "systemctl", "sshd", "apt", "zypper", "netplan",
+						),
+						behavior.Writes(
+							"/etc/systemd/system/osapi-*.service",
+							"/etc/chrony.conf",
+							"/home/*/.ssh/authorized_keys",
+							"*",
+						),
 					),
-					behavior.Writes(
-						"/etc/systemd/system/osapi-*.service",
-						"/etc/chrony.conf",
-						"/home/*/.ssh/authorized_keys",
-						"*",
-					),
-				)},
-				specs, agent, tc.platform,
+				},
+				specs,
+				agent,
+				tc.platform,
 			)
 			for _, w := range tc.want {
 				s.Contains(got, w)

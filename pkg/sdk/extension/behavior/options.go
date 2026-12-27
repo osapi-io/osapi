@@ -34,6 +34,12 @@ const AnyProgram = "*"
 // show it, with the behaviors that use it.
 var Internal Option = option{behavior.Internal}
 
+// KeepsState declares that the providers of the behavior keep a record in
+// the file-state bucket, through Host.FileState. Each read and write of it
+// is a span. A behavior that requires one that keeps state gets it from
+// there.
+var KeepsState Option = option{behavior.KeepsState}
+
 // Title gives the behavior the title that a person reads, when the name
 // with a capital letter does not read well: an initialism such as DNS, two
 // words such as Container image, or a child such as User SSH key.
@@ -57,6 +63,16 @@ func Groups(
 	names ...string,
 ) Option {
 	return option{behavior.Groups(names...)}
+}
+
+// ReadsFiles declares the files and the directories that the code of the
+// providers reads as the agent, past what they write and what gohai reads,
+// such as the other files that sysctl --system reads. The SELinux and the
+// AppArmor policy of the agent let it read them, and nothing more.
+func ReadsFiles(
+	paths ...string,
+) Option {
+	return option{behavior.ReadsFiles(paths...)}
 }
 
 // Runs declares the programs that the providers of the behavior run as the

@@ -73,7 +73,7 @@ var ChainChecks = guide.Checks{
 	{
 		Rule:     RuleCalled,
 		Requires: "A provider calls only the behaviors that its behavior requires. The agent builds the provider of each required behavior, and no other.",
-		Fix:      "Add the behavior that it calls to behavior.Requires, and read its provider with host.Require.",
+		Fix:      "Add the behavior that it calls to behavior.Requires, and read its provider with behavior.Require.",
 	},
 	{
 		Rule:     RuleUsed,
@@ -632,7 +632,7 @@ var ChainSpec = guide.Spec{
 		},
 		{
 			Kind: KindCall,
-			Name: "host.Require[P](h)",
+			Name: "behavior.Require[P](h, b)",
 			Does: "Returns the provider of a required behavior, in a builder.",
 			When: "In the builder of a behavior that uses Requires.",
 		},

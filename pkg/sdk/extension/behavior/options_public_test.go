@@ -62,10 +62,15 @@ func (s *OptionsPublicTestSuite) TestOptions() {
 		validateFunc func(def *internalbehavior.Behavior)
 	}{
 		{
-			name: "when the behavior is internal and has a title",
-			opts: []behavior.Option{behavior.Internal, behavior.Title("Acme options")},
+			name: "when the behavior is internal, keeps state and has a title",
+			opts: []behavior.Option{
+				behavior.Internal,
+				behavior.KeepsState,
+				behavior.Title("Acme options"),
+			},
 			validateFunc: func(def *internalbehavior.Behavior) {
 				s.True(def.Internal)
+				s.True(def.KeepsState)
 				s.Equal("Acme options", def.Title)
 			},
 		},
@@ -84,11 +89,13 @@ func (s *OptionsPublicTestSuite) TestOptions() {
 				behavior.Runs("ip", behavior.AnyProgram),
 				behavior.RunsIfPresent("zfs"),
 				behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
+				behavior.ReadsFiles("/etc/sysctl.conf"),
 			},
 			validateFunc: func(def *internalbehavior.Behavior) {
 				s.Equal([]string{"systemd-journal"}, def.GroupNames)
 				s.Equal([]string{"ip", internalbehavior.AnyProgram}, def.Runs)
 				s.Equal([]string{"zfs"}, def.RunsIfPresent)
+				s.Equal([]string{"/etc/sysctl.conf"}, def.ReadFiles)
 				s.Equal([]internalbehavior.PlatformPrograms{{
 					Platform: internalbehavior.PlatformDebian,
 					Programs: []string{"dpkg-query"},

@@ -99,6 +99,14 @@ var Behavior = behavior.Register(behavior.Define(
 	// The conf files, in the default directory. behaviors.sysctl.dir can
 	// move them.
 	behavior.Writes(DefaultDir+"/"+rescue.SysctlFiles),
+	// The other files that set a parameter, which sysctl --system reads.
+	behavior.ReadsFiles(
+		"/etc/sysctl.conf",
+		"/lib/sysctl.d",
+		"/run/sysctl.d",
+		"/usr/lib/sysctl.d",
+		"/usr/local/lib/sysctl.d",
+	),
 	// A write of a network parameter that can cut the host off is a pending
 	// change, as a change of netconfig is: the agent starts the rescue unit
 	// of its job, and the confirm stops it.

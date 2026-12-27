@@ -224,24 +224,6 @@ var nameService = []string{
 // TLS, on the Debian family and on the RHEL family.
 var trustedCerts = []string{"/etc/pki/tls/certs", "/etc/ssl/certs"}
 
-// behaviorNeeds is what the code of a behavior reads as the agent, past the
-// files that it writes.
-var behaviorNeeds = map[string][]Rule{
-	// The sum of the binary that a caller names, at the path where the
-	// install puts it.
-	"install": {{Access: Read, Target: "/usr/local/bin/osapi"}},
-	// The other files that set a parameter, which sysctl --system reads.
-	"sysctl": {
-		{Access: Read, Target: "/etc/sysctl.conf"},
-		{Access: Read, Target: "/lib/sysctl.d"},
-		{Access: Read, Target: "/run/sysctl.d"},
-		{Access: Read, Target: "/usr/lib/sysctl.d"},
-		{Access: Read, Target: "/usr/local/lib/sysctl.d"},
-	},
-	// The time of the last update of the index of apt.
-	"updates": {{Access: Read, Target: "/var/lib/apt/lists"}},
-}
-
 // collectorPlatform is the platform of the Reads of a collector for a host
 // of platform. gohai lists the reads of the Debian and the RHEL families
 // only. A host of SUSE or Fedora reads as the RHEL family does.
@@ -324,8 +306,8 @@ func Model(
 				add(Read, r, "behavior "+b.Name+", which reads what it writes")
 			}
 		}
-		for _, n := range behaviorNeeds[b.Name] {
-			add(n.Access, n.Target, "behavior "+b.Name)
+		for _, r := range b.ReadFiles {
+			add(Read, r, "behavior "+b.Name)
 		}
 	}
 	// A need can be the run of another program, such as dpkg for apt, so

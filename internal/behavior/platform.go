@@ -132,6 +132,17 @@ func Writes(
 	return optionFunc(func(b *Behavior) { b.Writes = append(b.Writes, paths...) })
 }
 
+// ReadsFiles declares the files and the directories that the code of the
+// behavior's providers reads as the agent, past what they write and what
+// gohai reads, such as the other files that sysctl --system reads. The
+// SELinux and the AppArmor policy of the agent let it read them, and
+// nothing more.
+func ReadsFiles(
+	paths ...string,
+) Option {
+	return optionFunc(func(b *Behavior) { b.ReadFiles = append(b.ReadFiles, paths...) })
+}
+
 // KeepsState declares that the behavior's providers keep a record in the
 // file-state bucket. Each read and write of it is a kv span in a trace. The
 // examples fail when a behavior uses the bucket without it; a behavior that
