@@ -34,10 +34,12 @@ replace each service, and what to copy.
 | `h.Platform`, `h.Name()`                                                                       | Each platform the behavior declares; `behaviortest.Hostname`                     |                                                                                                |
 
 In a provider test, the mock of a required behavior is the mock of its provider,
-from `internal/behaviors/<that>/mocks`. It has the methods of that provider,
-such as `Write`, `Read` and `Remove` of `managedfile.Provider`. It does not have
-the methods of the behavior, such as `update` and `get`. `behavior.Call` maps
-the method of the behavior to the provider. Thus expect the provider's method:
+from the `mocks` package beside it: `pkg/sdk/extension/blocks/<that>/mocks` for
+a building block, such as managedfile, and `internal/behaviors/<that>/mocks` for
+a different behavior. It has the methods of that provider, such as `Write`,
+`Read` and `Remove` of `managedfile.Provider`. It does not have the methods of
+the behavior, such as `update` and `get`. `behavior.Call` maps the method of the
+behavior to the provider. Thus expect the provider's method:
 `s.files.EXPECT().Read(gomock.Any(), path)`, as
 `internal/behaviors/file/linux_public_test.go` does. In the checkout, `go doc`
 on the provider interface, such as
