@@ -24,6 +24,7 @@ import (
 	"context"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Method is a method of a behavior: a read or a write of the host. Read and
@@ -56,6 +57,17 @@ func Write[P, In, Out any](
 	fn func(ctx context.Context, p P, in In) (Out, error),
 ) *Method {
 	return &Method{m: behavior.Write(name, fn)}
+}
+
+// Action declares a write named for what it does to the host, such as
+// restart or reboot, which no create, update or delete says. Its
+// permission is <name>:execute, and its route is POST on the path of the
+// method with its name after it.
+func Action[P, In, Out any](
+	name string,
+	fn func(ctx context.Context, p P, in In) (Out, error),
+) *Method {
+	return &Method{m: behavior.Action(name, fn)}
 }
 
 // Describe is what the method does, in one line, such as "Get the timezone of
@@ -107,18 +119,7 @@ func (m *Method) Root(
 	program string,
 	args ...any,
 ) *Method {
-	in := make([]any, 0, len(args))
-	for _, a := range args {
-		switch v := a.(type) {
-		case Segment:
-			in = append(in, v.s)
-		case RootArg:
-			in = append(in, v.a)
-		default:
-			in = append(in, a)
-		}
-	}
-	m.m.Root(program, in...)
+	m.m.Root(program, rootArgs(args)...)
 
 	return m
 }
@@ -195,4 +196,127 @@ func Arg(
 	}
 
 	return RootArg{a: behavior.Arg(in...)}
+}
+
+// Key names the input field, by its JSON name, that the path addresses,
+// such as name in /user/{name}.
+func (m *Method) Key(
+	field string,
+) *Method {
+	m.m.Key(field)
+
+	return m
+}
+
+// Match names the string field of an item, by its JSON name, that the match
+// of a list reads, such as key for sysctl. A list whose items have a name
+// reads it with no Match.
+func (m *Method) Match(
+	field string,
+) *Method {
+	m.m.Match(field)
+
+	return m
+}
+
+// On limits the method to platforms. On each other platform the method
+// reports skipped.
+func (m *Method) On(
+	platforms ...PlatformName,
+) *Method {
+	m.m.On(platformNames(platforms)...)
+
+	return m
+}
+
+// Always marks a method that changes the host each time that it runs, such
+// as restart. It reports changed: true on each run.
+func (m *Method) Always() *Method {
+	m.m.Always()
+
+	return m
+}
+
+// Disrupts marks a method that takes the host down, such as a reboot, and
+// says why. The integration test never runs it on a live host.
+func (m *Method) Disrupts(
+	why string,
+) *Method {
+	m.m.Disrupts(why)
+
+	return m
+}
+
+// NotAFact marks a read that runs a command outside gohai, and says why:
+// what it reads is not a fact of the host, such as the updates that the
+// package index has.
+func (m *Method) NotAFact(
+	why string,
+) *Method {
+	m.m.NotAFact(why)
+
+	return m
+}
+
+// ReadsNothing says why no read of the behavior shows what the write
+// changes, for a write whose result is its own output, such as the output
+// of a command that it runs.
+func (m *Method) ReadsNothing(
+	why string,
+) *Method {
+	m.m.ReadsNothing(why)
+
+	return m
+}
+
+// PermitAs makes the permission of an action <name>:<verb>, not
+// <name>:execute, such as docker:exec. The verb is one that only the admin
+// role gets: types.VerbShell or types.VerbExec.
+func (m *Method) PermitAs(
+	verb types.Verb,
+) *Method {
+	m.m.PermitAs(verb)
+
+	return m
+}
+
+// Shell makes the permission of an action <name>:shell: the action runs a
+// shell command line. It is PermitAs(types.VerbShell).
+func (m *Method) Shell() *Method {
+	m.m.Shell()
+
+	return m
+}
+
+// Before gives the method a step on the controller: fn runs in the route
+// before osapi sends the job, as func(ctx context.Context, in In) (In,
+// error). It changes the input that the caller sent into the input that the
+// agent gets, such as a password into its hash.
+func (m *Method) Before(
+	fn any,
+) *Method {
+	m.m.Before(fn)
+
+	return m
+}
+
+// RootCall gives c, a call that Root makes, to this method only.
+func (m *Method) RootCall(
+	c *RootCall,
+) *Method {
+	m.m.RootCall(c.c)
+
+	return m
+}
+
+// platformNames are the internal names of platforms.
+func platformNames(
+	platforms []PlatformName,
+) []behavior.PlatformName {
+	out := make([]behavior.PlatformName, 0, len(platforms))
+	for _, p := range platforms {
+		out = append(out, behavior.PlatformName(p))
+	}
+
+	return out
 }

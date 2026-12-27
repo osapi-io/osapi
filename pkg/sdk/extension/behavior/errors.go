@@ -20,7 +20,12 @@
 
 package behavior
 
-import "github.com/osapi-io/osapi/internal/behavior"
+import (
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+)
 
 // The causes of a failure that a provider returns, wrapped in an error that
 // says which thing and where. The agent sends the cause with the answer, and
@@ -43,4 +48,53 @@ var (
 	// of the request cannot see, such as a path that is a directory. The API
 	// answers 400.
 	ErrInvalid = behavior.ErrInvalid
+	// ErrCommandDisabled is a command that a caller names on a host whose
+	// root broker does not enable command. A method that runs such a
+	// command returns it when Host.RunsCommands is false.
+	ErrCommandDisabled = host.ErrCommandDisabled
+	// ErrNoEscalator is Escalate on a host with no Escalator, such as the
+	// host of a privileged step.
+	ErrNoEscalator = host.ErrNoEscalator
 )
+
+// IgnoreNotFound is err, or nil when err is ErrNotFound: a delete of a
+// thing that the host does not have changes nothing.
+func IgnoreNotFound(
+	err error,
+) error {
+	return behavior.IgnoreNotFound(err)
+}
+
+// Partial marks err as the error of a read in part: a provider returns its
+// fact with it, and the method returns the fact with the warnings of
+// Split. A nil err is nil.
+func Partial(
+	err error,
+) error {
+	return behavior.Partial(err)
+}
+
+// Split is the warnings of a read in part, and nil, when Partial marked
+// err. Else it is no warnings and err.
+func Split(
+	err error,
+) ([]string, error) {
+	return behavior.Split(err)
+}
+
+// Warnings are the parts of err, a read that gohai made in part: each
+// error that errors.Join joined, as text, or none for a nil err.
+func Warnings(
+	err error,
+) []string {
+	return behavior.Warnings(err)
+}
+
+// PrivilegeWarning is the warning of a read that ran a gohai collector as a
+// user that is not root, as the agent does: what such a run cannot read,
+// from the Privilege that the collector declares.
+func PrivilegeWarning(
+	p collector.Privilege,
+) []string {
+	return behavior.PrivilegeWarning(p)
+}

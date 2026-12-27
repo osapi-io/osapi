@@ -33,9 +33,10 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type RunnerPublicTestSuite struct {
@@ -49,7 +50,7 @@ type RunnerPublicTestSuite struct {
 func (s *RunnerPublicTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.esc = hostmocks.NewMockEscalator(s.ctrl)
-	p, err := command.Behavior.Provider("debian", host.Host{
+	p, err := internalbehavior.Lookup(command.Behavior.Name()).Provider("debian", behavior.Host{
 		Escalator: s.esc, CommandEnabled: func() bool { return true },
 	})
 	s.Require().NoError(err)
@@ -177,15 +178,15 @@ func (s *RunnerPublicTestSuite) TestDisabled() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := command.Behavior.Provider("debian",
-				host.Host{Escalator: s.esc, CommandEnabled: tc.enabled})
+			p, err := internalbehavior.Lookup(command.Behavior.Name()).Provider("debian",
+				behavior.Host{Escalator: s.esc, CommandEnabled: tc.enabled})
 			s.Require().NoError(err)
 
 			_, err = p.(command.Provider).Exec(
 				context.Background(),
 				command.ExecInput{Command: "true"},
 			)
-			s.ErrorIs(err, host.ErrCommandDisabled)
+			s.ErrorIs(err, behavior.ErrCommandDisabled)
 			_, err = p.(command.Provider).Shell(
 				context.Background(),
 				command.ShellInput{Command: "true"},
@@ -232,7 +233,7 @@ func (s *RunnerPublicTestSuite) TestSpans() {
 				Escalate(gomock.Any(), command.Name, "run", gomock.Any()).
 				Return(s.answer(command.RunStepResult{Stdout: "ok"}), tc.err)
 
-			_, err := command.Behavior.Method(tc.method).
+			_, err := internalbehavior.Lookup(command.Behavior.Name()).Method(tc.method).
 				Invoke(context.Background(), s.p, []byte(tc.input))
 			s.ErrorIs(err, tc.err)
 

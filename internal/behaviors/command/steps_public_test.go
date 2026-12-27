@@ -30,10 +30,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
-	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type StepsPublicTestSuite struct {
@@ -52,7 +52,7 @@ func (s *StepsPublicTestSuite) TestRunStep() {
 		name         string
 		in           command.RunStepInput
 		cwd          string
-		answer       *exec.CmdResult
+		answer       *behavior.CmdResult
 		err          error
 		validateFunc func(command.RunStepResult, error)
 	}{
@@ -60,7 +60,7 @@ func (s *StepsPublicTestSuite) TestRunStep() {
 			name:   "when the directory is empty, the program runs in /",
 			in:     command.RunStepInput{Program: "echo", Args: []string{"hi"}, Timeout: 5},
 			cwd:    "/",
-			answer: &exec.CmdResult{Stdout: "hi\n", ExitCode: 0, DurationMs: 2},
+			answer: &behavior.CmdResult{Stdout: "hi\n", ExitCode: 0, DurationMs: 2},
 			validateFunc: func(got command.RunStepResult, err error) {
 				s.Require().NoError(err)
 				s.Equal(command.RunStepResult{Stdout: "hi\n", DurationMs: 2}, got)
@@ -70,7 +70,7 @@ func (s *StepsPublicTestSuite) TestRunStep() {
 			name: "when the command wrote 2 MiB, the step keeps what fits and counts the rest",
 			in:   command.RunStepInput{Program: "yes", Cwd: "/tmp"},
 			cwd:  "/tmp",
-			answer: &exec.CmdResult{
+			answer: &behavior.CmdResult{
 				Stdout:   mib + fmt.Sprintf("\n[%d more bytes of output not kept]\n", 1<<20),
 				ExitCode: 141,
 			},
@@ -106,8 +106,8 @@ func (s *StepsPublicTestSuite) TestRunStep() {
 			e.EXPECT().RunCmdFull(gomock.Any(), tc.in.Program, tc.in.Args, tc.cwd, tc.in.Timeout).
 				Return(tc.answer, tc.err)
 
-			out, err := command.Behavior.PrivilegedStep("run").Run(
-				context.Background(), host.Host{Exec: e}, tc.in)
+			out, err := internalbehavior.Lookup(command.Behavior.Name()).PrivilegedStep("run").Run(
+				context.Background(), behavior.Host{Exec: e}, tc.in)
 			got, _ := out.(command.RunStepResult)
 			tc.validateFunc(got, err)
 		})

@@ -20,11 +20,11 @@
 
 package docker
 
-import "github.com/osapi-io/osapi/internal/behavior/host"
+import "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 
 // NewCLI is newCLI, for the provider's tests.
 func NewCLI(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return newCLI(h)
 }

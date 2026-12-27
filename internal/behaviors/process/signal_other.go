@@ -25,7 +25,7 @@ package process
 import (
 	"syscall"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // sendSignal signals no process on a platform that the behavior does not

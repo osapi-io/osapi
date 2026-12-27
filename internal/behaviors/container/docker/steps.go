@@ -26,9 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -147,7 +146,7 @@ func steps() []behavior.Option {
 // root, which reaches docker's socket.
 func containersStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	_ ReadInput,
 ) (ContainersResult, error) {
 	info, err := collect(ctx, h.Sources())
@@ -168,7 +167,7 @@ func containersStep(
 // read. -- ends the options before the image.
 func createStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in CreateStepInput,
 ) (CreateStepResult, error) {
 	args := []string{"create", "--name", in.Name}
@@ -207,7 +206,7 @@ func createStep(
 // -- ends the options before the container.
 func execStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in ExecStepInput,
 ) (ExecStepResult, error) {
 	args := []string{"exec"}

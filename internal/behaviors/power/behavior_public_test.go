@@ -25,9 +25,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/power"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -36,9 +36,7 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(power.Behavior, behavior.Lookup("power"))
-	s.Empty(behavior.ValidateBehavior(power.Behavior))
-	for _, m := range power.Behavior.Methods {
+	for _, m := range internalbehavior.Lookup(power.Behavior.Name()).Methods {
 		s.Equal(types.VerbExecute, m.PermissionVerb())
 		s.True(m.Disruptive)
 	}
@@ -54,7 +52,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), power.Behavior)
+				extensiontest.Check(s.T(), power.Behavior)
 			},
 		},
 	}

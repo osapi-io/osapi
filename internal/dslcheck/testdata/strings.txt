@@ -16,6 +16,8 @@ behavior.Define(name string)	identity	a name that the registry, the route or the
 behavior.Effect.Command string	fixture	what an example sets up or expects
 behavior.Effect.Content string	fixture	what an example sets up or expects
 behavior.Effect.Path string	fixture	what an example sets up or expects
+behavior.Escalate(behaviorName string)	identity	a name that the registry, the route or the command path holds
+behavior.Escalate(step string)	identity	a name that the registry, the route or the command path holds
 behavior.Example.Doc string	free text	prose for a page or a message
 behavior.Example.NoReadBack string	free text	prose for a page or a message
 behavior.Example.NotLive string	free text	prose for a page or a message
@@ -29,6 +31,8 @@ behavior.Given.After string	fixture	what an example sets up or expects
 behavior.Given.Command string	fixture	what an example sets up or expects
 behavior.Given.Content string	fixture	what an example sets up or expects
 behavior.Given.Path string	fixture	what an example sets up or expects
+behavior.Host.FileStateBucket string	identity	a name that the registry, the route or the command path holds
+behavior.Host.Required map[string]any	boundary	the providers that the agent builds, by the name of the behavior that the registry holds
 behavior.InputAttributes(fields []string)	checked	input fields by json name; the span rule checks them
 behavior.Links(path string)	path pattern	a path or a path.Match pattern
 behavior.Links(target string)	fixture	what an example sets up or expects

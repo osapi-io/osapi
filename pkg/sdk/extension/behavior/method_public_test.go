@@ -28,6 +28,7 @@ import (
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodPublicTestSuite struct {
@@ -174,6 +175,133 @@ func (s *MethodPublicTestSuite) TestMethod() {
 				s.Equal([]internalbehavior.ReadBack{
 					{Input: greetIn{}, Want: greetOut{Text: "a"}, Fields: []string{"text"}},
 				}, m.Examples[0].ReadBacks)
+			},
+		},
+		{
+			name:   "when a write is an action, it is the action of the internal DSL",
+			method: behavior.Action("restart", set).Always().Disrupts("it restarts the host"),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.True(m.Action)
+				s.True(m.AlwaysChanges)
+				s.True(m.Disruptive)
+				s.Equal("it restarts the host", m.Disruption)
+			},
+		},
+		{
+			name: "when a method has a key, a match and platforms",
+			method: behavior.Read("list", greet).
+				Key("name").
+				Match("key").
+				On(behavior.PlatformDebian).
+				NotAFact("the index is what the repositories have"),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Equal("name", m.KeyField)
+				s.Equal("key", m.MatchOn)
+				s.Equal(
+					[]internalbehavior.PlatformName{internalbehavior.PlatformDebian},
+					m.Platforms,
+				)
+				s.Equal("the index is what the repositories have", m.NonFact)
+			},
+		},
+		{
+			name: "when an action has its own permission and reads nothing back",
+			method: behavior.Action("exec", set).
+				PermitAs(types.VerbExec).
+				ReadsNothing("its output is its result"),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Equal(types.VerbExec, m.PermitVerb)
+				s.Equal("its output is its result", m.NoReadBack)
+			},
+		},
+		{
+			name:   "when an action runs a shell command line",
+			method: behavior.Action("shell", set).Shell(),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Equal(types.VerbShell, m.PermitVerb)
+			},
+		},
+		{
+			name: "when a method has a step on the controller",
+			method: behavior.Write("update", set).Before(
+				func(_ context.Context, in setIn) (setIn, error) { return in, nil },
+			),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.True(m.HasBefore())
+			},
+		},
+		{
+			name: "when an example gives the host programs and objects",
+			method: behavior.Write("update", set).Example("x", setIn{}, setOut{},
+				behavior.Prints("hostname", "web-01\n"),
+				behavior.PrintsAfter("hostnamectl set-hostname web-02", "hostname", "web-02\n"),
+				behavior.Exits("systemctl is-active acme", 3),
+				behavior.Stored("motd", "hello", types.ContentRaw),
+				behavior.MadeDir("/etc/acme", "2750"),
+				behavior.Removed("/etc/acme/old"),
+			),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Require().Len(m.Examples, 1)
+				s.Equal([]internalbehavior.Given{
+					internalbehavior.Prints("hostname", "web-01\n"),
+					internalbehavior.PrintsAfter(
+						"hostnamectl set-hostname web-02",
+						"hostname",
+						"web-02\n",
+					),
+					internalbehavior.Exits("systemctl is-active acme", 3),
+					internalbehavior.Stored("motd", "hello", types.ContentRaw),
+				}, m.Examples[0].Given)
+				s.Equal([]internalbehavior.Effect{
+					internalbehavior.MadeDir("/etc/acme", "2750"),
+					internalbehavior.Removed("/etc/acme/old"),
+				}, m.Examples[0].Effects)
+			},
+		},
+		{
+			name: "when an example is for the fake host or some platforms only",
+			method: behavior.Write("update", set).Example("x", setIn{}, setOut{},
+				behavior.NotLive("no real host has it"),
+				behavior.NoReadBack("its output is its result"),
+				behavior.OnPlatform(behavior.PlatformSUSE),
+				behavior.ReadsNone(greetIn{}, greetOut{Text: "a"}, "text"),
+			),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Require().Len(m.Examples, 1)
+				e := m.Examples[0]
+				s.Equal("no real host has it", e.NotLive)
+				s.Equal("its output is its result", e.NoReadBack)
+				s.Equal([]internalbehavior.PlatformName{internalbehavior.PlatformSUSE}, e.Platforms)
+				s.Equal([]internalbehavior.ReadBack{
+					{
+						Input:  greetIn{},
+						Want:   greetOut{Text: "a"},
+						Fields: []string{"text"},
+						None:   true,
+					},
+				}, e.ReadBacks)
+			},
+		},
+		{
+			name: "when an example takes facts of the live host, each is the internal fact",
+			method: behavior.Write("update", set).Example("x", setIn{}, setOut{},
+				behavior.Live("interface", behavior.FactInterface),
+				behavior.Live("group", behavior.FactAdminGroup),
+				behavior.Live("user", behavior.FactUser),
+				behavior.Live("pid", behavior.FactPID),
+				behavior.Live("service", behavior.FactSSHService),
+				behavior.Live("unit", behavior.FactSSHUnit),
+			),
+			validateFunc: func(m *internalbehavior.Method) {
+				s.Require().Len(m.Examples, 1)
+				s.Equal([]internalbehavior.LiveField{
+					{Field: "interface", Fact: internalbehavior.FactInterface},
+					{Field: "group", Fact: internalbehavior.FactAdminGroup},
+					{Field: "user", Fact: internalbehavior.FactUser},
+					{Field: "pid", Fact: internalbehavior.FactPID},
+					{Field: "service", Fact: internalbehavior.FactSSHService},
+					{Field: "unit", Fact: internalbehavior.FactSSHUnit},
+				}, m.Examples[0].Live)
 			},
 		},
 	}

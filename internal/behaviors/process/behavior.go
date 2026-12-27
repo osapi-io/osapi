@@ -26,7 +26,7 @@ package process
 import (
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -34,7 +34,7 @@ import (
 // host's time. Process 1234, sleep 300 of alice, started 500 seconds after
 // the boot and used 25 seconds of CPU, 5 percent, and 20 MiB of the
 // host's 2000 MiB, 1 percent.
-var linux = []behavior.HostOption{
+var linux = []behavior.ExampleOption{
 	behavior.Exists("/proc/stat", "cpu  1 2 3 4\nbtime 1767322045\n"),
 	behavior.Exists("/proc/meminfo", "MemTotal:        2048000 kB\n"),
 	behavior.Exists(
@@ -58,7 +58,7 @@ var sleeping = Entry{
 }
 
 // running is the host of the signal examples: process 1234.
-var running = []behavior.HostOption{
+var running = []behavior.ExampleOption{
 	behavior.Exists("/proc/1234/stat",
 		"1234 (sleep) S 1 1234 1234 0 -1 4194304 100 0 0 0 1500 1000 0 0 20 0 1 0 50000 0 0\n"),
 }

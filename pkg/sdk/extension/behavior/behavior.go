@@ -22,7 +22,6 @@ package behavior
 
 import (
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -36,7 +35,7 @@ type Behavior struct {
 // Name is the name of the behavior: the path of its route, its CLI command
 // and the prefix of its permission.
 func (b *Behavior) Name() string {
-	return b.def.Name
+	return definition(b).Name
 }
 
 // Define makes a behavior with its name, a sentence that says what it is,
@@ -144,6 +143,15 @@ func Platform[P any](
 ) Option {
 	return option{behavior.Platform(
 		behavior.PlatformName(name),
-		func(h host.Host) (P, error) { return build(hostOf(h)) },
+		func(h any) (P, error) {
+			kh, err := hostFrom(h)
+			if err != nil {
+				var zero P
+
+				return zero, err
+			}
+
+			return build(kh)
+		},
 	)}
 }

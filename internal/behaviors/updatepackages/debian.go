@@ -27,14 +27,14 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // debian reads the updates with apt and refreshes the index with apt-get.
 // The index is not a fact about the host: it is what the repositories
 // have, so it is not gohai's.
 type debian struct {
-	exec host.Exec
+	exec behavior.Exec
 	fs   avfs.VFS
 }
 
@@ -42,7 +42,7 @@ type debian struct {
 const lists = "/var/lib/apt/lists"
 
 func newDebian(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &debian{exec: h.Exec, fs: h.FS}, nil
 }

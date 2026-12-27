@@ -28,8 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -136,7 +135,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
 	behavior.RunsIfPresent("rpm"),
 	behavior.Validator("removable_package", removable,
-		func(t rule.Target) {
+		func(t behavior.Target) {
 			t.Describe("osapi does not remove a package that the host needs for its services or " +
 				"its network: " + strings.Join(kept, ", ") + ".")
 		},

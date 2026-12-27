@@ -27,13 +27,13 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // dnf reads the updates and refreshes the index with dnf, on Fedora and
 // the RHEL family.
 type dnf struct {
-	exec host.Exec
+	exec behavior.Exec
 	fs   avfs.VFS
 }
 
@@ -45,7 +45,7 @@ const dnfCache = "/var/cache/libdnf5"
 const dnfFormat = `%{name} %{arch} %{evr}\n`
 
 func newDNF(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &dnf{exec: h.Exec, fs: h.FS}, nil
 }

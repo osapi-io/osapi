@@ -24,8 +24,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged step names.
@@ -61,7 +60,7 @@ func step() *behavior.PrivilegedStep {
 // that starts with - is the message.
 func shutdownStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StepInput,
 ) (struct{}, error) {
 	args := []string{flags[in.Action], "--", "+" + strconv.Itoa(in.Minutes)}

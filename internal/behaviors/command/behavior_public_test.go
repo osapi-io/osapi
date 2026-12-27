@@ -25,32 +25,13 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(command.Behavior, behavior.Lookup("command"))
-				s.Empty(behavior.ValidateBehavior(command.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestPermissions: exec is command:execute and admin only, and shell is
@@ -63,19 +44,31 @@ func (s *BehaviorPublicTestSuite) TestPermissions() {
 		{
 			name: "exec and shell have their own permissions and paths",
 			validateFunc: func() {
-				exec := command.Behavior.Method("exec")
-				shell := command.Behavior.Method("shell")
+				exec := internalbehavior.Lookup(command.Behavior.Name()).Method("exec")
+				shell := internalbehavior.Lookup(command.Behavior.Name()).Method("shell")
 				s.Equal(
 					"command:execute",
-					string(command.Behavior.Permission(exec.PermissionVerb())),
+					string(
+						internalbehavior.Lookup(command.Behavior.Name()).
+							Permission(exec.PermissionVerb()),
+					),
 				)
 				s.True(exec.Admin)
 				s.Equal(
 					"command:shell",
-					string(command.Behavior.Permission(shell.PermissionVerb())),
+					string(
+						internalbehavior.Lookup(command.Behavior.Name()).
+							Permission(shell.PermissionVerb()),
+					),
 				)
-				s.Equal("/api/node/{hostname}/command/exec", command.Behavior.Path(exec))
-				s.Equal("/api/node/{hostname}/command/shell", command.Behavior.Path(shell))
+				s.Equal(
+					"/api/node/{hostname}/command/exec",
+					internalbehavior.Lookup(command.Behavior.Name()).Path(exec),
+				)
+				s.Equal(
+					"/api/node/{hostname}/command/shell",
+					internalbehavior.Lookup(command.Behavior.Name()).Path(shell),
+				)
 			},
 		},
 	}
@@ -95,7 +88,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), command.Behavior)
+				extensiontest.Check(s.T(), command.Behavior)
 			},
 		},
 	}

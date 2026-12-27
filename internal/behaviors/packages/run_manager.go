@@ -26,7 +26,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // zypperLocked is the exit code of zypper when another process holds the
@@ -52,7 +52,7 @@ var aptStale = []string{
 // the index.
 func RunManager(
 	ctx context.Context,
-	exec host.Exec,
+	exec behavior.Exec,
 	program string,
 	args []string,
 ) error {

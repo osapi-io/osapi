@@ -27,9 +27,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // writer reads through gohai, and installs and removes with the package
@@ -37,7 +36,7 @@ import (
 // dnf on Fedora and the RHEL family.
 type writer struct {
 	*reader
-	exec host.Exec
+	exec behavior.Exec
 	mgr  manager
 }
 
@@ -114,25 +113,25 @@ var dnf = manager{
 }
 
 func newDebian(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return newWriter(h, apt), nil
 }
 
 func newZypper(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return newWriter(h, zypp), nil
 }
 
 func newDNF(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return newWriter(h, dnf), nil
 }
 
 func newWriter(
-	h host.Host,
+	h behavior.Host,
 	mgr manager,
 ) *writer {
 	return &writer{reader: &reader{src: h.Sources()}, exec: h.Exec, mgr: mgr}

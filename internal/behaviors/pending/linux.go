@@ -26,9 +26,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux reads the snapshots in rescue.Dir. The examples in behavior.go run it
@@ -40,7 +39,7 @@ type linux struct {
 
 // newLinux is the provider on Linux, where the rescue is a systemd timer.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	now := h.Now
 	if now == nil {

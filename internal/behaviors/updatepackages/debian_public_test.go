@@ -28,9 +28,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/updatepackages"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type DebianPublicTestSuite struct {
@@ -61,7 +61,7 @@ func (s *DebianPublicTestSuite) TestRefresh() {
 					return "Get:1 http://archive.ubuntu.com/ubuntu noble InRelease\n", "", 0,
 						fs.WriteFile(release, []byte(tc.after), 0o644)
 				})
-			p, err := updatepackages.ExportNewDebian(host.Host{Exec: exec, FS: fs})
+			p, err := updatepackages.ExportNewDebian(behavior.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
 			got, err := p.Refresh(context.Background())
@@ -86,7 +86,7 @@ func (s *DebianPublicTestSuite) TestUpdates() {
 				exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 				exec.EXPECT().RunReadCmd(gomock.Any(), "apt", []string{"list", "--upgradable"}).
 					Return([]byte("curl/noble-updates 8.5.0-2ubuntu10.6 amd64 [upgradable from: 8.5.0-2ubuntu10.5]\n"), nil)
-				p, err := updatepackages.ExportNewDebian(host.Host{Exec: exec, FS: memfs.New()})
+				p, err := updatepackages.ExportNewDebian(behavior.Host{Exec: exec, FS: memfs.New()})
 				s.Require().NoError(err)
 
 				got, err := p.Updates(context.Background())

@@ -27,11 +27,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type ReaderPublicTestSuite struct {
@@ -56,7 +55,7 @@ func (s *ReaderPublicTestSuite) TestList() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := packages.ExportNewDNF(host.Host{Platform: tc.platform})
+			p, err := packages.ExportNewDNF(behavior.Host{Platform: tc.platform})
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.List(context.Background()))
@@ -78,7 +77,7 @@ func (s *ReaderPublicTestSuite) TestInstall() {
 	tests := []struct {
 		name        string
 		platform    behavior.PlatformName
-		build       func(host.Host) (packages.Provider, error)
+		build       func(behavior.Host) (packages.Provider, error)
 		query       string
 		installed   string
 		after       string
@@ -222,7 +221,7 @@ func (s *ReaderPublicTestSuite) TestInstall() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			behaviortest.ReadsThroughRunCmd(exec)
+			extensiontest.ReadsThroughRunCmd(exec)
 			if tc.after != "" {
 				exec.EXPECT().RunCmd(gomock.Any(), tc.query, gomock.Any()).
 					Return(tc.installed, nil)
@@ -235,7 +234,7 @@ func (s *ReaderPublicTestSuite) TestInstall() {
 				exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), tc.wantProgram, tc.wantArgs, "").
 					Return("", "", 0, nil)
 			}
-			p, err := tc.build(host.Host{Platform: tc.platform, Exec: exec})
+			p, err := tc.build(behavior.Host{Platform: tc.platform, Exec: exec})
 			s.Require().NoError(err)
 
 			pkg := "tree"

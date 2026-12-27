@@ -27,12 +27,12 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // zypper reads the updates and refreshes the index with zypper, on SUSE.
 type zypper struct {
-	exec host.Exec
+	exec behavior.Exec
 	fs   avfs.VFS
 }
 
@@ -40,7 +40,7 @@ type zypper struct {
 const zyppRaw = "/var/cache/zypp/raw"
 
 func newZypper(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &zypper{exec: h.Exec, fs: h.FS}, nil
 }

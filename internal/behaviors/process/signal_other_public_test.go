@@ -28,8 +28,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type SignalOtherPublicTestSuite struct {

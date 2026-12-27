@@ -30,11 +30,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/container/image"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type HostPublicTestSuite struct {
@@ -53,9 +53,9 @@ func (s *HostPublicTestSuite) TestProvider() {
 			name: "a host whose docker does not answer is skipped",
 			validateFunc: func() {
 				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-				behaviortest.ReadsThroughRunCmd(m)
+				extensiontest.ReadsThroughRunCmd(m)
 				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", boom).AnyTimes()
-				p, err := image.NewCLI(host.Host{Exec: m})
+				p, err := image.NewCLI(behavior.Host{Exec: m})
 				s.Require().NoError(err)
 				_, err = p.List(ctx)
 				s.ErrorIs(err, behavior.ErrUnsupported)
@@ -65,7 +65,7 @@ func (s *HostPublicTestSuite) TestProvider() {
 			name: "the images come by repository and tag",
 			validateFunc: func() {
 				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
-				behaviortest.ReadsThroughRunCmd(m)
+				extensiontest.ReadsThroughRunCmd(m)
 				m.EXPECT().
 					RunCmd(gomock.Any(), "docker", []string{"version", "--format", "{{.Server.Version}}"}).
 					Return("29\n", nil)
@@ -73,7 +73,7 @@ func (s *HostPublicTestSuite) TestProvider() {
 					RunCmd(gomock.Any(), "docker", []string{"images", "--format", "{{json .}}"}).
 					Return(`{"Repository":"nginx","Tag":"1"}`+"\n"+`{"Repository":"alpine","Tag":"3"}`+"\n", nil)
 				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", nil).AnyTimes()
-				p, err := image.NewCLI(host.Host{Exec: m})
+				p, err := image.NewCLI(behavior.Host{Exec: m})
 				s.Require().NoError(err)
 				got, err := p.List(ctx)
 				s.Require().NoError(err)
@@ -110,11 +110,11 @@ func (s *HostPublicTestSuite) TestProvider() {
 			name: "with no escalator, a write is the error of the escalation",
 			validateFunc: func() {
 				p, err := image.NewCLI(
-					host.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))},
+					behavior.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))},
 				)
 				s.Require().NoError(err)
 				_, err = p.Pull(ctx, "alpine")
-				s.ErrorIs(err, host.ErrNoEscalator)
+				s.ErrorIs(err, behavior.ErrNoEscalator)
 			},
 		},
 	}
@@ -132,14 +132,16 @@ func (s *HostPublicTestSuite) throughSteps(
 	esc := hostmocks.NewMockEscalator(gomock.NewController(s.T()))
 	esc.EXPECT().Escalate(gomock.Any(), image.Name, gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, _ string, step string, in any) ([]byte, error) {
-			out, err := image.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+			out, err := internalbehavior.Lookup(image.Behavior.Name()).
+				PrivilegedStep(step).
+				Run(ctx, behavior.Host{Exec: root}, in)
 			if err != nil {
 				return nil, err
 			}
 
 			return json.Marshal(out)
 		}).AnyTimes()
-	p, err := image.NewCLI(host.Host{Escalator: esc})
+	p, err := image.NewCLI(behavior.Host{Escalator: esc})
 	s.Require().NoError(err)
 
 	return p
@@ -168,12 +170,14 @@ func (s *HostPublicTestSuite) TestReadStep() {
 				if escErr != nil {
 					return nil, escErr
 				}
-				out, err := image.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+				out, err := internalbehavior.Lookup(image.Behavior.Name()).
+					PrivilegedStep(step).
+					Run(ctx, behavior.Host{Exec: root}, in)
 				s.Require().NoError(err)
 
 				return json.Marshal(out)
 			})
-		p, err := image.NewCLI(host.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc})
+		p, err := image.NewCLI(behavior.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc})
 		s.Require().NoError(err)
 
 		return p
