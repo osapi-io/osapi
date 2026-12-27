@@ -98,8 +98,8 @@ func NewSigner(
 }
 
 // Response is the response permission of a user whose role answers
-// requests: one answer to each request, within a minute.
-var Response = jwt.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+// requests, bus.Response as a user JWT takes it.
+var Response = jwt.ResponsePermission(bus.Response)
 
 // Mint is a user JWT for the user nkey userKey, named name, with the
 // permissions p, that expires at expires, or never when it is zero.
