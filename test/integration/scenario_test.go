@@ -49,7 +49,7 @@ import (
 // that a job opens.
 type scenario struct {
 	name string
-	// writeOp names the OSAPI_INTEGRATION_SKIP_* switch of a scenario that
+	// writeOp names the OSAPI_INTEGRATION_WRITE_* switch of a scenario that
 	// writes, such as JOIN. A scenario that only reads has none.
 	writeOp string
 	// fixture runs the steps against a fixture server of the scenario's
