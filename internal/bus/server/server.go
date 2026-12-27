@@ -303,7 +303,8 @@ func stateBucket(
 // selfMadeOperator is the operator auth of the credentials in
 // config.NATSAuthDir, which it makes when they do not exist, as a first-start
 // write of p. It signs them again with their keys when the account has no
-// JWT, or when the templates of its scoped signing keys are not the ones of
+// JWT, or when natsauth.Current finds that the templates of its scoped
+// signing keys, or the users of its credentials files, are not the ones of
 // this version.
 func selfMadeOperator(
 	ctx context.Context,
@@ -342,9 +343,10 @@ func selfMadeOperator(
 			)
 		}
 	} else if !natsauth.Current(hostFS, dir, cfg.Server.Namespace, cfg) {
-		// The templates of the scoped signing keys changed, such as in an
-		// upgrade: the account is signed again with the keys that it has,
-		// so each agent keeps its user. The entry names the fingerprint of
+		// The templates of the scoped signing keys or the users of the
+		// credentials files changed, such as in an upgrade: the account is
+		// signed again with the keys that it has, so each agent keeps its
+		// user. The entry names the fingerprint of
 		// the new account JWT, so a stop between the write and the mark
 		// still sends it at the next start.
 		if err := resign(ctx, p, dir, accountJWT, cfg); err != nil {

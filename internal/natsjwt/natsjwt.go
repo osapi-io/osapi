@@ -97,6 +97,10 @@ func NewSigner(
 	return &Signer{key: key, account: account}
 }
 
+// Response is the response permission of a user whose role answers
+// requests: one answer to each request, within a minute.
+var Response = jwt.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+
 // Mint is a user JWT for the user nkey userKey, named name, with the
 // permissions p, that expires at expires, or never when it is zero.
 func (s *Signer) Mint(
@@ -115,7 +119,8 @@ func (s *Signer) Mint(
 	uc.Pub.Allow = p.Publish
 	uc.Sub.Allow = p.Subscribe
 	if p.Responses {
-		uc.Resp = &jwt.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+		resp := Response
+		uc.Resp = &resp
 	}
 	// A user with no permissions of its own is one of a scoped key, whose
 	// template sets them: the server refuses such a user with any

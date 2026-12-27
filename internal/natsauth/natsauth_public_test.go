@@ -182,6 +182,73 @@ func (s *NatsAuthPublicTestSuite) signedWith(
 	s.Require().NoError(os.WriteFile(path, []byte(token), 0o600))
 }
 
+// narrowed makes the permissions of role, and of no other role, what change
+// leaves of them, as a later version would give them.
+func narrowed(
+	role bus.Role,
+	change func(p *bus.Permissions),
+) func() {
+	return func() {
+		natsauth.SetPermissionsOf(func(
+			r bus.Role,
+			namespace string,
+			cfg config.NATS,
+		) (bus.Permissions, error) {
+			p, err := bus.RolePermissions(r, namespace, cfg)
+			if r == role {
+				change(&p)
+			}
+
+			return p, err
+		})
+	}
+}
+
+// creds is a user JWT of role with the permissions of its role, signed by
+// key, or by the account key of dir when key is nil, after edit changes its
+// claims, and the seed of its user.
+func (s *NatsAuthPublicTestSuite) creds(
+	role bus.Role,
+	key nkeys.KeyPair,
+	edit func(uc *jwt.UserClaims),
+) (string, []byte) {
+	if key == nil {
+		seed, err := os.ReadFile(filepath.Join(s.dir, "account.nk"))
+		s.Require().NoError(err)
+		key, err = nkeys.FromSeed([]byte(strings.TrimSpace(string(seed))))
+		s.Require().NoError(err)
+	}
+	account, err := key.PublicKey()
+	s.Require().NoError(err)
+	p, err := bus.RolePermissions(role, "osapi", s.cfg)
+	s.Require().NoError(err)
+	seed, user, err := natsjwt.NewUser()
+	s.Require().NoError(err)
+	token, err := natsjwt.NewSigner(key, account).Mint(user, "osapi-"+string(role), p, time.Time{})
+	s.Require().NoError(err)
+	if edit != nil {
+		uc, err := jwt.DecodeUserClaims(token)
+		s.Require().NoError(err)
+		edit(uc)
+		token, err = uc.Encode(key)
+		s.Require().NoError(err)
+	}
+
+	return token, seed
+}
+
+// writeCreds writes the credentials of creds to the file of role in dir.
+func (s *NatsAuthPublicTestSuite) writeCreds(
+	role bus.Role,
+	key nkeys.KeyPair,
+	edit func(uc *jwt.UserClaims),
+) {
+	token, seed := s.creds(role, key, edit)
+	data, err := jwt.FormatUserConfig(token, seed)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(filepath.Join(s.dir, string(role)+".creds"), data, 0o600))
+}
+
 func (s *NatsAuthPublicTestSuite) TestCurrent() {
 	tests := []struct {
 		name      string
@@ -219,6 +286,197 @@ func (s *NatsAuthPublicTestSuite) TestCurrent() {
 					}
 				})
 			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the setup role has a subject that its credentials do not have it is not current",
+			setup: func() {
+				natsauth.SetPermissionsOf(func(
+					role bus.Role,
+					namespace string,
+					cfg config.NATS,
+				) (bus.Permissions, error) {
+					p, err := bus.RolePermissions(role, namespace, cfg)
+					if role == bus.RoleSetup {
+						p.Publish = append(p.Publish, "$KV.osapi-agent-state.component.nats.>")
+					}
+
+					return p, err
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role do not read it is not current",
+			setup: func() {
+				s.Require().NoError(os.Remove(filepath.Join(s.dir, "controller.creds")))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role do not decode it is not current",
+			setup: func() {
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(s.dir, "setup.creds"), []byte("not creds"), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role have no JWT it is not current",
+			setup: func() {
+				s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "agent.creds"), []byte(
+					"-----BEGIN USER NKEY SEED-----\nSUAAAA\n------END USER NKEY SEED------\n",
+				), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role have no seed it is not current",
+			setup: func() {
+				token, _ := s.creds(bus.RoleSetup, nil, nil)
+				s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "setup.creds"), []byte(
+					"-----BEGIN NATS USER JWT-----\n"+token+"\n------END NATS USER JWT------\n",
+				), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when a different account key signed the setup user it is not current",
+			setup: func() {
+				other, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				s.writeCreds(bus.RoleSetup, other, nil)
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller credentials have the seed of a different user it is not current",
+			setup: func() {
+				token, _ := s.creds(bus.RoleController, nil, nil)
+				other, seed := s.creds(bus.RoleController, nil, nil)
+				creds, err := jwt.FormatUserConfig(other, seed)
+				s.Require().NoError(err)
+				s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "controller.creds"),
+					[]byte(strings.Replace(string(creds), other, token, 1)), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the agent user expires it is not current",
+			setup: func() {
+				s.writeCreds(bus.RoleAgent, nil, func(uc *jwt.UserClaims) {
+					uc.Expires = time.Now().Add(time.Hour).Unix()
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller user is a bearer token it is not current",
+			setup: func() {
+				s.writeCreds(bus.RoleController, nil, func(uc *jwt.UserClaims) {
+					uc.BearerToken = true
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller user may answer more than once it is not current",
+			setup: func() {
+				s.writeCreds(bus.RoleController, nil, func(uc *jwt.UserClaims) {
+					uc.Resp = &jwt.ResponsePermission{MaxMsgs: -1, Expires: 24 * time.Hour}
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the agent user may answer and its role may not it is not current",
+			setup: func() {
+				s.writeCreds(bus.RoleAgent, nil, func(uc *jwt.UserClaims) {
+					uc.Resp = &jwt.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when credentials that the account key signed again have the role's permissions it is current",
+			setup: func() {
+				for _, role := range []bus.Role{bus.RoleSetup, bus.RoleController, bus.RoleAgent} {
+					s.writeCreds(role, nil, nil)
+				}
+			},
+			namespace: "osapi",
+			want:      true,
+		},
+		{
+			name: "when the setup role loses a publish subject it is not current",
+			setup: narrowed(
+				bus.RoleSetup,
+				func(p *bus.Permissions) { p.Publish = p.Publish[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the setup role loses a subscribe subject it is not current",
+			setup: narrowed(
+				bus.RoleSetup,
+				func(p *bus.Permissions) { p.Subscribe = p.Subscribe[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the setup role changes its responses it is not current",
+			setup: narrowed(
+				bus.RoleSetup,
+				func(p *bus.Permissions) { p.Responses = !p.Responses },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller role loses a publish subject it is not current",
+			setup: narrowed(
+				bus.RoleController,
+				func(p *bus.Permissions) { p.Publish = p.Publish[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller role loses a subscribe subject it is not current",
+			setup: narrowed(
+				bus.RoleController,
+				func(p *bus.Permissions) { p.Subscribe = p.Subscribe[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the controller role changes its responses it is not current",
+			setup: narrowed(
+				bus.RoleController,
+				func(p *bus.Permissions) { p.Responses = !p.Responses },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the agent role loses a publish subject it is not current",
+			setup: narrowed(
+				bus.RoleAgent,
+				func(p *bus.Permissions) { p.Publish = p.Publish[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the agent role loses a subscribe subject it is not current",
+			setup: narrowed(
+				bus.RoleAgent,
+				func(p *bus.Permissions) { p.Subscribe = p.Subscribe[1:] },
+			),
+			namespace: "osapi",
+		},
+		{
+			name: "when the agent role changes its responses it is not current",
+			setup: narrowed(
+				bus.RoleAgent,
+				func(p *bus.Permissions) { p.Responses = !p.Responses },
+			),
 			namespace: "osapi",
 		},
 		{

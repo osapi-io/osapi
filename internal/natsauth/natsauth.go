@@ -725,8 +725,12 @@ func scopeTemplates(
 
 // Current is whether the account JWT in dir has a scoped signing key for
 // each role of scopeTemplates, with the template that this version gives
-// for namespace and cfg. A JWT that does not read or decode is not.
-// UpdateOperator signs a JWT that is not current again.
+// for namespace and cfg, and whether the credentials of each role of
+// staticRoles have the permissions of this version. The account key signs
+// those users with their own permissions, and no template: a version that
+// adds a subject only to the setup or the controller role changes no
+// template. A file that does not read or decode is not current.
+// UpdateOperator signs a setup that is not current again.
 func Current(
 	fs avfs.VFS,
 	dir string,
@@ -741,7 +745,7 @@ func Current(
 	if err != nil {
 		return false
 	}
-	perms, err := rolePermissions([]bus.Role{bus.RoleAgent, bus.RoleJoin}, namespace, cfg)
+	perms, err := rolePermissions(append([]bus.Role{bus.RoleJoin}, staticRoles...), namespace, cfg)
 	if err != nil {
 		return false
 	}
@@ -752,9 +756,6 @@ func Current(
 			got[us.Role] = us
 		}
 	}
-	same := func(a jwt.StringList, b []string) bool {
-		return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
-	}
 	for role, p := range want {
 		us, ok := got[string(role)]
 		if !ok || !same(us.Template.Pub.Allow, p.Publish) ||
@@ -762,8 +763,60 @@ func Current(
 			return false
 		}
 	}
+	for _, role := range staticRoles {
+		path := filepath.Join(dir, string(role)+".creds")
+		if !credsCurrent(fs, path, ac.Subject, perms[role]) {
+			return false
+		}
+	}
 
 	return true
+}
+
+// credsCurrent is whether the credentials in path are what newCreds makes
+// for a role with the permissions p in this version: a user that the
+// account key signed, with no expiry and no bearer token, the seed of that
+// user, and p with its own key in place of bus.UserTemplate.
+func credsCurrent(
+	fs avfs.VFS,
+	path string,
+	account string,
+	p bus.Permissions,
+) bool {
+	data, err := fs.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	token, err := jwt.ParseDecoratedJWT(data)
+	if err != nil {
+		return false
+	}
+	uc, err := jwt.DecodeUserClaims(token)
+	if err != nil || uc.Issuer != account || uc.Expires != 0 || uc.BearerToken {
+		return false
+	}
+	kp, err := jwt.ParseDecoratedNKey(data)
+	if err != nil {
+		return false
+	}
+	if pub, err := kp.PublicKey(); err != nil || pub != uc.Subject {
+		return false
+	}
+	p = p.ForUser(uc.Subject)
+	resp := uc.Resp == nil
+	if p.Responses {
+		resp = uc.Resp != nil && *uc.Resp == natsjwt.Response
+	}
+
+	return same(uc.Pub.Allow, p.Publish) && same(uc.Sub.Allow, p.Subscribe) && resp
+}
+
+// same is whether a and b have the same subjects, in any order.
+func same(
+	a jwt.StringList,
+	b []string,
+) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
 // createUser makes an nkey of a user. Tests swap it.
