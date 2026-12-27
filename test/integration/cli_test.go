@@ -148,6 +148,9 @@ func (s *CommandSmokeSuite) TestExamples() {
 					hostTarget = s.hostFixture()
 					defer func() { hostTarget = nil }()
 				}
+				if c.path == "client pki key rotate" {
+					defer lockControllerKey(s.T())()
+				}
 				words, stdin := s.fx.example(c, flags)
 				args := append(strings.Fields(c.path), words...)
 				if usesOut(e) && !slices.Contains(args, "--json") {
