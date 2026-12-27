@@ -7,10 +7,11 @@ rule, and exits 1 when a rule fails.
 
 The rules:
 
-- `doc`: Each type, each service and each method of the SDK says what it is, and
-  each package of the extension kit and each of its names. Fix: Give the type,
-  the package or the name a doc comment, or the schema or the operation of the
-  spec a description, and run just generate.
+- `doc`: Each type, each field of a struct, each service and each method of the
+  SDK says what it is, and each package of the extension kit and each of its
+  names. Fix: Give the type, the field, the package or the name a doc comment,
+  or the schema or the operation of the spec a description, and run just
+  generate.
 - `values`: Each type for values has at least one value. Fix: Give the type
   constants and list them in its Values.
 - `example`: Each method of the client has an example, which examples/sdk/client
