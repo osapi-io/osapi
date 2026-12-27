@@ -58,8 +58,8 @@ export type GetTimelineParams = {
   limit?: number;
   /**
    * The next of the page before: the page has the events older than it. Empty for the first page.
-   * @maxLength 20
-   * @pattern ^[0-9]*$
+   * @maxLength 41
+   * @pattern ^([0-9]+([.][0-9]+)?)?$
    */
   after?: string;
 };

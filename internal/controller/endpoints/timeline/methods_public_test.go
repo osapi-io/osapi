@@ -140,11 +140,13 @@ func (s *MethodsPublicTestSuite) failedJobs(
 		Return(&client.ListJobsResult{}, nil)
 }
 
-// audit makes the audit read give entries, newest first.
+// audit makes the audit read below the sequence from give entries, newest
+// first.
 func (s *MethodsPublicTestSuite) audit(
+	from uint64,
 	entries ...audit.Entry,
 ) {
-	s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+	s.store.EXPECT().Scan(gomock.Any(), from, gomock.Any()).
 		DoAndReturn(func(_ context.Context, _ uint64, fn func(audit.Entry) bool) error {
 			for _, e := range entries {
 				if !fn(e) {
@@ -231,7 +233,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.timeline(0, drain, started)
 				s.failedJobs(failedJob)
 				s.recs.EXPECT().Results(gomock.Any()).Return(results, nil)
-				s.audit(request, rotated)
+				s.audit(0, request, rotated)
 			},
 			validateFunc: func(got timeline.ListResponse) {
 				s.Equal([]timeline.Item{
@@ -275,6 +277,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.timeline(0, drain, started)
 				s.audit(
+					0,
 					write("a5", 12, "PUT", "/api/agent/config/web-01", 400),
 					write("a4", 11, "GET", "/api/agent/web-01", 200),
 					write("a3", 10, "POST", "/api/agent/web-01/drain", 202),
@@ -305,6 +308,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.timeline(0, drain, started)
 				s.audit(
+					0,
 					audit.Entry{
 						ID: "a7", Timestamp: at(8), User: "jt-1", Actor: audit.ActorJoinToken,
 						Action: "agent.admit", Target: "m2",
@@ -341,6 +345,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "j1").Return(queued, nil)
 				s.audit(
+					0,
 					write("b2", 5, "DELETE", "/api/job/j1", 403),
 					write("b1", 2, "POST", "/api/job/j2/retry", 201),
 					audit.Entry{
@@ -424,6 +429,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					},
 				}, nil)
 				s.audit(
+					0,
 					write("c3", 7, "POST", "/api/reconciler/clusters/pause", 204),
 					write("c2", 6, "POST", "/api/reconciler/cluster/pause", 204),
 					audit.Entry{
@@ -478,6 +484,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   timeline.ListInput{Certificate: "nats"},
 			setup: func() {
 				s.audit(
+					0,
 					write("d3", 7, "POST", "/api/pki/nats", 202),
 					rotated,
 					audit.Entry{
@@ -519,6 +526,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					}
 				}
 				s.audit(
+					0,
 					write("k6", 9, "POST", "/api/pki/key", 202),
 					system("k5", 8, "cert.create", "controller-metrics"),
 					system("k4", 7, "cert.create", "nats"),
@@ -548,6 +556,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					}
 				}
 				s.audit(
+					0,
 					write("n5", 9, "POST", "/api/pki/key", 202),
 					key("n4", 8, "key.rotate", "jetstream"),
 					key("n3", 7, "key.rotate", "controller"),
@@ -570,6 +579,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   timeline.ListInput{Component: types.ComponentAgent},
 			setup: func() {
 				s.audit(
+					0,
 					write("g1", 2, "POST", "/api/agent/web-01/drain", 202),
 					audit.Entry{
 						ID: "g0", Timestamp: at(1), User: "agent", Actor: audit.ActorLocal,
@@ -594,6 +604,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					return e
 				}
 				s.audit(
+					0,
 					write("s5", 9, "PUT", "/api/secret/default/registry-token", 200),
 					write("s4", 8, "GET", "/api/secret/default/registry-token", 200),
 					write("s3", 7, "DELETE", "/api/secret/default/registry-token-2", 204),
@@ -616,6 +627,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   timeline.ListInput{Agent: "web-01", Job: "j1"},
 			setup: func() {
 				s.audit(
+					0,
 					write("e2", 2, "POST", "/api/agent/web-01/drain", 202),
 					audit.Entry{
 						ID: "e1", Timestamp: at(1), Method: "POST", Path: "/api/agent/web-01/drain",
@@ -693,13 +705,62 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.timeline(at(8).UnixNano(), started)
 				s.failedJobs(failedJob)
 				s.recs.EXPECT().Results(gomock.Any()).Return(results, nil)
-				s.audit(request, rotated)
+				s.audit(0, request, rotated)
 			},
 			validateFunc: func(got timeline.ListResponse) {
 				s.Require().Len(got.Items, 3)
 				s.Equal("j1", got.Items[0].Object)
 				s.Equal("a1", got.Items[1].Object)
 				s.Equal("m2", got.Items[2].Object)
+			},
+		},
+		{
+			name: "when after has a sequence, the audit read starts below it",
+			ctx:  as(nil, types.PermAuditRead),
+			in:   timeline.ListInput{After: ns(at(8)) + ".42"},
+			setup: func() {
+				s.audit(42, rotated)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal("a1", got.Items[0].Object)
+				s.Empty(got.Next)
+			},
+		},
+		{
+			name: "when a page leaves out audit entries, next has the sequence above the newest of them",
+			ctx:  as(nil, types.PermAuditRead),
+			in:   timeline.ListInput{Limit: 1},
+			setup: func() {
+				s.audit(0,
+					audit.Entry{ID: "a9", Seq: 50, Timestamp: at(9), Actor: audit.Actor("system")},
+					audit.Entry{ID: "a8", Seq: 49, Timestamp: at(8), Actor: audit.Actor("system")},
+					audit.Entry{ID: "a7", Seq: 48, Timestamp: at(7), Actor: audit.Actor("system")},
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal("a9", got.Items[0].Object)
+				s.Equal(ns(at(9))+".50", got.Next)
+			},
+		},
+		{
+			name: "when a page has each audit entry that it read, next has the oldest sequence of the read",
+			ctx:  as(nil, types.PermAgentRead, types.PermAuditRead),
+			in:   timeline.ListInput{Limit: 2},
+			setup: func() {
+				s.timeline(0,
+					job.TimelineEvent{Timestamp: at(8), Event: "b"},
+					job.TimelineEvent{Timestamp: at(7), Event: "c"},
+				)
+				s.audit(0,
+					audit.Entry{ID: "a9", Seq: 50, Timestamp: at(9), Actor: audit.Actor("system")},
+					audit.Entry{ID: "a2", Seq: 49, Timestamp: at(9)},
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 2)
+				s.Equal(ns(at(8))+".49", got.Next)
 			},
 		},
 		{
@@ -740,7 +801,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.timeline(0, drain, started)
 				s.failedJobs(failedJob)
 				s.recs.EXPECT().Results(gomock.Any()).Return(results, nil)
-				s.audit(rotated)
+				s.audit(0, rotated)
 			},
 			validateFunc: func(got timeline.ListResponse) {
 				s.Require().Len(got.Items, 2)

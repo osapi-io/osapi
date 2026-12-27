@@ -66,6 +66,7 @@ type Timeline struct {
 	Items []Event `json:"items"`
 
 	// The after of the next page: the time of the last event of the page, in unix
-	// nanoseconds. Empty on the last page.
+	// nanoseconds, and, after a dot, the sequence of the audit log below which the
+	// next page reads it. Empty on the last page.
 	Next string `json:"next,omitempty"`
 }

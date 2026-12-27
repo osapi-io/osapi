@@ -58,7 +58,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("a limit below 1", ListInput{Limit: -1}).
 		Fails("a limit over 500", ListInput{Limit: 501}).
 		Fails("an after that is not a number", ListInput{After: "abc"}).
-		Fails("an after over 20 digits", ListInput{After: strings.Repeat("9", 21)}).
+		Fails("an after with no sequence after its dot", ListInput{After: "9."}).
+		Fails("an after over 41 characters", ListInput{After: strings.Repeat("9", 42)}).
 		Handle(List).
 		ID("GetTimeline").
 		Describe("List the timeline of the fleet, or of one thing").
