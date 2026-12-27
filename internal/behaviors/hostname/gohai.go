@@ -34,21 +34,20 @@ func machineName(
 	ctx context.Context,
 	src source.Sources,
 ) (string, error) {
-	return machine(gohai.NewWith(src).Collect(ctx, nil))
+	return machine(gohai.Key.Collect(ctx, src, nil))
 }
 
 // machine is the machine name of a result of the hostname collector: an error
-// for a failed read, and for a result that is not a hostname fact.
+// for a failed read, and for a read with no hostname fact.
 func machine(
-	got any,
+	info *gohai.Info,
 	err error,
 ) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the hostname: %w", err)
 	}
-	info, ok := got.(*gohai.Info)
-	if !ok || info == nil {
-		return "", fmt.Errorf("read the hostname: the result is %T, not a hostname fact", got)
+	if info == nil {
+		return "", fmt.Errorf("read the hostname: the host has no hostname fact")
 	}
 
 	return info.MachineName, nil

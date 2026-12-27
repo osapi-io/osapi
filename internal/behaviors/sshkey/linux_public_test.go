@@ -116,7 +116,7 @@ func (s *LinuxPublicTestSuite) TestKeys() {
 			if tc.escalate != nil {
 				tc.escalate(escalator)
 			}
-			sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
+			sshkey.SetCollectSSH(func(context.Context, source.Sources) (*ssh.Info, error) {
 				return &ssh.Info{AuthorizedKeys: map[string][]ssh.AuthorizedKey{
 					"osapitest": {{Type: "ssh-ed25519", FingerprintSHA256: fp1}},
 				}}, nil
@@ -182,7 +182,7 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			ctrl := gomock.NewController(s.T())
 			users := usermocks.NewMockProvider(ctrl)
 			users.EXPECT().List(gomock.Any()).Return([]user.Account{tc.account}, tc.userErr)
-			sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
+			sshkey.SetCollectSSH(func(context.Context, source.Sources) (*ssh.Info, error) {
 				if tc.collectErr != nil {
 					return nil, tc.collectErr
 				}

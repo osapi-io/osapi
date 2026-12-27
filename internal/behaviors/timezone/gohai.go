@@ -34,9 +34,9 @@ func read(
 	ctx context.Context,
 	src source.Sources,
 ) (Entry, error) {
-	out, err := gohaitz.NewWith(src).Collect(ctx, nil)
+	info, err := gohaitz.Key.Collect(ctx, src, nil)
 	var e Entry
-	if info, ok := out.(*gohaitz.Info); ok {
+	if info != nil {
 		e = Entry{Timezone: info.Name, UTCOffset: offset(info.Offset)}
 	}
 

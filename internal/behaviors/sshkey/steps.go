@@ -139,13 +139,13 @@ func account(
 ) (users.PasswdEntry, error) {
 	src := h.Sources()
 	src.Exec = noCommands{}
-	out, err := collectUsers(ctx, src)
+	info, err := collectUsers(ctx, src)
 	if err != nil {
 		return users.PasswdEntry{}, err
 	}
 	var entry users.PasswdEntry
 	ok := false
-	if info, isInfo := out.(*users.Info); isInfo {
+	if info != nil {
 		entry, ok = info.Passwd[name]
 	}
 	switch {
@@ -238,8 +238,8 @@ func parseKeys(
 var collectUsers = func(
 	ctx context.Context,
 	src source.Sources,
-) (any, error) {
-	return users.NewWith(src).Collect(ctx, nil)
+) (*users.Info, error) {
+	return users.Key.Collect(ctx, src, nil)
 }
 
 // errNoCommands is the error of each command of noCommands.

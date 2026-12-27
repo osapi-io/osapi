@@ -52,9 +52,9 @@ func newReader(
 func (r *reader) Services(
 	ctx context.Context,
 ) ([]Entry, error) {
-	out, err := gohaisvc.NewWith(r.src).Collect(ctx, nil)
+	info, err := gohaisvc.Key.Collect(ctx, r.src, nil)
 	list := []Entry{}
-	if info, ok := out.(*gohaisvc.Info); ok {
+	if info != nil {
 		for _, s := range info.Services {
 			list = append(list, Entry{
 				Name:        s.Name,

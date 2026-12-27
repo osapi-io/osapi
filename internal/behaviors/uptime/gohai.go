@@ -50,9 +50,8 @@ func (r *reader) Uptime(
 ) (time.Duration, error) {
 	// A read in part, such as a boot time that does not read, keeps the
 	// uptime: the error is behavior.Partial.
-	got, err := gohai.NewWith(r.src).Collect(ctx, nil)
-	info, ok := got.(*gohai.Info)
-	if !ok || info == nil {
+	info, err := gohai.Key.Collect(ctx, r.src, nil)
+	if info == nil {
 		return 0, fmt.Errorf("read uptime: %w", err)
 	}
 

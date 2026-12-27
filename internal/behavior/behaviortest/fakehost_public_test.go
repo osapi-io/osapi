@@ -87,7 +87,7 @@ func (p probe) run(
 		return "", nil
 	case "users":
 		// gohai's users collector reads /etc/shadow when it can.
-		_, err := users.NewWith(p.h.Sources()).Collect(ctx, nil)
+		_, err := users.Key.Collect(ctx, p.h.Sources(), nil)
 
 		return "", err
 	case "store":

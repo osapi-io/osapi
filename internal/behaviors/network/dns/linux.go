@@ -113,9 +113,8 @@ func (d *linux) has(
 ) error {
 	// A read in part has each interface: a read that fails after the
 	// interfaces keeps them.
-	out, err := network.NewWith(d.src).Collect(ctx, nil)
-	info, ok := out.(*network.Info)
-	if !ok || info == nil {
+	info, err := network.Key.Collect(ctx, d.src, nil)
+	if info == nil {
 		return fmt.Errorf("read the interfaces: %w", err)
 	}
 	for _, i := range info.Interfaces {

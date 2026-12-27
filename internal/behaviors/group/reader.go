@@ -44,10 +44,10 @@ func (r *reader) List(
 ) ([]Account, error) {
 	// A read in part keeps each group that it read, with the parts that
 	// failed as warnings. A read with no group fails.
-	out, err := users.NewWith(r.src).Collect(ctx, nil)
+	info, err := users.Key.Collect(ctx, r.src, nil)
 	warnings := behavior.Warnings(err)
 	list := []Account{}
-	if info, ok := out.(*users.Info); ok {
+	if info != nil {
 		for name, g := range info.Group {
 			list = append(list, Account{
 				Name: name, GID: g.GID, Members: g.Members, Warnings: warnings,

@@ -55,7 +55,7 @@ func extension[T any](
 	name string,
 ) collector.Extension {
 	return collector.New(name, collector.CategoryHardware,
-		func(context.Context, source.Sources, collector.PriorResults) (*T, error) {
+		func(context.Context, source.Sources, collector.FactReader) (*T, error) {
 			return nil, nil
 		})
 }

@@ -44,7 +44,7 @@ type reader struct {
 func (r *reader) List(
 	ctx context.Context,
 ) ([]Installed, error) {
-	out, err := gohaipkg.NewWith(r.src).Collect(ctx, nil)
+	info, err := gohaipkg.Key.Collect(ctx, r.src, nil)
 	// gohai reads no package list on a family with neither dpkg nor rpm,
 	// such as Arch or Alpine. The method then reports skipped.
 	if errors.Is(err, collector.ErrUnsupported) {
@@ -54,7 +54,7 @@ func (r *reader) List(
 	// failed as warnings. A read with no package fails.
 	warnings := behavior.Warnings(err)
 	list := []Installed{}
-	if info, ok := out.(*gohaipkg.Info); ok {
+	if info != nil {
 		for _, p := range info.Packages {
 			list = append(list, Installed{
 				Name:         p.Name,

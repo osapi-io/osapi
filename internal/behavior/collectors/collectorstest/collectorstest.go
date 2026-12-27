@@ -52,7 +52,7 @@ const (
 // Raid is the fact of the extension.
 type Raid struct {
 	// Disks are the words of File.
-	Disks []string `json:"disks"`
+	Disks []string `json:"disks" doc:"The words of the file, one for each disk."`
 }
 
 // Extension is test.raid. It fails when File does not read, and its fact
@@ -91,7 +91,7 @@ func contentReads(
 func collect(
 	_ context.Context,
 	src source.Sources,
-	_ collector.PriorResults,
+	_ collector.FactReader,
 ) (*Raid, error) {
 	data, err := src.FS.ReadFile(File)
 	if err != nil {

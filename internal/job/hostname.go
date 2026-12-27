@@ -39,12 +39,12 @@ var hostnameFn = func() (string, error) {
 func machineName(
 	src source.Sources,
 ) (string, error) {
-	got, err := hostname.NewWith(src).Collect(context.Background(), nil)
+	got, err := hostname.Key.Collect(context.Background(), src, nil)
 	if err != nil {
 		return "", err
 	}
 
-	return got.(*hostname.Info).MachineName, nil
+	return got.MachineName, nil
 }
 
 // HostnameProvider defines the interface for getting hostname

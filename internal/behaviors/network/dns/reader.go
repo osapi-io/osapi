@@ -46,9 +46,8 @@ func (r *reader) Resolvers(
 	// A read in part, such as resolv.conf with a resolvectl that does not
 	// answer, keeps what it read, with the parts that failed as warnings.
 	// A read with no facts fails.
-	out, err := gohaidns.NewWith(r.src).Collect(ctx, nil)
-	info, ok := out.(*gohaidns.Info)
-	if !ok || info == nil {
+	info, err := gohaidns.Key.Collect(ctx, r.src, nil)
+	if info == nil {
 		return Entry{}, fmt.Errorf("read the resolvers: %w", err)
 	}
 	warnings := behavior.Warnings(err)

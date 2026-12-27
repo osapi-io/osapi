@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
@@ -94,7 +95,7 @@ func (s *HostPublicTestSuite) TestGetOSInfo() {
 	tests := []struct {
 		name         string
 		files        map[string]string
-		collect      func(context.Context, source.Sources) (any, error)
+		collect      func(context.Context, source.Sources) (*platform.Info, error)
 		validateFunc func(got *host.Result, err error)
 	}{
 		{
@@ -115,7 +116,7 @@ func (s *HostPublicTestSuite) TestGetOSInfo() {
 		},
 		{
 			name: "when the platform collector fails, it returns the error",
-			collect: func(context.Context, source.Sources) (any, error) {
+			collect: func(context.Context, source.Sources) (*platform.Info, error) {
 				return nil, errors.New("no os-release")
 			},
 			validateFunc: func(_ *host.Result, err error) {
@@ -123,12 +124,12 @@ func (s *HostPublicTestSuite) TestGetOSInfo() {
 			},
 		},
 		{
-			name: "when the collector gives a result of a different type, it returns an error",
-			collect: func(context.Context, source.Sources) (any, error) {
-				return "ubuntu", nil
+			name: "when the collector gives no fact, it returns an error",
+			collect: func(context.Context, source.Sources) (*platform.Info, error) {
+				return nil, nil
 			},
 			validateFunc: func(_ *host.Result, err error) {
-				s.EqualError(err, "get OS: the collector gave string")
+				s.EqualError(err, "get OS: the collector gave no fact")
 			},
 		},
 	}

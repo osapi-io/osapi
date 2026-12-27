@@ -59,8 +59,8 @@ func New() *Gohai {
 func (g *Gohai) GetLocalUsageStats(
 	ctx context.Context,
 ) ([]Result, error) {
-	got, err := filesystem.NewWith(g.Sources).Collect(ctx, nil)
-	info, err := collected.As[filesystem.Info](got, err, "disk usage")
+	got, err := filesystem.Key.Collect(ctx, g.Sources, nil)
+	info, err := collected.Fact(got, err, "disk usage")
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +81,8 @@ func (g *Gohai) Free(
 	ctx context.Context,
 	dir string,
 ) (uint64, error) {
-	got, err := filesystem.NewWith(g.Sources).Collect(ctx, nil)
-	info, err := collected.As[filesystem.Info](got, err, "disk usage")
+	got, err := filesystem.Key.Collect(ctx, g.Sources, nil)
+	info, err := collected.Fact(got, err, "disk usage")
 	if err != nil {
 		return 0, err
 	}

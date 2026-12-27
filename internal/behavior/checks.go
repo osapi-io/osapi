@@ -321,7 +321,7 @@ var TestChecks = guide.Checks{
 	{
 		Rule:     TestGohai,
 		Requires: "A read runs each command through gohai: it reads the facts of the host with a gohai collector and h.Sources(), not with h.Exec.",
-		Fix:      "Read the fact with the gohai collector that has it, such as services.NewWith(h.Sources()). A fact that gohai does not read is a change to gohai first. A read of what is not a fact of the host, such as the updates of the package index, declares why with .NotAFact(\"...\").",
+		Fix:      "Read the fact with the gohai collector that has it, such as services.Key.Collect(ctx, h.Sources(), nil). A fact that gohai does not read is a change to gohai first. A read of what is not a fact of the host, such as the updates of the package index, declares why with .NotAFact(\"...\").",
 	},
 	{
 		Rule:     TestWrites,

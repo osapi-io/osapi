@@ -20,6 +20,6 @@
 
 package os
 
-// ExportRelease exposes release, which a host cannot reach with a result
-// that is not a platform fact.
+// ExportRelease exposes release, which a host cannot reach with a read
+// that has no platform fact.
 var ExportRelease = release

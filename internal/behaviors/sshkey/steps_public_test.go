@@ -26,6 +26,8 @@ import (
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/ssh"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
@@ -178,9 +180,9 @@ func (s *StepsPublicTestSuite) TestKeys() {
 		name    string
 		setup   func(fs *memfs.MemFS)
 		user    string
-		collect func(context.Context, source.Sources) (any, error)
+		collect func(context.Context, source.Sources) (*ssh.Info, error)
 		// users replaces gohai's users collector.
-		users    func(context.Context, source.Sources) (any, error)
+		users    func(context.Context, source.Sources) (*users.Info, error)
 		wantKeys []sshkey.Key
 		wantErr  string
 	}{
@@ -245,7 +247,7 @@ func (s *StepsPublicTestSuite) TestKeys() {
 		{
 			name: "when gohai fails",
 			user: "osapitest",
-			collect: func(context.Context, source.Sources) (any, error) {
+			collect: func(context.Context, source.Sources) (*ssh.Info, error) {
 				return nil, errors.New("boom")
 			},
 			wantErr: "boom",
@@ -253,7 +255,7 @@ func (s *StepsPublicTestSuite) TestKeys() {
 		{
 			name: "when gohai's users collector fails",
 			user: "osapitest",
-			users: func(context.Context, source.Sources) (any, error) {
+			users: func(context.Context, source.Sources) (*users.Info, error) {
 				return nil, errors.New("no users")
 			},
 			wantErr: "no users",

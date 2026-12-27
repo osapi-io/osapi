@@ -30,6 +30,7 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -113,7 +114,7 @@ func (s *StepsPublicTestSuite) TestWriteStep() {
 		// fail is the filesystem call that fails, or "".
 		fail avfs.FnVFS
 		// users replaces gohai's read of the accounts, when it is set.
-		users       func(context.Context, source.Sources) (any, error)
+		users       func(context.Context, source.Sources) (*users.Info, error)
 		wantChanged bool
 		wantOwner   [2]int
 		wantMode    uint32
@@ -187,7 +188,7 @@ func (s *StepsPublicTestSuite) TestWriteStep() {
 		{
 			name: "when the accounts cannot be read",
 			in:   in("app", ""),
-			users: func(context.Context, source.Sources) (any, error) {
+			users: func(context.Context, source.Sources) (*users.Info, error) {
 				return nil, errors.New("boom")
 			},
 			wantErrText: "read the accounts: boom",
@@ -195,7 +196,7 @@ func (s *StepsPublicTestSuite) TestWriteStep() {
 		{
 			name:    "when gohai gives no accounts",
 			in:      in("app", ""),
-			users:   func(context.Context, source.Sources) (any, error) { return nil, nil },
+			users:   func(context.Context, source.Sources) (*users.Info, error) { return nil, nil },
 			wantErr: managedfile.ErrNoAccount,
 		},
 		{

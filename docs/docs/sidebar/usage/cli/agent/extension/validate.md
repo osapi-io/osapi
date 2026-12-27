@@ -27,17 +27,17 @@ The rules:
   is not root to find what it lacks.
 - `reads`: Each read that collector.ContentReads gives for debian, rhel and
   darwin is one that a policy can allow. A file is a clean absolute path below
-  /, or a path in the home of each user that starts with ~/. It has no space and
-  none of the characters "\*?\[]&#123;&#125;&lt;&gt;^,, thus no pattern such as
-  \* and no placeholder such as &lt;device&gt;: a policy allows the file and
-  each path below it. A command starts with the name of its program, such as
-  mdadm, with no / and none of those characters: a policy allows the program by
-  its name. An argument can be a placeholder, such as mdadm --detail
-  &lt;device&gt;. A read that gohai extension get shows already can be in the
-  list too. Fix: Give collector.ContentReads a function that returns, for each
-  platform, the directory that holds the files, such as /sys/block, and each
-  command as the name of its program and its arguments, such as mdadm --detail
-  &lt;device&gt;.
+  /, or a path in the home of each user that starts with ~/. It has no white
+  space and none of the characters "\*?\[]&#123;&#125;&lt;&gt;^,!\, thus no
+  pattern such as \* and no placeholder such as &lt;device&gt;: a policy allows
+  the file and each path below it. A command starts with the name of its
+  program, such as mdadm, with no / and none of those characters: a policy
+  allows the program by its name. An argument can be a placeholder, such as
+  mdadm --detail &lt;device&gt;. A read that gohai extension get shows already
+  can be in the list too. Fix: Give collector.ContentReads a function that
+  returns, for each platform, the directory that holds the files, such as
+  /sys/block, and each command as the name of its program and its arguments,
+  such as mdadm --detail &lt;device&gt;.
 - `panic`: The code of the extension that is not a test calls no panic and no
   helper that panics, such as regexp.MustCompile. go test checks the code with
   extensiontest.Check. Fix: Return an error from collect. Handle the error of a
@@ -59,6 +59,13 @@ The rules:
   also in a nested struct, has a json tag that is not json:"-": From gives the
   fact after a JSON round trip. Fix: Give each exported field of the fact a tag
   such as json:"disks", and keep a value that JSON cannot hold out of the fact.
+- `doc`: Each field of the fact that gohai extension get lists, each key of the
+  JSON of the fact, has a doc tag that tells what it holds. gohai extension get
+  gives the doc of each field, for a program that shows the fields. A field of
+  an embedded struct with no JSON name is a field of the fact. The doc is a tag,
+  not a comment, because the binary has no comments. Fix: Give each exported
+  field of the fact a tag such as doc:"The number of disks in the array.", after
+  its json tag.
 - `schema`: Each --schema file is a JSON Schema, and is the schema of the
   extension of its name when the binary has it. Fix: Write the file again with
   validate.WriteExtensionSchema, from go generate in the module of the

@@ -3,6 +3,9 @@
 Show an extension: its fact type, its fields, and what it reads on each
 platform.
 
+Each field of the fact has its JSON name, its Go type and its doc, from the doc
+tag of the field.
+
 The reads are what the extension reads on an empty host of each platform: the
 files that it opens or looks at, and the commands that it runs. With them are
 the reads that collector.ContentReads gives for a host with content. A fake host

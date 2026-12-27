@@ -18,25 +18,23 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package collected reads the result of a gohai collector as its type.
+// Package collected reads the fact of a gohai collector.
 package collected
 
 import "fmt"
 
-// As is got, the result of a gohai collector, as a *T. A collector that
-// failed, that gave no result, or that gave a result of a different type
-// is the error, which names what.
-func As[T any](
-	got any,
+// Fact is info, the fact of a gohai collector. A collector that failed, or
+// that gave no fact, is the error, which names what.
+func Fact[T any](
+	info *T,
 	err error,
 	what string,
 ) (*T, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get %s: %w", what, err)
 	}
-	info, ok := got.(*T)
-	if !ok || info == nil {
-		return nil, fmt.Errorf("get %s: the collector gave %T", what, got)
+	if info == nil {
+		return nil, fmt.Errorf("get %s: the collector gave no fact", what)
 	}
 
 	return info, nil

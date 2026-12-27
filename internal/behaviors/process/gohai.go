@@ -51,22 +51,20 @@ func newGohai(
 func (g *gohai) List(
 	ctx context.Context,
 ) ([]Entry, error) {
-	return entries(process.NewWith(g.src).Collect(ctx, nil))
+	return entries(process.Key.Collect(ctx, g.src, nil))
 }
 
 // entries is the Entry of each process in a result of the process
-// collector: an error for a failed read, and for a result that is not a
-// process fact.
+// collector: an error for a failed read, and for a read with no process fact.
 func entries(
-	got any,
+	info *process.Info,
 	err error,
 ) ([]Entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list the processes: %w", err)
 	}
-	info, ok := got.(*process.Info)
-	if !ok || info == nil {
-		return nil, fmt.Errorf("list the processes: the result is %T, not a process fact", got)
+	if info == nil {
+		return nil, fmt.Errorf("list the processes: the host has no process fact")
 	}
 	out := make([]Entry, 0, len(info.Processes))
 	for _, p := range info.Processes {

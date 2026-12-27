@@ -39,7 +39,7 @@ type GohaiPublicTestSuite struct {
 func (s *GohaiPublicTestSuite) TestEntries() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *gohai.Info
 		err          error
 		validateFunc func(got []process.Entry, err error)
 	}{
@@ -67,17 +67,9 @@ func (s *GohaiPublicTestSuite) TestEntries() {
 			},
 		},
 		{
-			name: "when the result is not a process fact",
-			got:  "process",
-			validateFunc: func(got []process.Entry, err error) {
-				s.EqualError(err, "list the processes: the result is string, not a process fact")
-				s.Nil(got)
-			},
-		},
-		{
 			name: "when the collector gives no fact and no error",
 			validateFunc: func(got []process.Entry, err error) {
-				s.EqualError(err, "list the processes: the result is <nil>, not a process fact")
+				s.EqualError(err, "list the processes: the host has no process fact")
 				s.Nil(got)
 			},
 		},

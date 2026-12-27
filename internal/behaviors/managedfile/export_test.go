@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
@@ -41,7 +42,7 @@ func ResetMarshalJSON() {
 
 // SetCollectUsers sets the users collector of the write step.
 func SetCollectUsers(
-	fn func(context.Context, source.Sources) (any, error),
+	fn func(context.Context, source.Sources) (*users.Info, error),
 ) {
 	collectUsers = fn
 }

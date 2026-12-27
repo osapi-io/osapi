@@ -39,10 +39,10 @@ func TestCollectedPublicTestSuite(t *testing.T) {
 
 type info struct{ Name string }
 
-func (s *CollectedPublicTestSuite) TestAs() {
+func (s *CollectedPublicTestSuite) TestFact() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *info
 		err          error
 		validateFunc func(*info, error)
 	}{
@@ -62,23 +62,15 @@ func (s *CollectedPublicTestSuite) TestAs() {
 			},
 		},
 		{
-			name: "a result of a different type is an error, not a panic",
-			got:  "ubuntu",
+			name: "a collector that gave no fact is an error, not a panic",
 			validateFunc: func(_ *info, err error) {
-				s.EqualError(err, "get platform: the collector gave string")
-			},
-		},
-		{
-			name: "a nil result of the type is an error, not a panic",
-			got:  (*info)(nil),
-			validateFunc: func(_ *info, err error) {
-				s.EqualError(err, "get platform: the collector gave *collected_test.info")
+				s.EqualError(err, "get platform: the collector gave no fact")
 			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(collected.As[info](tc.got, tc.err, "platform"))
+			tc.validateFunc(collected.Fact(tc.got, tc.err, "platform"))
 		})
 	}
 }

@@ -52,10 +52,10 @@ func (r *reader) List(
 ) ([]Entry, error) {
 	// A read in part keeps each CA that it read, with the parts that
 	// failed as warnings. A read with no CA fails.
-	out, err := cacertificates.NewWith(r.src).Collect(ctx, nil)
+	info, err := cacertificates.Key.Collect(ctx, r.src, nil)
 	warnings := behavior.Warnings(err)
 	list := []Entry{}
-	if info, ok := out.(*cacertificates.Info); ok {
+	if info != nil {
 		for _, c := range info.Certificates {
 			list = append(list, Entry{
 				Name:        c.Name,

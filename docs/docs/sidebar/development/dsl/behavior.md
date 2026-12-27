@@ -813,9 +813,9 @@ Use: In place of h.CommandEnabled, which a host can leave nil.
 ### `h.Sources() source.Sources`
 
 The sources that a gohai collector reads the host through: h.FS, h.Exec, h.Now
-and h.Resolver. Thus services.NewWith(h.Sources()).Collect(ctx, nil) reads the
-real host on an agent and the fake host in the tests, with the files of Exists
-and the commands of Prints.
+and h.Resolver. Thus services.Key.Collect(ctx, h.Sources(), nil) reads the real
+host on an agent and the fake host in the tests, with the files of Exists and
+the commands of Prints.
 
 Use: For each read of a fact of the host. The gohai test check fails a read that
 runs a command another way.
@@ -882,11 +882,11 @@ root call or the ping program.
 
 ## Calls in a provider
 
-### `collector.NewWith(h.Sources())`
+### `collector.Key.Collect(ctx, h.Sources(), nil)`
 
-Reads the facts of the host through gohai, such as
-services.NewWith(h.Sources()).Collect(ctx, nil). Sources gives gohai the host's
-filesystem and commands, so the tests run it on the fake host.
+Reads the fact of the host that a gohai collector has, typed, such as
+services.Key.Collect(ctx, h.Sources(), nil), a \*services.Info. Sources gives
+gohai the host's filesystem and commands, so the tests run it on the fake host.
 
 Use: For each read of a fact of the host: its packages, services, interfaces,
 routes, disks. A provider runs h.Exec for writes, and reads with it only what is
@@ -1215,8 +1215,8 @@ in the definition or in internal/behavior/gen.
 
 ### `platform`
 
-Returns os, name, version, version_extra, family, cpu_architecture, build. Build
-it with platform.NewWith(h.Sources()).
+Returns os, name, version, version_extra, family, cpu_architecture, build. Read
+it with platform.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/SuSE-release,
 /etc/arch-release, /etc/debian_version, /etc/enterprise-release,
@@ -1232,8 +1232,8 @@ platform is its package.
 
 ### `hostname`
 
-Returns name, machine_name, fqdn, domain. Build it with
-hostname.NewWith(h.Sources()).
+Returns name, machine_name, fqdn, domain. Read it with hostname.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/hostname, Prints for hostname; hostname -s. On rhel: Exists for
@@ -1243,8 +1243,8 @@ in full; hostname is its package.
 
 ### `kernel`
 
-Returns name, release, version, machine, processor, os, rosetta_translated.
-Build it with kernel.NewWith(h.Sources()).
+Returns name, release, version, machine, processor, os, rosetta_translated. Read
+it with kernel.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/sys/kernel/arch,
 /proc/sys/kernel/osrelease, /proc/sys/kernel/ostype, /proc/sys/kernel/version.
@@ -1255,7 +1255,7 @@ kernel is its package.
 
 ### `kernel_modules`
 
-Returns modules. Build it with kernelmodules.NewWith(h.Sources()).
+Returns modules. Read it with kernelmodules.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/modules,
 /sys/module. On rhel: Exists for /proc/modules, /sys/module. With content, it
@@ -1264,8 +1264,8 @@ shows it in full; kernelmodules is its package.
 
 ### `uptime`
 
-Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
-uptime.NewWith(h.Sources()).
+Returns seconds, boot_time, human, idle_seconds, idle_human. Read it with
+uptime.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/stat,
 /proc/uptime. On rhel: Exists for /proc/stat, /proc/uptime. With content, it
@@ -1274,8 +1274,8 @@ in full; uptime is its package.
 
 ### `virtualization`
 
-Returns system, role, systems, hypervisor_host. Build it with
-virtualization.NewWith(h.Sources()).
+Returns system, role, systems, hypervisor_host. Read it with
+virtualization.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /.dockerenv,
 /.dockerinit, /dev/lxd/sock, /proc/1/environ, /proc/bc/0, /proc/cpuinfo,
@@ -1299,7 +1299,7 @@ shows it in full; virtualization is its package.
 
 ### `machine_id`
 
-Returns id, source. Build it with machineid.NewWith(h.Sources()).
+Returns id, source. Read it with machineid.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/machine-id,
 /sys/class/dmi/id/product_uuid, /var/lib/dbus/machine-id. On rhel: Exists for
@@ -1314,7 +1314,7 @@ stepping, speed, cache_size, flags, caches, numa_nodes, numa_nodes_count,
 vulnerabilities, online, offline, bios_vendor_id, bios_model_name, machine_type,
 mhz_max, mhz_min, mhz_dynamic, bogomips, opmodes, byte_order, address_sizes,
 virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
-Build it with cpu.NewWith(h.Sources()).
+Read it with cpu.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/cpuinfo,
 /proc/stat, /sys/devices/system/cpu, Prints for lscpu. On rhel: Exists for
@@ -1324,7 +1324,8 @@ shows it in full; cpu is its package.
 
 ### `load`
 
-Returns one, five, fifteen. Build it with load.NewWith(h.Sources()).
+Returns one, five, fifteen. Read it with load.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/loadavg. On rhel:
 Exists for /proc/loadavg. With content, it reads more under those paths. osapi
@@ -1338,8 +1339,8 @@ speculative, compressed, buffers, cached, dirty, writeback, writeback_tmp,
 shared, mapped, slab, s_reclaimable, s_unreclaim, k_reclaimable, page_tables,
 kernel_stack, percpu, high_total, high_free, low_total, low_free, nfs_unstable,
 bounce, anon_pages, shmem, direct_map, commit_limit, committed_as,
-vmalloc_total, vmalloc_used, vmalloc_chunk, hugepages, swap. Build it with
-memory.NewWith(h.Sources()).
+vmalloc_total, vmalloc_used, vmalloc_chunk, hugepages, swap. Read it with
+memory.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/meminfo. On rhel:
 Exists for /proc/meminfo. With content, it reads more under those paths. osapi
@@ -1347,8 +1348,8 @@ agent collector get --name memory shows it in full; memory is its package.
 
 ### `filesystem`
 
-Returns mounts, unmounted, zfs_datasets. Build it with
-filesystem.NewWith(h.Sources()).
+Returns mounts, unmounted, zfs_datasets. Read it with
+filesystem.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mounts,
 /sys/fs/btrfs, Prints for df -aiP; df -akP; lsblk -J -p -o
@@ -1362,7 +1363,7 @@ package.
 
 ### `disk`
 
-Returns devices. Build it with disk.NewWith(h.Sources()).
+Returns devices. Read it with disk.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/diskstats. On
 rhel: Exists for /proc/diskstats. With content, it reads more under those paths.
@@ -1371,8 +1372,8 @@ osapi agent collector get --name disk shows it in full; disk is its package.
 ### `network`
 
 Returns interfaces, routes, neighbours, default_interface, default_gateway,
-default_inet6_interface, default_inet6_gateway. Build it with
-network.NewWith(h.Sources()).
+default_inet6_interface, default_inet6_gateway. Read it with
+network.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/net/dev,
 /proc/vz, /sys/class/net, Prints for ethtool -a &lt;interface&gt;; ethtool -c
@@ -1389,7 +1390,8 @@ full; network is its package.
 
 ### `process`
 
-Returns count, processes. Build it with process.NewWith(h.Sources()).
+Returns count, processes. Read it with process.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/passwd, /proc. On
 rhel: Exists for /etc/passwd, /proc. With content, it reads more under those
@@ -1398,7 +1400,8 @@ package.
 
 ### `users`
 
-Returns passwd, group, current_user. Build it with users.NewWith(h.Sources()).
+Returns passwd, group, current_user. Read it with users.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/group,
 /etc/passwd, /etc/shadow, Prints for id -u; id -un. On rhel: Exists for
@@ -1408,7 +1411,7 @@ full; users is its package.
 
 ### `sessions`
 
-Returns logged_in. Build it with sessions.NewWith(h.Sources()).
+Returns logged_in. Read it with sessions.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for loginctl --no-pager
 --no-legend --no-ask-password list-sessions. On rhel: Prints for loginctl
@@ -1418,7 +1421,8 @@ full; sessions is its package.
 
 ### `timezone`
 
-Returns name, abbrev, offset. Build it with timezone.NewWith(h.Sources()).
+Returns name, abbrev, offset. Read it with timezone.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/localtime,
 /etc/sysconfig/clock, /etc/timezone. On rhel: Exists for /etc/localtime,
@@ -1428,8 +1432,8 @@ its package.
 
 ### `dns`
 
-Returns nameservers, search, options, interfaces, global. Build it with
-dns.NewWith(h.Sources()).
+Returns nameservers, search, options, interfaces, global. Read it with
+dns.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/resolv.conf,
 /run/systemd/resolve, Prints for nmcli -t -f
@@ -1442,7 +1446,7 @@ agent collector get --name dns shows it in full; dns is its package.
 
 ### `root_group`
 
-Returns name. Build it with rootgroup.NewWith(h.Sources()).
+Returns name. Read it with rootgroup.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/group,
 /etc/passwd. On rhel: Exists for /etc/group, /etc/passwd. With content, it reads
@@ -1451,7 +1455,7 @@ full; rootgroup is its package.
 
 ### `shells`
 
-Returns paths. Build it with shells.NewWith(h.Sources()).
+Returns paths. Read it with shells.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/shells. On rhel:
 Exists for /etc/shells. With content, it reads more under those paths. osapi
@@ -1459,7 +1463,7 @@ agent collector get --name shells shows it in full; shells is its package.
 
 ### `fips`
 
-Returns kernel, policy. Build it with fips.NewWith(h.Sources()).
+Returns kernel, policy. Read it with fips.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for
 /etc/crypto-policies/config, /proc/sys/crypto/fips_enabled. On rhel: Exists for
@@ -1471,7 +1475,7 @@ full; fips is its package.
 
 Returns id, id_like, name, pretty_name, version, version_id, version_codename,
 build_id, variant, variant_id, home_url, support_url, bug_report_url, extra.
-Build it with osrelease.NewWith(h.Sources()).
+Read it with osrelease.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/os-release,
 /usr/lib/os-release. On rhel: Exists for /etc/os-release, /usr/lib/os-release.
@@ -1480,8 +1484,8 @@ os_release shows it in full; osrelease is its package.
 
 ### `lsb`
 
-Returns id, release, codename, description. Build it with
-lsb.NewWith(h.Sources()).
+Returns id, release, codename, description. Read it with lsb.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for lsb_release -a. On
 rhel: Prints for lsb_release -a. With content, it reads more under those paths.
@@ -1489,7 +1493,7 @@ osapi agent collector get --name lsb shows it in full; lsb is its package.
 
 ### `init`
 
-Returns name. Build it with initd.NewWith(h.Sources()).
+Returns name. Read it with initd.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/1/comm. On rhel:
 Exists for /proc/1/comm. With content, it reads more under those paths. osapi
@@ -1497,7 +1501,7 @@ agent collector get --name init shows it in full; initd is its package.
 
 ### `shard`
 
-Returns seed, inputs. Build it with shard.NewWith(h.Sources()).
+Returns seed, inputs. Read it with shard.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
 content, it reads more under those paths. osapi agent collector get --name shard
@@ -1505,7 +1509,7 @@ shows it in full; shard is its package.
 
 ### `package_mgr`
 
-Returns name, path. Build it with packagemgr.NewWith(h.Sources()).
+Returns name, path. Read it with packagemgr.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for sh -c command -v apt;
 sh -c command -v apt-get. On rhel: Prints for sh -c command -v dnf; sh -c
@@ -1517,56 +1521,61 @@ collector get --name package_mgr shows it in full; packagemgr is its package.
 Returns id, name, hostname, cpu_platform, type, image_id, description, tags,
 preemptible, automatic_restart, on_host_maintenance, maintenance_event, zone,
 region, project_uid, numeric_project_id, licenses, network_interfaces, disks,
-service_accounts, virtual_clock_drift_token, remaining_cpu_time. Build it with
-gce.NewWith(src); it reads the metadata service of gce, over HTTP, not the host.
+service_accounts, virtual_clock_drift_token, remaining_cpu_time. Read it with
+gce.Key.Collect(ctx, src, nil); it reads the metadata service of gce, over HTTP,
+not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `ec2`
 
 Returns id, type, instance_life_cycle, image_id, ami_launch_index,
-ami_manifest_path, hostname, local_hostname, public_hostname, local_ipv4,
-local_ipv4s, public_ipv4, mac, security_groups, network_interfaces, region,
-zone, account_uid, availability_zone_id, group_name, host_id, partition_number,
-kernel_id, ramdisk_id, instance_action, spot_instance_action,
-spot_termination_time, services_domain, cloud_partition, product_codes,
+ami_manifest_path, ancestor_ami_ids, architecture, system, pending_time,
+hostname, local_hostname, public_hostname, local_ipv4, local_ipv4s, public_ipv4,
+ipv6, mac, security_groups, network_interfaces, region, zone, account_uid,
+availability_zone_id, group_name, host_id, partition_number, kernel_id,
+ramdisk_id, instance_action, spot_instance_action, spot_termination_time,
+rebalance_notice_time, autoscaling_target_lifecycle_state, services_domain,
+cloud_partition, product_codes, billing_products, devpay_product_codes,
 public_keys, block_device_mapping, reservation_id, profile, iam_info,
-api_version. Build it with ec2.NewWith(src); it reads the metadata service of
-ec2, over HTTP, not the host.
+instance_monitoring, tags, api_version. Read it with ec2.Key.Collect(ctx, src,
+nil); it reads the metadata service of ec2, over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `azure`
 
 Returns id, name, type, resource_id, resource_group_name, vm_scale_set_name,
-priority, eviction_policy, region, zone, placement_group_id,
-platform_fault_domain, platform_update_domain, account_uid, cloud_partition,
-offer, publisher, sku, version, license_type, os_type, provider, plan,
-storage_profile, tags, tags_list, is_host_compatibility_layer_vm,
-security_profile, public_keys, host, host_group, os_profile,
-additional_capabilities, extended_location, interfaces, public_ipv4, local_ipv4,
-public_ipv6, local_ipv6. Build it with azure.NewWith(src); it reads the metadata
-service of azure, over HTTP, not the host.
+vm_scale_set_id, priority, eviction_policy, region, zone, physical_zone,
+placement_group_id, platform_fault_domain, platform_sub_fault_domain,
+platform_update_domain, account_uid, cloud_partition, offer, publisher, sku,
+version, license_type, os_type, provider, plan, storage_profile, tags,
+tags_list, is_host_compatibility_layer_vm, security_profile, public_keys, host,
+host_group, os_profile, additional_capabilities, extended_location, interfaces,
+public_ipv4, local_ipv4, public_ipv6, local_ipv6. Read it with
+azure.Key.Collect(ctx, src, nil); it reads the metadata service of azure, over
+HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `digital_ocean`
 
 Returns id, hostname, region, public_keys, tags, features, floating_ip,
-reserved_ip, ipv4_nameservers, interfaces. Build it with
-digitalocean.NewWith(src); it reads the metadata service of digital_ocean, over
-HTTP, not the host.
+floating_ip_active, reserved_ip, reserved_ip_active, ipv4_nameservers,
+interfaces. Read it with digitalocean.Key.Collect(ctx, src, nil); it reads the
+metadata service of digital_ocean, over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `oci`
 
 Returns id, name, hostname, type, shape_config, image_id, region,
-canonical_region_name, zone, fault_domain, compartment_id, account_uid, state,
-time_created, defined_tags, freeform_tags, region_info, agent_config,
-availability_config, instance_pool_id, dedicated_vm_host_id, launch_options,
-source_details, platform_config, vnics, volume_attachments. Build it with
-oci.NewWith(src); it reads the metadata service of oci, over HTTP, not the host.
+canonical_region_name, zone, ad_name, fault_domain, compartment_id, account_uid,
+state, time_created, defined_tags, freeform_tags, region_info, public_keys,
+agent_config, availability_config, instance_pool_id, dedicated_vm_host_id,
+launch_options, source_details, platform_config, vnics, volume_attachments. Read
+it with oci.Key.Collect(ctx, src, nil); it reads the metadata service of oci,
+over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
@@ -1577,28 +1586,31 @@ account_uid, source_address, region, zone, virtualization_solution,
 virtualization_solution_version, spot_termination_time, mac, private_ipv4,
 public_ipv4, vpc_id, vpc_cidr_block, vswitch_id, vswitch_cidr_block,
 dns_nameservers, ntp_servers, network_interfaces, max_bandwidth_ingress,
-max_bandwidth_egress, ram_role_name, disks, marketplace, tags. Build it with
-alibaba.NewWith(src); it reads the metadata service of alibaba, over HTTP, not
-the host.
+max_bandwidth_egress, max_connections, max_packets_per_second, ram_role_name,
+disks, marketplace, tags, public_keys. Read it with alibaba.Key.Collect(ctx,
+src, nil); it reads the metadata service of alibaba, over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `linode`
 
-Returns public_ip, private_ip. Build it with linode.NewWith(h.Sources()).
+Returns public_ip, private_ip. Read it with linode.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/apt/sources.list,
-/etc/apt/sources.list.d. On rhel: Exists for /etc/apt/sources.list,
-/etc/apt/sources.list.d. With content, it reads more under those paths. osapi
-agent collector get --name linode shows it in full; linode is its package.
+/etc/apt/sources.list.d, Prints for ip -o -4 addr show. On rhel: Exists for
+/etc/apt/sources.list, /etc/apt/sources.list.d, Prints for ip -o -4 addr show.
+With content, it reads more under those paths. osapi agent collector get --name
+linode shows it in full; linode is its package.
 
 ### `openstack`
 
 Returns id, type, hostname, local_hostname, public_hostname, zone, local_ipv4,
-public_ipv4, security_groups, image_id, kernel_id, ramdisk_id, reservation_id,
-name, project_uid, uuid, launch_index, public_keys, devices, provider. Build it
-with openstack.NewWith(src); it reads the metadata service of openstack, over
-HTTP, not the host.
+public_ipv4, security_groups, image_id, ami_manifest_path, kernel_id,
+ramdisk_id, block_device_mapping, instance_action, reservation_id, name,
+project_uid, uuid, launch_index, public_keys, public_key_types, devices,
+provider. Read it with openstack.Key.Collect(ctx, src, nil); it reads the
+metadata service of openstack, over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
@@ -1607,15 +1619,15 @@ Use: Not on a host: an example cannot give it.
 Returns id, name, hostname, account_uid, project_uid, type, tags, state_detail,
 public_ip, public_ip_id, public_ip_dynamic, private_ip, ipv6_address,
 ipv6_netmask, ipv6_gateway, zone, platform_id, ssh_public_keys, volumes,
-timezone, bootscript. Build it with scaleway.NewWith(src); it reads the metadata
-service of scaleway, over HTTP, not the host.
+timezone, bootscript. Read it with scaleway.Key.Collect(ctx, src, nil); it reads
+the metadata service of scaleway, over HTTP, not the host.
 
 Use: Not on a host: an example cannot give it.
 
 ### `dmi`
 
-Returns bios, baseboard, chassis, product. Build it with
-dmi.NewWith(h.Sources()).
+Returns bios, baseboard, chassis, product. Read it with dmi.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /sys/class/dmi/id,
 /sys/class/dmi/id/bios_date, /sys/class/dmi/id/bios_vendor,
@@ -1644,15 +1656,19 @@ osapi agent collector get --name dmi shows it in full; dmi is its package.
 
 ### `gpu`
 
-Returns cards. Build it with gpu.NewWith(h.Sources()).
+Returns cards. Read it with gpu.Key.Collect(ctx, h.Sources(), nil).
 
-Use: An example's fake host gives, on debian: Exists for /sys/class/drm. On
-rhel: Exists for /sys/class/drm. With content, it reads more under those paths.
-osapi agent collector get --name gpu shows it in full; gpu is its package.
+Use: An example's fake host gives, on debian: Exists for /sys/bus/pci/devices,
+/sys/class/drm, /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
+/usr/share/misc/pci.ids, /usr/share/misc/pci.ids.gz. On rhel: Exists for
+/sys/bus/pci/devices, /sys/class/drm, /usr/share/hwdata/pci.ids,
+/usr/share/hwdata/pci.ids.gz, /usr/share/misc/pci.ids,
+/usr/share/misc/pci.ids.gz. With content, it reads more under those paths. osapi
+agent collector get --name gpu shows it in full; gpu is its package.
 
 ### `pci`
 
-Returns devices. Build it with pci.NewWith(h.Sources()).
+Returns devices. Read it with pci.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /sys/bus/pci/devices,
 /usr/share/hwdata/pci.ids, /usr/share/hwdata/pci.ids.gz,
@@ -1664,7 +1680,7 @@ its package.
 
 ### `scsi`
 
-Returns devices. Build it with scsi.NewWith(h.Sources()).
+Returns devices. Read it with scsi.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for lsscsi. On rhel: Prints
 for lsscsi. With content, it reads more under those paths. osapi agent collector
@@ -1673,10 +1689,11 @@ get --name scsi shows it in full; scsi is its package.
 ### `hardware`
 
 Returns machine_model, machine_name, serial_number, platform_uuid,
-provisioning_udid, cpu_type, chip_type, current_processor_speed,
-number_processors, packages, l2_cache_core, l3_cache, physical_memory,
-boot_rom_version, os_loader_version, smc_version_system, storage, battery,
-charger. Build it with hardware.NewWith(h.Sources()).
+provisioning_udid, model_number, activation_lock_status, cpu_type, chip_type,
+current_processor_speed, number_processors, packages, l2_cache_core, l3_cache,
+physical_memory, boot_rom_version, os_loader_version, smc_version_system,
+storage, battery, charger, ups_installed. Read it with hardware.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: nothing. On rhel: nothing. With
 content, it reads more under those paths. osapi agent collector get --name
@@ -1684,7 +1701,7 @@ hardware shows it in full; hardware is its package.
 
 ### `block_device`
 
-Returns devices. Build it with blockdevice.NewWith(h.Sources()).
+Returns devices. Read it with blockdevice.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /sys/block. On rhel:
 Exists for /sys/block. With content, it reads more under those paths. osapi
@@ -1693,7 +1710,7 @@ package.
 
 ### `command`
 
-Returns ps. Build it with command.NewWith(h.Sources()).
+Returns ps. Read it with command.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for ps -ef. On rhel: Prints
 for ps -ef. With content, it reads more under those paths. osapi agent collector
@@ -1701,7 +1718,8 @@ get --name command shows it in full; command is its package.
 
 ### `docker`
 
-Returns version, containers, images. Build it with docker.NewWith(h.Sources()).
+Returns version, containers, images. Read it with docker.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for docker images --format
 &#123;&#123;json .&#125;&#125;; docker ps -a --no-trunc --format
@@ -1715,7 +1733,7 @@ package.
 
 ### `grub2`
 
-Returns environment. Build it with grub2.NewWith(h.Sources()).
+Returns environment. Read it with grub2.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /boot/grub/grubenv,
 /boot/grub2/grubenv. On rhel: Exists for /boot/grub/grubenv,
@@ -1727,7 +1745,7 @@ collector get --name grub2 shows it in full; grub2 is its package.
 Returns static_hostname, transient_hostname, icon_name, chassis, deployment,
 location, kernel_name, kernel_release, operating_system_pretty_name,
 operating_system_cpe_name, virtualization, hardware_vendor, hardware_model,
-firmware_version. Build it with hostnamectl.NewWith(h.Sources()).
+firmware_version. Read it with hostnamectl.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for hostnamectl. On rhel:
 Prints for hostnamectl. With content, it reads more under those paths. osapi
@@ -1736,7 +1754,7 @@ package.
 
 ### `interrupts`
 
-Returns irqs. Build it with interrupts.NewWith(h.Sources()).
+Returns irqs. Read it with interrupts.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/interrupts. On
 rhel: Exists for /proc/interrupts. With content, it reads more under those
@@ -1745,7 +1763,7 @@ is its package.
 
 ### `ipc`
 
-Returns sem, msg, shm. Build it with ipc.NewWith(h.Sources()).
+Returns sem, msg, shm. Read it with ipc.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for
 /proc/sys/kernel/msgmax, /proc/sys/kernel/msgmnb, /proc/sys/kernel/msgmni,
@@ -1758,8 +1776,8 @@ shows it in full; ipc is its package.
 
 ### `languages`
 
-Returns go, python, ruby, node, java, perl. Build it with
-languages.NewWith(h.Sources()).
+Returns go, python, ruby, node, java, perl. Read it with
+languages.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for go version; java
 --version; node --version; perl --version; python3 --version; ruby --version. On
@@ -1770,7 +1788,8 @@ its package.
 
 ### `libvirt`
 
-Returns uri, version, domains. Build it with libvirt.NewWith(h.Sources()).
+Returns uri, version, hypervisor, domains. Read it with libvirt.Key.Collect(ctx,
+h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for virsh -c qemu:///system
 list --all; virsh -c qemu:///system uri; virsh -c qemu:///system version. On
@@ -1781,7 +1800,7 @@ package.
 
 ### `livepatch`
 
-Returns patches. Build it with livepatch.NewWith(h.Sources()).
+Returns patches. Read it with livepatch.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /sys/kernel/livepatch.
 On rhel: Exists for /sys/kernel/livepatch. With content, it reads more under
@@ -1790,7 +1809,7 @@ livepatch is its package.
 
 ### `mdadm`
 
-Returns arrays. Build it with mdadm.NewWith(h.Sources()).
+Returns arrays. Read it with mdadm.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/mdstat. On rhel:
 Exists for /proc/mdstat. With content, it reads more under those paths. osapi
@@ -1798,7 +1817,7 @@ agent collector get --name mdadm shows it in full; mdadm is its package.
 
 ### `packages`
 
-Returns packages. Build it with packages.NewWith(h.Sources()).
+Returns packages. Read it with packages.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for dpkg-query -W
 -f=$&#123;Package&#125;\t$&#123;Version&#125;\t$&#123;Architecture&#125;\t$&#123;db:Status-Status&#125;\t$&#123;binary:Summary&#125;\t$&#123;Installed-Size&#125;\n.
@@ -1809,7 +1828,7 @@ packages shows it in full; packages is its package.
 
 ### `rpm`
 
-Returns macros. Build it with rpm.NewWith(h.Sources()).
+Returns macros. Read it with rpm.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for rpm --showrc. On rhel:
 Prints for rpm --showrc. With content, it reads more under those paths. osapi
@@ -1818,8 +1837,8 @@ agent collector get --name rpm shows it in full; rpm is its package.
 ### `selinux`
 
 Returns status, current_mode, config_mode, policy_version,
-max_kernel_policy_version, loaded_policy_name, modules. Build it with
-selinux.NewWith(h.Sources()).
+max_kernel_policy_version, loaded_policy_name, modules. Read it with
+selinux.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/selinux/config,
 /sys/fs/selinux/enforce, /var/lib/selinux, Prints for sestatus. On rhel: Exists
@@ -1829,17 +1848,19 @@ get --name selinux shows it in full; selinux is its package.
 
 ### `apparmor`
 
-Returns status, profiles. Build it with apparmor.NewWith(h.Sources()).
+Returns status, profiles. Read it with apparmor.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for
-/sys/module/apparmor/parameters/enabled. On rhel: Exists for
+/sys/kernel/security/apparmor/profiles, /sys/module/apparmor/parameters/enabled.
+On rhel: Exists for /sys/kernel/security/apparmor/profiles,
 /sys/module/apparmor/parameters/enabled. With content, it reads more under those
 paths. osapi agent collector get --name apparmor shows it in full; apparmor is
 its package.
 
 ### `services`
 
-Returns services. Build it with services.NewWith(h.Sources()).
+Returns services. Read it with services.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /run/systemd/system,
 Prints for systemctl list-unit-files --type=service,socket,timer --no-legend
@@ -1854,7 +1875,8 @@ full; services is its package.
 
 ### `ssh`
 
-Returns keys, authorized_keys. Build it with ssh.NewWith(h.Sources()).
+Returns keys, authorized_keys. Read it with ssh.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for /etc/passwd,
 /etc/ssh/ssh_host_ecdsa_key.pub, /etc/ssh/ssh_host_ed25519_key.pub,
@@ -1866,8 +1888,8 @@ agent collector get --name ssh shows it in full; ssh is its package.
 
 ### `sysconf`
 
-Returns clk_tck, pagesize, nprocessors_conf, nprocessors_onln. Build it with
-sysconf.NewWith(h.Sources()).
+Returns clk_tck, pagesize, nprocessors_conf, nprocessors_onln. Read it with
+sysconf.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for getconf CLK_TCK;
 getconf PAGESIZE; getconf _NPROCESSORS_CONF; getconf _NPROCESSORS_ONLN. On rhel:
@@ -1877,7 +1899,7 @@ collector get --name sysconf shows it in full; sysconf is its package.
 
 ### `sysctl`
 
-Returns params. Build it with sysctl.NewWith(h.Sources()).
+Returns params. Read it with sysctl.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for sysctl -a. On rhel:
 Prints for sysctl -a. With content, it reads more under those paths. osapi agent
@@ -1885,7 +1907,7 @@ collector get --name sysctl shows it in full; sysctl is its package.
 
 ### `systemd_paths`
 
-Returns paths. Build it with systemdpaths.NewWith(h.Sources()).
+Returns paths. Read it with systemdpaths.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for systemd-path. On rhel:
 Prints for systemd-path. With content, it reads more under those paths. osapi
@@ -1894,7 +1916,7 @@ package.
 
 ### `tc`
 
-Returns interfaces. Build it with tc.NewWith(h.Sources()).
+Returns interfaces. Read it with tc.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for tc -s qdisc show. On
 rhel: Prints for tc -s qdisc show. With content, it reads more under those
@@ -1903,7 +1925,7 @@ paths. osapi agent collector get --name tc shows it in full; tc is its package.
 ### `virtualbox`
 
 Returns version, revision, guest_additions_version, guest_additions_revision,
-language_id. Build it with virtualbox.NewWith(h.Sources()).
+language_id. Read it with virtualbox.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for VBoxControl
 guestproperty enumerate. On rhel: Prints for VBoxControl guestproperty
@@ -1914,7 +1936,7 @@ get --name virtualbox shows it in full; virtualbox is its package.
 
 Returns version, hosttime, speed, session_id, balloon, swap, mem_limit, mem_res,
 cpu_res, cpu_limit, upgrade_status, timesync_status, host_type, host_version.
-Build it with vmware.NewWith(h.Sources()).
+Read it with vmware.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/scsi/scsi, Prints
 for vmware-toolbox-cmd -v. On rhel: Exists for /proc/scsi/scsi, Prints for
@@ -1923,17 +1945,19 @@ agent collector get --name vmware shows it in full; vmware is its package.
 
 ### `zpools`
 
-Returns pools. Build it with zpools.NewWith(h.Sources()).
+Returns pools. Read it with zpools.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Prints for zpool list -H -o
-name,size,alloc,free,health,altroot. On rhel: Prints for zpool list -H -o
-name,size,alloc,free,health,altroot. With content, it reads more under those
-paths. osapi agent collector get --name zpools shows it in full; zpools is its
-package.
+name,size,alloc,free,health,altroot,fragmentation,dedupratio. On rhel: Prints
+for zpool list -H -o
+name,size,alloc,free,health,altroot,fragmentation,dedupratio. With content, it
+reads more under those paths. osapi agent collector get --name zpools shows it
+in full; zpools is its package.
 
 ### `ca_certificates`
 
-Returns certificates. Build it with cacertificates.NewWith(h.Sources()).
+Returns certificates. Read it with cacertificates.Key.Collect(ctx, h.Sources(),
+nil).
 
 Use: An example's fake host gives, on debian: Exists for
 /etc/ca-certificates.conf, /usr/local/share/ca-certificates,

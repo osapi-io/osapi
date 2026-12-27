@@ -226,8 +226,7 @@ func IDs(
 	// A read that fails in part keeps what the others read: a name that
 	// it found is good, and a name that it did not find fails with the
 	// error of the read, not ErrNoAccount, as the host can have it.
-	out, readErr := collectUsers(ctx, src)
-	info, _ := out.(*users.Info)
+	info, readErr := collectUsers(ctx, src)
 	if info == nil {
 		info = &users.Info{}
 	}
@@ -278,8 +277,8 @@ func (noCommands) Execute(
 var collectUsers = func(
 	ctx context.Context,
 	src source.Sources,
-) (any, error) {
-	return users.NewWith(src).Collect(ctx, nil)
+) (*users.Info, error) {
+	return users.Key.Collect(ctx, src, nil)
 }
 
 // RemoveStep removes in.Path, as root, and reports whether it was there.

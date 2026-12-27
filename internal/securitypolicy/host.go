@@ -68,8 +68,7 @@ func readSELinux(
 	ctx context.Context,
 	fs avfs.VFS,
 ) (*selinux.Info, error) {
-	got, err := selinux.NewWith(sources(fs)).Collect(ctx, nil)
-	info, _ := got.(*selinux.Info)
+	info, err := selinux.Key.Collect(ctx, sources(fs), nil)
 	if info == nil {
 		info = &selinux.Info{}
 	}
@@ -112,8 +111,7 @@ func readAppArmor(
 	ctx context.Context,
 	fs avfs.VFS,
 ) (*apparmor.Info, error) {
-	got, err := apparmor.NewWith(sources(fs)).Collect(ctx, nil)
-	info, _ := got.(*apparmor.Info)
+	info, err := apparmor.Key.Collect(ctx, sources(fs), nil)
 	if info == nil {
 		info = &apparmor.Info{}
 	}

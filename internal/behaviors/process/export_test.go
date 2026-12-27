@@ -41,8 +41,8 @@ func ResetSend() {
 // SendSignal is the function that sends a signal on this platform.
 var SendSignal = sendSignal
 
-// ExportEntries exposes entries, which a host cannot reach with a result
-// that is not a process fact.
+// ExportEntries exposes entries, which a host cannot reach with a read
+// that has no process fact.
 var ExportEntries = entries
 
 // ExportGet is Get of a reader with no sources, which a PID out of range

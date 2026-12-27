@@ -191,7 +191,7 @@ func Append(
 }
 
 // Terms are cs as terms of the spec: what each returns and how a provider
-// builds it, and what it reads on each platform.
+// reads it, and what it reads on each platform.
 func Terms(
 	cs []Spec,
 ) []guide.Term {
@@ -201,23 +201,25 @@ func Terms(
 		for _, f := range c.Fields {
 			fields = append(fields, f.Name)
 		}
-		does := "Returns " + list(fields, "no fields") + ". Build it with " + constructor(c) + "."
+		does := "Returns " + list(fields, "no fields") + ". Read it with " + collect(c) + "."
 		out = append(out, guide.Term{Kind: Kind, Name: c.Name, Does: does, When: reads(c)})
 	}
 
 	return out
 }
 
-// constructor is how a provider builds c: with the host's sources, or, for
-// a collector that reads the network, with none.
-func constructor(
+// collect is how a provider reads the fact of c, typed, with the Collect
+// of its key: with the host's sources, or, for a collector that reads the
+// network, with its own.
+func collect(
 	c Spec,
 ) string {
+	key := strings.TrimSuffix(c.Constructor, ".NewWith(src)")
 	if c.Network != "" {
-		return c.Constructor + "; it reads " + c.Network + ", not the host"
+		return key + ".Collect(ctx, src, nil); it reads " + c.Network + ", not the host"
 	}
 
-	return strings.TrimSuffix(c.Constructor, "(src)") + "(h.Sources())"
+	return key + ".Collect(ctx, h.Sources(), nil)"
 }
 
 // reads is what c reads on each Linux platform, for the examples of a
