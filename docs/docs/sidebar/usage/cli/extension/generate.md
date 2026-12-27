@@ -21,10 +21,14 @@ the module, such as the package of a behavior. The second pass also links the
 gen packages that the first wrote. Neither links a package that imports a gen
 package, such as the package that osapi xbuild --with names.
 
-It prints the module, the osapi that it generated with, each gen package, and
-the steps after it. It writes no audit entry: it changes no host and no store of
-osapi. With tracing on, the run is a span extension.generate, with a span for
-each run of the go command and each pass.
+It refuses a module that registers no part. A module whose parts have no
+generated code, such as one with only a reconciler, has nothing to generate, and
+gets only the step of osapi xbuild.
+
+It prints the module, the osapi that it generated with, the parts of the module,
+each gen package, and the steps after it. It writes no audit entry: it changes
+no host and no store of osapi. With tracing on, the run is a span
+extension.generate, with a span for each run of the go command and each pass.
 
 ```bash
 osapi extension generate [flags]

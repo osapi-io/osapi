@@ -50,8 +50,11 @@ var Group = command.Register(command.Define(
 			"pass also links the gen packages that the first wrote. Neither links a\n"+
 			"package that imports a gen package, such as the package that osapi\n"+
 			"xbuild --with names.\n\n"+
-			"It prints the module, the osapi that it generated with, each gen\n"+
-			"package, and the steps after it. It writes no audit entry: it changes no\n"+
+			"It refuses a module that registers no part. A module whose parts have\n"+
+			"no generated code, such as one with only a reconciler, has nothing to\n"+
+			"generate, and gets only the step of osapi xbuild.\n\n"+
+			"It prints the module, the osapi that it generated with, the parts of\n"+
+			"the module, each gen package, and the steps after it. It writes no audit entry: it changes no\n"+
 			"host and no store of osapi. With tracing on, the run is a span\n"+
 			"extension.generate, with a span for each run of the go command and each\n"+
 			"pass.").
