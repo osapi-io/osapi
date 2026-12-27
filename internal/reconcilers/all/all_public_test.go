@@ -41,6 +41,9 @@ func (s *AllPublicTestSuite) TestValidate() {
 	for _, d := range reconciler.All() {
 		s.Run(d.Name, func() {
 			s.Empty(reconciler.Validate(d))
+			// The name rule takes <vendor>.<name> for an extension. A
+			// built-in has no dot, so the two cannot clash.
+			s.NotContains(d.Name, ".")
 		})
 	}
 }

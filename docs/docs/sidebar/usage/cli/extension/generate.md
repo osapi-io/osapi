@@ -56,8 +56,8 @@ $ osapi extension generate
 [1;38;2;255;0;255mParts (3):[0m
   [38;2;176;48;176mKIND            [0m[38;2;176;48;176mNAME[0m
   behavior        [1macme.hello[0m
-  endpoint group  [1macmegreet[0m
-  reconciler      [1macme-tick[0m
+  endpoint group  [1macme.greet[0m
+  reconciler      [1macme.tick[0m
 
 [1;38;2;255;209;0mNext (3):[0m
   [38;2;176;143;0mSTEP[0m
@@ -80,11 +80,11 @@ With `--json`, the command prints:
     },
     {
       "kind": "endpoint group",
-      "name": "acmegreet"
+      "name": "acme.greet"
     },
     {
       "kind": "reconciler",
-      "name": "acme-tick"
+      "name": "acme.tick"
     }
   ],
   "generated": [

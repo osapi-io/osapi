@@ -64,7 +64,7 @@ const (
 var Checks = guide.Checks{
 	{
 		Rule:     RuleName,
-		Requires: "The name is lower case letters, digits and hyphens, and starts with a letter.",
+		Requires: "The name is lower case letters, digits and hyphens, and starts with a letter. The name of an extension's reconciler is <vendor>.<name>: a vendor of lower case letters and digits, a dot, and such a name. The vendor is not the name of a built-in reconciler.",
 		Fix:      "Rename the reconciler, such as hostname or stale-machine.",
 	},
 	{
@@ -145,8 +145,8 @@ func Processes() []Process {
 }
 
 var (
-	validName = pattern.New(`^[a-z][a-z0-9-]*$`)
-	validPerm = pattern.New(`^[a-z][a-z0-9-]*:([a-z]+)$`)
+	validName = pattern.New(`^(?:[a-z][a-z0-9]*\.)?[a-z][a-z0-9-]*$`)
+	validPerm = pattern.New(`^(?:[a-z][a-z0-9]*\.)?[a-z][a-z0-9-]*:([a-z]+)$`)
 )
 
 // verbs are the verbs of a permission.
@@ -169,6 +169,9 @@ func Validate(
 	}
 	if !validName.MatchString(d.Name) {
 		add(RuleName, "%q is not a name", d.Name)
+	}
+	if vendor, _, ok := strings.Cut(d.Name, "."); ok && Lookup(vendor) != nil {
+		add(RuleName, "the vendor %s of %s is the name of a built-in reconciler", vendor, d.Name)
 	}
 	if strings.TrimSpace(d.Does) == "" {
 		add(RuleDoes, "%s does not say what it does", d.Name)

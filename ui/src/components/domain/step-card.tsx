@@ -18,7 +18,7 @@ import { TargetPicker } from "@/components/domain/target-picker";
 import { KindMark } from "@/components/domain/method-kind";
 import { flatCalls } from "@/lib/calls";
 import { MethodKind, methodKindLabels } from "@/lib/catalog";
-import type { StepDef } from "@/lib/catalog-index";
+import { runLink, type StepDef } from "@/lib/catalog-index";
 import type { StepStatus } from "@/lib/plan";
 
 interface StepCardProps {
@@ -146,11 +146,7 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
                     <span key={c}>
                       {i > 0 && ", "}
                       <span onClick={(e) => e.stopPropagation()}>
-                        <TextLink
-                          to={`/behaviors/${c.split(".")[0]}#${c.split(".")[1]}`}
-                        >
-                          {c}
-                        </TextLink>
+                        <TextLink to={runLink(c)}>{c}</TextLink>
                       </span>
                     </span>
                   ))}

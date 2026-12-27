@@ -65,6 +65,9 @@ func (s *AllPublicTestSuite) TestValidate() {
 	for _, g := range endpoint.All() {
 		s.Run(g.Name, func() {
 			s.Empty(endpoint.Validate(g))
+			// The name rule takes <vendor>.<name> for an extension. A
+			// built-in has no dot, so the two cannot clash.
+			s.NotContains(g.Name, ".")
 		})
 	}
 }

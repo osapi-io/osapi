@@ -28,8 +28,8 @@ var sampleGenerate = GenerateOutput{
 	OSAPI:  "v1.4.0",
 	Parts: []Part{
 		{Kind: "behavior", Name: "acme.hello"},
-		{Kind: "endpoint group", Name: "acmegreet"},
-		{Kind: "reconciler", Name: "acme-tick"},
+		{Kind: "endpoint group", Name: "acme.greet"},
+		{Kind: "reconciler", Name: "acme.tick"},
 	},
 	Generated: []string{
 		"github.com/acme/osapi-hello/greet/gen",

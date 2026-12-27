@@ -43,6 +43,10 @@ import (
 // digits, starting with a letter.
 var name = pattern.New(`^[a-z][a-z0-9]*$`)
 
+// groupName is the name of a group: a word of name, or <vendor>.<name> of
+// two such words for a group of an extension.
+var groupName = pattern.New(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$`)
+
 // The rules Validate checks, by the name a Problem reports.
 const (
 	RuleName    = "name"
@@ -188,7 +192,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleName,
-		Requires: "The group and each method have a name of lowercase letters and digits, starting with a letter.",
+		Requires: "The group and each method have a name of lowercase letters and digits, starting with a letter. The name of an extension's group is <vendor>.<name>, two such words, and the vendor is not the name of a built-in group.",
 		Fix:      "Name the group as its path segment, such as agent, and each method for what it does, such as list or drain.",
 	},
 	{
@@ -289,8 +293,18 @@ func Validate(
 		})
 	}
 
-	if !name.MatchString(g.Name) {
-		add("", RuleName, fmt.Sprintf("group name %q is not lowercase letters and digits.", g.Name))
+	if !groupName.MatchString(g.Name) {
+		add("", RuleName, fmt.Sprintf(
+			"group name %q is not lowercase letters and digits, or <vendor>.<name> of two such words.",
+			g.Name,
+		))
+	}
+	if vendor, _, ok := strings.Cut(g.Name, "."); ok && Lookup(vendor) != nil {
+		add(
+			"",
+			RuleName,
+			fmt.Sprintf("the vendor %s of %s is the name of a built-in group.", vendor, g.Name),
+		)
 	}
 	if len(g.Methods) == 0 {
 		add("", RuleMethods, "the group has no methods.")

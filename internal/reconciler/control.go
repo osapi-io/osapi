@@ -61,7 +61,7 @@ func (r *runner) watchControl(
 ) {
 	for ctx.Err() == nil {
 		since := r.runRevision(ctx)
-		updates, err := r.m.cfg.KV.KVWatch(ctx, r.m.cfg.Bucket, keyControl+r.def.Name+".*")
+		updates, err := r.m.cfg.KV.KVWatch(ctx, r.m.cfg.Bucket, keyControl+r.def.key()+".*")
 		if err == nil {
 			r.follow(ctx, updates, since)
 		} else {
@@ -82,7 +82,7 @@ func (r *runner) watchControl(
 func (r *runner) readPause(
 	ctx context.Context,
 ) {
-	entry, err := r.m.read(ctx, keyControl+r.def.Name+controlPause)
+	entry, err := r.m.read(ctx, keyControl+r.def.key()+controlPause)
 	if err != nil || entry == nil {
 		return
 	}
@@ -99,7 +99,7 @@ func (r *runner) readPause(
 func (r *runner) runRevision(
 	ctx context.Context,
 ) uint64 {
-	entry, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Bucket, keyControl+r.def.Name+controlRun)
+	entry, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Bucket, keyControl+r.def.key()+controlRun)
 	if err != nil {
 		return 0
 	}
@@ -123,13 +123,13 @@ func (r *runner) follow(
 				return
 			}
 			switch entry.Key() {
-			case keyControl + r.def.Name + controlPause:
+			case keyControl + r.def.key() + controlPause:
 				var c control
 				//nolint:errcheck // a value that does not parse is not paused
 				_ = json.Unmarshal(entry.Value(), &c)
 				// A delete or a purge has no value: it resumes.
 				r.setPaused(c.Paused)
-			case keyControl + r.def.Name + controlRun:
+			case keyControl + r.def.key() + controlRun:
 				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
 					var req runRequest
 					//nolint:errcheck // a request that does not parse runs each key
@@ -245,7 +245,7 @@ func (m *Manager) Get(
 	if err != nil {
 		return Details{}, err
 	}
-	results, err := m.results(ctx, keyResult+d.Name+".>")
+	results, err := m.results(ctx, keyResult+d.key()+".>")
 	if err != nil {
 		return Details{}, err
 	}
@@ -285,7 +285,7 @@ func (m *Manager) Results(
 		if d.Process != ProcessController {
 			continue
 		}
-		results, err := m.results(ctx, keyResult+d.Name+".>")
+		results, err := m.results(ctx, keyResult+d.key()+".>")
 		if err != nil {
 			return nil, err
 		}
@@ -320,7 +320,7 @@ func (m *Manager) Timeline(
 			return nil, err
 		}
 		_, out = remote(d, reported)
-	} else if out, err = m.results(ctx, keyTimeline+d.Name+".>"); err != nil {
+	} else if out, err = m.results(ctx, keyTimeline+d.key()+".>"); err != nil {
 		return nil, err
 	}
 	slices.SortStableFunc(out, func(a, b KeyResult) int {
@@ -432,7 +432,7 @@ func (m *Manager) Pause(
 	if _, err := m.cfg.KV.KVPut(
 		ctx,
 		m.cfg.Bucket,
-		keyControl+d.Name+controlPause,
+		keyControl+d.key()+controlPause,
 		data,
 	); err != nil {
 		return fmt.Errorf("write the control of %s: %w", name, err)
@@ -459,7 +459,12 @@ func (m *Manager) Run(
 	}
 	//nolint:errcheck // a struct of a string and a time always marshals
 	data, _ := json.Marshal(runRequest{Key: key, At: m.now().UTC()})
-	if _, err := m.cfg.KV.KVPut(ctx, m.cfg.Bucket, keyControl+d.Name+controlRun, data); err != nil {
+	if _, err := m.cfg.KV.KVPut(
+		ctx,
+		m.cfg.Bucket,
+		keyControl+d.key()+controlRun,
+		data,
+	); err != nil {
 		return fmt.Errorf("ask %s to run: %w", name, err)
 	}
 
@@ -505,7 +510,7 @@ func (m *Manager) status(
 		}
 		st = merged(st, each)
 	} else {
-		entry, err := m.read(ctx, keyStatus+d.Name)
+		entry, err := m.read(ctx, keyStatus+d.key())
 		if err != nil {
 			return Status{}, err
 		}
@@ -514,7 +519,7 @@ func (m *Manager) status(
 			_ = json.Unmarshal(entry.Value(), &st)
 		}
 	}
-	entry, err := m.read(ctx, keyControl+d.Name+controlPause)
+	entry, err := m.read(ctx, keyControl+d.key()+controlPause)
 	if err != nil {
 		return Status{}, err
 	}
@@ -526,7 +531,7 @@ func (m *Manager) status(
 		st.Paused = c.Paused
 	}
 	if d.Mode == ModeLeader {
-		entry, err = m.read(ctx, keyLease+d.Name)
+		entry, err = m.read(ctx, keyLease+d.key())
 		if err != nil {
 			return Status{}, err
 		}
@@ -546,7 +551,7 @@ func (m *Manager) controllers(
 	ctx context.Context,
 	d *Definition,
 ) ([]Status, error) {
-	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, keyStatus+d.Name+".>")
+	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, keyStatus+d.key()+".>")
 	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, fmt.Errorf("list the status of %s: %w", d.Name, err)
 	}

@@ -215,7 +215,7 @@ extension-generate-check:
     before=$(sums)
     go tool osapi extension generate >"$tmp/generate.out"
     # The parts of each kind, the reconciler too, which has no generated code.
-    for part in 'behavior +acme.hello' 'endpoint group +acmegreet' 'reconciler +acme-tick'; do
+    for part in 'behavior +acme.hello' 'endpoint group +acme.greet' 'reconciler +acme.tick'; do
         grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
     done
     # The generated code of a part is in its gen directory, as a built-in's
@@ -250,8 +250,8 @@ extension-generate-check:
     # acme.hello requires managedfile, which the chain of the binary has.
     "$tmp/osapi" dsl chain get --name acme.hello >"$tmp/chain.out"
     grep -q managedfile "$tmp/chain.out" || { cat "$tmp/chain.out"; exit 1; }
-    "$tmp/osapi" client acmegreet list --help >/dev/null
-    "$tmp/osapi" dsl reconciler get --name acme-tick >/dev/null
+    "$tmp/osapi" client acme.greet list --help >/dev/null
+    "$tmp/osapi" dsl reconciler get --name acme.tick >/dev/null
 
 # Fail when a behavior's own code is not fully covered
 #

@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package tick is the reconciler acme-tick.
+// Package tick is the reconciler acme.tick.
 package tick
 
 import (
@@ -28,9 +28,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
-// Reconciler is the definition of acme-tick.
+// Reconciler is the definition of acme.tick.
 var Reconciler = reconciler.Register(reconciler.Define(
-	"acme-tick",
+	"acme.tick",
 	"Does nothing each minute.",
 	Reconcile,
 	reconciler.Kind("Tick"),

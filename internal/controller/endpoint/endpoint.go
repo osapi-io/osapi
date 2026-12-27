@@ -1104,7 +1104,13 @@ func (m *Method) OperationID(
 		return m.id
 	}
 
-	return upper(strings.ToLower(m.verb)) + upper(g.Name) + upper(m.sub) + upper(m.Name)
+	id := upper(strings.ToLower(m.verb))
+	// A Go name has no dot: acme.greet is AcmeGreet.
+	for part := range strings.SplitSeq(g.Name, ".") {
+		id += upper(part)
+	}
+
+	return id + upper(m.sub) + upper(m.Name)
 }
 
 // Error is an error a method can return, and the status code it maps to.

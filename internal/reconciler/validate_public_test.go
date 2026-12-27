@@ -104,16 +104,40 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 				reconciler.Every(time.Minute),
 			}, opts...)...)
 	}
+	named := func(name string) *reconciler.Definition {
+		return reconciler.Define(name, "Does a thing.", handle,
+			reconciler.Kind("Web"), reconciler.Every(time.Minute))
+	}
 	tests := []struct {
 		name      string
+		builtIn   string
 		def       *reconciler.Definition
 		wantRules []string
 	}{
 		{name: "when the definition is complete, it has no problem", def: valid()},
 		{
-			name: "when the name is not a name, it is the name rule",
-			def: reconciler.Define("Web_1", "Does a thing.", handle,
-				reconciler.Kind("Web"), reconciler.Every(time.Minute)),
+			name:      "when the name is not a name, it is the name rule",
+			def:       named("Web_1"),
+			wantRules: []string{reconciler.RuleName},
+		},
+		{
+			name: "when the name is an extension's vendor.name, it has no problem",
+			def:  named("acme.web-check"),
+		},
+		{
+			name:      "when the name has two dots, it is the name rule",
+			def:       named("acme.web.check"),
+			wantRules: []string{reconciler.RuleName},
+		},
+		{
+			name:      "when the vendor has a hyphen, it is the name rule",
+			def:       named("ac-me.web"),
+			wantRules: []string{reconciler.RuleName},
+		},
+		{
+			name:      "when the vendor is the name of a built-in reconciler, it is the name rule",
+			builtIn:   "validatebuiltin",
+			def:       named("validatebuiltin.web"),
 			wantRules: []string{reconciler.RuleName},
 		},
 		{
@@ -192,10 +216,18 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 			)),
 			wantRules: []string{reconciler.RuleAllows, reconciler.RuleAllows},
 		},
+		{
+			name: "when a permission is of an extension's behavior, it has no problem",
+			def:  valid(reconciler.Allows(types.Permission("acme.hello:write"))),
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.builtIn != "" {
+				reconciler.Register(reconciler.Define(tc.builtIn, "Does a thing.", handle))
+				defer reconciler.Unregister(tc.builtIn)
+			}
 			got := reconciler.Validate(tc.def)
 
 			var rules []string

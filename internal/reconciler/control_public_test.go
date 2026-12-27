@@ -1072,6 +1072,35 @@ func (s *ControlPublicTestSuite) TestRun() {
 			},
 		},
 		{
+			name: "when the reconciler is an extension's vendor.name, each key of the bucket has _ for its dot",
+			validateFunc: func() {
+				nc := startNATS(s.T())
+				c := &calls{}
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "acme.web", c, reconciler.Every(time.Hour)))
+				s.Eventually(
+					func() bool { return c.count(reconciler.Tick) == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+
+				s.Require().NoError(m.Run(context.Background(), "acme.web", "k"))
+
+				s.Eventually(func() bool {
+					return outcomes(m, "acme.web")["k"] == reconciler.OutcomeDone
+				}, wait, 10*time.Millisecond)
+				var missing []string
+				for _, key := range []string{
+					"lease.acme_web", "status.acme_web", "control.acme_web.run", "result.acme_web.k",
+				} {
+					if _, err := nc.KVGet(context.Background(), reconcileBucket, key); err != nil {
+						missing = append(missing, key)
+					}
+				}
+				s.Empty(missing)
+			},
+		},
+		{
 			name: "when no key is asked for, it reconciles each key that it saw",
 			validateFunc: func() {
 				nc := startNATS(s.T())

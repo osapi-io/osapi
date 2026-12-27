@@ -54,7 +54,7 @@ func (s *GreetPublicTestSuite) TestRoutes() {
 		{
 			name:     "when list is sent, the greetings are the answer",
 			method:   http.MethodGet,
-			path:     "/api/acmegreet",
+			path:     "/api/acme.greet",
 			wantCode: http.StatusOK,
 			wantBody: `{"items":["hello"]}`,
 		},

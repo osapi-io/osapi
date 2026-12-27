@@ -89,7 +89,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.answers = map[string]string{
 		"list module": module + "\t" + dir + "\n",
 		"list osapi":  "v1.4.0\t\n",
-		"pass parts":  `{"behaviors":["acme.hello"],"groups":[],"reconcilers":["acme-tick"]}`,
+		"pass parts":  `{"behaviors":["acme.hello"],"groups":[],"reconcilers":["acme.tick"]}`,
 	}
 	s.fail = map[string]error{}
 	s.lists = []string{parts, withGen}
@@ -207,7 +207,7 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 					OSAPI:  "v1.4.0",
 					Parts: []extensioncmd.Part{
 						{Kind: "behavior", Name: "acme.hello"},
-						{Kind: "reconciler", Name: "acme-tick"},
+						{Kind: "reconciler", Name: "acme.tick"},
 					},
 					Generated: []string{"example.com/acme/hello/gen"},
 					Next: []extensioncmd.Step{
@@ -257,11 +257,11 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 		{
 			name: "when the module has only a reconciler, there is nothing to generate",
 			setup: func() {
-				s.answers["pass parts"] = `{"behaviors":[],"groups":[],"reconcilers":["acme-tick"]}`
+				s.answers["pass parts"] = `{"behaviors":[],"groups":[],"reconcilers":["acme.tick"]}`
 				s.lists = []string{parts, parts}
 			},
 			validateFunc: func(out extensioncmd.GenerateOutput) {
-				s.Equal([]extensioncmd.Part{{Kind: "reconciler", Name: "acme-tick"}}, out.Parts)
+				s.Equal([]extensioncmd.Part{{Kind: "reconciler", Name: "acme.tick"}}, out.Parts)
 				s.Equal([]string{}, out.Generated)
 				s.Equal([]extensioncmd.Step{
 					{Step: "osapi xbuild --with " + module + "=" + dir},
