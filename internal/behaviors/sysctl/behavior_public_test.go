@@ -29,7 +29,6 @@ import (
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
@@ -45,7 +44,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 		{
 			name: "the behavior is registered and valid",
 			validateFunc: func() {
-				assert.NotNil(s.T(), behavior.Lookup("sysctl"))
+				assert.NotNil(s.T(), internalbehavior.Lookup("sysctl"))
 				assert.Empty(
 					s.T(),
 					internalbehavior.ValidateBehavior(internalbehavior.Lookup("sysctl")),

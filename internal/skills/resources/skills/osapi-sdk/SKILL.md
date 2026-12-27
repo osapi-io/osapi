@@ -102,7 +102,7 @@ each one:
   the facts that the agent collected last as a `*types.Facts`, typed, as the
   built-in behaviors read them.
   - The chain: `Requires` declares a behavior that this one is built on,
-    `Lookup` names a behavior of osapi or of an other extension by its name,
+    `Lookup` names a behavior of osapi or of a different extension by its name,
     `Require` gives its provider to the builder, and `Call` runs one of its
     methods in the span of that method. The start of osapi resolves each name of
     `Lookup`, and stops when no package registers one.
@@ -112,7 +112,8 @@ each one:
   - The host: `Host` also gives the object store (`Objects`), the record of each
     deployed file (`FileState`) and the providers of the required behaviors
     (`Required`). `ReadsFiles` declares what the code of a provider reads, for
-    the policy of the agent.
+    the policy of the agent. `KeepsState` declares a behavior whose providers
+    keep a record in `FileState`.
   - The tests: `Provider` builds a provider on a `Host` that a test gives, with
     mocks of the required ones, and `Build` builds it as the agent does.
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint

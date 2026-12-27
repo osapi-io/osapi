@@ -164,7 +164,7 @@ func Packages() []PackageSpec {
 			Name: "Define",
 		}, {
 			Decl: "func Lookup(name string) *Behavior",
-			Doc:  "Lookup is the behavior that a package of the binary registers with name. An extension names a built-in behavior that it requires, or a behavior of an other extension, in this way: behavior.Requires(behavior.Lookup(\"managedfile\")) The package of name can register it after the package that looks it up, so the start of osapi resolves the name, after each package registered its behaviors. A name that no package registers stops the start, with an error that names the two behaviors.",
+			Doc:  "Lookup is the behavior that a package of the binary registers with name. An extension names a built-in behavior that it requires, or a behavior of a different extension, in this way: behavior.Requires(behavior.Lookup(\"managedfile\")) The package of name can register it after the package that looks it up, so the start of osapi resolves the name, after each package registered its behaviors. A name that no package registers stops the start, with an error that names the two behaviors.",
 			Kind: "func",
 			Name: "Lookup",
 		}, {

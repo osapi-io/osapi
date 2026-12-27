@@ -289,7 +289,7 @@ func (s *ChainPublicTestSuite) TestExtensionChain() {
 			},
 		},
 		{
-			name: "when acme.a is enabled, the broker grants acme.b and the step that acme.a uses",
+			name: "when acme.a is enabled, the broker grants acme.b and only the step that acme.a uses",
 			validateFunc: func() {
 				s.Equal(map[string]bool{"acme.a": true, "acme.b": true},
 					internalbehavior.Granted([]string{"acme.a"}))
@@ -339,6 +339,8 @@ func (s *ChainPublicTestSuite) TestExtensionChain() {
 				behavior.ReadsFiles("/etc/acme/hello.conf"),
 				behavior.Writes("/etc/acme/*"),
 				behavior.Privileged("write", write).
+					Arg("name", `[a-z]+`).Arg("mode", `[0-7]{4}`).Data("content", 64),
+				behavior.Privileged("remove", write).
 					Arg("name", `[a-z]+`).Arg("mode", `[0-7]{4}`).Data("content", 64),
 				behavior.Platform(behavior.PlatformLinux, newGreeter),
 				behavior.Read("get", greet),

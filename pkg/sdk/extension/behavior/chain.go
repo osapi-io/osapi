@@ -28,7 +28,7 @@ import (
 
 // Lookup is the behavior that a package of the binary registers with
 // name. An extension names a built-in behavior that it requires, or a
-// behavior of an other extension, in this way:
+// behavior of a different extension, in this way:
 //
 //	behavior.Requires(behavior.Lookup("managedfile"))
 //
