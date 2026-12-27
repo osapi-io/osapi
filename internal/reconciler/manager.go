@@ -218,6 +218,9 @@ func NewSteps(
 	if err != nil {
 		return nil, err
 	}
+	if slices.Contains(defs, nil) {
+		return nil, fmt.Errorf("%w: a nil definition", ErrNoReconciler)
+	}
 	slices.SortFunc(defs, func(a, b *Definition) int { return strings.Compare(a.Name, b.Name) })
 	cfg.Definitions = defs
 
