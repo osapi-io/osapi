@@ -109,6 +109,11 @@ func (p Permissions) ForUser(
 	return p
 }
 
+// Response is the response permission of a role that answers requests:
+// one answer to each request, within a minute. natsjwt.Response is the same
+// value for a user JWT.
+var Response = natsserver.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+
 // Permissions are the subjects that a role may publish and subscribe to, as
 // NATS user permissions take them.
 type Permissions struct {
@@ -521,7 +526,8 @@ func serverPermissions(
 		Subscribe: &natsserver.SubjectPermission{Allow: p.Subscribe},
 	}
 	if p.Responses {
-		out.Response = &natsserver.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+		resp := Response
+		out.Response = &resp
 	}
 
 	return out, nil

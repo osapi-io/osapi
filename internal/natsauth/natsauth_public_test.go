@@ -204,6 +204,29 @@ func narrowed(
 	}
 }
 
+// narrowedAgent makes the permissions of the agent role what change leaves
+// of them, and signs the template of the agents' scoped key with them, as
+// a later version would. Thus only agent.creds is wider than its role, and
+// Current reaches credsCurrent.
+func (s *NatsAuthPublicTestSuite) narrowedAgent(
+	change func(p *bus.Permissions),
+) func() {
+	return func() {
+		narrowed(bus.RoleAgent, change)()
+		p, err := bus.RolePermissions(bus.RoleAgent, "osapi", s.cfg)
+		s.Require().NoError(err)
+		change(&p)
+		s.signedWith(func(ac *jwt.AccountClaims) {
+			for _, scope := range ac.SigningKeys {
+				if us, ok := scope.(*jwt.UserScope); ok && us.Role == string(bus.RoleAgent) {
+					us.Template.Pub.Allow = p.Publish
+					us.Template.Sub.Allow = p.Subscribe
+				}
+			}
+		})
+	}
+}
+
 // creds is a user JWT of role with the permissions of its role, signed by
 // key, or by the account key of dir when key is nil, after edit changes its
 // claims, and the seed of its user.
@@ -456,17 +479,15 @@ func (s *NatsAuthPublicTestSuite) TestCurrent() {
 			namespace: "osapi",
 		},
 		{
-			name: "when the agent role loses a publish subject it is not current",
-			setup: narrowed(
-				bus.RoleAgent,
+			name: "when the agent role and its template lose a publish subject, agent.creds is not current",
+			setup: s.narrowedAgent(
 				func(p *bus.Permissions) { p.Publish = p.Publish[1:] },
 			),
 			namespace: "osapi",
 		},
 		{
-			name: "when the agent role loses a subscribe subject it is not current",
-			setup: narrowed(
-				bus.RoleAgent,
+			name: "when the agent role and its template lose a subscribe subject, agent.creds is not current",
+			setup: s.narrowedAgent(
 				func(p *bus.Permissions) { p.Subscribe = p.Subscribe[1:] },
 			),
 			namespace: "osapi",
@@ -507,7 +528,6 @@ func (s *NatsAuthPublicTestSuite) TestCurrent() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer natsauth.ResetPermissionsOf()
 			s.dir = s.T().TempDir()
 			_, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)
 			s.Require().NoError(err)
