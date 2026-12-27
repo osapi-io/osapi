@@ -101,6 +101,7 @@ each one:
   its methods and examples, and the `Host` of its provider. `Host.Facts` gives
   the facts that the agent collected last as a `*types.Facts`, typed, as the
   built-in behaviors read them.
+
   - The chain: `Requires` declares a behavior that this one is built on,
     `Lookup` names a behavior of osapi or of a different extension by its name,
     `Require` gives its provider to the builder, and `Call` runs one of its
@@ -117,19 +118,38 @@ each one:
     change puts the config of a provider back.
   - The tests: `Provider` builds a provider on a `Host` that a test gives, with
     mocks of the required ones, and `Build` builds it as the agent does.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/endpoint`: the DSL of an endpoint
   group and its methods. A handler answers a mapped error with `Errorf`, a
   failure of the controller with `Internal`, and a status with its output with
   `Answer`.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/reconciler`: the DSL of a
   reconciler and its handler. `Watch` and `WatchKeys` put the keys of a bucket
   of osapi in its queue. `Fix` runs a method of a behavior as the API runs it,
   with the permissions that `Allows` gives the reconciler, and writes an audit
   entry.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
   fails a test with each problem of a behavior, and `Problems(b)` returns them.
   `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of
   gohai with its `RunCmd`.
+
+- The building blocks, which a behavior requires and calls with their types:
+
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile`: a file
+    that osapi manages. `Steps` declares the privileged steps that write the
+    paths of the behavior, and `Through` gives the provider that writes through
+    them.
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object`: an object of
+    the object store of osapi.
+  - `github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig`: the netplan
+    or NetworkManager file of an interface.
+
+  Each has `Behavior`, `Provider`, its methods and their types:
+  `behavior.Requires(managedfile.Behavior)`,
+  `behavior.Require[managedfile.Provider](h, managedfile.Behavior)` and
+  `behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in)`.
 
 Read the names of a package from the binary, with
 `osapi sdk get --name behavior --json`. Each release of osapi can change the kit

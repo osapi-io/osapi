@@ -413,7 +413,7 @@ type Method struct {
 	// input beside the output so telemetry can read its tagged fields.
 	invoke func(ctx context.Context, provider any, input []byte) (out any, in any, err error)
 	// fn names the Go function of the method, such as
-	// github.com/osapi-io/osapi/internal/behaviors/managedfile.Update, so a
+	// github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile.Update, so a
 	// test can find a direct call of it that skips Call.
 	fn string
 	// before is the controller step that .Before sets, or the zero Value.

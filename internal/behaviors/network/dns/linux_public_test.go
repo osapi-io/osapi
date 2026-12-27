@@ -30,10 +30,10 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
-	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	netconfigmocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 

@@ -41,7 +41,7 @@ the method of the behavior to the provider. Thus expect the provider's method:
 `s.files.EXPECT().Read(gomock.Any(), path)`, as
 `internal/behaviors/file/linux_public_test.go` does. In the checkout, `go doc`
 on the provider interface, such as
-`go doc ./internal/behaviors/managedfile Provider`, lists them.
+`go doc ./pkg/sdk/extension/blocks/managedfile Provider`, lists them.
 
 The platform does these without code in the behavior. Thus do not write code for
 them:

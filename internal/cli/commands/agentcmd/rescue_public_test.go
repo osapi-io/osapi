@@ -44,11 +44,11 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	// The rescue of netconfig is a declaration of the behavior, so the
 	// tests of a netplan change register it.
-	_ "github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 )
 
 const rescueJob = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"

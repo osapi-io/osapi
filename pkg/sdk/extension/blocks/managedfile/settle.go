@@ -29,7 +29,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/provider"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Settle ends the pending change that job made to path. A confirmed change
@@ -40,7 +40,7 @@ import (
 // host's machine ID keys the record.
 func Settle(
 	ctx context.Context,
-	state provider.FileState,
+	state behavior.FileState,
 	bucket string,
 	machineID string,
 	path string,

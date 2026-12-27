@@ -31,9 +31,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
 type SettlePublicTestSuite struct {

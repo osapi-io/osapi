@@ -35,9 +35,9 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
 // netplanProgram is the program that applies the files of the Debian

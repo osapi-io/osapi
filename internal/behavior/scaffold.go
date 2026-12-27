@@ -201,7 +201,7 @@ func resolveRequires(
 			return nil, fmt.Errorf("requires %q, which has no method to call", n)
 		}
 		// The Go function of a method, such as
-		// github.com/osapi-io/osapi/internal/behaviors/managedfile.Update,
+		// github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile.Update,
 		// is the package's import path, a dot and the function.
 		fn := b.Methods[0].Func()
 		slash := strings.LastIndex(fn, "/") + 1

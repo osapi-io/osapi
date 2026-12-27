@@ -98,13 +98,13 @@ const jobPattern = `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 // of a confirmed change. The rescue unit made it as root, so root destroys
 // it, and reads it from the directory of the rescue, not from the agent.
 func checkpointStep() behavior.Option {
-	return behavior.Privileged(rescue.CheckpointStep, CheckpointStep).
+	return behavior.Privileged(rescue.CheckpointStep, destroyCheckpoint).
 		Describe("Destroy the checkpoint of NetworkManager of a confirmed change").
 		Arg("job", jobPattern)
 }
 
-// CheckpointStep destroys the checkpoint of the change of in.Job, as root.
-func CheckpointStep(
+// destroyCheckpoint destroys the checkpoint of the change of in.Job, as root.
+func destroyCheckpoint(
 	ctx context.Context,
 	h behavior.Host,
 	in rescue.CheckpointInput,

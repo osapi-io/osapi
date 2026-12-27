@@ -46,8 +46,6 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
@@ -58,6 +56,8 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

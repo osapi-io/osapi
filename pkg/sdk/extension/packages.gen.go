@@ -861,6 +861,379 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
 		Synopsis: "Package behavior is the DSL of an osapi behavior: one area of a host that osapi manages, such as its timezone.",
 	}, {
+		Doc:  "Package managedfile is the managedfile behavior: files osapi writes on a\nhost and keeps a record of, so it can tell its own files from the rest,\nleave a file alone when it already holds what was asked, and stop managing\none. It is internal: other behaviors require it, such as sysctl, and call\nits methods on the same host.",
+		Name: "managedfile",
+		Names: []NameSpec{{
+			Decl: "const StateManaged = \"managed\"",
+			Doc:  "StateManaged is a path that osapi deployed. Status does not look at it, so the file can be gone.",
+			Kind: "const",
+			Name: "StateManaged",
+		}, {
+			Decl: "const StateUnmanaged = \"unmanaged\"",
+			Doc:  "StateUnmanaged is a file that is there, and that osapi did not deploy or stopped managing.",
+			Kind: "const",
+			Name: "StateUnmanaged",
+		}, {
+			Decl: "const StateMissing = \"missing\"",
+			Doc:  "StateMissing is a path that osapi does not manage, with nothing at it.",
+			Kind: "const",
+			Name: "StateMissing",
+		}, {
+			Decl: "const MaxContent = 49152",
+			Doc:  "MaxContent is the longest file that the write step takes, in bytes.",
+			Kind: "const",
+			Name: "MaxContent",
+		}, {
+			Decl: "const Name = \"managedfile\"",
+			Doc:  "Name is the name of the behavior, the owner of its own steps.",
+			Kind: "const",
+			Name: "Name",
+		}, {
+			Decl: "const Unapplied = \"osapi.unapplied\"",
+			Doc:  "Unapplied is the key of the metadata that marks a file whose write landed and whose next step did not finish, such as netplan apply or a reload of systemd. No caller writes it, so the record then differs from each write of the file: the next write of the same content changes the record and reports changed, and its caller runs the step again.",
+			Kind: "const",
+			Name: "Unapplied",
+		}, {
+			Decl: "var ErrNotManaged error",
+			Doc:  "ErrNotManaged means osapi has no record of the file.",
+			Kind: "var",
+			Name: "ErrNotManaged",
+		}, {
+			Decl: "var ErrUnreadable error",
+			Doc:  "ErrUnreadable means the file's record is there but cannot be read.",
+			Kind: "var",
+			Name: "ErrUnreadable",
+		}, {
+			Decl: "var Behavior *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior",
+			Doc:  "Behavior is the managedfile definition.",
+			Kind: "var",
+			Name: "Behavior",
+		}, {
+			Decl: "var ErrNoAccount error",
+			Doc:  "ErrNoAccount is the error of an owner or a group that the host does not have, as a read of its accounts that worked tells.",
+			Kind: "var",
+			Name: "ErrNoAccount",
+		}, {
+			Decl: "var ErrSpecialMode error",
+			Doc:  "ErrSpecialMode is the error of a mode with a setuid, setgid or sticky bit, which the write step never sets.",
+			Kind: "var",
+			Name: "ErrSpecialMode",
+		}, {
+			Decl: "func Checksum(data []byte) string",
+			Doc:  "Checksum is the SHA-256 of data, in hex: the checksum that a Record keeps of the content that osapi wrote.",
+			Kind: "func",
+			Name: "Checksum",
+		}, {
+			Decl: "func IDs(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, owner string, group string) (int, int, error)",
+			Doc:  "IDs are the uid of owner and the gid of group, as gohai reads the accounts of the host, or -1 for an empty name. The write step gives a file its owner with them, and a reader of a file compares its owner with them.",
+			Kind: "func",
+			Name: "IDs",
+		}, {
+			Decl: "func Settle(ctx context.Context, state github.com/osapi-io/osapi/pkg/sdk/extension/behavior.FileState, bucket string, machineID string, path string, job string, confirmed bool, now time.Time) error",
+			Doc:  "Settle ends the pending change that job made to path. A confirmed change becomes the managed version: its content and metadata, or the file's removal. A change that is not confirmed is dropped, and the managed version stays as it was. A record with no pending change of job is left as it is. The times of the record are now, the time of the host's clock. The host's machine ID keys the record.",
+			Kind: "func",
+			Name: "Settle",
+		}, {
+			Decl: "func StateKey(machineID string, path string) string",
+			Doc:  "StateKey is where a file's State is kept: the host's machine ID, which a rename does not change, and the SHA-256 of the file's path, so a path's characters never reach the key.",
+			Kind: "func",
+			Name: "StateKey",
+		}, {
+			Decl: "func Steps(rootEquivalent bool, writes ...string) []github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Option",
+			Doc:  "Steps are the privileged steps write and remove of a behavior that writes files through managedfile, held to the paths of writes. The agent keeps the record of each file; root only changes the file. A behavior whose paths are root equivalent, such as each path, marks the steps with rootEquivalent.",
+			Kind: "func",
+			Name: "Steps",
+		}, {
+			Decl: "func StepsChecked(rootEquivalent bool, check func(WriteInput) error, writes ...string) []github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Option",
+			Doc:  "StepsChecked is Steps, with check run as root on the input of each write before the step writes, such as a check of the content.",
+			Kind: "func",
+			Name: "StepsChecked",
+		}, {
+			Decl: "type DeleteInput struct {\n\tPath string `json:\"path\" validate:\"required,startswith=/\" doc:\"Absolute path of the file\" telemetry:\"attr\"`\n}",
+			Doc:  "DeleteInput is a file to stop managing.",
+			Kind: "type",
+			Name: "DeleteInput",
+		}, {
+			Decl: "type File struct {\n\tPath    string\n\tContent []byte\n\t// Mode is the file's permissions. Zero keeps the mode of a file that is\n\t// there, and gives a new file 0644.\n\tMode fs.FileMode\n\t// Owner and Group own the file when set, applied with chown.\n\tOwner string\n\tGroup string\n\t// Secret keeps a checksum of the content out of the record, where a short\n\t// secret's could be recovered by guessing.\n\tSecret   bool\n\tMetadata map[string]string\n\t// Object, ContentType and ObjectSHA256 are where the content came from,\n\t// for the record. A secret's record keeps no ObjectSHA256 either.\n\tObject       string\n\tContentType  types.ContentType\n\tObjectSHA256 string\n}",
+			Doc:  "File is what Write makes a path hold.",
+			Kind: "type",
+			Name: "File",
+		}, {
+			Decl: "type GetInput struct {\n\tPath string `json:\"path\" validate:\"required,startswith=/\" doc:\"Absolute path of the file\" telemetry:\"attr\"`\n}",
+			Doc:  "GetInput is a file whose record to read.",
+			Kind: "type",
+			Name: "GetInput",
+		}, {
+			Decl: "type PendingState struct {\n\tSHA256   string            `json:\"sha256,omitempty\"`\n\tMetadata map[string]string `json:\"metadata,omitempty\"`\n\tRemoval  bool              `json:\"removal,omitempty\"`\n\tJobID    string            `json:\"job_id\"`\n\tRescueAt string            `json:\"rescue_at\"`\n}",
+			Doc:  "PendingState is a change of a file that is pending: the content that is on disk now, or its removal, and the job that made it.",
+			Kind: "type",
+			Name: "PendingState",
+		}, {
+			Decl: "type Provider interface {\n\t// Write makes f.Path hold f.Content with f's mode and ownership, records\n\t// it, and reports whether anything changed. A file already holding the\n\t// content with that mode and owner is left alone, whatever its record\n\t// says.\n\tWrite(ctx context.Context, f File) (bool, error)\n\t// Remove deletes path if osapi manages it, records that it no longer\n\t// does, and reports whether a file was deleted.\n\tRemove(ctx context.Context, path string) (bool, error)\n\t// Read is the record of path: ErrNotManaged without one, ErrUnreadable\n\t// when it cannot be read.\n\tRead(ctx context.Context, path string) (Record, error)\n\t// Exists is whether anything is at path, as the agent sees it. It reads\n\t// no content.\n\tExists(ctx context.Context, path string) (bool, error)\n}",
+			Doc:  "Provider is what each platform implements.",
+			Kind: "type",
+			Name: "Provider",
+		}, {
+			Decl: "func NewDebian(fs github.com/avfs/avfs.VFS, state github.com/osapi-io/osapi/pkg/sdk/extension/behavior.FileState, bucket string, exec github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Exec, machineID func() string) Provider",
+			Doc:  "NewDebian is the provider for a filesystem and a file state store. The hand-written domains that write managed files build one with it.",
+			Kind: "func",
+			Name: "NewDebian",
+		}, {
+			Decl: "func Through(p Provider, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, owner string) Provider",
+			Doc:  "Through is p, which changes each file through the privileged steps of the behavior named owner, declared with Steps, on h. A behavior that requires managedfile calls it, so root holds the write to the paths of that behavior.",
+			Kind: "func",
+			Name: "Through",
+		}, {
+			Decl: "type Record struct {\n\tPath       string            `json:\"path\"       doc:\"Absolute path of the file\"`\n\tSHA256     string            `json:\"sha256\"     doc:\"Checksum of the content osapi wrote\"`\n\tMetadata   map[string]string `json:\"metadata\"   doc:\"What the caller keeps in the record\"`\n\tUndeployed bool              `json:\"undeployed\" doc:\"Whether osapi has stopped managing the file\"`\n\t// ObjectSHA256 is the checksum of the object that the content came from,\n\t// so a caller that puts the file back keeps the stale check as it was.\n\tObjectSHA256 string `json:\"object_sha256,omitempty\" doc:\"SHA-256 of the object that the content came from, in hex; empty for a secret or a file from no object\"`\n\t// Mode, Owner and Group are what osapi gave the file, so a reader finds\n\t// a file whose mode or owner changed after the write.\n\tMode  string `json:\"mode,omitempty\"  doc:\"Permissions that osapi gave the file, in octal, such as 0600\"`\n\tOwner string `json:\"owner,omitempty\" doc:\"User that osapi gave the file; empty when the write kept the owner\"`\n\tGroup string `json:\"group,omitempty\" doc:\"Group that osapi gave the file; empty when the write kept the group\"`\n\t// The pending fields are a change of the file that the controller has\n\t// not confirmed; the fields above are the managed version until then.\n\tPendingJob      string `json:\"pending_job,omitempty\"       doc:\"The job of a pending change of the file; empty when no change is pending\"`\n\tPendingSHA256   string `json:\"pending_sha256,omitempty\"    doc:\"Checksum of the content of the pending change\"`\n\tPendingRemoval  bool   `json:\"pending_removal,omitempty\"   doc:\"Whether the pending change removes the file\"`\n\tPendingRescueAt string `json:\"pending_rescue_at,omitempty\" doc:\"When the rescue rolls the pending change back, in RFC 3339\"`\n}",
+			Doc:  "Record is what osapi keeps about a file it wrote.",
+			Kind: "type",
+			Name: "Record",
+		}, {
+			Decl: "func Get(ctx context.Context, p Provider, in GetInput) (Record, error)",
+			Doc:  "Get reads the record osapi keeps of a file.",
+			Kind: "func",
+			Name: "Get",
+		}, {
+			Decl: "type RemoveInput struct {\n\tPath string `json:\"path\"`\n}",
+			Doc:  "RemoveInput is the input of the remove step.",
+			Kind: "type",
+			Name: "RemoveInput",
+		}, {
+			Decl: "type Result struct {\n\tPath    string `json:\"path\"    doc:\"Absolute path of the file\"`\n\tChanged bool   `json:\"changed\" doc:\"Whether the host changed\"`\n}",
+			Doc:  "Result is what a change did.",
+			Kind: "type",
+			Name: "Result",
+		}, {
+			Decl: "func Delete(ctx context.Context, p Provider, in DeleteInput) (Result, error)",
+			Doc:  "Delete removes a file osapi manages and records that it no longer does.",
+			Kind: "func",
+			Name: "Delete",
+		}, {
+			Decl: "func Update(ctx context.Context, p Provider, in UpdateInput) (Result, error)",
+			Doc:  "Update writes a file and keeps a record of it.",
+			Kind: "func",
+			Name: "Update",
+		}, {
+			Decl: "type State struct {\n\tObjectName   string            `json:\"object_name\"`\n\tPath         string            `json:\"path\"`\n\tSHA256       string            `json:\"sha256\"`\n\tObjectSHA256 string            `json:\"object_sha256,omitempty\"`\n\tMode         string            `json:\"mode,omitempty\"`\n\tOwner        string            `json:\"owner,omitempty\"`\n\tGroup        string            `json:\"group,omitempty\"`\n\tDeployedAt   string            `json:\"deployed_at\"`\n\tContentType  types.ContentType `json:\"content_type\"`\n\tUndeployedAt string            `json:\"undeployed_at,omitempty\"`\n\tMetadata     map[string]string `json:\"metadata,omitempty\"`\n\t// Pending is a change of the file that the controller has not\n\t// confirmed. The fields above stay the managed version until it does.\n\tPending *PendingState `json:\"pending,omitempty\"`\n}",
+			Doc:  "State is the record osapi keeps of a file it wrote, in the file-state store: what it wrote, where, with what checksum and when. SHA256 is the checksum of the file, for drift. ObjectSHA256 is the checksum of the object the file came from, for the stale check: the file of a template is the object rendered, so the two differ. Every part of osapi that writes files on a host records them this way, and the controller reads the records to report drift, so the format lives with the behavior that owns managed files.",
+			Kind: "type",
+			Name: "State",
+		}, {
+			Decl: "type StatusResult struct {\n\tState string `json:\"state\" doc:\"managed: osapi deployed the path, which is not looked at; unmanaged: a file is there that osapi did not deploy, or stopped managing; missing: osapi does not manage the path, and nothing is there\"`\n\t// Deployed is whether osapi manages the path: it keeps a record of it\n\t// and has not stopped. It is also true of a deployed file that is gone.\n\tDeployed bool   `json:\"deployed\" doc:\"Whether osapi keeps a record of the file and still manages it, also when the file is gone\"`\n\tRecord   Record `json:\"record\"   doc:\"The record osapi keeps of the file; only its path when osapi keeps none\"`\n}",
+			Doc:  "StatusResult is the state of a path, with the record osapi keeps of it.",
+			Kind: "type",
+			Name: "StatusResult",
+		}, {
+			Decl: "func Status(ctx context.Context, p Provider, in GetInput) (StatusResult, error)",
+			Doc:  "Status is the state of a path, with its record: managed, unmanaged or missing. A path that osapi keeps no record of is an answer, not an error, so a chain records the read as a step that worked. A deployed path is managed, and Status does not look at it: a deployed file can be one that only root reads, and the caller reads it as root. Only a path that osapi does not manage is looked at, as the agent, to tell unmanaged from missing. A record that cannot be read, or a store that cannot be read, is an error.",
+			Kind: "func",
+			Name: "Status",
+		}, {
+			Decl: "type StepResult struct {\n\t// Changed is true when the step changed the file, its mode or its\n\t// owner.\n\tChanged bool `json:\"changed\"`\n}",
+			Doc:  "StepResult is the output of the write and remove steps.",
+			Kind: "type",
+			Name: "StepResult",
+		}, {
+			Decl: "func RemoveStep(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, in RemoveInput) (StepResult, error)",
+			Doc:  "RemoveStep removes in.Path, as root, and reports whether it was there.",
+			Kind: "func",
+			Name: "RemoveStep",
+		}, {
+			Decl: "func WriteStep(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, in WriteInput) (StepResult, error)",
+			Doc:  "WriteStep makes in.Path hold in.Content with its mode, owner and group, as root, and reports whether it changed one. It never sets a setuid, setgid or sticky bit.",
+			Kind: "func",
+			Name: "WriteStep",
+		}, {
+			Decl: "type UpdateInput struct {\n\tPath     string            `json:\"path\"     validate:\"required,startswith=/\"  doc:\"Absolute path of the file\"                                                                      telemetry:\"attr\"`\n\tContent  string            `json:\"content\"  validate:\"required\"               doc:\"The file's whole content\"                                                                                        form:\"text\"`\n\tMode     string            `json:\"mode\"     validate:\"omitempty,file_mode\"    doc:\"Permissions in octal, such as 0600; when empty, a file keeps its mode and a new file gets 0644\"`\n\tOwner    string            `json:\"owner\"    validate:\"omitempty,account_name\" doc:\"User that owns the file; left as written when empty\"`\n\tGroup    string            `json:\"group\"    validate:\"omitempty,account_name\" doc:\"Group that owns the file; left as written when empty\"`\n\tSecret   bool              `json:\"secret\"   validate:\"omitempty\"              doc:\"The content is a secret: its record keeps no checksum of it\"`\n\tMetadata map[string]string `json:\"metadata\" validate:\"omitempty\"              doc:\"What the caller keeps in the file's record, such as the setting it holds\"`\n\t// Object is the object of the object store that the content came from,\n\t// which the controller's stale check compares with the object now.\n\tObject string `json:\"object\" validate:\"omitempty\" doc:\"The object of the object store that the content came from; empty when it came from no object\"`\n\t// ContentType is how the content was made from the object: as it is, or\n\t// rendered as a template.\n\tContentType types.ContentType `json:\"content_type\" validate:\"omitempty,enum\" doc:\"How the content was made from its object: raw or template\"`\n\t// ObjectSHA256 is the checksum of the object as it was read, which the\n\t// stale check compares with the object's now. The content's own checksum\n\t// is not it when the object is a template.\n\tObjectSHA256 string `json:\"object_sha256\" validate:\"omitempty\" doc:\"SHA-256 of the object that the content came from, in hex\"`\n}",
+			Doc:  "UpdateInput is a file to write and keep a record of.",
+			Kind: "type",
+			Name: "UpdateInput",
+		}, {
+			Decl: "func MarkUnapplied(in UpdateInput) UpdateInput",
+			Doc:  "MarkUnapplied is in with Unapplied in its metadata. A caller whose step after a write failed writes it, so a retry runs the step again.",
+			Kind: "func",
+			Name: "MarkUnapplied",
+		}, {
+			Decl: "type WriteInput struct {\n\tPath    string `json:\"path\"`\n\tContent []byte `json:\"content\"`\n\t// Mode is the permission bits of the file. Its record is octal, such\n\t// as 0644.\n\tMode  behavior.FileMode `json:\"mode\"`\n\tOwner string            `json:\"owner\"`\n\tGroup string            `json:\"group\"`\n}",
+			Doc:  "WriteInput is the input of the write step: the file as root writes it.",
+			Kind: "type",
+			Name: "WriteInput",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile",
+		Synopsis: "Package managedfile is the managedfile behavior: files osapi writes on a host and keeps a record of, so it can tell its own files from the rest, leave a file alone when it already holds what was asked, and stop managing one.",
+	}, {
+		Doc:  "Package netconfig is the netconfig behavior: the network config of an\ninterface that osapi keeps, in parts that the dns, interface and route\nbehaviors write, applied with the network program of the host's family.",
+		Name: "netconfig",
+		Names: []NameSpec{{
+			Decl: "const NetplanDir = \"/etc/netplan\"",
+			Doc:  "NetplanDir is where netplan reads its config, and where the provider of the Debian family writes osapi's own files, each named osapi-<something>.yaml.",
+			Kind: "const",
+			Name: "NetplanDir",
+		}, {
+			Decl: "const NetworkManagerDir = \"/etc/NetworkManager/system-connections\"",
+			Doc:  "NetworkManagerDir is where NetworkManager reads its keyfiles, and where the provider of the other families writes osapi's own: one for each interface, named osapi-<interface>.nmconnection.",
+			Kind: "const",
+			Name: "NetworkManagerDir",
+		}, {
+			Decl: "var Behavior *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior",
+			Doc:  "Behavior writes, validates and applies the parts of the config of an interface for the dns, interface and route behaviors, which require it. The provider of the Debian family keeps each part in a netplan file of its own, and the provider of the other families keeps each part in one profile of NetworkManager, each file with its record through managedfile.",
+			Kind: "var",
+			Name: "Behavior",
+		}, {
+			Decl: "func DummyKeyfile(name string, c *Config, dns *DNS, routes []Route) string",
+			Doc:  "DummyKeyfile is the keyfile of osapi of a dummy that osapi made, with the parts given: for the examples of the behaviors that write through netconfig.",
+			Kind: "func",
+			Name: "DummyKeyfile",
+		}, {
+			Decl: "func KeyfileOf(name string) string",
+			Doc:  "KeyfileOf is the keyfile of the profile of osapi of the interface name.",
+			Kind: "func",
+			Name: "KeyfileOf",
+		}, {
+			Decl: "func ReadFile(ctx context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, path string) ([]byte, io/fs.FileMode, error)",
+			Doc:  "ReadFile is the content and the mode of path, one of osapi's netplan files or keyfiles: through the read step when the host has a root broker, else from the filesystem of h. A file that is not there is fs.ErrNotExist.",
+			Kind: "func",
+			Name: "ReadFile",
+		}, {
+			Decl: "type Config struct {\n\tType       types.InterfaceType `json:\"type,omitempty\"        validate:\"omitempty,enum\"             doc:\"The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that the provider makes\"`\n\tDHCP4      bool                `json:\"dhcp4,omitempty\"       validate:\"omitempty\"                  doc:\"Take an IPv4 address from DHCP\"`\n\tDHCP6      bool                `json:\"dhcp6,omitempty\"       validate:\"omitempty\"                  doc:\"Take an IPv6 address from DHCP\"`\n\tAddresses  []string            `json:\"addresses,omitempty\"   validate:\"omitempty,max=16,dive,cidr\" doc:\"The static addresses, in CIDR notation, such as 192.0.2.5/24\"`\n\tGateway4   string              `json:\"gateway4,omitempty\"    validate:\"omitempty,ipv4\"             doc:\"The IPv4 default gateway\"`\n\tGateway6   string              `json:\"gateway6,omitempty\"    validate:\"omitempty,ipv6\"             doc:\"The IPv6 default gateway\"`\n\tMTU        int                 `json:\"mtu,omitempty\"         validate:\"omitempty,min=68,max=9000\"  doc:\"The MTU, from 68 to 9000\"`\n\tMACAddress string              `json:\"mac_address,omitempty\" validate:\"omitempty\"                  doc:\"The MAC address to set\"`\n\tWakeOnLAN  bool                `json:\"wakeonlan,omitempty\"   validate:\"omitempty\"                  doc:\"Turn on wake-on-LAN\"`\n}",
+			Doc:  "Config is the config part: the interface's type and addresses. dhcp4 and dhcp6 are always written, so a config without them is static.",
+			Kind: "type",
+			Name: "Config",
+		}, {
+			Decl: "type DNS struct {\n\tServers       []string `json:\"servers,omitempty\"        validate:\"omitempty,max=16,dive,ip\"       doc:\"The DNS servers, IPv4 or IPv6\"`\n\tSearchDomains []string `json:\"search_domains,omitempty\" validate:\"omitempty,max=16,dive,hostname\" doc:\"The search domains\"`\n\tOverrideDHCP  bool     `json:\"override_dhcp,omitempty\"  validate:\"omitempty\"                      doc:\"Use only these servers: drop the ones DHCP gives\"`\n}",
+			Doc:  "DNS is the dns part: the resolvers of the interface.",
+			Kind: "type",
+			Name: "DNS",
+		}, {
+			Decl: "type DeleteInput struct {\n\tName string `json:\"name\" validate:\"required,interface_name\" doc:\"The interface, such as eth0\"     telemetry:\"attr\"`\n\tPart Part   `json:\"part\" validate:\"required,enum\"           doc:\"The part: config, dns or routes\" telemetry:\"attr\"`\n}",
+			Doc:  "DeleteInput removes one part of the config of an interface.",
+			Kind: "type",
+			Name: "DeleteInput",
+		}, {
+			Decl: "type Entry struct {\n\tName   string  `json:\"name\"             doc:\"The interface\"`\n\tConfig *Config `json:\"config,omitempty\" doc:\"The config part\"`\n\tDNS    *DNS    `json:\"dns,omitempty\"    doc:\"The dns part\"`\n\tRoutes []Route `json:\"routes,omitempty\" doc:\"The routes part\"`\n}",
+			Doc:  "Entry is each part that osapi keeps of an interface; a part that osapi does not keep is empty.",
+			Kind: "type",
+			Name: "Entry",
+		}, {
+			Decl: "func Get(ctx context.Context, p Provider, in GetInput) (Entry, error)",
+			Doc:  "Get is each part that osapi keeps of an interface.",
+			Kind: "func",
+			Name: "Get",
+		}, {
+			Decl: "type GetInput struct {\n\tName string `json:\"name\" validate:\"required,interface_name\" doc:\"The interface, such as eth0\"`\n}",
+			Doc:  "GetInput names the interface whose parts to read.",
+			Kind: "type",
+			Name: "GetInput",
+		}, {
+			Decl: "type Part string",
+			Doc:  "Part is one part of the config of an interface. The interface behavior owns the config part, the dns behavior the dns part, and the route behavior the routes part.",
+			Kind: "type",
+			Name: "Part",
+		}, {
+			Decl: "const PartConfig Part = \"config\"",
+			Doc:  "The values of Part.",
+			Kind: "const",
+			Name: "PartConfig",
+		}, {
+			Decl: "const PartDNS Part = \"dns\"",
+			Doc:  "The values of Part.",
+			Kind: "const",
+			Name: "PartDNS",
+		}, {
+			Decl: "const PartRoutes Part = \"routes\"",
+			Doc:  "The values of Part.",
+			Kind: "const",
+			Name: "PartRoutes",
+		}, {
+			Decl: "func (Part).Valid() bool",
+			Doc:  "Valid reports whether p is one of the values.",
+			Kind: "method",
+			Name: "Part.Valid",
+		}, {
+			Decl: "func (Part).Values() []Part",
+			Doc:  "Values are the parts of the config of an interface.",
+			Kind: "method",
+			Name: "Part.Values",
+		}, {
+			Decl: "type Provider interface {\n\t// Get is each part that osapi keeps of the interface.\n\tGet(ctx context.Context, name string) (Entry, error)\n\t// Set writes the one part of in, validates the config and applies it. It\n\t// changes nothing when the part is already as in has it.\n\tSet(ctx context.Context, in UpdateInput) (bool, error)\n\t// Remove drops the part of the interface and applies what is left.\n\tRemove(ctx context.Context, name string, part Part) (bool, error)\n}",
+			Doc:  "Provider reads, writes and removes the parts of the config of an interface, with the network program of its family.",
+			Kind: "type",
+			Name: "Provider",
+		}, {
+			Decl: "type ReadInput struct {\n\tPath string `json:\"path\"`\n}",
+			Doc:  "ReadInput is the input of the read step: one of osapi's netplan files or keyfiles.",
+			Kind: "type",
+			Name: "ReadInput",
+		}, {
+			Decl: "type ReadResult struct {\n\t// Exists is false when the host has no such file.\n\tExists bool `json:\"exists\"`\n\t// Content is the file, as osapi wrote it.\n\tContent []byte `json:\"content\"`\n\t// Mode is the permission bits of the file.\n\tMode uint32 `json:\"mode\"`\n}",
+			Doc:  "ReadResult is the output of the read step. osapi keeps its netplan files and keyfiles 0600 and root's, so the agent reads them through it.",
+			Kind: "type",
+			Name: "ReadResult",
+		}, {
+			Decl: "func ReadStep(_ context.Context, h github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Host, in ReadInput) (ReadResult, error)",
+			Doc:  "ReadStep reads one of osapi's netplan files or keyfiles as root. It refuses a path that is not a regular file, such as a link, as the filesystem of the step does.",
+			Kind: "func",
+			Name: "ReadStep",
+		}, {
+			Decl: "type Result struct {\n\tName    string `json:\"name\"    doc:\"The interface\"`\n\tPart    Part   `json:\"part\"    doc:\"The part\"`\n\tChanged bool   `json:\"changed\" doc:\"Whether the host changed\"`\n}",
+			Doc:  "Result is the interface after a write or a removal of a part.",
+			Kind: "type",
+			Name: "Result",
+		}, {
+			Decl: "func Delete(ctx context.Context, p Provider, in DeleteInput) (Result, error)",
+			Doc:  "Delete removes one part of the config of an interface, and applies what is left.",
+			Kind: "func",
+			Name: "Delete",
+		}, {
+			Decl: "func Update(ctx context.Context, p Provider, in UpdateInput) (Result, error)",
+			Doc:  "Update writes one part of the config of an interface and applies it.",
+			Kind: "func",
+			Name: "Update",
+		}, {
+			Decl: "type Route struct {\n\tDestination string `json:\"destination\"      validate:\"required,cidr\"                  doc:\"Where the route goes, in CIDR notation, such as 203.0.113.0/24\"`\n\tVia         string `json:\"via\"              validate:\"required,ip\"                    doc:\"The gateway, an address of the destination's family, such as 192.0.2.1\"`\n\tMetric      int    `json:\"metric,omitempty\" validate:\"omitempty,min=0,max=4294967295\" doc:\"The metric; none when it is 0\"`\n}",
+			Doc:  "Route is one route of the routes part.",
+			Kind: "type",
+			Name: "Route",
+		}, {
+			Decl: "type UpdateInput struct {\n\tName     string            `json:\"name\"               validate:\"required,interface_name\"                                            doc:\"The interface, such as eth0\"                                                            telemetry:\"attr\"`\n\tConfig   *Config           `json:\"config,omitempty\"   validate:\"required_without_all=DNS Routes,excluded_with=DNS Routes,omitempty\" doc:\"The config part, from the interface behavior\"`\n\tDNS      *DNS              `json:\"dns,omitempty\"      validate:\"excluded_with=Routes,omitempty\"                                     doc:\"The dns part, from the dns behavior\"`\n\tRoutes   []Route           `json:\"routes,omitempty\"   validate:\"omitnil,min=1,dive\"                                                 doc:\"The routes part, from the route behavior: each route that osapi keeps of the interface\"`\n\tMetadata map[string]string `json:\"metadata,omitempty\" validate:\"omitempty\"                                                          doc:\"What the caller keeps in the record of the part's file\"`\n}",
+			Doc:  "UpdateInput sets one part of the config of an interface: exactly one of Config, DNS and Routes. A routes part has at least one route, so a given Routes is a part.",
+			Kind: "type",
+			Name: "UpdateInput",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig",
+		Synopsis: "Package netconfig is the netconfig behavior: the network config of an interface that osapi keeps, in parts that the dns, interface and route behaviors write, applied with the network program of the host's family.",
+	}, {
+		Doc:  "Package object is the object behavior: the objects of the Object Store of\nthe fleet, which other behaviors read, such as the content of a file.",
+		Name: "object",
+		Names: []NameSpec{{
+			Decl: "var Behavior *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior",
+			Doc:  "Behavior reads the objects of the object store of the fleet: the files that a person uploads once with osapi client file upload, and that behaviors deploy by name. It is a building block: a behavior that deploys a file requires it, gets the content with it, and writes the content with managedfile.",
+			Kind: "var",
+			Name: "Behavior",
+		}, {
+			Decl: "type GetInput struct {\n\tName string `json:\"name\" validate:\"required,min=1,max=255\" doc:\"The name of the object, as osapi client file upload stored it, such as nginx.conf\" telemetry:\"attr\"`\n}",
+			Doc:  "GetInput names the object to read.",
+			Kind: "type",
+			Name: "GetInput",
+		}, {
+			Decl: "type Object struct {\n\tName        string            `json:\"name\"         doc:\"The name of the object\"`\n\tContent     string            `json:\"content\"      doc:\"The content of the object\"`\n\tContentType types.ContentType `json:\"content_type\" doc:\"raw, or template for an object whose content is a Go template\"`\n\tSHA256      string            `json:\"sha256\"       doc:\"The SHA-256 of the content, in hex\"`\n}",
+			Doc:  "Object is an object of the object store.",
+			Kind: "type",
+			Name: "Object",
+		}, {
+			Decl: "func Get(ctx context.Context, p Provider, in GetInput) (Object, error)",
+			Doc:  "Get is an object of the object store.",
+			Kind: "func",
+			Name: "Get",
+		}, {
+			Decl: "type Provider interface {\n\t// Object is the object name.\n\tObject(ctx context.Context, name string) (Object, error)\n}",
+			Doc:  "Provider reads the objects of the object store of the fleet.",
+			Kind: "type",
+			Name: "Provider",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object",
+		Synopsis: "Package object is the object behavior: the objects of the Object Store of the fleet, which other behaviors read, such as the content of a file.",
+	}, {
 		Doc:  "Package endpoint is the DSL of an osapi endpoint group: the routes of the\ncontroller that are not the methods of a behavior, such as the Cluster\nspec. A group is a Go value, and osapi builds each other part from it: the\nroutes, the permission of each one, the API spec, the CLI commands and\ntheir docs pages.\n\nThe built-in groups of osapi and the groups of an extension are written\nwith this package in the same way:\n\n\tvar Group = endpoint.Register(endpoint.Define(\n\t\t\"acme.notes\", \"The notes of the fleet\",\n\t\tendpoint.Area(types.AreaFleet),\n\t\tendpoint.Tag(\"acme_notes\", \"Notes\", \"Read the notes of the fleet.\"),\n\t\tendpoint.Uses[Deps](),\n\t\tendpoint.Get[GetInput, Notes](\"get\").\n\t\t\tHandle(Get).\n\t\t\tID(\"GetAcmeNotes\").\n\t\t\tDescribe(\"Get the notes\").\n\t\t\tReturns(\"The notes.\"),\n\t))\n\nA method is a function of its deps, its input and its output: Handle\nnames it. The controller gives the deps of the group, the struct that\nUses names, when it starts.",
 		Name: "endpoint",
 		Names: []NameSpec{{

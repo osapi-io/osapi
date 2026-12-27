@@ -24,8 +24,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
 // Provider is what each platform implements.

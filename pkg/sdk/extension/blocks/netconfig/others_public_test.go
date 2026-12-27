@@ -25,7 +25,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 )
 
 type OthersPublicTestSuite struct {

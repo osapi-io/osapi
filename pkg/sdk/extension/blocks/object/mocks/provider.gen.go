@@ -13,7 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
-	object "github.com/osapi-io/osapi/internal/behaviors/object"
+	object "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
 	gomock "go.uber.org/mock/gomock"
 )
 

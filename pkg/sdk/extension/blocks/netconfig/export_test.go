@@ -20,6 +20,9 @@
 
 package netconfig
 
+// ExportDestroyCheckpoint exposes destroyCheckpoint for testing.
+var ExportDestroyCheckpoint = destroyCheckpoint
+
 // ExportNewDebian exposes newDebian for testing.
 var ExportNewDebian = newDebian
 

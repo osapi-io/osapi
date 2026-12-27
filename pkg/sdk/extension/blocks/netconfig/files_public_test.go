@@ -39,13 +39,13 @@ import (
 	"go.uber.org/mock/gomock"
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	managedfilemocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

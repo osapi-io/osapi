@@ -34,7 +34,6 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
@@ -46,7 +45,7 @@ var marshalJSON = json.Marshal
 // the file state store, keyed by the machine ID of the host and the path.
 type debian struct {
 	fs     avfs.VFS
-	state  provider.FileState
+	state  behavior.FileState
 	bucket string
 	exec   behavior.Exec
 	// machineID is the host's machine ID, which keys each record. A rename
@@ -66,7 +65,7 @@ type debian struct {
 // hand-written domains that write managed files build one with it.
 func NewDebian(
 	fs avfs.VFS,
-	state provider.FileState,
+	state behavior.FileState,
 	bucket string,
 	exec behavior.Exec,
 	machineID func() string,

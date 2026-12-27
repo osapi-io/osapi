@@ -27,8 +27,8 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 )
 
 // linux reads through gohai, and sets the resolvers as the dns part of the
