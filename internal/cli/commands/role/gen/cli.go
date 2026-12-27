@@ -5,32 +5,31 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var roleListCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi controller role list\n\x1b[1;38;2;0;213;255mRoles (7):\x1b[0m\n  \x1b[38;2;10;143;176mNAME        \x1b[0m\x1b[38;2;10;143;176mSOURCE    \x1b[0m\x1b[38;2;10;143;176mPRIVILEGED GRANTS\x1b[0m\n  \x1b[1madmin\x1b[0m       built-in  none\n  \x1b[1moperator\x1b[0m    built-in  none\n  \x1b[1mautomation\x1b[0m  built-in  none\n  \x1b[1mauditor\x1b[0m     built-in  none\n  \x1b[1mread\x1b[0m        built-in  none\n  \x1b[1mobserver\x1b[0m    built-in  none\n  \x1b[1mdns-ops\x1b[0m     config    dns:write\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"admin\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"operator\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"automation\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"auditor\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"read\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"observer\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"dns-ops\",\n      \"source\": \"config\",\n      \"permissions\": null,\n      \"privileged\": [\n        \"dns:write\"\n      ]\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi controller role list\n\x1b[1;38;2;0;213;255mRoles (7):\x1b[0m\n  \x1b[38;2;10;143;176mNAME        \x1b[0m\x1b[38;2;10;143;176mSOURCE    \x1b[0m\x1b[38;2;10;143;176mPRIVILEGED GRANTS\x1b[0m\n  \x1b[1madmin\x1b[0m       built-in  none\n  \x1b[1moperator\x1b[0m    built-in  none\n  \x1b[1mautomation\x1b[0m  built-in  none\n  \x1b[1mauditor\x1b[0m     built-in  none\n  \x1b[1mread\x1b[0m        built-in  none\n  \x1b[1mobserver\x1b[0m    built-in  none\n  \x1b[1mdns-ops\x1b[0m     config    dns:write\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"admin\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"operator\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"automation\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"auditor\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"read\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"observer\",\n      \"source\": \"built-in\",\n      \"permissions\": null,\n      \"privileged\": null\n    },\n    {\n      \"name\": \"dns-ops\",\n      \"source\": \"config\",\n      \"permissions\": null,\n      \"privileged\": [\n        \"dns:write\"\n      ]\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi controller role list\n  osapi controller role list --json",
 	Long:        "The list has the permissions of each behavior, so it is correct for the\nbinary that you run. A custom role from the config's\n`controller.api.security.roles` gets a column of its own. Without a config\nfile it shows the built-in roles only. A behavior's permissions are\n`<name>:<verb>`, such as `dns:read` and `dns:write`. A rule gives each\nbuilt-in role its permissions. Use this list, not a table in the docs.\nA permission of a custom role that no built-in role but admin grants is a\nprivileged grant.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, role.Group, "list", role.ListInput{})
+		return command.Run(cmd, role.Group, "list", role.ListInput{})
 	},
 	Short: "List the roles and the permissions each grants",
 	Use:   "list",
 }
 
 var roleGetCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi controller role get --name dns-ops\n\x1b[1;38;2;0;213;255mRole:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m               dns-ops\n  \x1b[38;2;10;143;176mSource:\x1b[0m             config\n  \x1b[38;2;10;143;176mPermissions:\x1b[0m        dns:read, dns:write\n  \x1b[38;2;10;143;176mPrivileged grants:\x1b[0m  dns:write\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"dns-ops\",\n  \"source\": \"config\",\n  \"permissions\": [\n    \"dns:read\",\n    \"dns:write\"\n  ],\n  \"privileged\": [\n    \"dns:write\"\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi controller role get --name dns-ops\n\x1b[1;38;2;0;213;255mRole:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m               dns-ops\n  \x1b[38;2;10;143;176mSource:\x1b[0m             config\n  \x1b[38;2;10;143;176mPermissions:\x1b[0m        dns:read, dns:write\n  \x1b[38;2;10;143;176mPrivileged grants:\x1b[0m  dns:write\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"dns-ops\",\n  \"source\": \"config\",\n  \"permissions\": [\n    \"dns:read\",\n    \"dns:write\"\n  ],\n  \"privileged\": [\n    \"dns:write\"\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi controller role get --name dns-ops\n  osapi controller role get --name admin",
 	Long:        "A custom role that names a permission that no built-in role but admin\ngrants, such as a write that reaches root, shows it as a privileged grant.\nThe controller writes an audit entry for such a role when it starts.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		name, _ := cmd.Flags().GetString("name")
 
-		return clicommand.Run(cmd, role.Group, "get", role.GetInput{Name: name})
+		return command.Run(cmd, role.Group, "get", role.GetInput{Name: name})
 	},
 	Short: "Show a role and each permission it grants",
 	Use:   "get",
@@ -39,5 +38,5 @@ var roleGetCmd = &cobra.Command{
 func init() {
 	roleGetCmd.Flags().String("name", "", "The role, such as admin, or a custom role of the config")
 	_ = roleGetCmd.MarkFlagRequired("name")
-	clicommand.AddCommands(role.Group, roleListCmd, roleGetCmd)
+	command.AddCommands(role.Group, roleListCmd, roleGetCmd)
 }

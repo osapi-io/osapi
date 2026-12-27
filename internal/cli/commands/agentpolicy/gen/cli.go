@@ -5,32 +5,31 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentpolicy"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var policyGetCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent policy get\n;; The SELinux module of osapi, written by osapi from its behaviors.\n;; Print it with: osapi agent policy get\n\n;; systemd makes the mount point of each path that a unit of the root\n;; broker binds into its empty /etc, and mounts on it.\n(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kind\": \"selinux\",\n  \"name\": \"osapi\",\n  \"policy\": \";; The SELinux module of osapi, written by osapi from its behaviors.\\n;; Print it with: osapi agent policy get\\n\\n;; systemd makes the mount point of each path that a unit of the root\\n;; broker binds into its empty /etc, and mounts on it.\\n(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))\\n\"\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi agent policy get --kind apparmor\n# The AppArmor profile of the osapi agent, written by osapi from its\n# behaviors. Print it with: osapi agent policy get --kind apparmor\n\nabi <abi/3.0>,\n\ninclude <tunables/global>\n\nprofile osapi-agent flags=(attach_disconnected) {\n  include <abstractions/base>\n\n  /etc/os-release{,/**} r,\n}\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kind\": \"apparmor\",\n  \"name\": \"osapi-agent\",\n  \"policy\": \"# The AppArmor profile of the osapi agent, written by osapi from its\\n# behaviors. Print it with: osapi agent policy get --kind apparmor\\n\\nabi \\u003cabi/3.0\\u003e,\\n\\ninclude \\u003ctunables/global\\u003e\\n\\nprofile osapi-agent flags=(attach_disconnected) {\\n  include \\u003cabstractions/base\\u003e\\n\\n  /etc/os-release{,/**} r,\\n}\\n\"\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi agent policy get\n;; The SELinux module of osapi, written by osapi from its behaviors.\n;; Print it with: osapi agent policy get\n\n;; systemd makes the mount point of each path that a unit of the root\n;; broker binds into its empty /etc, and mounts on it.\n(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kind\": \"selinux\",\n  \"name\": \"osapi\",\n  \"policy\": \";; The SELinux module of osapi, written by osapi from its behaviors.\\n;; Print it with: osapi agent policy get\\n\\n;; systemd makes the mount point of each path that a unit of the root\\n;; broker binds into its empty /etc, and mounts on it.\\n(optional osapi_mount_net_conf_t_file (allow init_t net_conf_t (file (create getattr setattr open read mounton))))\\n\"\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi agent policy get --kind apparmor\n# The AppArmor profile of the osapi agent, written by osapi from its\n# behaviors. Print it with: osapi agent policy get --kind apparmor\n\nabi <abi/3.0>,\n\ninclude <tunables/global>\n\nprofile osapi-agent flags=(attach_disconnected) {\n  include <abstractions/base>\n\n  /etc/os-release{,/**} r,\n}\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kind\": \"apparmor\",\n  \"name\": \"osapi-agent\",\n  \"policy\": \"# The AppArmor profile of the osapi agent, written by osapi from its\\n# behaviors. Print it with: osapi agent policy get --kind apparmor\\n\\nabi \\u003cabi/3.0\\u003e,\\n\\ninclude \\u003ctunables/global\\u003e\\n\\nprofile osapi-agent flags=(attach_disconnected) {\\n  include \\u003cabstractions/base\\u003e\\n\\n  /etc/os-release{,/**} r,\\n}\\n\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi agent policy get\n  osapi agent policy get --kind apparmor",
 	Long:        "It prints the module in CIL, as install writes it. semodule -i loads it\nwith no compiler. With --kind apparmor, it prints the profile of the agent,\nwhich apparmor_parser loads.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		kind, _ := cmd.Flags().GetString("kind")
 
-		return clicommand.Run(cmd, agentpolicy.Group, "get", agentpolicy.GetInput{Kind: kind})
+		return command.Run(cmd, agentpolicy.Group, "get", agentpolicy.GetInput{Kind: kind})
 	},
 	Short: "Print the SELinux module that osapi install loads, or the AppArmor profile of the agent",
 	Use:   "get",
 }
 
 var policyStatusCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent policy status\n\x1b[1;38;2;0;213;255mPolicy:\x1b[0m\n  \x1b[38;2;10;143;176mSelinux:\x1b[0m         enforcing\n  \x1b[38;2;10;143;176mModule:\x1b[0m          osapi\n  \x1b[38;2;10;143;176mLoaded:\x1b[0m          yes\n  \x1b[38;2;10;143;176mApparmor:\x1b[0m        absent\n  \x1b[38;2;10;143;176mProfile:\x1b[0m         osapi-agent\n  \x1b[38;2;10;143;176mProfile loaded:\x1b[0m  no\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"selinux\": \"enforcing\",\n  \"module\": \"osapi\",\n  \"loaded\": true,\n  \"apparmor\": \"absent\",\n  \"profile\": \"osapi-agent\",\n  \"profile_loaded\": false\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi agent policy status\n\x1b[1;38;2;0;213;255mPolicy:\x1b[0m\n  \x1b[38;2;10;143;176mSelinux:\x1b[0m         enforcing\n  \x1b[38;2;10;143;176mModule:\x1b[0m          osapi\n  \x1b[38;2;10;143;176mLoaded:\x1b[0m          yes\n  \x1b[38;2;10;143;176mApparmor:\x1b[0m        absent\n  \x1b[38;2;10;143;176mProfile:\x1b[0m         osapi-agent\n  \x1b[38;2;10;143;176mProfile loaded:\x1b[0m  no\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"selinux\": \"enforcing\",\n  \"module\": \"osapi\",\n  \"loaded\": true,\n  \"apparmor\": \"absent\",\n  \"profile\": \"osapi-agent\",\n  \"profile_loaded\": false\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi agent policy status\n  osapi agent policy status --json",
 	Long:        "Run this as root on the host: only root reads the store of the policy.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, agentpolicy.Group, "status", agentpolicy.StatusInput{})
+		return command.Run(cmd, agentpolicy.Group, "status", agentpolicy.StatusInput{})
 	},
 	Short: "Tell whether SELinux enforces on this host and whether the module is loaded",
 	Use:   "status",
@@ -38,5 +37,5 @@ var policyStatusCmd = &cobra.Command{
 
 func init() {
 	policyGetCmd.Flags().String("kind", "selinux", "The policy: selinux, the module that osapi install loads on Fedora, RHEL and SUSE, or apparmor, the profile of the agent on Debian and Ubuntu")
-	clicommand.AddCommands(agentpolicy.Group, policyGetCmd, policyStatusCmd)
+	command.AddCommands(agentpolicy.Group, policyGetCmd, policyStatusCmd)
 }

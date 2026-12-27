@@ -5,32 +5,31 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/config"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var configListCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi config list\n\x1b[1;38;2;0;213;255mSettings (3):\x1b[0m\n  \x1b[38;2;10;143;176mKEY                                   \x1b[0m\x1b[38;2;10;143;176mVALUE     \x1b[0m\x1b[38;2;10;143;176mSOURCE   \x1b[0m\x1b[38;2;10;143;176mENV\x1b[0m\n  controller.api.port                   8080      file     OSAPI_CONTROLLER_API_PORT\n  controller.api.security.signing_keys  ********  env      OSAPI_CONTROLLER_API_SECURITY_SIGNING_KEYS\n  nats.server.port                      4222      default  OSAPI_NATS_SERVER_PORT\n  \x1b[38;2;10;143;176mFile:\x1b[0m  /etc/osapi/osapi.yaml\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"items\": [\n    {\n      \"name\": \"controller.api.port\",\n      \"value\": 8080,\n      \"source\": \"file\",\n      \"env\": \"OSAPI_CONTROLLER_API_PORT\",\n      \"type\": \"int\",\n      \"default\": 8080,\n      \"validate\": \"min=1,max=65535\",\n      \"doc\": \"Port the REST API server listens on.\"\n    },\n    {\n      \"name\": \"controller.api.security.signing_keys\",\n      \"value\": \"********\",\n      \"source\": \"env\",\n      \"env\": \"OSAPI_CONTROLLER_API_SECURITY_SIGNING_KEYS\",\n      \"type\": \"list\",\n      \"secret\": true\n    },\n    {\n      \"name\": \"nats.server.port\",\n      \"value\": 4222,\n      \"source\": \"default\",\n      \"env\": \"OSAPI_NATS_SERVER_PORT\",\n      \"type\": \"int\",\n      \"default\": 4222\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi config list\n\x1b[1;38;2;0;213;255mSettings (3):\x1b[0m\n  \x1b[38;2;10;143;176mKEY                                   \x1b[0m\x1b[38;2;10;143;176mVALUE     \x1b[0m\x1b[38;2;10;143;176mSOURCE   \x1b[0m\x1b[38;2;10;143;176mENV\x1b[0m\n  controller.api.port                   8080      file     OSAPI_CONTROLLER_API_PORT\n  controller.api.security.signing_keys  ********  env      OSAPI_CONTROLLER_API_SECURITY_SIGNING_KEYS\n  nats.server.port                      4222      default  OSAPI_NATS_SERVER_PORT\n  \x1b[38;2;10;143;176mFile:\x1b[0m  /etc/osapi/osapi.yaml\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"items\": [\n    {\n      \"name\": \"controller.api.port\",\n      \"value\": 8080,\n      \"source\": \"file\",\n      \"env\": \"OSAPI_CONTROLLER_API_PORT\",\n      \"type\": \"int\",\n      \"default\": 8080,\n      \"validate\": \"min=1,max=65535\",\n      \"doc\": \"Port the REST API server listens on.\"\n    },\n    {\n      \"name\": \"controller.api.security.signing_keys\",\n      \"value\": \"********\",\n      \"source\": \"env\",\n      \"env\": \"OSAPI_CONTROLLER_API_SECURITY_SIGNING_KEYS\",\n      \"type\": \"list\",\n      \"secret\": true\n    },\n    {\n      \"name\": \"nats.server.port\",\n      \"value\": 4222,\n      \"source\": \"default\",\n      \"env\": \"OSAPI_NATS_SERVER_PORT\",\n      \"type\": \"int\",\n      \"default\": 4222\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi config list\n  osapi config list -f ./osapi.yaml --json",
 	Long:        "Each value shows where it came from: `env`, `file`, `default` or `unset`.\nThe file and the environment are read the way each process reads them.\nWithout a config file, the values are the defaults and the environment.\nPasswords, signing keys and tokens print as `********`. `--json` carries the\ntype, the default, the rules and the description of each key as well.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, config.Group, "list", config.ListInput{})
+		return command.Run(cmd, config.Group, "list", config.ListInput{})
 	},
 	Short: "List every setting, its value in effect and where it came from",
 	Use:   "list",
 }
 
 var configGetCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi config get --key controller.api.port\n\x1b[1;38;2;0;213;255mConfig:\x1b[0m\n  \x1b[38;2;176;48;176mFile:\x1b[0m  /etc/osapi/osapi.yaml\n\n\x1b[1;38;2;255;0;255mSetting:\x1b[0m\n  \x1b[38;2;176;48;176mKey:\x1b[0m          controller.api.port\n  \x1b[38;2;176;48;176mValue:\x1b[0m        8080\n  \x1b[38;2;176;48;176mSource:\x1b[0m       file\n  \x1b[38;2;176;48;176mEnv:\x1b[0m          OSAPI_CONTROLLER_API_PORT\n  \x1b[38;2;176;48;176mType:\x1b[0m         int\n  \x1b[38;2;176;48;176mDefault:\x1b[0m      8080\n  \x1b[38;2;176;48;176mValidate:\x1b[0m     min=1,max=65535\n  \x1b[38;2;176;48;176mDescription:\x1b[0m  Port the REST API server listens on.\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"setting\": {\n    \"name\": \"controller.api.port\",\n    \"value\": 8080,\n    \"source\": \"file\",\n    \"env\": \"OSAPI_CONTROLLER_API_PORT\",\n    \"type\": \"int\",\n    \"default\": 8080,\n    \"validate\": \"min=1,max=65535\",\n    \"doc\": \"Port the REST API server listens on.\"\n  }\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi config get --key controller.api.port\n\x1b[1;38;2;0;213;255mConfig:\x1b[0m\n  \x1b[38;2;176;48;176mFile:\x1b[0m  /etc/osapi/osapi.yaml\n\n\x1b[1;38;2;255;0;255mSetting:\x1b[0m\n  \x1b[38;2;176;48;176mKey:\x1b[0m          controller.api.port\n  \x1b[38;2;176;48;176mValue:\x1b[0m        8080\n  \x1b[38;2;176;48;176mSource:\x1b[0m       file\n  \x1b[38;2;176;48;176mEnv:\x1b[0m          OSAPI_CONTROLLER_API_PORT\n  \x1b[38;2;176;48;176mType:\x1b[0m         int\n  \x1b[38;2;176;48;176mDefault:\x1b[0m      8080\n  \x1b[38;2;176;48;176mValidate:\x1b[0m     min=1,max=65535\n  \x1b[38;2;176;48;176mDescription:\x1b[0m  Port the REST API server listens on.\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"setting\": {\n    \"name\": \"controller.api.port\",\n    \"value\": 8080,\n    \"source\": \"file\",\n    \"env\": \"OSAPI_CONTROLLER_API_PORT\",\n    \"type\": \"int\",\n    \"default\": 8080,\n    \"validate\": \"min=1,max=65535\",\n    \"doc\": \"Port the REST API server listens on.\"\n  }\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi config get --key controller.api.port\n  osapi config get --key agent.labels -f ./osapi.yaml --json",
 	Long:        "It shows the value in effect and where it came from, the environment\nvariable, the type, the default, the rules and the description. An\nenvironment variable wins over the file.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		key, _ := cmd.Flags().GetString("key")
 
-		return clicommand.Run(cmd, config.Group, "get", config.GetInput{Key: key})
+		return command.Run(cmd, config.Group, "get", config.GetInput{Key: key})
 	},
 	Short: "Show one setting in full",
 	Use:   "get",
@@ -38,14 +37,14 @@ var configGetCmd = &cobra.Command{
 
 var configSpecGetCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey: "spec",
-		reference.Result:  "The command prints:\n\n```ansi\n$ osapi config spec get\n\x1b[1;38;2;0;213;255mcontroller:\x1b[0m\n  \x1b[1mcontroller.api.port\x1b[0m\n    Port the REST API server listens on. Type: int. Default: 8080.\n    \x1b[38;2;138;138;138mUse: In osapi.yaml, or with OSAPI_CONTROLLER_API_PORT, which wins over\x1b[0m\n    \x1b[38;2;138;138;138mthe file. Rules: min=1,max=65535.\x1b[0m\n\n  \x1b[1mcontroller.ui.enabled\x1b[0m\n    Serve the embedded UI. Type: bool. Default: true.\n    \x1b[38;2;138;138;138mUse: In osapi.yaml, or with OSAPI_CONTROLLER_UI_ENABLED, which wins over\x1b[0m\n    \x1b[38;2;138;138;138mthe file.\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kinds\": [\n    {\n      \"kind\": \"controller\",\n      \"title\": \"controller\",\n      \"terms\": [\n        {\n          \"kind\": \"controller\",\n          \"name\": \"controller.api.port\",\n          \"does\": \"Port the REST API server listens on. Type: int. Default: 8080.\",\n          \"when\": \"In osapi.yaml, or with OSAPI_CONTROLLER_API_PORT, which wins over the file. Rules: min=1,max=65535.\"\n        },\n        {\n          \"kind\": \"controller\",\n          \"name\": \"controller.ui.enabled\",\n          \"does\": \"Serve the embedded UI. Type: bool. Default: true.\",\n          \"when\": \"In osapi.yaml, or with OSAPI_CONTROLLER_UI_ENABLED, which wins over the file.\"\n        }\n      ]\n    }\n  ]\n}\n```",
+		command.Result: "The command prints:\n\n```ansi\n$ osapi config spec get\n\x1b[1;38;2;0;213;255mcontroller:\x1b[0m\n  \x1b[1mcontroller.api.port\x1b[0m\n    Port the REST API server listens on. Type: int. Default: 8080.\n    \x1b[38;2;138;138;138mUse: In osapi.yaml, or with OSAPI_CONTROLLER_API_PORT, which wins over\x1b[0m\n    \x1b[38;2;138;138;138mthe file. Rules: min=1,max=65535.\x1b[0m\n\n  \x1b[1mcontroller.ui.enabled\x1b[0m\n    Serve the embedded UI. Type: bool. Default: true.\n    \x1b[38;2;138;138;138mUse: In osapi.yaml, or with OSAPI_CONTROLLER_UI_ENABLED, which wins over\x1b[0m\n    \x1b[38;2;138;138;138mthe file.\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kinds\": [\n    {\n      \"kind\": \"controller\",\n      \"title\": \"controller\",\n      \"terms\": [\n        {\n          \"kind\": \"controller\",\n          \"name\": \"controller.api.port\",\n          \"does\": \"Port the REST API server listens on. Type: int. Default: 8080.\",\n          \"when\": \"In osapi.yaml, or with OSAPI_CONTROLLER_API_PORT, which wins over the file. Rules: min=1,max=65535.\"\n        },\n        {\n          \"kind\": \"controller\",\n          \"name\": \"controller.ui.enabled\",\n          \"does\": \"Serve the embedded UI. Type: bool. Default: true.\",\n          \"when\": \"In osapi.yaml, or with OSAPI_CONTROLLER_UI_ENABLED, which wins over the file.\"\n        }\n      ]\n    }\n  ]\n}\n```",
+		command.SubKey: "spec",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi config spec get\n  osapi config spec get --json",
 	Long:    "The list comes from this binary. Thus it agrees with the build that you run.\nA section for each top word of a key, such as controller. `osapi config get\n--key <key>` shows one key with its value in effect.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, config.Group, "spec get", config.SpecInput{})
+		return command.Run(cmd, config.Group, "spec get", config.SpecInput{})
 	},
 	Short: "Print the config file: each key, what it does, its type, default and rules",
 	Use:   "get",
@@ -53,26 +52,26 @@ var configSpecGetCmd = &cobra.Command{
 
 var configDefaultGetCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey: "default",
-		reference.Result:  "The command prints:\n\n```ansi\n$ osapi config default get\ncontroller:\n  api:\n    # Port the REST API server listens on.\n    port: 8080\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"content\": \"controller:\\n  api:\\n    # Port the REST API server listens on.\\n    port: 8080\\n\"\n}\n```",
+		command.Result: "The command prints:\n\n```ansi\n$ osapi config default get\ncontroller:\n  api:\n    # Port the REST API server listens on.\n    port: 8080\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"content\": \"controller:\\n  api:\\n    # Port the REST API server listens on.\\n    port: 8080\\n\"\n}\n```",
+		command.SubKey: "default",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi config default get\n  osapi config default get > osapi.yaml",
 	Long:    "Each key has its doc above it. A key with no default is a choice of the\noperator, commented out with why. Keep only the keys that you change: a\nconfig file needs no other. The defaults come from the definition that owns\neach section, such as controller start, so this is never out of date.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, config.Group, "default get", config.DefaultInput{})
+		return command.Run(cmd, config.Group, "default get", config.DefaultInput{})
 	},
 	Short: "Print the whole config, each key at its default, as YAML",
 	Use:   "get",
 }
 
 var configValidateCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi config validate\n\x1b[1;38;2;0;213;255mConfig:\x1b[0m\n  \x1b[38;2;10;143;176mFile:\x1b[0m   /etc/osapi/osapi.yaml\n  \x1b[38;2;10;143;176mValid:\x1b[0m  yes\n\n\x1b[1;38;2;255;0;255mProblems (0):\x1b[0m\n  \x1b[38;2;138;138;138mNone.\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"valid\": true,\n  \"problems\": []\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi config validate\n\x1b[1;38;2;0;213;255mConfig:\x1b[0m\n  \x1b[38;2;10;143;176mFile:\x1b[0m   /etc/osapi/osapi.yaml\n  \x1b[38;2;10;143;176mValid:\x1b[0m  yes\n\n\x1b[1;38;2;255;0;255mProblems (0):\x1b[0m\n  \x1b[38;2;138;138;138mNone.\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"file\": \"/etc/osapi/osapi.yaml\",\n  \"valid\": true,\n  \"problems\": []\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi config validate\n  osapi config validate -f ./osapi.yaml --json",
 	Long:        "The command starts nothing. It exits 1 when the config is not valid, and\nlists each problem with its rule, the key and the message, then the fix of\neach rule. Each problem in `--json` has `rule`, `key` (when the problem is\nabout one key), `message` and `fix`. `osapi config list` shows each key,\nwith its type, rule and default.\n\nThe rules:\n\n- `file`: The config file exists, and osapi can read it. Fix: Give the path with -f, or put the file at /etc/osapi/osapi.yaml. Check that the user that runs osapi can read it.\n- `parse`: The file is YAML, and each value has the type of its key. Fix: Correct the YAML at the line that the message names. osapi config list shows the type of each key.\n- `value`: Each value passes the validate rule of its key, with the defaults and the environment applied. Fix: Set the key to a value that its rule allows. osapi config get --key <key> shows its rule, type and default.\n- `setting`: Each setting of a behavior, under behaviors.<name>, passes its validate rule. Fix: Set the key to a value that its rule allows. osapi dsl behavior get --name <name> lists the settings of the behavior.\n- `bucket`: Each NATS bucket has its own name. A shared bucket mixes the keys of two roles. Fix: Give one of the two keys that the message names a different bucket.\n- `urls`: Each list of NATS URLs, controller.nats.urls, agent.nats.urls and controller.join.urls, has one scheme. tls:// goes with tls.enabled: true of its connection. A URL has no user and no password. Fix: Give each URL of the list the scheme of the others, set tls.enabled to agree with it, and give a user or a password in auth.\n- `vault`: Each vault of controller.secrets.vaults has its own name and its own key_file, a type of vault that osapi knows, a config block that its type takes, and what its type needs, such as the key of a nats vault. Fix: Correct the vault that the message names. osapi config get --key controller.secrets.vaults describes a vault, and the message names the types and the settings that there are.\n- `reference`: Each reference, secret://<vault>/<key>, is in a secret field that can take one, and names a vault of controller.secrets.vaults and a key of 1 to 128 letters, digits, - or _. A NATS password cannot be a reference, because osapi needs it to connect to NATS before it can read a vault. Fix: Add the vault that the reference names to controller.secrets.vaults, or correct the reference. For a NATS password, put the value in the file or in its environment variable.\n- `key`: Each key of the file is a key of osapi, as osapi config list shows them. A misspelled key, or a key that a release removed, does nothing. Fix: Correct the name of the key, or remove it. osapi config list shows each key.\n",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, config.Group, "validate", config.ValidateInput{})
+		return command.Run(cmd, config.Group, "validate", config.ValidateInput{})
 	},
 	Short: "Check a config file before osapi starts with it",
 	Use:   "validate",
@@ -81,5 +80,5 @@ var configValidateCmd = &cobra.Command{
 func init() {
 	configGetCmd.Flags().String("key", "", "The setting to show, such as controller.api.port")
 	_ = configGetCmd.MarkFlagRequired("key")
-	clicommand.AddCommands(config.Group, configListCmd, configGetCmd, configSpecGetCmd, configDefaultGetCmd, configValidateCmd)
+	command.AddCommands(config.Group, configListCmd, configGetCmd, configSpecGetCmd, configDefaultGetCmd, configValidateCmd)
 }

@@ -44,14 +44,12 @@ import (
 
 const (
 	// commandPath is the command layer, which registers the generated
-	// commands and reads their files.
-	commandPath = "github.com/osapi-io/osapi/internal/cli/command"
+	// commands, reads their files and names their annotations.
+	commandPath = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 	// runPath is the endpoint layer's runner: its Run sends a command's
 	// request. A local group's command calls the command layer's Run.
-	runPath       = "github.com/osapi-io/osapi/internal/controller/endpoint/command"
-	referencePath = "github.com/osapi-io/osapi/internal/cli/reference"
-	cobraPath     = "github.com/spf13/cobra"
-	configPath    = "github.com/osapi-io/osapi/internal/config"
+	runPath   = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
+	cobraPath = "github.com/spf13/cobra"
 )
 
 // Commands writes gen/cli.go: one cobra command for each method, with its help,
@@ -64,11 +62,13 @@ func Commands(
 	group jen.Code,
 ) {
 	_, isLocal := g.(*command.LocalGroup)
-	f.ImportAlias(commandPath, "clicommand")
+	f.ImportName(commandPath, "command")
+	// A named string type of the command layer, such as command.Parent, is
+	// an input of a local group of osapi.
+	f.ImportAlias("github.com/osapi-io/osapi/internal/cli/command", "clicommand")
 	if !isLocal {
-		f.ImportAlias(runPath, "endpointcommand")
+		f.ImportName(runPath, "apicommand")
 	}
-	f.ImportName(referencePath, "reference")
 	f.ImportName(cobraPath, "cobra")
 
 	var inits []jen.Code
@@ -98,9 +98,10 @@ func Commands(
 			}
 			kind, zero := flagKind(fld.Type, fld.Tag)
 			local := lowerFirst(fld.Name)
-			// A local that is a keyword, or the name of the group's package,
-			// would hide it.
-			if token.IsKeyword(local) || local == g.GroupName() {
+			// A local that is a keyword, or the name of the group's package
+			// or of a package that the file calls, would hide it.
+			if token.IsKeyword(local) || local == g.GroupName() ||
+				local == "command" || local == "apicommand" {
 				local += "Flag"
 			}
 			read := jen.List(jen.Id(local), jen.Id("_")).Op(":=").
@@ -224,7 +225,7 @@ func Commands(
 				for _, k := range keys {
 					args = append(args, jen.Lit(k))
 				}
-				inits = append(inits, jen.Qual(configPath, "BindFlags").Call(args...))
+				inits = append(inits, jen.Qual(commandPath, "BindFlags").Call(args...))
 			}
 		}
 		run = append(run, call)
@@ -279,17 +280,17 @@ func Commands(
 		}
 		notes := jen.Dict{}
 		if perm := g.CommandPermission(m); perm != "" {
-			notes[jen.Qual(referencePath, "Permission")] = jen.Lit(string(perm))
+			notes[jen.Qual(commandPath, "Permission")] = jen.Lit(string(perm))
 		}
 		if n := m.PageNotes(); n != "" {
-			notes[jen.Qual(referencePath, "Notes")] = jen.Lit(n)
+			notes[jen.Qual(commandPath, "Notes")] = jen.Lit(n)
 		}
 		result := Outputs(g, m, strings.TrimSpace(under+path))
 		if r := m.PageResult(); r != "" {
 			result = strings.TrimSpace(result + "\n\n" + r)
 		}
 		if result != "" {
-			notes[jen.Qual(referencePath, "Result")] = jen.Lit(result)
+			notes[jen.Qual(commandPath, "Result")] = jen.Lit(result)
 		}
 		if sub := m.SubPath(); sub != "" && sub != m.CommandName() {
 			notes[jen.Qual(commandPath, "SubKey")] = jen.Lit(sub)

@@ -26,10 +26,8 @@ import (
 
 const (
 	cobraPath       = "github.com/spf13/cobra"
-	commandPath     = "github.com/osapi-io/osapi/internal/behavior/command"
-	commandtestPath = "github.com/osapi-io/osapi/internal/behavior/command/commandtest"
+	commandtestPath = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/commandtest"
 	suitePath       = "github.com/stretchr/testify/suite"
-	referencePath   = "github.com/osapi-io/osapi/internal/cli/reference"
 )
 
 // served is the gen package of each behavior with an API or a CLI, which

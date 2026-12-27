@@ -5,24 +5,23 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/cli/reference"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/file"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var fileListCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "file:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file list\n\x1b[1;38;2;0;213;255mFiles (2):\x1b[0m\n  \x1b[38;2;10;143;176mNAME           \x1b[0m\x1b[38;2;10;143;176mSHA256                                                            \x1b[0m\x1b[38;2;10;143;176mSIZE    \x1b[0m\x1b[38;2;10;143;176mSOURCE\x1b[0m\n  \x1b[1mapp.conf\x1b[0m       a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5  1.0 KB  user\n  \x1b[1mapp.conf.tmpl\x1b[0m  7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8  512 B   user\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"app.conf\",\n      \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n      \"size\": 1024,\n      \"content_type\": \"raw\",\n      \"source\": \"user\"\n    },\n    {\n      \"name\": \"app.conf.tmpl\",\n      \"sha256\": \"7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\",\n      \"size\": 512,\n      \"content_type\": \"template\",\n      \"source\": \"user\"\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.Permission: "file:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file list\n\x1b[1;38;2;0;213;255mFiles (2):\x1b[0m\n  \x1b[38;2;10;143;176mNAME           \x1b[0m\x1b[38;2;10;143;176mSHA256                                                            \x1b[0m\x1b[38;2;10;143;176mSIZE    \x1b[0m\x1b[38;2;10;143;176mSOURCE\x1b[0m\n  \x1b[1mapp.conf\x1b[0m       a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5  1.0 KB  user\n  \x1b[1mapp.conf.tmpl\x1b[0m  7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8  512 B   user\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"app.conf\",\n      \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n      \"size\": 1024,\n      \"content_type\": \"raw\",\n      \"source\": \"user\"\n    },\n    {\n      \"name\": \"app.conf.tmpl\",\n      \"sha256\": \"7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\",\n      \"size\": 512,\n      \"content_type\": \"template\",\n      \"source\": \"user\"\n    }\n  ],\n  \"total_items\": 2\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file list\n  osapi client file list --json",
 	Long:    "List all files stored in the Object Store.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "list", file.ListInput{})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "list", file.ListInput{})
 	},
 	Short: "List stored files",
 	Use:   "list",
@@ -30,8 +29,8 @@ var fileListCmd = &cobra.Command{
 
 var fileUploadCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "file:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file upload --name app.conf --file /tmp/app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"changed\": true,\n  \"content_type\": \"raw\"\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi client file upload --name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf.tmpl\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\n  \x1b[38;2;10;143;176mSize:\x1b[0m          512 B\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  template\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf.tmpl\",\n  \"sha256\": \"7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\",\n  \"size\": 512,\n  \"changed\": true,\n  \"content_type\": \"template\"\n}\n```",
+		command.Permission: "file:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file upload --name app.conf --file /tmp/app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"changed\": true,\n  \"content_type\": \"raw\"\n}\n```\n\nThe command prints:\n\n```ansi\n$ osapi client file upload --name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf.tmpl\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\n  \x1b[38;2;10;143;176mSize:\x1b[0m          512 B\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  template\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf.tmpl\",\n  \"sha256\": \"7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\",\n  \"size\": 512,\n  \"changed\": true,\n  \"content_type\": \"template\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file upload --name app.conf --file /tmp/app.conf\n  osapi client file upload --name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template",
@@ -40,12 +39,12 @@ var fileUploadCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		contentType, _ := cmd.Flags().GetString("content-type")
 		fileFlag, _ := cmd.Flags().GetString("file")
-		fileFlagData, ok := clicommand.ReadFile(fileFlag)
+		fileFlagData, ok := command.ReadFile(fileFlag)
 		if !ok {
 			return
 		}
 
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "upload", file.UploadInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
 	},
 	Short: "Upload a file to the Object Store",
 	Use:   "upload",
@@ -53,8 +52,8 @@ var fileUploadCmd = &cobra.Command{
 
 var fileGetCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "file:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file get --name app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"content_type\": \"raw\"\n}\n```",
+		command.Permission: "file:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file get --name app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"content_type\": \"raw\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file get --name app.conf\n  osapi client file get --name app.conf --json",
@@ -62,7 +61,7 @@ var fileGetCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "get", file.GetInput{Name: name})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "get", file.GetInput{Name: name})
 	},
 	Short: "Get file metadata",
 	Use:   "get",
@@ -70,8 +69,8 @@ var fileGetCmd = &cobra.Command{
 
 var fileUpdateCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "file:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file update --name app.conf --file /tmp/app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"changed\": true,\n  \"content_type\": \"raw\"\n}\n```",
+		command.Permission: "file:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file update --name app.conf --file /tmp/app.conf\n\x1b[1;38;2;0;213;255mFile:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m          app.conf\n  \x1b[38;2;10;143;176mSHA256:\x1b[0m        a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\n  \x1b[38;2;10;143;176mSize:\x1b[0m          1.0 KB\n  \x1b[38;2;10;143;176mChanged:\x1b[0m       yes\n  \x1b[38;2;10;143;176mContent type:\x1b[0m  raw\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"name\": \"app.conf\",\n  \"sha256\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\",\n  \"size\": 1024,\n  \"changed\": true,\n  \"content_type\": \"raw\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file update --name app.conf --file /tmp/app.conf",
@@ -80,12 +79,12 @@ var fileUpdateCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		contentType, _ := cmd.Flags().GetString("content-type")
 		fileFlag, _ := cmd.Flags().GetString("file")
-		fileFlagData, ok := clicommand.ReadFile(fileFlag)
+		fileFlagData, ok := command.ReadFile(fileFlag)
 		if !ok {
 			return
 		}
 
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "update", file.UpdateInput{Name: name, ContentType: types.ContentType(contentType), File: fileFlagData})
 	},
 	Short: "Replace a file in the Object Store",
 	Use:   "update",
@@ -93,8 +92,8 @@ var fileUpdateCmd = &cobra.Command{
 
 var fileDeleteCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "file:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file delete --name app.conf\n\x1b[38;2;103;234;147m✓\x1b[0m app.conf deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"name\":\"app.conf\",\"result\":\"deleted\"}\n```",
+		command.Permission: "file:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file delete --name app.conf\n\x1b[38;2;103;234;147m✓\x1b[0m app.conf deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"name\":\"app.conf\",\"result\":\"deleted\"}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file delete --name app.conf\n  osapi client file delete --name app.conf --json",
@@ -102,7 +101,7 @@ var fileDeleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "delete", file.DeleteInput{Name: name})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "delete", file.DeleteInput{Name: name})
 	},
 	Short: "Delete a file from the Object Store",
 	Use:   "delete",
@@ -110,15 +109,15 @@ var fileDeleteCmd = &cobra.Command{
 
 var fileStaleCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey:    "stale",
-		reference.Permission: "file:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client file stale list\n\x1b[1;38;2;0;213;255mStale deployments (1):\x1b[0m\n  \x1b[38;2;10;143;176mOBJECT    \x1b[0m\x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mPROVIDER  \x1b[0m\x1b[38;2;10;143;176mDEPLOYED             \x1b[0m\x1b[38;2;10;143;176mDEPLOYED SHA     \x1b[0m\x1b[38;2;10;143;176mCURRENT SHA\x1b[0m\n  app.conf  \x1b[1mweb-01\x1b[0m    file      2026-01-14 16:20:00  0b1c2d3e4f5a...  a3f1c2e4b5d6...\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"object_name\": \"app.conf\",\n      \"hostname\": \"web-01\",\n      \"provider\": \"file\",\n      \"deployed_at\": \"2026-01-14T16:20:00Z\",\n      \"path\": \"/etc/app/app.conf\",\n      \"deployed_sha\": \"0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c\",\n      \"current_sha\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\"\n    }\n  ],\n  \"total_items\": 1\n}\n```",
+		command.Permission: "file:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client file stale list\n\x1b[1;38;2;0;213;255mStale deployments (1):\x1b[0m\n  \x1b[38;2;10;143;176mOBJECT    \x1b[0m\x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mPROVIDER  \x1b[0m\x1b[38;2;10;143;176mDEPLOYED             \x1b[0m\x1b[38;2;10;143;176mDEPLOYED SHA     \x1b[0m\x1b[38;2;10;143;176mCURRENT SHA\x1b[0m\n  app.conf  \x1b[1mweb-01\x1b[0m    file      2026-01-14 16:20:00  0b1c2d3e4f5a...  a3f1c2e4b5d6...\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"object_name\": \"app.conf\",\n      \"hostname\": \"web-01\",\n      \"provider\": \"file\",\n      \"deployed_at\": \"2026-01-14T16:20:00Z\",\n      \"path\": \"/etc/app/app.conf\",\n      \"deployed_sha\": \"0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c\",\n      \"current_sha\": \"a3f1c2e4b5d6978812f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2d3c4b5\"\n    }\n  ],\n  \"total_items\": 1\n}\n```",
+		command.SubKey:     "stale",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client file stale list\n  osapi client file stale list --json",
 	Long:    "The list shows the deployments whose object changed after the last\ndeploy. Those are the files that you must deploy again.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, endpoint.Lookup("file"), "stale", file.StaleInput{})
+		apicommand.Run(cmd, endpoint.Lookup("file"), "stale", file.StaleInput{})
 	},
 	Short: "List stale file deployments",
 	Use:   "list",
@@ -139,5 +138,5 @@ func init() {
 	_ = fileUpdateCmd.MarkFlagRequired("file")
 	fileDeleteCmd.Flags().String("name", "", "The name of the file in the Object Store")
 	_ = fileDeleteCmd.MarkFlagRequired("name")
-	clicommand.AddCommands(endpoint.Lookup("file"), fileListCmd, fileUploadCmd, fileGetCmd, fileUpdateCmd, fileDeleteCmd, fileStaleCmd)
+	command.AddCommands(endpoint.Lookup("file"), fileListCmd, fileUploadCmd, fileGetCmd, fileUpdateCmd, fileDeleteCmd, fileStaleCmd)
 }

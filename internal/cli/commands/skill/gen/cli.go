@@ -5,25 +5,24 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var skillListCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi skill list\n\x1b[1;38;2;0;213;255mSkills (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME              \x1b[0m\x1b[38;2;10;143;176mINSTALLED BY INIT\x1b[0m\n  \x1b[1mbuild-a-behavior\x1b[0m  no\n  \x1b[1mosapi\x1b[0m             yes\n  \x1b[1mosapi-operations\x1b[0m  yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"build-a-behavior\",\n      \"description\": \"Build or change an osapi dsl behavior.\",\n      \"init\": false,\n      \"references\": [\n        \"references/services.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi\",\n      \"description\": \"Operate a fleet of hosts through osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/behaviors.md\",\n        \"references/targets.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi-operations\",\n      \"description\": \"Run and configure the components of osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/config.md\",\n        \"references/tokens.md\"\n      ]\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi skill list\n\x1b[1;38;2;0;213;255mSkills (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME              \x1b[0m\x1b[38;2;10;143;176mINSTALLED BY INIT\x1b[0m\n  \x1b[1mbuild-a-behavior\x1b[0m  no\n  \x1b[1mosapi\x1b[0m             yes\n  \x1b[1mosapi-operations\x1b[0m  yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"build-a-behavior\",\n      \"description\": \"Build or change an osapi dsl behavior.\",\n      \"init\": false,\n      \"references\": [\n        \"references/services.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi\",\n      \"description\": \"Operate a fleet of hosts through osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/behaviors.md\",\n        \"references/targets.md\"\n      ]\n    },\n    {\n      \"name\": \"osapi-operations\",\n      \"description\": \"Run and configure the components of osapi.\",\n      \"init\": true,\n      \"references\": [\n        \"references/config.md\",\n        \"references/tokens.md\"\n      ]\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi skill list\n  osapi skill list --json",
 	Long:        "`osapi skill get --name <name>` prints one of them.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, skill.Group, "list", skill.ListInput{})
+		return command.Run(cmd, skill.Group, "list", skill.ListInput{})
 	},
 	Short: "List the skills that this binary has",
 	Use:   "list",
 }
 
 var skillGetCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi skill get --name build-a-behavior\n---\nname: build-a-behavior\ndescription: Build or change an osapi dsl behavior.\n---\n\n# Build a behavior\n\nA behavior is the typed definition under internal/behaviors/<name>/.\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"build-a-behavior\",\n  \"content\": \"---\\nname: build-a-behavior\\ndescription: Build or change an osapi dsl behavior.\\n---\\n\\n# Build a behavior\\n\\nA behavior is the typed definition under internal/behaviors/\\u003cname\\u003e/.\\n\"\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi skill get --name build-a-behavior\n---\nname: build-a-behavior\ndescription: Build or change an osapi dsl behavior.\n---\n\n# Build a behavior\n\nA behavior is the typed definition under internal/behaviors/<name>/.\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"build-a-behavior\",\n  \"content\": \"---\\nname: build-a-behavior\\ndescription: Build or change an osapi dsl behavior.\\n---\\n\\n# Build a behavior\\n\\nA behavior is the typed definition under internal/behaviors/\\u003cname\\u003e/.\\n\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi skill get --name build-a-behavior\n  osapi skill get --name build-a-behavior --reference references/services.md",
 	Long:        "It prints the file as it is. `--json` has the name, the reference and the\ncontent.",
@@ -31,23 +30,23 @@ var skillGetCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		reference, _ := cmd.Flags().GetString("reference")
 
-		return clicommand.Run(cmd, skill.Group, "get", skill.GetInput{Name: name, Reference: reference})
+		return command.Run(cmd, skill.Group, "get", skill.GetInput{Name: name, Reference: reference})
 	},
 	Short: "Print a skill, or one of its reference files",
 	Use:   "get",
 }
 
 var skillInstallCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi skill install\n\x1b[1;38;2;0;213;255mSkills:\x1b[0m\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  v1.4.0\n  \x1b[38;2;10;143;176mTools:\x1b[0m    claude\n  \x1b[38;2;10;143;176mCheck:\x1b[0m    no\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  6\n\n\x1b[1;38;2;255;0;255mFiles (6):\x1b[0m\n  \x1b[38;2;176;48;176mFILE                                                  \x1b[0m\x1b[38;2;176;48;176mSTATUS\x1b[0m\n  .claude/skills/osapi/SKILL.md                         created\n  .claude/skills/osapi/references/behaviors.md          created\n  .claude/skills/osapi-operations/SKILL.md              created\n  .claude/skills/osapi-operations/references/config.md  created\n  AGENTS.md                                             created\n  CLAUDE.md                                             updated\n\n\x1b[1;38;2;255;209;0mNext (2):\x1b[0m\n  \x1b[38;2;176;143;0mSTEP\x1b[0m\n  commit the files that changed\n  osapi skill install --tool claude --check, in CI after each upgrade of osapi\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"version\": \"v1.4.0\",\n  \"tools\": [\n    \"claude\"\n  ],\n  \"check\": false,\n  \"changed\": 6,\n  \"files\": [\n    {\n      \"path\": \".claude/skills/osapi/SKILL.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi/references/behaviors.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi-operations/SKILL.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi-operations/references/config.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \"AGENTS.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \"CLAUDE.md\",\n      \"status\": \"updated\"\n    }\n  ],\n  \"next\": [\n    {\n      \"step\": \"commit the files that changed\"\n    },\n    {\n      \"step\": \"osapi skill install --tool claude --check, in CI after each upgrade of osapi\"\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi skill install\n\x1b[1;38;2;0;213;255mSkills:\x1b[0m\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  v1.4.0\n  \x1b[38;2;10;143;176mTools:\x1b[0m    claude\n  \x1b[38;2;10;143;176mCheck:\x1b[0m    no\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  6\n\n\x1b[1;38;2;255;0;255mFiles (6):\x1b[0m\n  \x1b[38;2;176;48;176mFILE                                                  \x1b[0m\x1b[38;2;176;48;176mSTATUS\x1b[0m\n  .claude/skills/osapi/SKILL.md                         created\n  .claude/skills/osapi/references/behaviors.md          created\n  .claude/skills/osapi-operations/SKILL.md              created\n  .claude/skills/osapi-operations/references/config.md  created\n  AGENTS.md                                             created\n  CLAUDE.md                                             updated\n\n\x1b[1;38;2;255;209;0mNext (2):\x1b[0m\n  \x1b[38;2;176;143;0mSTEP\x1b[0m\n  commit the files that changed\n  osapi skill install --tool claude --check, in CI after each upgrade of osapi\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"version\": \"v1.4.0\",\n  \"tools\": [\n    \"claude\"\n  ],\n  \"check\": false,\n  \"changed\": 6,\n  \"files\": [\n    {\n      \"path\": \".claude/skills/osapi/SKILL.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi/references/behaviors.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi-operations/SKILL.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \".claude/skills/osapi-operations/references/config.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \"AGENTS.md\",\n      \"status\": \"created\"\n    },\n    {\n      \"path\": \"CLAUDE.md\",\n      \"status\": \"updated\"\n    }\n  ],\n  \"next\": [\n    {\n      \"step\": \"commit the files that changed\"\n    },\n    {\n      \"step\": \"osapi skill install --tool claude --check, in CI after each upgrade of osapi\"\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi skill install\n  osapi skill install --tool claude --tool codex\n  osapi skill install --path ./ops-repo --json\n  osapi skill install --tool claude,codex --check",
 	Long:        "The command writes the skills in this binary for each `--tool`, and the\nosapi section of `AGENTS.md`, which names the commands and the skills. For\nclaude, it also writes a section in `CLAUDE.md` that imports `AGENTS.md`,\nunless `CLAUDE.md` already imports it. It does not change text outside the\nosapi sections.\n\nRun it again after you upgrade osapi. It writes the skills again to agree\nwith the binary. It removes the files that an older version installed.\nThus the agent does not read a skill about operations that the binary does\nnot have now.\n\nWith `--check`, it changes no file. It lists each file that is not current,\nand exits 1 when there is one: run it in CI after each upgrade of osapi.\n\nIt prints each file and its status, then the steps to run next.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		path, _ := cmd.Flags().GetString("path")
-		tools := clicommand.List(cmd.Flags(), "tool")
+		tools := command.List(cmd.Flags(), "tool")
 		check, _ := cmd.Flags().GetBool("check")
 
-		return clicommand.Run(cmd, skill.Group, "install", skill.InstallInput{Path: path, Tools: clicommand.Strings[skill.Tool](tools), Check: check})
+		return command.Run(cmd, skill.Group, "install", skill.InstallInput{Path: path, Tools: command.Strings[skill.Tool](tools), Check: check})
 	},
 	Short: "Install the skills of this binary into a repository",
 	Use:   "install",
@@ -60,5 +59,5 @@ func init() {
 	skillInstallCmd.Flags().String("path", ".", "The repository to install into; the current directory without it")
 	skillInstallCmd.Flags().StringSlice("tool", nil, "Agent tool to install for: claude, codex (repeatable); claude without it (claude, codex)")
 	skillInstallCmd.Flags().Bool("check", false, "Change no file: list each file that is not current, and exit 1 when there is one")
-	clicommand.AddCommands(skill.Group, skillListCmd, skillGetCmd, skillInstallCmd)
+	command.AddCommands(skill.Group, skillListCmd, skillGetCmd, skillInstallCmd)
 }

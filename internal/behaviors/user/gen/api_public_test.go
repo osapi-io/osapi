@@ -9,12 +9,12 @@ import (
 
 	suite "github.com/stretchr/testify/suite"
 
-	dispatch "github.com/osapi-io/osapi/internal/behavior/dispatch"
-	"github.com/osapi-io/osapi/internal/behavior/dispatch/servertest"
 	user "github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/behaviors/user/gen"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	secret "github.com/osapi-io/osapi/internal/secret"
+	dispatch "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/servertest"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

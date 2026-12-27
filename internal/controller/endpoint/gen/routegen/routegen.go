@@ -38,7 +38,7 @@ import (
 )
 
 const (
-	serverPath = "github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	serverPath = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 	echoPath   = "github.com/labstack/echo/v5"
 )
 

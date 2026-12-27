@@ -5,8 +5,8 @@ package gen
 import (
 	"github.com/labstack/echo/v5"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 )
 
 // decodeList reads the list method's input from the request.

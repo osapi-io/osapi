@@ -9,11 +9,11 @@ import (
 
 	suite "github.com/stretchr/testify/suite"
 
-	dispatch "github.com/osapi-io/osapi/internal/behavior/dispatch"
-	"github.com/osapi-io/osapi/internal/behavior/dispatch/servertest"
 	schedule "github.com/osapi-io/osapi/internal/behaviors/schedule"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule/gen"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	dispatch "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/servertest"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

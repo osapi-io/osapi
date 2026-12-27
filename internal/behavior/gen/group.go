@@ -36,12 +36,9 @@ import (
 )
 
 const (
-	cliCommandPath = module + "/internal/cli/command"
-	endpointPath   = module + "/internal/controller/endpoint"
-	behaviorPkg    = module + "/internal/behavior"
-	dispatchPath   = module + "/internal/behavior/dispatch"
-	typesPath      = module + "/pkg/sdk/types"
-	jobPath        = module + "/internal/job"
+	endpointPath = module + "/pkg/sdk/extension/runtime/endpoint"
+	dispatchPath = module + "/pkg/sdk/extension/runtime/dispatch"
+	typesPath    = module + "/pkg/sdk/types"
 )
 
 // hostnameDoc is the description of the target of each behavior method.
@@ -82,9 +79,7 @@ func groupFile(
 ) (*jen.File, error) {
 	f := genFile(b)
 	f.ImportName(endpointPath, "endpoint")
-	f.ImportName(behaviorPkg, "behavior")
 	f.ImportName(dispatchPath, "dispatch")
-	f.ImportAlias(cliCommandPath, "clicommand")
 
 	prefix, err := groupPrefix(b)
 	if err != nil {
@@ -150,12 +145,12 @@ func groupFile(
 			if m.MatchKey() != "" {
 				match = jen.Id("in").Dot("Match")
 			}
-			ctx = jen.Qual(jobPath, "WithList").
+			ctx = jen.Qual(dispatchPath, "WithList").
 				Call(jen.Id("ctx"), match, jen.Id("in").Dot("Limit"))
 		}
 		// The definition by its name: a behavior written on the extension kit
 		// has a Behavior of the kit's own type.
-		lookup := jen.Qual(behaviorPkg, "Lookup").Call(jen.Lit(b.Name))
+		lookup := jen.Qual(dispatchPath, "Lookup").Call(jen.Lit(b.Name))
 		f.Func().Id(handle).Add(params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("d").Qual(dispatchPath, "Deps"),
@@ -206,13 +201,13 @@ func groupFile(
 		}
 		def = def.Op(".").Line().Id("Errors").Call(
 			jen.Qual(endpointPath, "NotFound").
-				Call(jen.Qual(behaviorPkg, "ErrNotFound"), jen.Lit(missing)),
+				Call(jen.Qual(dispatchPath, "ErrNotFound"), jen.Lit(missing)),
 			jen.Qual(endpointPath, "Conflict").
-				Call(jen.Qual(behaviorPkg, "ErrNotManaged"), jen.Lit(conflict)).
+				Call(jen.Qual(dispatchPath, "ErrNotManaged"), jen.Lit(conflict)).
 				Dot("Because").
 				Call(jen.Qual(typesPath, "ReasonNotManaged")),
 			jen.Qual(endpointPath, "Conflict").
-				Call(jen.Qual(behaviorPkg, "ErrNotInstalled"), jen.Lit(conflict)).
+				Call(jen.Qual(dispatchPath, "ErrNotInstalled"), jen.Lit(conflict)).
 				Dot("Because").
 				Call(jen.Qual(typesPath, "ReasonNotInstalled")),
 			jen.Qual(endpointPath, "Invalid").
@@ -245,7 +240,7 @@ func groupFile(
 	// The behavior runtime prints each method's answer as the result
 	// table, so the group registers no printer of its own.
 	inits := []jen.Code{
-		jen.Qual(behaviorPkg, "RegisterGroup").Call(jen.Lit(b.Name), jen.Id("Group")),
+		jen.Qual(dispatchPath, "RegisterGroup").Call(jen.Lit(b.Name), jen.Id("Group")),
 	}
 	f.Func().Id("init").Params().Block(inits...)
 

@@ -5,8 +5,8 @@ package gen
 import (
 	"github.com/labstack/echo/v5"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 )
 
 // decodeLiveness reads the liveness method's input from the request.

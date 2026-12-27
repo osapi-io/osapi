@@ -5,24 +5,23 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/cli/reference"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 )
 
 var secretVaultsCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey:    "vault",
-		reference.Permission: "secret:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client secret vault list\n\x1b[1;38;2;0;213;255mVaults (2):\x1b[0m\n  \x1b[38;2;10;143;176mNAME     \x1b[0m\x1b[38;2;10;143;176mTYPE  \x1b[0m\x1b[38;2;10;143;176mTARGETS     \x1b[0m\x1b[38;2;10;143;176mANSWERS\x1b[0m\n  \x1b[1mdefault\x1b[0m  \x1b[1mnats\x1b[0m              yes\n  \x1b[1mprod\x1b[0m     \x1b[1mnats\x1b[0m  group:prod  yes\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"default\",\n      \"type\": \"nats\",\n      \"targets\": [],\n      \"answers\": true\n    },\n    {\n      \"name\": \"prod\",\n      \"type\": \"nats\",\n      \"targets\": [\n        \"group:prod\"\n      ],\n      \"answers\": true\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.Permission: "secret:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client secret vault list\n\x1b[1;38;2;0;213;255mVaults (2):\x1b[0m\n  \x1b[38;2;10;143;176mNAME     \x1b[0m\x1b[38;2;10;143;176mTYPE  \x1b[0m\x1b[38;2;10;143;176mTARGETS     \x1b[0m\x1b[38;2;10;143;176mANSWERS\x1b[0m\n  \x1b[1mdefault\x1b[0m  \x1b[1mnats\x1b[0m              yes\n  \x1b[1mprod\x1b[0m     \x1b[1mnats\x1b[0m  group:prod  yes\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"default\",\n      \"type\": \"nats\",\n      \"targets\": [],\n      \"answers\": true\n    },\n    {\n      \"name\": \"prod\",\n      \"type\": \"nats\",\n      \"targets\": [\n        \"group:prod\"\n      ],\n      \"answers\": true\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.SubKey:     "vault",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client secret vault list\n  osapi client secret vault list --json",
 	Long:    "The list shows each vault of controller.secrets.vaults. A vault that does\nnot answer is a backend that the controller cannot reach now.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "vaults", secret.VaultListInput{})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "vaults", secret.VaultListInput{})
 	},
 	Short: "List the vaults of the controller",
 	Use:   "list",
@@ -30,8 +29,8 @@ var secretVaultsCmd = &cobra.Command{
 
 var secretListCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client secret list --vault default\n\x1b[1;38;2;0;213;255mKeys (2):\x1b[0m\n  \x1b[38;2;10;143;176mKEY             \x1b[0m\x1b[38;2;10;143;176mVERSION  \x1b[0m\x1b[38;2;10;143;176mCHANGED              \x1b[0m\x1b[38;2;10;143;176mBY\x1b[0m\n  registry-token  3        2026-01-15 09:12:00  ops@example.com\n  db-password     1        2026-01-12 16:40:00  ci@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"vault\": \"default\",\n      \"key\": \"registry-token\",\n      \"version\": 3,\n      \"changed\": \"2026-01-15T09:12:00Z\",\n      \"by\": \"ops@example.com\"\n    },\n    {\n      \"vault\": \"default\",\n      \"key\": \"db-password\",\n      \"version\": 1,\n      \"changed\": \"2026-01-12T16:40:00Z\",\n      \"by\": \"ci@example.com\"\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.Permission: "secret:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client secret list --vault default\n\x1b[1;38;2;0;213;255mKeys (2):\x1b[0m\n  \x1b[38;2;10;143;176mKEY             \x1b[0m\x1b[38;2;10;143;176mVERSION  \x1b[0m\x1b[38;2;10;143;176mCHANGED              \x1b[0m\x1b[38;2;10;143;176mBY\x1b[0m\n  registry-token  3        2026-01-15 09:12:00  ops@example.com\n  db-password     1        2026-01-12 16:40:00  ci@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"vault\": \"default\",\n      \"key\": \"registry-token\",\n      \"version\": 3,\n      \"changed\": \"2026-01-15T09:12:00Z\",\n      \"by\": \"ops@example.com\"\n    },\n    {\n      \"vault\": \"default\",\n      \"key\": \"db-password\",\n      \"version\": 1,\n      \"changed\": \"2026-01-12T16:40:00Z\",\n      \"by\": \"ci@example.com\"\n    }\n  ],\n  \"total_items\": 2\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client secret list --vault default\n  osapi client secret list --vault default --json",
@@ -39,7 +38,7 @@ var secretListCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		vault, _ := cmd.Flags().GetString("vault")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "list", secret.ListInput{Vault: vault})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "list", secret.ListInput{Vault: vault})
 	},
 	Short: "List the keys of a vault",
 	Use:   "list",
@@ -47,8 +46,8 @@ var secretListCmd = &cobra.Command{
 
 var secretGetCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client secret get --vault default --key registry-token\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  3\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 09:12:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 3,\n  \"changed\": \"2026-01-15T09:12:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
+		command.Permission: "secret:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client secret get --vault default --key registry-token\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  3\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 09:12:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 3,\n  \"changed\": \"2026-01-15T09:12:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client secret get --vault default --key registry-token\n  osapi client secret get --vault default --key registry-token --json",
@@ -57,7 +56,7 @@ var secretGetCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "get", secret.GetInput{Vault: vault, Key: key})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "get", secret.GetInput{Vault: vault, Key: key})
 	},
 	Short: "Get the metadata of a key",
 	Use:   "get",
@@ -65,8 +64,8 @@ var secretGetCmd = &cobra.Command{
 
 var secretRevealCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:reveal",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client secret reveal --vault default --key registry-token\nglpat-xxxxxxxxxxxxxxxxxxxx\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"value\": \"glpat-xxxxxxxxxxxxxxxxxxxx\"\n}\n```",
+		command.Permission: "secret:reveal",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client secret reveal --vault default --key registry-token\nglpat-xxxxxxxxxxxxxxxxxxxx\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"value\": \"glpat-xxxxxxxxxxxxxxxxxxxx\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client secret reveal --vault default --key registry-token\n  osapi client secret reveal --vault default --key registry-token --json",
@@ -75,7 +74,7 @@ var secretRevealCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "reveal", secret.RevealInput{Vault: vault, Key: key})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "reveal", secret.RevealInput{Vault: vault, Key: key})
 	},
 	Short: "Print the value of a key",
 	Use:   "reveal",
@@ -83,8 +82,8 @@ var secretRevealCmd = &cobra.Command{
 
 var secretCreateCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:write",
-		reference.Result:     "Read the value from standard input:\n\n```ansi\n$ osapi client secret create --vault default --key registry-token --value -\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  1\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 10:00:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 1,\n  \"changed\": \"2026-01-15T10:00:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
+		command.Permission: "secret:write",
+		command.Result:     "Read the value from standard input:\n\n```ansi\n$ osapi client secret create --vault default --key registry-token --value -\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  1\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 10:00:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 1,\n  \"changed\": \"2026-01-15T10:00:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Read the value from standard input\n  osapi client secret create --vault default --key registry-token --value -",
@@ -93,12 +92,12 @@ var secretCreateCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 		value, _ := cmd.Flags().GetString("value")
-		valueValue, ok := clicommand.Secret(cmd, "value", value)
+		valueValue, ok := command.Secret(cmd, "value", value)
 		if !ok {
 			return
 		}
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "create", secret.CreateInput{Vault: vault, Body: secret.CreateRequest{Key: key, Value: valueValue}})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "create", secret.CreateInput{Vault: vault, Body: secret.CreateRequest{Key: key, Value: valueValue}})
 	},
 	Short: "Create a key in a vault",
 	Use:   "create",
@@ -106,8 +105,8 @@ var secretCreateCmd = &cobra.Command{
 
 var secretUpdateCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:write",
-		reference.Result:     "Read the value from standard input:\n\n```ansi\n$ osapi client secret update --vault default --key registry-token --value -\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  4\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 10:00:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 4,\n  \"changed\": \"2026-01-15T10:00:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
+		command.Permission: "secret:write",
+		command.Result:     "Read the value from standard input:\n\n```ansi\n$ osapi client secret update --vault default --key registry-token --value -\n\x1b[1;38;2;0;213;255mSecret:\x1b[0m\n  \x1b[38;2;10;143;176mVault:\x1b[0m    default\n  \x1b[38;2;10;143;176mKey:\x1b[0m      registry-token\n  \x1b[38;2;10;143;176mVersion:\x1b[0m  4\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  2026-01-15 10:00:00\n  \x1b[38;2;10;143;176mBy:\x1b[0m       ops@example.com\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"vault\": \"default\",\n  \"key\": \"registry-token\",\n  \"version\": 4,\n  \"changed\": \"2026-01-15T10:00:00Z\",\n  \"by\": \"ops@example.com\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Read the value from standard input\n  osapi client secret update --vault default --key registry-token --value -",
@@ -116,12 +115,12 @@ var secretUpdateCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 		value, _ := cmd.Flags().GetString("value")
-		valueValue, ok := clicommand.Secret(cmd, "value", value)
+		valueValue, ok := command.Secret(cmd, "value", value)
 		if !ok {
 			return
 		}
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "update", secret.UpdateInput{Vault: vault, Key: key, Body: secret.UpdateRequest{Value: valueValue}})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "update", secret.UpdateInput{Vault: vault, Key: key, Body: secret.UpdateRequest{Value: valueValue}})
 	},
 	Short: "Change the value of a key",
 	Use:   "update",
@@ -129,8 +128,8 @@ var secretUpdateCmd = &cobra.Command{
 
 var secretDeleteCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "secret:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client secret delete --vault default --key registry-token\n\x1b[38;2;103;234;147m✓\x1b[0m registry-token deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"key\":\"registry-token\",\"result\":\"deleted\"}\n```",
+		command.Permission: "secret:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client secret delete --vault default --key registry-token\n\x1b[38;2;103;234;147m✓\x1b[0m registry-token deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"key\":\"registry-token\",\"result\":\"deleted\"}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client secret delete --vault default --key registry-token",
@@ -139,7 +138,7 @@ var secretDeleteCmd = &cobra.Command{
 		vault, _ := cmd.Flags().GetString("vault")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("secret"), "delete", secret.DeleteInput{Vault: vault, Key: key})
+		apicommand.Run(cmd, endpoint.Lookup("secret"), "delete", secret.DeleteInput{Vault: vault, Key: key})
 	},
 	Short: "Delete a key from a vault",
 	Use:   "delete",
@@ -172,5 +171,5 @@ func init() {
 	_ = secretDeleteCmd.MarkFlagRequired("vault")
 	secretDeleteCmd.Flags().String("key", "", "The name of the key, such as registry-token")
 	_ = secretDeleteCmd.MarkFlagRequired("key")
-	clicommand.AddCommands(endpoint.Lookup("secret"), secretVaultsCmd, secretListCmd, secretGetCmd, secretRevealCmd, secretCreateCmd, secretUpdateCmd, secretDeleteCmd)
+	command.AddCommands(endpoint.Lookup("secret"), secretVaultsCmd, secretListCmd, secretGetCmd, secretRevealCmd, secretCreateCmd, secretUpdateCmd, secretDeleteCmd)
 }

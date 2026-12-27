@@ -5,7 +5,7 @@ package gen
 import (
 	"net/http"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 )
 
 // Routes are the disk group's endpoints, as its definition declares them.

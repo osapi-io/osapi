@@ -6,10 +6,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	memory "github.com/osapi-io/osapi/internal/behaviors/memory"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -39,7 +38,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (MemoryGetResponse, error) {
-	return dispatch.Run[MemoryGetResponse](ctx, d, behavior.Lookup("memory"), "get", in.Hostname, in.NoWait, memory.GetInput{})
+	return dispatch.Run[MemoryGetResponse](ctx, d, dispatch.Lookup("memory"), "get", in.Hostname, in.NoWait, memory.GetInput{})
 }
 
 // Group is memory as an endpoint group, which its spec comes from.
@@ -62,9 +61,9 @@ var Group = endpoint.Define(
 		Explain("Reads the total, the free and the used memory, in bytes. Used is the total less what is available, which includes the cache, as free(1) reports it.").
 		Example("--target web-01", "A host with 8 GiB, 2 GiB of it free").
 		Result("A host with 8 GiB, 2 GiB of it free, on one host:\n\n```ansi\n$ osapi client node memory get --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mMEMORY\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node memory get --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mMEMORY\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"hostname\": \"web-01\",\n      \"memory\": {\n        \"free\": 2147483648,\n        \"total\": 8589934592,\n        \"used\": 4294967296\n      },\n      \"status\": \"ok\"\n    }\n  ]\n}\n```").
-		Errors(endpoint.NotFound(behavior.ErrNotFound, "The host does not have what the request names, such as the object of a deploy."), endpoint.Conflict(behavior.ErrNotManaged, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotManaged), endpoint.Conflict(behavior.ErrNotInstalled, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotInstalled), endpoint.Invalid(dispatch.ErrInvalid, "The request is not valid, or the host refuses the input, such as a path that is a directory.")),
+		Errors(endpoint.NotFound(dispatch.ErrNotFound, "The host does not have what the request names, such as the object of a deploy."), endpoint.Conflict(dispatch.ErrNotManaged, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotManaged), endpoint.Conflict(dispatch.ErrNotInstalled, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotInstalled), endpoint.Invalid(dispatch.ErrInvalid, "The request is not valid, or the host refuses the input, such as a path that is a directory.")),
 )
 
 func init() {
-	behavior.RegisterGroup("memory", Group)
+	dispatch.RegisterGroup("memory", Group)
 }

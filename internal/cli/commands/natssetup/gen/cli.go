@@ -5,23 +5,22 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/natssetup"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var setupSetupCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi nats setup -f /etc/osapi/osapi.yaml\n\x1b[1;38;2;0;213;255mNATS:\x1b[0m\n  \x1b[38;2;10;143;176mUrls:\x1b[0m       tls://localhost:4222\n  \x1b[38;2;10;143;176mNamespace:\x1b[0m  osapi\n  \x1b[38;2;10;143;176mAuth:\x1b[0m       none\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"urls\": [\n    \"tls://localhost:4222\"\n  ],\n  \"namespace\": \"osapi\",\n  \"auth\": \"none\"\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi nats setup -f /etc/osapi/osapi.yaml\n\x1b[1;38;2;0;213;255mNATS:\x1b[0m\n  \x1b[38;2;10;143;176mUrls:\x1b[0m       tls://localhost:4222\n  \x1b[38;2;10;143;176mNamespace:\x1b[0m  osapi\n  \x1b[38;2;10;143;176mAuth:\x1b[0m       none\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"urls\": [\n    \"tls://localhost:4222\"\n  ],\n  \"namespace\": \"osapi\",\n  \"auth\": \"none\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi nats setup -f /etc/osapi/osapi.yaml",
 	Long:        "It connects as the controller does, with `controller.nats`: its URLs,\nnamespace and auth. Run it one time before you start the controller and\nthe agents with that server.\n\nRun it again after you change the settings of a stream or a bucket. Each\nstream and bucket is created or updated to match the config, so running it\nagain changes nothing. `osapi nats start` does the same for the\nembedded server when the server starts. Thus a deployment that runs the\nNATS server of osapi does not need this command.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, natssetup.Group, "setup", natssetup.Input{})
+		return command.Run(cmd, natssetup.Group, "setup", natssetup.Input{})
 	},
 	Short: "Create osapi's streams and buckets on a NATS server",
 	Use:   "setup",
 }
 
 func init() {
-	clicommand.AddCommands(natssetup.Group, setupSetupCmd)
+	command.AddCommands(natssetup.Group, setupSetupCmd)
 }
