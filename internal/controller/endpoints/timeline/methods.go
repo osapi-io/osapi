@@ -502,6 +502,9 @@ func fromAudit(
 		return nil
 	}
 	thing := !in.only(nil)
+	// A read that gets no entry keeps the sequence of after: with 0, the
+	// next page would read the log from its newest entry again.
+	p.low = p.from
 
 	return d.Store.Scan(ctx, p.from, func(e audit.Entry) bool {
 		p.low = e.Seq

@@ -764,6 +764,22 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the audit read gets no entry, next keeps the sequence of after",
+			ctx:  as(nil, types.PermAgentRead, types.PermAuditRead),
+			in:   timeline.ListInput{Limit: 1, After: ns(at(9)) + ".1"},
+			setup: func() {
+				s.timeline(at(9).UnixNano(),
+					job.TimelineEvent{Timestamp: at(8), Event: "b"},
+					job.TimelineEvent{Timestamp: at(7), Event: "c"},
+				)
+				s.audit(1)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal(ns(at(8))+".1", got.Next)
+			},
+		},
+		{
 			name: "when the kind and the host are set, only that record is read, for that host",
 			ctx:  as(nil, each...),
 			in:   timeline.ListInput{Kind: types.EventAgent, Host: "db-01"},
