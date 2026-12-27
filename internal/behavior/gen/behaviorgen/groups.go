@@ -33,7 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
-	commandgen "github.com/osapi-io/osapi/internal/cli/command/gen"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/commandgen"
 	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
