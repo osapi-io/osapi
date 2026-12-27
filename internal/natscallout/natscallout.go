@@ -39,6 +39,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/natsjwt"
 )
 
 // Subject is where a NATS server sends each authorization request.
@@ -116,7 +117,8 @@ func (s Service) Reply(
 		uc.Pub.Allow = d.Permissions.Publish
 		uc.Sub.Allow = d.Permissions.Subscribe
 		if d.Permissions.Responses {
-			uc.Resp = &jwt.ResponsePermission{MaxMsgs: 1, Expires: time.Minute}
+			r := natsjwt.Response
+			uc.Resp = &r
 		}
 		if !d.Expires.IsZero() {
 			uc.Expires = d.Expires.Unix()
