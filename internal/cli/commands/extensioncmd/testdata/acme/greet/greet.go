@@ -35,6 +35,8 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Uses[Deps](),
 	endpoint.Get[ListInput, List]("list").
 		Handle(Get).
+		// A test sends a request to it with no token.
+		Public().
 		Describe("List the greetings").
 		Example(""),
 ))
