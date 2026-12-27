@@ -6,8 +6,9 @@ description: Build or change an osapi dsl behavior, the typed definition under i
 # Build a behavior
 
 A behavior is one directory, `internal/behaviors/<name>/`, plus one import in
-`internal/behaviors/all`. Everything else is generated or inferred from its
-definition.
+`internal/behaviors/all`. It imports `pkg/sdk/extension/behavior`, the behavior
+package of the extension kit, which forwards to the DSL in `internal/behavior`.
+Everything else is generated or inferred from its definition.
 
 This skill gives a procedure and decisions. It is not a catalog. The platform
 tells about itself:
@@ -18,6 +19,8 @@ tells about itself:
   fix. Each failure also ends with its fix.
 - `dsl behavior list` and `dsl behavior get` tell what each behavior accepts and
   does. This includes the building blocks.
+- `sdk get --name behavior` tells each name of the kit, with its declaration and
+  its doc.
 
 A behavior is work on a host. An operation that runs on the controller itself,
 such as the agents, the jobs or the audit log, is an endpoint. The
