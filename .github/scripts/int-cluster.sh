@@ -30,12 +30,12 @@ on() { docker exec -i "$@"; }
 
 # osapi runs the first build, as the person does, with the config of the CLI
 # that apply wrote.
-osapi() { "$CLUSTER_DIR/osapi-1.0.0" -f "$CLUSTER_DIR/osapi.yaml" "$@"; }
+osapi() { "$CLUSTER_DIR/osapi-v1.0.0" -f "$CLUSTER_DIR/osapi.yaml" "$@"; }
 
 build() {
     local v
     mkdir -p "$CLUSTER_DIR"
-    for v in 1.0.0 1.0.1; do
+    for v in v1.0.0 v1.0.1; do
         CGO_ENABLED=0 go build -ldflags "-X github.com/osapi-io/osapi/cmd.version=$v" \
             -o "$CLUSTER_DIR/osapi-$v" .
     done
@@ -91,9 +91,9 @@ DOCKERFILE
         # The key comes from the host itself, not from the network.
         echo "${address[$h]} $(on "$h" cat /etc/ssh/ssh_host_ed25519_key.pub)" >> ~/.ssh/known_hosts
     done
-    file 1.0.0 nats-1 controller-1 > "$CLUSTER_DIR/cluster.yaml"
-    file 1.0.1 nats-1 controller-1 > "$CLUSTER_DIR/next.yaml"
-    file 1.0.0 controller-1 nats-1 > "$CLUSTER_DIR/swapped.yaml"
+    file v1.0.0 nats-1 controller-1 > "$CLUSTER_DIR/cluster.yaml"
+    file v1.0.1 nats-1 controller-1 > "$CLUSTER_DIR/next.yaml"
+    file v1.0.0 controller-1 nats-1 > "$CLUSTER_DIR/swapped.yaml"
     # With no config of the CLI beside it, apply reads the keys on the hosts.
     mkdir -p "$CLUSTER_DIR/alone"
     cp "$CLUSTER_DIR/swapped.yaml" "$CLUSTER_DIR/alone/"
@@ -126,7 +126,7 @@ ready() {
 # reason than a role that moves.
 refused() {
     local out
-    if out=$("$CLUSTER_DIR/osapi-1.0.0" cluster apply --file "$1" 2>&1); then
+    if out=$("$CLUSTER_DIR/osapi-v1.0.0" cluster apply --file "$1" 2>&1); then
         fail "apply took $1, which swaps the two roles"
     fi
     grep -q 'do not move to a different host' <<< "$out" || fail "apply refused $1 with: $out"
@@ -135,8 +135,8 @@ refused() {
 check() {
     local h got before spec audit seeds seed
     echo "== apply NATS on nats-1 and the controller on controller-1"
-    "$CLUSTER_DIR/osapi-1.0.0" cluster apply --file "$CLUSTER_DIR/cluster.yaml" > /dev/null
-    ready 1.0.0
+    "$CLUSTER_DIR/osapi-v1.0.0" cluster apply --file "$CLUSTER_DIR/cluster.yaml" > /dev/null
+    ready v1.0.0
     on nats-1 test ! -e /etc/osapi/controller.yaml || fail "nats-1 has a controller"
     on controller-1 test ! -e /etc/osapi/nats.yaml || fail "controller-1 has NATS"
 
@@ -157,8 +157,8 @@ check() {
 
     echo "== a second apply changes nothing"
     before=$(starts) spec=$(osapi client cluster get --json | jq -S .spec)
-    "$CLUSTER_DIR/osapi-1.0.0" cluster apply --file "$CLUSTER_DIR/cluster.yaml" > /dev/null
-    ready 1.0.0
+    "$CLUSTER_DIR/osapi-v1.0.0" cluster apply --file "$CLUSTER_DIR/cluster.yaml" > /dev/null
+    ready v1.0.0
     diff <(echo "$before") <(starts) || fail "the second apply restarted a unit"
     diff <(echo "$spec") <(osapi client cluster get --json | jq -S .spec) ||
         fail "the second apply changed the spec"
@@ -169,11 +169,11 @@ check() {
     diff <(echo "$before") <(starts) || fail "a refused apply restarted a unit"
 
     echo "== a new build"
-    "$CLUSTER_DIR/osapi-1.0.1" cluster apply --file "$CLUSTER_DIR/next.yaml" > /dev/null
-    ready 1.0.1
+    "$CLUSTER_DIR/osapi-v1.0.1" cluster apply --file "$CLUSTER_DIR/next.yaml" > /dev/null
+    ready v1.0.1
 
     echo "== reset"
-    "$CLUSTER_DIR/osapi-1.0.1" cluster reset --file "$CLUSTER_DIR/next.yaml" > /dev/null
+    "$CLUSTER_DIR/osapi-v1.0.1" cluster reset --file "$CLUSTER_DIR/next.yaml" > /dev/null
     for h in "${hosts[@]}"; do
         # The purge leaves the empty directory /etc/osapi, and the binary.
         got=$(on "$h" sh -c 'find /etc/osapi /var/lib/osapi /etc/systemd/system/osapi* \

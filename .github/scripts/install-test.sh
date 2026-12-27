@@ -35,7 +35,7 @@ cat /proc/[0-9]*/cmdline | tr '\0' ' ' > /tmp/processes
 EOF
             0.0.2) echo damaged > "$file" ;;
             0.0.3) CGO_ENABLED=0 GOOS=linux go build -o "$file" \
-                -ldflags "-X github.com/osapi-io/osapi/cmd.version=$version" . ;;
+                -ldflags "-X github.com/osapi-io/osapi/cmd.version=v$version" . ;;
         esac
         (cd "${file%/*}" && sha256sum osapi_* > checksums.txt)
         [ "$version" != 0.0.2 ] || echo changed >> "$file"
@@ -119,13 +119,13 @@ EOF
     [ ! -e /usr/local/bin/osapi ] || fail "a run that failed installed osapi"
 
     passes "osapi v0.0.3 is in /usr/local/bin/osapi. Verified with only the checksum" sh "$install"
-    passes '"version":"0.0.3"' osapi version --json
+    passes '"version":"v0.0.3"' osapi version --json
 
     # A check that fails keeps the binary that the host has.
     refuses "the SHA-256 of osapi_0.0.2_linux_" sh "$install" --version v0.0.2
     refuses "has no attestation of the release workflow for v0.0.1" \
         env "PATH=/gh:$PATH" TEST_GH=1 sh "$install" --version v0.0.1
-    passes '"version":"0.0.3"' osapi version --json
+    passes '"version":"v0.0.3"' osapi version --json
     passes "Verified with the GitHub attestation" env "PATH=/gh:$PATH" TEST_GH=0 sh "$install"
     grep -q -- '/release.yml@refs/tags/v0.0.3$' /tmp/gh || fail "gh got: $(cat /tmp/gh)"
 
