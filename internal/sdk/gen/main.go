@@ -55,7 +55,7 @@ import (
 	"github.com/dave/jennifer/jen"
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 )
@@ -120,7 +120,7 @@ func run(
 	root string,
 	m *sdkmodel.Model,
 ) error {
-	w := &genfile.Writer{Root: root}
+	w := &filegen.Writer{Root: root}
 	written, err := clean(w, root)
 	if err != nil {
 		return err
@@ -180,7 +180,7 @@ func run(
 // person wrote, such as Step, is the SDK's, and the generator does not write
 // it.
 func clean(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	root string,
 ) (map[string]bool, error) {
 	entries, err := hostFS.ReadDir(filepath.Join(root, dir))

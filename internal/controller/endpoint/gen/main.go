@@ -33,7 +33,7 @@ import (
 	// The behaviors register their permissions and operations, which the
 	// enums of a spec, such as the catalog's Permission, list.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/groupgen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 )
@@ -56,7 +56,7 @@ func main() {
 func run(
 	root string,
 ) error {
-	w := &genfile.Writer{Root: root}
+	w := &filegen.Writer{Root: root}
 	pkgs, err := groupgen.Write(w, module)
 	if err != nil {
 		return err

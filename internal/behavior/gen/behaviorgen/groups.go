@@ -33,11 +33,11 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
-	commandgen "github.com/osapi-io/osapi/internal/cli/command/gen"
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/commandgen"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/genutil"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/routegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/specgen"
 )
@@ -56,7 +56,7 @@ const fullSpec = "internal/controller/api/gen/api.yaml"
 // a CLI, its commands and their test. It returns the spec of each, for
 // Full. The root of w is the directory of module.
 func Groups(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	module string,
 ) ([]Spec, error) {
 	var specs []Spec
@@ -64,7 +64,7 @@ func Groups(
 		if !b.API {
 			continue
 		}
-		rel, ok := genfile.Dir(module, pkgPath(b))
+		rel, ok := filegen.Dir(module, pkgPath(b))
 		if !ok {
 			continue
 		}
@@ -110,7 +110,7 @@ type Spec struct {
 // behaviors, in the order of behavior.All: the order of their commands, so
 // sshkey is after user.
 func Full(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	behaviors []Spec,
 ) error {
 	var groups []Spec
@@ -159,7 +159,7 @@ func openAPI(
 
 // write writes doc at path.
 func write(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	path string,
 	doc *openapi3.T,
 ) error {
@@ -175,7 +175,7 @@ func write(
 // gen/decode.go, with the endpoint layer's route writer, so a behavior is
 // served by the same code as an endpoint.
 func routes(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	dir string,
 	pkg string,
 	g *endpoint.Group,
@@ -199,7 +199,7 @@ func routes(
 // line, run through them, sends the request that the endpoint command
 // runtime builds from the example's input.
 func commands(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	dir string,
 	pkg string,
 	b *behavior.Behavior,
@@ -246,12 +246,12 @@ func commands(
 				row = append(row, jen.Id("stdin").Op(":").Lit(in))
 			}
 			row = append(row, jen.Id("want").Op(":").Qual(commandtestPath, "Request").Add(
-				genutil.Multi("{", "}",
+				layout.Multi("{", "}",
 					jen.Id("Method").Op(":").Lit(m.HTTPMethod()),
 					jen.Id("Path").Op(":").Lit(path),
 					jen.Id("Body").Op(":").Lit(string(body)),
 				)))
-			rows = append(rows, genutil.Multi("{", "}", row...))
+			rows = append(rows, layout.Multi("{", "}", row...))
 		}
 	}
 
@@ -270,7 +270,7 @@ func commands(
 	}
 	fields = append(fields, jen.Id("want").Qual(commandtestPath, "Request"))
 	t.Func().Params(jen.Id("s").Op("*").Id("CLIPublicTestSuite")).Id("TestCommands").Params().Block(
-		jen.Id("tests").Op(":=").Index().Struct(fields...).Add(genutil.Multi("{", "}", rows...)),
+		jen.Id("tests").Op(":=").Index().Struct(fields...).Add(layout.Multi("{", "}", rows...)),
 		jen.Line(),
 		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
 			jen.Id("s").Dot("Run").Call(jen.Id("tc").Dot("name"), jen.Func().Params().Block(

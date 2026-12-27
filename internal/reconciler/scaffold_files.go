@@ -30,6 +30,7 @@ import (
 	"golang.org/x/tools/imports"
 
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 )
 
 const (
@@ -129,24 +130,13 @@ func (sc reconcilerScaffold) newFile() *jen.File {
 	return f
 }
 
-// multiline is items between open and closing, one on each line.
-func multiline(
-	open string,
-	closing string,
-	items ...jen.Code,
-) *jen.Statement {
-	return jen.Custom(
-		jen.Options{Open: open, Close: closing, Separator: ",", Multi: true},
-		items...)
-}
-
 func (sc reconcilerScaffold) definitionFile() *jen.File {
 	f := sc.newFile()
 	f.PackageComment(fmt.Sprintf("Package %s is the %s reconciler. %s", sc.name, sc.name, sc.does))
 	r := func(name string) *jen.Statement { return jen.Qual(reconcilerPath, name) }
 	f.Comment("Reconciler is the " + sc.name + " reconciler's definition. osapi dsl reconciler")
 	f.Comment("spec get lists every option.")
-	f.Var().Id("Reconciler").Op("=").Add(r("Register").Call(r("Define").Add(multiline("(", ")",
+	f.Var().Id("Reconciler").Op("=").Add(r("Register").Call(r("Define").Add(layout.Multi("(", ")",
 		jen.Lit(sc.name),
 		jen.Lit(sc.does),
 		jen.Id("Reconcile"),
@@ -174,7 +164,7 @@ func (sc reconcilerScaffold) reconcileFile() *jen.File {
 	f := sc.newFile()
 	f.Comment("Reconcile reads the desired state and the observed state of r.Key, and")
 	f.Comment("fixes the difference. A fix on a host is reconciler.Fix.")
-	f.Func().Id("Reconcile").Add(multiline("(", ")",
+	f.Func().Id("Reconcile").Add(layout.Multi("(", ")",
 		jen.Id("_").Qual("context", "Context"),
 		jen.Id("_").Id("Deps"),
 		jen.Id("_").Qual(reconcilerPath, "Request"),
@@ -199,8 +189,8 @@ func (sc reconcilerScaffold) reconcileTestFile() *jen.File {
 		jen.Id("tests").Op(":=").Index().Struct(
 			jen.Id("name").String(),
 			jen.Id("key").String(),
-		).Add(multiline("{", "}",
-			multiline("{", "}",
+		).Add(layout.Multi("{", "}",
+			layout.Multi("{", "}",
 				jen.Id("name").Op(":").Lit("when the state is the desired state, the key is done"),
 				jen.Id("key").Op(":").Qual(reconcilerPath, "Tick"),
 			),
@@ -209,7 +199,7 @@ func (sc reconcilerScaffold) reconcileTestFile() *jen.File {
 		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
 			jen.Id("s").Dot("Run").Call(jen.Id("tc").Dot("name"), jen.Func().Params().Block(
 				jen.List(jen.Id("res"), jen.Err()).Op(":=").Qual(sc.pkg(), "Reconcile").
-					Add(multiline("(", ")",
+					Add(layout.Multi("(", ")",
 						jen.Qual("context", "Background").Call(),
 						jen.Qual(sc.pkg(), "Deps").Values(),
 						jen.Qual(reconcilerPath, "Request").Values(

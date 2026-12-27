@@ -20,4 +20,4 @@
 
 package all
 
-//go:generate go run ../../command/gen/generate --root ../../../..
+//go:generate go run ../../command/gen --root ../../../..

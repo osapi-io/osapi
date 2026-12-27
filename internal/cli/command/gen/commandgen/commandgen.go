@@ -183,7 +183,7 @@ func Commands(
 			return jen.Id(fld.Name).Op(":").Id(local)
 		}
 		var fields []jen.Code
-		for _, fld := range structFields(m.Input()) {
+		for _, fld := range jsontag.Fields(m.Input()) {
 			if fld.Tag.Get("in") != "body" || fld.Type.Kind() != reflect.Struct {
 				fields = append(fields, flagFor(fld))
 
@@ -191,7 +191,7 @@ func Commands(
 			}
 			// A named body is a flag for each of its fields.
 			var inner []jen.Code
-			for _, bf := range structFields(fld.Type) {
+			for _, bf := range jsontag.Fields(fld.Type) {
 				inner = append(inner, flagFor(bf))
 			}
 			fields = append(fields, jen.Id(fld.Name).Op(":").
@@ -403,22 +403,4 @@ func oneOf(
 	f reflect.StructField,
 ) string {
 	return strings.Join(rule.Options(f.Tag.Get("validate"), f.Type), ", ")
-}
-
-// structFields are the exported fields of t that JSON reads, when t is a
-// struct: those with no json:"-".
-func structFields(
-	t reflect.Type,
-) []reflect.StructField {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	var out []reflect.StructField
-	for f := range t.Fields() {
-		if f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
-	}
-
-	return out
 }

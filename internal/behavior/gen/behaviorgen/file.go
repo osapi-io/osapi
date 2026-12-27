@@ -82,25 +82,6 @@ func header(
 	f.ImportName(pkgPath(b)+"/gen", "gen")
 }
 
-// multi lays out a group one item to a line, as the house style writes
-// parameter lists and tables.
-func multi(
-	open string,
-	closing string,
-	items ...jen.Code,
-) *jen.Statement {
-	return jen.Custom(
-		jen.Options{Open: open, Close: closing, Separator: ",", Multi: true},
-		items...)
-}
-
-// params is a parameter list, one parameter to a line.
-func params(
-	items ...jen.Code,
-) *jen.Statement {
-	return multi("(", ")", items...)
-}
-
 // suiteRunner adds the test function that runs a suite.
 func suiteRunner(
 	f *jen.File,

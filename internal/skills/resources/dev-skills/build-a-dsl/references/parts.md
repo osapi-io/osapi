@@ -9,7 +9,7 @@
 | Typed values      | named types and constants in the DSL package    | Gives each value from a fixed set a type, and a validate rule for it |
 | Struct tags       | `command.KnownTags`, `command.TagKeys`          | Uses the same list of tag keys as the other DSLs                     |
 | Permissions       | `internal/authtoken/permissions.go`             | Declares the permission of each method that the API serves           |
-| Generation        | `internal/cli/command/gen/genfile`              | Writes its generated files through `genfile.Writer`                  |
+| Generation        | `internal/cli/command/gen/filegen`              | Writes its generated files through `filegen.Writer`                  |
 | Scaffold          | `<dsl> create`, and a `*-scaffold-check` recipe | Writes a new definition that builds and passes its tests             |
 | Docs page         | `cmd/commands.go` (`dslPages`), `docs dsl`      | Adds its `Spec` as a page under `development/dsl/`                   |
 | Skill             | `internal/skills/resources/dev-skills/`         | Adds a skill that sends an agent to the learning commands            |
@@ -70,7 +70,7 @@ method.
 
 ## Generation and the scaffold
 
-A generator writes its files through `genfile.Writer`. `Clean`, `Write`, `Go`,
+A generator writes its files through `filegen.Writer`. `Clean`, `Write`, `Go`,
 `Remove` and `Registry` only record a change, and `Flush` makes the changes at
 the end of a run that succeeds. Thus a generator that fails or panics part way
 changes nothing on disk. `Go` turns a panic of jennifer into an error that names

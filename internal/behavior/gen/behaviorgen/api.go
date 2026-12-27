@@ -36,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -63,7 +64,7 @@ func apiTestFile(
 
 	rows := make([]jen.Code, 0, len(b.Methods))
 	for _, m := range b.Methods {
-		rows = append(rows, multi("{", "}",
+		rows = append(rows, layout.Multi("{", "}",
 			jen.Id("method").Op(":").Qual(httpPath, methodConst(m)),
 			jen.Id("path").Op(":").Lit(echoRoute(b, m)),
 			jen.Id("permission").Op(":").Lit(string(b.Permission(m.PermissionVerb()))),
@@ -95,7 +96,7 @@ func apiTestFile(
 			jen.Id("method").String(),
 			jen.Id("path").String(),
 			jen.Id("permission").String(),
-		).Add(multi("{", "}", rows...)),
+		).Add(layout.Multi("{", "}", rows...)),
 		jen.Line(),
 		jen.Id("s").
 			Dot("Require").
@@ -170,7 +171,9 @@ func apiMethodTests(
 		f.Func().Params(jen.Id("s").Op("*").Id(name)).Id(test).Params().Block(
 			jen.Id("s").Dot("api").Dot("Run").Call(
 				jen.Id("s").Dot("T").Call(),
-				jen.Index().Qual(servertestPath, "Case").Add(multi("{", "}", render(cases)...)),
+				jen.Index().
+					Qual(servertestPath, "Case").
+					Add(layout.Multi("{", "}", render(cases)...)),
 			),
 		)
 	}
@@ -541,7 +544,7 @@ func render(
 	for _, c := range cases {
 		fields := []jen.Code{
 			jen.Id("Name").Op(":").Lit(c.name),
-			jen.Id("Request").Op(":").Qual(servertestPath, "Request").Add(multi("{", "}",
+			jen.Id("Request").Op(":").Qual(servertestPath, "Request").Add(layout.Multi("{", "}",
 				jen.Id("Method").Op(":").Qual(httpPath, "Method"+title(strings.ToLower(c.method))),
 				jen.Id("Path").Op(":").Lit(c.path),
 				bodyField(c.body),
@@ -555,7 +558,7 @@ func render(
 		if c.wantBody != "" {
 			fields = append(fields, jen.Id("WantBody").Op(":").Add(raw(c.wantBody)))
 		}
-		out = append(out, multi("{", "}", fields...))
+		out = append(out, layout.Multi("{", "}", fields...))
 	}
 
 	return out
@@ -601,7 +604,7 @@ func jobCall(
 	}
 	args := append([]jen.Code{jen.Lit(target), jen.Lit(b.Operation(m)), in}, replies...)
 
-	return jen.Qual(servertestPath, fn).Add(multi("(", ")", args...))
+	return jen.Qual(servertestPath, fn).Add(layout.Multi("(", ")", args...))
 }
 
 func failing(

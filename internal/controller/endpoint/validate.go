@@ -109,7 +109,7 @@ func hasField(
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	for _, f := range fields(t) {
+	for _, f := range jsontag.Fields(t) {
 		if jsontag.Name(f) == name {
 			return true
 		}
@@ -125,11 +125,11 @@ func pagesFields(
 	after string,
 	next string,
 ) bool {
-	in := slices.IndexFunc(fields(m.In), func(f reflect.StructField) bool {
+	in := slices.IndexFunc(jsontag.Fields(m.In), func(f reflect.StructField) bool {
 		return jsontag.Name(f) == after && f.Type.Kind() == reflect.String &&
 			f.Tag.Get("in") == inQuery
 	})
-	out := slices.IndexFunc(fields(m.Out), func(f reflect.StructField) bool {
+	out := slices.IndexFunc(jsontag.Fields(m.Out), func(f reflect.StructField) bool {
 		return jsontag.Name(f) == next && f.Type.Kind() == reflect.String
 	})
 
@@ -343,7 +343,7 @@ func Validate(
 			add(m.Name, RuleSubDoc, fmt.Sprintf("the Sub segment %q has no SubDoc.", seg))
 		}
 
-		for _, f := range fields(m.In) {
+		for _, f := range jsontag.Fields(m.In) {
 			if v, ok := f.Tag.Lookup("in"); ok && !slices.Contains(inValues, v) {
 				add(m.Name, RuleIn, fmt.Sprintf(
 					"input field %s is tagged in:%q; the values are path, query, form and body.",
@@ -420,7 +420,7 @@ func Validate(
 		}
 
 		paths := map[string]reflect.StructField{}
-		for _, f := range fields(m.In) {
+		for _, f := range jsontag.Fields(m.In) {
 			if f.Tag.Get("in") == inPath {
 				paths[jsontag.Name(f)] = f
 			}
@@ -539,7 +539,7 @@ func bodyFields(
 	in reflect.Type,
 ) []reflect.StructField {
 	var body []reflect.StructField
-	for _, f := range fields(in) {
+	for _, f := range jsontag.Fields(in) {
 		switch f.Tag.Get("in") {
 		case inPath, inQuery, inForm:
 		case inBody:
@@ -547,7 +547,7 @@ func bodyFields(
 			for t.Kind() == reflect.Pointer {
 				t = t.Elem()
 			}
-			body = append(body, fields(t)...)
+			body = append(body, jsontag.Fields(t)...)
 		default:
 			body = append(body, f)
 		}

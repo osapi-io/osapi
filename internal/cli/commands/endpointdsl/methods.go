@@ -24,7 +24,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -197,7 +196,7 @@ func MethodGet(
 		}
 	}
 	where := map[string]string{}
-	for _, f := range fields(m.In) {
+	for _, f := range jsontag.Fields(m.In) {
 		in := f.Tag.Get("in")
 		if in == "" {
 			in = inBody
@@ -233,21 +232,6 @@ func MethodGet(
 	}
 
 	return out, nil
-}
-
-// fields are the exported fields of t, a struct, that JSON reads. An
-// endpoint method's input is a struct: its schema is built first.
-func fields(
-	t reflect.Type,
-) []reflect.StructField {
-	var out []reflect.StructField
-	for f := range t.Fields() {
-		if f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
-	}
-
-	return out
 }
 
 // Create writes a new endpoint group in the checkout, and is its files and

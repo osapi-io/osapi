@@ -112,9 +112,9 @@ func exampleInputs(
 			out[short] = v
 		}
 	}
-	for _, f := range fields(in) {
+	for _, f := range jsontag.Fields(in) {
 		if f.Tag.Get("in") == inBody && f.Type.Kind() == reflect.Struct {
-			for _, bf := range fields(f.Type) {
+			for _, bf := range jsontag.Fields(f.Type) {
 				add(bf)
 			}
 

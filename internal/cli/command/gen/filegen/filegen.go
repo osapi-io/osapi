@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package genfile writes generated files for the local, endpoint and
+// Package filegen writes generated files for the local, endpoint and
 // behavior generators alike: it removes the files a run made before, writes
 // each file under the repository's root, and groups a Go file's imports as
 // the repository does.
@@ -28,7 +28,7 @@
 // such as on a literal that jennifer cannot write, leaves the files of the
 // last run as they were. Flush writes each file to a temporary file beside
 // it and renames it, then removes the stale ones.
-package genfile
+package filegen
 
 import (
 	"bytes"

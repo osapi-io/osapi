@@ -396,7 +396,7 @@ func Validate(
 			add(m.Name, RuleVerb, fmt.Sprintf("%q is not a verb or an action.", m.Name))
 		}
 
-		fields := structFields(m.In)
+		fields := jsontag.Fields(m.In)
 		if m.short == "" {
 			add(m.Name, RuleHelp, "the method has no Short.")
 		}
@@ -550,24 +550,6 @@ func printsProblems(
 	}
 	if !printed && !m.process && m.Out != nil && !answersNothing(m.Out) {
 		out = append(out, "no Example has an output: add .Prints(sample) after one.")
-	}
-
-	return out
-}
-
-// structFields are the exported fields of t that JSON reads, when t is a
-// struct.
-func structFields(
-	t reflect.Type,
-) []reflect.StructField {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	var out []reflect.StructField
-	for f := range t.Fields() {
-		if f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
 	}
 
 	return out
@@ -873,9 +855,9 @@ func InputFlags(
 			flags[short] = true
 		}
 	}
-	for _, f := range structFields(in) {
+	for _, f := range jsontag.Fields(in) {
 		if f.Tag.Get("in") == "body" && f.Type.Kind() == reflect.Struct {
-			for _, bf := range structFields(f.Type) {
+			for _, bf := range jsontag.Fields(f.Type) {
 				add(bf)
 			}
 

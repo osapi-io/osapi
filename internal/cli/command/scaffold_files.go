@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 )
 
 const (
@@ -144,20 +145,10 @@ func comments(
 	}
 }
 
-func multiline(
-	open string,
-	closing string,
-	items ...jen.Code,
-) *jen.Statement {
-	return jen.Custom(
-		jen.Options{Open: open, Close: closing, Separator: ",", Multi: true},
-		items...)
-}
-
 func paramList(
 	items ...jen.Code,
 ) *jen.Statement {
-	return multiline("(", ")", items...)
+	return layout.Multi("(", ")", items...)
 }
 
 func tagged(
@@ -186,7 +177,7 @@ func (sc groupScaffold) groupFile() *jen.File {
 		"their help and their pages come from it. osapi dsl command spec get lists",
 		"every option.",
 	)
-	f.Var().Id("Group").Op("=").Add(c("Register").Call(c("Define").Add(multiline("(", ")",
+	f.Var().Id("Group").Op("=").Add(c("Register").Call(c("Define").Add(layout.Multi("(", ")",
 		jen.Lit(sc.name).Op(",").Lit(sc.doc),
 		c("Under").Call(c(parentIdents[sc.under])),
 		c("Uses").Index(jen.Id("Deps")).Call(),
@@ -320,7 +311,7 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 	f.Line()
 	f.Func().Params(jen.Id("s").Op("*").Id(suite)).Id("TestList").Params().Block(
 		jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("List")).
-			Add(multiline("(", ")", bg.Clone(), q("Deps").Values(), q("ListInput").Values())),
+			Add(layout.Multi("(", ")", bg.Clone(), q("Deps").Values(), q("ListInput").Values())),
 		jen.Line(),
 		jen.Id("s").Dot("Require").Call().Dot("NoError").Call(jen.Err()),
 		jen.Id("s").Dot("Equal").Call(jen.Lit(1), jen.Id("got").Dot("Total")),
@@ -331,12 +322,12 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 			jen.Id("name").String(),
 			jen.Id("item").String(),
 			jen.Id("wantErr").Error(),
-		).Add(multiline("{", "}",
-			multiline("{", "}",
+		).Add(layout.Multi("{", "}",
+			layout.Multi("{", "}",
 				jen.Id("name").Op(":").Lit("when the item is there, it is the answer"),
 				jen.Id("item").Op(":").Lit("example"),
 			),
-			multiline("{", "}",
+			layout.Multi("{", "}",
 				jen.Id("name").Op(":").Lit("when the item is not there, it is ErrNotFound"),
 				jen.Id("item").Op(":").Lit("nosuch"),
 				jen.Id("wantErr").Op(":").Add(q("ErrNotFound")),
@@ -345,7 +336,7 @@ func (sc groupScaffold) methodsTestFile() *jen.File {
 		jen.Line(),
 		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
 			jen.Id("s").Dot("Run").Call(jen.Id("tc").Dot("name"), jen.Func().Params().Block(
-				jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Get")).Add(multiline("(", ")",
+				jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Get")).Add(layout.Multi("(", ")",
 					bg.Clone(), q("Deps").Values(), q("GetInput").Values(
 						jen.Id("Name").Op(":").Id("tc").Dot("item")))),
 				jen.Line(),

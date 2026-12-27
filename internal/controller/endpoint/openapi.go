@@ -213,7 +213,7 @@ func (b *builder) operation(
 
 	var body []reflect.StructField
 	form := false
-	for _, f := range fields(m.In) {
+	for _, f := range jsontag.Fields(m.In) {
 		switch in := f.Tag.Get("in"); in {
 		case inPath, inQuery:
 			s, err := b.ref(f.Type)
@@ -301,7 +301,7 @@ func (b *builder) operation(
 	}
 	op.Responses.Set(strconv.Itoa(m.status), &openapi3.ResponseRef{Value: success})
 
-	if len(fields(m.In)) > 0 {
+	if len(jsontag.Fields(m.In)) > 0 {
 		b.fail(op, http.StatusBadRequest, "The request is not valid.")
 	}
 	if g.Permission(m) != "" {
@@ -375,7 +375,7 @@ func (b *builder) ref(
 	if _, ok := b.schemas[name]; !ok {
 		// The name goes in first, so a type that refers to itself ends.
 		b.schemas[name] = &openapi3.SchemaRef{}
-		s, err := b.object(fields(t), true)
+		s, err := b.object(jsontag.Fields(t), true)
 		if err != nil {
 			delete(b.schemas, name)
 
@@ -534,7 +534,7 @@ func (b *builder) inline(
 
 		return s, nil
 	case reflect.Struct:
-		return b.object(fields(t), true)
+		return b.object(jsontag.Fields(t), true)
 	default:
 		return nil, fmt.Errorf("type %s: kind %s has no schema", t, t.Kind())
 	}
@@ -738,24 +738,6 @@ func validates(
 	name string,
 ) bool {
 	return rule.Has(f.Tag.Get("validate"), name)
-}
-
-// fields is the exported fields of a struct type that JSON reads, or none
-// for any other type.
-func fields(
-	t reflect.Type,
-) []reflect.StructField {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	var out []reflect.StructField
-	for f := range t.Fields() {
-		if f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
-	}
-
-	return out
 }
 
 // upper is s with its first letter in upper case, and "" for "".
