@@ -30,9 +30,9 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type StepsPublicTestSuite struct {
@@ -172,7 +172,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			s.Require().NoError(fs.MkdirAll("/etc/ssl/private", 0o700))
 			s.Require().NoError(fs.WriteFile("/etc/ssl/private/a.key", content, 0o600))
 			s.Require().NoError(fs.Symlink("/etc/ssl/private", "/etc/osapi/keys"))
-			h := host.Host{FS: fs}
+			h := behavior.Host{FS: fs}
 			if tt.guarded {
 				h.FS = privileged.Guard(fs, nil)
 				_, err := h.FS.ReadFile("/etc/osapi/big.conf")

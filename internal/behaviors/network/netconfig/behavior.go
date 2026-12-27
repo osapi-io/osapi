@@ -29,10 +29,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -115,7 +114,7 @@ func nmFields(
 
 // eth0Base is the profile of NetworkManager that DHCP configures on eth0:
 // the base of the first write of osapi.
-var eth0Base = []behavior.HostOption{
+var eth0Base = []behavior.ExampleOption{
 	behavior.Prints(
 		"nmcli -t -f GENERAL.CON-UUID device show eth0",
 		"GENERAL.CON-UUID:0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60\n",
@@ -151,9 +150,9 @@ func kindHost(
 	id string,
 	fields []string,
 	kindValues []string,
-	more ...behavior.HostOption,
-) []behavior.HostOption {
-	return append([]behavior.HostOption{
+	more ...behavior.ExampleOption,
+) []behavior.ExampleOption {
+	return append([]behavior.ExampleOption{
 		onLinux,
 		behavior.Prints(
 			"nmcli -t -f GENERAL.CON-UUID device show "+name,
@@ -192,7 +191,7 @@ func kindKeyfile(
 
 // netplanRuns is what a write runs on a host with status: netplan status for
 // the definition, then netplan generate and apply.
-var netplanRuns = []behavior.HostOption{
+var netplanRuns = []behavior.ExampleOption{
 	onDebian,
 	behavior.Prints("netplan status --format json", status),
 	behavior.Ran("netplan", "generate"),
@@ -270,7 +269,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// take, which each requires netconfig: the API refuses a delay out of
 	// range, and makes no job.
 	behavior.Validator("rescue_after", rescue.ValidDelay,
-		func(t rule.Target) { t.Pattern(durationPattern) },
+		func(t behavior.Target) { t.Pattern(durationPattern) },
 		"is not a duration from 15s to 10m"),
 	// Root writes the netplan files and the keyfiles, through these steps,
 	// for netconfig and for each behavior that uses it.
@@ -304,18 +303,20 @@ var Behavior = behavior.Register(behavior.Define(
 			"changes nothing.").
 		Example("The dns part of an interface", eth0DNSIn,
 			Result{Name: "eth0", Part: PartDNS, Changed: true},
-			append([]behavior.HostOption{behavior.Wrote(eth0DNS, eth0DNSYAML)}, netplanRuns...)...,
+			append(
+				[]behavior.ExampleOption{behavior.Wrote(eth0DNS, eth0DNSYAML)},
+				netplanRuns...)...,
 		).
 		Example("The routes part of an interface", eth0RoutesIn,
 			Result{Name: "eth0", Part: PartRoutes, Changed: true},
 			append(
-				[]behavior.HostOption{behavior.Wrote(eth0Routes, eth0RoutesYAML)},
+				[]behavior.ExampleOption{behavior.Wrote(eth0Routes, eth0RoutesYAML)},
 				netplanRuns...)...,
 		).
 		Example("The config part of a dummy, which netplan makes", osapi0In,
 			Result{Name: "osapi0", Part: PartConfig, Changed: true},
 			append(
-				[]behavior.HostOption{behavior.Wrote(osapi0Config, osapi0ConfigYAML)},
+				[]behavior.ExampleOption{behavior.Wrote(osapi0Config, osapi0ConfigYAML)},
 				netplanRuns...)...,
 		).
 		Example("The dns part of an interface, over the profile of NetworkManager that DHCP configures",
@@ -398,7 +399,7 @@ var Behavior = behavior.Register(behavior.Define(
 				SearchDomains: []string{".", "example.com"}, OverrideDHCP: true,
 			}},
 			Result{Name: "enp0s1", Part: PartDNS, Changed: true},
-			append([]behavior.HostOption{
+			append([]behavior.ExampleOption{
 				behavior.Wrote(NetplanDir+"/osapi-dns-enp0s1.yaml", "network:\n  version: 2\n  ethernets:\n"+
 					"    all:\n      nameservers:\n        search:\n          - example.com\n"+
 					"      dhcp4-overrides:\n        use-dns: false\n"+
@@ -408,7 +409,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("The dns part of a Wi-Fi card that netplan does not list",
 			UpdateInput{Name: "wlan0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
 			Result{Name: "wlan0", Part: PartDNS, Changed: true},
-			append([]behavior.HostOption{
+			append([]behavior.ExampleOption{
 				behavior.Exists("/sys/class/net/wlan0/type", "1\n"),
 				behavior.Exists("/sys/class/net/wlan0/phy80211", ""),
 				behavior.Wrote(NetplanDir+"/osapi-dns-wlan0.yaml", "network:\n  version: 2\n  wifis:\n"+

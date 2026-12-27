@@ -27,9 +27,10 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type StepsPublicTestSuite struct {
@@ -129,11 +130,13 @@ func (s *StepsPublicTestSuite) TestWrite() {
 			if tc.refused != nil {
 				sysctl.SetRefused(tc.refused)
 			}
-			_, err := sysctl.Behavior.PrivilegedStep("write").Run(context.Background(),
-				host.Host{FS: memfs.New()}, managedfile.WriteInput{
-					Path: "/etc/sysctl.d/osapi-vm.swappiness.conf", Content: []byte(tc.content),
-					Mode: 0o644,
-				})
+			_, err := internalbehavior.Lookup(sysctl.Behavior.Name()).
+				PrivilegedStep("write").
+				Run(context.Background(),
+					behavior.Host{FS: memfs.New()}, managedfile.WriteInput{
+						Path: "/etc/sysctl.d/osapi-vm.swappiness.conf", Content: []byte(tc.content),
+						Mode: 0o644,
+					})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -205,8 +208,10 @@ func (s *StepsPublicTestSuite) TestApply() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, err := sysctl.Behavior.PrivilegedStep("apply").Run(context.Background(),
-				host.Host{FS: memfs.New()}, tc.in)
+			_, err := internalbehavior.Lookup(sysctl.Behavior.Name()).
+				PrivilegedStep("apply").
+				Run(context.Background(),
+					behavior.Host{FS: memfs.New()}, tc.in)
 			s.ErrorContains(err, tc.wantErr)
 		})
 	}

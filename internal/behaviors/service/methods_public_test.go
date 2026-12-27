@@ -26,9 +26,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type MethodsPublicTestSuite struct {
@@ -68,7 +68,8 @@ func (s *MethodsPublicTestSuite) TestContainer() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{Container: true})
+			p, err := internalbehavior.Lookup(service.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{Container: true})
 			s.Require().NoError(err)
 			s.ErrorIs(tc.call(context.Background(), p.(service.Provider)), behavior.ErrUnsupported)
 		})

@@ -31,9 +31,9 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // ErrOlderJob is a job that the agent gets after it ran a newer install with
@@ -48,12 +48,12 @@ var ErrOlderJob = errors.New("the host ran a newer install of the Cluster spec, 
 // broker on a host with an agent, or in this process for osapi install,
 // whose host runs each step in it.
 type served struct {
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on a Linux host.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return served{h: h}, nil
 }
@@ -98,7 +98,7 @@ func (p served) Install(
 	}
 	si.Later = p.h.Root != nil
 
-	return host.Escalate[Result](ctx, p.h, name, stepInstall, si)
+	return behavior.Escalate[Result](ctx, p.h, name, stepInstall, si)
 }
 
 // direct is the chain in this process, on the filesystem that the step s of
@@ -107,7 +107,10 @@ func (p served) direct(
 	s string,
 ) (*linux, error) {
 	h := p.h
-	h.FS = privileged.Guard(h.FS, Behavior.PrivilegedStep(s).WritePaths)
+	h.FS = privileged.Guard(
+		h.FS,
+		internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(s).WritePaths,
+	)
 
 	return chain(h)
 }
@@ -213,7 +216,7 @@ func (p served) Plan(
 		return l.Plan(ctx, in)
 	}
 
-	return host.Escalate[Result](ctx, p.h, name, stepPlan, PlanStepInput{
+	return behavior.Escalate[Result](ctx, p.h, name, stepPlan, PlanStepInput{
 		Components: names(in.Components), Privileged: in.Privileged,
 		Restart: in.Restart, URL: in.URL,
 	})
@@ -230,7 +233,7 @@ func (p served) Uninstall(
 		return Result{}, err
 	}
 
-	return host.Escalate[Result](ctx, p.h, name, stepUninstall, UninstallStepInput{
+	return behavior.Escalate[Result](ctx, p.h, name, stepUninstall, UninstallStepInput{
 		Components: names(in.Components), Purge: in.Purge, Later: p.h.Root != nil,
 	})
 }

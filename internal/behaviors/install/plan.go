@@ -33,7 +33,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
@@ -46,6 +46,7 @@ import (
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // executable is the path of the binary that runs, which the plan reads:
@@ -232,7 +233,7 @@ func (r *run) planCredentials(
 	u := initsys.ControllerUser
 	for _, name := range credentials {
 		if r.changed[signedAgain] && slices.Contains(resigned, name) {
-			r.step(file.Behavior.Name, methodUpdate, filepath.Join(controllerAuth, name), true)
+			r.step(file.Behavior.Name(), methodUpdate, filepath.Join(controllerAuth, name), true)
 
 			continue
 		}
@@ -276,7 +277,7 @@ func (r *run) planAgent(
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, behavior.GroupsOf(names)))
+		agentUnits(bin, internalbehavior.GroupsOf(names)))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -288,7 +289,7 @@ func (r *run) planEnabled(
 	if len(names) == 0 {
 		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
 		if err == nil {
-			r.step(file.Behavior.Name, methodUpdate, privileged.EnabledPath, false)
+			r.step(file.Behavior.Name(), methodUpdate, privileged.EnabledPath, false)
 
 			return privileged.ParseEnabled(data), nil
 		}
@@ -380,7 +381,7 @@ func (r *run) planDirs(
 		if err != nil {
 			return err
 		}
-		r.step(directory.Behavior.Name, methodUpdate, d.path, !e.Exists || e.Mode != d.mode ||
+		r.step(directory.Behavior.Name(), methodUpdate, d.path, !e.Exists || e.Mode != d.mode ||
 			e.Owner != d.owner || e.Group != d.group)
 	}
 
@@ -468,13 +469,13 @@ func (r *run) planFile(
 ) error {
 	info, err := r.l.fs.Lstat(f.path)
 	if err != nil {
-		r.step(file.Behavior.Name, methodUpdate, f.path, true)
+		r.step(file.Behavior.Name(), methodUpdate, f.path, true)
 
 		return nil
 	}
 	data, err := r.l.fs.ReadFile(f.path)
 	if err != nil || (!f.config && !bytes.Equal(data, f.body)) {
-		r.step(file.Behavior.Name, methodUpdate, f.path, true)
+		r.step(file.Behavior.Name(), methodUpdate, f.path, true)
 
 		return nil
 	}
@@ -482,7 +483,7 @@ func (r *run) planFile(
 	if err != nil {
 		return err
 	}
-	r.step(file.Behavior.Name, methodUpdate, f.path, !same)
+	r.step(file.Behavior.Name(), methodUpdate, f.path, !same)
 
 	return nil
 }
@@ -671,7 +672,7 @@ func (r *run) removeDir(
 	if err != nil {
 		return err
 	}
-	r.step(directory.Behavior.Name, methodDelete, path, res.Changed)
+	r.step(directory.Behavior.Name(), methodDelete, path, res.Changed)
 
 	return nil
 }
@@ -686,7 +687,7 @@ func (r *run) removeFile(
 	if err != nil {
 		return err
 	}
-	r.step(file.Behavior.Name, methodDelete, path, res.Changed)
+	r.step(file.Behavior.Name(), methodDelete, path, res.Changed)
 
 	return nil
 }

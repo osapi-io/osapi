@@ -37,8 +37,6 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider"
@@ -46,6 +44,7 @@ import (
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 const path = "/etc/osapi/example.conf"
@@ -81,18 +80,18 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 	store := localstate.New(fs, "/var/lib/osapi/state")
 	tests := []struct {
 		name         string
-		h            host.Host
+		h            behavior.Host
 		wantErr      error
 		validateFunc func(managedfile.Provider)
 	}{
 		{
 			name:    "when the host has no file state store, it declines",
-			h:       host.Host{Platform: "debian"},
+			h:       behavior.Host{Platform: "debian"},
 			wantErr: behavior.ErrUnsupported,
 		},
 		{
 			name: "when it has one, it builds",
-			h: host.Host{
+			h: behavior.Host{
 				Platform:  "debian",
 				FS:        memfs.New(),
 				FileState: providermocks.NewMockFileState(gomock.NewController(s.T())),
@@ -100,7 +99,7 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 		},
 		{
 			name: "when the host is renamed after a deploy, the file is still managed",
-			h: host.Host{
+			h: behavior.Host{
 				Platform:        "debian",
 				FS:              fs,
 				FileState:       store,
@@ -124,7 +123,7 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			hostname = "web-01"
-			p, err := host.Build(managedfile.Behavior, tc.h)
+			p, err := behavior.Build(managedfile.Behavior, tc.h)
 			// A rename after the build reaches the next job.
 			hostname = "web-02"
 
@@ -595,7 +594,7 @@ func (s *DebianPublicTestSuite) TestWrite() {
 			}
 			p := managedfile.NewDebian(fs, st, "file-state", nil, machine)
 			if tc.now != nil {
-				built, err := host.Build(managedfile.Behavior, host.Host{
+				built, err := behavior.Build(managedfile.Behavior, behavior.Host{
 					Platform:        "debian",
 					FS:              fs,
 					FileState:       st,

@@ -35,9 +35,8 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 const (
@@ -53,12 +52,12 @@ type StepsPublicTestSuite struct {
 // hostOf is a host on vfs with the accounts of passwd and group.
 func (s *StepsPublicTestSuite) hostOf(
 	vfs avfs.VFS,
-) host.Host {
+) behavior.Host {
 	s.Require().NoError(vfs.MkdirAll("/etc", 0o755))
 	s.Require().NoError(vfs.WriteFile("/etc/passwd", []byte(passwd), 0o644))
 	s.Require().NoError(vfs.WriteFile("/etc/group", []byte(group), 0o644))
 
-	return host.Host{Platform: behavior.PlatformDebian, FS: vfs}
+	return behavior.Host{Platform: behavior.PlatformDebian, FS: vfs}
 }
 
 // failing is memfs that fails each call of fn.
@@ -410,7 +409,7 @@ func (s *StepsPublicTestSuite) TestRemoveStep() {
 			vfs := tc.vfs()
 			// The file system of the host gets no accounts: the remove step
 			// reads none.
-			h := host.Host{Platform: behavior.PlatformDebian, FS: vfs}
+			h := behavior.Host{Platform: behavior.PlatformDebian, FS: vfs}
 			if !vfs.HasFeature(avfs.FeatRealFS) {
 				h = s.hostOf(vfs)
 			}

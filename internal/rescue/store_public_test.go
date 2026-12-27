@@ -347,13 +347,13 @@ func (s *StorePublicTestSuite) TestOnRoot() {
 	}{
 		{
 			name:      "when sysctl makes a change, the calls are the calls of sysctl",
-			requester: sysctl.Behavior.Name,
-			behavior:  sysctl.Behavior.Name,
+			requester: sysctl.Behavior.Name(),
+			behavior:  sysctl.Behavior.Name(),
 		},
 		{
 			name:      "when dns makes a change of netconfig, the calls are the calls of netconfig",
-			requester: dns.Behavior.Name,
-			behavior:  netconfig.Behavior.Name,
+			requester: dns.Behavior.Name(),
+			behavior:  netconfig.Behavior.Name(),
 		},
 	}
 

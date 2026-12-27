@@ -31,9 +31,10 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/sshkey"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type StepsPublicTestSuite struct {
@@ -62,7 +63,7 @@ const passwd = "root:x:0:0:root:/root:/bin/bash\n" +
 // stepHost is a host with passwd, and with setup on it when it is not nil.
 func (s *StepsPublicTestSuite) stepHost(
 	setup func(fs *memfs.MemFS),
-) host.Host {
+) behavior.Host {
 	fs := memfs.New()
 	s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 	s.Require().NoError(fs.WriteFile("/etc/passwd", []byte(passwd), 0o644))
@@ -72,7 +73,12 @@ func (s *StepsPublicTestSuite) stepHost(
 
 	// The step runs on the filesystem of the broker, held to the paths of
 	// add and remove.
-	return host.Host{FS: privileged.Guard(fs, sshkey.Behavior.PrivilegedStep("add").WritePaths)}
+	return behavior.Host{
+		FS: privileged.Guard(
+			fs,
+			internalbehavior.Lookup(sshkey.Behavior.Name()).PrivilegedStep("add").WritePaths,
+		),
+	}
 }
 
 // TestRefusals: root refuses a line that is not a key, a .ssh that is a
@@ -165,8 +171,10 @@ func (s *StepsPublicTestSuite) TestRefusals() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, err := sshkey.Behavior.PrivilegedStep(tc.step).Run(context.Background(),
-				s.stepHost(tc.setup), tc.in)
+			_, err := internalbehavior.Lookup(sshkey.Behavior.Name()).
+				PrivilegedStep(tc.step).
+				Run(context.Background(),
+					s.stepHost(tc.setup), tc.in)
 			s.ErrorContains(err, tc.wantErr)
 		})
 	}
@@ -269,8 +277,10 @@ func (s *StepsPublicTestSuite) TestKeys() {
 			if tc.users != nil {
 				sshkey.SetCollectUsers(tc.users)
 			}
-			out, err := sshkey.Behavior.PrivilegedStep("keys").Run(context.Background(),
-				s.stepHost(tc.setup), sshkey.KeysInput{User: tc.user})
+			out, err := internalbehavior.Lookup(sshkey.Behavior.Name()).
+				PrivilegedStep("keys").
+				Run(context.Background(),
+					s.stepHost(tc.setup), sshkey.KeysInput{User: tc.user})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 

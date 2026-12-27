@@ -27,8 +27,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/cacertificates"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the certificate authorities through gohai's ca_certificates
@@ -40,7 +39,7 @@ type reader struct {
 // newReader is the provider where osapi does not change the trust store:
 // Alpine, and an agent with no file state store or no object store.
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &reader{src: h.Sources()}, nil
 }

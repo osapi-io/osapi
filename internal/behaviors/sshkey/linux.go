@@ -27,10 +27,9 @@ import (
 	"path"
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // The modes that sshd's StrictModes accepts.
@@ -44,14 +43,14 @@ const (
 // privileged steps of sshkey.
 type linux struct {
 	*reader
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on each Linux family. The Debian family, SUSE
 // and the RHEL family keep the keys of a user in ~/.ssh/authorized_keys,
 // the default AuthorizedKeysFile of sshd.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{reader: newReader(h), h: h}, nil
 }
@@ -74,7 +73,7 @@ func (l *linux) Keys(
 	if !homeUser.MatchString(name) || u.Home != "/home/"+name || u.UID == 0 {
 		return keysOf(ctx, l.src, name, l.warnings)
 	}
-	res, err := host.Escalate[KeysResult](ctx, l.h, Name, "keys", KeysInput{User: name})
+	res, err := behavior.Escalate[KeysResult](ctx, l.h, Name, "keys", KeysInput{User: name})
 	if res.Keys == nil {
 		res.Keys = []Key{}
 	}
@@ -98,7 +97,7 @@ func (l *linux) Add(
 	if err != nil {
 		return fp, false, err
 	}
-	res, err := host.Escalate[StepResult](ctx, l.h, Name, "add", StepInput{
+	res, err := behavior.Escalate[StepResult](ctx, l.h, Name, "add", StepInput{
 		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
 		Line: line,
 	})
@@ -129,7 +128,7 @@ func (l *linux) Remove(
 		// it, such as a system user, with no such key has none to remove.
 		return false, l.outsideHome(ctx, name, fp)
 	}
-	res, err := host.Escalate[StepResult](ctx, l.h, Name, "remove", StepInput{
+	res, err := behavior.Escalate[StepResult](ctx, l.h, Name, "remove", StepInput{
 		Path: path.Join(u.Home, ".ssh", "authorized_keys"), UID: u.UID, GID: u.GID,
 		Fingerprint: fp,
 	})

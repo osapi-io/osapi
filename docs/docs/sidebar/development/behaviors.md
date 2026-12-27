@@ -126,8 +126,8 @@ The settings are in the osapi config under `behaviors.<name>`.
 `osapi config list` shows them. `OSAPI_BEHAVIORS_<NAME>_<FIELD>` and the
 `osapi agent start` flag `--<name>-<field>` set them. `config validate` checks
 their `validate` tags. A provider builder reads them with
-`host.Settings[Settings](h)`. Settings are the fixed configuration of the agent.
-A value that changes with each call goes in the input of the method.
+`behavior.Settings[Settings](h)`. Settings are the fixed configuration of the
+agent. A value that changes with each call goes in the input of the method.
 
 ## Built on other behaviors
 
@@ -138,8 +138,8 @@ as plain Go calls on the same host, inside the same job:
 behavior.Requires(managedfile.Behavior),
 behavior.Platform(behavior.PlatformLinux, newLinux),
 
-func newLinux(h host.Host) (Provider, error) {
-    files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+func newLinux(h behavior.Host) (Provider, error) {
+    files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
     if files == nil {
         return nil, provider.ErrUnsupported // managedfile cannot run here
     }
@@ -152,8 +152,8 @@ behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
 ```
 
 `osapi dsl behavior create --requires managedfile` writes the
-`behavior.Requires`, the `host.Require` in the builder and a provider field for
-each behavior that it names. You write the calls. Until an example calls
+`behavior.Requires`, the `behavior.Require` in the builder and a provider field
+for each behavior that it names. You write the calls. Until an example calls
 managedfile, the tests of the new behavior fail the rule `used`, and its message
 tells you what to add.
 
@@ -269,12 +269,12 @@ the provider of each platform:
 ```go
 behavior.Platform(behavior.PlatformLinux, newLinux),
 
-func newLinux(h host.Host) (Provider, error) {
-    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
+func newLinux(h behavior.Host) (Provider, error) {
+    return &linux{fs: h.FS, path: behavior.Settings[Settings](h).Path}, nil
 }
 ```
 
-The agent gives `host.Host` to the builder when the agent starts. It has the
+The agent gives `behavior.Host` to the builder when the agent starts. It has the
 platform, the filesystem, the command runner, the file state store, the
 hostname, the machine ID and the settings of the behavior. The agent writes to
 the log the behaviors that it built a provider for. On a platform that the
@@ -331,14 +331,14 @@ Example("Turn on IP forwarding",
 
 From those, each behavior gets these tests, and you do not write them:
 
-| Layer       | Where                                              | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ----------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider    | `behaviortest.Check`, in `behavior_public_test.go` | Each example on a fake host, per platform: its output and effects; a write declares effects and reports `changed: false` run twice; an `update` with a key, with the key of an item that the host does not have, returns `ErrNotFound` and changes nothing; a failing command or store call never panics; a failing read of a store makes the method fail, and not with `ErrNotFound`; no read as the agent of a file that only root can read, such as `/etc/shadow`                                      |
-| API         | `gen/api_public_test.go`, generated                | Each example through the real handler and middleware with the job client mocked, every response checked against the generated spec: the example on one host and broadcast; a host that skips, fails or times out; the job client failing; a 404 for a keyed method; a 400 for a bad target, each missing required field, a body that is not JSON, a field of the wrong type and each refusal the API can see; a 401 and a 403                                                                             |
-| Routes      | `gen/api_public_test.go`, generated                | Every method's HTTP method, path and permission                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| CLI         | `gen/cli_public_test.go`, generated                | Each example's flags, given to the generated command, send the example's input                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Wiring      | `internal/behaviors/all/all_public_test.go`        | Every registered behavior validates, every route is mounted and every command attached, and no behavior package runs a program around `h.Exec`                                                                                                                                                                                                                                                                                                                                                            |
-| Live server | `test/integration/behavior_test.go`                | Every unkeyed read against a real agent; the write examples too with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`; CI's `Integration` step runs them as root, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`, on its throwaway Linux runner, each from its item deleted; a behavior with no `delete` gets its item back afterwards, read with `get` and written with `update`, so a hostname example leaves the runner its own name. A write example sets its starting state with `After`, which a live host can run |
+| Layer       | Where                                               | Checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider    | `extensiontest.Check`, in `behavior_public_test.go` | Each example on a fake host, per platform: its output and effects; a write declares effects and reports `changed: false` run twice; an `update` with a key, with the key of an item that the host does not have, returns `ErrNotFound` and changes nothing; a failing command or store call never panics; a failing read of a store makes the method fail, and not with `ErrNotFound`; no read as the agent of a file that only root can read, such as `/etc/shadow`                                      |
+| API         | `gen/api_public_test.go`, generated                 | Each example through the real handler and middleware with the job client mocked, every response checked against the generated spec: the example on one host and broadcast; a host that skips, fails or times out; the job client failing; a 404 for a keyed method; a 400 for a bad target, each missing required field, a body that is not JSON, a field of the wrong type and each refusal the API can see; a 401 and a 403                                                                             |
+| Routes      | `gen/api_public_test.go`, generated                 | Every method's HTTP method, path and permission                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| CLI         | `gen/cli_public_test.go`, generated                 | Each example's flags, given to the generated command, send the example's input                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Wiring      | `internal/behaviors/all/all_public_test.go`         | Every registered behavior validates, every route is mounted and every command attached, and no behavior package runs a program around `h.Exec`                                                                                                                                                                                                                                                                                                                                                            |
+| Live server | `test/integration/behavior_test.go`                 | Every unkeyed read against a real agent; the write examples too with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`; CI's `Integration` step runs them as root, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`, on its throwaway Linux runner, each from its item deleted; a behavior with no `delete` gets its item back afterwards, read with `get` and written with `update`, so a hostname example leaves the runner its own name. A write example sets its starting state with `After`, which a live host can run |
 
 The generated HTTP tests are tables of rows. Each row has the request, the
 token, the call that the job client expects and its answer, and the expected

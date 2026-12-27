@@ -23,20 +23,19 @@ package directory
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux makes, reads and removes directories through the steps of the
 // behavior: through the root broker when the host has one, else in this
 // process, such as on a host that osapi install sets up.
 type linux struct {
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on each Linux host.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{h: h}, nil
 }
@@ -50,7 +49,7 @@ func (l *linux) Get(
 		return StatStep(ctx, l.h, StatInput{Path: path})
 	}
 
-	return host.Escalate[Entry](ctx, l.h, Behavior.Name, "stat", StatInput{Path: path})
+	return behavior.Escalate[Entry](ctx, l.h, Behavior.Name(), "stat", StatInput{Path: path})
 }
 
 // Set makes d, or gives the directory there its mode and owner.
@@ -68,7 +67,7 @@ func (l *linux) Set(
 
 		return out.Changed, err
 	}
-	out, err := host.Escalate[StepResult](ctx, l.h, Behavior.Name, "make", in)
+	out, err := behavior.Escalate[StepResult](ctx, l.h, Behavior.Name(), "make", in)
 
 	return out.Changed, err
 }
@@ -89,7 +88,7 @@ func (l *linux) Remove(
 
 		return out.Changed, err
 	}
-	out, err := host.Escalate[StepResult](ctx, l.h, Behavior.Name, "remove", in)
+	out, err := behavior.Escalate[StepResult](ctx, l.h, Behavior.Name(), "remove", in)
 
 	return out.Changed, err
 }

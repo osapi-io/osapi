@@ -63,6 +63,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "AccountFiles",
 		}, {
+			Decl: "func Build(b *Behavior, h Host) (any, error)",
+			Doc:  "Build is the provider of b on h, as the agent builds it: with the settings of b, after the providers of the behaviors that b requires, built on h too. It is nil when b has no provider on the platform of h.",
+			Kind: "func",
+			Name: "Build",
+		}, {
 			Decl: "func Call[P, In, Out any](ctx context.Context, b *Behavior, fn func(ctx context.Context, p P, in In) (Out, error), p P, in In) (Out, error)",
 			Doc:  "Call runs fn, a method of b, with p, the provider of b, in the span and the metrics of that method, as the agent runs a method. Call checks in against the validate tags of the method first: an input that breaks one is an error, and fn does not run. A direct call of fn has no span, and extensiontest.Check fails it. out, err := behavior.Call(ctx, managedfile, managedfile.Update, d.files, in)",
 			Kind: "func",
@@ -102,6 +107,11 @@ func Packages() []PackageSpec {
 			Doc:  "PrivilegedArgs are the arguments of osapi that run the step of the behavior as root, in the transient unit that the broker starts. An example of a method that runs the step names them with Ran.",
 			Kind: "func",
 			Name: "PrivilegedArgs",
+		}, {
+			Decl: "func Provider(b *Behavior, h Host) (any, error)",
+			Doc:  "Provider is the provider of b on h, built as h gives it: the builder reads the settings and the required providers of h, and nothing is built for it. A test of a provider builds it so, with mocks of the providers that it requires. It is nil when b has no provider on the platform of h.",
+			Kind: "func",
+			Name: "Provider",
 		}, {
 			Decl: "func Render(text string, data TemplateData) (string, error)",
 			Doc:  "Render renders text, a Go template, with data. A key that data does not have is an error, not an empty value.",
@@ -154,7 +164,7 @@ func Packages() []PackageSpec {
 			Name: "Define",
 		}, {
 			Decl: "func Lookup(name string) *Behavior",
-			Doc:  "Lookup is the behavior that osapi registered with name, or nil. An extension finds a built-in behavior that it requires by its name: behavior.Requires(behavior.Lookup(\"managedfile\"))",
+			Doc:  "Lookup is the behavior that a package of the binary registers with name. An extension names a built-in behavior that it requires, or a behavior of a different extension, in this way: behavior.Requires(behavior.Lookup(\"managedfile\")) The package of name can register it after the package that looks it up, so the start of osapi resolves the name, after each package registered its behaviors. A name that no package registers stops the start, with an error that names the two behaviors.",
 			Kind: "func",
 			Name: "Lookup",
 		}, {
@@ -503,6 +513,11 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "Internal",
 		}, {
+			Decl: "var KeepsState Option",
+			Doc:  "KeepsState declares that the providers of the behavior keep a record in the file-state bucket, through Host.FileState. Each read and write of it is a span. A behavior that requires one that keeps state gets it from there.",
+			Kind: "var",
+			Name: "KeepsState",
+		}, {
 			Decl: "func Area(area github.com/osapi-io/osapi/pkg/sdk/types.Area) Option",
 			Doc:  "Area puts the behavior in an area of osapi, which groups it in the UI and in the docs.",
 			Kind: "func",
@@ -532,6 +547,11 @@ func Packages() []PackageSpec {
 			Doc:  "Platform declares the provider of the behavior on a platform: build makes it from the host, one time, when the agent starts. P is the type that the methods of the behavior take, usually an interface.",
 			Kind: "func",
 			Name: "Platform",
+		}, {
+			Decl: "func ReadsFiles(paths ...string) Option",
+			Doc:  "ReadsFiles declares the files and the directories that the code of the providers reads as the agent, past what they write and what gohai reads, such as the other files that sysctl --system reads. The SELinux and the AppArmor policy of the agent let it read them, and nothing more.",
+			Kind: "func",
+			Name: "ReadsFiles",
 		}, {
 			Decl: "func Relaxes(settings ...Relax) Option",
 			Doc:  "Relaxes declares the settings of the sandbox of the agent that the behavior turns off, such as ProtectKernelTunables for sysctl.",
@@ -1001,12 +1021,12 @@ func Packages() []PackageSpec {
 		Name: "extensiontest",
 		Names: []NameSpec{{
 			Decl: "func Check(t testing.TB, b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior)",
-			Doc:  "Check fails t with each problem of b, as Problems finds them. It also reads the Go files of the directory of the test, which is the package of b, and fails a direct call of a method of a behavior that b requires.",
+			Doc:  "Check fails t with each problem of b, as Problems finds them. First it resolves each behavior that a behavior names with Lookup, as the start of osapi does, and stops at a name that no package registers. It also reads the Go files of the directory of the test, which is the package of b, and fails a direct call of a method of a behavior that b requires.",
 			Kind: "func",
 			Name: "Check",
 		}, {
 			Decl: "func Problems(b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior) []string",
-			Doc:  "Problems are the problems of b, each as a sentence: each rule of the definition that b breaks, as osapi dsl behavior validate finds it, then each example and each refusal that does not hold on the fake host, on each platform of b.",
+			Doc:  "Problems are the problems of b, each as a sentence, after the names that Lookup gives resolve, or the error of a name that no package registers: each rule of the definition that b breaks, as osapi dsl behavior validate finds it, then each example and each refusal that does not hold on the fake host, on each platform of b.",
 			Kind: "func",
 			Name: "Problems",
 		}, {

@@ -37,7 +37,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -53,7 +53,7 @@ var errNotLoaded = errors.New("NetworkManager did not load it")
 // with nmcli connection up. A load of a removed keyfile drops its profile, and
 // NetworkManager connects the interface with its next profile.
 func networkManager(
-	e host.Exec,
+	e behavior.Exec,
 ) program {
 	load := step{"nmcli connection load", func(ctx context.Context, path string) (string, error) {
 		out, err := e.RunPrivilegedCmd(ctx, "nmcli", []string{nmcliConnection, "load", path})
@@ -90,14 +90,14 @@ func networkManager(
 // NetworkManager does not merge profiles.
 type linux struct {
 	files *files
-	h     host.Host
-	exec  host.Exec
+	h     behavior.Host
+	exec  behavior.Exec
 }
 
 // newLinux writes through the keyfiles of NetworkManager, which decline a
 // host where managedfile has no provider.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	f, err := filesOf(h, networkManager)
 	if err != nil {

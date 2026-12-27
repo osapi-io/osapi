@@ -27,7 +27,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the routes through gohai, with ip route.

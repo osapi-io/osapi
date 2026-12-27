@@ -28,9 +28,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -42,7 +42,7 @@ var resolvedRunning = behavior.Exists("/run/systemd/resolve/resolv.conf", "names
 // integration test runs the write examples on a CI runner, which makes
 // osapi0, a dummy interface, so they never change the runner's own network,
 // whose interface is not always eth0.
-var linuxHost = []behavior.HostOption{
+var linuxHost = []behavior.ExampleOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
 	// The profile of osapi0 that osapi made, on NetworkManager.
 	behavior.Exists(
@@ -71,7 +71,7 @@ var (
 
 // nmWrites is what a write of the profile of osapi0 runs with
 // NetworkManager.
-var nmWrites = []behavior.HostOption{
+var nmWrites = []behavior.ExampleOption{
 	onLinux,
 	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
 	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
@@ -86,7 +86,7 @@ const nmLinks = "GENERAL.DEVICE:osapi0\nIP4.DNS[1]:192.0.2.53\nIP4.DOMAIN[1]:cor
 // nmHost is a host with NetworkManager and no systemd-resolved, such as
 // openSUSE: resolv.conf has the servers of each link, and nmcli the servers
 // of each one. osapi0 has a profile of osapi.
-var nmHost = []behavior.HostOption{
+var nmHost = []behavior.ExampleOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
 	behavior.Exists(
 		"/etc/resolv.conf",
@@ -153,7 +153,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("An interface with servers and a domain", GetInput{InterfaceName: "osapi0"},
 			Entry{Servers: []string{"1.1.1.1", "8.8.8.8"}, SearchDomains: []string{"example.com"}},
 			append(
-				[]behavior.HostOption{
+				[]behavior.ExampleOption{
 					behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 					behavior.Live("interface_name", behavior.FactInterface),
 				},
@@ -194,7 +194,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("Set the servers of an interface", UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}},
 			Result{InterfaceName: "osapi0", Changed: true},
 			append(
-				append([]behavior.HostOption{
+				append([]behavior.ExampleOption{
 					onDebian,
 					behavior.Prints("netplan status --format json", `{"osapi0":{"type":"ethernet","id":"osapi0"}}`),
 					behavior.Wrote(osapi0File, osapi0YAML),
@@ -212,7 +212,7 @@ var Behavior = behavior.Register(behavior.Define(
 			},
 			Result{InterfaceName: "osapi0", Changed: true},
 			append(
-				append([]behavior.HostOption{
+				append([]behavior.ExampleOption{
 					onDebian,
 					behavior.Prints(
 						"netplan status --format json",
@@ -290,7 +290,7 @@ var Behavior = behavior.Register(behavior.Define(
 				InterfaceName: "eth9",
 				SearchDomains: []string{"corp.example"},
 			}, "not found",
-			append([]behavior.HostOption{
+			append([]behavior.ExampleOption{
 				behavior.Prints(
 					"netplan status --format json",
 					`{"osapi0":{"type":"ethernet","id":"osapi0"}}`,

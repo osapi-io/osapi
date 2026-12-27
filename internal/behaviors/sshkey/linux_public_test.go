@@ -31,12 +31,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/sshkey"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type LinuxPublicTestSuite struct {
@@ -121,11 +120,11 @@ func (s *LinuxPublicTestSuite) TestKeys() {
 					"osapitest": {{Type: "ssh-ed25519", FingerprintSHA256: fp1}},
 				}}, nil
 			})
-			p, err := sshkey.NewLinux(host.Host{
+			p, err := sshkey.NewLinux(behavior.Host{
 				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
 				Escalator: escalator,
-				Required:  map[string]any{user.Behavior.Name: users},
+				Required:  map[string]any{user.Behavior.Name(): users},
 			})
 			s.Require().NoError(err)
 			keys, err := p.Keys(context.Background(), "osapitest")
@@ -191,11 +190,11 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 					"osapitest": tc.keys,
 				}}, nil
 			})
-			p, err := sshkey.NewLinux(host.Host{
+			p, err := sshkey.NewLinux(behavior.Host{
 				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
 				Escalator: hostmocks.NewMockEscalator(ctrl),
-				Required:  map[string]any{user.Behavior.Name: users},
+				Required:  map[string]any{user.Behavior.Name(): users},
 			})
 			s.Require().NoError(err)
 			changed, err := p.Remove(context.Background(), "osapitest", fp1)

@@ -25,9 +25,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/ntp"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -80,7 +79,7 @@ func (s *LinuxPublicTestSuite) TestParseSources() {
 func (s *LinuxPublicTestSuite) TestNewLinux() {
 	tests := []struct {
 		name string
-		h    host.Host
+		h    behavior.Host
 	}{
 		{
 			// The agent builds the managedfile provider first.
@@ -88,7 +87,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		},
 		{
 			name: "a container's clock is its host's, so it has nothing to set",
-			h:    host.Host{Container: true},
+			h:    behavior.Host{Container: true},
 		},
 	}
 

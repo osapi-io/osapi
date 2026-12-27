@@ -35,9 +35,8 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // MakeInput is the input of the make step: the directory as root makes it.
@@ -219,7 +218,7 @@ func clean(
 // link, and never sets a setuid or a sticky bit.
 func MakeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in MakeInput,
 ) (StepResult, error) {
 	if err := errors.Join(checkMode(uint32(in.Mode)), clean(in.Path)); err != nil {
@@ -271,7 +270,7 @@ func MakeStep(
 // them, and reports whether it had to.
 func own(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in MakeInput,
 	info fs.FileInfo,
 ) (bool, error) {
@@ -317,7 +316,7 @@ func own(
 // mounted file system.
 func RemoveStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RemoveInput,
 ) (StepResult, error) {
 	if err := checkRemove(in.Path); err != nil {
@@ -444,7 +443,7 @@ func removeTree(
 // StatStep reads the directory at in.Path as root.
 func StatStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StatInput,
 ) (Entry, error) {
 	if err := clean(in.Path); err != nil {
@@ -508,7 +507,7 @@ func (a accountIDs) group(
 // /etc/passwd and /etc/group, as root in a step.
 func accounts(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 ) (accountIDs, error) {
 	acc := accountIDs{
 		uids: map[string]int{}, gids: map[string]int{},

@@ -27,9 +27,8 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // LinuxPublicTestSuite tests the provider on a host with no root broker,
@@ -90,7 +89,7 @@ func (s *LinuxPublicTestSuite) TestInProcess() {
 			if tc.made {
 				s.Require().NoError(vfs.MkdirAll(dir, 0o755))
 			}
-			p, err := host.Build(directory.Behavior, host.Host{
+			p, err := behavior.Build(directory.Behavior, behavior.Host{
 				Platform: behavior.PlatformDebian,
 				Hostname: func() string { return "web-01" },
 				FS:       vfs,

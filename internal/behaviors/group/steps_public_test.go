@@ -29,11 +29,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type StepsPublicTestSuite struct {
@@ -138,12 +138,14 @@ func (s *StepsPublicTestSuite) TestRefusals() {
 				s.Require().NoError(fs.WriteFile("/etc/group", []byte(tc.group), 0o644))
 			}
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			behaviortest.ReadsThroughRunCmd(exec)
+			extensiontest.ReadsThroughRunCmd(exec)
 			exec.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return("", nil).AnyTimes()
 
-			_, err := group.Behavior.PrivilegedStep(tc.step).Run(context.Background(),
-				host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, tc.in)
+			_, err := internalbehavior.Lookup(group.Behavior.Name()).
+				PrivilegedStep(tc.step).
+				Run(context.Background(),
+					behavior.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, tc.in)
 
 			s.ErrorContains(err, tc.wantErr)
 		})

@@ -37,8 +37,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -134,7 +133,7 @@ func steps() []behavior.Option {
 // with uid 0, and a user whose home is not /home/<name>.
 func account(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	name string,
 ) (users.PasswdEntry, error) {
 	src := h.Sources()
@@ -167,7 +166,7 @@ func account(
 // the user of its path in /etc/passwd.
 func owned(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StepInput,
 ) error {
 	// The check of the path makes it /home/<user>/.ssh/authorized_keys.
@@ -189,7 +188,7 @@ func owned(
 // link, as add and remove do.
 func keysStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in KeysInput,
 ) (KeysResult, error) {
 	entry, err := account(ctx, h, in.User)
@@ -264,7 +263,7 @@ func (noCommands) Execute(
 // file that is a link: the user chooses where a link points. A file that
 // is not there is empty.
 func read(
-	h host.Host,
+	h behavior.Host,
 	p string,
 ) (string, error) {
 	f, err := h.FS.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
@@ -283,7 +282,7 @@ func read(
 // and makes the directory and the file of the user.
 func addStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StepInput,
 ) (StepResult, error) {
 	fp, err := fingerprint(in.Line)
@@ -328,7 +327,7 @@ func addStep(
 // the user again: sshd refuses a file that the user does not own.
 func removeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StepInput,
 ) (StepResult, error) {
 	if err := owned(ctx, h, in); err != nil {

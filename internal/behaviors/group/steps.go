@@ -29,8 +29,7 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -82,26 +81,26 @@ func steps() []behavior.Option {
 			Arg("gid", stepGID).
 			Arg("system", `true|false`).
 			Refuses(RootGroups...).
-			Writes(behavior.AccountFiles...).
+			Writes(behavior.AccountFiles()...).
 			Runs("groupadd").
-			Needs(behavior.AccountCaps...).
+			Needs(behavior.AccountCaps()...).
 			RootEquivalent(),
 		behavior.Privileged("members", membersStep).
 			Describe("Set the members of a group with gpasswd -M").
 			Arg("name", AccountName).
 			Arg("members", AccountName).
 			Refuses(RootGroups...).
-			Writes(behavior.AccountFiles...).
+			Writes(behavior.AccountFiles()...).
 			Runs("gpasswd").
-			Needs(behavior.AccountCaps...).
+			Needs(behavior.AccountCaps()...).
 			RootEquivalent(),
 		behavior.Privileged("remove", removeStep).
 			Describe("Remove a group with groupdel").
 			Arg("name", AccountName).
 			Refuses(RootGroups...).
-			Writes(behavior.AccountFiles...).
+			Writes(behavior.AccountFiles()...).
 			Runs("groupdel").
-			Needs(behavior.AccountCaps...).
+			Needs(behavior.AccountCaps()...).
 			RootEquivalent(),
 	}
 }
@@ -115,7 +114,7 @@ var ErrNoAccounts = errors.New("read the accounts of the host: no group")
 // that reads none would refuse nothing.
 func Accounts(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 ) (*users.Info, error) {
 	info, err := users.Key.Collect(ctx, h.Sources(), nil)
 	if err != nil || info == nil || len(info.Group) == 0 {
@@ -162,7 +161,7 @@ func CheckGID(
 // addStep adds the group, as root.
 func addStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in AddInput,
 ) (struct{}, error) {
 	info, err := Accounts(ctx, h)
@@ -194,7 +193,7 @@ func addStep(
 // membersStep sets the members of the group, as root.
 func membersStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in MembersInput,
 ) (struct{}, error) {
 	info, err := Accounts(ctx, h)
@@ -216,7 +215,7 @@ func membersStep(
 // removeStep removes the group, as root.
 func removeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RemoveInput,
 ) (struct{}, error) {
 	info, err := Accounts(ctx, h)

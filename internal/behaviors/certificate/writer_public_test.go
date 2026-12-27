@@ -32,9 +32,6 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/certificate"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
@@ -42,6 +39,8 @@ import (
 	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 const (
@@ -75,14 +74,14 @@ func (s *WriterPublicTestSuite) SetupSubTest() {
 }
 
 func (s *WriterPublicTestSuite) writer() certificate.Provider {
-	p, err := certificate.NewWriter(host.Host{
+	p, err := certificate.NewWriter(behavior.Host{
 		Platform:  behavior.PlatformDebian,
 		FS:        s.fs,
 		Exec:      s.exec,
 		Escalator: s.esc,
 		Required: map[string]any{
-			managedfile.Behavior.Name: s.files,
-			object.Behavior.Name:      s.objects,
+			managedfile.Behavior.Name(): s.files,
+			object.Behavior.Name():      s.objects,
 		},
 	})
 	s.Require().NoError(err)
@@ -113,12 +112,12 @@ func (s *WriterPublicTestSuite) TestNoObjectStore() {
 		{
 			name: "a deploy is unsupported",
 			validateFunc: func() {
-				p, err := certificate.NewWriter(host.Host{
+				p, err := certificate.NewWriter(behavior.Host{
 					Platform:  behavior.PlatformDebian,
 					FS:        s.fs,
 					Exec:      s.exec,
 					Escalator: s.esc,
-					Required:  map[string]any{managedfile.Behavior.Name: s.files},
+					Required:  map[string]any{managedfile.Behavior.Name(): s.files},
 				})
 				s.Require().NoError(err)
 
@@ -310,7 +309,7 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 			s.objects.EXPECT().Object(gomock.Any(), "internal-ca.pem").
 				Return(object.Object{Content: caPEM, SHA256: "abc"}, nil).
 				Times(2)
-			h := host.Host{
+			h := behavior.Host{
 				Platform:        behavior.PlatformDebian,
 				FS:              s.fs,
 				Exec:            s.exec,
@@ -319,11 +318,11 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 				FileStateBucket: "file-state",
 				Hostname:        func() string { return "web-01" },
 			}
-			files, err := host.Build(managedfile.Behavior, h)
+			files, err := behavior.Build(managedfile.Behavior, h)
 			s.Require().NoError(err)
 			h.Required = map[string]any{
-				managedfile.Behavior.Name: files,
-				object.Behavior.Name:      s.objects,
+				managedfile.Behavior.Name(): files,
+				object.Behavior.Name():      s.objects,
 			}
 			p, err := certificate.NewWriter(h)
 			s.Require().NoError(err)

@@ -107,6 +107,12 @@ func (s *ExtensiontestPublicTestSuite) TearDownTest() {
 	s.NoError(wiring.Take())
 }
 
+// TearDownSubTest empties the registry after each case, so that a behavior
+// that requires a missing one does not stay for the next case.
+func (s *ExtensiontestPublicTestSuite) TearDownSubTest() {
+	internalbehavior.Reset()
+}
+
 func (s *ExtensiontestPublicTestSuite) TestCheck() {
 	tests := []struct {
 		name         string
@@ -137,6 +143,16 @@ func (s *ExtensiontestPublicTestSuite) TestCheck() {
 				s.True(strings.HasPrefix(r.errs[0], "acme.bad: doc: "))
 				s.Contains(r.errs[0], ". Fix: ")
 				s.Contains(r.errs[1], "acme.bad get on linux")
+			},
+		},
+		{
+			name: "when the behavior requires a behavior that no package registers",
+			b: func() *behavior.Behavior {
+				return behavior.Register(behavior.Define("acme.top", "x",
+					behavior.Node, behavior.Requires(behavior.Lookup("acme.none"))))
+			},
+			validateFunc: func(r *recorder) {
+				s.Contains(r.fatal, `behavior "acme.top" requires "acme.none"`)
 			},
 		},
 	}
@@ -186,6 +202,17 @@ func (s *ExtensiontestPublicTestSuite) TestProblems() {
 				s.Require().Len(problems, 2)
 				s.True(strings.HasPrefix(problems[0], "acme.bad get: doc: "))
 				s.Contains(problems[1], "acme.bad get on linux")
+			},
+		},
+		{
+			name: "when the behavior requires a behavior that no package registers",
+			b: func() *behavior.Behavior {
+				return behavior.Register(behavior.Define("acme.top", "x",
+					behavior.Node, behavior.Requires(behavior.Lookup("acme.none"))))
+			},
+			validateFunc: func(problems []string) {
+				s.Require().Len(problems, 1)
+				s.Contains(problems[0], `behavior "acme.top" requires "acme.none"`)
 			},
 		},
 	}

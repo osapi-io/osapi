@@ -38,16 +38,15 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
-	execmocks "github.com/osapi-io/osapi/internal/exec/mocks"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -84,14 +83,14 @@ type LinuxPublicTestSuite struct {
 	logger      *slog.Logger
 	memFs       avfs.VFS
 	mockStateKV *providermocks.MockFileState
-	mockExec    *execmocks.MockManager
+	mockExec    *hostmocks.MockExec
 	mockEsc     *hostmocks.MockEscalator
 	provider    *sysctl.Linux
 	// ctx is the context of the call: a row puts a job of the agent in it.
 	ctx context.Context
 	// steps records the calls of the provider to other behaviors, as the
 	// chain of a job records them.
-	steps *behavior.Step
+	steps *internalbehavior.Step
 }
 
 func (suite *LinuxPublicTestSuite) SetupTest() {
@@ -99,9 +98,9 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 	suite.logger = slog.New(slog.NewTextHandler(os.Stdout, nil))
 	suite.memFs = memfs.New()
 	suite.mockStateKV = providermocks.NewMockFileState(suite.ctrl)
-	suite.mockExec = execmocks.NewMockManager(suite.ctrl)
+	suite.mockExec = hostmocks.NewMockExec(suite.ctrl)
 	suite.mockEsc = hostmocks.NewMockEscalator(suite.ctrl)
-	suite.steps = &behavior.Step{}
+	suite.steps = &internalbehavior.Step{}
 	suite.ctx = context.Background()
 
 	suite.Require().NoError(suite.memFs.MkdirAll("/etc/sysctl.d", 0o755))
@@ -117,7 +116,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 			testMachineID,
 		),
 		suite.mockExec,
-	).WithHost(host.Host{Escalator: suite.mockEsc})
+	).WithHost(behavior.Host{Escalator: suite.mockEsc})
 }
 
 func (suite *LinuxPublicTestSuite) SetupSubTest() {
@@ -1370,7 +1369,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(host.Host{Escalator: suite.mockEsc})
+				).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -1422,7 +1421,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(host.Host{Escalator: suite.mockEsc})
+				).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -1924,7 +1923,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(host.Host{Escalator: suite.mockEsc})
+				).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.DeleteResult,
@@ -1969,7 +1968,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(host.Host{Escalator: suite.mockEsc})
+				).WithHost(behavior.Host{Escalator: suite.mockEsc})
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -2063,7 +2062,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			tc.setup()
 
 			result, err := suite.provider.Delete(
-				behavior.Record(suite.ctx, suite.steps),
+				internalbehavior.Record(suite.ctx, suite.steps),
 				tc.key,
 			)
 
@@ -2093,7 +2092,7 @@ func (suite *LinuxPublicTestSuite) failing(
 		vfs,
 		managedfile.NewDebian(vfs, suite.mockStateKV, "file-state", suite.mockExec, testMachineID),
 		suite.mockExec,
-	).WithHost(host.Host{Escalator: suite.mockEsc})
+	).WithHost(behavior.Host{Escalator: suite.mockEsc})
 }
 
 // kernel gives the fake /proc/sys the parameters and values given.
@@ -2239,7 +2238,9 @@ func (suite *LinuxPublicTestSuite) TestList() {
 				tc.setup()
 			}
 
-			got, err := suite.provider.List(behavior.Record(context.Background(), suite.steps))
+			got, err := suite.provider.List(
+				internalbehavior.Record(context.Background(), suite.steps),
+			)
 
 			if tc.wantSteps != "" {
 				suite.Equal(tc.wantSteps, types.FormatSteps(suite.steps.Wire()))
@@ -2328,7 +2329,7 @@ func (suite *LinuxPublicTestSuite) TestGet() {
 			}
 
 			got, err := suite.provider.Get(
-				behavior.Record(context.Background(), suite.steps),
+				internalbehavior.Record(context.Background(), suite.steps),
 				tc.key,
 			)
 

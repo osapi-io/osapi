@@ -165,10 +165,10 @@ type linux struct {
 }
 
 func newLinux(
-    h host.Host,
+    h behavior.Host,
 ) (Provider, error) {
     files := managedfile.Through(
-        host.Require[managedfile.Provider](h, managedfile.Behavior),
+        behavior.Require[managedfile.Provider](h, managedfile.Behavior),
         h,
         Name,
     )
@@ -176,7 +176,7 @@ func newLinux(
         return nil, behavior.ErrUnsupported
     }
 
-    return &linux{fs: h.FS, path: host.Settings[Settings](h).Path, files: files}, nil
+    return &linux{fs: h.FS, path: behavior.Settings[Settings](h).Path, files: files}, nil
 }
 
 func (d *linux) Get(
@@ -209,14 +209,14 @@ func (d *linux) Set(
 }
 ```
 
-`host.Require` gives the provider of `managedfile` on this host.
+`behavior.Require` gives the provider of `managedfile` on this host.
 `managedfile.Through` makes it write through the steps of the behavior that
 `Name` names, `motd`. `behavior.Call` calls the `update` method of
 `managedfile`, so the trace shows the call as its own step, and its input is
 validated. `managedfile` compares the file with the content first. Thus the same
-message a second time changes nothing and says so. `host.Host` is what the agent
-hands every provider: the platform, the filesystem, a command runner, the file
-state store and the behavior's settings.
+message a second time changes nothing and says so. `behavior.Host` is what the
+agent hands every provider: the platform, the filesystem, a command runner, the
+file state store and the behavior's settings.
 
 The definition declares the steps, and which paths they write. Root runs only
 what it declares, and only on those paths:
@@ -313,10 +313,11 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
     ctrl := gomock.NewController(s.T())
     s.fs = memfs.New()
     s.files = managedfilemocks.NewMockProvider(ctrl)
-    p, err := motd.Behavior.Provider(behavior.PlatformLinux, host.Host{
+    p, err := behavior.Provider(motd.Behavior, behavior.Host{
+        Platform: behavior.PlatformLinux,
         FS:       s.fs,
         Settings: motd.Settings{Path: "/etc/motd"},
-        Required: map[string]any{managedfile.Behavior.Name: s.files},
+        Required: map[string]any{managedfile.Behavior.Name(): s.files},
     })
     s.Require().NoError(err)
     s.provider = p.(motd.Provider)
@@ -349,7 +350,7 @@ just test
 
 You wrote one test, of the provider. `methods_public_test.go` from the scaffold
 calls each method on a mock provider. `behavior_public_test.go` validates the
-definition. It has one line, `behaviortest.Check(s.T(), motd.Behavior)`, that
+definition. It has one line, `extensiontest.Check(s.T(), motd.Behavior)`, that
 runs the examples and refusals through the methods and the provider. osapi
 generates the rest from the definition:
 

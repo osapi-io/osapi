@@ -24,17 +24,16 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/passwordhash"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux sets the password in the privileged step password of the user
 // behavior, which runs chpasswd as root. It asks the user behavior whether
 // the user exists.
 type linux struct {
-	h     host.Host
+	h     behavior.Host
 	users user.Provider
 }
 
@@ -43,9 +42,9 @@ type linux struct {
 // where the user behavior has no provider, and the method reports skipped
 // there.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	users := host.Require[user.Provider](h, user.Behavior)
+	users := behavior.Require[user.Provider](h, user.Behavior)
 	if users == nil {
 		return nil, behavior.ErrUnsupported
 	}
@@ -72,7 +71,7 @@ func (l *linux) Set(
 	); err != nil {
 		return err
 	}
-	_, err := host.Escalate[struct{}](ctx, l.h, user.Name, "password",
+	_, err := behavior.Escalate[struct{}](ctx, l.h, user.Name, "password",
 		user.PasswordInput{Name: name, PasswordHash: hash})
 
 	return err

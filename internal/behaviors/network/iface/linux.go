@@ -24,9 +24,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -42,11 +41,11 @@ type linux struct {
 // that netconfig does not write or a host with no store for managed files,
 // each write is skipped.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{
 		reader:    &reader{src: h.Sources()},
-		netconfig: host.Require[netconfig.Provider](h, netconfig.Behavior),
+		netconfig: behavior.Require[netconfig.Provider](h, netconfig.Behavior),
 		container: h.Container,
 	}, nil
 }

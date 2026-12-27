@@ -75,7 +75,7 @@ func installProvider() (install.Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := host.NewBuilder(h).Build(install.Behavior)
+	p, err := host.NewBuilder(h).Build(behavior.Lookup(install.Behavior.Name()))
 	if errors.Is(err, behavior.ErrUnsupported) || (err == nil && p == nil) {
 		return nil, fmt.Errorf("osapi install runs on Linux with systemd, not on %s: %w",
 			h.Platform, behavior.ErrUnsupported)
@@ -196,9 +196,15 @@ func applyGroups(
 	if err != nil {
 		return false, fmt.Errorf("find this binary: %w", err)
 	}
-	r, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
-		Components: []install.Part{install.Agent}, Binary: bin, KeepConfig: true,
-	})
+	r, err := behavior.Call(
+		ctx,
+		behavior.Lookup(install.Behavior.Name()),
+		install.Update,
+		p,
+		install.UpdateInput{
+			Components: []install.Part{install.Agent}, Binary: bin, KeepConfig: true,
+		},
+	)
 
 	return len(r.Restarted) > 0, err
 }

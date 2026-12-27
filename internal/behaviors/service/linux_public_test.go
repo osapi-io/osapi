@@ -34,9 +34,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
@@ -44,6 +42,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 const (
@@ -75,14 +75,15 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
 }
 
 func (s *LinuxPublicTestSuite) provider() service.Provider {
-	p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
-		FS:   s.fs,
-		Exec: s.exec,
-		Required: map[string]any{
-			managedfile.Behavior.Name: s.files,
-			object.Behavior.Name:      s.objects,
-		},
-	})
+	p, err := internalbehavior.Lookup(service.Behavior.Name()).
+		Provider(internalbehavior.PlatformLinux, behavior.Host{
+			FS:   s.fs,
+			Exec: s.exec,
+			Required: map[string]any{
+				managedfile.Behavior.Name(): s.files,
+				object.Behavior.Name():      s.objects,
+			},
+		})
 	s.Require().NoError(err)
 
 	return p.(service.Provider)
@@ -215,18 +216,19 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		s.Run(tc.name, func() {
 			required := map[string]any{}
 			if !tc.noFiles {
-				required[managedfile.Behavior.Name] = s.files
+				required[managedfile.Behavior.Name()] = s.files
 				s.files.EXPECT().Read(gomock.Any(), unitPath).
 					Return(managedfile.Record{}, managedfile.ErrNotManaged)
 			}
 			if !tc.noObjects {
-				required[object.Behavior.Name] = s.objects
+				required[object.Behavior.Name()] = s.objects
 			}
-			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
-				FS:       s.fs,
-				Exec:     s.exec,
-				Required: required,
-			})
+			p, err := internalbehavior.Lookup(service.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{
+					FS:       s.fs,
+					Exec:     s.exec,
+					Required: required,
+				})
 			sp, _ := p.(service.Provider)
 			tc.validateFunc(sp, err)
 		})
@@ -385,9 +387,10 @@ func (s *LinuxPublicTestSuite) TestFor() {
 			s.files.EXPECT().Read(gomock.Any(), unitPath).Return(tc.record, tc.recordErr).AnyTimes()
 			p := s.provider()
 			if tc.container {
-				reader, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
-					FS: s.fs, Exec: s.exec, Container: true,
-				})
+				reader, err := internalbehavior.Lookup(service.Behavior.Name()).
+					Provider(internalbehavior.PlatformLinux, behavior.Host{
+						FS: s.fs, Exec: s.exec, Container: true,
+					})
 				s.Require().NoError(err)
 				p = reader.(service.Provider)
 			}
@@ -697,14 +700,15 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 				s.exec.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"})
 			}
-			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
-				FS:   fsys,
-				Exec: s.exec,
-				Required: map[string]any{
-					managedfile.Behavior.Name: s.files,
-					object.Behavior.Name:      s.objects,
-				},
-			})
+			p, err := internalbehavior.Lookup(service.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{
+					FS:   fsys,
+					Exec: s.exec,
+					Required: map[string]any{
+						managedfile.Behavior.Name(): s.files,
+						object.Behavior.Name():      s.objects,
+					},
+				})
 			s.Require().NoError(err)
 
 			changed, err := p.(service.Provider).Remove(context.Background(), name)
@@ -804,19 +808,20 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRecord() {
 
 					return local.KVPut(ctx, b, k, v)
 				}).AnyTimes()
-			files, err := host.Build(managedfile.Behavior, host.Host{
+			files, err := behavior.Build(managedfile.Behavior, behavior.Host{
 				Platform: "debian", FS: s.fs, FileState: state,
 				FileStateBucket: "file-state", Hostname: func() string { return "web-01" },
 			})
 			s.Require().NoError(err)
-			p, err := service.Behavior.Provider(behavior.PlatformLinux, host.Host{
-				FS:   s.fs,
-				Exec: s.exec,
-				Required: map[string]any{
-					managedfile.Behavior.Name: files,
-					object.Behavior.Name:      s.objects,
-				},
-			})
+			p, err := internalbehavior.Lookup(service.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{
+					FS:   s.fs,
+					Exec: s.exec,
+					Required: map[string]any{
+						managedfile.Behavior.Name(): files,
+						object.Behavior.Name():      s.objects,
+					},
+				})
 			s.Require().NoError(err)
 			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"})
 			unit := service.Unit{Name: "app", Content: unitText}

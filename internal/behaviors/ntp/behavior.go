@@ -25,10 +25,9 @@
 package ntp
 
 import (
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -74,17 +73,17 @@ const stockRHEL = "pool 2.fedora.pool.ntp.org iburst\nsourcedir /run/chrony-dhcp
 var (
 	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
 	// SUSE keeps its stock config in /usr/etc.
-	onSUSE = []behavior.HostOption{
+	onSUSE = []behavior.ExampleOption{
 		behavior.OnPlatform(behavior.PlatformSUSE),
 		behavior.Exists("/usr/etc/chrony.conf", confdir),
 	}
 	// A RHEL host whose config reads confDir already.
-	onRHEL = []behavior.HostOption{
+	onRHEL = []behavior.ExampleOption{
 		behavior.OnPlatform(behavior.PlatformLinux),
 		behavior.Exists(chronyConf, stockRHEL+confdir),
 	}
 	// A RHEL host with the stock config, which reads no directory.
-	onStockRHEL = []behavior.HostOption{
+	onStockRHEL = []behavior.ExampleOption{
 		behavior.OnPlatform(behavior.PlatformLinux),
 		behavior.Exists(chronyConf, stockRHEL),
 	}
@@ -136,7 +135,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// that each line is a server line.
 	behavior.Options(managedfile.StepsChecked(false, checkSources, debSourcesFile, confFile)...),
 	behavior.Validator("ntp_server", serverRE.MatchString,
-		func(t rule.Target) { t.Pattern(serverPattern) },
+		func(t behavior.Target) { t.Pattern(serverPattern) },
 		"is not a hostname or an IP address"),
 	behavior.Read("get", Get).
 		NotAFact("the sync status and the sources are the live state of chrony, not a fact of the host").

@@ -25,21 +25,20 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // store reads the objects through the host's object store. It is the same on
 // each platform: the store is NATS, not the host.
 type store struct {
-	objects host.Objects
+	objects behavior.Objects
 }
 
 // newStore is the provider of each platform. An agent with no object store
 // cannot read an object, so the behaviors that require this one report
 // skipped there.
 func newStore(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	if h.Objects == nil {
 		return nil, behavior.ErrUnsupported

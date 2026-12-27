@@ -35,12 +35,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type StepsPublicTestSuite struct {
@@ -70,10 +70,15 @@ func (s *StepsPublicTestSuite) TestStepsChecked() {
 			if check == nil {
 				check = func(managedfile.WriteInput) error { return nil }
 			}
-			b := behavior.Define("probe", "Probe",
-				behavior.Options(managedfile.StepsChecked(false, check, "/etc/x/*.conf")...))
+			defer internalbehavior.Unregister("probe")
+			b := internalbehavior.Lookup(behavior.Register(behavior.Define(
+				"probe",
+				"Probe",
+				behavior.Options(
+					managedfile.StepsChecked(false, check, "/etc/x/*.conf")...),
+			)).Name())
 			fs := memfs.New()
-			out, err := b.PrivilegedStep("write").Run(context.Background(), host.Host{FS: fs},
+			out, err := b.PrivilegedStep("write").Run(context.Background(), behavior.Host{FS: fs},
 				managedfile.WriteInput{Path: "/etc/x/a.conf", Content: []byte("on\n"), Mode: 0o644})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -257,7 +262,7 @@ func (s *StepsPublicTestSuite) TestWriteStep() {
 			}
 
 			got, err := managedfile.WriteStep(context.Background(),
-				host.Host{Platform: behavior.PlatformDebian, FS: vfs}, tc.in)
+				behavior.Host{Platform: behavior.PlatformDebian, FS: vfs}, tc.in)
 
 			switch {
 			case tc.wantErr != nil:
@@ -294,14 +299,19 @@ func (s *StepsPublicTestSuite) TestThrough() {
 			ctrl := gomock.NewController(s.T())
 			esc := hostmocks.NewMockEscalator(ctrl)
 			state := providermocks.NewMockFileState(ctrl)
-			h := host.Host{Platform: "debian", FS: memfs.New(), FileState: state, Escalator: esc}
+			h := behavior.Host{
+				Platform:  "debian",
+				FS:        memfs.New(),
+				FileState: state,
+				Escalator: esc,
+			}
 			if !tc.own {
 				other := mocks.NewMockProvider(ctrl)
 				s.Equal(other, managedfile.Through(other, h, "sysctl"))
 
 				return
 			}
-			p, err := host.Build(managedfile.Behavior, h)
+			p, err := behavior.Build(managedfile.Behavior, h)
 			s.Require().NoError(err)
 			esc.EXPECT().
 				Escalate(gomock.Any(), "sysctl", "write", gomock.Any()).

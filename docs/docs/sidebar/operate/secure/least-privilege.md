@@ -330,13 +330,13 @@ that only the extension runs and that has no SELinux type in osapi.
 `osapi dsl behavior validate` shows each, with the extension and the path, as a
 problem of the rule `policy`.
 
-The needs of a program and of the code of a behavior are in `programNeeds` and
-`behaviorNeeds` of `internal/securitypolicy`. For example, `df` reads the size
-of each filesystem, `systemctl` calls systemd on D-Bus, and `lsblk` reads
-`/sys/devices` and the database of udev. `rpm` and `zypper` lock the database of
-rpm to read it. Without the lock the read fails. A read of a path is a read of
-each path below it, also when a path below it has a different SELinux type. Thus
-a read of `/proc` is a read of the `/proc` of each process.
+The needs of a program are in `programNeeds` of `internal/securitypolicy`. The
+code of a behavior declares what it reads with `ReadsFiles`. For example, `df`
+reads the size of each filesystem, `systemctl` calls systemd on D-Bus, and
+`lsblk` reads `/sys/devices` and the database of udev. `rpm` and `zypper` lock
+the database of rpm to read it. Without the lock the read fails. A read of a
+path is a read of each path below it, also when a path below it has a different
+SELinux type. Thus a read of `/proc` is a read of the `/proc` of each process.
 
 An SELinux type can cover files that the agent does not read. The agent reads
 the public keys of the host in `/etc/ssh`, and their type, `sshd_key_t`, is also

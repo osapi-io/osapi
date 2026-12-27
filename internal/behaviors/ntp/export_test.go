@@ -23,7 +23,7 @@ package ntp
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // The parsers and the builder, for the tests of linux.go.
@@ -37,7 +37,7 @@ var (
 // host with no root broker.
 func Confdir(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 ) (bool, error) {
 	return (&linux{fs: h.FS, h: h}).confdir(ctx)
 }

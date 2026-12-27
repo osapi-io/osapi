@@ -33,8 +33,9 @@ import (
 )
 
 var (
-	mu   sync.Mutex
-	errs []error
+	mu     sync.Mutex
+	errs   []error
+	checks []func() error
 )
 
 // Report records err, a mistake in how the code is put together.
@@ -46,15 +47,30 @@ func Report(
 	errs = append(errs, err)
 }
 
-// Take returns each recorded mistake, joined, or nil when there is none,
-// and clears them.
-func Take() error {
+// Check adds check, which Take runs: a mistake that only the whole build
+// shows, after each package registered its parts, such as a name that a
+// part refers to and that no package registers.
+func Check(
+	check func() error,
+) {
 	mu.Lock()
 	defer mu.Unlock()
-	err := errors.Join(errs...)
-	errs = nil
+	checks = append(checks, check)
+}
 
-	return err
+// Take returns each recorded mistake and each mistake of a check, joined,
+// or nil when there is none, and clears the recorded ones.
+func Take() error {
+	mu.Lock()
+	found := errs
+	run := checks
+	errs = nil
+	mu.Unlock()
+	for _, check := range run {
+		found = append(found, check())
+	}
+
+	return errors.Join(found...)
 }
 
 // Caller is the package of the function that called the caller of Caller:

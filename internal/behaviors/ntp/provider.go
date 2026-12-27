@@ -24,9 +24,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Provider is what each platform implements.
@@ -49,14 +48,14 @@ type Provider interface {
 // Debian family reads a directory of sources, and SUSE and the RHEL family
 // read a confdir, which osapi adds to the config of the RHEL family.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	// A container's clock is its host's, so a container has nothing to set.
 	if h.Container {
 		return nil, behavior.ErrUnsupported
 	}
 	files := managedfile.Through(
-		host.Require[managedfile.Provider](h, managedfile.Behavior),
+		behavior.Require[managedfile.Provider](h, managedfile.Behavior),
 		h,
 		"ntp",
 	)

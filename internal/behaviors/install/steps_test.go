@@ -38,11 +38,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -62,16 +63,16 @@ func (s *StepsTestSuite) TearDownSubTest() {
 func (s *StepsTestSuite) TestNeeds() {
 	tests := []struct {
 		name string
-		bs   []*behavior.Behavior
+		bs   []*internalbehavior.Behavior
 		want []string
 	}{
 		{
 			name: "when a step, a root call and a required behavior need capabilities, each is there",
-			bs: []*behavior.Behavior{{
-				Steps:     []*behavior.PrivilegedStep{{Caps: []string{"CAP_CHOWN"}}},
-				RootCalls: []*behavior.RootCall{{Caps: []string{"CAP_KILL"}}},
-				Requires: []*behavior.Behavior{{
-					Steps: []*behavior.PrivilegedStep{{Caps: []string{"CAP_FOWNER"}}},
+			bs: []*internalbehavior.Behavior{{
+				Steps:     []*internalbehavior.PrivilegedStep{{Caps: []string{"CAP_CHOWN"}}},
+				RootCalls: []*internalbehavior.RootCall{{Caps: []string{"CAP_KILL"}}},
+				Requires: []*internalbehavior.Behavior{{
+					Steps: []*internalbehavior.PrivilegedStep{{Caps: []string{"CAP_FOWNER"}}},
 				}},
 			}},
 			want: []string{"CAP_CHOWN", "CAP_FOWNER", "CAP_KILL", "CAP_MAC_ADMIN"},
@@ -93,13 +94,13 @@ func (s *StepsTestSuite) TestChain() {
 	errBoom := errors.New("boom")
 	tests := []struct {
 		name         string
-		h            host.Host
+		h            behavior.Host
 		local        func(*slog.Logger) (host.Host, error)
 		validateFunc func(l *linux, err error)
 	}{
 		{
 			name: "when the broker gives a host with no state, it gets the local state",
-			h: host.Host{
+			h: behavior.Host{
 				Platform: behavior.PlatformLinux,
 				FS:       memfs.New(),
 				Logger:   slog.Default(),
@@ -124,7 +125,7 @@ func (s *StepsTestSuite) TestChain() {
 		},
 		{
 			name: "when the local host cannot be read, it is the error",
-			h: host.Host{
+			h: behavior.Host{
 				Platform: behavior.PlatformLinux,
 				FS:       memfs.New(),
 				Logger:   slog.Default(),
@@ -136,7 +137,7 @@ func (s *StepsTestSuite) TestChain() {
 		},
 		{
 			name: "when a behavior of the chain does not build, it is the error",
-			h: host.Host{
+			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
 				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
 			},
@@ -215,7 +216,9 @@ func (s *StepsTestSuite) TestStepInputOf() {
 
 			s.Equal(tc.want, got)
 			s.Equal(tc.in, got.update())
-			record := Behavior.PrivilegedStep(stepInstall).Record(got)
+			record := internalbehavior.Lookup(Behavior.Name()).
+				PrivilegedStep(stepInstall).
+				Record(got)
 			for field, want := range tc.record {
 				s.Equal(want, record[field])
 			}
@@ -226,12 +229,12 @@ func (s *StepsTestSuite) TestStepInputOf() {
 func (s *StepsTestSuite) TestInstallStep() {
 	tests := []struct {
 		name         string
-		h            host.Host
+		h            behavior.Host
 		validateFunc func(Result, error)
 	}{
 		{
 			name: "when the chain does not build, it is the error and nothing runs",
-			h: host.Host{
+			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
 				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
 			},
@@ -252,12 +255,12 @@ func (s *StepsTestSuite) TestInstallStep() {
 func (s *StepsTestSuite) TestPlanStep() {
 	tests := []struct {
 		name         string
-		h            host.Host
+		h            behavior.Host
 		validateFunc func(Result, error)
 	}{
 		{
 			name: "when the chain does not build, it is the error and nothing is read",
-			h: host.Host{
+			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
 				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
 			},
@@ -301,7 +304,7 @@ func (s *StepsTestSuite) TestUninstallStep() {
 			validateFunc: func(r Result, stdin string, err error) {
 				s.Require().NoError(err)
 				s.True(r.Changed)
-				step := Behavior.PrivilegedStep(stepUninstall)
+				step := internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(stepUninstall)
 				in, err := step.Decode(base64.NewDecoder(base64.StdEncoding,
 					strings.NewReader(stdin)))
 				s.Require().NoError(err)
@@ -327,7 +330,7 @@ func (s *StepsTestSuite) TestUninstallStep() {
 
 					return "", nil
 				})
-			r, err := uninstallStep(context.Background(), host.Host{
+			r, err := uninstallStep(context.Background(), behavior.Host{
 				Platform: tc.platform, FS: memfs.New(), Logger: slog.Default(), Exec: exec,
 				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
 			}, tc.in)
@@ -379,7 +382,7 @@ func (s *StepsTestSuite) TestEscalate() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			h := host.Host{FS: memfs.New()}
+			h := behavior.Host{FS: memfs.New()}
 			_, err := nested{h: &h}.Escalate(context.Background(), tc.behavior, tc.step, tc.in)
 			s.ErrorContains(err, tc.wantErr)
 		})
@@ -420,7 +423,7 @@ func (s *StepsTestSuite) TestServedDirect() {
 			s.Require().NoError(os.WriteFile(file, nil, 0o600))
 			// The filesystem of LocalHost refuses each owner without the guard.
 			fs := osfs.NewWithNoIdm()
-			l, err := served{h: host.Host{
+			l, err := served{h: behavior.Host{
 				FS: fs, Platform: behavior.PlatformLinux, Logger: slog.Default(),
 				FileState: localstate.New(fs, dir),
 			}}.direct(tc.step)
@@ -462,7 +465,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		// created is when the controller made the job; zero is no job.
 		created time.Time
 		// objects is the object store of the host; nil is none.
-		objects func(*gomock.Controller) host.Objects
+		objects func(*gomock.Controller) behavior.Objects
 		fs      func() avfs.VFS
 		in      UpdateInput
 		// stepErr is what the broker gives back for a step that failed.
@@ -512,7 +515,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		{
 			name: "when the request names an object, the step gets its SHA-256 and the agent " +
 				"removes it after the step",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
 				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
 					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
@@ -530,7 +533,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		},
 		{
 			name: "when the host has the binary already, the agent gets no object",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				return mocks.NewMockObjects(ctrl)
 			},
 			fs: func() avfs.VFS {
@@ -548,7 +551,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		},
 		{
 			name: "when the host has another binary, the step gets the SHA-256 of the object",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
 				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
 					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
@@ -570,7 +573,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		},
 		{
 			name: "when the binary of the host cannot be read, the step gets the SHA-256 of the object",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
 				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
 					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
@@ -599,7 +602,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		},
 		{
 			name: "when the object cannot be read, it is the error",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
 				o.EXPECT().Object(gomock.Any(), gomock.Any()).Return(nil, types.ContentRaw, errBoom)
 
@@ -613,7 +616,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 		},
 		{
 			name: "when the state directory of the agent cannot be made, it is the error",
-			objects: func(ctrl *gomock.Controller) host.Objects {
+			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
 				o.EXPECT().
 					Object(gomock.Any(), gomock.Any()).
@@ -744,8 +747,8 @@ func (s *StepsTestSuite) TestServedInstall() {
 
 					return []byte(`{"changed":true,"steps":[]}`), nil
 				})
-			h := host.Host{
-				FS: fs, Escalator: esc, Root: mocks.NewMockRoot(ctrl),
+			h := behavior.Host{
+				FS: fs, Escalator: esc, Root: mocks.NewMockRootRunner(ctrl),
 				Now:      func() time.Time { return now },
 				Platform: tc.platform, Logger: slog.Default(),
 				FileState: localstate.New(fs, localstate.DefaultDir),
@@ -753,7 +756,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
 			}
-			ctx := behavior.WithJob(context.Background(), "job-1", "", tc.created)
+			ctx := internalbehavior.WithJob(context.Background(), "job-1", "", tc.created)
 			_, err := served{h: h}.Install(ctx, tc.in)
 			tc.validateFunc(got, fs, err)
 		})
@@ -814,7 +817,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			if tc.fs != nil {
 				fs = tc.fs()
 			}
-			_, err := served{h: host.Host{
+			_, err := served{h: behavior.Host{
 				FS: fs, Escalator: esc, Platform: tc.platform, Logger: slog.Default(),
 				FileState: localstate.New(fs, localstate.DefaultDir),
 			}}.Plan(context.Background(), tc.in)
@@ -876,12 +879,12 @@ func (s *StepsTestSuite) TestServedUninstall() {
 				s.Require().NoError(fs.MkdirAll(AgentDir, 0o755))
 				s.Require().NoError(fs.WriteFile(SpecJob, []byte(tc.newest), 0o600))
 			}
-			h := host.Host{FS: fs, Escalator: esc, Now: func() time.Time { return now }}
+			h := behavior.Host{FS: fs, Escalator: esc, Now: func() time.Time { return now }}
 			if tc.broker {
-				h.Root = mocks.NewMockRoot(ctrl)
+				h.Root = mocks.NewMockRootRunner(ctrl)
 			}
 			_, err := served{h: h}.Uninstall(
-				behavior.WithJob(context.Background(), "job-1", "", tc.created),
+				internalbehavior.WithJob(context.Background(), "job-1", "", tc.created),
 				DeleteInput{Components: []Part{Agent}, Purge: true},
 			)
 			s.ErrorIs(err, tc.wantErr)

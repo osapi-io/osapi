@@ -71,11 +71,15 @@ func (s *ScaffoldPublicTestSuite) SetupSuite() {
 	s.fs = osfs.New()
 }
 
+// managedfileDef is the definition of managedfile, which its package
+// registers, kept before a test resets the registry.
+var managedfileDef = behavior.Lookup(managedfile.Behavior.Name())
+
 // SetupSubTest registers the behaviors a scaffold may require: managedfile,
 // as a real behavior's package; chained, whose method lives in this test
 // package; and empty, which has no method.
 func (s *ScaffoldPublicTestSuite) SetupSubTest() {
-	behavior.Register(managedfile.Behavior)
+	behavior.Register(managedfileDef)
 	behavior.Register(behavior.Define("chained", "x", behavior.Read("get", get)))
 	behavior.Register(behavior.Define("empty", "x"))
 }

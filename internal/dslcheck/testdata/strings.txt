@@ -6,6 +6,7 @@ behavior.Action(name string)	identity	a name that the registry, the route or the
 behavior.Behavior.Doc string	free text	prose for a page or a message
 behavior.Behavior.Method(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Behavior.Name string	identity	a name that the registry, the route or the command path holds
+behavior.Behavior.ReadFiles []string	path pattern	a path or a path.Match pattern
 behavior.Behavior.Runs []string	program	a program name, which preflight and the fake host check
 behavior.Behavior.RunsIfPresent []string	program	a program name, which preflight and the fake host check
 behavior.Behavior.SettingFlag(path string)	identity	a settings key, such as path
@@ -83,6 +84,8 @@ behavior.Problem.Rule string	boundary	a record that a check or a chain prints
 behavior.Ran(args []string)	fixture	what an example sets up or expects
 behavior.Ran(name string)	fixture	what an example sets up or expects
 behavior.Read(name string)	identity	a name that the registry, the route or the command path holds
+behavior.ReadsFiles(paths []string)	path pattern	a path or a path.Match pattern
+behavior.Ref(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Refusal.Error string	fixture	text that the error of a refusal contains
 behavior.RegisterGroup(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Removed(path string)	path pattern	a path or a path.Match pattern

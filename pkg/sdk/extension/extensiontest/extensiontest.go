@@ -45,7 +45,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
-// Check fails t with each problem of b, as Problems finds them. It also reads
+// Check fails t with each problem of b, as Problems finds them. First it
+// resolves each behavior that a behavior names with Lookup, as the start
+// of osapi does, and stops at a name that no package registers. It also reads
 // the Go files of the directory of the test, which is the package of b, and
 // fails a direct call of a method of a behavior that b requires.
 func Check(
@@ -59,13 +61,19 @@ func Check(
 
 		return
 	}
+	if err := internalbehavior.Resolve(); err != nil {
+		t.Fatal(err.Error())
+
+		return
+	}
 	for _, p := range internalbehavior.ValidateBehavior(def) {
 		t.Error(sentence(p))
 	}
 	behaviortest.Check(t, def)
 }
 
-// Problems are the problems of b, each as a sentence: each rule of the
+// Problems are the problems of b, each as a sentence, after the names that
+// Lookup gives resolve, or the error of a name that no package registers: each rule of the
 // definition that b breaks, as osapi dsl behavior validate finds it, then
 // each example and each refusal that does not hold on the fake host, on each
 // platform of b.
@@ -75,6 +83,9 @@ func Problems(
 	def := internalbehavior.Lookup(b.Name())
 	if def == nil {
 		return []string{notRegistered(b)}
+	}
+	if err := internalbehavior.Resolve(); err != nil {
+		return []string{err.Error()}
 	}
 	var out []string
 	for _, p := range internalbehavior.ValidateBehavior(def) {

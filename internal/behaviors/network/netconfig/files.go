@@ -35,10 +35,9 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // applying holds one network change at a time on the host. dns, route and
@@ -53,8 +52,8 @@ var applying sync.Mutex
 type files struct {
 	logger *slog.Logger
 	files  managedfile.Provider
-	exec   host.Exec
-	h      host.Host
+	exec   behavior.Exec
+	h      behavior.Host
 	src    source.Sources
 	p      program
 }
@@ -90,7 +89,7 @@ type step struct {
 // netplan apply, which reads the whole directory. A pending change checks
 // its file on a copy first, in the check unit.
 func netplan(
-	e host.Exec,
+	e behavior.Exec,
 ) program {
 	apply := step{"netplan apply", func(ctx context.Context, _ string) (string, error) {
 		return e.RunPrivilegedCmd(ctx, "netplan", []string{"apply"})
@@ -117,7 +116,7 @@ func netplan(
 
 // newFiles writes the netplan files of osapi.
 func newFiles(
-	h host.Host,
+	h behavior.Host,
 ) (*files, error) {
 	return filesOf(h, netplan)
 }
@@ -126,10 +125,10 @@ func newFiles(
 // requires, so it declines a host where managedfile has no provider, such as
 // an agent with no file state store, and runs the program p on it.
 func filesOf(
-	h host.Host,
-	p func(host.Exec) program,
+	h behavior.Host,
+	p func(behavior.Exec) program,
 ) (*files, error) {
-	mf := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	mf := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
 	if mf == nil {
 		return nil, behavior.ErrUnsupported
 	}
@@ -340,7 +339,7 @@ func (d *files) applyPending(
 		}
 	}
 	file := rescue.File{Path: in.Path, Existed: existed}
-	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}); err != nil {
+	if err := j.Begin(ctx, Behavior.Name(), "update "+in.Path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
@@ -366,7 +365,7 @@ func (d *files) removePending(
 	path string,
 ) (bool, error) {
 	file := rescue.File{Path: path, Existed: true}
-	if err := j.Begin(ctx, Behavior.Name, "delete "+path, []rescue.File{file}); err != nil {
+	if err := j.Begin(ctx, Behavior.Name(), "delete "+path, []rescue.File{file}); err != nil {
 		return false, fmt.Errorf("make the change pending: %w", err)
 	}
 	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,

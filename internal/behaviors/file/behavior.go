@@ -29,11 +29,10 @@ package file
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/pattern"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -64,7 +63,8 @@ var (
 
 // Behavior is the file definition.
 var Behavior = behavior.Register(behavior.Define(
-	"file", "Files of the object store, deployed to the host",
+	"file",
+	"Files of the object store, deployed to the host",
 	behavior.Node,
 	behavior.API,
 	behavior.Area(types.AreaConfig),
@@ -81,8 +81,12 @@ var Behavior = behavior.Register(behavior.Define(
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),
 	sumStep(),
-	behavior.Validator("plain_mode", pattern.New(plainMode).MatchString, rule.Pattern(plainMode),
-		"has a setuid, setgid or sticky bit, which file never sets"),
+	behavior.Validator(
+		"plain_mode",
+		pattern.New(plainMode).MatchString,
+		func(t behavior.Target) { t.Pattern(plainMode) },
+		"has a setuid, setgid or sticky bit, which file never sets",
+	),
 	behavior.Read("get", GetStatus).
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Explain("Compares the file on the host with the record that osapi keeps of what it "+

@@ -25,9 +25,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type ProviderPublicTestSuite struct {
@@ -46,7 +46,8 @@ func (s *ProviderPublicTestSuite) TestNewLinux() {
 		{
 			name: "with no file-state store, the provider is unsupported",
 			validateFunc: func() {
-				_, err := sysctl.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+				_, err := internalbehavior.Lookup(sysctl.Behavior.Name()).
+					Provider(internalbehavior.PlatformLinux, behavior.Host{})
 
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},

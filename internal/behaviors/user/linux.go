@@ -25,10 +25,9 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
 	"github.com/osapi-io/osapi/internal/passwordhash"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // defaultHome is the directory under which useradd makes the home of a user
@@ -41,14 +40,14 @@ const defaultHome = "/home"
 // does. Each write reads first, so a second run reports changed: false.
 type linux struct {
 	*reader
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on each Linux family. useradd, usermod, userdel
 // and chpasswd take the same flags on the Debian family, SUSE and the RHEL
 // family.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{reader: &reader{h: h}, h: h}, nil
 }
@@ -84,7 +83,7 @@ func (l *linux) Create(
 	if in.GID != 0 {
 		add.GID = strconv.Itoa(in.GID)
 	}
-	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
+	if _, err := behavior.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
 		_, getErr := l.Get(ctx, in.Name)
 
 		return getErr == nil, err
@@ -122,7 +121,7 @@ func (l *linux) Update(
 	if change.Shell == "" && change.Home == "" && change.Groups == nil && change.Lock == "" {
 		return false, nil
 	}
-	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "change", change); err != nil {
+	if _, err := behavior.Escalate[struct{}](ctx, l.h, Name, "change", change); err != nil {
 		return false, err
 	}
 
@@ -144,7 +143,7 @@ func (l *linux) Delete(
 	if _, err := l.Get(ctx, name); err != nil {
 		return false, behavior.IgnoreNotFound(err)
 	}
-	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "remove",
+	if _, err := behavior.Escalate[struct{}](ctx, l.h, Name, "remove",
 		RemoveInput{Name: name}); err != nil {
 		return false, err
 	}

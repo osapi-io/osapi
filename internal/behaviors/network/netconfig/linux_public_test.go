@@ -33,12 +33,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -83,11 +82,11 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
 }
 
 func (s *LinuxPublicTestSuite) provider() netconfig.Provider {
-	p, err := netconfig.ExportNewLinux(host.Host{
+	p, err := netconfig.ExportNewLinux(behavior.Host{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:       s.fs,
 		Exec:     s.exec,
-		Required: map[string]any{managedfile.Behavior.Name: s.files},
+		Required: map[string]any{managedfile.Behavior.Name(): s.files},
 	})
 	s.Require().NoError(err)
 
@@ -170,7 +169,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		{
 			name: "when managedfile has no provider, it is unsupported",
 			validateFunc: func() {
-				p, err := netconfig.ExportNewLinux(host.Host{
+				p, err := netconfig.ExportNewLinux(behavior.Host{
 					Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 					FS:     s.fs,
 				})

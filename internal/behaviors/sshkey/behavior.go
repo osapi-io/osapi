@@ -27,8 +27,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -51,7 +51,7 @@ const authorizedKeys = "/home/osapitest/.ssh/authorized_keys"
 
 // osapitest is a host that has the user osapitest, and a live host where
 // the user behavior adds it first.
-var osapitest = []behavior.HostOption{
+var osapitest = []behavior.ExampleOption{
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n"+
 		"osapitest:x:1001:1001::/home/osapitest:/bin/sh\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapitest:x:1001:\n"),
@@ -60,7 +60,7 @@ var osapitest = []behavior.HostOption{
 
 // outsideHome is a host where the home of osapitest is not in /home, as the
 // home of a system user is not, so the agent reads its keys through gohai.
-var outsideHome = []behavior.HostOption{
+var outsideHome = []behavior.ExampleOption{
 	behavior.Exists("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n"+
 		"osapitest:x:999:999::/var/lib/osapitest:/usr/sbin/nologin\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapitest:x:999:\n"),
@@ -73,8 +73,8 @@ const outsideKeys = "/var/lib/osapitest/.ssh/authorized_keys"
 // with is the host of osapitest and more, for a write: the user behavior
 // adds osapitest first, as a live host needs. This host has it already.
 func with(
-	more ...behavior.HostOption,
-) []behavior.HostOption {
+	more ...behavior.ExampleOption,
+) []behavior.ExampleOption {
 	return append(
 		append(slices.Clone(osapitest), behavior.After(user.CreateInput{Name: "osapitest"})),
 		more...)

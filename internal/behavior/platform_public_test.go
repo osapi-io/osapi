@@ -485,6 +485,33 @@ func (s *PlatformPublicTestSuite) TestRuns() {
 	}
 }
 
+func (s *PlatformPublicTestSuite) TestReadsFiles() {
+	tests := []struct {
+		name string
+		opts []behavior.Option
+		want []string
+	}{
+		{
+			name: "each ReadsFiles adds its paths, in order",
+			opts: []behavior.Option{
+				behavior.ReadsFiles("/etc/sysctl.conf"),
+				behavior.ReadsFiles("/lib/sysctl.d", "/run/sysctl.d"),
+			},
+			want: []string{"/etc/sysctl.conf", "/lib/sysctl.d", "/run/sysctl.d"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			b := behavior.Define(
+				"sysctl",
+				"Kernel parameters",
+				append([]behavior.Option{behavior.Node}, tc.opts...)...)
+			s.Equal(tc.want, b.ReadFiles)
+		})
+	}
+}
+
 func TestPlatformPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PlatformPublicTestSuite))
 }

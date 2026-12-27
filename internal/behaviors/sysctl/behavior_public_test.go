@@ -28,8 +28,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
@@ -44,8 +44,11 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 		{
 			name: "the behavior is registered and valid",
 			validateFunc: func() {
-				assert.Same(s.T(), sysctl.Behavior, behavior.Lookup("sysctl"))
-				assert.Empty(s.T(), behavior.ValidateBehavior(sysctl.Behavior))
+				assert.NotNil(s.T(), behavior.Lookup("sysctl"))
+				assert.Empty(
+					s.T(),
+					behavior.ValidateBehavior(behavior.Lookup("sysctl")),
+				)
 			},
 		},
 	}
@@ -65,7 +68,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), sysctl.Behavior)
+				extensiontest.Check(s.T(), sysctl.Behavior)
 			},
 		},
 	}
@@ -178,7 +181,7 @@ func (s *BehaviorPublicTestSuite) TestNetwork() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.method != "" {
-				m := sysctl.Behavior.Method(tt.method)
+				m := behavior.Lookup(sysctl.Behavior.Name()).Method(tt.method)
 				s.Require().NotNil(m)
 				err := m.Check(s.T().Context(),
 					fmt.Appendf(nil, `{"key":%q,"value":"1"}`, tt.key))
@@ -222,7 +225,7 @@ func (s *BehaviorPublicTestSuite) TestStepCaps() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			step := sysctl.Behavior.PrivilegedStep(tt.step)
+			step := behavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
 			s.Require().NotNil(step)
 			s.ElementsMatch(tt.want, step.Caps)
 			for _, c := range tt.without {
@@ -248,9 +251,10 @@ func (s *BehaviorPublicTestSuite) TestUnitDevices() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			step := sysctl.Behavior.PrivilegedStep(tt.step)
+			step := behavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
 			s.Require().NotNil(step)
-			unit := sysctl.Behavior.Unit(step.WritePaths, step.Caps, step.Relaxed...)
+			unit := behavior.Lookup(sysctl.Behavior.Name()).
+				Unit(step.WritePaths, step.Caps, step.Relaxed...)
 			s.Contains(unit, tt.want)
 			s.Contains(unit, "ProtectKernelTunables=no")
 		})

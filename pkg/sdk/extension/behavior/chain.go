@@ -26,19 +26,20 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// Lookup is the behavior that osapi registered with name, or nil. An
-// extension finds a built-in behavior that it requires by its name:
+// Lookup is the behavior that a package of the binary registers with
+// name. An extension names a built-in behavior that it requires, or a
+// behavior of a different extension, in this way:
 //
 //	behavior.Requires(behavior.Lookup("managedfile"))
+//
+// The package of name can register it after the package that looks it up,
+// so the start of osapi resolves the name, after each package registered
+// its behaviors. A name that no package registers stops the start, with an
+// error that names the two behaviors.
 func Lookup(
 	name string,
 ) *Behavior {
-	def := behavior.Lookup(name)
-	if def == nil {
-		return nil
-	}
-
-	return &Behavior{def: def}
+	return &Behavior{def: behavior.Ref(name)}
 }
 
 // Requires declares the behaviors that this one is built on. The agent
@@ -103,7 +104,7 @@ func Call[P, In, Out any](
 	p P,
 	in In,
 ) (Out, error) {
-	return behavior.Call(ctx, definition(b), fn, p, in)
+	return behavior.Call(ctx, definition(b).Resolved(), fn, p, in)
 }
 
 // Require is the provider of b, a behavior that Requires declares, built

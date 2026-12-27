@@ -29,13 +29,13 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Providers are the providers that the install calls, for a test.
@@ -46,7 +46,7 @@ type Providers struct {
 	Files   file.Provider
 	Units   service.Provider
 	Sysctls sysctl.Provider
-	Exec    host.Exec
+	Exec    behavior.Exec
 	// Later is true when the agent of the host runs the install.
 	Later bool
 	// BuildInfo reads the build info of the binary of an upgrade.

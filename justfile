@@ -121,7 +121,7 @@ behavior-scaffold-check:
     go generate ./internal/behaviors/scaffoldcheck/mocks \
         ./internal/behaviors/scaffoldchain/mocks ./internal/behaviors/all
     go test -count=1 ./internal/behaviors/scaffoldcheck/...
-    examples='TestBehaviorPublicTestSuite/TestExamples'
+    examples='TestBehaviorPublicTestSuite/TestBehavior'
     go test -count=1 -skip "$examples" ./internal/behaviors/scaffoldchain/...
     if out=$(go test -count=1 -run "$examples" ./internal/behaviors/scaffoldchain 2>&1); then
         echo "scaffoldchain: its examples pass with no call to managedfile" >&2

@@ -30,12 +30,11 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -60,7 +59,7 @@ type linux struct {
 	objects  object.Provider
 	files    managedfile.Provider
 	services service.Provider
-	exec     host.Exec
+	exec     behavior.Exec
 	fs       avfs.VFS
 	hostname func() string
 	facts    func() *types.Facts
@@ -68,14 +67,14 @@ type linux struct {
 
 // newLinux builds the provider of each Linux family: each has systemd.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	// Each schedule is an object that managedfile records, and units that
 	// service deploys, so an agent in a container, or with no object store
 	// or no file state, has no schedule.
-	objects := host.Require[object.Provider](h, object.Behavior)
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
-	services := host.Require[service.Provider](h, service.Behavior)
+	objects := behavior.Require[object.Provider](h, object.Behavior)
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
+	services := behavior.Require[service.Provider](h, service.Behavior)
 	if h.Container || objects == nil || files == nil || services == nil {
 		return nil, behavior.ErrUnsupported
 	}
@@ -184,7 +183,7 @@ func (d *linux) Delete(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	units := service.For(d.services, Behavior.Name, nil)
+	units := service.For(d.services, Behavior.Name(), nil)
 	changed := false
 	for _, unit := range []string{name + ".timer", name} {
 		result, err := behavior.Call(ctx, service.Behavior, service.Delete, units,
@@ -223,7 +222,7 @@ func (d *linux) deploy(
 	if err != nil {
 		return false, err
 	}
-	units := service.For(d.services, Behavior.Name, map[string]string{
+	units := service.For(d.services, Behavior.Name(), map[string]string{
 		metaObject: s.object, metaSchedule: s.schedule, metaUser: s.user,
 	})
 	changed := false
@@ -399,7 +398,7 @@ func (d *linux) entry(
 	path := initsys.SystemdDir + "/" + unitPrefix + name + ".timer"
 	st, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Status, d.files,
 		managedfile.GetInput{Path: path})
-	if err != nil || !st.Deployed || st.Record.Metadata[service.MetaBehavior] != Behavior.Name {
+	if err != nil || !st.Deployed || st.Record.Metadata[service.MetaBehavior] != Behavior.Name() {
 		return Entry{}, false, err
 	}
 	meta := st.Record.Metadata

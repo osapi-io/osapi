@@ -110,7 +110,7 @@ install, which osapi install runs.
 ### `Requires(behaviors...)`
 
 Builds the providers of those behaviors first. The builder gets them with
-host.Require.
+behavior.Require.
 
 Use: When the behavior uses the methods of another behavior.
 
@@ -227,21 +227,21 @@ Use: For a program that only one platform has, such as dpkg-query on debian.
 
 ### `Privileged(name, fn)`
 
-Declares a privileged step: fn, func(ctx context.Context, h host.Host, in In)
-(Out, error), runs as root on the input after its checks pass. The rule: each
-field of In has an Arg or a Data, and root makes those checks again, because a
-taken-over agent skips its own. A value of an Arg never starts with - and never
-holds .., whatever its pattern. The step writes only the paths of its Writes:
-its filesystem refuses each other path. The broker runs the step as osapi agent
-privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit, with the input
-as JSON on standard input, and writes one record of each request to the journal
-of the host, with a Secret field as its length. A file that a behavior writes
-through managedfile goes through the steps of managedfile.Steps, declared by the
-behavior with its own paths, and managedfile.Through. The order of preference:
-work in Go as the agent first, then a declared call of Root, then a privileged
-step, then RootEquivalent(). A program that the step runs and that changes its
-SELinux domain when it starts, such as dnf, needs its domain in transitions of
-internal/securitypolicy.
+Declares a privileged step: fn, func(ctx context.Context, h behavior.Host, in
+In) (Out, error), runs as root on the input after its checks pass. The rule:
+each field of In has an Arg or a Data, and root makes those checks again,
+because a taken-over agent skips its own. A value of an Arg never starts with -
+and never holds .., whatever its pattern. The step writes only the paths of its
+Writes: its filesystem refuses each other path. The broker runs the step as
+osapi agent privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit,
+with the input as JSON on standard input, and writes one record of each request
+to the journal of the host, with a Secret field as its length. A file that a
+behavior writes through managedfile goes through the steps of managedfile.Steps,
+declared by the behavior with its own paths, and managedfile.Through. The order
+of preference: work in Go as the agent first, then a declared call of Root, then
+a privileged step, then RootEquivalent(). A program that the step runs and that
+changes its SELinux domain when it starts, such as dnf, needs its domain in
+transitions of internal/securitypolicy.
 
 Use: For work that no shape of Root makes safe, such as a write of a file in a
 directory that root owns, a signal, or a command line that the step builds from
@@ -277,6 +277,15 @@ such call is a file span in a trace. "\*" is the path that the caller names.
 
 Use: For each path, also when a required behavior, such as managedfile, does the
 write.
+
+### `ReadsFiles("/etc/sysctl.conf")`
+
+Lists the files and the directories that the code of the providers reads as the
+agent, past what they write and what gohai reads. The SELinux and the AppArmor
+policy of the agent let it read them.
+
+Use: For a file that a program of the provider reads, such as the other files
+that sysctl --system reads. A fact of the host goes through gohai, not here.
 
 ### `KeepsState`
 
@@ -733,7 +742,7 @@ Use: To choose what a builder returns. A builder that cannot manage the host,
 such as a writer in a container, returns the reader, or ErrUnsupported so the
 methods report skipped.
 
-### `h.Escalator host.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)`
+### `h.Escalator behavior.Escalator and behavior.Escalate[Out](ctx, h, behavior, step, in)`
 
 Runs a privileged step of the behavior as root, with in as its input, and
 decodes its output. The agent sends the request to the root broker, which checks
@@ -749,7 +758,7 @@ paths of the step. A read escalates only to a read step.
 Use: For each change that needs root and that no shape of Root makes safe: a
 file in a directory that root owns, a signal, a kernel parameter.
 
-### `h.Root host.Root`
+### `h.Root behavior.RootRunner`
 
 The root broker, which Builder.Build puts behind each RunPrivilegedCmd of
 h.Exec: RunRoot sends the program and its arguments, with the behavior that
@@ -781,7 +790,7 @@ Use: For each file that the provider reads or writes itself, never the os
 package. A file that osapi owns goes through managedfile; atomicfile.Write
 writes one in place.
 
-### `h.Exec host.Exec`
+### `h.Exec behavior.Exec`
 
 Runs a program: RunCmd as the agent's user, RunPrivilegedCmd as root through the
 broker, RunPrivilegedCmdWithStdin for a secret, RunPrivilegedCmdFull for a
@@ -820,7 +829,7 @@ the commands of Prints.
 Use: For each read of a fact of the host. The gohai test check fails a read that
 runs a command another way.
 
-### `h.FileState provider.FileState, h.FileStateBucket string`
+### `h.FileState behavior.FileState, h.FileStateBucket string`
 
 The KV store where osapi keeps a record of each file that it wrote, and its
 bucket. nil when the agent has no store. The tests give an in-memory store.
@@ -828,7 +837,7 @@ bucket. nil when the agent has no store. The tests give an in-memory store.
 Use: Only through managedfile, which declares KeepsState. A provider does not
 read or write records itself.
 
-### `h.Objects host.Objects`
+### `h.Objects behavior.Objects`
 
 Reads an object of the Object Store, such as a file that osapi client file
 upload stored. nil when the agent has no store. The tests give the objects of

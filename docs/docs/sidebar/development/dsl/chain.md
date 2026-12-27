@@ -43,7 +43,7 @@ writing a file that osapi manages. Its spans, checks and records come with it.
 Use: Before a provider does generic work itself: a managed file, a service
 reload, a call to an outside API. Require the block with Requires, and call it
 with Call. osapi dsl behavior create --requires &lt;block&gt; writes the
-Requires, the host.Require and a field of the provider; you write each Call.
+Requires, the behavior.Require and a field of the provider; you write each Call.
 
 ### `Make a building block`
 
@@ -73,7 +73,7 @@ rule that holds only a request, such as not_osapi_path, passes.
 Use: Each time a provider uses a required behavior. A direct call fails the
 tests.
 
-### `host.Require[P](h)`
+### `behavior.Require[P](h, b)`
 
 Returns the provider of a required behavior, in a builder.
 

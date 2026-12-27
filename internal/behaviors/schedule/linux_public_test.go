@@ -31,9 +31,6 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	filemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
@@ -41,7 +38,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	servicemocks "github.com/osapi-io/osapi/internal/behaviors/service/mocks"
-	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -68,9 +66,9 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
 // required are the providers that schedule requires.
 func (s *LinuxPublicTestSuite) required() map[string]any {
 	return map[string]any{
-		managedfile.Behavior.Name: s.files,
-		object.Behavior.Name:      s.objects,
-		service.Behavior.Name:     s.services,
+		managedfile.Behavior.Name(): s.files,
+		object.Behavior.Name():      s.objects,
+		service.Behavior.Name():     s.services,
 	}
 }
 
@@ -83,16 +81,16 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		drop      string
 	}{
 		{name: "when the agent is in a container", container: true},
-		{name: "when the agent has no object store", drop: object.Behavior.Name},
-		{name: "when the agent has no file state", drop: managedfile.Behavior.Name},
-		{name: "when the agent has no services", drop: service.Behavior.Name},
+		{name: "when the agent has no object store", drop: object.Behavior.Name()},
+		{name: "when the agent has no file state", drop: managedfile.Behavior.Name()},
+		{name: "when the agent has no services", drop: service.Behavior.Name()},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			required := s.required()
 			delete(required, tc.drop)
 
-			_, err := schedule.NewLinux(host.Host{
+			_, err := schedule.NewLinux(behavior.Host{
 				FS: memfs.New(), Container: tc.container, Required: required,
 			})
 
@@ -166,7 +164,7 @@ func (s *LinuxPublicTestSuite) TestList() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := schedule.NewLinux(host.Host{FS: tc.fs(), Required: s.required()})
+			p, err := schedule.NewLinux(behavior.Host{FS: tc.fs(), Required: s.required()})
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.List(context.Background()))
@@ -219,7 +217,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.recorded(map[string]map[string]string{"nightly": tc.metadata})
-			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			p, err := schedule.NewLinux(behavior.Host{FS: memfs.New(), Required: s.required()})
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.Get(context.Background(), "nightly"))
@@ -260,7 +258,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 				s.services.EXPECT().Remove(gomock.Any(), "nightly").Return(true, nil).
 					After(timer)
 			}
-			p, err := schedule.NewLinux(host.Host{FS: memfs.New(), Required: s.required()})
+			p, err := schedule.NewLinux(behavior.Host{FS: memfs.New(), Required: s.required()})
 			s.Require().NoError(err)
 
 			tc.validateFunc(p.Delete(context.Background(), "nightly"))
@@ -298,7 +296,7 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 		s.Run(tc.name, func() {
 			s.exec.EXPECT().
 				RunCmdFull(gomock.Any(), "systemd-analyze", []string{"calendar", "--", "daily"}, "", 0).
-				Return(&exec.CmdResult{}, nil)
+				Return(&behavior.CmdResult{}, nil)
 			s.objects.EXPECT().Object(gomock.Any(), "t.tmpl").
 				Return(object.Object{Content: tc.text, ContentType: types.ContentTemplate}, nil)
 			s.services.EXPECT().Deploy(gomock.Any(), gomock.Any(), true).
@@ -314,7 +312,7 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 				Return(false, nil).
 				Times(2)
 			name := "web-01"
-			p, err := schedule.NewLinux(host.Host{
+			p, err := schedule.NewLinux(behavior.Host{
 				FS: memfs.New(), Exec: s.exec, Facts: tc.facts, Required: s.required(),
 				Hostname: func() string { return name },
 			})

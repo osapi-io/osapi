@@ -23,9 +23,8 @@ package sysctl
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Provider is what each platform implements: linux.go on each Linux
@@ -49,9 +48,9 @@ type Provider interface {
 // parameter under behaviors.sysctl.dir through the managedfile behavior it
 // requires, so it declines a host where managedfile has no provider.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}
@@ -59,6 +58,6 @@ func newLinux(
 	// The conf files are written by root, through the steps of sysctl, which
 	// hold the paths of sysctl.
 	return NewLinuxProvider(h.Logger, h.FS, managedfile.Through(files, h, Name), h.Exec).
-		WithDir(host.Settings[Settings](h).Dir).
+		WithDir(behavior.Settings[Settings](h).Dir).
 		WithHost(h), nil
 }

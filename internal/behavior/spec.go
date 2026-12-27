@@ -135,7 +135,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Requires(behaviors...)",
-			Does: "Builds the providers of those behaviors first. The builder gets them with host.Require.",
+			Does: "Builds the providers of those behaviors first. The builder gets them with behavior.Require.",
 			When: "When the behavior uses the methods of another behavior.",
 		},
 		{
@@ -195,7 +195,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Privileged(name, fn)",
-			Does: "Declares a privileged step: fn, func(ctx context.Context, h host.Host, in In) (Out, error), runs as root on the input after its checks pass. The rule: each field of In has an Arg or a Data, and root makes those checks again, because a taken-over agent skips its own. A value of an Arg never starts with - and never holds .., whatever its pattern. The step writes only the paths of its Writes: its filesystem refuses each other path. The broker runs the step as osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input, and writes one record of each request to the journal of the host, with a Secret field as its length. A file that a behavior writes through managedfile goes through the steps of managedfile.Steps, declared by the behavior with its own paths, and managedfile.Through. The order of preference: work in Go as the agent first, then a declared call of Root, then a privileged step, then RootEquivalent(). A program that the step runs and that changes its SELinux domain when it starts, such as dnf, needs its domain in transitions of internal/securitypolicy.",
+			Does: "Declares a privileged step: fn, func(ctx context.Context, h behavior.Host, in In) (Out, error), runs as root on the input after its checks pass. The rule: each field of In has an Arg or a Data, and root makes those checks again, because a taken-over agent skips its own. A value of an Arg never starts with - and never holds .., whatever its pattern. The step writes only the paths of its Writes: its filesystem refuses each other path. The broker runs the step as osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input, and writes one record of each request to the journal of the host, with a Secret field as its length. A file that a behavior writes through managedfile goes through the steps of managedfile.Steps, declared by the behavior with its own paths, and managedfile.Through. The order of preference: work in Go as the agent first, then a declared call of Root, then a privileged step, then RootEquivalent(). A program that the step runs and that changes its SELinux domain when it starts, such as dnf, needs its domain in transitions of internal/securitypolicy.",
 			When: "For work that no shape of Root makes safe, such as a write of a file in a directory that root owns, a signal, or a command line that the step builds from typed input.",
 		},
 		{
@@ -227,6 +227,12 @@ var Spec = guide.Spec{
 			Name: `Writes("/etc/x.d/osapi-*.conf")`,
 			Does: "Lists the paths that the providers write, remove or change the mode of. Each such call is a file span in a trace. \"*\" is the path that the caller names.",
 			When: "For each path, also when a required behavior, such as managedfile, does the write.",
+		},
+		{
+			Kind: KindOption,
+			Name: `ReadsFiles("/etc/sysctl.conf")`,
+			Does: "Lists the files and the directories that the code of the providers reads as the agent, past what they write and what gohai reads. The SELinux and the AppArmor policy of the agent let it read them.",
+			When: "For a file that a program of the provider reads, such as the other files that sysctl --system reads. A fact of the host goes through gohai, not here.",
 		},
 		{
 			Kind: KindOption,
@@ -298,13 +304,13 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Escalator host.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)",
+			Name: "h.Escalator behavior.Escalator and behavior.Escalate[Out](ctx, h, behavior, step, in)",
 			Does: "Runs a privileged step of the behavior as root, with in as its input, and decodes its output. The agent sends the request to the root broker, which checks it and runs osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input. The step makes its checks again as root. An error of the step keeps its kind through the broker: the run exits with the code of the kind, and the method gets an error that wraps behavior.ErrInvalid, ErrNotFound, ErrNotManaged, ErrNotInstalled or ErrUnsupported again, so the API answers it as the same error in the method. The tests run the step on the fake host, with a filesystem that writes only the paths of the step. A read escalates only to a read step.",
 			When: "For each change that needs root and that no shape of Root makes safe: a file in a directory that root owns, a signal, a kernel parameter.",
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Root host.Root",
+			Name: "h.Root behavior.RootRunner",
 			Does: "The root broker, which Builder.Build puts behind each RunPrivilegedCmd of h.Exec: RunRoot sends the program and its arguments, with the behavior that declares the call, and the broker runs the call only when a shape of Root matches the whole command line. Inside a privileged step h.Root is nil and h.Exec runs as root. The tests give the fake host, which checks each command line against the shapes.",
 			When: "Never directly: a provider runs a program as root through h.Exec.RunPrivilegedCmd.",
 		},
@@ -322,7 +328,7 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Exec host.Exec",
+			Name: "h.Exec behavior.Exec",
 			Does: "Runs a program: RunCmd as the agent's user, RunPrivilegedCmd as root through the broker, RunPrivilegedCmdWithStdin for a secret, RunPrivilegedCmdFull for a command whose standard output, standard error and exit code the caller gets, such as docker exec, with a secret on standard input when it has one, RunCmdFull for the same as the agent's user, in a directory and with a timeout, such as command exec. The tests give a generated mock that records each command line and prints what the example says with Prints and PrintsAfter; Ran checks a command after. Each program is declared with Runs or Root.",
 			When: "For a write, such as systemctl start or apt-get install, and for a read of what is not a fact of the host, with .NotAFact. A read of a fact goes through h.Sources().",
 		},
@@ -346,13 +352,13 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.FileState provider.FileState, h.FileStateBucket string",
+			Name: "h.FileState behavior.FileState, h.FileStateBucket string",
 			Does: "The KV store where osapi keeps a record of each file that it wrote, and its bucket. nil when the agent has no store. The tests give an in-memory store.",
 			When: "Only through managedfile, which declares KeepsState. A provider does not read or write records itself.",
 		},
 		{
 			Kind: KindHost,
-			Name: "h.Objects host.Objects",
+			Name: "h.Objects behavior.Objects",
 			Does: "Reads an object of the Object Store, such as a file that osapi client file upload stored. nil when the agent has no store. The tests give the objects of Stored.",
 			When: "Only through the object building block, which the behavior requires.",
 		},

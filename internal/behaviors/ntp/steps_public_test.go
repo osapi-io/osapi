@@ -31,9 +31,10 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/ntp"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type StepsPublicTestSuite struct {
@@ -144,7 +145,7 @@ func (s *StepsPublicTestSuite) TestConfdirStep() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			vfs := tt.fs()
-			out, err := ntp.ConfdirStep(context.Background(), host.Host{FS: vfs}, struct{}{})
+			out, err := ntp.ConfdirStep(context.Background(), behavior.Host{FS: vfs}, struct{}{})
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -185,7 +186,7 @@ func (s *StepsPublicTestSuite) TestConfdir() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			vfs := tt.fs()
-			changed, err := ntp.Confdir(context.Background(), host.Host{FS: vfs})
+			changed, err := ntp.Confdir(context.Background(), behavior.Host{FS: vfs})
 			s.Require().NoError(err)
 			s.Equal(tt.wantChanged, changed)
 			data, err := vfs.ReadFile(ntp.ChronyConf)
@@ -245,12 +246,14 @@ func (s *StepsPublicTestSuite) TestWrite() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			vfs := memfs.New()
-			_, err := ntp.Behavior.PrivilegedStep("write").Run(context.Background(),
-				host.Host{FS: vfs}, managedfile.WriteInput{
-					Path:    "/etc/chrony/sources.d/osapi-ntp.sources",
-					Content: []byte(tt.content),
-					Mode:    0o644,
-				})
+			_, err := internalbehavior.Lookup(ntp.Behavior.Name()).
+				PrivilegedStep("write").
+				Run(context.Background(),
+					behavior.Host{FS: vfs}, managedfile.WriteInput{
+						Path:    "/etc/chrony/sources.d/osapi-ntp.sources",
+						Content: []byte(tt.content),
+						Mode:    0o644,
+					})
 			if tt.wantErr != nil {
 				s.ErrorIs(err, tt.wantErr)
 				_, statErr := vfs.Stat("/etc/chrony/sources.d/osapi-ntp.sources")

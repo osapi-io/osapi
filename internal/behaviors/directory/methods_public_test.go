@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/directory/mocks"
 )
@@ -252,7 +253,7 @@ func (s *MethodsPublicTestSuite) TestPaths() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			err := directory.Behavior.Method(tc.method).Check(
+			err := behavior.Lookup(directory.Behavior.Name()).Method(tc.method).Check(
 				context.Background(), []byte(`{"path":"`+tc.path+`","mode":"0700"}`))
 
 			if tc.want == "" {

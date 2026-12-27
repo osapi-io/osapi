@@ -30,10 +30,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/route"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type ReaderPublicTestSuite struct {
@@ -87,7 +87,7 @@ func (s *ReaderPublicTestSuite) TestPartial() {
 			}
 			s.Require().NoError(fs.WriteFile("/sys/class/net/eth0/flags", []byte("0x1003"), 0o644))
 			exec := hostmocks.NewMockExec(ctrl)
-			behaviortest.ReadsThroughRunCmd(exec)
+			extensiontest.ReadsThroughRunCmd(exec)
 			exec.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, name string, args []string) (string, error) {
 					switch line := strings.Join(append([]string{name}, args...), " "); line {
@@ -99,7 +99,7 @@ func (s *ReaderPublicTestSuite) TestPartial() {
 
 					return "", nil
 				}).AnyTimes()
-			p, err := route.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+			p, err := route.ExportNewLinux(behavior.Host{FS: fs, Exec: exec, Platform: "linux"})
 			s.Require().NoError(err)
 
 			got, err := route.List(context.Background(), p, route.ListInput{Name: "eth0"})

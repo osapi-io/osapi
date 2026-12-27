@@ -29,13 +29,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 // LinuxPublicTestSuite covers what no example can: a container, where the
@@ -46,11 +45,11 @@ type LinuxPublicTestSuite struct {
 }
 
 func (s *LinuxPublicTestSuite) build(
-	h host.Host,
+	h behavior.Host,
 	nc netconfig.Provider,
 ) dns.Provider {
 	if nc != nil {
-		h.Required = map[string]any{netconfig.Behavior.Name: nc}
+		h.Required = map[string]any{netconfig.Behavior.Name(): nc}
 	}
 	p, err := dns.ExportNewLinux(h)
 	s.Require().NoError(err)
@@ -62,14 +61,14 @@ func (s *LinuxPublicTestSuite) build(
 // resolv.conf.
 func (s *LinuxPublicTestSuite) container() dns.Provider {
 	return s.build(
-		host.Host{Container: true},
+		behavior.Host{Container: true},
 		netconfigmocks.NewMockProvider(gomock.NewController(s.T())),
 	)
 }
 
 // unwritten is the provider of a family that netconfig does not write.
 func (s *LinuxPublicTestSuite) unwritten() dns.Provider {
-	return s.build(host.Host{Platform: "fedora"}, nil)
+	return s.build(behavior.Host{Platform: "fedora"}, nil)
 }
 
 func (s *LinuxPublicTestSuite) TestSet() {
@@ -103,7 +102,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				s.Require().NoError(fs.MkdirAll("/sys/class/net/eth0", 0o755))
 				s.Require().NoError(fs.WriteFile("/sys/class/net/eth0/ifindex", []byte("2"), 0o644))
 
-				return s.build(host.Host{Platform: behavior.PlatformDebian, FS: fs}, nc)
+				return s.build(behavior.Host{Platform: behavior.PlatformDebian, FS: fs}, nc)
 			},
 			in: dns.UpdateInput{
 				InterfaceName: "eth0",
@@ -125,7 +124,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				// A resolv.conf that is a directory does not read.
 				s.Require().NoError(fs.MkdirAll("/etc/resolv.conf", 0o755))
 				exec := hostmocks.NewMockExec(ctrl)
-				behaviortest.ReadsThroughRunCmd(exec)
+				extensiontest.ReadsThroughRunCmd(exec)
 				exec.EXPECT().RunCmd(gomock.Any(), "resolvectl", gomock.Any()).
 					Return("", errors.New("resolved does not answer")).AnyTimes()
 				// The check of the interface reads its addresses with ip.
@@ -134,7 +133,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 					AnyTimes()
 
 				return s.build(
-					host.Host{Platform: behavior.PlatformDebian, FS: fs, Exec: exec},
+					behavior.Host{Platform: behavior.PlatformDebian, FS: fs, Exec: exec},
 					netconfigmocks.NewMockProvider(ctrl),
 				)
 			},
@@ -154,7 +153,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			name: "when the servers and the search domains are empty, nothing is set",
 			provider: func() dns.Provider {
 				return s.build(
-					host.Host{},
+					behavior.Host{},
 					netconfigmocks.NewMockProvider(gomock.NewController(s.T())),
 				)
 			},

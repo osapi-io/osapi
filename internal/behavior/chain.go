@@ -73,7 +73,7 @@ var ChainChecks = guide.Checks{
 	{
 		Rule:     RuleCalled,
 		Requires: "A provider calls only the behaviors that its behavior requires. The agent builds the provider of each required behavior, and no other.",
-		Fix:      "Add the behavior that it calls to behavior.Requires, and read its provider with host.Require.",
+		Fix:      "Add the behavior that it calls to behavior.Requires, and read its provider with behavior.Require.",
 	},
 	{
 		Rule:     RuleUsed,
@@ -610,7 +610,7 @@ var ChainSpec = guide.Spec{
 			Kind: KindCompose,
 			Name: "Use a building block",
 			Does: "A building block is an internal behavior that does one generic job, such as writing a file that osapi manages. Its spans, checks and records come with it. \"Building blocks\" lists the ones in this binary.",
-			When: "Before a provider does generic work itself: a managed file, a service reload, a call to an outside API. Require the block with Requires, and call it with Call. osapi dsl behavior create --requires <block> writes the Requires, the host.Require and a field of the provider; you write each Call.",
+			When: "Before a provider does generic work itself: a managed file, a service reload, a call to an outside API. Require the block with Requires, and call it with Call. osapi dsl behavior create --requires <block> writes the Requires, the behavior.Require and a field of the provider; you write each Call.",
 		},
 		{
 			Kind: KindCompose,
@@ -632,7 +632,7 @@ var ChainSpec = guide.Spec{
 		},
 		{
 			Kind: KindCall,
-			Name: "host.Require[P](h)",
+			Name: "behavior.Require[P](h, b)",
 			Does: "Returns the provider of a required behavior, in a builder.",
 			When: "In the builder of a behavior that uses Requires.",
 		},

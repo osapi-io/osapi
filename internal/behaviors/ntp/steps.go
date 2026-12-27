@@ -30,10 +30,9 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // chronyConf is the config of chrony that osapi adds the confdir line to.
@@ -78,7 +77,7 @@ func confdirStep() *behavior.PrivilegedStep {
 // delete leaves the line in the config.
 func ConfdirStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	_ struct{},
 ) (StepResult, error) {
 	made := false

@@ -71,6 +71,41 @@ func (s *WiringPublicTestSuite) TestTake() {
 	}
 }
 
+func (s *WiringPublicTestSuite) TestCheck() {
+	// found is what the check finds. The check stays, so the other tests of
+	// the package see it, and it finds nothing after this test.
+	var found error
+	wiring.Check(func() error { return found })
+	defer func() { found = nil }()
+	tests := []struct {
+		name         string
+		found        error
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the check finds nothing, nil",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:  "when the check finds a mistake, each Take returns it",
+			found: errors.New("acme.a requires acme.b"),
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "acme.a requires acme.b")
+				s.ErrorContains(wiring.Take(), "acme.a requires acme.b")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			found = tt.found
+			tt.validateFunc(wiring.Take())
+		})
+	}
+}
+
 // register stands in for a Register that keeps the package of its caller.
 func register() string {
 	return wiring.Caller()

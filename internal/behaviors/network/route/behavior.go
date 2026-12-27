@@ -26,17 +26,16 @@ package route
 import (
 	"slices"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The host of the Linux examples: eth0 has a DHCP default route, the route
 // of its link and a static route.
-var linuxHost = []behavior.HostOption{
+var linuxHost = []behavior.ExampleOption{
 	behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 	behavior.Exists("/sys/class/net/eth0/ifindex", "2"),
 	behavior.Exists("/sys/class/net/eth0/flags", "0x1003"),
@@ -118,7 +117,7 @@ func osapi0Keyfile(
 // netplan status does not list it. On NetworkManager, osapi made it, so it
 // has a profile of osapi. It has the addresses that the integration tests
 // give it, whose networks have the gateways of the examples.
-var osapi0Host = []behavior.HostOption{
+var osapi0Host = []behavior.ExampleOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 	behavior.Exists("/sys/class/net/osapi0/flags", "0x82"),
 	behavior.Prints("ip -o addr show", "3: osapi0    inet 198.51.100.5/24 scope global osapi0\n"+
@@ -133,8 +132,8 @@ const enp0s1Address = "2: enp0s1    inet 198.51.100.7/24 scope global enp0s1\n"
 // writes is osapi0Host, what a write of osapi0's routes runs with netplan,
 // and what the example adds.
 func writes(
-	more ...behavior.HostOption,
-) []behavior.HostOption {
+	more ...behavior.ExampleOption,
+) []behavior.ExampleOption {
 	return append(append(slices.Clone(osapi0Host),
 		onDebian,
 		behavior.Ran("netplan", "generate"),
@@ -145,8 +144,8 @@ func writes(
 // nmWrites is osapi0Host, what a write of osapi0's routes runs with
 // NetworkManager, and what the example adds.
 func nmWrites(
-	more ...behavior.HostOption,
-) []behavior.HostOption {
+	more ...behavior.ExampleOption,
+) []behavior.ExampleOption {
 	return append(append(slices.Clone(osapi0Host),
 		onLinux,
 		behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
@@ -235,7 +234,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// The API refuses a default route, and makes no job: the interface
 	// behavior sets the gateway.
 	behavior.Validator("not_default_route", notDefault,
-		func(t rule.Target) { t.Describe("A network that is not a default route.") },
+		func(t behavior.Target) { t.Describe("A network that is not a default route.") },
 		"is a default route, which osapi does not write: "+
 			"give the interface a gateway with osapi client node interface"),
 	behavior.Read("list", List).

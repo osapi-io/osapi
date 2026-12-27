@@ -25,7 +25,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
@@ -44,12 +44,12 @@ func (s *BehaviorPublicTestSuite) TestPermissions() {
 		{
 			name: "exec and shell have their own permissions and paths",
 			validateFunc: func() {
-				exec := internalbehavior.Lookup(command.Behavior.Name()).Method("exec")
-				shell := internalbehavior.Lookup(command.Behavior.Name()).Method("shell")
+				exec := behavior.Lookup(command.Behavior.Name()).Method("exec")
+				shell := behavior.Lookup(command.Behavior.Name()).Method("shell")
 				s.Equal(
 					"command:execute",
 					string(
-						internalbehavior.Lookup(command.Behavior.Name()).
+						behavior.Lookup(command.Behavior.Name()).
 							Permission(exec.PermissionVerb()),
 					),
 				)
@@ -57,17 +57,17 @@ func (s *BehaviorPublicTestSuite) TestPermissions() {
 				s.Equal(
 					"command:shell",
 					string(
-						internalbehavior.Lookup(command.Behavior.Name()).
+						behavior.Lookup(command.Behavior.Name()).
 							Permission(shell.PermissionVerb()),
 					),
 				)
 				s.Equal(
 					"/api/node/{hostname}/command/exec",
-					internalbehavior.Lookup(command.Behavior.Name()).Path(exec),
+					behavior.Lookup(command.Behavior.Name()).Path(exec),
 				)
 				s.Equal(
 					"/api/node/{hostname}/command/shell",
-					internalbehavior.Lookup(command.Behavior.Name()).Path(shell),
+					behavior.Lookup(command.Behavior.Name()).Path(shell),
 				)
 			},
 		},

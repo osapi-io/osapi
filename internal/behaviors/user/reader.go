@@ -29,8 +29,7 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the users through gohai's users collector, which reads
@@ -38,7 +37,7 @@ import (
 // cannot read /etc/shadow, so it reads whether each user is locked in the read step locked,
 // as root.
 type reader struct {
-	h host.Host
+	h behavior.Host
 }
 
 // List reads every user of the host, by name.
@@ -99,7 +98,7 @@ func (r *reader) locked(
 		func(u users.PasswdEntry) bool { return u.Locked == nil }) {
 		return nil
 	}
-	out, err := host.Escalate[LockedResult](ctx, r.h, Name, "locked", LockedInput{})
+	out, err := behavior.Escalate[LockedResult](ctx, r.h, Name, "locked", LockedInput{})
 	if err != nil {
 		return fmt.Errorf("read whether each user is locked: %w", err)
 	}

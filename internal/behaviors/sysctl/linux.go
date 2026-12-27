@@ -33,11 +33,10 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // holding keeps the check of a pending change on a conf file and the write
@@ -70,14 +69,14 @@ var _ Provider = (*Linux)(nil)
 type Linux struct {
 	logger      *slog.Logger
 	fs          avfs.VFS
-	execManager host.Exec
+	execManager behavior.Exec
 	// files writes the conf files and keeps their records: the managedfile
 	// behavior, which sysctl requires.
 	files managedfile.Provider
 	// dir is where the conf files are written: behaviors.sysctl.dir.
 	dir string
 	// h is the host whose Escalator runs the privileged steps of sysctl.
-	h host.Host
+	h behavior.Host
 }
 
 // NewLinuxProvider makes a new Linux provider, which writes the conf files
@@ -87,7 +86,7 @@ func NewLinuxProvider(
 	logger *slog.Logger,
 	fs avfs.VFS,
 	files managedfile.Provider,
-	execManager host.Exec,
+	execManager behavior.Exec,
 ) *Linux {
 	return &Linux{
 		logger:      logger.With(slog.String("subsystem", "provider.sysctl")),
@@ -100,7 +99,7 @@ func NewLinuxProvider(
 
 // WithHost sets the host whose Escalator runs the privileged steps.
 func (d *Linux) WithHost(
-	h host.Host,
+	h behavior.Host,
 ) *Linux {
 	d.h = h
 
@@ -244,7 +243,7 @@ func (d *Linux) deploy(
 	// sysctl --system or systemd-sysctl runs with the module loaded, and
 	// systemd sets a key of a network interface when the interface appears.
 	// List and Get report it as managed, with the value of the file.
-	if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+	if _, execErr := behavior.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: entry.Key, Value: entry.Value}); execErr != nil {
 		return nil, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, execErr)
 	}
@@ -285,7 +284,7 @@ func (d *Linux) deployPending(
 		confInput(confPath, entry, content)); err != nil {
 		return nil, abort(ctx, j, fmt.Errorf("sysctl %s: %w", opName, err))
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+	if _, err := behavior.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: entry.Key, Value: entry.Value}); err != nil {
 		return nil, abort(ctx, j, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, err))
 	}
@@ -373,7 +372,7 @@ func (d *Linux) Delete(
 
 	// Reload sysctl defaults.
 	if changed {
-		if _, execErr := host.Escalate[struct{}](ctx, d.h, Name, "reload",
+		if _, execErr := behavior.Escalate[struct{}](ctx, d.h, Name, "reload",
 			ReloadInput{}); execErr != nil {
 			return nil, fmt.Errorf("sysctl delete: reload: %w", execErr)
 		}
@@ -567,7 +566,7 @@ func (d *Linux) restore(
 	if !st.Deployed {
 		return nil
 	}
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+	if _, err := behavior.Escalate[struct{}](ctx, d.h, Name, "apply",
 		ApplyInput{Key: key, Value: before}); err != nil {
 		return fmt.Errorf("restore %s to %s: %w", key, before, err)
 	}

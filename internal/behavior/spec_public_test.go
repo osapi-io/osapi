@@ -36,8 +36,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/guide"
+	kitbehavior "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type SpecPublicTestSuite struct {
@@ -144,11 +144,11 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryPartOfTheDSL() {
 	}
 }
 
-// TestSpecHasEveryHostService: each field and each method of host.Host has
-// a term of the kind host, with its Go type, so an author with only the
+// TestSpecHasEveryHostService: each field and each method of the Host of the
+// extension kit has a term of the kind host, with its Go type, so an author with only the
 // binary learns each service that a provider gets and how the tests fake it.
 func (s *SpecPublicTestSuite) TestSpecHasEveryHostService() {
-	t := reflect.TypeFor[host.Host]()
+	t := reflect.TypeFor[kitbehavior.Host]()
 	decls := make([]string, 0, t.NumField()+t.NumMethod())
 	for i := range t.NumField() {
 		f := t.Field(i)
@@ -157,7 +157,10 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryHostService() {
 	}
 	for i := range t.NumMethod() {
 		m := t.Method(i)
-		params := strings.TrimPrefix(strings.TrimPrefix(m.Type.String(), "func(host.Host"), ", ")
+		params := strings.TrimPrefix(
+			strings.TrimPrefix(m.Type.String(), "func(behavior.Host"),
+			", ",
+		)
 		decls = append(decls, "h."+m.Name+"("+params)
 	}
 	for _, decl := range decls {
