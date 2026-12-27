@@ -18,37 +18,11 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package genutil holds what the endpoint layer's writers share: the fields
-// of an input as JSON reads them, and the house layout of a jen group.
-// routegen writes routes and decoders with it, and the command layer's
-// commandgen writes commands with its own copy of the field helpers.
+// Package genutil holds the house layout of a jen group, which the
+// endpoint layer's writers share.
 package genutil
 
-import (
-	"reflect"
-
-	"github.com/dave/jennifer/jen"
-
-	"github.com/osapi-io/osapi/internal/jsontag"
-)
-
-// StructFields are the fields of t that a schema has: each exported one
-// that JSON does not leave out. A type that is not a struct has none.
-func StructFields(
-	t reflect.Type,
-) []reflect.StructField {
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	var out []reflect.StructField
-	for f := range t.Fields() {
-		if f.IsExported() && jsontag.Name(f) != "" {
-			out = append(out, f)
-		}
-	}
-
-	return out
-}
+import "github.com/dave/jennifer/jen"
 
 // Multi lays out a group one item to a line, as the house style writes
 // parameter lists and literals.

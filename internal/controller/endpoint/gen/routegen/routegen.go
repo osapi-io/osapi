@@ -103,7 +103,7 @@ func Decoders(
 		var path, query []reflect.StructField
 		var bodyField *reflect.StructField
 		hasBody, hasForm := false, false
-		for _, fld := range genutil.StructFields(m.In) {
+		for _, fld := range jsontag.Fields(m.In) {
 			switch fld.Tag.Get("in") {
 			case "path":
 				path = append(path, fld)
@@ -136,7 +136,7 @@ func Decoders(
 			body = append(body, check(jen.Qual(serverPath, "Query").Call(
 				jen.Id("c"), jen.Lit(jsontag.Name(fld)), jen.Op("&").Id("in").Dot(fld.Name))))
 		}
-		if len(genutil.StructFields(m.In)) > 0 {
+		if len(jsontag.Fields(m.In)) > 0 {
 			body = append(
 				body,
 				check(jen.Qual(serverPath, "Valid").Call(jen.Id("c"), jen.Id("in"))),

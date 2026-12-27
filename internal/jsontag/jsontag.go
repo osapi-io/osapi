@@ -45,6 +45,25 @@ func Name(
 	return f.Name
 }
 
+// Fields are the fields of t that JSON reads: each exported one with no
+// json:"-". A type that is not a struct has none. A schema, a route and a
+// command each read the fields of an input here.
+func Fields(
+	t reflect.Type,
+) []reflect.StructField {
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	var out []reflect.StructField
+	for f := range t.Fields() {
+		if f.IsExported() && Name(f) != "" {
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
 // Tagged is the name that the json tag of f gives, or "" when the tag gives
 // no name or JSON leaves the field out.
 func Tagged(

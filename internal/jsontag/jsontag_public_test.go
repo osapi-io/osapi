@@ -29,7 +29,8 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
-// fields has a field of each kind of json tag.
+// fields has a field of each kind of json tag, and one that is not
+// exported.
 type fields struct {
 	Named    string `json:"name"`
 	WithOpts string `json:"size,omitempty"`
@@ -37,6 +38,7 @@ type fields struct {
 	Untagged string
 	Left     string `json:"-"`
 	Other    string `                      yaml:"other"`
+	_        string
 }
 
 // dash is a field with the tag "-,", which encoding/json names "-". The
@@ -106,6 +108,35 @@ func (s *JSONTagPublicTestSuite) TestName() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(jsontag.Name(tc.field))
+		})
+	}
+}
+
+func (s *JSONTagPublicTestSuite) TestFields() {
+	tests := []struct {
+		name string
+		t    reflect.Type
+		want []string
+	}{
+		{
+			name: "when the type is a struct, the fields are each exported one that JSON reads",
+			t:    reflect.TypeFor[fields](),
+			want: []string{"Named", "WithOpts", "OnlyOpts", "Untagged", "Other"},
+		},
+		{
+			name: "when the type is not a struct, it has no field",
+			t:    reflect.TypeFor[string](),
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var got []string
+			for _, f := range jsontag.Fields(tc.t) {
+				got = append(got, f.Name)
+			}
+
+			s.Equal(tc.want, got)
 		})
 	}
 }
