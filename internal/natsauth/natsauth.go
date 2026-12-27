@@ -726,11 +726,13 @@ func scopeTemplates(
 // Current is whether the account JWT in dir has a scoped signing key for
 // each role of scopeTemplates, with the template that this version gives
 // for namespace and cfg, and whether the credentials of each role of
-// staticRoles have the permissions of this version. The account key signs
-// those users with their own permissions, and no template: a version that
-// adds a subject only to the setup or the controller role changes no
-// template. A file that does not read or decode is not current.
-// UpdateOperator signs a setup that is not current again.
+// staticRoles are what newCreds makes in this version (credsCurrent): the
+// permissions of the role, the account key as the signer, no expiry, no
+// bearer token, and the seed of the user. The account key signs those users
+// with their own permissions, and no template: a version that adds a
+// subject only to the setup or the controller role changes no template. A
+// file that does not read or decode is not current. UpdateOperator signs a
+// setup that is not current again.
 func Current(
 	fs avfs.VFS,
 	dir string,
