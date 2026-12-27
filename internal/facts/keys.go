@@ -278,18 +278,18 @@ func extensionKey(
 // marshal is json.Marshal, which a test replaces.
 var marshal = json.Marshal
 
-// Typed is the value of the fact key on the host of reg, with the Go type
+// Typed is the value of the fact key on the host of f, with the Go type
 // of the key, as .Fact of a template reads it: an int for cpu.count, and
 // []types.NetworkInterface for interfaces. hostname is the name of its agent.
-// reg is nil before the agent collects its facts. The fact of a gohai
+// f is nil before the agent collects its facts. The fact of a gohai
 // extension decodes into the type of its fact with its Decode.
 func Typed(
 	key string,
-	reg *types.Facts,
+	f *types.Facts,
 	hostname string,
 ) (any, error) {
-	if reg == nil {
-		reg = &types.Facts{}
+	if f == nil {
+		f = &types.Facts{}
 	}
 	if key == KeyHostname {
 		if hostname == "" {
@@ -299,13 +299,13 @@ func Typed(
 		return hostname, nil
 	}
 	if k, ok := builtIn(key); ok {
-		return field(key, reflect.ValueOf(*reg), k.Field)
+		return field(key, reflect.ValueOf(*f), k.Field)
 	}
 	k, ok := extensionKey(key)
 	if !ok {
 		return nil, fmt.Errorf("unknown fact key %q", key)
 	}
-	raw, ok := reg.Facts[k.Extension]
+	raw, ok := f.Facts[k.Extension]
 	if !ok {
 		return nil, noFact(key)
 	}
@@ -354,18 +354,18 @@ func noFact(
 	return fmt.Errorf("the host has no fact %q", key)
 }
 
-// Resolve is the text of the fact key on the host of reg, as an @fact.
+// Resolve is the text of the fact key on the host of f, as an @fact.
 // reference in a string resolves it, such as eth0, 4 or true. A reference
 // takes only a key of one value, which ReferenceProblem says.
 func Resolve(
 	key string,
-	reg *types.Facts,
+	f *types.Facts,
 	hostname string,
 ) (string, error) {
 	if p := ReferenceProblem(key, false); p != "" {
 		return "", errors.New(p)
 	}
-	val, err := Typed(key, reg, hostname)
+	val, err := Typed(key, f, hostname)
 	if err != nil {
 		return "", err
 	}
