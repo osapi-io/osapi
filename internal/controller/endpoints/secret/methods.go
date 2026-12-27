@@ -25,8 +25,8 @@ import (
 	"errors"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 )
 
 // probeKey is the key that VaultList reads to see that a vault answers.

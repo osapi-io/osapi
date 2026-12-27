@@ -30,8 +30,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

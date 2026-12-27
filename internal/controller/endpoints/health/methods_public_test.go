@@ -693,7 +693,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 // TestSpecConditionType: the spec's ConditionType has each condition, so a
 // client checks a value when it compiles.
 func (s *MethodsPublicTestSuite) TestSpecConditionType() {
-	doc, err := endpoint.OpenAPI(health.Group)
+	doc, err := endpoint.OpenAPI(endpoint.Lookup(health.Group.Name()))
 	s.Require().NoError(err)
 
 	conditions := make([]any, 0, len(types.ConditionType("").Values()))

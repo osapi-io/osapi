@@ -803,7 +803,7 @@ func (s *MethodsPublicTestSuite) TestJoin() {
 }
 
 func (s *MethodsPublicTestSuite) TestSpecEnums() {
-	doc, err := endpoint.OpenAPI(agent.Group)
+	doc, err := endpoint.OpenAPI(endpoint.Lookup(agent.Group.Name()))
 	s.Require().NoError(err)
 
 	states := make([]any, 0, len(types.AgentState("").Values()))

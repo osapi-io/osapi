@@ -140,7 +140,7 @@ func (s *MethodsPublicTestSuite) TestSpecStatuses() {
 		{
 			name: "the status of a job and of a job on a host are enums of their own values",
 			validateFunc: func() {
-				doc, err := endpoint.OpenAPI(jobgroup.Group)
+				doc, err := endpoint.OpenAPI(endpoint.Lookup(jobgroup.Group.Name()))
 				s.Require().NoError(err)
 
 				job := doc.Components.Schemas["JobStatus"].Value.Enum

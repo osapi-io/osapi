@@ -120,7 +120,7 @@ func answered(
 // TestSpecContentType: the spec's ContentType has each content type, so a
 // client checks a value when it compiles.
 func (s *MethodsPublicTestSuite) TestSpecContentType() {
-	doc, err := endpoint.OpenAPI(file.Group)
+	doc, err := endpoint.OpenAPI(endpoint.Lookup(file.Group.Name()))
 	s.Require().NoError(err)
 
 	s.Equal(

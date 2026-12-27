@@ -164,7 +164,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 // of a method, so a client checks a value
 // when it compiles.
 func (s *MethodsPublicTestSuite) TestSpecEnums() {
-	doc, err := endpoint.OpenAPI(catalog.Group)
+	doc, err := endpoint.OpenAPI(endpoint.Lookup(catalog.Group.Name()))
 	s.Require().NoError(err)
 
 	enum := func(name string) []string {

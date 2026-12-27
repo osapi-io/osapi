@@ -29,9 +29,9 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 )
 
 // ErrNoComponent is a component that the host does not have, or that has

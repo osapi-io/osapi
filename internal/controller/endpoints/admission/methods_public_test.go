@@ -61,7 +61,7 @@ func (s *MethodsPublicTestSuite) TestSpecAdmissionState() {
 		{
 			name: "the state filter and the state of a record are the enum AdmissionState",
 			validateFunc: func() {
-				doc, err := endpoint.OpenAPI(admission.Group)
+				doc, err := endpoint.OpenAPI(endpoint.Lookup(admission.Group.Name()))
 				s.Require().NoError(err)
 
 				s.NotEmpty(doc.Components.Schemas["AdmissionState"].Value.Enum)
