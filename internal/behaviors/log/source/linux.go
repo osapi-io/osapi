@@ -26,21 +26,20 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux reads the sources with journalctl. They are what journald holds
 // now, not a fact of the host, so they are not gohai's.
 type linux struct {
-	exec host.Exec
+	exec behavior.Exec
 }
 
 // newLinux is the provider on each Linux host. A container has no journald
 // of its own, so its methods report skipped there, as the hand-written log
 // domain did.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	if h.Container {
 		return nil, behavior.ErrUnsupported

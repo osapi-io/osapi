@@ -20,7 +20,7 @@
 
 package power
 
-import "github.com/osapi-io/osapi/internal/behavior/host"
+import "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 
 // NewLinux is newLinux, for its test of a container.
-var NewLinux = func(h host.Host) (Provider, error) { return newLinux(h) }
+var NewLinux = func(h behavior.Host) (Provider, error) { return newLinux(h) }

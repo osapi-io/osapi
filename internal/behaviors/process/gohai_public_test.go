@@ -28,8 +28,8 @@ import (
 	gohai "github.com/osapi-io/gohai/pkg/gohai/collectors/process"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type GohaiPublicTestSuite struct {

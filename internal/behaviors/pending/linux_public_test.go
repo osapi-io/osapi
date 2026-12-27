@@ -28,10 +28,9 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/pending"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -46,7 +45,7 @@ func (s *LinuxPublicTestSuite) TestNow() {
 		{
 			name: "when the host gives no clock, the provider reads the real one",
 			validateFunc: func() {
-				p, err := pending.ExportNewLinux(host.Host{FS: memfs.New()})
+				p, err := pending.ExportNewLinux(behavior.Host{FS: memfs.New()})
 				s.Require().NoError(err)
 				s.WithinDuration(time.Now(), p.Now(), time.Minute)
 				changes, err := p.List(context.Background())
@@ -79,7 +78,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := pending.ExportNewLinux(host.Host{FS: memfs.New()})
+			p, err := pending.ExportNewLinux(behavior.Host{FS: memfs.New()})
 			s.Require().NoError(err)
 			_, err = p.Get(context.Background(), tc.job)
 
@@ -107,7 +106,7 @@ func (s *LinuxPublicTestSuite) TestReapply() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := pending.ExportNewLinux(host.Host{FS: memfs.New(), Platform: tc.platform})
+			p, err := pending.ExportNewLinux(behavior.Host{FS: memfs.New(), Platform: tc.platform})
 			s.Require().NoError(err)
 			s.Equal(tc.want, p.Reapply("netconfig", "/s"))
 		})
@@ -134,7 +133,7 @@ func (s *LinuxPublicTestSuite) TestSetBack() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			p, err := pending.ExportNewLinux(
-				host.Host{FS: memfs.New(), Platform: behavior.PlatformDebian},
+				behavior.Host{FS: memfs.New(), Platform: behavior.PlatformDebian},
 			)
 			s.Require().NoError(err)
 			s.Equal(

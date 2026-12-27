@@ -30,11 +30,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
-	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type StepsPublicTestSuite struct {
@@ -140,12 +140,14 @@ func (s *StepsPublicTestSuite) TestExecStep() {
 					Return(tc.stdout, tc.stderr, 0, nil)
 			} else {
 				e.EXPECT().RunCmdFull(gomock.Any(), "docker", args, "", 0).
-					Return(&exec.CmdResult{Stdout: tc.stdout, Stderr: tc.stderr}, nil)
+					Return(&behavior.CmdResult{Stdout: tc.stdout, Stderr: tc.stderr}, nil)
 			}
 
-			out, err := docker.Behavior.PrivilegedStep("exec").Run(context.Background(),
-				host.Host{Exec: e},
-				docker.ExecStepInput{Name: "web", Command: []string{"cat"}, Env: tc.env})
+			out, err := internalbehavior.Lookup(docker.Behavior.Name()).
+				PrivilegedStep("exec").
+				Run(context.Background(),
+					behavior.Host{Exec: e},
+					docker.ExecStepInput{Name: "web", Command: []string{"cat"}, Env: tc.env})
 
 			s.Require().NoError(err)
 			got := out.(docker.ExecStepResult)

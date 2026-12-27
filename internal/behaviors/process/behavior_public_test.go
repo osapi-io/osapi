@@ -26,32 +26,12 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(process.Behavior, behavior.Lookup("process"))
-				s.Empty(behavior.ValidateBehavior(process.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
@@ -67,7 +47,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 				// An example signals no real process: the step's checks of the kernel
 				// have their own tests.
 				process.SetSend(func(int, syscall.Signal) error { return nil })
-				behaviortest.Check(s.T(), process.Behavior)
+				extensiontest.Check(s.T(), process.Behavior)
 			},
 		},
 	}

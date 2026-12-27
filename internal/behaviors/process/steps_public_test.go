@@ -27,8 +27,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/process"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type StepsPublicTestSuite struct {
@@ -84,8 +85,10 @@ func (s *StepsPublicTestSuite) TestSignal() {
 
 				return nil
 			})
-			_, err := process.Behavior.PrivilegedStep("signal").Run(context.Background(),
-				host.Host{}, tc.in)
+			_, err := internalbehavior.Lookup(process.Behavior.Name()).
+				PrivilegedStep("signal").
+				Run(context.Background(),
+					behavior.Host{}, tc.in)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				s.Zero(got)

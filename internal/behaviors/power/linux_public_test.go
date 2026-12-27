@@ -25,9 +25,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/power"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -50,7 +49,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p, err := power.NewLinux(host.Host{Container: tc.container})
+			p, err := power.NewLinux(behavior.Host{Container: tc.container})
 			if tc.wantErr != nil {
 				s.ErrorIs(err, tc.wantErr)
 				s.Nil(p)

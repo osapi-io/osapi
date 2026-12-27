@@ -24,7 +24,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior.
@@ -35,12 +35,12 @@ const Name = "command"
 // reads its key and its NATS credentials, so a command as the agent could
 // act as the agent.
 type runner struct {
-	h host.Host
+	h behavior.Host
 }
 
 // newRunner is the provider on each platform.
 func newRunner(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &runner{h: h}, nil
 }
@@ -77,9 +77,9 @@ func (r *runner) run(
 	in RunStepInput,
 ) (Result, error) {
 	if !r.h.RunsCommands() {
-		return Result{}, host.ErrCommandDisabled
+		return Result{}, behavior.ErrCommandDisabled
 	}
-	out, err := host.Escalate[RunStepResult](ctx, r.h, Name, "run", in)
+	out, err := behavior.Escalate[RunStepResult](ctx, r.h, Name, "run", in)
 	if err != nil {
 		return Result{}, fmt.Errorf("run %s: %w", in.Program, err)
 	}

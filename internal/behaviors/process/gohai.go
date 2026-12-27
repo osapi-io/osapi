@@ -29,8 +29,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/process"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -38,11 +37,11 @@ import (
 // signal as root through the privileged step signal.
 type gohai struct {
 	src source.Sources
-	h   host.Host
+	h   behavior.Host
 }
 
 func newGohai(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &gohai{src: h.Sources(), h: h}, nil
 }
@@ -102,7 +101,7 @@ func (g *gohai) Signal(
 	if _, err := g.Get(ctx, pid); err != nil {
 		return err
 	}
-	if _, err := host.Escalate[struct{}](ctx, g.h, Name, "signal",
+	if _, err := behavior.Escalate[struct{}](ctx, g.h, Name, "signal",
 		StepInput{PID: pid, Signal: string(signal)}); err != nil {
 		return fmt.Errorf("signal %s to process %d: %w", signal, pid, err)
 	}

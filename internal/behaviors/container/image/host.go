@@ -30,20 +30,19 @@ import (
 	gohaidocker "github.com/osapi-io/gohai/pkg/gohai/collectors/docker"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // cli reads the images through gohai's docker collector, and changes them
 // with the docker CLI, the same on each platform.
 type cli struct {
-	h   host.Host
+	h   behavior.Host
 	src source.Sources
 }
 
 // newCLI is the provider on each platform.
 func newCLI(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &cli{h: h, src: h.Sources()}, nil
 }
@@ -63,7 +62,7 @@ func (c *cli) List(
 		}
 		list = entries(info)
 	} else {
-		r, err := host.Escalate[ImagesResult](ctx, c.h, Name, "images", ReadInput{})
+		r, err := behavior.Escalate[ImagesResult](ctx, c.h, Name, "images", ReadInput{})
 		if err != nil {
 			return nil, err
 		}
@@ -126,7 +125,7 @@ func (c *cli) inspect(
 	ctx context.Context,
 	image string,
 ) (string, int64, error) {
-	r, err := host.Escalate[InspectResult](ctx, c.h, Name, "inspect", RefInput{Image: image})
+	r, err := behavior.Escalate[InspectResult](ctx, c.h, Name, "inspect", RefInput{Image: image})
 
 	return r.ID, r.Size, err
 }
@@ -141,7 +140,7 @@ func (c *cli) Pull(
 	if err != nil {
 		return PullResult{}, err
 	}
-	if _, err := host.Escalate[StepResult](ctx, c.h, Name, "pull",
+	if _, err := behavior.Escalate[StepResult](ctx, c.h, Name, "pull",
 		RefInput{Image: image}); err != nil {
 		return PullResult{}, err
 	}
@@ -167,7 +166,7 @@ func (c *cli) Delete(
 	if id == "" {
 		return false, nil
 	}
-	if _, err := host.Escalate[StepResult](ctx, c.h, Name, "remove",
+	if _, err := behavior.Escalate[StepResult](ctx, c.h, Name, "remove",
 		RefInput{Image: image, Force: force}); err != nil {
 		return false, err
 	}

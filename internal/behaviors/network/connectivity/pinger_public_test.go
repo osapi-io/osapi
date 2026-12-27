@@ -33,9 +33,9 @@ import (
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/connectivity"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type PingerPublicTestSuite struct {
@@ -251,7 +251,7 @@ func (s *PingerPublicTestSuite) TestPing() {
 				return t
 			}
 			var network string
-			h := host.Host{Now: clock}
+			h := behavior.Host{Now: clock}
 			if !tc.noICMP {
 				h.ListenICMP = func(n string) (net.PacketConn, error) {
 					network = n
@@ -262,7 +262,8 @@ func (s *PingerPublicTestSuite) TestPing() {
 					return tc.conn, nil
 				}
 			}
-			p, err := connectivity.Behavior.Provider(behavior.PlatformLinux, h)
+			p, err := internalbehavior.Lookup(connectivity.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, h)
 			s.Require().NoError(err)
 			ctx := tc.ctx
 			if ctx == nil {

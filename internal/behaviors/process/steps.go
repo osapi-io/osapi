@@ -27,8 +27,7 @@ import (
 	"math"
 	"syscall"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged step names.
@@ -74,7 +73,7 @@ func step() *behavior.PrivilegedStep {
 // largest pid_t too, which the kernel would cut to a different process.
 func signalStep(
 	_ context.Context,
-	_ host.Host,
+	_ behavior.Host,
 	in StepInput,
 ) (struct{}, error) {
 	// The Arg of signal holds the name to a key of signals.

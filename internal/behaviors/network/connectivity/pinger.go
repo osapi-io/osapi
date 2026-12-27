@@ -33,7 +33,7 @@ import (
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 const (
@@ -53,7 +53,7 @@ type pinger struct {
 
 // newPinger is the provider on each Linux host.
 func newPinger(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &pinger{listen: h.ListenICMP, now: h.Time}, nil
 }

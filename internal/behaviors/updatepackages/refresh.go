@@ -27,8 +27,8 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/packages"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // refresh runs program with args as root to get the index again, and
@@ -38,7 +38,7 @@ import (
 // manager that is busy fails at once, as packages.RunManager tells.
 func refresh(
 	ctx context.Context,
-	exec host.Exec,
+	exec behavior.Exec,
 	fs avfs.VFS,
 	pattern string,
 	program string,

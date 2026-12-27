@@ -31,13 +31,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
-	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 const (
@@ -65,14 +64,16 @@ func (s *HostPublicTestSuite) provider(
 	esc := hostmocks.NewMockEscalator(ctrl)
 	esc.EXPECT().Escalate(gomock.Any(), docker.Name, gomock.Any(), gomock.Any()).
 		DoAndReturn(func(ctx context.Context, _ string, step string, in any) ([]byte, error) {
-			out, err := docker.Behavior.PrivilegedStep(step).Run(ctx, host.Host{Exec: root}, in)
+			out, err := internalbehavior.Lookup(docker.Behavior.Name()).
+				PrivilegedStep(step).
+				Run(ctx, behavior.Host{Exec: root}, in)
 			if err != nil {
 				return nil, err
 			}
 
 			return json.Marshal(out)
 		}).AnyTimes()
-	behaviortest.ReadsThroughRunCmd(m)
+	extensiontest.ReadsThroughRunCmd(m)
 	answer := func(args []string) (string, error) {
 		switch strings.Join(args, " ") {
 		case "version --format {{.Server.Version}}":
@@ -124,7 +125,7 @@ func (s *HostPublicTestSuite) provider(
 	if expect != nil {
 		expect(m, root)
 	}
-	p, err := docker.NewCLI(host.Host{
+	p, err := docker.NewCLI(behavior.Host{
 		Exec: m, Escalator: esc, CommandEnabled: func() bool { return enabled },
 	})
 	s.Require().NoError(err)
@@ -174,7 +175,7 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 	agent := func(version error) docker.Provider {
 		ctrl := gomock.NewController(s.T())
 		m := hostmocks.NewMockExec(ctrl)
-		behaviortest.ReadsThroughRunCmd(m)
+		extensiontest.ReadsThroughRunCmd(m)
 		m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).
 			DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 				switch args[0] {
@@ -186,7 +187,7 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 
 				return "[]", nil
 			}).AnyTimes()
-		p, err := docker.NewCLI(host.Host{Exec: m})
+		p, err := docker.NewCLI(behavior.Host{Exec: m})
 		s.Require().NoError(err)
 
 		return p
@@ -211,7 +212,7 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 				esc.EXPECT().Escalate(gomock.Any(), docker.Name, "containers", gomock.Any()).
 					Return(nil, errors.New("refused"))
 				p, err := docker.NewCLI(
-					host.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc},
+					behavior.Host{Exec: hostmocks.NewMockExec(ctrl), Escalator: esc},
 				)
 				s.Require().NoError(err)
 
@@ -404,14 +405,14 @@ func (s *HostPublicTestSuite) TestCreate() {
 			name: "with commands off, a create with a command is refused",
 			in:   docker.CreateInput{Name: "new", Image: "alpine", Command: []string{"id"}},
 			validateFunc: func(_ docker.Result, err error) {
-				s.ErrorIs(err, host.ErrCommandDisabled)
+				s.ErrorIs(err, behavior.ErrCommandDisabled)
 			},
 		},
 		{
 			name: "with commands off, a create with a bind mount is refused",
 			in:   docker.CreateInput{Name: "new", Image: "alpine", Volumes: []string{"/:/host"}},
 			validateFunc: func(_ docker.Result, err error) {
-				s.ErrorIs(err, host.ErrCommandDisabled)
+				s.ErrorIs(err, behavior.ErrCommandDisabled)
 			},
 		},
 		{
@@ -532,7 +533,7 @@ func (s *HostPublicTestSuite) TestExec() {
 				p := s.provider("running", true, func(_, root *hostmocks.MockExec) {
 					root.EXPECT().
 						RunCmdFull(gomock.Any(), "docker", []string{"exec", "--", "web", "true"}, "", 0).
-						Return(&exec.CmdResult{Stdout: "ok"}, nil)
+						Return(&behavior.CmdResult{Stdout: "ok"}, nil)
 				})
 				got, err := p.Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"true"}})
 				s.Require().NoError(err)

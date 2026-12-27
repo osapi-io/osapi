@@ -27,8 +27,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its read step names.
@@ -105,7 +104,7 @@ func steps() []behavior.Option {
 // such as a daemon that does not answer, is an error.
 func inspectStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RefInput,
 ) (InspectResult, error) {
 	out, err := h.Exec.RunCmd(ctx, "docker",
@@ -128,7 +127,7 @@ func inspectStep(
 // pullStep pulls the image, as root.
 func pullStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RefInput,
 ) (StepResult, error) {
 	if out, err := h.Exec.RunCmd(ctx, "docker", []string{"pull", "--", in.Image}); err != nil {
@@ -142,7 +141,7 @@ func pullStep(
 // removeStep removes the image, as root, with -f when in.Force is set.
 func removeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RefInput,
 ) (StepResult, error) {
 	args := []string{"rmi"}
@@ -160,7 +159,7 @@ func removeStep(
 // imagesStep reads the images through gohai's docker collector, as root.
 func imagesStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	_ ReadInput,
 ) (ImagesResult, error) {
 	info, err := collect(ctx, h.Sources())

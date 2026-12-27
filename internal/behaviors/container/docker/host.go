@@ -32,10 +32,9 @@ import (
 	gohaidocker "github.com/osapi-io/gohai/pkg/gohai/collectors/docker"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -46,7 +45,7 @@ const stateRunning = "running"
 // them with the docker CLI. It is the same on each platform: docker answers
 // the same way on each.
 type cli struct {
-	h   host.Host
+	h   behavior.Host
 	src source.Sources
 	// enabled reports whether the enabled list of the root broker names
 	// command: a create with a command or a bind mount, and an exec, need it.
@@ -55,7 +54,7 @@ type cli struct {
 
 // newCLI is the provider on each platform.
 func newCLI(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &cli{h: h, src: h.Sources(), enabled: h.RunsCommands}, nil
 }
@@ -76,7 +75,7 @@ func (c *cli) containers(
 
 		return entries(info), nil
 	}
-	r, err := host.Escalate[ContainersResult](ctx, c.h, Name, "containers", ReadInput{})
+	r, err := behavior.Escalate[ContainersResult](ctx, c.h, Name, "containers", ReadInput{})
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +211,7 @@ func (c *cli) Create(
 	// A command or a bind mount makes the container a way to run a command
 	// on the host, so it is refused where commands are.
 	if !c.enabled() && (len(in.Command) > 0 || len(in.Volumes) > 0) {
-		return Result{}, host.ErrCommandDisabled
+		return Result{}, behavior.ErrCommandDisabled
 	}
 	existing, err := c.byName(ctx, in.Name)
 	switch {
@@ -235,7 +234,7 @@ func (c *cli) Create(
 	if err != nil {
 		return Result{}, err
 	}
-	made, err := host.Escalate[CreateStepResult](ctx, c.h, Name, "create", CreateStepInput{
+	made, err := behavior.Escalate[CreateStepResult](ctx, c.h, Name, "create", CreateStepInput{
 		Name: in.Name, Image: in.Image, HostName: in.HostName, DNS: in.DNS,
 		Ports: in.Ports, Volumes: in.Volumes, Command: in.Command, Env: file,
 	})
@@ -328,7 +327,7 @@ func (c *cli) Exec(
 	in ExecInput,
 ) (ExecResult, error) {
 	if !c.enabled() {
-		return ExecResult{}, host.ErrCommandDisabled
+		return ExecResult{}, behavior.ErrCommandDisabled
 	}
 	// The values of the environment go on docker's standard input, not in
 	// its arguments, which each user of the host can read.
@@ -336,7 +335,7 @@ func (c *cli) Exec(
 	if err != nil {
 		return ExecResult{}, err
 	}
-	ran, err := host.Escalate[ExecStepResult](ctx, c.h, Name, "exec", ExecStepInput{
+	ran, err := behavior.Escalate[ExecStepResult](ctx, c.h, Name, "exec", ExecStepInput{
 		Name: in.Name, WorkingDir: in.WorkingDir, Command: in.Command, Env: file,
 	})
 	if err != nil {

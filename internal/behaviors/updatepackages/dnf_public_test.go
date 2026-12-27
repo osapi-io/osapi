@@ -29,9 +29,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/updatepackages"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type DNFPublicTestSuite struct {
@@ -88,7 +88,7 @@ func (s *DNFPublicTestSuite) TestUpdates() {
 				exec.EXPECT().RunReadCmd(gomock.Any(), "dnf", dnfQuery("--installed")).
 					Return([]byte(tc.installed), tc.installedErr)
 			}
-			p, err := updatepackages.ExportNewDNF(host.Host{Exec: exec, FS: memfs.New()})
+			p, err := updatepackages.ExportNewDNF(behavior.Host{Exec: exec, FS: memfs.New()})
 			s.Require().NoError(err)
 
 			got, err := p.Updates(context.Background())
@@ -151,7 +151,7 @@ func (s *DNFPublicTestSuite) TestRefresh() {
 
 					return "Metadata cache created.\n", tc.stderr, tc.code, err
 				})
-			p, err := updatepackages.ExportNewDNF(host.Host{Exec: exec, FS: fs})
+			p, err := updatepackages.ExportNewDNF(behavior.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
 			got, err := p.Refresh(context.Background())

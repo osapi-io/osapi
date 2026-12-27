@@ -29,9 +29,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/updatepackages"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type ZypperPublicTestSuite struct {
@@ -79,7 +79,7 @@ func (s *ZypperPublicTestSuite) TestUpdates() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			exec.EXPECT().RunReadCmd(gomock.Any(), "zypper", zypperList).
 				Return([]byte(tc.out), tc.err)
-			p, err := updatepackages.ExportNewZypper(host.Host{Exec: exec, FS: memfs.New()})
+			p, err := updatepackages.ExportNewZypper(behavior.Host{Exec: exec, FS: memfs.New()})
 			s.Require().NoError(err)
 
 			got, err := p.Updates(context.Background())
@@ -151,7 +151,7 @@ func (s *ZypperPublicTestSuite) TestRefresh() {
 
 					return "", "", tc.code, err
 				})
-			p, err := updatepackages.ExportNewZypper(host.Host{Exec: exec, FS: fs})
+			p, err := updatepackages.ExportNewZypper(behavior.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
 			got, err := p.Refresh(context.Background())

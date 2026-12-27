@@ -28,10 +28,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/log/entry"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type LinuxPublicTestSuite struct {
@@ -95,7 +94,7 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 			exec.EXPECT().
 				RunCmd(gomock.Any(), "journalctl", []string{"--output=json", "--reverse", "-n", "1001"}).
 				Return(tc.out, tc.err)
-			p, err := entry.ExportNewLinux(host.Host{Exec: exec})
+			p, err := entry.ExportNewLinux(behavior.Host{Exec: exec})
 			s.Require().NoError(err)
 
 			got, err := p.Entries(context.Background(), entry.ListInput{})
@@ -113,9 +112,9 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 func (s *LinuxPublicTestSuite) TestNewLinux() {
 	tests := []struct {
 		name string
-		h    host.Host
+		h    behavior.Host
 	}{
-		{name: "a container has no journald of its own", h: host.Host{Container: true}},
+		{name: "a container has no journald of its own", h: behavior.Host{Container: true}},
 	}
 
 	for _, tc := range tests {

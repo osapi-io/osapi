@@ -24,8 +24,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // minDelayMinutes is the least delay before the host goes down: the agent
@@ -34,12 +33,12 @@ const minDelayMinutes = 1
 
 // linux runs shutdown on each Linux family.
 type linux struct {
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on each Linux family.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	// A container shares its host's kernel, and stopping it is not the
 	// agent's to do.
@@ -74,7 +73,7 @@ func (d *linux) run(
 	in Input,
 ) (Result, error) {
 	minutes := max(in.Delay/60, minDelayMinutes)
-	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "shutdown",
+	if _, err := behavior.Escalate[struct{}](ctx, d.h, Name, "shutdown",
 		StepInput{Action: action, Minutes: minutes, Message: in.Message}); err != nil {
 		return Result{}, fmt.Errorf("power: %s: %w", action, err)
 	}

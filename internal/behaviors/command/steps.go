@@ -25,9 +25,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // The checks of the input of the step run. A program is a name or a path,
@@ -74,7 +73,7 @@ func steps() []behavior.Option {
 // fits in the output of the unit.
 func runStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RunStepInput,
 ) (RunStepResult, error) {
 	cwd := in.Cwd
