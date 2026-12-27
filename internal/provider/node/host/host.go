@@ -54,16 +54,16 @@ func New() *Gohai {
 var collectPlatform = func(
 	ctx context.Context,
 	src source.Sources,
-) (any, error) {
-	return platform.NewWith(src).Collect(ctx, nil)
+) (*platform.Info, error) {
+	return platform.Key.Collect(ctx, src, nil)
 }
 
 // GetHostname is the host's name, as `hostname` prints it.
 func (g *Gohai) GetHostname(
 	ctx context.Context,
 ) (string, error) {
-	got, err := hostname.NewWith(g.Sources).Collect(ctx, nil)
-	info, err := collected.As[hostname.Info](got, err, "hostname")
+	got, err := hostname.Key.Collect(ctx, g.Sources, nil)
+	info, err := collected.Fact(got, err, "hostname")
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func (g *Gohai) GetOSInfo(
 	ctx context.Context,
 ) (*Result, error) {
 	got, err := collectPlatform(ctx, g.Sources)
-	info, err := collected.As[platform.Info](got, err, "OS")
+	info, err := collected.Fact(got, err, "OS")
 	if err != nil {
 		return nil, err
 	}
@@ -89,8 +89,8 @@ func (g *Gohai) GetOSInfo(
 func (g *Gohai) GetUptime(
 	ctx context.Context,
 ) (time.Duration, error) {
-	got, err := uptime.NewWith(g.Sources).Collect(ctx, nil)
-	info, err := collected.As[uptime.Info](got, err, "uptime")
+	got, err := uptime.Key.Collect(ctx, g.Sources, nil)
+	info, err := collected.Fact(got, err, "uptime")
 	if err != nil {
 		return 0, err
 	}

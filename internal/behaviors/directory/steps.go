@@ -518,8 +518,7 @@ func accounts(
 	// /etc/passwd and /etc/group hold each account, so gohai runs no
 	// command.
 	src.Exec = noCommands{}
-	out, err := collectUsers(ctx, src)
-	info, _ := out.(*users.Info)
+	info, err := collectUsers(ctx, src)
 	if info == nil {
 		return acc, fmt.Errorf("read the accounts: %w", errors.Join(err, ErrNoAccount))
 	}
@@ -559,6 +558,6 @@ func (noCommands) Execute(
 var collectUsers = func(
 	ctx context.Context,
 	src source.Sources,
-) (any, error) {
-	return users.NewWith(src).Collect(ctx, nil)
+) (*users.Info, error) {
+	return users.Key.Collect(ctx, src, nil)
 }

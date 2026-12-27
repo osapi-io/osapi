@@ -25,6 +25,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/ssh"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
@@ -38,19 +39,19 @@ type ReaderPublicTestSuite struct {
 func (s *ReaderPublicTestSuite) TestKeysOf() {
 	tests := []struct {
 		name    string
-		collect func(context.Context, source.Sources) (any, error)
+		collect func(context.Context, source.Sources) (*ssh.Info, error)
 		wantErr string
 	}{
 		{
 			name: "when gohai's ssh collector fails, the error is returned",
-			collect: func(context.Context, source.Sources) (any, error) {
+			collect: func(context.Context, source.Sources) (*ssh.Info, error) {
 				return nil, errors.New("read failed")
 			},
 			wantErr: "read failed",
 		},
 		{
 			name: "when gohai's ssh collector gives no info, there are no keys",
-			collect: func(context.Context, source.Sources) (any, error) {
+			collect: func(context.Context, source.Sources) (*ssh.Info, error) {
 				return nil, nil
 			},
 		},

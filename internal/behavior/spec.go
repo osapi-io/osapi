@@ -341,7 +341,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.Sources() source.Sources",
-			Does: "The sources that a gohai collector reads the host through: h.FS, h.Exec, h.Now and h.Resolver. Thus services.NewWith(h.Sources()).Collect(ctx, nil) reads the real host on an agent and the fake host in the tests, with the files of Exists and the commands of Prints.",
+			Does: "The sources that a gohai collector reads the host through: h.FS, h.Exec, h.Now and h.Resolver. Thus services.Key.Collect(ctx, h.Sources(), nil) reads the real host on an agent and the fake host in the tests, with the files of Exists and the commands of Prints.",
 			When: "For each read of a fact of the host. The gohai test check fails a read that runs a command another way.",
 		},
 		{
@@ -388,8 +388,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindCall,
-			Name: "collector.NewWith(h.Sources())",
-			Does: "Reads the facts of the host through gohai, such as services.NewWith(h.Sources()).Collect(ctx, nil). Sources gives gohai the host's filesystem and commands, so the tests run it on the fake host.",
+			Name: "collector.Key.Collect(ctx, h.Sources(), nil)",
+			Does: "Reads the fact of the host that a gohai collector has, typed, such as services.Key.Collect(ctx, h.Sources(), nil), a *services.Info. Sources gives gohai the host's filesystem and commands, so the tests run it on the fake host.",
 			When: "For each read of a fact of the host: its packages, services, interfaces, routes, disks. A provider runs h.Exec for writes, and reads with it only what is not a fact, with .NotAFact.",
 		},
 		{

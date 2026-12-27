@@ -49,8 +49,8 @@ func New() *Gohai {
 func (g *Gohai) GetStats(
 	ctx context.Context,
 ) (*Result, error) {
-	got, err := memory.NewWith(g.Sources).Collect(ctx, nil)
-	m, err := collected.As[memory.Info](got, err, "memory")
+	got, err := memory.Key.Collect(ctx, g.Sources, nil)
+	m, err := collected.Fact(got, err, "memory")
 	if err != nil {
 		return nil, err
 	}

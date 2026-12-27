@@ -20,6 +20,6 @@
 
 package hostname
 
-// ExportMachine exposes machine, which a host cannot reach with a result
-// that is not a hostname fact.
+// ExportMachine exposes machine, which a host cannot reach with a read
+// that has no hostname fact.
 var ExportMachine = machine

@@ -23,6 +23,8 @@ package behavior
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -58,7 +60,8 @@ type Host struct {
 	// Settings reads them.
 	Settings any
 	// Facts are the facts that the agent collected last, typed, or nil
-	// before it collects them. Nil is no facts.
+	// before it collects them. Nil is no facts. Each call gives a new deep
+	// copy, so a provider can change it and the agent's facts stay the same.
 	Facts func() *types.Facts
 	// Now is the clock of the host. A test gives a fixed time. Time reads it.
 	Now func() time.Time
@@ -165,7 +168,7 @@ func hostOf(
 		Logger:    h.Logger,
 		FS:        h.FS,
 		Settings:  h.Settings,
-		Facts:     h.Facts,
+		Facts:     copyFacts(h.Facts),
 		Now:       h.Now,
 		Resolver:  h.Resolver,
 	}
@@ -174,6 +177,58 @@ func hostOf(
 	}
 
 	return out
+}
+
+// copyFacts gives a deep copy of the facts of get at each call, or is nil
+// when get is nil. The agent and each method read the facts that get
+// gives at the same time, so a provider that writes into them would race.
+func copyFacts(
+	get func() *types.Facts,
+) func() *types.Facts {
+	if get == nil {
+		return nil
+	}
+
+	return func() *types.Facts {
+		f := get()
+		if f == nil {
+			return nil
+		}
+		out := *f
+		out.Interfaces = slices.Clone(f.Interfaces)
+		out.Routes = slices.Clone(f.Routes)
+		out.Facts = maps.Clone(f.Facts)
+		for k, v := range out.Facts {
+			out.Facts[k] = copyJSON(v)
+		}
+
+		return &out
+	}
+}
+
+// copyJSON is a deep copy of v, a fact of an extension, which the agent
+// decodes from JSON: each map and each list is new.
+func copyJSON(
+	v any,
+) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := maps.Clone(v)
+		for k, x := range out {
+			out[k] = copyJSON(x)
+		}
+
+		return out
+	case []any:
+		out := slices.Clone(v)
+		for i, x := range out {
+			out[i] = copyJSON(x)
+		}
+
+		return out
+	}
+
+	return v
 }
 
 // internal is the internal host of h.

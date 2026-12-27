@@ -37,7 +37,7 @@ type GohaiPublicTestSuite struct {
 func (s *GohaiPublicTestSuite) TestRelease() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *platform.Info
 		err          error
 		validateFunc func(got os.Release, err error)
 	}{
@@ -58,17 +58,9 @@ func (s *GohaiPublicTestSuite) TestRelease() {
 			},
 		},
 		{
-			name: "when the result is not a platform fact",
-			got:  "ubuntu",
-			validateFunc: func(got os.Release, err error) {
-				s.EqualError(err, "read the platform: the result is string, not a platform fact")
-				s.Zero(got)
-			},
-		},
-		{
 			name: "when the collector gives no fact and no error",
 			validateFunc: func(got os.Release, err error) {
-				s.EqualError(err, "read the platform: the result is <nil>, not a platform fact")
+				s.EqualError(err, "read the platform: the host has no platform fact")
 				s.Zero(got)
 			},
 		},

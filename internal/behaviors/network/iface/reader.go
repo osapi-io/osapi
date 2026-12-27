@@ -87,9 +87,8 @@ func (r *reader) Interface(
 func (r *reader) read(
 	ctx context.Context,
 ) (*network.Info, error, error) {
-	out, err := network.NewWith(r.src).Collect(ctx, nil)
-	info, ok := out.(*network.Info)
-	if !ok || info == nil {
+	info, err := network.Key.Collect(ctx, r.src, nil)
+	if info == nil {
 		return nil, nil, fmt.Errorf("read the interfaces: %w", err)
 	}
 

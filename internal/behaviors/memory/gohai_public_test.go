@@ -37,7 +37,7 @@ type GohaiPublicTestSuite struct {
 func (s *GohaiPublicTestSuite) TestUsage() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *gohai.Info
 		err          error
 		validateFunc func(got memory.Usage, err error)
 	}{
@@ -58,17 +58,9 @@ func (s *GohaiPublicTestSuite) TestUsage() {
 			},
 		},
 		{
-			name: "when the result is not a memory fact",
-			got:  "memory",
-			validateFunc: func(got memory.Usage, err error) {
-				s.EqualError(err, "read memory: the result is string, not a memory fact")
-				s.Zero(got)
-			},
-		},
-		{
 			name: "when the collector gives no fact and no error",
 			validateFunc: func(got memory.Usage, err error) {
-				s.EqualError(err, "read memory: the result is <nil>, not a memory fact")
+				s.EqualError(err, "read memory: the host has no memory fact")
 				s.Zero(got)
 			},
 		},

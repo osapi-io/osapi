@@ -131,6 +131,9 @@ type ExtensionKey struct {
 	Type reflect.Type
 	// Description tells what the key gives.
 	Description string
+	// decode is the Decode of the extension: its whole fact from JSON, as a
+	// *T in an any.
+	decode func(data []byte) (any, error)
 }
 
 // extensionKeys are the keys of ExtensionKeys, which gohai gives once.
@@ -165,6 +168,7 @@ func keysOf(
 			Extension:   name,
 			Type:        t,
 			Description: "The fact of the gohai extension " + name + ".",
+			decode:      e.Decode,
 		})
 		for _, f := range fieldsOf(t) {
 			field := jsontag.Name(f)
@@ -174,6 +178,7 @@ func keysOf(
 				Field:       field,
 				Type:        f.Type,
 				Description: "The field " + field + " of the fact of the gohai extension " + name + ".",
+				decode:      e.Decode,
 			})
 		}
 	}
@@ -273,18 +278,18 @@ func extensionKey(
 // marshal is json.Marshal, which a test replaces.
 var marshal = json.Marshal
 
-// Typed is the value of the fact key on the host of reg, with the Go type
+// Typed is the value of the fact key on the host of f, with the Go type
 // of the key, as .Fact of a template reads it: an int for cpu.count, and
 // []types.NetworkInterface for interfaces. hostname is the name of its agent.
-// reg is nil before the agent collects its facts. The fact of a gohai
-// extension decodes into the type of its fact, as its From does.
+// f is nil before the agent collects its facts. The fact of a gohai
+// extension decodes into the type of its fact with its Decode.
 func Typed(
 	key string,
-	reg *types.Facts,
+	f *types.Facts,
 	hostname string,
 ) (any, error) {
-	if reg == nil {
-		reg = &types.Facts{}
+	if f == nil {
+		f = &types.Facts{}
 	}
 	if key == KeyHostname {
 		if hostname == "" {
@@ -294,30 +299,30 @@ func Typed(
 		return hostname, nil
 	}
 	if k, ok := builtIn(key); ok {
-		return field(key, reflect.ValueOf(*reg), k.Field)
+		return field(key, reflect.ValueOf(*f), k.Field)
 	}
 	k, ok := extensionKey(key)
 	if !ok {
 		return nil, fmt.Errorf("unknown fact key %q", key)
 	}
-	raw, ok := reg.Facts[k.Extension]
+	raw, ok := f.Facts[k.Extension]
 	if !ok {
 		return nil, noFact(key)
 	}
-	whole, _ := extensionKey(k.Extension)
 	b, err := marshal(raw)
 	if err != nil {
 		return nil, fmt.Errorf("fact %q: %w", key, err)
 	}
-	fact := reflect.New(whole.Type)
-	if err := json.Unmarshal(b, fact.Interface()); err != nil {
+	fact, err := k.decode(b)
+	if err != nil {
 		return nil, fmt.Errorf("fact %q: %w", key, err)
 	}
+	v := reflect.ValueOf(fact).Elem()
 	if k.Field == "" {
-		return fact.Elem().Interface(), nil
+		return v.Interface(), nil
 	}
 
-	return field(key, fact.Elem(), k.Field)
+	return field(key, v, k.Field)
 }
 
 // field is the field of v, a struct, with the JSON name name, as the fact
@@ -349,18 +354,18 @@ func noFact(
 	return fmt.Errorf("the host has no fact %q", key)
 }
 
-// Resolve is the text of the fact key on the host of reg, as an @fact.
+// Resolve is the text of the fact key on the host of f, as an @fact.
 // reference in a string resolves it, such as eth0, 4 or true. A reference
 // takes only a key of one value, which ReferenceProblem says.
 func Resolve(
 	key string,
-	reg *types.Facts,
+	f *types.Facts,
 	hostname string,
 ) (string, error) {
 	if p := ReferenceProblem(key, false); p != "" {
 		return "", errors.New(p)
 	}
-	val, err := Typed(key, reg, hostname)
+	val, err := Typed(key, f, hostname)
 	if err != nil {
 		return "", err
 	}

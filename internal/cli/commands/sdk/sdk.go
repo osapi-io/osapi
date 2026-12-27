@@ -40,10 +40,11 @@ var Group = command.Register(command.Define(
 		Example("--json").
 		Handle(List),
 	command.Method[GetInput, GetOutput]("get").
-		Short("Show a type with its values, or a service with its methods").
-		Long("A name of a type, such as ContentType, shows its doc and its values. A\n"+
-			"name of a service, such as Hostname, shows each method with the permission\n"+
-			"that it needs, its route, its input and its result.").
+		Short("Show a type with its values or its fields, or a service with its methods").
+		Long("A name of a type shows its doc, and its values or the fields of a struct:\n"+
+			"ContentType has values, and Facts has fields. A name of a service, such as\n"+
+			"Hostname, shows each method with the permission that it needs, its route,\n"+
+			"its input and its result.").
 		Example("--name Hostname").
 		Prints(sampleGet).
 		Example("--name ContentType --json").

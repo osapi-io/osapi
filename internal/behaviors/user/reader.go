@@ -47,11 +47,11 @@ func (r *reader) List(
 ) ([]Account, error) {
 	// A read in part keeps each user that it read, with the parts that
 	// failed as warnings. A read with no user fails.
-	c := users.NewWith(r.h.Sources())
-	out, err := c.Collect(ctx, nil)
+	src := r.h.Sources()
+	info, err := users.Key.Collect(ctx, src, nil)
 	warnings := behavior.Warnings(err)
 	list := []Account{}
-	if info, ok := out.(*users.Info); ok {
+	if info != nil {
 		// A host whose broker does not answer still lists its users: each
 		// one that the read could not tell is locked or not has a warning.
 		if lockErr := r.locked(ctx, info); lockErr != nil {
@@ -62,7 +62,9 @@ func (r *reader) List(
 			// The agent does not run as root, and neither gohai nor the read
 			// step locked could tell whether this user is locked.
 			if r.h.Escalator != nil && u.Locked == nil {
-				w = append(slices.Clone(warnings), behavior.PrivilegeWarning(c.Privilege())...)
+				w = append(
+					slices.Clone(warnings),
+					behavior.PrivilegeWarning(users.Key.NewWith(src).Privilege())...)
 			}
 			list = append(list, Account{
 				Name:   name,

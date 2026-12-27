@@ -53,7 +53,7 @@ func newReader(
 ) *reader {
 	r := &reader{src: h.Sources(), users: host.Require[user.Provider](h, user.Behavior)}
 	if h.Escalator != nil {
-		r.warnings = behavior.PrivilegeWarning(ssh.NewWith(r.src).Privilege())
+		r.warnings = behavior.PrivilegeWarning(ssh.Key.NewWith(r.src).Privilege())
 	}
 
 	return r
@@ -63,8 +63,8 @@ func newReader(
 var collectSSH = func(
 	ctx context.Context,
 	src source.Sources,
-) (any, error) {
-	return ssh.NewWith(src).Collect(ctx, nil)
+) (*ssh.Info, error) {
+	return ssh.Key.Collect(ctx, src, nil)
 }
 
 // keysOf is the keys of name that gohai reads from its
@@ -75,15 +75,14 @@ func keysOf(
 	name string,
 	warnings []string,
 ) ([]Key, error) {
-	out, err := collectSSH(ctx, src)
+	info, err := collectSSH(ctx, src)
 	// A host key that does not parse keeps the fact, with its error. Only
 	// the authorized keys are read here, so that error does not apply.
-	info, ok := out.(*ssh.Info)
-	if err != nil && !ok {
+	if err != nil && info == nil {
 		return nil, err
 	}
 	keys := []Key{}
-	if ok {
+	if info != nil {
 		for _, k := range info.AuthorizedKeys[name] {
 			keys = append(keys, Key{
 				Type:        k.Type,

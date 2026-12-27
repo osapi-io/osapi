@@ -596,6 +596,20 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 		wantErr string
 	}{
 		{
+			name:   "SELinux: the AppArmor profiles that gohai reads are in securityfs, security_t",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/sys/kernel/security/apparmor/profiles"),
+			want: "(optional osapi_agent_read_security_t_file (allow osapi_agent_t security_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:   "SELinux: the pci.ids of hwdata that gohai reads is hwdata_t",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/usr/share/hwdata/pci.ids"),
+			want: "(optional osapi_agent_read_hwdata_t_file (allow osapi_agent_t hwdata_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
 			name:   "SELinux: a program that the caller names",
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Run, securitypolicy.AnyProgram),

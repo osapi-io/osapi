@@ -28,7 +28,7 @@ type Spec struct {
 	Name string `json:"name"`
 	// Package is the import path of its package.
 	Package string `json:"package"`
-	// Constructor is how a caller builds it, such as dns.NewWith(src).
+	// Constructor is how a caller builds it, such as dns.Key.NewWith(src).
 	Constructor string `json:"constructor"`
 	// Fields are the fields of its fact.
 	Fields []Field `json:"fields"`

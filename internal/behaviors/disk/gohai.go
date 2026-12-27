@@ -60,9 +60,8 @@ func (r *reader) Disks(
 ) ([]Disk, error) {
 	// A read in part, such as a btrfs volume whose details do not read,
 	// keeps the mounts: the error is behavior.Partial.
-	got, err := filesystem.NewWith(r.src).Collect(ctx, nil)
-	info, ok := got.(*filesystem.Info)
-	if !ok || info == nil {
+	info, err := filesystem.Key.Collect(ctx, r.src, nil)
+	if info == nil {
 		return nil, fmt.Errorf("read filesystems: %w", err)
 	}
 	disks := []Disk{}

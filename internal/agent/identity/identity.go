@@ -61,11 +61,10 @@ func defaultGetMachineID(
 	ctx, cancel := context.WithTimeout(context.Background(), machineIDTimeout)
 	defer cancel()
 
-	got, err := machineid.NewWith(src).Collect(ctx, nil)
+	info, err := machineid.Key.Collect(ctx, src, nil)
 	if err != nil {
 		return "", fmt.Errorf("read the machine ID: %w", err)
 	}
-	info, _ := got.(*machineid.Info)
 	if info == nil || strings.TrimSpace(info.ID) == "" {
 		return "", fmt.Errorf("read the machine ID: the host has none")
 	}

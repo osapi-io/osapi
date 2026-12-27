@@ -86,10 +86,7 @@ func collect(
 	ctx context.Context,
 	src source.Sources,
 ) (*gohaidocker.Info, error) {
-	out, err := gohaidocker.NewWith(src).Collect(ctx, nil)
-	info, _ := out.(*gohaidocker.Info)
-
-	return info, err
+	return gohaidocker.Key.Collect(ctx, src, nil)
 }
 
 // entries are the images of info, as list shows them.

@@ -47,24 +47,20 @@ func newReader(
 func (r *reader) Release(
 	ctx context.Context,
 ) (Release, error) {
-	return release(platform.NewWith(r.src).Collect(ctx, nil))
+	return release(platform.Key.Collect(ctx, r.src, nil))
 }
 
 // release is the Release of a result of the platform collector: an error
-// for a failed read, and for a result that is not a platform fact.
+// for a failed read, and for a read with no platform fact.
 func release(
-	got any,
+	info *platform.Info,
 	err error,
 ) (Release, error) {
 	if err != nil {
 		return Release{}, fmt.Errorf("read the platform: %w", err)
 	}
-	info, ok := got.(*platform.Info)
-	if !ok || info == nil {
-		return Release{}, fmt.Errorf(
-			"read the platform: the result is %T, not a platform fact",
-			got,
-		)
+	if info == nil {
+		return Release{}, fmt.Errorf("read the platform: the host has no platform fact")
 	}
 
 	return Release{Distribution: info.Name, Version: info.Version}, nil

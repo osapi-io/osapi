@@ -23,6 +23,8 @@ package sshkey
 import (
 	"context"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/ssh"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
@@ -31,7 +33,7 @@ var Fingerprint = fingerprint
 
 // SetCollectSSH replaces gohai's ssh collector.
 func SetCollectSSH(
-	fn func(context.Context, source.Sources) (any, error),
+	fn func(context.Context, source.Sources) (*ssh.Info, error),
 ) {
 	collectSSH = fn
 }
@@ -43,7 +45,7 @@ func ResetCollectSSH() {
 
 // SetCollectUsers replaces gohai's users collector.
 func SetCollectUsers(
-	fn func(context.Context, source.Sources) (any, error),
+	fn func(context.Context, source.Sources) (*users.Info, error),
 ) {
 	collectUsers = fn
 }

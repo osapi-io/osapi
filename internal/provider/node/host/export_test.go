@@ -23,12 +23,13 @@ package host
 import (
 	"context"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
 // SetCollectPlatform replaces what runs the platform collector.
 func SetCollectPlatform(
-	fn func(ctx context.Context, src source.Sources) (any, error),
+	fn func(ctx context.Context, src source.Sources) (*platform.Info, error),
 ) {
 	collectPlatform = fn
 }

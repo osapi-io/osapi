@@ -153,8 +153,8 @@ const (
 var Checks = guide.Checks{
 	{
 		Rule:     RuleDoc,
-		Requires: "Each type, each service and each method of the SDK says what it is, and each package of the extension kit and each of its names.",
-		Fix:      "Give the type, the package or the name a doc comment, or the schema or the operation of the spec a description, and run just generate.",
+		Requires: "Each type, each field of a struct, each service and each method of the SDK says what it is, and each package of the extension kit and each of its names.",
+		Fix:      "Give the type, the field, the package or the name a doc comment, or the schema or the operation of the spec a description, and run just generate.",
 	},
 	{
 		Rule:     RuleValues,

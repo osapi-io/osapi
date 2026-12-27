@@ -139,8 +139,8 @@ func TestSpecPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpecPublicTestSuite))
 }
 
-// TestAll: each closed set of the SDK is listed once, says what it is, and
-// lists values that it holds valid.
+// TestAll: each closed set and each struct of the SDK is listed once, says
+// what it is, and lists its values or its fields.
 func (s *SpecPublicTestSuite) TestAll() {
 	all := types.All()
 	s.NotEmpty(all)

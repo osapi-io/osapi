@@ -49,8 +49,8 @@ func New() *Gohai {
 func (g *Gohai) GetAverageStats(
 	ctx context.Context,
 ) (*Result, error) {
-	got, err := load.NewWith(g.Sources).Collect(ctx, nil)
-	l, err := collected.As[load.Info](got, err, "load")
+	got, err := load.Key.Collect(ctx, g.Sources, nil)
+	l, err := collected.Fact(got, err, "load")
 	if err != nil {
 		return nil, err
 	}

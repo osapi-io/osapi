@@ -247,10 +247,10 @@ checks these. Each failure ends with its fix:
   and declare it, or declare a call or a privileged step with its Needs.
 - `gohai`: A read runs each command through gohai: it reads the facts of the
   host with a gohai collector and h.Sources(), not with h.Exec. Fix: Read the
-  fact with the gohai collector that has it, such as
-  services.NewWith(h.Sources()). A fact that gohai does not read is a change to
-  gohai first. A read of what is not a fact of the host, such as the updates of
-  the package index, declares why with .NotAFact("...").
+  fact with the gohai collector that has it, such as services.Key.Collect(ctx,
+  h.Sources(), nil). A fact that gohai does not read is a change to gohai first.
+  A read of what is not a fact of the host, such as the updates of the package
+  index, declares why with .NotAFact("...").
 - `writes`: Each path that the provider writes, removes or changes the mode of
   is declared, also through a required behavior. Fix: Add a pattern that covers
   the path to behavior.Writes.

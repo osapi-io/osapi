@@ -31,6 +31,7 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/stretchr/testify/suite"
 
@@ -82,14 +83,14 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 		name         string
 		vfs          func() avfs.VFS
 		prep         func(vfs avfs.VFS)
-		collect      func(context.Context, source.Sources) (any, error)
+		collect      func(context.Context, source.Sources) (*users.Info, error)
 		in           directory.MakeInput
 		validateFunc func(vfs avfs.VFS, changed bool, err error)
 	}{
 		{
 			name: "when the accounts cannot be read, it is an error",
 			vfs:  func() avfs.VFS { return memfs.New() },
-			collect: func(context.Context, source.Sources) (any, error) {
+			collect: func(context.Context, source.Sources) (*users.Info, error) {
 				return nil, errors.New("no /etc/passwd")
 			},
 			in: directory.MakeInput{Path: dir, Mode: 0o755, Owner: "app"},

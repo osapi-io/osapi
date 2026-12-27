@@ -20,6 +20,6 @@
 
 package memory
 
-// ExportUsage exposes usage, which a host cannot reach with a result
-// that is not a memory fact.
+// ExportUsage exposes usage, which a host cannot reach with a read
+// that has no memory fact.
 var ExportUsage = usage

@@ -117,9 +117,8 @@ func Accounts(
 	ctx context.Context,
 	h host.Host,
 ) (*users.Info, error) {
-	out, err := users.NewWith(h.Sources()).Collect(ctx, nil)
-	info, ok := out.(*users.Info)
-	if err != nil || !ok || len(info.Group) == 0 {
+	info, err := users.Key.Collect(ctx, h.Sources(), nil)
+	if err != nil || info == nil || len(info.Group) == 0 {
 		return nil, errors.Join(ErrNoAccounts, err)
 	}
 

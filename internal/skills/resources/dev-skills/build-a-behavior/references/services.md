@@ -93,20 +93,22 @@ answer after the change with `PrintsAfter`. Thus the second run sees the change
 and reports `changed: false`.
 
 **A fact about the host, read only.** Call the gohai collector that has it, with
-`h.Sources()`: `memory.NewWith(h.Sources()).Collect(ctx, nil)`. gohai reads the
-host through the host's filesystem, commands, clock and resolver, so the fake
-host answers it. Declare each program gohai runs with `behavior.Runs`, and give
-the examples gohai's files with `Exists` and its commands with `Prints`. Do not
-parse `/proc` or `sysctl` in the behavior. When gohai does not have the read,
-add it to gohai first. When an answer is the platform's own, such as the name of
-the operating system, limit each example with `behavior.OnPlatform`.
+`h.Sources()`: `memory.Key.Collect(ctx, h.Sources(), nil)`, which gives the
+typed `*memory.Info`. gohai reads the host through the host's filesystem,
+commands, clock and resolver, so the fake host answers it. Declare each program
+gohai runs with `behavior.Runs`, and give the examples gohai's files with
+`Exists` and its commands with `Prints`. Do not parse `/proc` or `sysctl` in the
+behavior. When gohai does not have the read, add it to gohai first. When an
+answer is the platform's own, such as the name of the operating system, limit
+each example with `behavior.OnPlatform`.
 
 The tests enforce this. A read that runs a command outside gohai fails the
-`gohai` check. The service behavior reads with `services.NewWith(h.Sources())`
-and writes with `systemctl`. Only a read of what is not a fact of the host runs
-a command itself, and it says why with `.NotAFact("...")`: the updates of the
-package index are what the repositories have, and the parts that netconfig keeps
-of an interface are the configuration of osapi.
+`gohai` check. The service behavior reads with
+`services.Key.Collect(ctx, h.Sources(), nil)` and writes with `systemctl`. Only
+a read of what is not a fact of the host runs a command itself, and it says why
+with `.NotAFact("...")`: the updates of the package index are what the
+repositories have, and the parts that netconfig keeps of an interface are the
+configuration of osapi.
 
 ## Input that reaches the host
 

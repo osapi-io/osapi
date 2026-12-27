@@ -24,12 +24,13 @@ import (
 	"context"
 
 	"github.com/avfs/avfs"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
 // SetCollectUsers sets the users collector of the steps.
 func SetCollectUsers(
-	fn func(context.Context, source.Sources) (any, error),
+	fn func(context.Context, source.Sources) (*users.Info, error),
 ) {
 	collectUsers = fn
 }

@@ -37,7 +37,7 @@ type GohaiPublicTestSuite struct {
 func (s *GohaiPublicTestSuite) TestMachine() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *gohai.Info
 		err          error
 		validateFunc func(got string, err error)
 	}{
@@ -58,17 +58,9 @@ func (s *GohaiPublicTestSuite) TestMachine() {
 			},
 		},
 		{
-			name: "when the result is not a hostname fact",
-			got:  "hostname",
-			validateFunc: func(got string, err error) {
-				s.EqualError(err, "read the hostname: the result is string, not a hostname fact")
-				s.Empty(got)
-			},
-		},
-		{
 			name: "when the collector gives no fact and no error",
 			validateFunc: func(got string, err error) {
-				s.EqualError(err, "read the hostname: the result is <nil>, not a hostname fact")
+				s.EqualError(err, "read the hostname: the host has no hostname fact")
 				s.Empty(got)
 			},
 		},

@@ -25,11 +25,11 @@ List, describe and check the Go SDK in this binary: its types and its services.
 
 ## [osapi sdk get](../../usage/cli/sdk/get.md)
 
-|             |                                                            |
-| ----------- | ---------------------------------------------------------- |
-| Method      | get                                                        |
-| Description | Show a type with its values, or a service with its methods |
-| Refuses     | no name                                                    |
+|             |                                                                          |
+| ----------- | ------------------------------------------------------------------------ |
+| Method      | get                                                                      |
+| Description | Show a type with its values or its fields, or a service with its methods |
+| Refuses     | no name                                                                  |
 
 ### Flags (1)
 

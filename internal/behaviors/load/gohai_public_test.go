@@ -37,7 +37,7 @@ type GohaiPublicTestSuite struct {
 func (s *GohaiPublicTestSuite) TestAverages() {
 	tests := []struct {
 		name         string
-		got          any
+		got          *gohai.Info
 		err          error
 		validateFunc func(got load.Averages, err error)
 	}{
@@ -58,17 +58,9 @@ func (s *GohaiPublicTestSuite) TestAverages() {
 			},
 		},
 		{
-			name: "when the result is not a load fact",
-			got:  "load",
-			validateFunc: func(got load.Averages, err error) {
-				s.EqualError(err, "read load: the result is string, not a load fact")
-				s.Zero(got)
-			},
-		},
-		{
 			name: "when the collector gives no fact and no error",
 			validateFunc: func(got load.Averages, err error) {
-				s.EqualError(err, "read load: the result is <nil>, not a load fact")
+				s.EqualError(err, "read load: the host has no load fact")
 				s.Zero(got)
 			},
 		},

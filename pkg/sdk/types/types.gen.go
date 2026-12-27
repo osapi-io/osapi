@@ -132,7 +132,7 @@ func (SpanStatus) Doc() string {
 	return "SpanStatus is whether the work of a span failed."
 }
 
-// All is each closed set of the SDK, by name: what it is and its values.
+// All is each closed set and each struct of the SDK, by name: what it is, and its values or its fields.
 func All() []TypeSpec {
 	return []TypeSpec{{
 		Doc:    AddressFamily("").Doc(),

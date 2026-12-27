@@ -36,9 +36,10 @@ import (
 
 // typesDocFile is pkg/sdk/types/types.gen.go: Doc of each closed set of the
 // SDK, a type with Values, from its doc comment, and All, which lists each
-// one. A caller reads what the SDK has from All, as osapi reads gohai's
-// collectors from gohai.Collectors, and the spec describes the type with its
-// Doc, so the comment, the code and the spec say the same.
+// closed set and each struct. A caller reads what the SDK has from All, as
+// osapi reads gohai's collectors from gohai.Collectors, and the spec
+// describes the type with its Doc, so the comment, the code and the spec
+// say the same.
 func typesDocFile(
 	dir string,
 ) (*jen.File, error) {
@@ -103,7 +104,9 @@ func typesDocFile(
 	if len(all) == 0 {
 		return nil, nil
 	}
-	f.Comment("All is each closed set of the SDK, by name: what it is and its values.")
+	f.Comment(
+		"All is each closed set and each struct of the SDK, by name: what it is, and its values or its fields.",
+	)
 	f.Func().Id("All").Params().Index().Id("TypeSpec").Block(
 		jen.Return(jen.Index().Id("TypeSpec").Values(all...)),
 	)

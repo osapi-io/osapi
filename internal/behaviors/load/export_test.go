@@ -20,6 +20,6 @@
 
 package load
 
-// ExportAverages exposes averages, which a host cannot reach with a result
-// that is not a load fact.
+// ExportAverages exposes averages, which a host cannot reach with a read
+// that has no load fact.
 var ExportAverages = averages

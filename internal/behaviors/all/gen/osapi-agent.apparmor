@@ -122,6 +122,7 @@ profile osapi-agent flags=(attach_disconnected) {
   /sys/fs/selinux/enforce{,/**} r,
   /sys/kernel/cpu_byteorder{,/**} r,
   /sys/kernel/livepatch{,/**} r,
+  /sys/kernel/security/apparmor/profiles{,/**} r,
   /sys/module/apparmor/parameters/enabled{,/**} r,
   /sys/module{,/**} r,
   /tmp{,/**} rwk,
