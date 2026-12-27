@@ -217,6 +217,12 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
 	},
+	"extension generate": {
+		skip: "runs the generators in an extension module, with the go command, and the " +
+			"suite runs in a temporary directory that is no module",
+		elsewhere: "just extension-generate-check, on the sample module of " +
+			"internal/cli/commands/extensioncmd/testdata",
+	},
 	"xbuild": {
 		skip: "builds a binary with the go command and fetches the modules of its --with, " +
 			"and the build of the suite is a development build, which xbuild refuses " +
