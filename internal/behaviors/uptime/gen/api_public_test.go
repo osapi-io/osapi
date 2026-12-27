@@ -9,11 +9,11 @@ import (
 
 	suite "github.com/stretchr/testify/suite"
 
-	dispatch "github.com/osapi-io/osapi/internal/behavior/dispatch"
-	"github.com/osapi-io/osapi/internal/behavior/dispatch/servertest"
 	uptime "github.com/osapi-io/osapi/internal/behaviors/uptime"
 	"github.com/osapi-io/osapi/internal/behaviors/uptime/gen"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	dispatch "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/servertest"
 )
 
 type APIPublicTestSuite struct {

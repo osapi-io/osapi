@@ -5,15 +5,14 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var joinTokenCreateCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey: "token",
-		reference.Result:  "The command prints:\n\n```ansi\n$ osapi controller join token create\n\x1b[1;38;2;0;213;255mJoin token:\x1b[0m\n  \x1b[38;2;10;143;176mID:\x1b[0m           1a2b3c4d\n  \x1b[38;2;10;143;176mToken:\x1b[0m        osapi_jt_1a2b3c4d.vC3m9...\n  \x1b[38;2;10;143;176mJoin string:\x1b[0m  tls://nats.example.com:4222?fp=SHA256%3A9f86d08...&ns=osapi&pass=...&token=osapi_jt_1a2b3c4d.vC3m9...&user=join\n  \x1b[38;2;10;143;176mExpires:\x1b[0m      2026-11-25 13:00:00\n  \x1b[38;2;10;143;176mUses:\x1b[0m         1\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"id\": \"1a2b3c4d\",\n  \"token\": \"osapi_jt_1a2b3c4d.vC3m9...\",\n  \"join\": \"tls://nats.example.com:4222?fp=SHA256%3A9f86d08...\\u0026ns=osapi\\u0026pass=...\\u0026token=osapi_jt_1a2b3c4d.vC3m9...\\u0026user=join\",\n  \"expires_at\": \"2026-11-25T13:00:00Z\",\n  \"uses\": 1\n}\n```",
+		command.Result: "The command prints:\n\n```ansi\n$ osapi controller join token create\n\x1b[1;38;2;0;213;255mJoin token:\x1b[0m\n  \x1b[38;2;10;143;176mID:\x1b[0m           1a2b3c4d\n  \x1b[38;2;10;143;176mToken:\x1b[0m        osapi_jt_1a2b3c4d.vC3m9...\n  \x1b[38;2;10;143;176mJoin string:\x1b[0m  tls://nats.example.com:4222?fp=SHA256%3A9f86d08...&ns=osapi&pass=...&token=osapi_jt_1a2b3c4d.vC3m9...&user=join\n  \x1b[38;2;10;143;176mExpires:\x1b[0m      2026-11-25 13:00:00\n  \x1b[38;2;10;143;176mUses:\x1b[0m         1\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"id\": \"1a2b3c4d\",\n  \"token\": \"osapi_jt_1a2b3c4d.vC3m9...\",\n  \"join\": \"tls://nats.example.com:4222?fp=SHA256%3A9f86d08...\\u0026ns=osapi\\u0026pass=...\\u0026token=osapi_jt_1a2b3c4d.vC3m9...\\u0026user=join\",\n  \"expires_at\": \"2026-11-25T13:00:00Z\",\n  \"uses\": 1\n}\n```",
+		command.SubKey: "token",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi controller join token create\n  osapi controller join token create --expires 24h --uses 10 --labels group=web\n  osapi controller join token create --transport https",
@@ -24,7 +23,7 @@ var joinTokenCreateCmd = &cobra.Command{
 		labels, _ := cmd.Flags().GetStringToString("labels")
 		transport, _ := cmd.Flags().GetString("transport")
 
-		return clicommand.Run(cmd, join.Group, "token create", join.CreateInput{Expires: expires, Uses: uses, Labels: labels, Transport: transport})
+		return command.Run(cmd, join.Group, "token create", join.CreateInput{Expires: expires, Uses: uses, Labels: labels, Transport: transport})
 	},
 	Short: "Make a join token, and print it with the join string",
 	Use:   "create",
@@ -32,13 +31,13 @@ var joinTokenCreateCmd = &cobra.Command{
 
 var joinTokenListCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey: "token",
-		reference.Result:  "The command prints:\n\n```ansi\n$ osapi controller join token list\n\x1b[1;38;2;0;213;255mJoin tokens (1):\x1b[0m\n  \x1b[38;2;10;143;176mID        \x1b[0m\x1b[38;2;10;143;176mEXPIRES              \x1b[0m\x1b[38;2;10;143;176mUSES LEFT  \x1b[0m\x1b[38;2;10;143;176mLABELS\x1b[0m\n  \x1b[38;2;138;138;138m1a2b3c4d\x1b[0m  2026-11-25 13:00:00  1          group:web\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"id\": \"1a2b3c4d\",\n      \"created_at\": \"2026-11-25T12:00:00Z\",\n      \"expires_at\": \"2026-11-25T13:00:00Z\",\n      \"uses_left\": 1,\n      \"labels\": {\n        \"group\": \"web\"\n      }\n    }\n  ]\n}\n```",
+		command.Result: "The command prints:\n\n```ansi\n$ osapi controller join token list\n\x1b[1;38;2;0;213;255mJoin tokens (1):\x1b[0m\n  \x1b[38;2;10;143;176mID        \x1b[0m\x1b[38;2;10;143;176mEXPIRES              \x1b[0m\x1b[38;2;10;143;176mUSES LEFT  \x1b[0m\x1b[38;2;10;143;176mLABELS\x1b[0m\n  \x1b[38;2;138;138;138m1a2b3c4d\x1b[0m  2026-11-25 13:00:00  1          group:web\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"id\": \"1a2b3c4d\",\n      \"created_at\": \"2026-11-25T12:00:00Z\",\n      \"expires_at\": \"2026-11-25T13:00:00Z\",\n      \"uses_left\": 1,\n      \"labels\": {\n        \"group\": \"web\"\n      }\n    }\n  ]\n}\n```",
+		command.SubKey: "token",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi controller join token list\n  osapi controller join token list --json",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, join.Group, "token list", join.ListInput{})
+		return command.Run(cmd, join.Group, "token list", join.ListInput{})
 	},
 	Short: "List the join tokens, with their expiry and uses left",
 	Use:   "list",
@@ -46,15 +45,15 @@ var joinTokenListCmd = &cobra.Command{
 
 var joinTokenRevokeCmd = &cobra.Command{
 	Annotations: map[string]string{
-		clicommand.SubKey: "token",
-		reference.Result:  "The command prints:\n\n```ansi\n$ osapi controller join token revoke --id 1a2b3c4d\n\x1b[1;38;2;0;213;255mJoin token:\x1b[0m\n  \x1b[38;2;10;143;176mID:\x1b[0m  1a2b3c4d\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"id\": \"1a2b3c4d\"\n}\n```",
+		command.Result: "The command prints:\n\n```ansi\n$ osapi controller join token revoke --id 1a2b3c4d\n\x1b[1;38;2;0;213;255mJoin token:\x1b[0m\n  \x1b[38;2;10;143;176mID:\x1b[0m  1a2b3c4d\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"id\": \"1a2b3c4d\"\n}\n```",
+		command.SubKey: "token",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi controller join token revoke --id 1a2b3c4d",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		id, _ := cmd.Flags().GetString("id")
 
-		return clicommand.Run(cmd, join.Group, "token revoke", join.RevokeInput{ID: id})
+		return command.Run(cmd, join.Group, "token revoke", join.RevokeInput{ID: id})
 	},
 	Short: "Revoke a join token, so it admits no agent",
 	Use:   "revoke",
@@ -67,5 +66,5 @@ func init() {
 	joinTokenCreateCmd.Flags().String("transport", "nats", "How the agent joins: nats, over the NATS server, or https, over the controller's API")
 	joinTokenRevokeCmd.Flags().String("id", "", "The token, as token list shows it: 8 hexadecimal characters")
 	_ = joinTokenRevokeCmd.MarkFlagRequired("id")
-	clicommand.AddCommands(join.Group, joinTokenCreateCmd, joinTokenListCmd, joinTokenRevokeCmd)
+	command.AddCommands(join.Group, joinTokenCreateCmd, joinTokenListCmd, joinTokenRevokeCmd)
 }

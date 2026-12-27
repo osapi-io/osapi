@@ -5,40 +5,39 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var tokenGenerateCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi controller token generate --subject user123 --roles=read\n\x1b[1;38;2;0;213;255mToken:\x1b[0m\n  \x1b[38;2;10;143;176mToken:\x1b[0m    eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZXMiOlsicmVhZCJdfQ.Xq3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8\n  \x1b[38;2;10;143;176mKey ID:\x1b[0m   2026-11\n  \x1b[38;2;10;143;176mSubject:\x1b[0m  user123\n  \x1b[38;2;10;143;176mRoles:\x1b[0m    read\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZXMiOlsicmVhZCJdfQ.Xq3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8\",\n  \"kid\": \"2026-11\",\n  \"subject\": \"user123\",\n  \"roles\": [\n    \"read\"\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi controller token generate --subject user123 --roles=read\n\x1b[1;38;2;0;213;255mToken:\x1b[0m\n  \x1b[38;2;10;143;176mToken:\x1b[0m    eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZXMiOlsicmVhZCJdfQ.Xq3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8\n  \x1b[38;2;10;143;176mKey ID:\x1b[0m   2026-11\n  \x1b[38;2;10;143;176mSubject:\x1b[0m  user123\n  \x1b[38;2;10;143;176mRoles:\x1b[0m    read\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZXMiOlsicmVhZCJdfQ.Xq3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8\",\n  \"kid\": \"2026-11\",\n  \"subject\": \"user123\",\n  \"roles\": [\n    \"read\"\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi controller token generate --subject user123 --roles=read\n  osapi controller token generate --subject svc@example.com --roles=read \\\n    -p status:read -p health:read\n  osapi controller token generate --subject team-web --roles=operator \\\n    -t group:web -t web-01",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		roles := clicommand.List(cmd.Flags(), "roles")
+		roles := command.List(cmd.Flags(), "roles")
 		subject, _ := cmd.Flags().GetString("subject")
-		permissions := clicommand.List(cmd.Flags(), "permissions")
-		targets := clicommand.List(cmd.Flags(), "targets")
+		permissions := command.List(cmd.Flags(), "permissions")
+		targets := command.List(cmd.Flags(), "targets")
 
-		return clicommand.Run(cmd, token.Group, "generate", token.GenerateInput{Roles: clicommand.Strings[types.Role](roles), Subject: subject, Permissions: permissions, Targets: targets})
+		return command.Run(cmd, token.Group, "generate", token.GenerateInput{Roles: command.Strings[types.Role](roles), Subject: subject, Permissions: permissions, Targets: targets})
 	},
 	Short: "Generate a new token",
 	Use:   "generate",
 }
 
 var tokenValidateCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi controller token validate --token -\n\x1b[1;38;2;0;213;255mToken:\x1b[0m\n  \x1b[38;2;10;143;176mKey ID:\x1b[0m                 2026-11\n  \x1b[38;2;10;143;176mSubject:\x1b[0m                user123\n  \x1b[38;2;10;143;176mRoles:\x1b[0m                  read\n  \x1b[38;2;10;143;176mEffective permissions:\x1b[0m  file:read, health:read, status:read\n  \x1b[38;2;10;143;176mAudience:\x1b[0m               osapi\n  \x1b[38;2;10;143;176mIssued at:\x1b[0m              2026-01-15 09:00:00\n  \x1b[38;2;10;143;176mExpires at:\x1b[0m             2026-04-15 09:00:00\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kid\": \"2026-11\",\n  \"subject\": \"user123\",\n  \"roles\": [\n    \"read\"\n  ],\n  \"effective_permissions\": [\n    \"file:read\",\n    \"health:read\",\n    \"status:read\"\n  ],\n  \"audience\": [\n    \"osapi\"\n  ],\n  \"issued_at\": \"2026-01-15T09:00:00Z\",\n  \"expires_at\": \"2026-04-15T09:00:00Z\"\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi controller token validate --token -\n\x1b[1;38;2;0;213;255mToken:\x1b[0m\n  \x1b[38;2;10;143;176mKey ID:\x1b[0m                 2026-11\n  \x1b[38;2;10;143;176mSubject:\x1b[0m                user123\n  \x1b[38;2;10;143;176mRoles:\x1b[0m                  read\n  \x1b[38;2;10;143;176mEffective permissions:\x1b[0m  file:read, health:read, status:read\n  \x1b[38;2;10;143;176mAudience:\x1b[0m               osapi\n  \x1b[38;2;10;143;176mIssued at:\x1b[0m              2026-01-15 09:00:00\n  \x1b[38;2;10;143;176mExpires at:\x1b[0m             2026-04-15 09:00:00\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kid\": \"2026-11\",\n  \"subject\": \"user123\",\n  \"roles\": [\n    \"read\"\n  ],\n  \"effective_permissions\": [\n    \"file:read\",\n    \"health:read\",\n    \"status:read\"\n  ],\n  \"audience\": [\n    \"osapi\"\n  ],\n  \"issued_at\": \"2026-01-15T09:00:00Z\",\n  \"expires_at\": \"2026-04-15T09:00:00Z\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi controller token validate --token -",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		tokenFlag, _ := cmd.Flags().GetString("token")
-		tokenFlagValue, ok := clicommand.Secret(cmd, "token", tokenFlag)
+		tokenFlagValue, ok := command.Secret(cmd, "token", tokenFlag)
 		if !ok {
 			return nil
 		}
 
-		return clicommand.Run(cmd, token.Group, "validate", token.ValidateInput{Token: tokenFlagValue})
+		return command.Run(cmd, token.Group, "validate", token.ValidateInput{Token: tokenFlagValue})
 	},
 	Short: "Validate a token for authenticity and claims",
 	Use:   "validate",
@@ -53,5 +52,5 @@ func init() {
 	tokenGenerateCmd.Flags().StringSliceP("targets", "t", nil, "Hosts the token may act on: hostnames and labels, such as group:web; without it, each host")
 	tokenValidateCmd.Flags().StringP("token", "t", "", "The token (a secret: secret://<vault>/<key>, or - to read it from standard input)")
 	_ = tokenValidateCmd.MarkFlagRequired("token")
-	clicommand.AddCommands(token.Group, tokenGenerateCmd, tokenValidateCmd)
+	command.AddCommands(token.Group, tokenGenerateCmd, tokenValidateCmd)
 }

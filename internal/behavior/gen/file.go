@@ -34,8 +34,8 @@ const module = "github.com/osapi-io/osapi"
 
 const (
 	echoPath       = "github.com/labstack/echo/v5"
-	serverPath     = module + "/internal/controller/endpoint/server"
-	servertestPath = module + "/internal/behavior/dispatch/servertest"
+	serverPath     = module + "/pkg/sdk/extension/runtime/server"
+	servertestPath = module + "/pkg/sdk/extension/runtime/servertest"
 	httpPath       = "net/http"
 )
 
@@ -77,7 +77,6 @@ func header(
 		strings.TrimPrefix(pkgPath(b), module+"/") + ". DO NOT EDIT.")
 	f.ImportName(echoPath, "echo")
 	f.ImportName(serverPath, "server")
-	f.ImportName(commandPath, "command")
 	f.ImportName(commandtestPath, "commandtest")
 	f.ImportName(servertestPath, "servertest")
 	f.ImportName(pkgPath(b)+"/gen", "gen")

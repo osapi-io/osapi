@@ -6,10 +6,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	uptime "github.com/osapi-io/osapi/internal/behaviors/uptime"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -41,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (UptimeGetResponse, error) {
-	return dispatch.Run[UptimeGetResponse](ctx, d, behavior.Lookup("uptime"), "get", in.Hostname, in.NoWait, uptime.GetInput{})
+	return dispatch.Run[UptimeGetResponse](ctx, d, dispatch.Lookup("uptime"), "get", in.Hostname, in.NoWait, uptime.GetInput{})
 }
 
 // Group is uptime as an endpoint group, which its spec comes from.
@@ -65,9 +64,9 @@ var Group = endpoint.Define(
 		Example("--target web-01", "A host up for a day, two hours and five minutes").
 		Example("--target web-01", "A host whose boot time the agent cannot read").
 		Result("A host up for a day, two hours and five minutes, on one host:\n\n```ansi\n$ osapi client node uptime get --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mUPTIME                     \x1b[0m\x1b[38;2;10;143;176mSECONDS  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    -\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node uptime get --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mUPTIME                     \x1b[0m\x1b[38;2;10;143;176mSECONDS  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    -\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    -\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"hostname\": \"web-01\",\n      \"seconds\": 93900,\n      \"status\": \"ok\",\n      \"uptime\": \"1 day, 2 hours, 5 minutes\"\n    }\n  ]\n}\n```\n\nA host whose boot time the agent cannot read, on one host:\n\n```ansi\n$ osapi client node uptime get --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mUPTIME                     \x1b[0m\x1b[38;2;10;143;176mSECONDS  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    read /proc/stat: read /proc/stat: is a directory\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node uptime get --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mUPTIME                     \x1b[0m\x1b[38;2;10;143;176mSECONDS  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    read /proc/stat: read /proc/stat: is a directory\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1 day, 2 hours, 5 minutes  93900    read /proc/stat: read /proc/stat: is a directory\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"hostname\": \"web-01\",\n      \"seconds\": 93900,\n      \"status\": \"ok\",\n      \"uptime\": \"1 day, 2 hours, 5 minutes\",\n      \"warnings\": [\n        \"read /proc/stat: read /proc/stat: is a directory\"\n      ]\n    }\n  ]\n}\n```").
-		Errors(endpoint.NotFound(behavior.ErrNotFound, "The host does not have what the request names, such as the object of a deploy."), endpoint.Conflict(behavior.ErrNotManaged, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotManaged), endpoint.Conflict(behavior.ErrNotInstalled, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotInstalled), endpoint.Invalid(dispatch.ErrInvalid, "The request is not valid, or the host refuses the input, such as a path that is a directory.")),
+		Errors(endpoint.NotFound(dispatch.ErrNotFound, "The host does not have what the request names, such as the object of a deploy."), endpoint.Conflict(dispatch.ErrNotManaged, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotManaged), endpoint.Conflict(dispatch.ErrNotInstalled, "osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.").Because(types.ReasonNotInstalled), endpoint.Invalid(dispatch.ErrInvalid, "The request is not valid, or the host refuses the input, such as a path that is a directory.")),
 )
 
 func init() {
-	behavior.RegisterGroup("uptime", Group)
+	dispatch.RegisterGroup("uptime", Group)
 }

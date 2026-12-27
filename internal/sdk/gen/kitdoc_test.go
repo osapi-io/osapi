@@ -116,6 +116,12 @@ type Step = func() error
 func Run() {}
 `)
 				s.put(kitDir+"/good/mocks/mocks.go", "package mocks\n")
+				s.put(kitDir+"/runtime/server/server.go", `package server
+
+import "github.com/osapi-io/osapi/internal/thing"
+
+type A = thing.T
+`)
 			},
 			validateFunc: func(text string, err error) {
 				s.Require().NoError(err)
@@ -140,6 +146,7 @@ func Run() {}
 					s.Contains(text, want)
 				}
 				s.NotContains(text, "mocks")
+				s.NotContains(text, "runtime")
 			},
 		},
 		{

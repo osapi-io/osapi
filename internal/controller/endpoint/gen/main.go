@@ -50,12 +50,11 @@ import (
 const module = "github.com/osapi-io/osapi"
 
 const (
-	endpointPath  = module + "/internal/controller/endpoint"
-	serverPath    = module + "/internal/controller/endpoint/server"
-	referencePath = module + "/internal/cli/reference"
-	cobraPath     = "github.com/spf13/cobra"
-	echoPath      = "github.com/labstack/echo/v5"
-	allGen        = "internal/controller/endpoints/all/gen"
+	endpointPath = module + "/pkg/sdk/extension/runtime/endpoint"
+	serverPath   = module + "/pkg/sdk/extension/runtime/server"
+	cobraPath    = "github.com/spf13/cobra"
+	echoPath     = "github.com/labstack/echo/v5"
+	allGen       = "internal/controller/endpoints/all/gen"
 )
 
 // generated heads every Go file the generator writes.

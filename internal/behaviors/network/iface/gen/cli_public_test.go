@@ -7,8 +7,8 @@ import (
 
 	suite "github.com/stretchr/testify/suite"
 
-	commandtest "github.com/osapi-io/osapi/internal/behavior/command/commandtest"
 	_ "github.com/osapi-io/osapi/internal/behaviors/network/iface/gen"
+	commandtest "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/commandtest"
 )
 
 // CLIPublicTestSuite runs each example's command line through the generated commands.

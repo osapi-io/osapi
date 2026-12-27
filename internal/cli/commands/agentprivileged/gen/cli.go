@@ -5,45 +5,44 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var privilegedEnableCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged enable --name sysctl,hostname\n\x1b[1;38;2;0;213;255mPrivileged (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME         \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m     yes      yes\n  \x1b[1mmanagedfile\x1b[0m  no       yes\n  \x1b[1msysctl\x1b[0m       yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    },\n    {\n      \"name\": \"managedfile\",\n      \"enabled\": false,\n      \"granted\": true\n    },\n    {\n      \"name\": \"sysctl\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged enable --name sysctl,hostname\n\x1b[1;38;2;0;213;255mPrivileged (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME         \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m     yes      yes\n  \x1b[1mmanagedfile\x1b[0m  no       yes\n  \x1b[1msysctl\x1b[0m       yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    },\n    {\n      \"name\": \"managedfile\",\n      \"enabled\": false,\n      \"granted\": true\n    },\n    {\n      \"name\": \"sysctl\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi agent privileged enable --name sysctl,hostname",
 	Long:        "Run this as root on the host. It adds each behavior to the enabled list.\nThe broker reads the list at each request, so the change has an effect\nat once. When the behaviors that are enabled now read through a group,\nit adds the group to the agent's unit and restarts the agent.\nosapi dsl behavior privileges get tells what a behavior gets.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		names := clicommand.List(cmd.Flags(), "name")
+		names := command.List(cmd.Flags(), "name")
 
-		return clicommand.Run(cmd, agentprivileged.Group, "enable", agentprivileged.NamesInput{Names: names})
+		return command.Run(cmd, agentprivileged.Group, "enable", agentprivileged.NamesInput{Names: names})
 	},
 	Short: "Enable behaviors, so that the root broker runs their work",
 	Use:   "enable",
 }
 
 var privilegedDisableCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged disable --name sysctl\n\x1b[1;38;2;0;213;255mPrivileged (1):\x1b[0m\n  \x1b[38;2;10;143;176mNAME      \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m  yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged disable --name sysctl\n\x1b[1;38;2;0;213;255mPrivileged (1):\x1b[0m\n  \x1b[38;2;10;143;176mNAME      \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m  yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi agent privileged disable --name sysctl",
 	Long:        "Run this as root on the host. It removes each behavior from the enabled\nlist. A behavior that a different enabled behavior uses stays granted.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		names := clicommand.List(cmd.Flags(), "name")
+		names := command.List(cmd.Flags(), "name")
 
-		return clicommand.Run(cmd, agentprivileged.Group, "disable", agentprivileged.NamesInput{Names: names})
+		return command.Run(cmd, agentprivileged.Group, "disable", agentprivileged.NamesInput{Names: names})
 	},
 	Short: "Disable behaviors, so that the root broker refuses their work",
 	Use:   "disable",
 }
 
 var privilegedListCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged list\n\x1b[1;38;2;0;213;255mPrivileged (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME         \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m     yes      yes\n  \x1b[1mmanagedfile\x1b[0m  no       yes\n  \x1b[1msysctl\x1b[0m       yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    },\n    {\n      \"name\": \"managedfile\",\n      \"enabled\": false,\n      \"granted\": true\n    },\n    {\n      \"name\": \"sysctl\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi agent privileged list\n\x1b[1;38;2;0;213;255mPrivileged (3):\x1b[0m\n  \x1b[38;2;10;143;176mNAME         \x1b[0m\x1b[38;2;10;143;176mENABLED  \x1b[0m\x1b[38;2;10;143;176mGRANTED\x1b[0m\n  \x1b[1mhostname\x1b[0m     yes      yes\n  \x1b[1mmanagedfile\x1b[0m  no       yes\n  \x1b[1msysctl\x1b[0m       yes      yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"enabled\": true,\n      \"granted\": true\n    },\n    {\n      \"name\": \"managedfile\",\n      \"enabled\": false,\n      \"granted\": true\n    },\n    {\n      \"name\": \"sysctl\",\n      \"enabled\": true,\n      \"granted\": true\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi agent privileged list\n  osapi agent privileged list --json",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return clicommand.Run(cmd, agentprivileged.Group, "list", agentprivileged.ListInput{})
+		return command.Run(cmd, agentprivileged.Group, "list", agentprivileged.ListInput{})
 	},
 	Short: "List the enabled behaviors, and each behavior that they grant",
 	Use:   "list",
@@ -54,5 +53,5 @@ func init() {
 	_ = privilegedEnableCmd.MarkFlagRequired("name")
 	privilegedDisableCmd.Flags().StringSlice("name", nil, "The behaviors, from osapi dsl behavior list")
 	_ = privilegedDisableCmd.MarkFlagRequired("name")
-	clicommand.AddCommands(agentprivileged.Group, privilegedEnableCmd, privilegedDisableCmd, privilegedListCmd)
+	command.AddCommands(agentprivileged.Group, privilegedEnableCmd, privilegedDisableCmd, privilegedListCmd)
 }

@@ -160,6 +160,10 @@ just deps
   under `internal/`. The extension kit, `pkg/sdk/extension`, is the one
   exception: it forwards to the internal DSLs, and its names are its own types.
   `just sdk-gen-check` fails if a declaration of the kit names an internal type.
+  `pkg/sdk/extension/runtime/` is for generated code only. The generated code of
+  each built-in and each extension calls it. Each of its packages re-exports an
+  internal package, with aliases of internal types, so the check skips it, and
+  it has no promise of compatibility.
 - **`internal/` is all the code that makes osapi work:** the agent, the
   controller, the job system, configuration, telemetry and behaviors. No code
   outside this module imports it, so it can change freely.

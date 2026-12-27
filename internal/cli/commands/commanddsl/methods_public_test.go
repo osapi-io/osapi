@@ -85,6 +85,36 @@ var (
 	))
 	root = &cobra.Command{Use: "osapi"}
 
+	// flat is a local group that is flat under parent: its command is
+	// osapi <parent> <method>, and its command path is parent.
+	flat = func(name string, parent command.Parent, method string) *command.LocalGroup {
+		return command.Register(command.Define(name, "Run it",
+			command.Flat(),
+			command.Under(parent),
+			command.Uses[struct{}](),
+			command.Method[struct{}, widgetOut](method).Short("Get it").Example("").
+				Prints(widgetOut{}).
+				Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
+		))
+	}
+
+	// zzctl is the one local group with the command path controller, and
+	// zznatsa and zznatsb share the command path nats.
+	zzctl   = flat("zzctl", command.ParentController, "get")
+	zznatsa = flat("zznatsa", command.ParentNATS, "get")
+	zznatsb = flat("zznatsb", command.ParentNATS, "list")
+
+	// zzrun is flat under agent, so its command path is agent, the command
+	// path of the group of the API agent too.
+	zzrun = command.Register(command.Define("zzrun", "Run it",
+		command.Flat(),
+		command.Under(command.ParentAgent),
+		command.Uses[struct{}](),
+		command.Method[struct{}, widgetOut]("get").Short("Get it").Example("").
+			Prints(widgetOut{}).
+			Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
+	))
+
 	// zzmore has a process, a method that says a state, and one under a Sub.
 	_ = command.Register(command.Define("zzmore", "More",
 		command.Under(command.ParentDSL),
@@ -106,10 +136,18 @@ var (
 func (s *MethodsPublicTestSuite) SetupSuite() {
 	command.AddCommands(widget, &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}},
 		&cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}})
+	// The local group with the command path agent adds its commands before
+	// the group of the API agent, as when the init of agentcmd/gen runs
+	// first.
+	command.AddCommands(zzrun, &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}})
+	for _, g := range []*command.LocalGroup{zzctl, zznatsa, zznatsb} {
+		use := g.Commands()[0].CommandName()
+		command.AddCommands(g, &cobra.Command{Use: use, Run: func(*cobra.Command, []string) {}})
+	}
 	s.Require().NoError(command.AttachLocal(root, command.Deps{}))
 	client := &cobra.Command{Use: "client"}
 	root.AddCommand(client)
-	for _, name := range []string{"zzremote", "zzbehave"} {
+	for _, name := range []string{"zzremote", "zzbehave", "agent"} {
 		command.AddCommands(
 			apiGroup{name: name},
 			&cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}},
@@ -232,8 +270,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 	s.Equal(commanddsl.LayerHandWritten, layers["osapi hand"])
 	s.NotContains(layers, "osapi hidden")
 	s.NotContains(layers, "osapi help")
-	s.Equal(2, got.Command)
-	s.Equal(1, got.Endpoint)
+	s.Equal(6, got.Command)
+	s.Equal(2, got.Endpoint)
 	s.Equal(1, got.Behavior)
 	s.Equal(1, got.HandWritten)
 }
@@ -271,6 +309,31 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Require().NoError(err)
 				s.Equal("osapi client zzremote get", got.Commands[0].Command)
 				s.Empty(got.Commands[0].Flags)
+			},
+		},
+		{
+			name: "when a flat local group has the command path of a group of the API, the name is the group of the API",
+			in:   commanddsl.GetInput{Name: "agent"},
+			validateFunc: func(got commanddsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("Remote agent", got.Doc)
+				s.Equal("osapi client agent get", got.Commands[0].Command)
+			},
+		},
+		{
+			name: "when one flat local group has the command path, the name is that group",
+			in:   commanddsl.GetInput{Name: "controller"},
+			validateFunc: func(got commanddsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("controller zzctl", got.Name)
+			},
+		},
+		{
+			name: "when two flat local groups have the command path, it names each path",
+			in:   commanddsl.GetInput{Name: "nats"},
+			validateFunc: func(_ commanddsl.GetOutput, err error) {
+				s.EqualError(err, `"nats" is the command path of 2 local groups: `+
+					"give the name of one: nats zznatsa, nats zznatsb")
 			},
 		},
 		{

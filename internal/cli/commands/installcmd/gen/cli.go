@@ -5,20 +5,19 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
-	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
 var installInstallCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi install --url https://ops.example.com\n\x1b[1;38;2;0;213;255mInstall:\x1b[0m\n  \x1b[38;2;10;143;176mChanged:\x1b[0m    yes\n  \x1b[38;2;10;143;176mRestarted:\x1b[0m  none\n  \x1b[38;2;10;143;176mUI:\x1b[0m         https://hub.example.com:8080\n  \x1b[38;2;10;143;176mNext:\x1b[0m       sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin\n\n\x1b[1;38;2;255;0;255mSteps (5):\x1b[0m\n  \x1b[38;2;176;48;176mBEHAVIOR  \x1b[0m\x1b[38;2;176;48;176mMETHOD  \x1b[0m\x1b[38;2;176;48;176mITEM        \x1b[0m\x1b[38;2;176;48;176mCHANGED\x1b[0m\n  group     \x1b[1mcreate\x1b[0m  osapi-nats  yes\n  user      \x1b[1mcreate\x1b[0m  osapi-nats  yes\n  service   \x1b[1mstart\x1b[0m   nats        yes\n  service   \x1b[1mstart\x1b[0m   controller  yes\n  service   \x1b[1mstart\x1b[0m   agent       yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"changed\": true,\n  \"restarted\": [],\n  \"steps\": [\n    {\n      \"behavior\": \"group\",\n      \"method\": \"create\",\n      \"item\": \"osapi-nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"user\",\n      \"method\": \"create\",\n      \"item\": \"osapi-nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"controller\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"agent\",\n      \"changed\": true\n    }\n  ],\n  \"ui\": \"https://hub.example.com:8080\",\n  \"next\": \"sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin\"\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi install --url https://ops.example.com\n\x1b[1;38;2;0;213;255mInstall:\x1b[0m\n  \x1b[38;2;10;143;176mChanged:\x1b[0m    yes\n  \x1b[38;2;10;143;176mRestarted:\x1b[0m  none\n  \x1b[38;2;10;143;176mUI:\x1b[0m         https://hub.example.com:8080\n  \x1b[38;2;10;143;176mNext:\x1b[0m       sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin\n\n\x1b[1;38;2;255;0;255mSteps (5):\x1b[0m\n  \x1b[38;2;176;48;176mBEHAVIOR  \x1b[0m\x1b[38;2;176;48;176mMETHOD  \x1b[0m\x1b[38;2;176;48;176mITEM        \x1b[0m\x1b[38;2;176;48;176mCHANGED\x1b[0m\n  group     \x1b[1mcreate\x1b[0m  osapi-nats  yes\n  user      \x1b[1mcreate\x1b[0m  osapi-nats  yes\n  service   \x1b[1mstart\x1b[0m   nats        yes\n  service   \x1b[1mstart\x1b[0m   controller  yes\n  service   \x1b[1mstart\x1b[0m   agent       yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"changed\": true,\n  \"restarted\": [],\n  \"steps\": [\n    {\n      \"behavior\": \"group\",\n      \"method\": \"create\",\n      \"item\": \"osapi-nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"user\",\n      \"method\": \"create\",\n      \"item\": \"osapi-nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"nats\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"controller\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"start\",\n      \"item\": \"agent\",\n      \"changed\": true\n    }\n  ],\n  \"ui\": \"https://hub.example.com:8080\",\n  \"next\": \"sudo osapi controller token generate -f /etc/osapi/controller.yaml --subject admin --roles admin\"\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi install --url https://ops.example.com\n  osapi install --agent --join - --privileged sysctl,hostname\n  osapi install --nats --nats-url tls://192.0.2.10:4222\n  osapi install --controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth -\n  osapi install --url https://ops.example.com --dry-run",
 	Long:        "Run this as root on a Linux host with systemd. It runs the install\nbehavior in this process: the groups, the users, the directories, the\nconfigs and the units of each component, then it starts them. With no\nflag but --url it installs NATS, the controller and the agent, and the\nagent joins the controller of this host with a join token of one use.\n--url is where a person reaches the controller: its API and its UI. An\nhttps URL turns on TLS, with a certificate that names its host. With\n--url, NATS listens on each interface on port 4222, so that the agents\nof other hosts join it. With no --url, it listens on loopback. With\n--agent it installs only the agent, with the join string that --join -\nreads from standard input, so ps does not show it. To run NATS and the\ncontroller on two hosts, run it with --nats on the one, and then with\n--controller on the other, each with the same --nats-url. --nats-auth -\nreads the files that the controller takes from the host of NATS, as one\nJSON object. The install writes them in\n/var/lib/osapi/controller/nats-auth, and the certificate of NATS as\nnats-ca.pem in the key directory of the controller. osapi cluster apply\nruns both for you. The install\nwrites the content of the config of NATS and of the controller only\nwhen the host does not have it. In the config of the agent that the\nhost has, it sets the labels of --labels and removes each other label.\nIt sets the owner and the mode of each config on each run. A second run\nchanges only what drifted, and restarts a component only when its\nunit, its config or this binary changed. To upgrade, replace the binary\nand run it again. --tracing is the OTLP endpoint, host:port, that NATS,\nthe controller and the agent send their traces to, and --tracing-tls,\n--tracing-server-name and --tracing-ca-file are the TLS of that\nconnection, as telemetry.tracing.tls of the config of each component\nhas them. --dry-run prints each step that it would\nchange, and changes nothing.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		agent, _ := cmd.Flags().GetBool("agent")
 		join, _ := cmd.Flags().GetString("join")
-		joinValue, ok := clicommand.Secret(cmd, "join", join)
+		joinValue, ok := command.Secret(cmd, "join", join)
 		if !ok {
 			return nil
 		}
@@ -27,35 +26,35 @@ var installInstallCmd = &cobra.Command{
 		url, _ := cmd.Flags().GetString("url")
 		natsurl, _ := cmd.Flags().GetString("nats-url")
 		nATSAuth, _ := cmd.Flags().GetString("nats-auth")
-		nATSAuthValue, ok := clicommand.Secret(cmd, "nats-auth", nATSAuth)
+		nATSAuthValue, ok := command.Secret(cmd, "nats-auth", nATSAuth)
 		if !ok {
 			return nil
 		}
-		privileged := clicommand.List(cmd.Flags(), "privileged")
+		privileged := command.List(cmd.Flags(), "privileged")
 		labels, _ := cmd.Flags().GetStringToString("labels")
 		tracing, _ := cmd.Flags().GetString("tracing")
 		tracingTLS, _ := cmd.Flags().GetBool("tracing-tls")
 		tracingServerName, _ := cmd.Flags().GetString("tracing-server-name")
 		tracingCAFile, _ := cmd.Flags().GetString("tracing-ca-file")
-		tLSCredentials := clicommand.List(cmd.Flags(), "tls-credentials")
+		tLSCredentials := command.List(cmd.Flags(), "tls-credentials")
 		restart, _ := cmd.Flags().GetBool("restart")
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
 
-		return clicommand.Run(cmd, installcmd.Group, "install", installcmd.InstallInput{Agent: agent, Join: joinValue, NATS: nats, Controller: controller, URL: url, NATSURL: natsurl, NATSAuth: nATSAuthValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, TLSCredentials: tLSCredentials, Restart: restart, DryRun: dryRun})
+		return command.Run(cmd, installcmd.Group, "install", installcmd.InstallInput{Agent: agent, Join: joinValue, NATS: nats, Controller: controller, URL: url, NATSURL: natsurl, NATSAuth: nATSAuthValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, TLSCredentials: tLSCredentials, Restart: restart, DryRun: dryRun})
 	},
 	Short: "Install NATS, the controller and the agent on this host as services",
 	Use:   "install",
 }
 
 var installUninstallCmd = &cobra.Command{
-	Annotations: map[string]string{reference.Result: "The command prints:\n\n```ansi\n$ osapi uninstall --purge\n\x1b[1;38;2;0;213;255mUninstall:\x1b[0m\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  yes\n\n\x1b[1;38;2;255;0;255mSteps (3):\x1b[0m\n  \x1b[38;2;176;48;176mBEHAVIOR  \x1b[0m\x1b[38;2;176;48;176mMETHOD  \x1b[0m\x1b[38;2;176;48;176mITEM        \x1b[0m\x1b[38;2;176;48;176mCHANGED\x1b[0m\n  service   \x1b[1mdelete\x1b[0m  agent       yes\n  service   \x1b[1mdelete\x1b[0m  controller  yes\n  service   \x1b[1mdelete\x1b[0m  nats        yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"changed\": true,\n  \"steps\": [\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"agent\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"controller\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"nats\",\n      \"changed\": true\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi uninstall --purge\n\x1b[1;38;2;0;213;255mUninstall:\x1b[0m\n  \x1b[38;2;10;143;176mChanged:\x1b[0m  yes\n\n\x1b[1;38;2;255;0;255mSteps (3):\x1b[0m\n  \x1b[38;2;176;48;176mBEHAVIOR  \x1b[0m\x1b[38;2;176;48;176mMETHOD  \x1b[0m\x1b[38;2;176;48;176mITEM        \x1b[0m\x1b[38;2;176;48;176mCHANGED\x1b[0m\n  service   \x1b[1mdelete\x1b[0m  agent       yes\n  service   \x1b[1mdelete\x1b[0m  controller  yes\n  service   \x1b[1mdelete\x1b[0m  nats        yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"changed\": true,\n  \"steps\": [\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"agent\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"controller\",\n      \"changed\": true\n    },\n    {\n      \"behavior\": \"service\",\n      \"method\": \"delete\",\n      \"item\": \"nats\",\n      \"changed\": true\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi uninstall --purge",
 	Long:        "Run this as root on the host. It stops and removes the units of the\nagent, the controller and NATS, and the range of ping that the install\nset. With --purge it also removes the configs and all of /var/lib/osapi:\nthe keys, the store of NATS, the key of the default vault, the state of\nthe broker and the local state of the install. Then the host is new to\nosapi. To join an agent again, delete its\nadmission with osapi client admission delete. It does not remove the\nusers and the groups.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		purge, _ := cmd.Flags().GetBool("purge")
 
-		return clicommand.Run(cmd, installcmd.Group, "uninstall", installcmd.UninstallInput{Purge: purge})
+		return command.Run(cmd, installcmd.Group, "uninstall", installcmd.UninstallInput{Purge: purge})
 	},
 	Short: "Stop each component of osapi on this host, and remove it",
 	Use:   "uninstall",
@@ -79,5 +78,5 @@ func init() {
 	installInstallCmd.Flags().Bool("restart", false, "Restart each component, also when nothing changed")
 	installInstallCmd.Flags().Bool("dry-run", false, "Print each step that the install would change, and change nothing")
 	installUninstallCmd.Flags().Bool("purge", false, "Also remove the configs and the state of each component")
-	clicommand.AddCommands(installcmd.Group, installInstallCmd, installUninstallCmd)
+	command.AddCommands(installcmd.Group, installInstallCmd, installUninstallCmd)
 }

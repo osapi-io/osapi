@@ -5,23 +5,22 @@ package gen
 import (
 	"github.com/spf13/cobra"
 
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/cli/reference"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
 )
 
 var clusterGetCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "cluster:read",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster get\n\x1b[1;38;2;0;213;255mCluster spec:\x1b[0m\n  \x1b[38;2;176;48;176mRevision:\x1b[0m  3\n\n\x1b[1;38;2;255;0;255mSpec:\x1b[0m\n  \x1b[38;2;176;48;176mURL:\x1b[0m      https://ops.example.com\n  \x1b[38;2;176;48;176mVersion:\x1b[0m  v0.3.0\n\n\x1b[1;38;2;255;209;0mHosts (3):\x1b[0m\n  \x1b[38;2;176;143;0mADDRESS     \x1b[0m\x1b[38;2;176;143;0mMACHINE ID                        \x1b[0m\x1b[38;2;176;143;0mROLES                    \x1b[0m\x1b[38;2;176;143;0mLABELS     \x1b[0m\x1b[38;2;176;143;0mREMOVE\x1b[0m\n  192.0.2.10  \x1b[38;2;138;138;138meccbc87e4b5ce2fe28308fd9f2a7baf3\x1b[0m  nats, controller, agent             \n  192.0.2.11  \x1b[38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5\x1b[0m  agent                    group:web  \n  192.0.2.12  \x1b[38;2;138;138;138m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46\x1b[0m  agent                               yes\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"revision\": 3,\n  \"spec\": {\n    \"url\": \"https://ops.example.com\",\n    \"version\": \"v0.3.0\",\n    \"hosts\": [\n      {\n        \"address\": \"192.0.2.10\",\n        \"machine_id\": \"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\n        \"roles\": [\n          \"nats\",\n          \"controller\",\n          \"agent\"\n        ]\n      },\n      {\n        \"address\": \"192.0.2.11\",\n        \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n        \"roles\": [\n          \"agent\"\n        ],\n        \"labels\": {\n          \"group\": \"web\"\n        }\n      },\n      {\n        \"address\": \"192.0.2.12\",\n        \"machine_id\": \"6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46\",\n        \"roles\": [\n          \"agent\"\n        ],\n        \"remove\": true\n      }\n    ]\n  }\n}\n```",
+		command.Permission: "cluster:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster get\n\x1b[1;38;2;0;213;255mCluster spec:\x1b[0m\n  \x1b[38;2;176;48;176mRevision:\x1b[0m  3\n\n\x1b[1;38;2;255;0;255mSpec:\x1b[0m\n  \x1b[38;2;176;48;176mURL:\x1b[0m      https://ops.example.com\n  \x1b[38;2;176;48;176mVersion:\x1b[0m  v0.3.0\n\n\x1b[1;38;2;255;209;0mHosts (3):\x1b[0m\n  \x1b[38;2;176;143;0mADDRESS     \x1b[0m\x1b[38;2;176;143;0mMACHINE ID                        \x1b[0m\x1b[38;2;176;143;0mROLES                    \x1b[0m\x1b[38;2;176;143;0mLABELS     \x1b[0m\x1b[38;2;176;143;0mREMOVE\x1b[0m\n  192.0.2.10  \x1b[38;2;138;138;138meccbc87e4b5ce2fe28308fd9f2a7baf3\x1b[0m  nats, controller, agent             \n  192.0.2.11  \x1b[38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5\x1b[0m  agent                    group:web  \n  192.0.2.12  \x1b[38;2;138;138;138m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46\x1b[0m  agent                               yes\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"revision\": 3,\n  \"spec\": {\n    \"url\": \"https://ops.example.com\",\n    \"version\": \"v0.3.0\",\n    \"hosts\": [\n      {\n        \"address\": \"192.0.2.10\",\n        \"machine_id\": \"eccbc87e4b5ce2fe28308fd9f2a7baf3\",\n        \"roles\": [\n          \"nats\",\n          \"controller\",\n          \"agent\"\n        ]\n      },\n      {\n        \"address\": \"192.0.2.11\",\n        \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n        \"roles\": [\n          \"agent\"\n        ],\n        \"labels\": {\n          \"group\": \"web\"\n        }\n      },\n      {\n        \"address\": \"192.0.2.12\",\n        \"machine_id\": \"6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46\",\n        \"roles\": [\n          \"agent\"\n        ],\n        \"remove\": true\n      }\n    ]\n  }\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client cluster get\n  osapi client cluster get --json",
 	Long:    "osapi cluster apply writes the spec. Its revision is what an update names.",
 	Run: func(cmd *cobra.Command, _ []string) {
-		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "get", cluster.GetInput{})
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "get", cluster.GetInput{})
 	},
 	Short: "Get the Cluster spec",
 	Use:   "get",
@@ -29,8 +28,8 @@ var clusterGetCmd = &cobra.Command{
 
 var clusterUpdateCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "cluster:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster update --file cluster.yaml --revision 3\n\x1b[1;38;2;0;213;255mCluster:\x1b[0m\n  \x1b[38;2;10;143;176mRevision:\x1b[0m  4\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"revision\": 4\n}\n```",
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster update --file cluster.yaml --revision 3\n\x1b[1;38;2;0;213;255mCluster:\x1b[0m\n  \x1b[38;2;10;143;176mRevision:\x1b[0m  4\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"revision\": 4\n}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client cluster update --file cluster.yaml --revision 3",
@@ -38,12 +37,12 @@ var clusterUpdateCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		revision, _ := cmd.Flags().GetInt("revision")
 		file, _ := cmd.Flags().GetString("file")
-		fileData, ok := clicommand.ReadFile(file)
+		fileData, ok := command.ReadFile(file)
 		if !ok {
 			return
 		}
 
-		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "update", cluster.UpdateInput{Revision: revision, File: fileData})
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "update", cluster.UpdateInput{Revision: revision, File: fileData})
 	},
 	Short: "Write the Cluster spec",
 	Use:   "update",
@@ -51,8 +50,8 @@ var clusterUpdateCmd = &cobra.Command{
 
 var clusterDeleteCmd = &cobra.Command{
 	Annotations: map[string]string{
-		reference.Permission: "cluster:write",
-		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster delete --revision 3\n\x1b[38;2;103;234;147m✓\x1b[0m cluster deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"name\":\"cluster\",\"result\":\"deleted\"}\n```",
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster delete --revision 3\n\x1b[38;2;103;234;147m✓\x1b[0m cluster deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"name\":\"cluster\",\"result\":\"deleted\"}\n```",
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client cluster delete --revision 3",
@@ -60,7 +59,7 @@ var clusterDeleteCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		revision, _ := cmd.Flags().GetInt("revision")
 
-		endpointcommand.Run(cmd, endpoint.Lookup("cluster"), "delete", cluster.DeleteInput{Revision: revision})
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "delete", cluster.DeleteInput{Revision: revision})
 	},
 	Short: "Delete the Cluster spec",
 	Use:   "delete",
@@ -72,5 +71,5 @@ func init() {
 	_ = clusterUpdateCmd.MarkFlagRequired("file")
 	clusterDeleteCmd.Flags().Int("revision", 0, "The revision that the caller read. A different revision is 409")
 	_ = clusterDeleteCmd.MarkFlagRequired("revision")
-	clicommand.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
+	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
 }

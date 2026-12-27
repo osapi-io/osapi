@@ -5,7 +5,7 @@ package gen
 import (
 	"github.com/labstack/echo/v5"
 
-	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 )
 
 // decodeExec reads the exec method's input from the request.
