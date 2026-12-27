@@ -18,9 +18,11 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package genutil holds the house layout of a jen group, which the
-// endpoint layer's writers share.
-package genutil
+// Package layout lays out a jen group in the house style of the generated
+// code: one item to a line, as a parameter list or a literal is written. The
+// route writer, routegen, and the behavior generator, behaviorgen, write
+// with it.
+package layout
 
 import "github.com/dave/jennifer/jen"
 

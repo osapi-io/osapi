@@ -32,7 +32,7 @@ import (
 	"github.com/dave/jennifer/jen"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/genutil"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
@@ -54,7 +54,7 @@ func Routes(
 
 	items := make([]jen.Code, 0, len(g.Methods))
 	for _, m := range g.Methods {
-		items = append(items, genutil.Multi("{", "}",
+		items = append(items, layout.Multi("{", "}",
 			jen.Id("Method").Op(":").Qual("net/http", verbConst(m.HTTPMethod())),
 			jen.Id("Path").Op(":").Lit(server.Path(g, m)),
 			jen.Id("Permission").Op(":").Lit(string(g.Permission(m))),
@@ -68,9 +68,9 @@ func Routes(
 		))
 	}
 
-	f.Func().Id("Routes").Add(genutil.Params(jen.Id("s").Op("*").Qual(serverPath, "Server"))).
+	f.Func().Id("Routes").Add(layout.Params(jen.Id("s").Op("*").Qual(serverPath, "Server"))).
 		Index().Qual(serverPath, "Route").Block(
-		jen.Return(jen.Index().Qual(serverPath, "Route").Add(genutil.Multi("{", "}", items...))),
+		jen.Return(jen.Index().Qual(serverPath, "Route").Add(layout.Multi("{", "}", items...))),
 	)
 	f.Line()
 	f.Func().Id("init").Params().Block(
@@ -147,7 +147,7 @@ func Decoders(
 		f.Comment(decoderName(m) + " reads the " + m.Name + " method's input from the request.")
 		f.Func().
 			Id(decoderName(m)).
-			Add(genutil.Params(jen.Id("c").Op("*").Qual(echoPath, "Context"))).
+			Add(layout.Params(jen.Id("c").Op("*").Qual(echoPath, "Context"))).
 			Params(in.Clone(), jen.String(), jen.Bool()).
 			Block(body...)
 	}

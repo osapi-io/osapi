@@ -37,7 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
-	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/genutil"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/routegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/specgen"
 )
@@ -246,12 +246,12 @@ func commands(
 				row = append(row, jen.Id("stdin").Op(":").Lit(in))
 			}
 			row = append(row, jen.Id("want").Op(":").Qual(commandtestPath, "Request").Add(
-				genutil.Multi("{", "}",
+				layout.Multi("{", "}",
 					jen.Id("Method").Op(":").Lit(m.HTTPMethod()),
 					jen.Id("Path").Op(":").Lit(path),
 					jen.Id("Body").Op(":").Lit(string(body)),
 				)))
-			rows = append(rows, genutil.Multi("{", "}", row...))
+			rows = append(rows, layout.Multi("{", "}", row...))
 		}
 	}
 
@@ -270,7 +270,7 @@ func commands(
 	}
 	fields = append(fields, jen.Id("want").Qual(commandtestPath, "Request"))
 	t.Func().Params(jen.Id("s").Op("*").Id("CLIPublicTestSuite")).Id("TestCommands").Params().Block(
-		jen.Id("tests").Op(":=").Index().Struct(fields...).Add(genutil.Multi("{", "}", rows...)),
+		jen.Id("tests").Op(":=").Index().Struct(fields...).Add(layout.Multi("{", "}", rows...)),
 		jen.Line(),
 		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
 			jen.Id("s").Dot("Run").Call(jen.Id("tc").Dot("name"), jen.Func().Params().Block(
