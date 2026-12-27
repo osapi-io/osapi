@@ -528,7 +528,6 @@ func (s *NatsAuthPublicTestSuite) TestCurrent() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer natsauth.ResetPermissionsOf()
 			s.dir = s.T().TempDir()
 			_, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)
 			s.Require().NoError(err)
