@@ -25,7 +25,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
@@ -175,8 +175,8 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			var call *internalbehavior.RootCall
-			for _, c := range internalbehavior.Lookup(service.Behavior.Name()).RootCalls {
+			var call *behavior.RootCall
+			for _, c := range behavior.Lookup(service.Behavior.Name()).RootCalls {
 				if c.Name == tc.call {
 					call = c
 				}

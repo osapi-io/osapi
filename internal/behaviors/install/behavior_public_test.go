@@ -26,7 +26,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
@@ -71,7 +71,7 @@ func (s *BehaviorPublicTestSuite) TestNATSFilesRule() {
 		{
 			name: "when a field has the rule, its schema names the files",
 			validateFunc: func() {
-				schema, err := internalbehavior.SchemaFor(reflect.TypeFor[natsFilesField]())
+				schema, err := behavior.SchemaFor(reflect.TypeFor[natsFilesField]())
 				s.Require().NoError(err)
 				s.Contains(schema.Properties["files"].Description, "controller.creds")
 			},

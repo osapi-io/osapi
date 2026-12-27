@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
@@ -44,10 +44,10 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 		{
 			name: "the behavior is registered and valid",
 			validateFunc: func() {
-				assert.NotNil(s.T(), internalbehavior.Lookup("sysctl"))
+				assert.NotNil(s.T(), behavior.Lookup("sysctl"))
 				assert.Empty(
 					s.T(),
-					internalbehavior.ValidateBehavior(internalbehavior.Lookup("sysctl")),
+					behavior.ValidateBehavior(behavior.Lookup("sysctl")),
 				)
 			},
 		},
@@ -181,7 +181,7 @@ func (s *BehaviorPublicTestSuite) TestNetwork() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.method != "" {
-				m := internalbehavior.Lookup(sysctl.Behavior.Name()).Method(tt.method)
+				m := behavior.Lookup(sysctl.Behavior.Name()).Method(tt.method)
 				s.Require().NotNil(m)
 				err := m.Check(s.T().Context(),
 					fmt.Appendf(nil, `{"key":%q,"value":"1"}`, tt.key))
@@ -225,7 +225,7 @@ func (s *BehaviorPublicTestSuite) TestStepCaps() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			step := internalbehavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
+			step := behavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
 			s.Require().NotNil(step)
 			s.ElementsMatch(tt.want, step.Caps)
 			for _, c := range tt.without {
@@ -251,9 +251,9 @@ func (s *BehaviorPublicTestSuite) TestUnitDevices() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			step := internalbehavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
+			step := behavior.Lookup(sysctl.Behavior.Name()).PrivilegedStep(tt.step)
 			s.Require().NotNil(step)
-			unit := internalbehavior.Lookup(sysctl.Behavior.Name()).
+			unit := behavior.Lookup(sysctl.Behavior.Name()).
 				Unit(step.WritePaths, step.Caps, step.Relaxed...)
 			s.Contains(unit, tt.want)
 			s.Contains(unit, "ProtectKernelTunables=no")

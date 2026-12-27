@@ -28,7 +28,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
@@ -51,7 +51,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 				type delayed struct {
 					RescueAfter string `json:"rescue_after" validate:"omitempty,rescue_after"`
 				}
-				sch, err := internalbehavior.SchemaFor(reflect.TypeFor[delayed]())
+				sch, err := behavior.SchemaFor(reflect.TypeFor[delayed]())
 				s.Require().NoError(err)
 				s.True(
 					regexp.MustCompile(sch.Properties["rescue_after"].Pattern).MatchString("90s"),
@@ -63,7 +63,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 			// the kernel refuses it.
 			name: "ip link delete runs with CAP_NET_ADMIN",
 			validateFunc: func() {
-				for _, c := range internalbehavior.Lookup(netconfig.Behavior.Name()).EachRootCall() {
+				for _, c := range behavior.Lookup(netconfig.Behavior.Name()).EachRootCall() {
 					if strings.HasPrefix(c.String(), "ip link delete ") {
 						s.Contains(c.Caps, "CAP_NET_ADMIN")
 
@@ -157,8 +157,8 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			var call *internalbehavior.RootCall
-			for _, c := range internalbehavior.Lookup(netconfig.Behavior.Name()).RootCalls {
+			var call *behavior.RootCall
+			for _, c := range behavior.Lookup(netconfig.Behavior.Name()).RootCalls {
 				if c.Name == tc.call {
 					call = c
 				}

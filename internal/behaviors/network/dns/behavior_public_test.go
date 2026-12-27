@@ -25,7 +25,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
@@ -40,10 +40,10 @@ type BehaviorPublicTestSuite struct {
 // openSUSE with NetworkManager, has every program that dns needs: get reads
 // resolv.conf there (osapi-io/osapi#1496).
 func (s *BehaviorPublicTestSuite) TestPrograms() {
-	for _, p := range internalbehavior.Lookup(dns.Behavior.Name()).PlatformRuns {
+	for _, p := range behavior.Lookup(dns.Behavior.Name()).PlatformRuns {
 		s.NotContains(p.Programs, "resolvectl")
 	}
-	s.Contains(internalbehavior.Lookup(dns.Behavior.Name()).RunsIfPresent, "resolvectl")
+	s.Contains(behavior.Lookup(dns.Behavior.Name()).RunsIfPresent, "resolvectl")
 }
 
 func (s *BehaviorPublicTestSuite) TestExamples() {
