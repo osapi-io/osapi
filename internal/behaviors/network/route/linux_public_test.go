@@ -30,13 +30,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/route"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 // link is an eth0, as the host shows it and as osapi keeps it.
@@ -65,11 +64,11 @@ type LinuxPublicTestSuite struct {
 // build is a provider on h, with nc as its netconfig, or none when nc is
 // nil.
 func (s *LinuxPublicTestSuite) build(
-	h host.Host,
+	h behavior.Host,
 	nc netconfig.Provider,
 ) route.Provider {
 	if nc != nil {
-		h.Required = map[string]any{netconfig.Behavior.Name: nc}
+		h.Required = map[string]any{netconfig.Behavior.Name(): nc}
 	}
 	p, err := route.ExportNewLinux(h)
 	s.Require().NoError(err)
@@ -80,13 +79,13 @@ func (s *LinuxPublicTestSuite) build(
 // container is a provider on a container, which reads the routes and
 // refuses each write.
 func (s *LinuxPublicTestSuite) container() route.Provider {
-	return s.build(host.Host{Container: true},
+	return s.build(behavior.Host{Container: true},
 		netconfigmocks.NewMockProvider(gomock.NewController(s.T())))
 }
 
 // unwritten is the provider of a family that netconfig does not write.
 func (s *LinuxPublicTestSuite) unwritten() route.Provider {
-	return s.build(host.Host{Platform: "fedora"}, nil)
+	return s.build(behavior.Host{Platform: "fedora"}, nil)
 }
 
 // keeping is a provider whose netconfig keeps routes of osapi0, or fails
@@ -99,7 +98,7 @@ func (s *LinuxPublicTestSuite) keeping(
 	nc.EXPECT().Get(gomock.Any(), "osapi0").
 		Return(netconfig.Entry{Name: "osapi0", Routes: routes}, err)
 
-	return s.build(host.Host{}, nc), nc
+	return s.build(behavior.Host{}, nc), nc
 }
 
 // eth0 is a provider on a host with the eth0 of l.
@@ -121,7 +120,7 @@ func (s *LinuxPublicTestSuite) eth0(
 		}
 		s.Require().NoError(fs.WriteFile(dir+"/flags", []byte("0x1003"), 0o644))
 		exec := hostmocks.NewMockExec(ctrl)
-		behaviortest.ReadsThroughRunCmd(exec)
+		extensiontest.ReadsThroughRunCmd(exec)
 		exec.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 			DoAndReturn(func(_ context.Context, name string, args []string) (string, error) {
 				switch strings.Join(append([]string{name}, args...), " ") {
@@ -140,7 +139,7 @@ func (s *LinuxPublicTestSuite) eth0(
 			nc.EXPECT().Set(gomock.Any(), gomock.Any()).Return(true, nil)
 		}
 
-		return s.build(host.Host{FS: fs, Exec: exec, Platform: "linux"}, nc)
+		return s.build(behavior.Host{FS: fs, Exec: exec, Platform: "linux"}, nc)
 	}
 }
 
@@ -214,7 +213,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			name: "when the route is a default route, it is refused",
 			provider: func() route.Provider {
 				return s.build(
-					host.Host{},
+					behavior.Host{},
 					netconfigmocks.NewMockProvider(gomock.NewController(s.T())),
 				)
 			},

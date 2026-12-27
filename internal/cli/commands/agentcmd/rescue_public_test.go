@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
@@ -89,8 +90,9 @@ const movedConf = "/srv/sysctl.d/osapi-net.ipv4.ip_forward.conf"
 // writes a pending change of sysctl that wrote movedConf, which did not
 // exist before it. The rescue unit kept its copy, which has no file.
 func (s *RescuePublicTestSuite) movedSysctl() {
-	sysctl.Behavior.SetSettings(sysctl.Settings{Dir: filepath.Dir(movedConf)})
-	s.T().Cleanup(func() { sysctl.Behavior.SetSettings(nil) })
+	internalbehavior.Lookup(sysctl.Behavior.Name()).
+		SetSettings(sysctl.Settings{Dir: filepath.Dir(movedConf)})
+	s.T().Cleanup(func() { internalbehavior.Lookup(sysctl.Behavior.Name()).SetSettings(nil) })
 	s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+rescueJob, 0o700))
 	s.Require().NoError(s.fs.MkdirAll(rescue.RescueDir+"/"+rescueJob+"/before", 0o700))
 	s.Require().NoError(s.fs.MkdirAll(filepath.Dir(movedConf), 0o755))

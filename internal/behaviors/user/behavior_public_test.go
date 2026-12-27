@@ -25,32 +25,12 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(user.Behavior, behavior.Lookup("user"))
-				s.Empty(behavior.ValidateBehavior(user.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
@@ -63,7 +43,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), user.Behavior)
+				extensiontest.Check(s.T(), user.Behavior)
 			},
 		},
 	}

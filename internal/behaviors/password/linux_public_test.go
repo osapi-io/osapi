@@ -25,9 +25,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/password"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -44,7 +44,8 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		{
 			name: "with no store of the hash, the provider is unsupported",
 			validateFunc: func() {
-				_, err := password.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+				_, err := internalbehavior.Lookup(password.Behavior.Name()).
+					Provider(internalbehavior.PlatformLinux, behavior.Host{})
 
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},

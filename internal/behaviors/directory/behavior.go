@@ -28,8 +28,7 @@ package directory
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -69,13 +68,19 @@ var Behavior = behavior.Register(behavior.Define(
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.Validator("not_system_dir", notSystemDir,
-		rule.Describe("It is not a directory of the system, such as /etc or /run, or one above a "+
-			"path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is "+
-			"valid."),
+		func(t behavior.Target) {
+			t.Describe(
+				"It is not a directory of the system, such as /etc or /run, or one above a " +
+					"path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is " +
+					"valid.",
+			)
+		},
 		"is a directory of the system, or is above a path of osapi"),
 	behavior.Validator("not_system_tree", notSystemTree,
-		rule.Describe("It is not one of these trees of the system, or below one: "+
-			strings.Join(SystemTrees, ", ")+"."),
+		func(t behavior.Target) {
+			t.Describe("It is not one of these trees of the system, or below one: " +
+				strings.Join(SystemTrees, ", ") + ".")
+		},
 		"is in a tree of the system, which no application keeps its state in"),
 	behavior.Read("get", Get).
 		Describe("Show a directory, with its mode, owner and group").

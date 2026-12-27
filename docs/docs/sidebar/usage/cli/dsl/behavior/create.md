@@ -18,8 +18,8 @@ user. `osapi dsl behavior validate` fails an internal behavior that no behavior
 requires.
 
 `--requires` names the behaviors that the new one is built on. For each, it
-writes `behavior.Requires`, the `host.Require` in the builder and a field of the
-provider. You write each `behavior.Call`: until an example calls a required
+writes `behavior.Requires`, the `behavior.Require` in the builder and a field of
+the provider. You write each `behavior.Call`: until an example calls a required
 behavior, the tests fail the rule `used`.
 
 `--path` is an osapi checkout: a directory with a `go.mod` whose first line is
@@ -114,13 +114,13 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag            | Description                                                                                                          | Default |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--description` | What it manages, in one line (required)                                                                              |         |
-| `--name`        | The behavior's name: lowercase letters and digits (required)                                                         |         |
-| `--package`     | The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages |         |
-| `--path`        | The osapi checkout to write into                                                                                     | `.`     |
-| `--requires`    | Behaviors it is built on, such as managedfile: it writes the Requires, the host.Require and a provider field of each |         |
+| Flag            | Description                                                                                                              | Default |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--description` | What it manages, in one line (required)                                                                                  |         |
+| `--name`        | The behavior's name: lowercase letters and digits (required)                                                             |         |
+| `--package`     | The Go package and directory, when it is not the name: package is a Go keyword, so --name package --package packages     |         |
+| `--path`        | The osapi checkout to write into                                                                                         | `.`     |
+| `--requires`    | Behaviors it is built on, such as managedfile: it writes the Requires, the behavior.Require and a provider field of each |         |
 
 ## Global flags
 

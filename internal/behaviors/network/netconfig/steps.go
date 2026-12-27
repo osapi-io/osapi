@@ -26,9 +26,8 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // ReadInput is the input of the read step: one of osapi's netplan files or
@@ -68,7 +67,7 @@ func readStep() behavior.Option {
 // does.
 func ReadStep(
 	_ context.Context,
-	h host.Host,
+	h behavior.Host,
 	in ReadInput,
 ) (ReadResult, error) {
 	if err := own(in.Path); err != nil {
@@ -107,7 +106,7 @@ func checkpointStep() behavior.Option {
 // CheckpointStep destroys the checkpoint of the change of in.Job, as root.
 func CheckpointStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in rescue.CheckpointInput,
 ) (rescue.CheckpointResult, error) {
 	destroyed, err := rescue.New(h.FS, nil).DestroyCheckpoint(ctx, in.Job)
@@ -120,7 +119,7 @@ func CheckpointStep(
 // the filesystem of h. A file that is not there is fs.ErrNotExist.
 func ReadFile(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	path string,
 ) ([]byte, fs.FileMode, error) {
 	if h.Escalator == nil {
@@ -135,7 +134,13 @@ func ReadFile(
 
 		return data, info.Mode().Perm(), nil
 	}
-	res, err := host.Escalate[ReadResult](ctx, h, Behavior.Name, "read", ReadInput{Path: path})
+	res, err := behavior.Escalate[ReadResult](
+		ctx,
+		h,
+		Behavior.Name(),
+		"read",
+		ReadInput{Path: path},
+	)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -30,7 +30,7 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux keeps the value in a file. linux_public_test.go tests it on an
@@ -44,9 +44,9 @@ type linux struct {
 // newLinux is the provider on each Linux family, built by the agent at startup
 // with the host and the behavior's settings.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	return &linux{fs: h.FS, path: host.Settings[Settings](h).Path}, nil
+	return &linux{fs: h.FS, path: behavior.Settings[Settings](h).Path}, nil
 }
 
 // Get reads the value; a value never set reads as empty.

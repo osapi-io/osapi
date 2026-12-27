@@ -31,10 +31,9 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // The files that osapi writes the servers to. On the Debian family,
@@ -58,7 +57,7 @@ var chronyConfs = []string{"/etc/chrony.conf", "/usr/etc/chrony.conf"}
 // managedfile, to the file of the host's family.
 type linux struct {
 	logger *slog.Logger
-	exec   host.Exec
+	exec   behavior.Exec
 	files  managedfile.Provider
 	fs     avfs.VFS
 	// file is the file that osapi writes the servers to.
@@ -68,7 +67,7 @@ type linux struct {
 	// check is true when a write must first make chrony read confDir.
 	check bool
 	// h is the host, whose root broker adds the confdir line.
-	h host.Host
+	h behavior.Host
 }
 
 // Get reads chronyc tracking and chronyc sources.
@@ -205,7 +204,7 @@ func (d *linux) confdir(
 
 			return out.Changed, err
 		}
-		out, err := host.Escalate[StepResult](ctx, d.h, Behavior.Name, "confdir", struct{}{})
+		out, err := behavior.Escalate[StepResult](ctx, d.h, Behavior.Name(), "confdir", struct{}{})
 
 		return out.Changed, err
 	}

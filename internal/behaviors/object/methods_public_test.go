@@ -27,10 +27,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/behaviors/object/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type MethodsPublicTestSuite struct {
@@ -62,14 +62,15 @@ func (s *MethodsPublicTestSuite) TestGet() {
 func (s *MethodsPublicTestSuite) TestNoObjectStore() {
 	tests := []struct {
 		name string
-		h    host.Host
+		h    behavior.Host
 	}{
 		{name: "an agent with no object store reads none"},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, err := object.Behavior.Provider(behavior.PlatformDebian, tc.h)
+			_, err := internalbehavior.Lookup(object.Behavior.Name()).
+				Provider(internalbehavior.PlatformDebian, tc.h)
 			s.ErrorIs(err, behavior.ErrUnsupported)
 		})
 	}

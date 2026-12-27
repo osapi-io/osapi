@@ -29,11 +29,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type StepsPublicTestSuite struct {
@@ -59,17 +59,17 @@ const (
 func (s *StepsPublicTestSuite) stepHost(
 	ctrl *gomock.Controller,
 	files map[string]string,
-) (host.Host, *hostmocks.MockExec) {
+) (behavior.Host, *hostmocks.MockExec) {
 	fs := memfs.New()
 	s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 	for p, content := range files {
 		s.Require().NoError(fs.WriteFile(p, []byte(content), 0o600))
 	}
 	exec := hostmocks.NewMockExec(ctrl)
-	behaviortest.ReadsThroughRunCmd(exec)
+	extensiontest.ReadsThroughRunCmd(exec)
 	exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("0", nil).AnyTimes()
 
-	return host.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, exec
+	return behavior.Host{FS: fs, Exec: exec, Platform: behavior.PlatformLinux}, exec
 }
 
 // accountFiles are the account files of a host with root, alice and toor.
@@ -232,7 +232,9 @@ func (s *StepsPublicTestSuite) TestSteps() {
 				tc.exec(exec)
 			}
 
-			out, err := user.Behavior.PrivilegedStep(tc.step).Run(context.Background(), h, tc.in)
+			out, err := internalbehavior.Lookup(user.Behavior.Name()).
+				PrivilegedStep(tc.step).
+				Run(context.Background(), h, tc.in)
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)

@@ -35,15 +35,14 @@ import (
 )
 
 const (
-	behaviorPath     = checkout.Module + "/internal/behavior"
-	typesPath        = checkout.Module + "/pkg/sdk/types"
-	behaviortestPath = checkout.Module + "/internal/behavior/behaviortest"
-	hostPath         = checkout.Module + "/internal/behavior/host"
-	atomicfilePath   = checkout.Module + "/internal/atomicfile"
-	avfsPath         = "github.com/avfs/avfs"
-	memfsPath        = "github.com/avfs/avfs/vfs/memfs"
-	gomockPath       = "go.uber.org/mock/gomock"
-	suitePath        = "github.com/stretchr/testify/suite"
+	behaviorPath      = checkout.Module + "/pkg/sdk/extension/behavior"
+	typesPath         = checkout.Module + "/pkg/sdk/types"
+	extensiontestPath = checkout.Module + "/pkg/sdk/extension/extensiontest"
+	atomicfilePath    = checkout.Module + "/internal/atomicfile"
+	avfsPath          = "github.com/avfs/avfs"
+	memfsPath         = "github.com/avfs/avfs/vfs/memfs"
+	gomockPath        = "go.uber.org/mock/gomock"
+	suitePath         = "github.com/stretchr/testify/suite"
 )
 
 // now is the clock of the scaffold. A test sets it, so that the year in the
@@ -163,7 +162,7 @@ func (sc scaffold) newTestFile() *jen.File {
 	f.ImportName(suitePath, "suite")
 	f.ImportName(gomockPath, "gomock")
 	f.ImportName(behaviorPath, "behavior")
-	f.ImportName(behaviortestPath, "behaviortest")
+	f.ImportName(extensiontestPath, "extensiontest")
 	for _, r := range sc.requires {
 		f.ImportName(r.path, r.pkg)
 		f.ImportAlias(r.path+"/mocks", r.pkg+"mocks")
@@ -470,7 +469,6 @@ func (sc scaffold) methodsFile() *jen.File {
 func (sc scaffold) linuxFile() *jen.File {
 	f := sc.newFile()
 	f.ImportName(avfsPath, "avfs")
-	f.ImportName(hostPath, "host")
 	f.ImportName(atomicfilePath, "atomicfile")
 	d := func() *jen.Statement { return jen.Id("d") }
 	recv := jen.Params(jen.Id("d").Op("*").Id("linux"))
@@ -489,7 +487,7 @@ func (sc scaffold) linuxFile() *jen.File {
 	values := make([]jen.Code, 0, 2+len(sc.requires))
 	values = append(values,
 		field("fs", jen.Id("h").Dot("FS")),
-		field("path", jen.Qual(hostPath, "Settings").Index(jen.Id("Settings")).
+		field("path", jen.Qual(behaviorPath, "Settings").Index(jen.Id("Settings")).
 			Call(jen.Id("h")).Dot("Path")),
 	)
 	var body []jen.Code
@@ -509,7 +507,7 @@ func (sc scaffold) linuxFile() *jen.File {
 			jen.Id(r.pkg).Qual(r.path, "Provider"),
 		)
 		values = append(values, field(r.pkg, jen.Id(v)))
-		body = append(body, jen.Id(v).Op(":=").Qual(hostPath, "Require").
+		body = append(body, jen.Id(v).Op(":=").Qual(behaviorPath, "Require").
 			Types(jen.Qual(r.path, "Provider")).Call(jen.Id("h"), jen.Qual(r.path, "Behavior")))
 		isNil := jen.Id(v).Op("==").Nil()
 		if missing == nil {
@@ -534,7 +532,7 @@ func (sc scaffold) linuxFile() *jen.File {
 	}
 	comments(f, wrap(doc, 77)...)
 	body = append(body, jen.Return(literal, jen.Nil()))
-	f.Func().Id("newLinux").Add(params(jen.Id("h").Qual(hostPath, "Host"))).
+	f.Func().Id("newLinux").Add(params(jen.Id("h").Qual(behaviorPath, "Host"))).
 		Params(jen.Id("Provider"), jen.Error()).Block(body...)
 	f.Line()
 	comments(f, "Get reads the value; a value never set reads as empty.")
@@ -599,17 +597,14 @@ func (sc scaffold) behaviorTestFile() *jen.File {
 
 	f.Type().Id(suite).Struct(jen.Qual(suitePath, "Suite"))
 	f.Line()
-	suiteMethod(f, suite, "TestBehavior", oneRow("the behavior is registered and valid",
-		s("Same", def.Clone(), jen.Qual(behaviorPath, "Lookup").Call(jen.Lit(sc.name))),
-		s("Empty", jen.Qual(behaviorPath, "ValidateBehavior").Call(def.Clone())),
-	)...)
-	f.Line()
 	comments(f,
-		"TestExamples runs every example and refusal on a fake host with each",
-		"platform's provider, through the methods, and checks what each changes.",
+		"TestBehavior checks the definition, and runs every example and refusal on",
+		"a fake host with each platform's provider, through the methods, and checks",
+		"what each changes.",
 	)
-	suiteMethod(f, suite, "TestExamples", oneRow("each example holds on each platform",
-		jen.Qual(behaviortestPath, "Check").Call(s("T"), def.Clone()),
+	suiteMethod(f, suite, "TestBehavior", oneRow(
+		"the behavior is registered and valid, and each example holds on each platform",
+		jen.Qual(extensiontestPath, "Check").Call(s("T"), def.Clone()),
 	)...)
 	suiteRunner(f, suite)
 
@@ -761,7 +756,6 @@ func (sc scaffold) linuxTestFile() *jen.File {
 	f := sc.newTestFile()
 	f.ImportName(avfsPath, "avfs")
 	f.ImportName(memfsPath, "memfs")
-	f.ImportName(hostPath, "host")
 	const suite = "LinuxPublicTestSuite"
 	path := "/var/lib/osapi/agent/" + sc.name
 	fsCall := func(method string, args ...jen.Code) jen.Code {
@@ -785,6 +779,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 	)
 	f.Line()
 	hostFields := []jen.Code{
+		field("Platform", jen.Qual(behaviorPath, "PlatformLinux")),
 		field("FS", jen.Id("s").Dot("fs")),
 		field(
 			"Settings",
@@ -796,7 +791,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 		// the calls that the author writes set up.
 		required := make([]jen.Code, 0, len(sc.requires))
 		for _, r := range sc.requires {
-			required = append(required, jen.Qual(r.path, "Behavior").Dot("Name").Op(":").
+			required = append(required, jen.Qual(r.path, "Behavior").Dot("Name").Call().Op(":").
 				Qual(r.path+"/mocks", "NewMockProvider").
 				Call(jen.Id("ctrl")))
 		}
@@ -810,9 +805,9 @@ func (sc scaffold) linuxTestFile() *jen.File {
 	}
 	suiteMethod(f, suite, "SetupSubTest", append(setup,
 		jen.Id("s").Dot("fs").Op("=").Qual(memfsPath, "New").Call(),
-		jen.List(jen.Id("p"), jen.Err()).Op(":=").Add(q("Behavior")).Dot("Provider").Call(
-			jen.Qual(behaviorPath, "PlatformLinux"),
-			jen.Qual(hostPath, "Host").Add(multi("{", "}", hostFields...)),
+		jen.List(jen.Id("p"), jen.Err()).Op(":=").Qual(behaviorPath, "Provider").Call(
+			q("Behavior"),
+			jen.Qual(behaviorPath, "Host").Add(multi("{", "}", hostFields...)),
 		),
 		s("Require").Dot("NoError").Call(jen.Err()),
 		provider().Op("=").Id("p").Assert(q("Provider")),
@@ -829,8 +824,9 @@ func (sc scaffold) linuxTestFile() *jen.File {
 			"one has no provider it declines, and the methods report skipped.",
 		)
 		suiteMethod(f, suite, "TestNewLinux",
-			jen.List(jen.Id("_"), jen.Err()).Op(":=").Add(q("Behavior")).Dot("Provider").
-				Call(jen.Qual(behaviorPath, "PlatformLinux"), jen.Qual(hostPath, "Host").Values()),
+			jen.List(jen.Id("_"), jen.Err()).Op(":=").Qual(behaviorPath, "Provider").
+				Call(q("Behavior"), jen.Qual(behaviorPath, "Host").
+					Values(field("Platform", jen.Qual(behaviorPath, "PlatformLinux")))),
 			jen.Line(),
 			s("ErrorIs", jen.Err(), jen.Qual(behaviorPath, "ErrUnsupported")),
 		)

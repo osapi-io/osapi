@@ -28,8 +28,8 @@ package password
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -55,9 +55,9 @@ var newUser = behavior.ExistsAfter(
 
 // withHost is a host with root and alice, and opts.
 func withHost(
-	opts ...behavior.HostOption,
-) []behavior.HostOption {
-	return append([]behavior.HostOption{
+	opts ...behavior.ExampleOption,
+) []behavior.ExampleOption {
+	return append([]behavior.ExampleOption{
 		behavior.Exists("/etc/passwd", etcPasswd),
 		behavior.Exists("/etc/group", etcGroup),
 		behavior.Exists("/etc/shadow", etcShadow),

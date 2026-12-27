@@ -23,9 +23,8 @@ package certificate
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -77,7 +76,7 @@ const (
 // update-ca-trust on the others.
 func updateStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in UpdateStepInput,
 ) (struct{}, error) {
 	program, args := updateCATrust, []string(nil)

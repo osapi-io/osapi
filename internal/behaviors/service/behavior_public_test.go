@@ -25,32 +25,13 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(service.Behavior, behavior.Lookup("service"))
-				s.Empty(behavior.ValidateBehavior(service.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
@@ -63,7 +44,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), service.Behavior)
+				extensiontest.Check(s.T(), service.Behavior)
 			},
 		},
 	}
@@ -194,8 +175,8 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			var call *behavior.RootCall
-			for _, c := range service.Behavior.RootCalls {
+			var call *internalbehavior.RootCall
+			for _, c := range internalbehavior.Lookup(service.Behavior.Name()).RootCalls {
 				if c.Name == tc.call {
 					call = c
 				}

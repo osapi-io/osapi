@@ -30,10 +30,9 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/users"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
 	"github.com/osapi-io/osapi/internal/passwordhash"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -133,7 +132,7 @@ func steps() []behavior.Option {
 			Writes(homeFiles...).
 			Runs("useradd", "chpasswd", "userdel").
 			// The shadow tools write the audit log.
-			Needs(append(behavior.AccountCaps, "CAP_AUDIT_WRITE")...).
+			Needs(append(behavior.AccountCaps(), "CAP_AUDIT_WRITE")...).
 			RootEquivalent(),
 		behavior.Privileged("change", changeStep).
 			Describe("Change a user with usermod").
@@ -146,7 +145,7 @@ func steps() []behavior.Option {
 			Writes(homeFiles...).
 			Runs("usermod").
 			// The shadow tools write the audit log.
-			Needs(append(behavior.AccountCaps, "CAP_AUDIT_WRITE")...).
+			Needs(append(behavior.AccountCaps(), "CAP_AUDIT_WRITE")...).
 			RootEquivalent(),
 		behavior.Privileged("remove", removeStep).
 			Describe("Remove a user and its home with userdel -r").
@@ -155,7 +154,7 @@ func steps() []behavior.Option {
 			Writes(homeFiles...).
 			Runs("userdel").
 			// The shadow tools write the audit log.
-			Needs(append(behavior.AccountCaps, "CAP_AUDIT_WRITE")...).
+			Needs(append(behavior.AccountCaps(), "CAP_AUDIT_WRITE")...).
 			RootEquivalent(),
 		behavior.Privileged("password", passwordStep).
 			Describe("Set the password of a user with chpasswd -e, from its hash on "+
@@ -163,10 +162,10 @@ func steps() []behavior.Option {
 			Arg("name", group.AccountName).
 			Data("password_hash", maxHash).Secret().
 			Refuses(group.RootGroups...).
-			Writes(behavior.AccountFiles...).
+			Writes(behavior.AccountFiles()...).
 			Runs("chpasswd").
 			// The shadow tools write the audit log.
-			Needs(append(behavior.AccountCaps, "CAP_AUDIT_WRITE")...).
+			Needs(append(behavior.AccountCaps(), "CAP_AUDIT_WRITE")...).
 			RootEquivalent(),
 		behavior.Privileged("locked", lockedStep).
 			Describe("Read from /etc/shadow whether each user is locked").
@@ -180,7 +179,7 @@ func steps() []behavior.Option {
 // no user is an error, as a host with no group is: each host has root.
 func accounts(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 ) (*users.Info, error) {
 	info, err := group.Accounts(ctx, h)
 	if err != nil {
@@ -227,7 +226,7 @@ func checkGroups(
 // with it only when useradd made it.
 func addStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in AddInput,
 ) (struct{}, error) {
 	info, err := accounts(ctx, h)
@@ -310,7 +309,7 @@ func addStep(
 // changeStep changes the user with usermod, as root.
 func changeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in ChangeInput,
 ) (struct{}, error) {
 	info, err := accounts(ctx, h)
@@ -352,7 +351,7 @@ func changeStep(
 // removeStep removes the user and its home with userdel -r, as root.
 func removeStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RemoveInput,
 ) (struct{}, error) {
 	info, err := accounts(ctx, h)
@@ -372,7 +371,7 @@ func removeStep(
 // passwordStep sets the password of the user from its hash, as root.
 func passwordStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in PasswordInput,
 ) (struct{}, error) {
 	info, err := accounts(ctx, h)
@@ -394,7 +393,7 @@ func passwordStep(
 // with no broker.
 func chpasswd(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	name string,
 	hash string,
 ) error {
@@ -411,7 +410,7 @@ func chpasswd(
 // which can read /etc/shadow. It returns no password and no hash.
 func lockedStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	_ LockedInput,
 ) (LockedResult, error) {
 	info, err := accounts(ctx, h)

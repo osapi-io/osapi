@@ -298,8 +298,8 @@ func Input(
 	// The enabled list comes from the spec. It keeps install, or the next
 	// reconcile of the host is refused.
 	in.Privileged = slices.Clone(h.Enabled)
-	if !slices.Contains(in.Privileged, install.Behavior.Name) {
-		in.Privileged = append(in.Privileged, install.Behavior.Name)
+	if !slices.Contains(in.Privileged, install.Behavior.Name()) {
+		in.Privileged = append(in.Privileged, install.Behavior.Name())
 	}
 	// The input has the binary also when the agent reports the version of the
 	// spec: a job of an earlier spec, which the host did not run yet, can still

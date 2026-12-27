@@ -27,8 +27,7 @@ package group
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -40,7 +39,7 @@ const etcGroup = "root:x:0:\ndevelopers:x:1500:alice,bob\n"
 // runs it.
 func ran(
 	step string,
-) behavior.Effect {
+) behavior.ExampleOption {
 	return behavior.Ran("osapi", behavior.PrivilegedArgs(Name, step)...)
 }
 
@@ -73,8 +72,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Options(steps()...),
 	behavior.Validator("not_root_group",
 		func(name string) bool { return !behavior.RootGroup(name) },
-		rule.Describe("It is not a group that gives root to its members: "+
-			strings.Join(RootGroups, ", ")+"."),
+		func(t behavior.Target) {
+			t.Describe("It is not a group that gives root to its members: " +
+				strings.Join(RootGroups, ", ") + ".")
+		},
 		"gives root to its members"),
 	behavior.Read("list", List).
 		Describe("List the groups of the host").

@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -798,7 +799,10 @@ func (s *ReconcilePublicTestSuite) TestReconciler() {
 			s.Equal("Cluster", d.Kind)
 			s.Equal(4, d.Workers)
 			s.Equal(time.Hour, d.Resync)
-			s.Contains(d.Allows, install.Behavior.Permission("write"))
+			s.Contains(
+				d.Allows,
+				internalbehavior.Lookup(install.Behavior.Name()).Permission("write"),
+			)
 			s.Empty(reconciler.Validate(d))
 		})
 	}

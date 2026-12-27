@@ -23,9 +23,9 @@ package file
 import (
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -38,7 +38,7 @@ func NewLinux(
 	hostname func() string,
 	reg *types.Facts,
 ) Provider {
-	l := &linux{objects: objects, files: files, h: host.Host{FS: fs, Hostname: hostname}}
+	l := &linux{objects: objects, files: files, h: behavior.Host{FS: fs, Hostname: hostname}}
 	if reg != nil {
 		l.facts = func() *types.Facts { return reg }
 	}

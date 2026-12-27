@@ -27,7 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
@@ -43,14 +43,14 @@ var specsOf = collectors.List
 // render is the policy that fn writes from the behaviors and the
 // collectors of this binary, and the files of the agent.
 func render(
-	fn func([]*behavior.Behavior, []collectors.Spec, securitypolicy.Agent) (string, error),
+	fn func([]*internalbehavior.Behavior, []collectors.Spec, securitypolicy.Agent) (string, error),
 ) (string, error) {
 	specs, err := specsOf()
 	if err != nil {
 		return "", err
 	}
 
-	return fn(behavior.All(), specs, AgentFiles)
+	return fn(internalbehavior.All(), specs, AgentFiles)
 }
 
 // policyText is the SELinux module of osapi. A test replaces it.

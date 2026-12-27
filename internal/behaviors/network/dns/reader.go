@@ -27,7 +27,7 @@ import (
 	gohaidns "github.com/osapi-io/gohai/pkg/gohai/collectors/dns"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the resolvers through gohai: resolvectl, nmcli and resolv.conf.

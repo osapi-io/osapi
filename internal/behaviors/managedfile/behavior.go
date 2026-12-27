@@ -27,7 +27,7 @@
 //nolint:goconst // the example data of the definition
 package managedfile
 
-import "github.com/osapi-io/osapi/internal/behavior"
+import "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 
 // notAContentType is a content type that the behavior refuses, for its
 // Fails.

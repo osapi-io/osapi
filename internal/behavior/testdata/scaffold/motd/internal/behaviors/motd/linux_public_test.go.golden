@@ -28,9 +28,8 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/motd"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -42,7 +41,8 @@ type LinuxPublicTestSuite struct {
 
 func (s *LinuxPublicTestSuite) SetupSubTest() {
 	s.fs = memfs.New()
-	p, err := motd.Behavior.Provider(behavior.PlatformLinux, host.Host{
+	p, err := behavior.Provider(motd.Behavior, behavior.Host{
+		Platform: behavior.PlatformLinux,
 		FS:       s.fs,
 		Settings: motd.Settings{Path: "/var/lib/osapi/agent/motd"},
 	})

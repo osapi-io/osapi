@@ -38,14 +38,14 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -62,7 +62,7 @@ type FilesPublicTestSuite struct {
 	told  int
 	// steps records the calls of the provider to other behaviors, as the
 	// chain of a job records them.
-	steps *behavior.Step
+	steps *internalbehavior.Step
 	// store is the store of the job of the test, and unit the rescue unit that
 	// runs on it.
 	store    *rescue.Store
@@ -99,9 +99,9 @@ func (s *FilesPublicTestSuite) TestNewFiles() {
 		s.Run(tc.name, func() {
 			required := map[string]any{}
 			if tc.files {
-				required[managedfile.Behavior.Name] = s.files
+				required[managedfile.Behavior.Name()] = s.files
 			}
-			p, err := netconfig.ExportNewFiles(host.Host{
+			p, err := netconfig.ExportNewFiles(behavior.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       s.fs,
 				Required: required,
@@ -170,11 +170,11 @@ func (s *FilesPublicTestSuite) TestRefusedFileIsRolledBack() {
 			exec := hostmocks.NewMockExec(ctrl)
 			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", []string{"generate"}).
 				Return("", errors.New("bad yaml"))
-			p, err := netconfig.ExportNewFiles(host.Host{
+			p, err := netconfig.ExportNewFiles(behavior.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
-				Required: map[string]any{managedfile.Behavior.Name: files},
+				Required: map[string]any{managedfile.Behavior.Name(): files},
 			})
 			s.Require().NoError(err)
 
@@ -209,11 +209,11 @@ func (s *FilesPublicTestSuite) TestOneChangeAtATime() {
 
 			return "", nil
 		}).AnyTimes()
-	p, err := netconfig.ExportNewFiles(host.Host{
+	p, err := netconfig.ExportNewFiles(behavior.Host{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:       fs,
 		Exec:     exec,
-		Required: map[string]any{managedfile.Behavior.Name: files},
+		Required: map[string]any{managedfile.Behavior.Name(): files},
 	})
 	s.Require().NoError(err)
 
@@ -298,17 +298,17 @@ func (s *FilesPublicTestSuite) TestFailedStepIsInTheTree() {
 			exec.EXPECT().RunCmd(gomock.Any(), "netplan", []string{"status", "--format", "json"}).
 				Return(`{"eth1":{"type":"ethernet","id":"eth1"}}`, nil)
 			tc.expect(files, exec)
-			p, err := netconfig.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewDebian(behavior.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
-				Required: map[string]any{managedfile.Behavior.Name: files},
+				Required: map[string]any{managedfile.Behavior.Name(): files},
 			})
 			s.Require().NoError(err)
-			root := &behavior.Step{}
+			root := &internalbehavior.Step{}
 
 			_, err = behavior.Call(
-				behavior.Record(context.Background(), root),
+				internalbehavior.Record(context.Background(), root),
 				netconfig.Behavior,
 				netconfig.Update,
 				p,
@@ -406,11 +406,11 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedApply() {
 			files := managedfilemocks.NewMockProvider(ctrl)
 			exec := hostmocks.NewMockExec(ctrl)
 			tc.expect(files, exec)
-			p, err := netconfig.ExportNewFiles(host.Host{
+			p, err := netconfig.ExportNewFiles(behavior.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       memfs.New(),
 				Exec:     exec,
-				Required: map[string]any{managedfile.Behavior.Name: files},
+				Required: map[string]any{managedfile.Behavior.Name(): files},
 			})
 			s.Require().NoError(err)
 
@@ -489,11 +489,11 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 				files.EXPECT().Write(gomock.Any(), marked(content, meta)).
 					Return(tc.putErr == nil, tc.putErr)
 			}
-			p, err := netconfig.ExportNewFiles(host.Host{
+			p, err := netconfig.ExportNewFiles(behavior.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
-				Required: map[string]any{managedfile.Behavior.Name: files},
+				Required: map[string]any{managedfile.Behavior.Name(): files},
 			})
 			s.Require().NoError(err)
 
@@ -541,7 +541,7 @@ func (s *FilesPublicTestSuite) SetupSubTest() {
 	s.run = rescuemocks.NewMockRunner(s.ctrl)
 	s.files = managedfilemocks.NewMockProvider(s.ctrl)
 	s.told = 0
-	s.steps = &behavior.Step{}
+	s.steps = &internalbehavior.Step{}
 	s.unitCtx, s.stopUnit = context.WithCancel(context.Background())
 }
 
@@ -552,11 +552,11 @@ func (s *FilesPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *FilesPublicTestSuite) provider() *netconfig.ExportFiles {
-	p, err := netconfig.ExportNewFiles(host.Host{
+	p, err := netconfig.ExportNewFiles(behavior.Host{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:       s.fs,
 		Exec:     s.exec,
-		Required: map[string]any{managedfile.Behavior.Name: s.files},
+		Required: map[string]any{managedfile.Behavior.Name(): s.files},
 	})
 	s.Require().NoError(err)
 
@@ -1011,7 +1011,7 @@ func (s *FilesPublicTestSuite) TestRemove() {
 			tc.setup()
 			j := s.job()
 			changed, err := s.provider().Remove(
-				behavior.Record(rescue.WithJob(context.Background(), j), s.steps),
+				internalbehavior.Record(rescue.WithJob(context.Background(), j), s.steps),
 				path,
 			)
 			tc.validateFunc(j, changed, err)

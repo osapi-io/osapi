@@ -30,10 +30,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type ReaderPublicTestSuite struct {
@@ -70,7 +69,7 @@ func (s *ReaderPublicTestSuite) TestList() {
 			esc := hostmocks.NewMockEscalator(ctrl)
 			esc.EXPECT().Escalate(gomock.Any(), "user", "locked", user.LockedInput{}).
 				Return([]byte(`{"users":[{"name":"alice","locked":true}]}`), tc.escalate)
-			p, err := user.NewLinux(host.Host{
+			p, err := user.NewLinux(behavior.Host{
 				FS: fs, Exec: exec, Platform: behavior.PlatformLinux, Escalator: esc,
 			})
 			s.Require().NoError(err)

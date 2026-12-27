@@ -30,7 +30,7 @@ package user
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -47,14 +47,14 @@ const (
 // runs it.
 func ran(
 	step string,
-) behavior.Effect {
+) behavior.ExampleOption {
 	return behavior.Ran("osapi", behavior.PrivilegedArgs(Name, step)...)
 }
 
 // rootHost is a host with root and alice, and with the group sudo and the
 // user and the group toor, whose IDs are 0, which the steps refuse.
-func rootHost() []behavior.HostOption {
-	return []behavior.HostOption{
+func rootHost() []behavior.ExampleOption {
+	return []behavior.ExampleOption{
 		behavior.Exists("/etc/passwd", etcPasswd+"toor:x:0:0::/root:/bin/sh\n"),
 		behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\ntoor:x:0:\n"),
 		behavior.Exists("/etc/shadow", etcShadow),
@@ -97,8 +97,8 @@ const (
 
 // withPassword is a host where osapitest has the examples' password: the
 // files after useradd and chpasswd, and the call that makes them.
-func withPassword() []behavior.HostOption {
-	return []behavior.HostOption{
+func withPassword() []behavior.ExampleOption {
+	return []behavior.ExampleOption{
 		newUser,
 		behavior.ExistsAfter(
 			"useradd --create-home -- osapitest",
@@ -113,23 +113,23 @@ func withPassword() []behavior.HostOption {
 }
 
 // etcFiles are the files of a host with root and alice.
-var etcFiles = []behavior.HostOption{
+var etcFiles = []behavior.ExampleOption{
 	behavior.Exists("/etc/passwd", etcPasswd),
 	behavior.Exists("/etc/group", etcGroup),
 	behavior.Exists("/etc/shadow", etcShadow),
 }
 
 func withHost(
-	opts ...behavior.HostOption,
-) []behavior.HostOption {
-	return append(append([]behavior.HostOption{}, etcFiles...), opts...)
+	opts ...behavior.ExampleOption,
+) []behavior.ExampleOption {
+	return append(append([]behavior.ExampleOption{}, etcFiles...), opts...)
 }
 
 // homeFiles are the files that useradd, usermod and userdel write: the
 // account files, the home of the user and its mail spool.
 var homeFiles = append([]string{
 	"/home/*", "/var/mail/*", "/var/spool/mail/*",
-}, behavior.AccountFiles...)
+}, behavior.AccountFiles()...)
 
 // Behavior is the user behavior: the users of the host. The integration test
 // runs the write examples as root on CI's runner, each from its user removed

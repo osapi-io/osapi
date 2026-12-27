@@ -31,16 +31,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/pattern"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The host of the examples: the binary, a kernel whose range of ping holds
 // each group, and systemd with no unit of osapi.
-var exampleHost = []behavior.HostOption{
+var exampleHost = []behavior.ExampleOption{
 	behavior.Exists("/usr/local/bin/osapi", "osapi"),
 	behavior.Exists("/proc/sys/net/ipv4/ping_group_range", "0\t2147483647\n"),
 	behavior.Exists("/etc/group", "root:x:0:\nosapi:x:999:\n"),
@@ -98,9 +97,11 @@ func configKey(
 
 	return behavior.Validator(string(role)+"_config_key",
 		func(name string) bool { return clusterspec.KeyProblem(role, name) == "" },
-		rule.Describe("Each key is one that "+spec+" takes: a key of the "+string(role)+
-			" in osapi config list, and not a list, a map, a key that each host keeps or a "+
-			"secret that no component resolves."),
+		func(t behavior.Target) {
+			t.Describe("Each key is one that " + spec + " takes: a key of the " + string(role) +
+				" in osapi config list, and not a list, a map, a key that each host keeps or a " +
+				"secret that no component resolves.")
+		},
 		"is not a key that "+spec+" takes")
 }
 
@@ -119,13 +120,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(types.AreaSoftware),
 	behavior.CLI,
 	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
-		func(t rule.Target) { t.Pattern(sumPattern) },
+		func(t behavior.Target) { t.Pattern(sumPattern) },
 		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
 	// nats_files is the rule of --nats-auth of osapi install, which has no
 	// field of a request.
 	behavior.Validator("nats_files", validRemoteFiles,
-		rule.Describe("A JSON object of each file and its content: controller.creds, the "+
-			"other files of nats-auth that the controller uses, and nats.crt."),
+		func(t behavior.Target) {
+			t.Describe("A JSON object of each file and its content: controller.creds, the " +
+				"other files of nats-auth that the controller uses, and nats.crt.")
+		},
 		"is not a JSON object of controller.creds and the other files of NATS that the "+
 			"controller takes"),
 	configKey(clusterspec.RoleNATS),

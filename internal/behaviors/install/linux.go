@@ -43,8 +43,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
@@ -56,6 +55,7 @@ import (
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/safefile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // pingRange is the parameter that names the groups that may open an ICMP
@@ -125,7 +125,7 @@ type linux struct {
 	files   file.Provider
 	units   service.Provider
 	sysctls sysctl.Provider
-	exec    host.Exec
+	exec    behavior.Exec
 	fs      avfs.VFS
 	now     func() time.Time
 	// buildInfo reads the build info of the binary of an upgrade.
@@ -139,15 +139,15 @@ type linux struct {
 // chainOf is the chain of the install on h, whose required providers h
 // has: each step runs in this process.
 func chainOf(
-	h host.Host,
+	h behavior.Host,
 ) *linux {
 	return &linux{
-		groups:  host.Require[group.Provider](h, group.Behavior),
-		users:   host.Require[user.Provider](h, user.Behavior),
-		dirs:    host.Require[directory.Provider](h, directory.Behavior),
-		files:   host.Require[file.Provider](h, file.Behavior),
-		units:   host.Require[service.Provider](h, service.Behavior),
-		sysctls: host.Require[sysctl.Provider](h, sysctl.Behavior),
+		groups:  behavior.Require[group.Provider](h, group.Behavior),
+		users:   behavior.Require[user.Provider](h, user.Behavior),
+		dirs:    behavior.Require[directory.Provider](h, directory.Behavior),
+		files:   behavior.Require[file.Provider](h, file.Behavior),
+		units:   behavior.Require[service.Provider](h, service.Behavior),
+		sysctls: behavior.Require[sysctl.Provider](h, sysctl.Behavior),
 		exec:    h.Exec,
 		fs:      h.FS,
 		now:     h.Time,
@@ -486,7 +486,7 @@ func (r *run) upgrade(
 			return fmt.Errorf("copy the binary of the upgrade: %w", err)
 		}
 	}
-	r.step(file.Behavior.Name, methodUpdate, in.Binary, changed)
+	r.step(file.Behavior.Name(), methodUpdate, in.Binary, changed)
 
 	return nil
 }
@@ -809,7 +809,7 @@ func (r *run) agent(
 		}
 	}
 
-	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
+	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, internalbehavior.GroupsOf(names)))
 }
 
 // managed is f, the config of component c that a new install writes, as a
@@ -1011,7 +1011,7 @@ func (r *run) dirs(
 		if err != nil {
 			return err
 		}
-		r.step(directory.Behavior.Name, methodUpdate, d.path, res.Changed)
+		r.step(directory.Behavior.Name(), methodUpdate, d.path, res.Changed)
 	}
 
 	return nil
@@ -1043,7 +1043,7 @@ func (r *run) file(
 		return false, err
 	}
 
-	return r.step(file.Behavior.Name, methodUpdate, f.path, res.Changed), nil
+	return r.step(file.Behavior.Name(), methodUpdate, f.path, res.Changed), nil
 }
 
 // component writes the config and the units of a component, and enables
@@ -1178,7 +1178,7 @@ func (r *run) enabled(
 	if len(names) == 0 {
 		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
 		if err == nil {
-			r.step(file.Behavior.Name, methodUpdate, privileged.EnabledPath, false)
+			r.step(file.Behavior.Name(), methodUpdate, privileged.EnabledPath, false)
 
 			return privileged.ParseEnabled(data), nil
 		}
@@ -1187,7 +1187,7 @@ func (r *run) enabled(
 		}
 	}
 	for _, n := range names {
-		if behavior.Lookup(n) == nil {
+		if internalbehavior.Lookup(n) == nil {
 			return nil, fmt.Errorf("no behavior %s: osapi dsl behavior list has the names", n)
 		}
 	}

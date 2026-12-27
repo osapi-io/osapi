@@ -30,9 +30,8 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux keeps the value in a file. linux_public_test.go tests it on an
@@ -53,16 +52,16 @@ type linux struct {
 // with the host and the behavior's settings. It declines a host where a
 // behavior it requires has no provider, and the methods report skipped there.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	managedfileProvider := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	managedfileProvider := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
 	if managedfileProvider == nil {
 		return nil, behavior.ErrUnsupported
 	}
 
 	return &linux{
 		fs:          h.FS,
-		path:        host.Settings[Settings](h).Path,
+		path:        behavior.Settings[Settings](h).Path,
 		managedfile: managedfileProvider,
 	}, nil
 }

@@ -31,8 +31,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/group"
@@ -41,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // name is the name of the behavior, which the steps run under.
@@ -72,7 +72,11 @@ var defaultLocalHost = privileged.LocalHost
 // Each step runs each program, and writes each path, that the chain does,
 // with the capabilities that the behaviors of the chain need.
 func steps() []behavior.Option {
-	caps := needs(requires)
+	defs := make([]*internalbehavior.Behavior, 0, len(requires))
+	for _, r := range requires {
+		defs = append(defs, internalbehavior.Lookup(r.Name()))
+	}
+	caps := needs(defs)
 
 	return []behavior.Option{
 		behavior.Privileged(stepInstall, installStep).
@@ -131,11 +135,11 @@ func steps() []behavior.Option {
 // chain runs them all in one unit. apparmor_parser, which the chain runs to
 // load the profile of the agent, needs CAP_MAC_ADMIN.
 func needs(
-	bs []*behavior.Behavior,
+	bs []*internalbehavior.Behavior,
 ) []string {
 	set := map[string]bool{"CAP_MAC_ADMIN": true}
-	var walk func(bs []*behavior.Behavior)
-	walk = func(bs []*behavior.Behavior) {
+	var walk func(bs []*internalbehavior.Behavior)
+	walk = func(bs []*internalbehavior.Behavior) {
 		for _, b := range bs {
 			for _, s := range b.Steps {
 				for _, c := range s.Caps {
@@ -292,7 +296,7 @@ func (in UpdateStepInput) update() UpdateInput {
 // installStep installs the components of in as root.
 func installStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in UpdateStepInput,
 ) (Result, error) {
 	l, err := chain(h)
@@ -307,7 +311,7 @@ func installStep(
 // planStep reads each step that installStep would take for in.
 func planStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in PlanStepInput,
 ) (Result, error) {
 	l, err := chain(h)
@@ -324,7 +328,7 @@ func planStep(
 // uninstallStep removes the components of in as root.
 func uninstallStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in UninstallStepInput,
 ) (Result, error) {
 	l, err := chain(h)
@@ -342,7 +346,7 @@ func uninstallStep(
 // state, which gets the local state of this host, as osapi install keeps
 // it, and the machine ID that keys its records.
 func chain(
-	h host.Host,
+	h behavior.Host,
 ) (*linux, error) {
 	if h.FileState == nil {
 		lh, err := localHost(h.Logger)
@@ -353,16 +357,16 @@ func chain(
 			lh.FileStateBucket
 	}
 	h.Escalator = nested{h: &h}
-	bd := host.NewBuilder(h)
-	h.Required = make(map[string]any, len(requires))
+	required := make(map[string]any, len(requires))
 	for _, r := range requires {
-		p, err := bd.Build(r)
+		p, err := behavior.Build(r, h)
 		if err != nil || p == nil {
-			return nil, errors.Join(err, fmt.Errorf("%s on %s: %w", r.Name, h.Platform,
+			return nil, errors.Join(err, fmt.Errorf("%s on %s: %w", r.Name(), h.Platform,
 				behavior.ErrUnsupported))
 		}
-		h.Required[r.Name] = p
+		required[r.Name()] = p
 	}
+	h.Required = required
 
 	return chainOf(h), nil
 }
@@ -373,7 +377,7 @@ func chain(
 // the chain gets no second guard: a guard of a guard refuses the sync of a
 // directory that atomicfile makes.
 type nested struct {
-	h *host.Host
+	h *behavior.Host
 }
 
 // Escalate runs the step of the behavior on the host of n, and gives the
@@ -384,7 +388,7 @@ func (n nested) Escalate(
 	stepName string,
 	in any,
 ) ([]byte, error) {
-	b := behavior.Lookup(behaviorName)
+	b := internalbehavior.Lookup(behaviorName)
 	if b == nil {
 		return nil, fmt.Errorf("no behavior %s", behaviorName)
 	}

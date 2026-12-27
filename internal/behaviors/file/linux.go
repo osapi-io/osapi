@@ -25,10 +25,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -41,7 +40,7 @@ type linux struct {
 	facts   func() *types.Facts
 	objects object.Provider
 	files   managedfile.Provider
-	h       host.Host
+	h       behavior.Host
 }
 
 // newLinux is the provider on each Linux host. It uses the
@@ -50,15 +49,15 @@ type linux struct {
 // method of file goes through managedfile. A host with no object store
 // deploys only content that the input carries.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
 	if files == nil {
 		return nil, behavior.ErrUnsupported
 	}
 
 	return &linux{
-		objects: host.Require[object.Provider](h, object.Behavior),
+		objects: behavior.Require[object.Provider](h, object.Behavior),
 		files:   managedfile.Through(files, h, "file"),
 		h:       h,
 		facts:   h.Facts,

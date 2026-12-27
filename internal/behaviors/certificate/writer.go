@@ -30,10 +30,9 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/cacertificates"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // prefix starts the file name of each CA that osapi deploys. A CA of the
@@ -48,7 +47,7 @@ type writer struct {
 	*reader
 	objects object.Provider
 	files   managedfile.Provider
-	h       host.Host
+	h       behavior.Host
 	fs      avfs.VFS
 	// dir is the local directory of the family, and update the program that
 	// rebuilds its trust store from it.
@@ -65,10 +64,10 @@ type writer struct {
 // only there. An agent with no file state store has no managedfile, and one
 // with no object store has no object: each reads only.
 func newWriter(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
-	objects := host.Require[object.Provider](h, object.Behavior)
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
+	objects := behavior.Require[object.Provider](h, object.Behavior)
 	// A write gets the PEM from the object store, so an agent with file
 	// state but no object store reads only, as one with no file state does.
 	if files == nil || objects == nil || string(h.Platform) == family.Alpine {
@@ -266,7 +265,7 @@ func (w *writer) rebuild(
 	ctx context.Context,
 	args []string,
 ) error {
-	if _, err := host.Escalate[struct{}](ctx, w.h, Name, "update",
+	if _, err := behavior.Escalate[struct{}](ctx, w.h, Name, "update",
 		UpdateStepInput{Fresh: len(args) > 0}); err != nil {
 		return fmt.Errorf("%s: %w", w.update, err)
 	}

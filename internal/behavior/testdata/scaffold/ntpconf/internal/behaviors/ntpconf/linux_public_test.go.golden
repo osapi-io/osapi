@@ -29,11 +29,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/ntpconf"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type LinuxPublicTestSuite struct {
@@ -46,11 +45,12 @@ type LinuxPublicTestSuite struct {
 func (s *LinuxPublicTestSuite) SetupSubTest() {
 	ctrl := gomock.NewController(s.T())
 	s.fs = memfs.New()
-	p, err := ntpconf.Behavior.Provider(behavior.PlatformLinux, host.Host{
+	p, err := behavior.Provider(ntpconf.Behavior, behavior.Host{
+		Platform: behavior.PlatformLinux,
 		FS:       s.fs,
 		Settings: ntpconf.Settings{Path: "/var/lib/osapi/agent/ntpconf"},
 		Required: map[string]any{
-			managedfile.Behavior.Name: managedfilemocks.NewMockProvider(ctrl),
+			managedfile.Behavior.Name(): managedfilemocks.NewMockProvider(ctrl),
 		},
 	})
 	s.Require().NoError(err)
@@ -60,7 +60,7 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
 // TestNewLinux: the provider requires managedfile, so on a host where
 // one has no provider it declines, and the methods report skipped.
 func (s *LinuxPublicTestSuite) TestNewLinux() {
-	_, err := ntpconf.Behavior.Provider(behavior.PlatformLinux, host.Host{})
+	_, err := behavior.Provider(ntpconf.Behavior, behavior.Host{Platform: behavior.PlatformLinux})
 
 	s.ErrorIs(err, behavior.ErrUnsupported)
 }

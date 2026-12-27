@@ -30,10 +30,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type ReaderPublicTestSuite struct {
@@ -63,7 +63,7 @@ func (s *ReaderPublicTestSuite) reader(
 		s.Require().NoError(fs.MkdirAll("/sys/class/net/eth9/mtu", 0o755))
 	}
 	exec := hostmocks.NewMockExec(ctrl)
-	behaviortest.ReadsThroughRunCmd(exec)
+	extensiontest.ReadsThroughRunCmd(exec)
 	exec.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, name string, args []string) (string, error) {
 			if strings.Join(append([]string{name}, args...), " ") == "ip neigh show" {
@@ -72,7 +72,7 @@ func (s *ReaderPublicTestSuite) reader(
 
 			return "", nil
 		}).AnyTimes()
-	p, err := iface.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+	p, err := iface.ExportNewLinux(behavior.Host{FS: fs, Exec: exec, Platform: "linux"})
 	s.Require().NoError(err)
 
 	return p

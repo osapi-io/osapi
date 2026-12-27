@@ -32,13 +32,13 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	mfmocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	objmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -72,14 +72,14 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 	}{
 		{
 			name:     "when managedfile has no provider, file is unsupported",
-			required: map[string]any{object.Behavior.Name: s.objects},
+			required: map[string]any{object.Behavior.Name(): s.objects},
 			validateFunc: func(_ file.Provider, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},
 		},
 		{
 			name:     "when there is no object store, a deploy of an object is unsupported",
-			required: map[string]any{managedfile.Behavior.Name: s.files},
+			required: map[string]any{managedfile.Behavior.Name(): s.files},
 			validateFunc: func(p file.Provider, err error) {
 				s.Require().NoError(err)
 				s.NotPanics(func() {
@@ -92,7 +92,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		},
 		{
 			name:     "when there is no object store, a deploy of content is written",
-			required: map[string]any{managedfile.Behavior.Name: s.files},
+			required: map[string]any{managedfile.Behavior.Name(): s.files},
 			setup: func() {
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil)
 			},
@@ -107,7 +107,7 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 		},
 		{
 			name:     "when the host is renamed after the build, a template renders the new name",
-			required: map[string]any{managedfile.Behavior.Name: s.files},
+			required: map[string]any{managedfile.Behavior.Name(): s.files},
 			setup: func() {
 				s.files.EXPECT().Write(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, f managedfile.File) (bool, error) {
@@ -132,11 +132,12 @@ func (s *LinuxPublicTestSuite) TestNewLinux() {
 				tc.setup()
 			}
 			hostname = "web-01"
-			p, err := file.Behavior.Provider(behavior.PlatformLinux, host.Host{
-				FS:       memfs.New(),
-				Required: tc.required,
-				Hostname: func() string { return hostname },
-			})
+			p, err := internalbehavior.Lookup(file.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{
+					FS:       memfs.New(),
+					Required: tc.required,
+					Hostname: func() string { return hostname },
+				})
 			// A rename after the build reaches the next deploy.
 			hostname = "web-02"
 			fp, _ := p.(file.Provider)

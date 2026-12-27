@@ -27,10 +27,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // MethodsPublicTestSuite covers what no example can: a rescue delay out of

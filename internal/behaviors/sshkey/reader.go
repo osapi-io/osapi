@@ -31,9 +31,8 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/ssh"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // reader reads the keys through gohai's ssh collector, which reads the
@@ -49,9 +48,9 @@ type reader struct {
 
 // newReader is the reader of the host, which linux embeds.
 func newReader(
-	h host.Host,
+	h behavior.Host,
 ) *reader {
-	r := &reader{src: h.Sources(), users: host.Require[user.Provider](h, user.Behavior)}
+	r := &reader{src: h.Sources(), users: behavior.Require[user.Provider](h, user.Behavior)}
 	if h.Escalator != nil {
 		r.warnings = behavior.PrivilegeWarning(ssh.Key.NewWith(r.src).Privilege())
 	}

@@ -28,11 +28,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -44,7 +43,7 @@ var macRE = pattern.New(macPattern)
 
 // The host of the Linux examples: eth0 has a DHCP address and the default
 // route, and lo is left out of a list.
-var linuxHost = []behavior.HostOption{
+var linuxHost = []behavior.ExampleOption{
 	behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 	behavior.Exists("/sys/class/net/eth0/ifindex", "2"),
 	behavior.Exists("/sys/class/net/eth0/mtu", "1500"),
@@ -94,7 +93,7 @@ var osapi0Static = CreateInput{
 
 // osapi0Host is a host with the link of osapi0, which netplan status does
 // not list until netplan manages it.
-var osapi0Host = []behavior.HostOption{
+var osapi0Host = []behavior.ExampleOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 	behavior.Exists("/sys/class/net/osapi0/flags", "0x82"),
 	behavior.Prints("netplan status --format json", osapi0Status),
@@ -110,7 +109,7 @@ var (
 
 // nmWrites is what a write of the profile of osapi0 runs with
 // NetworkManager.
-var nmWrites = []behavior.HostOption{
+var nmWrites = []behavior.ExampleOption{
 	onLinux,
 	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
 	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
@@ -125,7 +124,7 @@ func osapi0Keyfile(
 
 // writes is what a write of osapi0's config runs, on a host that does not
 // have osapi0 yet: netplan makes it.
-var writes = []behavior.HostOption{
+var writes = []behavior.ExampleOption{
 	onDebian,
 	behavior.Prints("netplan status --format json", osapi0Status),
 	behavior.Ran("netplan", "generate"),
@@ -133,7 +132,7 @@ var writes = []behavior.HostOption{
 }
 
 // eth1Host is a host with eth1, an interface that netplan does not manage.
-var eth1Host = []behavior.HostOption{
+var eth1Host = []behavior.ExampleOption{
 	onDebian,
 	behavior.Exists("/sys/class/net/eth1/ifindex", "3"),
 	behavior.Exists("/sys/class/net/eth1/flags", "0x1003"),
@@ -214,7 +213,7 @@ var Behavior = behavior.Register(behavior.Define(
 		netconfig.NetworkManagerDir+"/osapi-*.nmconnection",
 	),
 	behavior.Validator("mac_address", macRE.MatchString,
-		func(t rule.Target) { t.Pattern(macPattern) },
+		func(t behavior.Target) { t.Pattern(macPattern) },
 		"is not a MAC address of six octets split by colons"),
 	behavior.Read("list", List).
 		Describe("List the network interfaces of the host").
@@ -254,7 +253,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A dummy interface with a static address", osapi0Static,
 			Result{Name: "osapi0", Changed: true},
 			append(
-				append([]behavior.HostOption{behavior.Wrote(osapi0File, osapi0YAML)}, writes...),
+				append([]behavior.ExampleOption{behavior.Wrote(osapi0File, osapi0YAML)}, writes...),
 				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
 			)...,
 		).
@@ -265,7 +264,7 @@ var Behavior = behavior.Register(behavior.Define(
 			},
 			Result{Name: "osapi0", Changed: true},
 			append(
-				append([]behavior.HostOption{
+				append([]behavior.ExampleOption{
 					behavior.Wrote(osapi0File, "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n"+
 						"      dhcp4: false\n      dhcp6: true\n"+
 						"      addresses:\n        - 2001:db8::5/64\n"+
@@ -287,7 +286,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("An interface the host has",
 			CreateInput{Name: "eth1", DHCP4: true, WakeOnLAN: true},
 			Result{Name: "eth1", Changed: true},
-			append([]behavior.HostOption{
+			append([]behavior.ExampleOption{
 				behavior.Wrote(netconfig.NetplanDir+"/osapi-eth1.yaml",
 					"network:\n  version: 2\n  ethernets:\n    eth1:\n"+
 						"      dhcp4: true\n      dhcp6: false\n      wakeonlan: true\n"),

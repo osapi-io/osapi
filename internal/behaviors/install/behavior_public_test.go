@@ -21,36 +21,18 @@
 package install_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
 	suite.Suite
-}
-
-func (s *BehaviorPublicTestSuite) TestBehavior() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(install.Behavior, behavior.Lookup("install"))
-				s.Empty(behavior.ValidateBehavior(install.Behavior))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
@@ -64,7 +46,34 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), install.Behavior)
+				extensiontest.Check(s.T(), install.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// natsFilesField is a field with the rule of --nats-auth, which no request has.
+type natsFilesField struct {
+	Files string `json:"files" validate:"nats_files"`
+}
+
+// TestNATSFilesRule: the spec of a field with the rule of --nats-auth says
+// which files it takes.
+func (s *BehaviorPublicTestSuite) TestNATSFilesRule() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a field has the rule, its schema names the files",
+			validateFunc: func() {
+				schema, err := internalbehavior.SchemaFor(reflect.TypeFor[natsFilesField]())
+				s.Require().NoError(err)
+				s.Contains(schema.Properties["files"].Description, "controller.creds")
 			},
 		},
 	}

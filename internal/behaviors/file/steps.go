@@ -32,8 +32,7 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // SumInput is the input of the sum step: the path of a file, and the
@@ -92,7 +91,7 @@ func sumStep() behavior.Option {
 // and its owner, as root.
 func SumStep(
 	_ context.Context,
-	h host.Host,
+	h behavior.Host,
 	in SumInput,
 ) (SumResult, error) {
 	return sum(h, in.Path, in.Match)
@@ -107,7 +106,7 @@ var writes = []string{"*"}
 // behavior.RootOnlyReads, it gives only whether the content matches match,
 // and never the SHA-256, so the hash of such a file does not leave root.
 func sum(
-	h host.Host,
+	h behavior.Host,
 	path string,
 	match string,
 ) (SumResult, error) {
@@ -220,7 +219,7 @@ func (l *linux) read(
 		return sum(l.h, path, match)
 	}
 
-	return host.Escalate[SumResult](ctx, l.h, Behavior.Name, "sum",
+	return behavior.Escalate[SumResult](ctx, l.h, Behavior.Name(), "sum",
 		SumInput{Path: path, Match: match})
 }
 

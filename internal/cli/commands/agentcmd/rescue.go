@@ -88,7 +88,7 @@ func rescueJobs(
 	// The rescue looks for the conf files of sysctl where the agent wrote
 	// them: the directory of behaviors.sysctl.dir in the config of the agent.
 	store := rescue.New(d.FS, d.Runner).OnPlatform(d.Platform).
-		OnConfigDir(sysctl.Name, behavior.Settings[sysctl.Settings](sysctl.Behavior).Dir)
+		OnConfigDir(sysctl.Name, behavior.Settings[sysctl.Settings](behavior.Lookup(sysctl.Name)).Dir)
 	if in.All {
 		jobs, err := store.RescueAll(ctx, bootReason)
 

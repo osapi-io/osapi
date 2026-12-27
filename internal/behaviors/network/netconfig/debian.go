@@ -29,7 +29,7 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -40,15 +40,15 @@ const sysClassNet = "/sys/class/net"
 // applies it with netplan.
 type debian struct {
 	files *files
-	h     host.Host
+	h     behavior.Host
 	fs    avfs.VFS
-	exec  host.Exec
+	exec  behavior.Exec
 }
 
 // newDebian writes through the files of netplan, which decline a host where
 // managedfile has no provider.
 func newDebian(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	f, err := newFiles(h)
 	if err != nil {

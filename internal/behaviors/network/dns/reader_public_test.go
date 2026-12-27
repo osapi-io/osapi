@@ -29,10 +29,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type ReaderPublicTestSuite struct {
@@ -60,10 +60,10 @@ func (s *ReaderPublicTestSuite) TestGet() {
 			s.Require().NoError(fs.MkdirAll("/etc/resolv.conf", 0o755))
 		}
 		exec := hostmocks.NewMockExec(ctrl)
-		behaviortest.ReadsThroughRunCmd(exec)
+		extensiontest.ReadsThroughRunCmd(exec)
 		exec.EXPECT().RunCmd(gomock.Any(), "resolvectl", gomock.Any()).
 			Return("", errors.New("resolved does not answer")).AnyTimes()
-		p, err := dns.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+		p, err := dns.ExportNewLinux(behavior.Host{FS: fs, Exec: exec, Platform: "linux"})
 		s.Require().NoError(err)
 
 		return p

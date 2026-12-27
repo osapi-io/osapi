@@ -27,11 +27,10 @@ import (
 	"path"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -187,7 +186,7 @@ func checkConf(
 // and systemd sets a key of a network interface when the interface appears.
 func applyStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in ApplyInput,
 ) (struct{}, error) {
 	_, err := h.Exec.RunCmd(ctx, "sysctl", []string{"-e", "-w", in.Key + "=" + in.Value})
@@ -198,7 +197,7 @@ func applyStep(
 // reloadStep sets each kernel parameter from the files again, as root.
 func reloadStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	_ ReloadInput,
 ) (struct{}, error) {
 	_, err := h.Exec.RunCmd(ctx, "sysctl", []string{"--system"})

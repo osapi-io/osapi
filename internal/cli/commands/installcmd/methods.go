@@ -29,9 +29,9 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // ErrNotRoot is the error of a run as a user that is not root: the install

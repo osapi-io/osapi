@@ -34,10 +34,9 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // marshalJSON is a package-level variable for testing the marshal error path.
@@ -49,14 +48,14 @@ type debian struct {
 	fs     avfs.VFS
 	state  provider.FileState
 	bucket string
-	exec   host.Exec
+	exec   behavior.Exec
 	// machineID is the host's machine ID, which keys each record. A rename
 	// does not change it.
 	machineID func() string
 	// h is the host whose Escalator runs the steps of owner, the behavior
 	// that writes through this provider. With no Escalator, the steps run
 	// in the agent.
-	h     host.Host
+	h     behavior.Host
 	owner string
 	// now is the host's clock, which the times of a record read, so that an
 	// example has one answer.
@@ -69,7 +68,7 @@ func NewDebian(
 	fs avfs.VFS,
 	state provider.FileState,
 	bucket string,
-	exec host.Exec,
+	exec behavior.Exec,
 	machineID func() string,
 ) Provider {
 	return &debian{
@@ -81,7 +80,7 @@ func NewDebian(
 // newDebian is the provider on Debian and its family. It needs the file state
 // store, and declines a host without one.
 func newDebian(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	if h.FileState == nil {
 		return nil, behavior.ErrUnsupported

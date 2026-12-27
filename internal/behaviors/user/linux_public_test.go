@@ -31,10 +31,11 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type LinuxPublicTestSuite struct {
@@ -130,7 +131,7 @@ func (s *LinuxPublicTestSuite) TestAddWhenThePasswordFails() {
 				s.Require().NoError(fs.MkdirAll(tc.home, 0o755))
 			}
 			exec := hostmocks.NewMockExec(ctrl)
-			behaviortest.ReadsThroughRunCmd(exec)
+			extensiontest.ReadsThroughRunCmd(exec)
 			exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("0", nil).AnyTimes()
 			gomock.InOrder(
 				exec.EXPECT().
@@ -145,13 +146,15 @@ func (s *LinuxPublicTestSuite) TestAddWhenThePasswordFails() {
 					Return("", tc.userdelErr),
 			)
 
-			_, err := user.Behavior.PrivilegedStep("add").Run(context.Background(),
-				host.Host{FS: fs, Exec: exec, Platform: "linux"}, user.AddInput{
-					Name:         "osapitest",
-					Home:         tc.home,
-					NoHome:       tc.noHome,
-					PasswordHash: "$6$salt$hash",
-				})
+			_, err := internalbehavior.Lookup(user.Behavior.Name()).
+				PrivilegedStep("add").
+				Run(context.Background(),
+					behavior.Host{FS: fs, Exec: exec, Platform: "linux"}, user.AddInput{
+						Name:         "osapitest",
+						Home:         tc.home,
+						NoHome:       tc.noHome,
+						PasswordHash: "$6$salt$hash",
+					})
 
 			s.ErrorIs(err, chpasswdErr)
 			if tc.userdelErr != nil {
@@ -180,7 +183,7 @@ func (s *LinuxPublicTestSuite) TestCreate() {
 			fs := memfs.New()
 			s.accountFiles(fs, "")
 			exec := hostmocks.NewMockExec(ctrl)
-			behaviortest.ReadsThroughRunCmd(exec)
+			extensiontest.ReadsThroughRunCmd(exec)
 			exec.EXPECT().RunCmd(gomock.Any(), "id", gomock.Any()).Return("1000", nil).AnyTimes()
 			esc := hostmocks.NewMockEscalator(ctrl)
 			esc.EXPECT().
@@ -192,7 +195,7 @@ func (s *LinuxPublicTestSuite) TestCreate() {
 
 					return nil, stepErr
 				})
-			p, err := user.NewLinux(host.Host{
+			p, err := user.NewLinux(behavior.Host{
 				FS: fs, Exec: exec, Platform: "linux", Escalator: esc,
 			})
 			s.Require().NoError(err)

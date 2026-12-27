@@ -30,11 +30,10 @@ package certificate
 import (
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/pattern"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -145,7 +144,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Options(steps()...),
 	behavior.Writes(anchors...),
 	behavior.Validator("ca_name", caNameRE.MatchString,
-		func(t rule.Target) { t.Pattern(caNamePattern) },
+		func(t behavior.Target) { t.Pattern(caNamePattern) },
 		"is not a name of a CA that a path can hold: it has a slash, a % or a control character"),
 	behavior.Read("list", List).
 		Describe("List the certificate authorities that the host trusts").

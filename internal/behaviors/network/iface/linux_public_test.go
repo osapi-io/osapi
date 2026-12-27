@@ -29,11 +29,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // LinuxPublicTestSuite covers what no example can: a container, where the
@@ -46,11 +45,11 @@ type LinuxPublicTestSuite struct {
 // build is a provider on h, with nc as its netconfig, or none when nc is
 // nil.
 func (s *LinuxPublicTestSuite) build(
-	h host.Host,
+	h behavior.Host,
 	nc netconfig.Provider,
 ) iface.Provider {
 	if nc != nil {
-		h.Required = map[string]any{netconfig.Behavior.Name: nc}
+		h.Required = map[string]any{netconfig.Behavior.Name(): nc}
 	}
 	p, err := iface.ExportNewLinux(h)
 	s.Require().NoError(err)
@@ -61,13 +60,13 @@ func (s *LinuxPublicTestSuite) build(
 // container is a provider on a container, where the runtime owns the
 // interfaces.
 func (s *LinuxPublicTestSuite) container() iface.Provider {
-	return s.build(host.Host{Container: true},
+	return s.build(behavior.Host{Container: true},
 		netconfigmocks.NewMockProvider(gomock.NewController(s.T())))
 }
 
 // unwritten is the provider of a family that netconfig does not write.
 func (s *LinuxPublicTestSuite) unwritten() iface.Provider {
-	return s.build(host.Host{Platform: "fedora"}, nil)
+	return s.build(behavior.Host{Platform: "fedora"}, nil)
 }
 
 // failing is a provider whose netconfig cannot read the parts of osapi0.
@@ -75,7 +74,7 @@ func (s *LinuxPublicTestSuite) failing() iface.Provider {
 	nc := netconfigmocks.NewMockProvider(gomock.NewController(s.T()))
 	nc.EXPECT().Get(gomock.Any(), "osapi0").Return(netconfig.Entry{}, errors.New("boom"))
 
-	return s.build(host.Host{Platform: behavior.PlatformDebian, FS: memfs.New()}, nc)
+	return s.build(behavior.Host{Platform: behavior.PlatformDebian, FS: memfs.New()}, nc)
 }
 
 func (s *LinuxPublicTestSuite) TestCreate() {

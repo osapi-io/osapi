@@ -34,11 +34,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
-	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -116,17 +115,17 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(types.AreaConfig),
 	behavior.CLI,
 	behavior.Validator("sysctl_key", keyRE.MatchString,
-		func(t rule.Target) { t.Pattern(rescue.SysctlKey) },
+		func(t behavior.Target) { t.Pattern(rescue.SysctlKey) },
 		"is not a valid sysctl key: it starts with a letter or a digit, has only letters, "+
 			"digits, dots, underscores and hyphens, and has no two dots together and no dot at the end"),
 	// sysctl_value and sysctl_settable are what the steps of sysctl allow as
 	// root, so the API refuses the rest and sends no job.
 	behavior.Validator("sysctl_value", confValue.MatchString,
-		func(t rule.Target) { t.Pattern(`^` + stepValue + `$`) },
+		func(t behavior.Target) { t.Pattern(`^` + stepValue + `$`) },
 		"is not a value that sysctl sets: it starts with a letter, a digit or _, and has "+
 			"up to 64 letters, digits, _, dots, spaces and tabs"),
 	behavior.Validator("sysctl_settable", func(k string) bool { return checkRefused(k) == nil },
-		func(t rule.Target) {
+		func(t behavior.Target) {
 			t.Describe("osapi does not set a parameter that makes the kernel run a program as " +
 				"root, or that weakens a defense of the host: " + strings.Join(refused, ", ") + ".")
 		},
@@ -315,8 +314,8 @@ func proc(
 // kernel is a host with three parameters, one of which osapi manages, for
 // the list examples. A file under the tree's root is a parameter too; a
 // directory is not.
-func kernel() []behavior.HostOption {
-	return []behavior.HostOption{
+func kernel() []behavior.ExampleOption {
+	return []behavior.ExampleOption{
 		behavior.Exists(proc("kernel.panic"), "0\n"),
 		behavior.Exists(proc("net.ipv4.ip_forward"), "1\n"),
 		behavior.Exists(proc("net.ipv4.ping_group_range"), "0\t2147483647\n"),

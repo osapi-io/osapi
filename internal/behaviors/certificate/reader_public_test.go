@@ -27,10 +27,9 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/certificate"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 type ReaderPublicTestSuite struct {
@@ -40,7 +39,7 @@ type ReaderPublicTestSuite struct {
 // TestWrites: the reader changes nothing. This is the reader's own answer.
 // A get of a CA that the host does not trust is an error.
 func (s *ReaderPublicTestSuite) TestWrites() {
-	p, err := certificate.NewReader(host.Host{FS: memfs.New()})
+	p, err := certificate.NewReader(behavior.Host{FS: memfs.New()})
 	s.Require().NoError(err)
 	ctx := context.Background()
 	tests := []struct {
@@ -74,7 +73,7 @@ func (s *ReaderPublicTestSuite) TestWrites() {
 // osapi does not support Alpine. On each, the writer is the reader, and its
 // writes are unsupported.
 func (s *ReaderPublicTestSuite) TestReadOnly() {
-	for _, h := range []host.Host{
+	for _, h := range []behavior.Host{
 		{Platform: behavior.PlatformDebian},
 		{Platform: "alpine", Required: map[string]any{"managedfile": managedfile.NewDebian(nil, nil, "", nil, nil)}},
 	} {

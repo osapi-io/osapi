@@ -74,8 +74,8 @@ of its data fields and its `refuses`, and still gives root. Examples:
 Run the step in the process, as the broker runs it, with its guard:
 
 ```go
-step := sysctl.Behavior.PrivilegedStep("apply")
-_, err := step.Run(ctx, host.Host{FS: privileged.Guard(fs, step.WritePaths)}, in)
+step := internalbehavior.Lookup(sysctl.Name).PrivilegedStep("apply")
+_, err := step.Run(ctx, behavior.Host{FS: privileged.Guard(fs, step.WritePaths)}, in)
 ```
 
 ## 4. Each way past

@@ -1,11 +1,11 @@
 # The services a behavior uses
 
 osapi is a platform, and a behavior is a client of it. The agent gives each
-provider a `host.Host` with the services that it can use. The platform does the
-other work: messages, storage, telemetry, permissions and audit. If a behavior
-uses these services as this page shows, the fake host tests it. You do not write
-a fake of your own. If a behavior goes around these services, the fake host
-cannot test it.
+provider a `behavior.Host` with the services that it can use. The platform does
+the other work: messages, storage, telemetry, permissions and audit. If a
+behavior uses these services as this page shows, the fake host tests it. You do
+not write a fake of your own. If a behavior goes around these services, the fake
+host cannot test it.
 
 In tests, no real program runs. The filesystem of the fake host is in memory.
 Its command runner is a generated mock. The mock records each command line and
@@ -28,9 +28,9 @@ replace each service, and what to copy.
 | `h.Exec`, with each program declared by `behavior.Runs`, or `behavior.Root` if it runs as root | A mock that records each command line and answers with what the example declares | `Prints` for an output, `PrintsAfter` for one that changes once a command has run; `Ran` after |
 | A gohai collector, with `h.Sources()`, for each read of a fact                                 | The collector, reading the fake filesystem and the mock commands                 | `Exists` and `Prints` for what gohai reads                                                     |
 | `h.Objects`, through the `object` building block                                               | The objects that the example stores                                              | `Stored` before the call                                                                       |
-| A building block, through `behavior.Requires` and `host.Require`                               | The building block's real provider, on the same fake host                        | Whatever that provider's own calls need; its `dsl behavior get` lists them                     |
+| A building block, through `behavior.Requires` and `behavior.Require`                           | The building block's real provider, on the same fake host                        | Whatever that provider's own calls need; its `dsl behavior get` lists them                     |
 | `h.Time()`, never `time.Now`                                                                   | `behaviortest.Now`, 2026-01-02 03:04:05 UTC                                      | An output computed from that time, such as an uptime from a boot time                          |
-| `host.Settings[Settings](h)`                                                                   | The defaults                                                                     |                                                                                                |
+| `behavior.Settings[Settings](h)`                                                               | The defaults                                                                     |                                                                                                |
 | `h.Platform`, `h.Name()`                                                                       | Each platform the behavior declares; `behaviortest.Hostname`                     |                                                                                                |
 
 In a provider test, the mock of a required behavior is the mock of its provider,

@@ -28,10 +28,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
 type BehaviorPublicTestSuite struct {
@@ -44,13 +44,6 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 		validateFunc func()
 	}{
 		{
-			name: "the behavior is registered and valid",
-			validateFunc: func() {
-				s.Same(netconfig.Behavior, behavior.Lookup("netconfig"))
-				s.Empty(behavior.ValidateBehavior(netconfig.Behavior))
-			},
-		},
-		{
 			// The writes of dns, interface and route take the rule, and their
 			// spec takes its pattern.
 			name: "the rescue_after rule gives a spec the pattern of a duration",
@@ -58,7 +51,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 				type delayed struct {
 					RescueAfter string `json:"rescue_after" validate:"omitempty,rescue_after"`
 				}
-				sch, err := behavior.SchemaFor(reflect.TypeFor[delayed]())
+				sch, err := internalbehavior.SchemaFor(reflect.TypeFor[delayed]())
 				s.Require().NoError(err)
 				s.True(
 					regexp.MustCompile(sch.Properties["rescue_after"].Pattern).MatchString("90s"),
@@ -70,7 +63,7 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 			// the kernel refuses it.
 			name: "ip link delete runs with CAP_NET_ADMIN",
 			validateFunc: func() {
-				for _, c := range netconfig.Behavior.EachRootCall() {
+				for _, c := range internalbehavior.Lookup(netconfig.Behavior.Name()).EachRootCall() {
 					if strings.HasPrefix(c.String(), "ip link delete ") {
 						s.Contains(c.Caps, "CAP_NET_ADMIN")
 
@@ -97,7 +90,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 		{
 			name: "each example holds on each platform",
 			validateFunc: func() {
-				behaviortest.Check(s.T(), netconfig.Behavior)
+				extensiontest.Check(s.T(), netconfig.Behavior)
 			},
 		},
 	}
@@ -164,8 +157,8 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			var call *behavior.RootCall
-			for _, c := range netconfig.Behavior.RootCalls {
+			var call *internalbehavior.RootCall
+			for _, c := range internalbehavior.Lookup(netconfig.Behavior.Name()).RootCalls {
 				if c.Name == tc.call {
 					call = c
 				}

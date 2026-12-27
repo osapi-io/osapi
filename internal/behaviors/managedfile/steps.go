@@ -32,8 +32,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, the owner of its own steps.
@@ -94,7 +93,7 @@ func StepsChecked(
 ) []behavior.Option {
 	fn := WriteStep
 	if check != nil {
-		fn = func(ctx context.Context, h host.Host, in WriteInput) (StepResult, error) {
+		fn = func(ctx context.Context, h behavior.Host, in WriteInput) (StepResult, error) {
 			if err := check(in); err != nil {
 				return StepResult{}, err
 			}
@@ -140,7 +139,7 @@ var ErrNoAccount = errors.New("the host has no such user or group")
 // setgid or sticky bit.
 func WriteStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in WriteInput,
 ) (StepResult, error) {
 	if in.Mode&0o7000 != 0 {
@@ -182,7 +181,7 @@ func WriteStep(
 // of the file, which it opens with no link.
 func own(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in WriteInput,
 	info fs.FileInfo,
 ) (bool, error) {
@@ -215,7 +214,7 @@ func own(
 // its owner with them, and a reader of a file compares its owner with them.
 func IDs(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	owner string,
 	group string,
 ) (int, int, error) {
@@ -284,7 +283,7 @@ var collectUsers = func(
 // RemoveStep removes in.Path, as root, and reports whether it was there.
 func RemoveStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in RemoveInput,
 ) (StepResult, error) {
 	if _, err := h.FS.Stat(in.Path); err != nil {
@@ -303,7 +302,7 @@ func RemoveStep(
 // behavior.
 func Through(
 	p Provider,
-	h host.Host,
+	h behavior.Host,
 	owner string,
 ) Provider {
 	d, ok := p.(*debian)
@@ -339,7 +338,7 @@ func (d *debian) step(
 
 		return out.Changed, err
 	}
-	out, err := host.Escalate[StepResult](ctx, d.h, d.owner, name, in)
+	out, err := behavior.Escalate[StepResult](ctx, d.h, d.owner, name, in)
 
 	return out.Changed, err
 }

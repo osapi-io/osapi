@@ -20,10 +20,10 @@
 
 package certificate
 
-import "github.com/osapi-io/osapi/internal/behavior/host"
+import "github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 
 // NewReader is newReader, for the test of what the reader refuses.
-var NewReader = func(h host.Host) (Provider, error) { return newReader(h) }
+var NewReader = func(h behavior.Host) (Provider, error) { return newReader(h) }
 
 // NewWriter is newWriter, for the test of a host with no managedfile.
-var NewWriter = func(h host.Host) (Provider, error) { return newWriter(h) }
+var NewWriter = func(h behavior.Host) (Provider, error) { return newWriter(h) }

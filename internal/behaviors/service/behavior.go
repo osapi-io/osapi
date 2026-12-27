@@ -28,9 +28,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -107,7 +107,7 @@ var agentUnit = behavior.Exists("/etc/systemd/system/osapi-agent.service", unitT
 // actionReadBack is what a read of the service answers on the live host
 // after each action: start and restart leave it running, stop leaves it not
 // running, enable and disable set whether it starts at boot.
-var actionReadBack = map[string]behavior.HostOption{
+var actionReadBack = map[string]behavior.ExampleOption{
 	"start":   behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", State: "running"}),
 	"restart": behavior.Reads(GetInput{Name: "app"}, Entry{Name: "app", State: "running"}),
 	"stop": behavior.ReadsNone(GetInput{Name: "app"}, Entry{Name: "app", State: "running"},
@@ -516,7 +516,7 @@ func action[In any](
 	ran := "systemctl " + name + " osapi-app.service"
 	// A live host starts each example from a unit that create deployed: dead
 	// and disabled. stop and disable need it running or enabled first.
-	host := []behavior.HostOption{stored, deployed}
+	host := []behavior.ExampleOption{stored, deployed}
 	switch name {
 	case "stop":
 		host = append(host, behavior.After(StartInput{Name: "app"}))

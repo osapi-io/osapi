@@ -32,10 +32,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior/host"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 type StepsPublicTestSuite struct {
@@ -64,7 +64,7 @@ func (s *StepsPublicTestSuite) TestCheckpointStep() {
 				s.Require().NoError(fs.WriteFile(rescue.RescueDir+"/"+job+"/checkpoint",
 					[]byte(tc.file), 0o644))
 			}
-			got, err := netconfig.CheckpointStep(context.Background(), host.Host{FS: fs},
+			got, err := netconfig.CheckpointStep(context.Background(), behavior.Host{FS: fs},
 				rescue.CheckpointInput{Job: tc.job})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -143,7 +143,7 @@ func (s *StepsPublicTestSuite) TestReadStep() {
 				s.Require().NoError(vfs.MkdirAll(tc.path, 0o755))
 			}
 			got, err := netconfig.ReadStep(context.Background(),
-				host.Host{FS: vfs}, netconfig.ReadInput{Path: tc.path})
+				behavior.Host{FS: vfs}, netconfig.ReadInput{Path: tc.path})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -212,7 +212,7 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			h := host.Host{FS: failing(s, tc.fail)}
+			h := behavior.Host{FS: failing(s, tc.fail)}
 			if tc.escalate != nil {
 				e := hostmocks.NewMockEscalator(gomock.NewController(s.T()))
 				tc.escalate(e)

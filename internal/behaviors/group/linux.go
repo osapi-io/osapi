@@ -27,8 +27,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux changes the groups in the privileged steps of group, which run
@@ -36,13 +35,13 @@ import (
 // Each write reads first, so a second run reports changed: false.
 type linux struct {
 	*reader
-	h host.Host
+	h behavior.Host
 }
 
 // newLinux is the provider on each Linux family. groupadd, gpasswd and
 // groupdel take the same flags on the Debian family, SUSE and the RHEL family.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	return &linux{reader: &reader{src: h.Sources()}, h: h}, nil
 }
@@ -59,7 +58,7 @@ func (l *linux) Create(
 	if in.GID != 0 {
 		add.GID = strconv.Itoa(in.GID)
 	}
-	if _, err := host.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
+	if _, err := behavior.Escalate[struct{}](ctx, l.h, Name, "add", add); err != nil {
 		return false, fmt.Errorf("add group %s: %w", in.Name, err)
 	}
 
@@ -80,7 +79,7 @@ func (l *linux) Update(
 	if SameMembers(g.Members, members) {
 		return false, nil
 	}
-	if _, err := host.Escalate[struct{}](
+	if _, err := behavior.Escalate[struct{}](
 		ctx, l.h, Name, "members", MembersInput{Name: name, Members: members},
 	); err != nil {
 		return false, fmt.Errorf("set the members of group %s: %w", name, err)
@@ -98,7 +97,7 @@ func (l *linux) Delete(
 	if _, err := l.Get(ctx, name); err != nil {
 		return false, behavior.IgnoreNotFound(err)
 	}
-	if _, err := host.Escalate[struct{}](
+	if _, err := behavior.Escalate[struct{}](
 		ctx,
 		l.h,
 		Name,

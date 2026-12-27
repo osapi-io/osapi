@@ -47,9 +47,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
-	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
 	dirmocks "github.com/osapi-io/osapi/internal/behaviors/directory/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/file"
@@ -67,6 +66,8 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
 )
 
 const (
@@ -2357,8 +2358,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			previous := otel.GetTracerProvider()
 			defer otel.SetTracerProvider(previous)
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
-			chain := behavior.NewStep("install", "update", tc.in)
-			ctx := behavior.Record(context.Background(), chain)
+			chain := internalbehavior.NewStep("install", "update", tc.in)
+			ctx := internalbehavior.Record(context.Background(), chain)
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(ctx, install.Behavior, install.Update, p,
 				tc.in)
@@ -2385,7 +2386,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 // its chain and its error.
 func (s *LinuxPublicTestSuite) keepsFiles(
 	spans *tracetest.SpanRecorder,
-	chain *behavior.Step,
+	chain *internalbehavior.Step,
 	r install.Result,
 	err error,
 ) {

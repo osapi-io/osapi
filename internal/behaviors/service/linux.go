@@ -30,11 +30,10 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // initsys.SystemdDir is where systemd reads the units of the administrator, and prefix
@@ -131,7 +130,7 @@ type linux struct {
 	*reader
 	objects object.Provider
 	files   managedfile.Provider
-	exec    host.Exec
+	exec    behavior.Exec
 	fs      avfs.VFS
 	// owner is the behavior that deploys and acts through this provider,
 	// and meta is the metadata that its deploys record. A provider of
@@ -171,21 +170,21 @@ func (d *linux) self() string {
 // newLinux is the writer, and on an agent in a container, where osapi does
 // not manage the services of the host, the reader.
 func newLinux(
-	h host.Host,
+	h behavior.Host,
 ) (Provider, error) {
 	if h.Container {
 		return newReader(h)
 	}
 	// An agent with no file state cannot record a unit, so it reads the
 	// services and refuses each write, as in a container.
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
 	if files == nil {
 		return newReader(h)
 	}
 
 	return &linux{
 		reader:  &reader{src: h.Sources()},
-		objects: host.Require[object.Provider](h, object.Behavior),
+		objects: behavior.Require[object.Provider](h, object.Behavior),
 		files:   managedfile.Through(files, h, Name),
 		exec:    h.Exec,
 		fs:      h.FS,
