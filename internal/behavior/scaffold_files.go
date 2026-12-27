@@ -32,6 +32,7 @@ import (
 	"golang.org/x/tools/imports"
 
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 )
 
 const (
@@ -204,25 +205,6 @@ func wrap(
 	return append(lines, line)
 }
 
-// multi lays out a group one item to a line, as the house style writes
-// parameter lists and literals.
-func multi(
-	open string,
-	closing string,
-	items ...jen.Code,
-) *jen.Statement {
-	return jen.Custom(
-		jen.Options{Open: open, Close: closing, Separator: ",", Multi: true},
-		items...)
-}
-
-// params is a parameter list, one parameter to a line.
-func params(
-	items ...jen.Code,
-) *jen.Statement {
-	return multi("(", ")", items...)
-}
-
 // field is a key and its value in a composite literal.
 func field(
 	key string,
@@ -347,7 +329,7 @@ func (sc scaffold) behaviorFile() *jen.File {
 	f.Var().
 		Id("Behavior").
 		Op("=").
-		Add(b("Register").Call(b("Define").Add(multi("(", ")", opts...))))
+		Add(b("Register").Call(b("Define").Add(layout.Multi("(", ")", opts...))))
 
 	return f
 }
@@ -442,18 +424,21 @@ func (sc scaffold) methodsFile() *jen.File {
 	}
 
 	comments(f, "Get reads the value from the host.")
-	f.Func().Id("Get").Add(params(ctx, jen.Id("p").Id("Provider"), jen.Id("_").Id("GetInput"))).
-		Params(jen.Id("Entry"), jen.Error()).Block(
-		jen.List(jen.Id("value"), jen.Err()).Op(":=").Id("p").Dot("Get").Call(jen.Id("ctx")),
-		failed(jen.Id("Entry").Values()),
-		jen.Line(),
-		jen.Return(jen.Id("Entry").Values(field("Value", jen.Id("value"))), jen.Nil()),
-	)
+	f.Func().
+		Id("Get").
+		Add(layout.Params(ctx, jen.Id("p").Id("Provider"), jen.Id("_").Id("GetInput"))).
+		Params(jen.Id("Entry"), jen.Error()).
+		Block(
+			jen.List(jen.Id("value"), jen.Err()).Op(":=").Id("p").Dot("Get").Call(jen.Id("ctx")),
+			failed(jen.Id("Entry").Values()),
+			jen.Line(),
+			jen.Return(jen.Id("Entry").Values(field("Value", jen.Id("value"))), jen.Nil()),
+		)
 	f.Line()
 	comments(f, "Update sets the value on the host.")
 	f.Func().
 		Id("Update").
-		Add(params(ctx, jen.Id("p").Id("Provider"), jen.Id("in").Id("UpdateInput"))).
+		Add(layout.Params(ctx, jen.Id("p").Id("Provider"), jen.Id("in").Id("UpdateInput"))).
 		Params(jen.Id("Result"), jen.Error()).
 		Block(
 			jen.List(jen.Id("changed"), jen.Err()).Op(":=").Id("p").Dot("Set").
@@ -524,7 +509,7 @@ func (sc scaffold) linuxFile() *jen.File {
 	if missing != nil {
 		doc += " It declines a host where a behavior it requires has no provider, and " +
 			"the methods report skipped there."
-		literal = jen.Op("&").Id("linux").Add(multi("{", "}", values...))
+		literal = jen.Op("&").Id("linux").Add(layout.Multi("{", "}", values...))
 		body = append(body,
 			jen.If(missing).Block(jen.Return(jen.Nil(), jen.Qual(behaviorPath, "ErrUnsupported"))),
 			jen.Line(),
@@ -532,11 +517,11 @@ func (sc scaffold) linuxFile() *jen.File {
 	}
 	comments(f, wrap(doc, 77)...)
 	body = append(body, jen.Return(literal, jen.Nil()))
-	f.Func().Id("newLinux").Add(params(jen.Id("h").Qual(behaviorPath, "Host"))).
+	f.Func().Id("newLinux").Add(layout.Params(jen.Id("h").Qual(behaviorPath, "Host"))).
 		Params(jen.Id("Provider"), jen.Error()).Block(body...)
 	f.Line()
 	comments(f, "Get reads the value; a value never set reads as empty.")
-	f.Func().Add(recv.Clone()).Id("Get").Add(params(ctx.Clone())).
+	f.Func().Add(recv.Clone()).Id("Get").Add(layout.Params(ctx.Clone())).
 		Params(jen.String(), jen.Error()).Block(
 		jen.List(jen.Id("data"), jen.Err()).Op(":=").Add(d()).Dot("fs").Dot("ReadFile").
 			Call(d().Dot("path")),
@@ -548,7 +533,7 @@ func (sc scaffold) linuxFile() *jen.File {
 	)
 	f.Line()
 	comments(f, "Set writes the value, and reports whether it changed.")
-	f.Func().Add(recv.Clone()).Id("Set").Add(params(setCtx, jen.Id("value").String())).
+	f.Func().Add(recv.Clone()).Id("Set").Add(layout.Params(setCtx, jen.Id("value").String())).
 		Params(jen.Bool(), jen.Error()).Block(
 		jen.If(
 			jen.List(jen.Id("current"), jen.Err()).Op(":=").Add(d()).Dot("fs").Dot("ReadFile").
@@ -618,10 +603,10 @@ func table(
 ) jen.Code {
 	rows := make([]jen.Code, 0, len(cases))
 	for _, c := range cases {
-		rows = append(rows, multi("{", "}", c...))
+		rows = append(rows, layout.Multi("{", "}", c...))
 	}
 
-	return jen.Id("tests").Op(":=").Index().Struct(fields...).Add(multi("{", "}", rows...))
+	return jen.Id("tests").Op(":=").Index().Struct(fields...).Add(layout.Multi("{", "}", rows...))
 }
 
 // oneRow is a table test of one validateFunc row: its name, and the
@@ -740,7 +725,7 @@ func (sc scaffold) methodsTestFile() *jen.File {
 				Call(jen.Qual(gomockPath, "Any").Call(), jen.Lit("hello")).
 				Dot("Return").Call(jen.Id("tc").Dot("changed"), jen.Id("tc").Dot("err")),
 			jen.Line(),
-			jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Update")).Add(multi("(", ")",
+			jen.List(jen.Id("got"), jen.Err()).Op(":=").Add(q("Update")).Add(layout.Multi("(", ")",
 				bg.Clone(),
 				jen.Id("s").Dot("mock"),
 				q("UpdateInput").Values(field("Value", jen.Lit("hello"))),
@@ -796,7 +781,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 				Call(jen.Id("ctrl")))
 		}
 		hostFields = append(hostFields,
-			field("Required", jen.Map(jen.String()).Any().Add(multi("{", "}", required...))))
+			field("Required", jen.Map(jen.String()).Any().Add(layout.Multi("{", "}", required...))))
 	}
 	var setup []jen.Code
 	if len(sc.requires) > 0 {
@@ -807,7 +792,7 @@ func (sc scaffold) linuxTestFile() *jen.File {
 		jen.Id("s").Dot("fs").Op("=").Qual(memfsPath, "New").Call(),
 		jen.List(jen.Id("p"), jen.Err()).Op(":=").Qual(behaviorPath, "Provider").Call(
 			q("Behavior"),
-			jen.Qual(behaviorPath, "Host").Add(multi("{", "}", hostFields...)),
+			jen.Qual(behaviorPath, "Host").Add(layout.Multi("{", "}", hostFields...)),
 		),
 		s("Require").Dot("NoError").Call(jen.Err()),
 		provider().Op("=").Id("p").Assert(q("Provider")),
