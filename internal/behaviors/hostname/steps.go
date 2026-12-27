@@ -23,8 +23,7 @@ package hostname
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Name is the name of the behavior, which its privileged step names.
@@ -46,7 +45,7 @@ func step() *behavior.PrivilegedStep {
 // setStep sets the static hostname, as root.
 func setStep(
 	ctx context.Context,
-	h host.Host,
+	h behavior.Host,
 	in StepInput,
 ) (struct{}, error) {
 	_, err := h.Exec.RunCmd(ctx, "hostnamectl", []string{"set-hostname", in.Name})

@@ -22,19 +22,19 @@
 package status
 
 import (
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/disk"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/behaviors/load"
 	"github.com/osapi-io/osapi/internal/behaviors/memory"
 	osb "github.com/osapi-io/osapi/internal/behaviors/os"
 	"github.com/osapi-io/osapi/internal/behaviors/uptime"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ubuntu is the files and commands that the example's host gives the six
 // reads.
-var ubuntu = []behavior.HostOption{
+var ubuntu = []behavior.ExampleOption{
 	behavior.Prints("hostname", "web-01\n"),
 	behavior.Prints("hostname -s", "web-01\n"),
 	behavior.Exists("/proc/uptime", "93900.42 180001.15\n"),

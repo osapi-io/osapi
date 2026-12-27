@@ -25,7 +25,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // Get is how long the host has run.
