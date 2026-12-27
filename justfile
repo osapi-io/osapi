@@ -215,8 +215,8 @@ extension-generate-check:
     before=$(sums)
     go tool osapi extension generate
     # The generated code of a part is in its gen directory, as a built-in's
-    # is, and the run changes no other file.
-    changed=$(diff <(echo "$before") <(sums) | grep '^>' | awk '{print $3}' || true)
+    # is, and the run changes, adds or removes no other file.
+    changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
     want='./greet/gen/api.go
     ./greet/gen/api.yaml
     ./greet/gen/cli.go
