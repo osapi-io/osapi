@@ -29,8 +29,8 @@ import (
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object/mocks"
 )
 
 type MethodsPublicTestSuite struct {

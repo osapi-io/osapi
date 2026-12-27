@@ -73,6 +73,7 @@ var notDSL = map[string]bool{
 	"SetTraceID":                   true,
 	"TraceID":                      true,
 	"Lookup":                       true,
+	"Unregister":                   true,
 	"All":                          true,
 	"Run":                          true,
 	"Serve":                        true,

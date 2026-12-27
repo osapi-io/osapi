@@ -148,9 +148,19 @@ func find(
 	}
 	switch len(locals) {
 	case 0:
+		// A command of the root, such as osapi version, has no words
+		// before its method: its group is found by its name.
+		var roots []string
+		for _, g := range command.All() {
+			if g.Flat && len(g.Parents) == 0 {
+				roots = append(roots, g.Name)
+			}
+		}
+
 		return nil, fmt.Errorf(
 			"no group named %q: give the words of a command of osapi dsl command list "+
-				"before its method, with no osapi client", path)
+				"before its method, with no osapi client, or, for a command of the root, "+
+				"the name of its group: %s", path, strings.Join(roots, ", "))
 	case 1:
 		return local, nil
 	}

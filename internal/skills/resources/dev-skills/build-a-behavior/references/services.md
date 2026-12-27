@@ -16,9 +16,9 @@ write examples as root on a throwaway Linux runner.
 
 `osapi dsl behavior spec get` lists each service of the host under "The host a
 provider gets", with its Go type, and a test fails when a service has no entry
-there. `osapi dsl behavior get --name <name>` tells what a building block
-accepts. This page tells the two things that they do not tell: how the tests
-replace each service, and what to copy.
+there. `osapi dsl behavior get --name <name>` tells what a behavior that others
+require accepts. This page tells the two things that they do not tell: how the
+tests replace each service, and what to copy.
 
 ## How the tests fake each service
 
@@ -27,23 +27,24 @@ replace each service, and what to copy.
 | `h.FS`, never the `os` package                                                                 | An in-memory filesystem                                                          | `Exists` before the call; `Wrote`, `Removed` after                                             |
 | `h.Exec`, with each program declared by `behavior.Runs`, or `behavior.Root` if it runs as root | A mock that records each command line and answers with what the example declares | `Prints` for an output, `PrintsAfter` for one that changes once a command has run; `Ran` after |
 | A gohai collector, with `h.Sources()`, for each read of a fact                                 | The collector, reading the fake filesystem and the mock commands                 | `Exists` and `Prints` for what gohai reads                                                     |
-| `h.Objects`, through the `object` building block                                               | The objects that the example stores                                              | `Stored` before the call                                                                       |
-| A building block, through `behavior.Requires` and `behavior.Require`                           | The building block's real provider, on the same fake host                        | Whatever that provider's own calls need; its `dsl behavior get` lists them                     |
+| `h.Objects`, through the `object` behavior                                                     | The objects that the example stores                                              | `Stored` before the call                                                                       |
+| A behavior that it requires, through `behavior.Requires` and `behavior.Require`                | The real provider of that behavior, on the same fake host                        | Whatever that provider's own calls need; its `dsl behavior get` lists them                     |
 | `h.Time()`, never `time.Now`                                                                   | `behaviortest.Now`, 2026-01-02 03:04:05 UTC                                      | An output computed from that time, such as an uptime from a boot time                          |
 | `behavior.Settings[Settings](h)`                                                               | The defaults                                                                     |                                                                                                |
 | `h.Platform`, `h.Name()`                                                                       | Each platform the behavior declares; `behaviortest.Hostname`                     |                                                                                                |
 
 In a provider test, the mock of a required behavior is the mock of its provider,
-from the `mocks` package beside it: `pkg/sdk/extension/blocks/<that>/mocks` for
-a building block, such as managedfile, and `internal/behaviors/<that>/mocks` for
-a different behavior. It has the methods of that provider, such as `Write`,
-`Read` and `Remove` of `managedfile.Provider`. It does not have the methods of
-the behavior, such as `update` and `get`. `behavior.Call` maps the method of the
-behavior to the provider. Thus expect the provider's method:
+from the `mocks` package beside it: `pkg/sdk/extension/behaviors/<that>/mocks`
+for a behavior of the kit, such as managedfile, and
+`internal/behaviors/<that>/mocks` for a different behavior. It has the methods
+of that provider, such as `Write`, `Read` and `Remove` of
+`managedfile.Provider`. It does not have the methods of the behavior, such as
+`update` and `get`. `behavior.Call` maps the method of the behavior to the
+provider. Thus expect the provider's method:
 `s.files.EXPECT().Read(gomock.Any(), path)`, as
 `internal/behaviors/file/linux_public_test.go` does. In the checkout, `go doc`
 on the provider interface, such as
-`go doc ./pkg/sdk/extension/blocks/managedfile Provider`, lists them.
+`go doc ./pkg/sdk/extension/behaviors/managedfile Provider`, lists them.
 
 The platform does these without code in the behavior. Thus do not write code for
 them:

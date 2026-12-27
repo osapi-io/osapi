@@ -138,7 +138,8 @@ func Validate(
 	return out, command.Fail()
 }
 
-// Spec is the spec of a chain, with the building blocks of the binary.
+// Spec is the spec of a chain, with the behaviors of the binary that others
+// require.
 func Spec(
 	_ context.Context,
 	d Deps,

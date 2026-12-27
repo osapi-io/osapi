@@ -125,7 +125,9 @@ just deps
 - **`internal/behaviors/`.** The behaviors. Each behavior is a directory. Its
   definition builds its routes, agent dispatch, commands, spec and docs.
   [Building a behavior][building-a-behavior] gives the layout that each behavior
-  follows.
+  follows. A behavior that others require, such as managedfile, is in
+  `pkg/sdk/extension/behaviors/<name>/`, so that an extension can require it
+  too.
 - **`internal/behavior/`.** The framework that defines behaviors, and its tools:
   the host that a provider is built from, the test harnesses, the spec builder
   and the generator. `command/` runs the generated commands, and `server/`
@@ -417,8 +419,9 @@ starts with the `DO NOT EDIT` header. These are the exceptions:
 
 The layout is for Go code. A generated file of the docs site is in the tree of
 the site: `internal/cli/gen` writes the palette of the CLI to
-`docs/src/palette.gen.ts` and `docs/src/css/palette.gen.css`, and
-`just docs-generate` and `just cli-docs-generate` write the generated pages.
+`docs/src/palette.gen.ts` and `docs/src/css/palette.gen.css`.
+`just docs-generate`, `just cli-docs-generate` and `just sdk-docs-generate`
+write the generated pages. The pages of the SDK are in `docs/docs/sidebar/sdk`.
 
 A generator built with jen is hard to read as the code that it writes. Thus the
 output of `osapi dsl behavior create` has golden copies in

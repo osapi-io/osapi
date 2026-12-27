@@ -25,7 +25,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 type StatePublicTestSuite struct {

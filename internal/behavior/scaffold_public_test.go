@@ -41,7 +41,7 @@ import (
 	"golang.org/x/tools/imports"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 const allGo = `// Package all registers every behavior.

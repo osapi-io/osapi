@@ -34,7 +34,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 )
 
 type LinuxPublicTestSuite struct {

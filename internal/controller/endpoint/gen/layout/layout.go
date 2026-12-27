@@ -20,8 +20,8 @@
 
 // Package layout lays out a jen group in the house style of the generated
 // code: one item to a line, as a parameter list or a literal is written. The
-// route writer, routegen, and the behavior generator, behaviorgen, write
-// with it.
+// generators of osapi, such as routegen, behaviorgen and the SDK generator,
+// and the scaffolds write with it.
 package layout
 
 import "github.com/dave/jennifer/jen"

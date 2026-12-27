@@ -31,8 +31,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/ntpconf"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	managedfilemocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	managedfilemocks "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile/mocks"
 )
 
 type LinuxPublicTestSuite struct {

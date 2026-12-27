@@ -44,7 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 const path = "/etc/osapi/example.conf"

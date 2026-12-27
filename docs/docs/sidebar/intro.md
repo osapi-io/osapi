@@ -157,8 +157,8 @@ how to see the fleet, change it, and find a problem.
 
 ## Explore the Docs
 
-- [Core concepts](concepts.md): behaviors, building blocks, jobs, targets,
-  skills, and what comes next
+- [Core concepts](concepts.md): behaviors, chains, jobs, targets, skills, and
+  what comes next
 - [Behaviors](reference/behaviors/behaviors.mdx): every behavior, generated from
   its definition
 - [Working with an agent](agents.md): `osapi skill install`, the skills, and the

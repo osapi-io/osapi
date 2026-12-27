@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package file is the file behavior: it deploys the objects of the object
-// store to a host, through the object and managedfile building blocks, and
+// store to a host, through the object and managedfile behaviors, and
 // reads how a deployed file is against what osapi wrote. The controller's
 // file endpoints upload, list and delete the objects.
 //
@@ -31,8 +31,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

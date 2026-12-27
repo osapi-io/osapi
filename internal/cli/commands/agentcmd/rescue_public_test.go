@@ -48,7 +48,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd/mocks"
 	"github.com/osapi-io/osapi/internal/rescue"
-	_ "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	_ "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 )
 
 const rescueJob = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"

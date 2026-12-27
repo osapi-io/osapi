@@ -33,7 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 // The files that osapi writes the servers to. On the Debian family,

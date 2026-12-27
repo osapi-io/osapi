@@ -25,7 +25,7 @@ import (
 	"fmt"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

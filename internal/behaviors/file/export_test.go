@@ -24,13 +24,13 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// NewLinux is the provider on the building blocks' providers, for the
-// provider's tests, with facts when reg is not nil.
+// NewLinux is the provider on the providers of the behaviors that it
+// requires, for the provider's tests, with facts when reg is not nil.
 func NewLinux(
 	objects object.Provider,
 	files managedfile.Provider,

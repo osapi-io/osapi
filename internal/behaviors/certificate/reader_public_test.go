@@ -29,7 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/certificate"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 )
 
 type ReaderPublicTestSuite struct {

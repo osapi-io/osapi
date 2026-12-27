@@ -31,8 +31,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
-	netconfigmocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig"
+	netconfigmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/netconfig/mocks"
 )
 
 // LinuxPublicTestSuite covers what no example can: a container, where the

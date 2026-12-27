@@ -1,10 +1,10 @@
 # Get
 
-Print how to build a chain, and the building blocks of this binary.
+Print how to build a chain, and the behaviors that others require.
 
 Print what a chain is, how a behavior builds on others and calls them, what
-happens when a step fails, and each building block of this binary. Read it
-before a behavior requires another, then check the result with
+happens when a step fails, and each behavior of this binary that others require.
+Read it before a behavior requires another, then check the result with
 `osapi dsl chain validate`.
 
 ```bash

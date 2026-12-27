@@ -28,6 +28,7 @@ import (
 
 	"github.com/dave/jennifer/jen"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 )
 
@@ -326,20 +327,7 @@ func writeMethod(
 	}
 
 	f.Func().Params(jen.Id("s").Op("*").Id(s.Name + "Service")).Id(m.Name).
-		Params(multi(args)...).Add(results).Block(body...)
-}
-
-// multi puts each of codes on a line of its own, as the repository writes
-// the parameters of a function.
-func multi(
-	codes []jen.Code,
-) []jen.Code {
-	out := make([]jen.Code, 0, len(codes)+1)
-	for _, c := range codes {
-		out = append(out, jen.Line().Add(c))
-	}
-
-	return append(out, jen.Line())
+		Add(layout.Params(args...)).Add(results).Block(body...)
 }
 
 // verb is the net/http constant of an HTTP method.

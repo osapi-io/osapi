@@ -46,7 +46,7 @@ Show and check the chains of behaviors that a behavior calls.
 
 ## [osapi dsl chain spec get](../../usage/cli/dsl/chain/spec/get.md)
 
-|             |                                                                    |
-| ----------- | ------------------------------------------------------------------ |
-| Method      | spec get                                                           |
-| Description | Print how to build a chain, and the building blocks of this binary |
+|             |                                                                   |
+| ----------- | ----------------------------------------------------------------- |
+| Method      | spec get                                                          |
+| Description | Print how to build a chain, and the behaviors that others require |

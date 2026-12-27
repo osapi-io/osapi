@@ -7,8 +7,8 @@ the [service](../../reference/behaviors/services/service/service.md) behavior.
 A unit file goes to the fleet in two steps. Upload the file one time with
 `osapi client file upload`. Then deploy it by its name to each host. The agent
 gets the object from the Object Store with the
-[object](../../reference/behaviors/internal/object/object.md) building block,
-and writes it with
+[object](../../reference/behaviors/internal/object/object.md) behavior, and
+writes it with
 [managedfile](../../reference/behaviors/internal/managedfile/managedfile.md).
 The [chain](../../reference/chains/services/service.md) of the behavior shows
 these calls.

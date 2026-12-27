@@ -251,14 +251,14 @@ extension-generate-check:
 # Fail when a behavior's own code is not fully covered
 #
 # The repository's figure is a total, so one behavior short of 100% can pass
-# it while the lines its examples miss go untested. Each behavior package,
-# and each building block of pkg/sdk/extension/blocks, is held to 100% on its
-# own; gen/ and mocks/ are generated and left out, as .coverignore leaves them
-# out of the total.
+# it while the lines its examples miss go untested. Each behavior package, of
+# internal/behaviors and of pkg/sdk/extension/behaviors, is held to 100% on
+# its own; gen/ and mocks/ are generated and left out, as .coverignore leaves
+# them out of the total.
 behavior-cover-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    pkgs=$(go list ./internal/behaviors/... ./pkg/sdk/extension/blocks/... | grep -vE '/(gen|mocks|all)(/|$)')
+    pkgs=$(go list ./internal/behaviors/... ./pkg/sdk/extension/behaviors/... | grep -vE '/(gen|mocks|all)(/|$)')
     short=$(go test -cover $pkgs | grep -v 'coverage: 100.0% of statements' || true)
     if [ -n "$short" ]; then
         echo "$short" >&2
@@ -274,7 +274,7 @@ behavior-cover-check:
 # ones. internal/bus/server does not pass: nats-server picks its own GCM
 # nonce for an encrypted JetStream store, so in that mode osapi refuses
 # nats.server.jetstream.key_file. Add a package here when it passes.
-go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal/secret/vault/natsvault/ ./internal/authtoken/ ./internal/cli/commands/pkicert/ ./internal/pki/ ./internal/job/... ./internal/controller/admission/... ./internal/controller/endpoints/agent/ ./internal/controller/endpoints/admission/ ./internal/natsauth/ ./internal/natsjwt/... ./internal/natscallout/... ./internal/natsrevoke/ ./internal/bus/ ./internal/agent/ ./internal/cli/commands/join/ ./pkg/sdk/extension/blocks/netconfig/"
+go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal/secret/vault/natsvault/ ./internal/authtoken/ ./internal/cli/commands/pkicert/ ./internal/pki/ ./internal/job/... ./internal/controller/admission/... ./internal/controller/endpoints/agent/ ./internal/controller/endpoints/admission/ ./internal/natsauth/ ./internal/natsjwt/... ./internal/natscallout/... ./internal/natsrevoke/ ./internal/bus/ ./internal/agent/ ./internal/cli/commands/join/ ./pkg/sdk/extension/behaviors/netconfig/"
 
 go-fips-test:
     GODEBUG=fips140=only go test {{ go_fips_packages }}

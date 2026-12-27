@@ -74,28 +74,31 @@ func (g apiGroup) Commands() []command.Command {
 	return []command.Command{command.Method[struct{}, widgetOut]("get").Short("Get it")}
 }
 
+// The groups of the suite are defined here, and SetupSuite registers them,
+// so that TearDownSuite can remove them and a second run, such as go test
+// -count=2, registers them again.
 var (
-	widget = command.Register(command.Define("zzwidget", "Widgets",
+	widget = command.Define("zzwidget", "Widgets",
 		command.Under(command.ParentDSL),
 		command.Uses[struct{}](),
 		command.Method[widgetIn, widgetOut]("get").Short("Get a widget").
 			Example("--name a").Prints(widgetOut{}).Fails("no name", widgetIn{}).Handle(widgetGet),
 		command.Method[struct{}, []widgetOut]("list").Short("List widgets").
 			Example("").Prints([]widgetOut{}).Handle(widgetList),
-	))
-	root = &cobra.Command{Use: "osapi"}
+	)
+	root *cobra.Command
 
 	// flat is a local group that is flat under parent: its command is
 	// osapi <parent> <method>, and its command path is parent.
 	flat = func(name string, parent command.Parent, method string) *command.LocalGroup {
-		return command.Register(command.Define(name, "Run it",
+		return command.Define(name, "Run it",
 			command.Flat(),
 			command.Under(parent),
 			command.Uses[struct{}](),
 			command.Method[struct{}, widgetOut](method).Short("Get it").Example("").
 				Prints(widgetOut{}).
 				Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
-		))
+		)
 	}
 
 	// zzctl is the one local group with the command path controller, and
@@ -104,19 +107,29 @@ var (
 	zznatsa = flat("zznatsa", command.ParentNATS, "get")
 	zznatsb = flat("zznatsb", command.ParentNATS, "list")
 
+	// zzroot is flat under the root, so its command, osapi version, has no
+	// words before its method.
+	zzroot = command.Define("zzroot", "Run it",
+		command.Flat(),
+		command.Uses[struct{}](),
+		command.Method[struct{}, widgetOut]("version").Short("Get it").Example("").
+			Prints(widgetOut{}).
+			Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
+	)
+
 	// zzrun is flat under agent, so its command path is agent, the command
 	// path of the group of the API agent too.
-	zzrun = command.Register(command.Define("zzrun", "Run it",
+	zzrun = command.Define("zzrun", "Run it",
 		command.Flat(),
 		command.Under(command.ParentAgent),
 		command.Uses[struct{}](),
 		command.Method[struct{}, widgetOut]("get").Short("Get it").Example("").
 			Prints(widgetOut{}).
 			Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
-	))
+	)
 
 	// zzmore has a process, a method that says a state, and one under a Sub.
-	_ = command.Register(command.Define("zzmore", "More",
+	zzmore = command.Define("zzmore", "More",
 		command.Under(command.ParentDSL),
 		command.Uses[struct{}](),
 		command.SubDoc("keys", "The keys"),
@@ -130,28 +143,34 @@ var (
 		command.Method[struct{}, widgetOut]("get").Sub("keys").Short("Get a key").Example("").
 			Prints(widgetOut{}).
 			Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) { return widgetOut{}, nil }),
-	))
+	)
+
+	// apis are the groups of the endpoint or the behavior layer.
+	apis = []apiGroup{{name: "zzremote"}, {name: "zzbehave"}, {name: "agent"}}
 )
 
 func (s *MethodsPublicTestSuite) SetupSuite() {
+	root = &cobra.Command{Use: "osapi"}
+	// zznatsb comes before zznatsa, so the refusal of the command path nats
+	// names them in order only when find sorts them.
+	for _, g := range []*command.LocalGroup{widget, zzctl, zznatsb, zznatsa, zzroot, zzrun, zzmore} {
+		command.Register(g)
+	}
 	command.AddCommands(widget, &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}},
 		&cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}})
 	// The local group with the command path agent adds its commands before
 	// the group of the API agent, as when the init of agentcmd/gen runs
 	// first.
 	command.AddCommands(zzrun, &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}})
-	for _, g := range []*command.LocalGroup{zzctl, zznatsa, zznatsb} {
+	for _, g := range []*command.LocalGroup{zzctl, zznatsb, zznatsa} {
 		use := g.Commands()[0].CommandName()
 		command.AddCommands(g, &cobra.Command{Use: use, Run: func(*cobra.Command, []string) {}})
 	}
 	s.Require().NoError(command.AttachLocal(root, command.Deps{}))
 	client := &cobra.Command{Use: "client"}
 	root.AddCommand(client)
-	for _, name := range []string{"zzremote", "zzbehave", "agent"} {
-		command.AddCommands(
-			apiGroup{name: name},
-			&cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}},
-		)
+	for _, g := range apis {
+		command.AddCommands(g, &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}})
 	}
 	s.Require().NoError(command.Attach(client, command.Deps{}))
 	root.AddCommand(
@@ -159,6 +178,16 @@ func (s *MethodsPublicTestSuite) SetupSuite() {
 		&cobra.Command{Use: "hidden", Hidden: true, Run: func(*cobra.Command, []string) {}},
 		&cobra.Command{Use: "help", Run: func(*cobra.Command, []string) {}},
 	)
+}
+
+// TearDownSuite removes each group that SetupSuite registered.
+func (s *MethodsPublicTestSuite) TearDownSuite() {
+	for _, g := range []*command.LocalGroup{widget, zzctl, zznatsb, zznatsa, zzroot, zzrun, zzmore} {
+		command.Unregister(g)
+	}
+	for _, g := range apis {
+		command.Unregister(g)
+	}
 }
 
 func (s *MethodsPublicTestSuite) deps() commanddsl.Deps {
@@ -337,10 +366,20 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when no group has the name, it says to list them",
+			name: "when no group has the name, it says to list them, and names each group of the root",
 			in:   commanddsl.GetInput{Name: "nosuch"},
 			validateFunc: func(_ commanddsl.GetOutput, err error) {
-				s.ErrorContains(err, "osapi dsl command list")
+				s.EqualError(err, `no group named "nosuch": give the words of a command of `+
+					"osapi dsl command list before its method, with no osapi client, or, for a "+
+					"command of the root, the name of its group: zzroot")
+			},
+		},
+		{
+			name: "when the group is at the root, the name of the group finds it",
+			in:   commanddsl.GetInput{Name: "zzroot"},
+			validateFunc: func(got commanddsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi version", got.Commands[0].Command)
 			},
 		},
 	}
@@ -429,7 +468,6 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 	}
 }
 
-// TestValidate runs last: a broken group, once registered, stays.
 func (s *MethodsPublicTestSuite) TestValidate() {
 	tests := []struct {
 		name         string
@@ -451,11 +489,14 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 		{
 			name: "when a group breaks a rule, it fails with the problems and the fix of the rule",
 			validateFunc: func() {
-				command.Register(command.Define("zzbroken", "Broken", command.Uses[struct{}](),
-					command.Method[struct{}, widgetOut]("frob").Short("X").
-						Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) {
-							return widgetOut{}, nil
-						})))
+				broken := command.Register(
+					command.Define("zzbroken", "Broken", command.Uses[struct{}](),
+						command.Method[struct{}, widgetOut]("frob").Short("X").
+							Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) {
+								return widgetOut{}, nil
+							})),
+				)
+				defer command.Unregister(broken)
 				got, err := commanddsl.Validate(
 					context.Background(),
 					s.deps(),
@@ -472,8 +513,11 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			// says so too.
 			name: "when the output of a method has no schema, method get says so",
 			validateFunc: func() {
-				command.Register(command.Define("zzbadout", "Bad output", command.Uses[struct{}](),
-					command.Method[struct{}, chan int]("list").Short("List them")))
+				badOut := command.Register(
+					command.Define("zzbadout", "Bad output", command.Uses[struct{}](),
+						command.Method[struct{}, chan int]("list").Short("List them")),
+				)
+				defer command.Unregister(badOut)
 				_, err := commanddsl.MethodGet(context.Background(), s.deps(),
 					commanddsl.MethodInput{Name: "zzbadout", Method: "list"})
 				s.ErrorContains(err, "zzbadout list output")
