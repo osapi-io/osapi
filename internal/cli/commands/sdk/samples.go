@@ -66,7 +66,7 @@ var (
 
 	sampleValidate = ValidateOutput{
 		Types:    len(types.All()),
-		Services: 1,
+		Services: len(client.Services()),
 		Packages: len(extension.Packages()),
 		Valid:    true,
 	}
