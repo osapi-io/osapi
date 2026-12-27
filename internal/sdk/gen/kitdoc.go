@@ -69,8 +69,11 @@ func kitDocFile(
 		if len(p.Errors) > 0 {
 			return nil, p.Errors[0]
 		}
-		// The root holds the catalog, and mocks are for tests.
-		if p.PkgPath == module+"/"+kitDir || strings.HasSuffix(p.PkgPath, "/mocks") {
+		// The root holds the catalog, and mocks are for tests. runtime is
+		// for generated code only: an author does not call it, and its
+		// aliases name the internal types on purpose.
+		if p.PkgPath == module+"/"+kitDir || strings.HasSuffix(p.PkgPath, "/mocks") ||
+			strings.HasPrefix(p.PkgPath+"/", module+"/"+kitDir+"/runtime/") {
 			continue
 		}
 		leaks = append(leaks, internalNames(p.Types)...)
