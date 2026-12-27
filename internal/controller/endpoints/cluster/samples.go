@@ -26,7 +26,7 @@ import "github.com/osapi-io/osapi/internal/clusterspec"
 var (
 	sampleSpec = clusterspec.Spec{
 		URL:     "https://ops.example.com",
-		Version: "0.3.0",
+		Version: "v0.3.0",
 		Hosts: []clusterspec.Host{
 			{
 				Address:   "192.0.2.10",

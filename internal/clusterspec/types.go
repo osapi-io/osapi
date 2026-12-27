@@ -37,7 +37,7 @@ type Spec struct {
 	_ struct{} `schema:"ClusterSpec"`
 
 	URL      string   `json:"url"                validate:"required,url"                                 doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
-	Version  string   `json:"version"            validate:"required,min=1,max=128"                       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"0.3.0"`
+	Version  string   `json:"version"            validate:"required,min=1,max=128"                       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"v0.3.0"`
 	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"                         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
 	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
 	Config   Config   `json:"config,omitzero"`
@@ -52,7 +52,7 @@ type Binary struct {
 	_ struct{} `schema:"ClusterBinary"`
 
 	Platform Platform `json:"platform" validate:"required,enum"          doc:"The OS and the CPU of the binary."           example:"linux/arm64"`
-	Object   string   `json:"object"   validate:"required,min=1,max=255" doc:"The name of the binary in the object store." example:"osapi-0.3.0-linux-arm64"`
+	Object   string   `json:"object"   validate:"required,min=1,max=255" doc:"The name of the binary in the object store." example:"osapi-v0.3.0-linux-arm64"`
 	SHA256   string   `json:"sha256"   validate:"required,len=64"        doc:"The SHA-256 of the binary."                  example:"9f2c4e7a1b8d3f6e0c5a9b2d7e4f1a8c3b6d9e2f5a8c1b4d7e0f3a6b9c2d5e8f" pattern:"^[0-9a-f]{64}$"`
 }
 

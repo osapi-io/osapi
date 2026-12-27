@@ -59,7 +59,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("no file", UpdateInput{}).
 		Fails("an empty file", UpdateInput{File: []byte{}}).
 		Fails("a file over 1 MiB", UpdateInput{File: make([]byte, 1048577)}).
-		Fails("a spec with no hosts", UpdateInput{File: []byte("url: https://ops.example.com\nversion: 0.3.0\nhosts: []\n")}).
+		Fails("a spec with no hosts", UpdateInput{File: []byte("url: https://ops.example.com\nversion: v0.3.0\nhosts: []\n")}).
 		Handle(Update).
 		ID("PutCluster").
 		Describe("Write the Cluster spec").
