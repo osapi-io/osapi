@@ -29,6 +29,8 @@ import (
 // TestDSL gives the permission of each method of each registered group, and
 // the operation of each method that needs one: a public method needs none.
 func (s *EndpointPublicTestSuite) TestDSL() {
+	// A second run of the test, such as go test -count=2, registers it again.
+	defer endpoint.Unregister("zzdsl")
 	endpoint.Register(endpoint.Define("zzdsl", "A test group",
 		endpoint.Get[noInput, Node]("list"),
 		endpoint.Post[noInput, Node]("drain").AdminOnly(),

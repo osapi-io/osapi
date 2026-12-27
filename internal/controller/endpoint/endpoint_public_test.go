@@ -439,6 +439,9 @@ func (s *EndpointPublicTestSuite) TestPath() {
 func (s *EndpointPublicTestSuite) TestRegistry() {
 	const pkg = "github.com/osapi-io/osapi/internal/controller/endpoint_test"
 	g := endpoint.Register(endpoint.Define("zzregistry", "A test group"))
+	// A second run of the test, such as go test -count=2, registers them again.
+	defer endpoint.Unregister("zzregistry")
+	defer endpoint.Unregister("zzaregistry")
 
 	tests := []struct {
 		name         string
