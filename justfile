@@ -213,7 +213,11 @@ extension-generate-check:
     go mod tidy -e >/dev/null 2>&1
     sums() { find . -type f ! -name go.mod ! -name go.sum -exec shasum {} + | LC_ALL=C sort -k2; }
     before=$(sums)
-    go tool osapi extension generate
+    go tool osapi extension generate >"$tmp/generate.out"
+    # The parts of each kind, the reconciler too, which has no generated code.
+    for part in 'behavior +acme.hello' 'endpoint group +acmegreet' 'reconciler +acme-tick'; do
+        grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
+    done
     # The generated code of a part is in its gen directory, as a built-in's
     # is, and the run changes, adds or removes no other file.
     changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
@@ -247,6 +251,7 @@ extension-generate-check:
     "$tmp/osapi" dsl chain get --name acme.hello >"$tmp/chain.out"
     grep -q managedfile "$tmp/chain.out" || { cat "$tmp/chain.out"; exit 1; }
     "$tmp/osapi" client acmegreet list --help >/dev/null
+    "$tmp/osapi" dsl reconciler get --name acme-tick >/dev/null
 
 # Fail when a behavior's own code is not fully covered
 #

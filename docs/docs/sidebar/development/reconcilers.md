@@ -18,6 +18,12 @@ name, what it owns, its process, its sources, its mode and its handler. The
 framework gives the queue, the backoff, the deadline, the lease, the status and
 the pause. `internal/reconcilers/hostname` is a complete reconciler.
 
+A reconciler of an extension is a package of its module, on the same kit
+([Build in osapi, or in an extension](development.md#build-in-osapi-or-in-an-extension)).
+It registers in `init`, as a built-in does, and `osapi dsl reconciler list`,
+`get` and `validate` show it in the binary that `osapi xbuild` builds. It runs
+in the controller, with a `Deps` that has no field.
+
 ## Steps
 
 1. Write the layout: `go run . dsl reconciler create --name <name>`.

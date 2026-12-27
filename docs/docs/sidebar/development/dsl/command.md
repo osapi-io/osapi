@@ -956,8 +956,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 ### `Extensions`
 
-A local group in a module other than osapi. An extension has behaviors and
-endpoint groups, and no local group. Build each local group in an osapi
+A local group in a module other than osapi. An extension has behaviors, endpoint
+groups and reconcilers, and no local group. Build each local group in an osapi
 checkout, whose go.mod is the module github.com/osapi-io/osapi.
 
 Use: Stop, and tell the person what is missing. Do not build around it.
