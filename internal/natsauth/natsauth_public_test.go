@@ -222,6 +222,48 @@ func (s *NatsAuthPublicTestSuite) TestCurrent() {
 			namespace: "osapi",
 		},
 		{
+			name: "when the setup role has a subject that its credentials do not have it is not current",
+			setup: func() {
+				natsauth.SetPermissionsOf(func(
+					role bus.Role,
+					namespace string,
+					cfg config.NATS,
+				) (bus.Permissions, error) {
+					p, err := bus.RolePermissions(role, namespace, cfg)
+					if role == bus.RoleSetup {
+						p.Publish = append(p.Publish, "$KV.osapi-agent-state.component.nats.>")
+					}
+
+					return p, err
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role do not read it is not current",
+			setup: func() {
+				s.Require().NoError(os.Remove(filepath.Join(s.dir, "controller.creds")))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role do not decode it is not current",
+			setup: func() {
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(s.dir, "setup.creds"), []byte("not creds"), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when the credentials of a role have no JWT it is not current",
+			setup: func() {
+				s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "agent.creds"), []byte(
+					"-----BEGIN USER NKEY SEED-----\nSUAAAA\n------END USER NKEY SEED------\n",
+				), 0o600))
+			},
+			namespace: "osapi",
+		},
+		{
 			name:      "when the namespace changed the subjects it is not current",
 			namespace: "other",
 		},
