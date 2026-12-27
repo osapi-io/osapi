@@ -242,6 +242,10 @@ extension-generate-check:
         "$tmp/osapi" dsl "$dsl" validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     done
     "$tmp/osapi" client node acme.hello get --help >/dev/null
+    "$tmp/osapi" client node acme.hello update --help >/dev/null
+    # acme.hello requires managedfile, which the chain of the binary has.
+    "$tmp/osapi" dsl chain get --name acme.hello >"$tmp/chain.out"
+    grep -q managedfile "$tmp/chain.out" || { cat "$tmp/chain.out"; exit 1; }
     "$tmp/osapi" client acmegreet list --help >/dev/null
 
 # Fail when a behavior's own code is not fully covered

@@ -18,7 +18,8 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package hello is the behavior acme.hello: the greeting of a host.
+// Package hello is the behavior acme.hello: the greeting of a host, in a
+// file that osapi manages through the building block managedfile.
 package hello
 
 import (
@@ -29,6 +30,7 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -42,13 +44,24 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.CLI,
 	behavior.Area(types.AreaConfig),
+	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.Writes(path),
+	// Root writes the file, through the steps of managedfile.
+	behavior.Options(managedfile.Steps(false, path)...),
 	behavior.Read("get", Get).
 		Describe("Get the greeting of the host").
 		Example("A host with a greeting", GetInput{}, Entry{Text: "hello\n"},
 			behavior.Exists(path, "hello\n"),
 		).
 		Example("A host with no greeting", GetInput{}, Entry{}),
+	behavior.Write("update", Update).
+		AdminOnly().
+		Describe("Set the greeting of the host").
+		Example("A new greeting", UpdateInput{Text: "hello\n"}, Result{Changed: true},
+			behavior.Wrote(path, "hello\n"),
+			behavior.Reads(GetInput{}, Entry{Text: "hello\n"}),
+		),
 ))
 
 // GetInput is the input of get.
@@ -59,9 +72,20 @@ type Entry struct {
 	Text string `json:"text" doc:"The greeting, or empty when the host has none"`
 }
 
-// Provider reads the greeting.
+// UpdateInput is the input of update.
+type UpdateInput struct {
+	Text string `json:"text" validate:"required" doc:"The greeting" telemetry:"attr"`
+}
+
+// Result is the output of update.
+type Result struct {
+	Changed bool `json:"changed" doc:"Whether the host changed"`
+}
+
+// Provider reads and writes the greeting.
 type Provider interface {
 	Read(ctx context.Context) (string, error)
+	Write(ctx context.Context, text string) (bool, error)
 }
 
 // Get reads the greeting.
@@ -75,14 +99,32 @@ func Get(
 	return Entry{Text: text}, err
 }
 
-type linux struct {
-	fs avfs.VFS
+// Update writes the greeting.
+func Update(
+	ctx context.Context,
+	p Provider,
+	in UpdateInput,
+) (Result, error) {
+	changed, err := p.Write(ctx, in.Text)
+
+	return Result{Changed: changed}, err
 }
 
+type linux struct {
+	fs    avfs.VFS
+	files managedfile.Provider
+}
+
+// newLinux builds the provider on a host where managedfile has one.
 func newLinux(
 	h behavior.Host,
 ) (Provider, error) {
-	return &linux{fs: h.FS}, nil
+	files := behavior.Require[managedfile.Provider](h, managedfile.Behavior)
+	if files == nil {
+		return nil, behavior.ErrUnsupported
+	}
+
+	return &linux{fs: h.FS, files: managedfile.Through(files, h, "acme.hello")}, nil
 }
 
 func (l *linux) Read(
@@ -94,4 +136,14 @@ func (l *linux) Read(
 	}
 
 	return string(data), err
+}
+
+func (l *linux) Write(
+	ctx context.Context,
+	text string,
+) (bool, error) {
+	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, l.files,
+		managedfile.UpdateInput{Path: path, Content: text, Mode: "0644"})
+
+	return result.Changed, err
 }
