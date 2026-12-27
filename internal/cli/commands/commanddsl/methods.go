@@ -23,6 +23,7 @@ package commanddsl
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -104,12 +105,9 @@ func Get(
 	_ Deps,
 	in GetInput,
 ) (GetOutput, error) {
-	g := find(in.Name)
-	if g == nil {
-		return GetOutput{}, fmt.Errorf(
-			"no group named %q: osapi dsl command list shows them",
-			in.Name,
-		)
+	g, err := find(in.Name)
+	if err != nil {
+		return GetOutput{}, err
 	}
 	name := strings.Join(g.CommandPath(), " ")
 	if lg, ok := g.(*command.LocalGroup); ok {
@@ -123,27 +121,43 @@ func Get(
 	return out, nil
 }
 
-// find is the group with the command path: a local group by its path, or
-// a group of the API by its command path. A flat local group has the
-// command path of its parent, such as agent for the group agent agent, so
-// the second search leaves the local groups out: Lookup finds them, and the
-// answer does not depend on the order in which the groups registered.
+// find is the group with the command path: a local group by its path, or a
+// group by its command path. A flat local group has the command path of its
+// parent, such as controller for the group controller controller. A group
+// of the API comes first, then a local group, and two local groups with the
+// command path are refused, with the path of each. Thus the answer does not
+// depend on the order in which the groups registered.
 func find(
 	path string,
-) command.Group {
+) (command.Group, error) {
 	if g := command.Lookup(path); g != nil {
-		return g
+		return g, nil
 	}
+	var locals []string
+	var local command.Group
 	for _, g := range command.Groups() {
-		if _, local := g.(*command.LocalGroup); local {
+		if strings.Join(g.CommandPath(), " ") != path {
 			continue
 		}
-		if strings.Join(g.CommandPath(), " ") == path {
-			return g
+		lg, ok := g.(*command.LocalGroup)
+		if !ok {
+			return g, nil
 		}
+		locals = append(locals, lg.Path())
+		local = g
 	}
+	switch len(locals) {
+	case 0:
+		return nil, fmt.Errorf(
+			"no group named %q: give the words of a command of osapi dsl command list "+
+				"before its method, with no osapi client", path)
+	case 1:
+		return local, nil
+	}
+	slices.Sort(locals)
 
-	return nil
+	return nil, fmt.Errorf("%q is the command path of %d local groups: give the name of one: %s",
+		path, len(locals), strings.Join(locals, ", "))
 }
 
 // describe is c of g: its whole command, and the flags and refusals of a
@@ -200,12 +214,9 @@ func MethodGet(
 	_ Deps,
 	in MethodInput,
 ) (MethodOutput, error) {
-	g := find(in.Name)
-	if g == nil {
-		return MethodOutput{}, fmt.Errorf(
-			"no group named %q: osapi dsl command list shows them",
-			in.Name,
-		)
+	g, err := find(in.Name)
+	if err != nil {
+		return MethodOutput{}, err
 	}
 	lg, ok := g.(*command.LocalGroup)
 	if !ok {
