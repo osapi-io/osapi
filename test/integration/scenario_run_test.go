@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -96,6 +97,9 @@ func (s *ScenarioSuite) runScenario(
 	if sc.writeOp != "" {
 		skipWriteOp(t, sc.writeOp)
 	}
+	if sc.writeOp == "CONTROLLER_KEY_ROTATE" {
+		defer lockControllerKey(t)()
+	}
 	r := &run{
 		s: s, vars: map[string]string{}, procs: map[string]*fixtureProc{},
 		stamp: fmt.Sprintf("%08d", time.Now().UnixNano()%100000000),
@@ -158,6 +162,38 @@ func (s *ScenarioSuite) runScenario(
 		if !ok {
 			return
 		}
+	}
+}
+
+// lockControllerKey waits for the lock of the rotations of the controller's
+// key, and returns its release. The runs of the lab share one controller, and
+// a rotation that a different run starts right after a switch moves the key
+// before the run reads the switch.
+// shortcut: a lock file holds only the runs of one host, as the lab's on its
+// hub; runs from two hosts against one controller need a lock on it.
+func lockControllerKey(
+	t *testing.T,
+) func() {
+	t.Helper()
+
+	path := filepath.Join(os.TempDir(), "osapi-integration-controller-key.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatalf("open the lock of the controller's key: %v", err)
+	}
+	fd := int(f.Fd())
+	if syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		t.Logf("waits for %s: a different run rotates the controller's key", path)
+		if err := syscall.Flock(fd, syscall.LOCK_EX); err != nil {
+			//nolint:errcheck // the lock failed, and its error tells why
+			_ = f.Close()
+			t.Fatalf("lock the controller's key: %v", err)
+		}
+	}
+
+	return func() {
+		//nolint:errcheck // the close releases the lock, and the run has ended
+		_ = f.Close()
 	}
 }
 

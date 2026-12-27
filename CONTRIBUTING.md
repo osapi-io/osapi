@@ -767,6 +767,12 @@ that sends raw HTTP, such as `TestBadTokens` in `authz_allow_test.go`.
 a step whose command or flag does not exist, for an unknown check, and for a
 placeholder that no step before it keeps.
 
+The runs of the lab share one controller, and its key. A rotation of a different
+run can move the key before a run reads the switch to its own key. Thus a
+scenario with the `writeOp` `CONTROLLER_KEY_ROTATE`, and the example of
+`client pki key rotate`, lock `osapi-integration-controller-key.lock` in the
+temporary directory while they run. The lock holds only the runs of one host.
+
 The fixture runs where the suite runs. Thus against a deployment such as the
 lab, the `host` commands and `SecurityDefaultsSuite` run against a fixture. Each
 agent of a fixture has the machine ID of the host, so a test starts one at a
