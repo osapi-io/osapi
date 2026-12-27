@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Building a behavior | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Building a behavior | OSAPI"><meta data-rh="true" name="description" content="A behavior is one thing that osapi manages on a host, for example kernel"><meta data-rh="true" property="og:description" content="A behavior is one thing that osapi manages on a host, for example kernel"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/behaviors" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Building a behavior","item":"https://osapi-io.github.io/osapi/sidebar/development/behaviors"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.f585786b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5a702cb9.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fc92e544.js" defer="defer"></script>
 </head>
 <body>
@@ -186,7 +186,8 @@ spans under its own:</p>
 <p>The behaviors that a behavior calls, and the ones that they call, are its chain.
 <code>osapi dsl chain get --name &lt;name&gt;</code> shows each call that its examples make, and
 <code>osapi dsl chain validate</code> checks the chain rules. The <a class="" href="/osapi/sidebar/development/dsl/chain">Chains</a>
-reference has how to build one, and each building block of the build.</p>
+reference has how to build one, and each behavior of the build that others
+require.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesgo-the-contract">types.go: the contract<a href="#typesgo-the-contract" class="hash-link" aria-label="Direct link to types.go: the contract" title="Direct link to types.go: the contract" translate="no">​</a></h2>
 <p>The tags of the input and output types hold all of the contract. Each field of
 an input becomes a request field, a CLI flag and a spec property. Each field of

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.f585786b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5a702cb9.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fc92e544.js" defer="defer"></script>
 </head>
 <body>
@@ -451,7 +451,7 @@ as command exec.</p>
 content type, client.ContentRaw or client.ContentTemplate, as osapi client file
 upload stores it. A provider reads it with h.Objects.Object.</p>
 <p>Use: For an example of a behavior that deploys an uploaded file, such as through
-the object building block.</p>
+the object behavior.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="existspath-content"><code>Exists(&quot;path&quot;, &quot;content&quot;)</code><a href="#existspath-content" class="hash-link" aria-label="Direct link to existspath-content" title="Direct link to existspath-content" translate="no">​</a></h3>
 <p>Puts a file on the fake host before the call.</p>
 <p>Use: When the call reads or changes a file that is there.</p>
@@ -607,7 +607,7 @@ read or write records itself.</p>
 <p>Reads an object of the Object Store, such as a file that osapi client file
 upload stored. nil when the agent has no store. The tests give the objects of
 Stored.</p>
-<p>Use: Only through the object building block, which the behavior requires.</p>
+<p>Use: Only through the object behavior, which the behavior requires.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hsettings-any-hrequired-mapstringany"><code>h.Settings any, h.Required map[string]any</code><a href="#hsettings-any-hrequired-mapstringany" class="hash-link" aria-label="Direct link to hsettings-any-hrequired-mapstringany" title="Direct link to hsettings-any-hrequired-mapstringany" translate="no">​</a></h3>
 <p>The decoded settings of the behavior, which Settings[T](h) reads, and the
 providers of the behaviors that it requires, which Require reads. The tests give
@@ -648,8 +648,9 @@ not a fact, with .NotAFact.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="atomicfilewritectx-hfs-path-content-mode"><code>atomicfile.Write(ctx, h.FS, path, content, mode)</code><a href="#atomicfilewritectx-hfs-path-content-mode" class="hash-link" aria-label="Direct link to atomicfilewritectx-hfs-path-content-mode" title="Direct link to atomicfilewritectx-hfs-path-content-mode" translate="no">​</a></h3>
 <p>Writes the file atomically, in a file.write span. atomicfile.Remove and
 atomicfile.Chmod make file.remove and file.chmod spans.</p>
-<p>Use: In a building block that writes files. A behavior that manages a file
-requires managedfile instead. A change through h.FS fails the tests.</p>
+<p>Use: In a required behavior that writes files, such as managedfile. Any other
+behavior that manages a file requires managedfile instead. A change through h.FS
+fails the tests.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rendertext-templatedatafacts-vars-hostname"><code>Render(text, TemplateData{Facts, Vars, Hostname})</code><a href="#rendertext-templatedatafacts-vars-hostname" class="hash-link" aria-label="Direct link to rendertext-templatedatafacts-vars-hostname" title="Direct link to rendertext-templatedatafacts-vars-hostname" translate="no">​</a></h3>
 <p>Renders a template with the facts of the agent, the vars of the request and the
 hostname. A key that the data does not have is an error.</p>
@@ -700,8 +701,8 @@ says it.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="chains"><code>Chains</code><a href="#chains" class="hash-link" aria-label="Direct link to chains" title="Direct link to chains" translate="no">​</a></h3>
 <p>A behavior that requires others calls them on the same host, in the same job:
 dns calls netconfig, and netconfig calls managedfile. osapi dsl chain spec get
-has how to build one, its rules and the building blocks in this binary; osapi
-dsl chain get shows what each call sends and gets.</p>
+has how to build one, its rules and the behaviors in this binary that others
+require; osapi dsl chain get shows what each call sends and gets.</p>
 <p>Use: Before a provider does generic work itself, such as writing a file that
 osapi manages.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tags-on-input-output-and-settings-fields">Tags on input, output and settings fields<a href="#tags-on-input-output-and-settings-fields" class="hash-link" aria-label="Direct link to Tags on input, output and settings fields" title="Direct link to Tags on input, output and settings fields" translate="no">​</a></h2>
@@ -1617,7 +1618,7 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="streaming-and-uploads"><code>Streaming and uploads</code><a href="#streaming-and-uploads" class="hash-link" aria-label="Direct link to streaming-and-uploads" title="Direct link to streaming-and-uploads" translate="no">​</a></h3>
 <p>A method that streams its output, or that takes a file in its request. A
 behavior reads an object that osapi client file upload stored, with the object
-building block.</p>
+behavior.</p>
 <p>Use: Stop, and tell the person what is missing. Do not build around it.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensions"><code>Extensions</code><a href="#extensions" class="hash-link" aria-label="Direct link to extensions" title="Direct link to extensions" translate="no">​</a></h3>
 <p>A behavior in a module other than osapi. osapi loads no behavior from a
