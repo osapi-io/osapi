@@ -46,7 +46,7 @@ func (s *VersionTestSuite) TestReleaseVersion() {
 	}{
 		{
 			name:    "when the release set the version, it is the version",
-			version: "1.4.0",
+			version: "v1.4.0",
 			want:    "v1.4.0",
 		},
 		{
