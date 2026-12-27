@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package main
+package behaviorgen
 
 import (
 	"context"
@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"reflect"
 	"sort"
 	"strconv"
@@ -56,8 +57,9 @@ var statusNames = map[int]string{
 // each behavior method to the same suite.
 func apiTestFile(
 	b *behavior.Behavior,
+	rel string,
 ) *jen.File {
-	f := genTestFile(b)
+	f := genTestFile(b, rel)
 
 	rows := make([]jen.Code, 0, len(b.Methods))
 	for _, m := range b.Methods {
@@ -77,7 +79,7 @@ func apiTestFile(
 	f.Func().Params(jen.Id("s").Op("*").Id("APIPublicTestSuite")).Id("SetupSuite").Params().Block(
 		jen.Id("s").Dot("api").Op("=").Qual(servertestPath, "New").Call(
 			jen.Id("s").Dot("T").Call(),
-			jen.Lit(strings.TrimPrefix(pkgPath(b), module+"/")+"/gen/api.yaml"),
+			jen.Lit(path.Join(rel, "gen", "api.yaml")),
 			jen.Qual(pkgPath(b)+"/gen", "Routes"),
 		),
 	)

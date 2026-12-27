@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package main
+package behaviorgen
 
 import (
 	"fmt"
@@ -66,7 +66,10 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   literalIn{Inner: &literalInner{Name: "a"}},
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal(`gen.literalIn{Inner: &gen.literalInner{Name: "a"}}`, source(got))
+				s.Equal(
+					`behaviorgen.literalIn{Inner: &behaviorgen.literalInner{Name: "a"}}`,
+					source(got),
+				)
 			},
 		},
 		{
@@ -74,7 +77,7 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   literalIn{Any: "x"},
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal(`gen.literalIn{Any: "x"}`, source(got))
+				s.Equal(`behaviorgen.literalIn{Any: "x"}`, source(got))
 			},
 		},
 		{
@@ -82,7 +85,7 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   literalIn{Vars: map[string]any{"k": "v"}},
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal(`gen.literalIn{Vars: map[string]any{"k": "v"}}`, source(got))
+				s.Equal(`behaviorgen.literalIn{Vars: map[string]any{"k": "v"}}`, source(got))
 			},
 		},
 		{
@@ -90,7 +93,7 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   literalIn{Count: math.MaxUint64},
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal("gen.literalIn{Count: uint64(0xffffffffffffffff)}", source(got))
+				s.Equal("behaviorgen.literalIn{Count: uint64(0xffffffffffffffff)}", source(got))
 			},
 		},
 		{
@@ -98,7 +101,7 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   literalIn{Ratio: 0.1},
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal("gen.literalIn{Ratio: float32(0.1)}", source(got))
+				s.Equal("behaviorgen.literalIn{Ratio: float32(0.1)}", source(got))
 			},
 		},
 		{
@@ -106,7 +109,7 @@ func (s *LiteralTestSuite) TestLiteral() {
 			in:   namedUint(7),
 			validateFunc: func(got jen.Code, err error) {
 				s.Require().NoError(err)
-				s.Equal("gen.namedUint(uint64(0x7))", source(got))
+				s.Equal("behaviorgen.namedUint(uint64(0x7))", source(got))
 			},
 		},
 		{

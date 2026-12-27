@@ -38,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
@@ -53,6 +54,20 @@ var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
 // module is the import path of the repository, the third group of imports.
 const module = "github.com/osapi-io/osapi"
+
+// Dir is the directory of the package pkg in module, relative to the
+// directory of module, where a Writer of module writes, and whether module
+// has pkg. The package of the module itself is ".".
+func Dir(
+	module string,
+	pkg string,
+) (string, bool) {
+	if pkg == module {
+		return ".", true
+	}
+
+	return strings.CutPrefix(pkg, module+"/")
+}
 
 // Writer writes generated files under Root, a path relative to the working
 // directory, such as ../../.. from a go:generate line. Call Flush when the
