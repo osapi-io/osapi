@@ -57,5 +57,5 @@ var sampleList = ListResponse{
 			Object:  "a3f7c2d1-5b8e-4f6a-9c0d-1e2f3a4b5c6d",
 		},
 	},
-	Next: "1768469400000000000",
+	Next: "1768469400000000000.48213",
 }
