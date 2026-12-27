@@ -248,9 +248,15 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 			wantErr: "no exporter",
 		},
 		{
-			name:    "when the directory is not in a module, the run says where to run it",
-			setup:   func() { s.fail["list module"] = errors.New("go.mod file not found") },
+			name: "when the directory is not in a module, the run says where to run it",
+			// Outside a module, go list -m exits 0 with this.
+			setup:   func() { s.answers["list module"] = "command-line-arguments\t\n" },
 			wantErr: "is not in a Go module",
+		},
+		{
+			name:    "when the go command cannot read the module, the run stops",
+			setup:   func() { s.fail["list module"] = errors.New("go.mod:1: unknown directive") },
+			wantErr: "read the module of .: go.mod:1: unknown directive",
 		},
 		{
 			name:    "when the module is osapi, the run says to run go generate",

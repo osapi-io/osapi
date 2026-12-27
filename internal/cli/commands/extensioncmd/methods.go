@@ -147,11 +147,16 @@ func moduleOf(
 ) (string, string, error) {
 	text, err := r.Execute(ctx, "go", "-C", dir, "list", "-m", "-f", "{{.Path}}\t{{.Dir}}")
 	if err != nil {
-		return "", "", fmt.Errorf(
-			"%s is not in a Go module: run osapi extension generate in the module "+
-				"of the extension: %w", dir, err)
+		return "", "", fmt.Errorf("read the module of %s: %w", dir, err)
 	}
 	module, modDir, _ := strings.Cut(strings.TrimSpace(string(text)), "\t")
+	// Outside a module, go list -m exits 0 with command-line-arguments and
+	// no directory.
+	if modDir == "" {
+		return "", "", fmt.Errorf(
+			"%s is not in a Go module: run osapi extension generate in the module "+
+				"of the extension", dir)
+	}
 	if module == osapiModule {
 		return "", "", errors.New(
 			"this is the osapi module: run go generate ./... in osapi, not osapi extension generate",
