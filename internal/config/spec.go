@@ -37,7 +37,7 @@ func Spec() guide.Spec {
 	s.Terms = append(s.Terms, guide.Term{
 		Kind: guide.KindNotYet,
 		Name: "Extensions",
-		Does: "A key of an extension. The config file has the keys of the parts of this binary, and osapi loads no part from a different module.",
+		Does: "A key of an extension that this binary does not have. The config file has the keys of the parts of this binary, the parts of its extensions too, and a key of a part that a different build has is not a key.",
 		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 	})
 

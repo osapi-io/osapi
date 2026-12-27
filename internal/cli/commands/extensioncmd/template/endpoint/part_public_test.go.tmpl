@@ -1,0 +1,39 @@
+package {{.Package}}_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"{{.Module}}/{{.Package}}"
+)
+
+type {{.Title}}PublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *{{.Title}}PublicTestSuite) TestGet() {
+	tests := []struct {
+		name         string
+		validateFunc func(out {{.Package}}.List, err error)
+	}{
+		{
+			name: "when list is sent, the items are the answer",
+			validateFunc: func(out {{.Package}}.List, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"hello"}, out.Items)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc({{.Package}}.Get(context.Background(), {{.Package}}.Deps{}, {{.Package}}.ListInput{}))
+		})
+	}
+}
+
+func Test{{.Title}}PublicTestSuite(t *testing.T) {
+	suite.Run(t, new({{.Title}}PublicTestSuite))
+}

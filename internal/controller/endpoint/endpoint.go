@@ -430,6 +430,18 @@ func Lookup(
 	return registry[name]
 }
 
+// RegisteredBy is the package that registered the group with name, or ""
+// when no package registered it. osapi extension list reads it for the
+// module of an extension's group.
+func RegisteredBy(
+	name string,
+) string {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+
+	return registeredBy[name]
+}
+
 // Unregister removes the group with name from the registry. A test that
 // registers one of its own removes it when it ends, so that a second run
 // of the test registers it again.

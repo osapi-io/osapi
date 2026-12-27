@@ -25,6 +25,7 @@ import (
 	"io"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/extensiontest"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
@@ -104,7 +105,7 @@ func (s *CollectorsPublicTestSuite) TestList() {
 				}
 			},
 			validateFunc: func(specs []collectors.Spec, err error) {
-				s.EqualError(err, "osapi agent extension get --name test.raid: no catalog")
+				s.EqualError(err, "osapi extension get --name test.raid: no catalog")
 				s.Nil(specs)
 			},
 		},
@@ -163,7 +164,7 @@ func (s *CollectorsPublicTestSuite) TestExtensions() {
 				}
 			},
 			validateFunc: func(specs []collectors.Spec, err error) {
-				s.EqualError(err, "osapi agent extension get --name test.raid: no catalog")
+				s.EqualError(err, "osapi extension get --name test.raid: no catalog")
 				s.Nil(specs)
 			},
 		},
@@ -205,7 +206,7 @@ func (s *CollectorsPublicTestSuite) TestExtensionItems() {
 				}
 			},
 			validateFunc: func(items []collectors.Item, err error) {
-				s.EqualError(err, "osapi agent extension list: no catalog")
+				s.EqualError(err, "osapi extension list: no catalog")
 				s.Nil(items)
 			},
 		},
@@ -217,6 +218,82 @@ func (s *CollectorsPublicTestSuite) TestExtensionItems() {
 				collectors.SetNewExtensionCommandFn(tc.command)
 			}
 			tc.validateFunc(collectors.ExtensionItems())
+		})
+	}
+}
+
+func (s *CollectorsPublicTestSuite) TestExtensionProblems() {
+	tests := []struct {
+		name         string
+		validateFunc func(problems []extensiontest.Problem)
+	}{
+		{
+			name: "when each gohai extension of the binary passes each rule, there is no problem",
+			validateFunc: func(problems []extensiontest.Problem) {
+				s.Empty(problems)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(collectors.ExtensionProblems())
+		})
+	}
+}
+
+func (s *CollectorsPublicTestSuite) TestCreate() {
+	tests := []struct {
+		name         string
+		command      func() *cobra.Command
+		validateFunc func(paths []string, err error)
+	}{
+		{
+			name: "when gohai writes the module, each path is in the module",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "extension",
+					DisableFlagParsing: true,
+					RunE: func(c *cobra.Command, args []string) error {
+						s.Equal([]string{
+							"create", "--name", "acme.raid", "--dir", "acme-raid",
+							"--module", "example.com/acme/gohai-raid", "--json",
+						}, args)
+						_, err := io.WriteString(c.OutOrStdout(),
+							`{"files":[{"path":"acme-raid/go.mod"},{"path":"README.md"}]}`)
+
+						return err
+					},
+				}
+			},
+			validateFunc: func(paths []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"go.mod", "README.md"}, paths)
+			},
+		},
+		{
+			name: "when gohai's create fails, it is the error",
+			command: func() *cobra.Command {
+				return &cobra.Command{
+					Use:                "extension",
+					DisableFlagParsing: true,
+					RunE:               func(*cobra.Command, []string) error { return errors.New("taken") },
+				}
+			},
+			validateFunc: func(paths []string, err error) {
+				s.ErrorContains(err, "osapi extension create --name acme.raid")
+				s.ErrorContains(err, "taken")
+				s.Nil(paths)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			collectors.SetNewExtensionCommandFn(tc.command)
+			tc.validateFunc(
+				collectors.Create("acme.raid", "acme-raid", "example.com/acme/gohai-raid"),
+			)
 		})
 	}
 }
@@ -368,7 +445,7 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 			},
 			wantDoes: "Returns disks. Read it with collector.Of[raid.Info].Collect(ctx, h.Sources(), nil).",
 			wantWhen: "An example's fake host gives, on debian: Exists for /proc/mdstat. With content, " +
-				"it reads more under those paths. osapi agent extension get --name acme.raid shows it in full; " +
+				"it reads more under those paths. osapi extension get --name acme.raid shows it in full; " +
 				"gohai-raid is its package.",
 		},
 	}

@@ -18,8 +18,8 @@ The gohai docs have the steps. Do them first:
 - [The page of gohai extensions](https://github.com/osapi-io/gohai/blob/main/docs/extensions.md)
   writes and tests an extension.
 - [Start an extension](https://github.com/osapi-io/gohai/blob/main/docs/extensions.md#start-an-extension)
-  tells how to use `gohai extension create`. `osapi agent extension create`
-  writes the same module.
+  tells how to use `gohai extension create`.
+  `osapi extension create --kind collector` writes the same module.
 - [Build a gohai binary with it](https://github.com/osapi-io/gohai/blob/main/docs/extensions.md#build-a-gohai-binary-with-it)
   tells how to try the extension with `gohai xbuild`.
 
@@ -68,18 +68,18 @@ that runs them:
 ```bash
 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 -o ./dist/osapi
 ./dist/osapi version
-./dist/osapi agent extension list
-./dist/osapi agent extension get --name acme.raid
-./dist/osapi agent extension validate --json
+./dist/osapi extension list
+./dist/osapi extension get --name acme.raid
+./dist/osapi extension validate --json
 ./dist/osapi dsl behavior validate --json
 ```
 
 `version` lists the extensions of the binary, with the module and the version of
 each.
 
-`agent extension validate` exits 1 when the extension breaks a rule of gohai,
-with each problem and its fix. `get` shows the fields of the fact, and the files
-and the commands that the extension reads, also the reads that it declares for a
+`extension validate` exits 1 when the extension breaks a rule of gohai, with
+each problem and its fix. `get` shows the fields of the fact, and the files and
+the commands that the extension reads, also the reads that it declares for a
 host with content. The policy of the agent lets it read them
 ([The policy of the agent](secure/least-privilege.md#the-policy-of-the-agent)).
 `dsl behavior validate` exits 1 when the policy cannot have a read, such as a

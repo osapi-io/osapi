@@ -18,17 +18,92 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package extensioncmd is the extension group: osapi extension generate, which
-// runs the generators of osapi in an extension module.
+// Package extensioncmd is the extension group: the commands that list,
+// describe, check and start the extensions of this binary, and osapi
+// extension generate, which runs the generators of osapi in an extension
+// module.
 package extensioncmd
 
 import "github.com/osapi-io/osapi/internal/cli/command"
 
-// Group is the extension group's definition: the commands of an author of an
-// extension of osapi.
+// Group is the extension group's definition.
 var Group = command.Register(command.Define(
-	"extension", "Generate the code of an extension module of osapi, for authors",
+	"extension", "List, describe, validate, start and generate the extensions this binary has",
+	command.Long("An extension is code from outside osapi that a build of osapi xbuild\n"+
+		"compiles in: a behavior, an endpoint group or a reconciler of osapi, or a\n"+
+		"collector of gohai. Its name is <vendor>.<name>, with a dot, which no\n"+
+		"built-in has. list, get and validate read the extensions of the binary.\n"+
+		"Thus what they print always agrees with the build that you run. create\n"+
+		"writes a new extension module, and generate writes its generated code."),
 	command.Uses[Deps](),
+	command.SubDoc("spec", "Print the parts of an extension"),
+	command.Method[ListInput, ListOutput]("list").
+		Short("List the extensions: kind, module and module version").
+		Long("Each extension that the binary has: each collector of gohai, then each\n"+
+			"behavior, endpoint group and reconciler of osapi, with the module and the\n"+
+			"version of the module that it comes from, from the build information of\n"+
+			"the binary. A module of a directory, such as a --with <package>=<dir> of\n"+
+			"osapi xbuild, has the version (devel). osapi version lists the same\n"+
+			"extensions.").
+		Example("").
+		Prints(sampleList).
+		Example("--json").
+		Handle(List),
+	command.Method[GetInput, GetOutput]("get").
+		Short("Show an extension: its kind, its module, whether it needs root, and its fact").
+		Long("Privileged is whether the extension needs the privileges of root: a\n"+
+			"behavior that reaches root, or a collector with a read that only root can\n"+
+			"do. A collector has the fields of its fact and what it reads on each\n"+
+			"platform. More are the commands that show the rest of a part of osapi.").
+		Example("--name acme.hello").
+		Prints(sampleGet).
+		Example("--name acme.raid --json").
+		Fails("no name", GetInput{}).
+		Handle(Get),
+	command.Method[SpecInput, SpecOutput]("get").
+		Sub("spec").
+		Short("Print each part of an extension, what it does and when to use it").
+		Long("Each part, by kind: the parts that an extension can have, its name, the\n"+
+			"steps from a new module to a build, and the checks. The last kind is what\n"+
+			"osapi does not support yet: stop there, and tell the person. --json has\n"+
+			"the kinds, each with its terms.").
+		Example("").
+		Prints(sampleSpec).
+		Example("--json").
+		Handle(Spec),
+	command.Method[ValidateInput, ValidateOutput]("validate").
+		Short("Check every extension of this binary against the rules of its kind").
+		Long("It checks each behavior, endpoint group and reconciler of an extension\n"+
+			"with the rules of osapi dsl behavior, endpoint and reconciler validate,\n"+
+			"and each collector with the rules of gohai extension validate. It prints\n"+
+			"each problem with its extension, its kind and its rule, then the fix of\n"+
+			"each rule, and exits 1 when a rule fails.").
+		Example("").
+		Prints(sampleValidate).
+		Example("--json").
+		Handle(Validate),
+	command.Method[CreateInput, CreateOutput]("create").
+		Short("Write an extension module: the part, its test, a tool directive and CI").
+		Long("It writes a module with one part of the kind: go.mod, with a tool\n"+
+			"directive that pins osapi, the definition of the part and its test, a\n"+
+			"package that imports the part, for osapi xbuild --with, and a CI workflow\n"+
+			"that fails on stale generated code. Then it runs go mod tidy, so the go\n"+
+			"command must be on PATH. It refuses a directory that has one of the\n"+
+			"files. Then run go tool osapi extension generate, and go test ./...\n"+
+			"passes with no change.\n\n"+
+			"The module requires the version of this osapi. go get cannot fetch the\n"+
+			"version of a development build of osapi: give --osapi-path for a\n"+
+			"checkout of osapi, or --osapi-version for a release.\n\n"+
+			"A collector is a gohai extension, so gohai extension create writes its\n"+
+			"module, which pins gohai.").
+		Example("--name acme.hello --kind behavior").
+		Prints(sampleCreate).
+		Example("--name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json").
+		Fails("no name", CreateInput{Kind: kindBehavior}).
+		Fails("no kind", CreateInput{Name: sampleName}).
+		Fails("a kind that is not one", CreateInput{Name: sampleName, Kind: "loop"}).
+		NoAudit("writes a new extension module that the author names, which is not a state of osapi").
+		Handle(Create),
 	command.Method[GenerateInput, GenerateOutput]("generate").
 		Short("Run the generators of osapi in an extension module").
 		Long("An extension module defines its behaviors and its endpoint groups on\n"+

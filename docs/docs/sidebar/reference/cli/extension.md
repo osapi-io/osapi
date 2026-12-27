@@ -6,15 +6,69 @@ title: osapi extension
 
 # osapi extension
 
-Generate the code of an extension module of osapi, for authors.
+List, describe, validate, start and generate the extensions this binary has.
 `osapi dsl command get --name extension` shows the same.
 
 ## Group
 
-|             |                                                                |
-| ----------- | -------------------------------------------------------------- |
-| Name        | extension                                                      |
-| Description | Generate the code of an extension module of osapi, for authors |
+|             |                                                                             |
+| ----------- | --------------------------------------------------------------------------- |
+| Name        | extension                                                                   |
+| Description | List, describe, validate, start and generate the extensions this binary has |
+
+## [osapi extension list](../../usage/cli/extension/list.md)
+
+|             |                                                      |
+| ----------- | ---------------------------------------------------- |
+| Method      | list                                                 |
+| Description | List the extensions: kind, module and module version |
+
+## [osapi extension get](../../usage/cli/extension/get.md)
+
+|             |                                                                              |
+| ----------- | ---------------------------------------------------------------------------- |
+| Method      | get                                                                          |
+| Description | Show an extension: its kind, its module, whether it needs root, and its fact |
+| Refuses     | no name                                                                      |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE | HELP                                                                  |
+| ------ | ------ | -------- | --------------------------------------------------------------------- |
+| --name | string | required | The extension, &lt;vendor&gt;.&lt;name&gt;, from osapi extension list |
+
+## [osapi extension spec get](../../usage/cli/extension/spec/get.md)
+
+|             |                                                                  |
+| ----------- | ---------------------------------------------------------------- |
+| Method      | spec get                                                         |
+| Description | Print each part of an extension, what it does and when to use it |
+
+## [osapi extension validate](../../usage/cli/extension/validate.md)
+
+|             |                                                                    |
+| ----------- | ------------------------------------------------------------------ |
+| Method      | validate                                                           |
+| Description | Check every extension of this binary against the rules of its kind |
+
+## [osapi extension create](../../usage/cli/extension/create.md)
+
+|             |                                                                        |
+| ----------- | ---------------------------------------------------------------------- |
+| Method      | create                                                                 |
+| Description | Write an extension module: the part, its test, a tool directive and CI |
+| Refuses     | no name, no kind, a kind that is not one                               |
+
+### Flags (6)
+
+| FLAG            | TYPE   | VALIDATE                                              | HELP                                                                                                                             |
+| --------------- | ------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| --name          | string | required                                              | The name of the extension, &lt;vendor&gt;.&lt;name&gt;, such as acme.hello                                                       |
+| --kind          | string | required,oneof=behavior endpoint reconciler collector | The kind of the extension: behavior, endpoint, reconciler or collector                                                           |
+| --dir           | string | omitempty                                             | The directory to write, which has no go.mod (default: &lt;vendor&gt;-&lt;name&gt;)                                               |
+| --module        | string | omitempty                                             | The module path of the extension (default: example.com/&lt;vendor&gt;/osapi-&lt;name&gt;, or gohai-&lt;name&gt; for a collector) |
+| --osapi-version | string | omitempty                                             | The version of osapi that the module requires (default: the version of this osapi)                                               |
+| --osapi-path    | string | omitempty                                             | A checkout of osapi, which the module uses with a replace directive                                                              |
 
 ## [osapi extension generate](../../usage/cli/extension/generate.md)
 

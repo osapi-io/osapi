@@ -138,9 +138,9 @@ var Group = command.Register(command.Define(
 			"calls a required behavior, the tests fail the rule `used`.\n\n"+
 			"`--path` is an osapi checkout: a directory with a `go.mod` whose first line is\n"+
 			"`"+checkout.Marker+"`, such as a clone of osapi-io/osapi. It\n"+
-			"refuses a different directory with `is not an osapi checkout`. osapi cannot\n"+
-			"load a behavior from a different module yet, so the binary alone cannot\n"+
-			"build a behavior.").
+			"refuses a different directory with `is not an osapi checkout`. A behavior of\n"+
+			"an extension is in a module of its own: `osapi extension create --kind\n"+
+			"behavior` writes one with the binary alone.").
 		Example(`--name motd --description "The message shown at login"`).
 		Prints(sampleCreate).
 		Example(`--name motd --description "The message shown at login" --path ~/src/osapi`).

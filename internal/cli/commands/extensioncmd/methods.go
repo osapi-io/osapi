@@ -33,12 +33,146 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 )
 
+// ErrNotFound is a name that no extension of the binary has.
+var ErrNotFound = errors.New("no such extension")
+
+// List is each extension of this binary.
+func List(
+	_ context.Context,
+	d Deps,
+	_ ListInput,
+) (ListOutput, error) {
+	items, err := d.Items()
+
+	return ListOutput{Items: items}, err
+}
+
+// Get is the extension of this binary with the name of in.
+func Get(
+	_ context.Context,
+	d Deps,
+	in GetInput,
+) (GetOutput, error) {
+	items, err := d.Items()
+	if err != nil {
+		return GetOutput{}, err
+	}
+	i := slices.IndexFunc(items, func(it collectors.Item) bool { return it.Name == in.Name })
+	if i < 0 {
+		return GetOutput{}, fmt.Errorf(
+			"%w: %s; osapi extension list has each one", ErrNotFound, in.Name)
+	}
+	it := items[i]
+	out := GetOutput{
+		Name: it.Name, Kind: it.Kind, Module: it.Module, ModuleVersion: it.ModuleVersion,
+		More: []Step{},
+	}
+	dsl := "osapi dsl " + it.Kind
+	switch it.Kind {
+	case kindCollector:
+		specs, err := d.CollectorSpecs()
+		if err != nil {
+			return GetOutput{}, err
+		}
+		for _, spec := range specs {
+			if spec.Name == it.Name {
+				out.Privileged = spec.Privilege.Needs != ""
+				out.Fields, out.Reads = spec.Fields, spec.Reads
+			}
+		}
+
+		return out, nil
+	case kindBehavior:
+		out.Privileged = behavior.Lookup(it.Name).ReachesRoot()
+		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
+	}
+	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
+
+	return out, nil
+}
+
+// Spec is each part of an extension, by kind.
+func Spec(
+	_ context.Context,
+	_ Deps,
+	_ SpecInput,
+) (SpecOutput, error) {
+	return SpecOutput{Kinds: extensionSpec.Sections()}, nil
+}
+
+// Validate is each problem of each extension of this binary, by the rules
+// of its kind. It fails when one breaks a rule.
+func Validate(
+	_ context.Context,
+	d Deps,
+	_ ValidateInput,
+) (ValidateOutput, error) {
+	items, err := d.Items()
+	if err != nil {
+		return ValidateOutput{}, err
+	}
+	var problems []Problem
+	for _, p := range d.CollectorProblems() {
+		problems = append(problems, Problem{
+			Extension: p.Extension,
+			Kind:      kindCollector,
+			Rule:      p.Rule,
+			Message:   p.Message,
+			Fix:       p.Fix,
+		})
+	}
+	for _, p := range parts() {
+		switch p.kind {
+		case kindBehavior:
+			for _, b := range behavior.ValidateBehavior(behavior.Lookup(p.name)) {
+				problems = append(problems, Problem{
+					Extension: p.name, Kind: p.kind, Method: b.Method,
+					Rule: b.Rule, Message: b.Message, Fix: b.Fix,
+				})
+			}
+		case kindEndpoint:
+			for _, g := range endpoint.Validate(endpoint.Lookup(p.name)) {
+				problems = append(problems, Problem{
+					Extension: p.name, Kind: p.kind, Method: g.Method,
+					Rule: g.Rule, Message: g.Message, Fix: g.Fix,
+				})
+			}
+		default:
+			for _, r := range reconciler.Validate(reconciler.Lookup(p.name)) {
+				problems = append(problems, Problem{
+					Extension: p.name, Kind: p.kind, Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+				})
+			}
+		}
+	}
+	out := ValidateOutput{Extensions: len(items), Problems: problems, Valid: len(problems) == 0}
+	if out.Valid {
+		return out, nil
+	}
+	// Two kinds can have a rule of one name, such as methods, with a fix of
+	// each kind.
+	out.Fixes = map[string]any{}
+	for _, p := range problems {
+		out.Fixes[p.Kind+" "+p.Rule] = p.Fix
+	}
+
+	return out, command.Fail()
+}
+
 // tracerName names the spans of osapi extension.
 const tracerName = "osapi-extension"
+
+// goTest is the step that runs the tests of a module.
+const goTest = "go test ./..."
 
 // osapiModule is the module of osapi, which the program of the generators
 // builds from.
@@ -146,7 +280,7 @@ func Generate(
 		return GenerateOutput{}, err
 	}
 	out.Next = []Step{
-		{Step: "go test ./..."},
+		{Step: goTest},
 		{Step: "git add each gen directory, and commit"},
 		xbuildStep,
 	}
@@ -163,9 +297,9 @@ func partsOf(
 		kind  string
 		names []string
 	}{
-		{"behavior", found.Behaviors},
-		{"endpoint group", found.Groups},
-		{"reconciler", found.Reconcilers},
+		{kindBehavior, found.Behaviors},
+		{kindEndpoint, found.Groups},
+		{kindReconciler, found.Reconcilers},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

@@ -38,6 +38,7 @@ import (
 
 	"github.com/osapi-io/gohai/cmd"
 	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/extensiontest"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/cobra"
 
@@ -50,8 +51,10 @@ const Kind = "collector"
 // CommandPath is where osapi mounts gohai's collector command.
 const CommandPath = "osapi agent collector"
 
-// ExtensionCommandPath is where osapi mounts gohai's extension command.
-const ExtensionCommandPath = "osapi agent extension"
+// ExtensionCommandPath is the command that gohai's extension command stands
+// for: osapi extension, which lists and checks the gohai extensions with the
+// parts of osapi. The errors of gohai's command name it.
+const ExtensionCommandPath = "osapi extension"
 
 // listFn is List, which a test replaces.
 var listFn = List
@@ -68,9 +71,9 @@ func NewCommand() *cobra.Command {
 // newExtensionCommandFn is NewExtensionCommand, which a test replaces.
 var newExtensionCommandFn = NewExtensionCommand
 
-// NewExtensionCommand is gohai's extension command, mounted at
-// ExtensionCommandPath. It shows and checks the gohai extensions of the
-// binary, and Extensions reads each one from it.
+// NewExtensionCommand is gohai's extension command, at
+// ExtensionCommandPath. Extensions, ExtensionItems and Create run it for the
+// gohai extensions.
 func NewExtensionCommand() *cobra.Command {
 	return cmd.NewExtensionCommand(ExtensionCommandPath)
 }
@@ -103,6 +106,39 @@ func ExtensionItems() ([]Item, error) {
 	}
 
 	return list.Items, nil
+}
+
+// ExtensionProblems are the rules that the gohai extensions of the binary
+// break, as gohai extension validate checks them.
+func ExtensionProblems() []extensiontest.Problem {
+	return extensiontest.Problems(gohai.Extensions()...)
+}
+
+// Create writes the module of the gohai extension name in dir, with the
+// module path module, with gohai's extension create, and gives the path in
+// the module of each file that it wrote or kept. gohai's create runs go mod
+// tidy and go tool gohai skill install in the module.
+func Create(
+	name string,
+	dir string,
+	module string,
+) ([]string, error) {
+	var created struct {
+		Files []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	err := run(ExtensionCommandPath, newExtensionCommandFn(), &created,
+		"create", "--name", name, "--dir", dir, "--module", module)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(created.Files))
+	for _, f := range created.Files {
+		paths = append(paths, strings.TrimPrefix(f.Path, dir+"/"))
+	}
+
+	return paths, nil
 }
 
 // ExtensionNames are the names of the gohai extensions of the binary, in

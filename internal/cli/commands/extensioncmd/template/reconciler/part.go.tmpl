@@ -1,0 +1,31 @@
+// Package {{.Package}} is the reconciler {{.Name}}.
+package {{.Package}}
+
+import (
+	"context"
+	"time"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
+)
+
+// Reconciler is the definition of {{.Name}}.
+var Reconciler = reconciler.Register(reconciler.Define(
+	"{{.Name}}",
+	"Does nothing each minute.",
+	Reconcile,
+	reconciler.Kind("{{.Type}}"),
+	reconciler.Every(time.Minute),
+))
+
+// Deps is what Reconcile uses. The controller gives a reconciler of an
+// extension no deps, so it has no field.
+type Deps struct{}
+
+// Reconcile does nothing.
+func Reconcile(
+	_ context.Context,
+	_ Deps,
+	_ reconciler.Request,
+) (reconciler.Result, error) {
+	return reconciler.Result{}, nil
+}

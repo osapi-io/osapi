@@ -474,6 +474,13 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 			},
 		},
 		{
+			name: "when a package registers the group, it is that package, and no other name has one",
+			validateFunc: func() {
+				s.Equal(pkg, endpoint.RegisteredBy("zzregistry"))
+				s.Empty(endpoint.RegisteredBy("zznone"))
+			},
+		},
+		{
 			name: "when a group is registered twice, it is a wiring error, and the first stays",
 			validateFunc: func() {
 				s.Require().NoError(wiring.Take())

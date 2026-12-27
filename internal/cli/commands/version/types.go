@@ -37,8 +37,8 @@ type Info struct {
 	Platform  string   `                json:"platform"`
 	Compiler  string   `                json:"compiler"                      render:"-"`
 	ModuleSum string   `                json:"module_checksum"               render:"-"`
-	// Extensions are the extensions that the binary has, with the shape of
-	// an item of extension list: the gohai extensions that osapi xbuild
-	// compiled in.
+	// Extensions are the extensions that the binary has, as osapi extension
+	// list gives them: the gohai extensions and the parts of osapi that osapi
+	// xbuild compiled in.
 	Extensions []collectors.Item `json:"extensions"`
 }

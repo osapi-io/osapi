@@ -1,0 +1,79 @@
+// Package {{.Package}} is the behavior {{.Name}}: the {{.Package}} of a host,
+// in a file.
+package {{.Package}}
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+
+	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// path is the file that the behavior reads.
+const path = "/etc/{{.Vendor}}/{{.Package}}"
+
+// Behavior is the definition of {{.Name}}.
+var Behavior = behavior.Register(behavior.Define(
+	"{{.Name}}", "The {{.Package}} of the host",
+	behavior.Node,
+	behavior.API,
+	behavior.CLI,
+	behavior.Area(types.AreaConfig),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.Read("get", Get).
+		Describe("Get the {{.Package}} of the host").
+		Example("A host with a {{.Package}}", GetInput{}, Entry{Text: "hello\n"},
+			behavior.Exists(path, "hello\n"),
+		).
+		Example("A host with no {{.Package}}", GetInput{}, Entry{}),
+))
+
+// GetInput is the input of get.
+type GetInput struct{}
+
+// Entry is the {{.Package}} of the host.
+type Entry struct {
+	Text string `json:"text" doc:"The text of the file, or empty when the host has none"`
+}
+
+// Provider reads the {{.Package}} of the host.
+type Provider interface {
+	Read(ctx context.Context) (string, error)
+}
+
+// Get reads the {{.Package}} of the host.
+func Get(
+	ctx context.Context,
+	p Provider,
+	_ GetInput,
+) (Entry, error) {
+	text, err := p.Read(ctx)
+
+	return Entry{Text: text}, err
+}
+
+type linux struct {
+	fs avfs.VFS
+}
+
+// newLinux builds the provider of a Linux host.
+func newLinux(
+	h behavior.Host,
+) (Provider, error) {
+	return &linux{fs: h.FS}, nil
+}
+
+func (l *linux) Read(
+	_ context.Context,
+) (string, error) {
+	data, err := l.fs.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+
+	return string(data), err
+}

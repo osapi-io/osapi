@@ -227,6 +227,32 @@ func (s *RegistryPublicTestSuite) TestLookup() {
 	}
 }
 
+func (s *RegistryPublicTestSuite) TestRegisteredBy() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a package registers the behavior, it is that package",
+			validateFunc: func() {
+				behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
+				s.Equal("github.com/osapi-io/osapi/internal/behavior_test",
+					behavior.RegisteredBy("sysctl"))
+			},
+		},
+		{
+			name: "when no package registers the name, it is empty",
+			validateFunc: func() {
+				s.Empty(behavior.RegisteredBy("nope"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func (s *RegistryPublicTestSuite) TestReset() {
 	tests := []struct {
 		name string
