@@ -108,6 +108,39 @@ func Tag(
 	return option{endpoint.Tag(name, display, doc)}
 }
 
+// CommandLong is the rest of the help of the command of the group, after
+// its one line, such as what most of its commands read.
+func CommandLong(
+	text string,
+) Option {
+	return option{endpoint.CommandLong(text)}
+}
+
+// SubDoc is the one line of help of the command that the Sub segment
+// makes, such as stale in osapi client file stale.
+func SubDoc(
+	segment string,
+	short string,
+) Option {
+	return option{endpoint.SubDoc(segment, short)}
+}
+
+// Doc describes T, a named type of the group, in its schema.
+func Doc[T any](
+	doc string,
+) Option {
+	return option{endpoint.Doc[T](doc)}
+}
+
+// Example gives the field of T with the JSON name field its example, such
+// as a JSON document, which a struct tag cannot hold.
+func Example[T any](
+	field string,
+	example string,
+) Option {
+	return option{endpoint.Example[T](field, example)}
+}
+
 // Uses names D, the struct of what the handlers of the group use, such as
 // a store. The controller gives one D when it starts, and a test gives one
 // with fakes. Each handler takes it as its second argument.

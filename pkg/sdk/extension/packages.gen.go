@@ -849,6 +849,21 @@ func Packages() []PackageSpec {
 		Doc:  "Package endpoint is the DSL of an osapi endpoint group: the routes of the\ncontroller that are not the methods of a behavior, such as the Cluster\nspec. A group is a Go value, and osapi builds each other part from it: the\nroutes, the permission of each one, the API spec, the CLI commands and\ntheir docs pages.\n\nThe built-in groups of osapi and the groups of an extension are written\nwith this package in the same way:\n\n\tvar Group = endpoint.Register(endpoint.Define(\n\t\t\"acme.notes\", \"The notes of the fleet\",\n\t\tendpoint.Area(types.AreaFleet),\n\t\tendpoint.Tag(\"acme_notes\", \"Notes\", \"Read the notes of the fleet.\"),\n\t\tendpoint.Uses[Deps](),\n\t\tendpoint.Get[GetInput, Notes](\"get\").\n\t\t\tHandle(Get).\n\t\t\tID(\"GetAcmeNotes\").\n\t\t\tDescribe(\"Get the notes\").\n\t\t\tReturns(\"The notes.\"),\n\t))\n\nA method is a function of its deps, its input and its output: Handle\nnames it. The controller gives the deps of the group, the struct that\nUses names, when it starts.",
 		Name: "endpoint",
 		Names: []NameSpec{{
+			Decl: "func Answer(code int) error",
+			Doc:  "Answer is the error that a method returns with its output, to answer code with that output: a status that Answers adds, such as the 503 of a probe.",
+			Kind: "func",
+			Name: "Answer",
+		}, {
+			Decl: "func Errorf(sentinel error, format string, args ...any) error",
+			Doc:  "Errorf is an error whose text is the message, and that errors.Is matches to sentinel. A handler returns it to answer with the status that Errors maps sentinel to, and with a message that names what it was called with, such as no pending agent with hostname \"web-01\".",
+			Kind: "func",
+			Name: "Errorf",
+		}, {
+			Decl: "func Internal(msg string, cause error) error",
+			Doc:  "Internal is a failure of the controller whose cause stays out of the answer: the caller gets msg and a 500, and the log gets the cause, such as the address of a backend that the controller could not read.",
+			Kind: "func",
+			Name: "Internal",
+		}, {
 			Decl: "type Error struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "Error is an error that a method returns, with its status and a sentence that says when it occurs. The method matches it with errors.Is.",
 			Kind: "type",
@@ -878,6 +893,11 @@ func Packages() []PackageSpec {
 			Doc:  "Unavailable answers err with 503: the controller cannot do it now, such as when the config turns the thing off.",
 			Kind: "func",
 			Name: "Unavailable",
+		}, {
+			Decl: "func (Error).Because(reason github.com/osapi-io/osapi/pkg/sdk/types.Reason) Error",
+			Doc:  "Because is e with reason in place of the reason of its status, such as not_managed for a 409 of a thing that osapi did not deploy.",
+			Kind: "method",
+			Name: "Error.Because",
 		}, {
 			Decl: "type Group struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "Group is a defined endpoint group. Define makes one, and Register adds it to osapi.",
@@ -924,20 +944,40 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Put",
 		}, {
+			Decl: "func (*Method).Action(segment string) *Method",
+			Doc:  "Action puts a segment after the key, such as drain in /api/agent/{hostname}/drain.",
+			Kind: "method",
+			Name: "Method.Action",
+		}, {
 			Decl: "func (*Method).AdminOnly() *Method",
 			Doc:  "AdminOnly gives the permission of the method only to the admin role.",
 			Kind: "method",
 			Name: "Method.AdminOnly",
+		}, {
+			Decl: "func (*Method).Answers(code int, doc string) *Method",
+			Doc:  "Answers adds a status that the method answers with its output, not with an error, such as the 503 of a probe whose body says what failed. The handler returns its output with Answer(code).",
+			Kind: "method",
+			Name: "Method.Answers",
 		}, {
 			Decl: "func (*Method).Check(words string, flags string, pathsAndWants ...any) *Method",
 			Doc:  "Check gives the last Example a read that shows its result: the words of the command after osapi, its flags, and pairs of a path in its --json output and the value that it wants. The integration test runs it.",
 			Kind: "method",
 			Name: "Method.Check",
 		}, {
+			Decl: "func (*Method).CheckFails(words string, flags string, errorText string) *Method",
+			Doc:  "CheckFails gives the last Example a read that fails with errorText, such as not found: the example removed the thing that the read names.",
+			Kind: "method",
+			Name: "Method.CheckFails",
+		}, {
 			Decl: "func (*Method).Command(short string, long string) *Method",
 			Doc:  "Command is the help of the CLI command of the method: its one line, and the rest. The spec is for a caller of the API, and the command is for a person at a shell.",
 			Kind: "method",
 			Name: "Method.Command",
+		}, {
+			Decl: "func (*Method).CommandSub(word string) *Method",
+			Doc:  "CommandSub puts the CLI command under a word that is not in the path, such as vault in osapi client secret vault list.",
+			Kind: "method",
+			Name: "Method.CommandSub",
 		}, {
 			Decl: "func (*Method).Describe(summary string) *Method",
 			Doc:  "Describe is what the method does, in one line, such as \"Get the Cluster spec\".",
@@ -974,20 +1014,75 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Method.ID",
 		}, {
+			Decl: "func (*Method).Key(fields ...string) *Method",
+			Doc:  "Key names the path fields of the key, in the order of the path, such as Key(\"vault\", \"key\") for /api/secret/{vault}/{key}. Without it, the key is the one input field tagged in:\"path\".",
+			Kind: "method",
+			Name: "Method.Key",
+		}, {
+			Decl: "func (*Method).Location(fields ...string) *Method",
+			Doc:  "Location names the fields of the output that hold the ID of the thing that a 201 made. The Location header of the answer is the path of the group and the value of each field, joined by /.",
+			Kind: "method",
+			Name: "Method.Location",
+		}, {
+			Decl: "func (*Method).NoCheck(why string) *Method",
+			Doc:  "NoCheck says why no read shows the result of the examples of the method, for a write whose result no command reads back.",
+			Kind: "method",
+			Name: "Method.NoCheck",
+		}, {
+			Decl: "func (*Method).NoCommand() *Method",
+			Doc:  "NoCommand gives the method no CLI command: a program calls it, not a person. Its route, its spec and its SDK method stay.",
+			Kind: "method",
+			Name: "Method.NoCommand",
+		}, {
+			Decl: "func (*Method).Notes(text string) *Method",
+			Doc:  "Notes adds a Notes section to the page of the CLI command: what a person needs to know that the help does not say.",
+			Kind: "method",
+			Name: "Method.Notes",
+		}, {
+			Decl: "func (*Method).Pages(after string, next string) *Method",
+			Doc:  "Pages makes the method answer one page at a time, by a cursor: after is the query field of the input that names where a page starts, and next is the field of the output that names where the next page starts, empty on the last page.",
+			Kind: "method",
+			Name: "Method.Pages",
+		}, {
+			Decl: "func (*Method).Permission(permission github.com/osapi-io/osapi/pkg/sdk/types.Permission) *Method",
+			Doc:  "Permission names the permission that the method needs, in place of the read or the write permission of the group.",
+			Kind: "method",
+			Name: "Method.Permission",
+		}, {
 			Decl: "func (*Method).Prints(out any) *Method",
 			Doc:  "Prints gives the last Example its output: a value of the output type of the method. The docs page of the command shows it.",
 			Kind: "method",
 			Name: "Method.Prints",
+		}, {
+			Decl: "func (*Method).Public() *Method",
+			Doc:  "Public makes the method need no auth, such as a health probe.",
+			Kind: "method",
+			Name: "Method.Public",
 		}, {
 			Decl: "func (*Method).Returns(doc string) *Method",
 			Doc:  "Returns says what the answer of a success is, such as \"The Cluster spec.\"",
 			Kind: "method",
 			Name: "Method.Returns",
 		}, {
+			Decl: "func (*Method).Says(text string) *Method",
+			Doc:  "Says is what the CLI prints for a method that answers with no body, when it is a state and not the past tense of the method, such as draining.",
+			Kind: "method",
+			Name: "Method.Says",
+		}, {
 			Decl: "func (*Method).Status(code int) *Method",
 			Doc:  "Status is the status code of a success, such as 201 or 204.",
 			Kind: "method",
 			Name: "Method.Status",
+		}, {
+			Decl: "func (*Method).Sub(segment string) *Method",
+			Doc:  "Sub puts a fixed segment after the name of the group, such as pending in /api/agent/pending.",
+			Kind: "method",
+			Name: "Method.Sub",
+		}, {
+			Decl: "func (*Method).Use(name string) *Method",
+			Doc:  "Use names the CLI command apart from the method, whose name is unique in the group: such as list under pending, when the group has a list already.",
+			Kind: "method",
+			Name: "Method.Use",
 		}, {
 			Decl: "type Option interface {\n\t// contains filtered or unexported methods\n}",
 			Doc:  "Option is a part of the definition of a group: its area, its title, its tag, its deps or a method.",
@@ -998,6 +1093,26 @@ func Packages() []PackageSpec {
 			Doc:  "Area puts the group in an area of osapi, which groups its operations in the UI, the SDK and the docs.",
 			Kind: "func",
 			Name: "Area",
+		}, {
+			Decl: "func CommandLong(text string) Option",
+			Doc:  "CommandLong is the rest of the help of the command of the group, after its one line, such as what most of its commands read.",
+			Kind: "func",
+			Name: "CommandLong",
+		}, {
+			Decl: "func Doc[T any](doc string) Option",
+			Doc:  "Doc describes T, a named type of the group, in its schema.",
+			Kind: "func",
+			Name: "Doc",
+		}, {
+			Decl: "func Example[T any](field string, example string) Option",
+			Doc:  "Example gives the field of T with the JSON name field its example, such as a JSON document, which a struct tag cannot hold.",
+			Kind: "func",
+			Name: "Example",
+		}, {
+			Decl: "func SubDoc(segment string, short string) Option",
+			Doc:  "SubDoc is the one line of help of the command that the Sub segment makes, such as stale in osapi client file stale.",
+			Kind: "func",
+			Name: "SubDoc",
 		}, {
 			Decl: "func Tag(name string, display string, doc string) Option",
 			Doc:  "Tag is the tag of each operation of the group in the spec: its name, its name in the docs, and what it is.",
