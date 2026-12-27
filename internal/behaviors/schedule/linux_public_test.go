@@ -31,15 +31,15 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	filemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
-	"github.com/osapi-io/osapi/internal/behaviors/object"
-	objectmocks "github.com/osapi-io/osapi/internal/behaviors/object/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	servicemocks "github.com/osapi-io/osapi/internal/behaviors/service/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	filemocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	objectmocks "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

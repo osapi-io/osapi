@@ -18,55 +18,64 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netconfig_test
+package object_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
-	"github.com/osapi-io/osapi/internal/validation"
+	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object/mocks"
 )
 
-// TypesPublicTestSuite holds the rules of the input to a list that is given
-// and empty, which behavior.Call passes and an example cannot show: JSON
-// drops an empty list of an example.
-type TypesPublicTestSuite struct {
+type MethodsPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *TypesPublicTestSuite) TestRoutesRules() {
+func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
-		name string
-		in   netconfig.UpdateInput
-		// want is the message of the rules that the input breaks, or "".
-		want string
+		name         string
+		validateFunc func()
 	}{
 		{
-			name: "when the routes part is given and empty, it is refused",
-			in:   netconfig.UpdateInput{Name: "eth0", Routes: []netconfig.Route{}},
-			want: "routes: has fewer than 1 items (rule min)",
-		},
-		{
-			name: "when the routes part has a route, it is the one part",
-			in: netconfig.UpdateInput{
-				Name:   "eth0",
-				Routes: []netconfig.Route{{Destination: "203.0.113.0/24", Via: "192.0.2.1"}},
+			name: "when the store has the object, it is the answer",
+			validateFunc: func() {
+				p := mocks.NewMockProvider(gomock.NewController(s.T()))
+				p.EXPECT().Object(gomock.Any(), "a").Return(object.Object{Name: "a"}, nil)
+				got, err := object.Get(context.Background(), p, object.GetInput{Name: "a"})
+				s.Require().NoError(err)
+				s.Equal(object.Object{Name: "a"}, got)
 			},
 		},
 	}
 
 	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestNoObjectStore() {
+	tests := []struct {
+		name string
+		h    behavior.Host
+	}{
+		{name: "an agent with no object store reads none"},
+	}
+
+	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			msg, ok := validation.Struct(context.Background(), tc.in)
-			s.Equal(tc.want, msg)
-			s.Equal(tc.want == "", ok)
+			_, err := internalbehavior.Lookup(object.Behavior.Name()).
+				Provider(internalbehavior.PlatformDebian, tc.h)
+			s.ErrorIs(err, behavior.ErrUnsupported)
 		})
 	}
 }
 
-func TestTypesPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(TypesPublicTestSuite))
+func TestMethodsPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(MethodsPublicTestSuite))
 }

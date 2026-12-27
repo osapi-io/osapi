@@ -18,38 +18,32 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package object_test
+package managedfile_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
-	"go.uber.org/mock/gomock"
 
-	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/object"
-	"github.com/osapi-io/osapi/internal/behaviors/object/mocks"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 
-type MethodsPublicTestSuite struct {
+type BehaviorPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *MethodsPublicTestSuite) TestGet() {
+// TestExamples runs every example and refusal on a fake host with the
+// Debian provider and checks its output and effects.
+func (s *BehaviorPublicTestSuite) TestExamples() {
 	tests := []struct {
 		name         string
 		validateFunc func()
 	}{
 		{
-			name: "when the store has the object, it is the answer",
+			name: "each example holds on each platform",
 			validateFunc: func() {
-				p := mocks.NewMockProvider(gomock.NewController(s.T()))
-				p.EXPECT().Object(gomock.Any(), "a").Return(object.Object{Name: "a"}, nil)
-				got, err := object.Get(context.Background(), p, object.GetInput{Name: "a"})
-				s.Require().NoError(err)
-				s.Equal(object.Object{Name: "a"}, got)
+				extensiontest.Check(s.T(), managedfile.Behavior)
 			},
 		},
 	}
@@ -59,23 +53,6 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	}
 }
 
-func (s *MethodsPublicTestSuite) TestNoObjectStore() {
-	tests := []struct {
-		name string
-		h    behavior.Host
-	}{
-		{name: "an agent with no object store reads none"},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			_, err := internalbehavior.Lookup(object.Behavior.Name()).
-				Provider(internalbehavior.PlatformDebian, tc.h)
-			s.ErrorIs(err, behavior.ErrUnsupported)
-		})
-	}
-}
-
-func TestMethodsPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(MethodsPublicTestSuite))
+func TestBehaviorPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(BehaviorPublicTestSuite))
 }

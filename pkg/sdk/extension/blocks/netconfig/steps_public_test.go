@@ -32,10 +32,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	hostmocks "github.com/osapi-io/osapi/pkg/sdk/extension/behavior/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 )
 
 type StepsPublicTestSuite struct {
@@ -64,8 +64,11 @@ func (s *StepsPublicTestSuite) TestCheckpointStep() {
 				s.Require().NoError(fs.WriteFile(rescue.RescueDir+"/"+job+"/checkpoint",
 					[]byte(tc.file), 0o644))
 			}
-			got, err := netconfig.CheckpointStep(context.Background(), behavior.Host{FS: fs},
-				rescue.CheckpointInput{Job: tc.job})
+			got, err := netconfig.ExportDestroyCheckpoint(
+				context.Background(),
+				behavior.Host{FS: fs},
+				rescue.CheckpointInput{Job: tc.job},
+			)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 

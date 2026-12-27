@@ -23,8 +23,8 @@ package sysctl
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
 // Provider is what each platform implements: linux.go on each Linux

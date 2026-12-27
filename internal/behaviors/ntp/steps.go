@@ -30,9 +30,9 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
 // chronyConf is the config of chrony that osapi adds the confdir line to.

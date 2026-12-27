@@ -18,41 +18,55 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package managedfile_test
+package netconfig_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
+	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 )
 
-type BehaviorPublicTestSuite struct {
+// TypesPublicTestSuite holds the rules of the input to a list that is given
+// and empty, which behavior.Call passes and an example cannot show: JSON
+// drops an empty list of an example.
+type TypesPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestExamples runs every example and refusal on a fake host with the
-// Debian provider and checks its output and effects.
-func (s *BehaviorPublicTestSuite) TestExamples() {
+func (s *TypesPublicTestSuite) TestRoutesRules() {
 	tests := []struct {
-		name         string
-		validateFunc func()
+		name string
+		in   netconfig.UpdateInput
+		// want is the message of the rules that the input breaks, or "".
+		want string
 	}{
 		{
-			name: "each example holds on each platform",
-			validateFunc: func() {
-				extensiontest.Check(s.T(), managedfile.Behavior)
+			name: "when the routes part is given and empty, it is refused",
+			in:   netconfig.UpdateInput{Name: "eth0", Routes: []netconfig.Route{}},
+			want: "routes: has fewer than 1 items (rule min)",
+		},
+		{
+			name: "when the routes part has a route, it is the one part",
+			in: netconfig.UpdateInput{
+				Name:   "eth0",
+				Routes: []netconfig.Route{{Destination: "203.0.113.0/24", Via: "192.0.2.1"}},
 			},
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+		s.Run(tc.name, func() {
+			msg, ok := validation.Struct(context.Background(), tc.in)
+			s.Equal(tc.want, msg)
+			s.Equal(tc.want == "", ok)
+		})
 	}
 }
 
-func TestBehaviorPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(BehaviorPublicTestSuite))
+func TestTypesPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(TypesPublicTestSuite))
 }

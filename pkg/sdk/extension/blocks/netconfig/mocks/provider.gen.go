@@ -13,7 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
-	netconfig "github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	netconfig "github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 	gomock "go.uber.org/mock/gomock"
 )
 

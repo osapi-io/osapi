@@ -29,8 +29,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
 )
 

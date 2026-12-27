@@ -23,9 +23,9 @@ package file
 import (
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
-	"github.com/osapi-io/osapi/internal/behaviors/object"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

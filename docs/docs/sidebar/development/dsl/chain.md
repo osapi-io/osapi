@@ -45,10 +45,24 @@ reload, a call to an outside API. Require the block with Requires, and call it
 with Call. osapi dsl behavior create --requires &lt;block&gt; writes the
 Requires, the behavior.Require and a field of the provider; you write each Call.
 
+### `A building block in an extension`
+
+The package of each building block is under pkg/sdk/extension/blocks, such as
+pkg/sdk/extension/blocks/managedfile. It has the Behavior, the Provider, the
+methods and their types of the block. Thus an extension requires and calls a
+block with its types, as a built-in does.
+
+Use: In a behavior of an extension that uses a block:
+behavior.Requires(managedfile.Behavior),
+behavior.Require\[managedfile.Provider](h, managedfile.Behavior), and
+behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).
+
 ### `Make a building block`
 
-Generic work that no block does yet becomes a new internal behavior. The
-behavior that needs it requires it.
+Generic work that no block does yet becomes a new internal behavior. A block is
+public, so its package is pkg/sdk/extension/blocks/&lt;name&gt;: osapi dsl
+behavior create writes under internal/behaviors, and the author moves the
+package there. The behavior that needs it requires it.
 
 Use: When the work is not about the one thing that the behavior manages, or a
 second behavior would need it.
@@ -113,32 +127,34 @@ requires it.
 Files osapi writes on a host and keeps a record of. Methods: get, status,
 update, delete.
 
-Use: Require it, and call its methods with Call. osapi dsl behavior get --name
-managedfile shows its inputs.
+Use: Require it, and call its methods with Call. An extension imports its
+package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile. osapi
+dsl behavior get --name managedfile shows its inputs.
 
 ### `netconfig`
 
 The network config of an interface that osapi keeps, written and applied.
 Methods: update, delete, get.
 
-Use: Require it, and call its methods with Call. osapi dsl behavior get --name
-netconfig shows its inputs.
+Use: Require it, and call its methods with Call. An extension imports its
+package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig. osapi dsl
+behavior get --name netconfig shows its inputs.
 
 ### `object`
 
 The objects of the object store of the fleet, such as a file uploaded with osapi
 client file upload. Methods: get.
 
-Use: Require it, and call its methods with Call. osapi dsl behavior get --name
-object shows its inputs.
+Use: Require it, and call its methods with Call. An extension imports its
+package, github.com/osapi-io/osapi/pkg/sdk/extension/blocks/object. osapi dsl
+behavior get --name object shows its inputs.
 
 ## Not supported yet
 
-### `Extensions`
+### `A behavior of osapi that is not a block, in an extension`
 
-A chain in a module other than osapi, or a building block of one. osapi loads no
-behavior from a different module, so each step of a chain is a behavior of this
-binary.
+A call with types of a behavior of osapi that is not a building block, such as
+user or service, from an extension. Only the packages of the blocks are public.
+An extension names such a behavior with Lookup, and cannot call its methods.
 
-Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
-design.
+Use: Stop, and tell the person what is missing. Do not build around it.

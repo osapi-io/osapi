@@ -288,22 +288,26 @@ text, such as `"'max' tag"`, and the provider need not check it again. A refusal
 that no tag can say, such as "not found", or a check the provider makes as well,
 such as of a program's argument, holds with the provider's error.
 
-Work that two behaviors share is a building block, not a copy. The internal
-`netconfig` behavior keeps the network config of an interface in three parts:
-interface writes the config part, dns the dns part, and route the routes part.
-dns, interface and route require it. On the Debian family, netconfig writes each
-part in a file under `/etc/netplan`, validates it with `netplan generate`, and
-applies it. When `netplan generate` refuses the file, the file gets back the
-content that it had, or a new file is removed. netplan ignores a second
-definition of the same interface: the dns part goes under the ID of the
-definition that matches the interface, such as cloud-init's `all` for `en*`, and
-netconfig refuses a config or routes part of an interface that a match defines.
-On the other families, netconfig writes each part of an interface in one profile
-of NetworkManager, such as `osapi-eth0` for eth0, loads it with
-`nmcli connection load` and activates it with `nmcli connection up`. When
-NetworkManager refuses the keyfile, the file gets back the content that it had.
-`netplan status` lists only the interfaces that netplan manages, so a behavior
-asks gohai whether the host has an interface.
+Work that two behaviors share is a building block, not a copy. A building block
+is public: its package is `pkg/sdk/extension/blocks/<name>`, as managedfile,
+object and netconfig are, so an extension calls it with its types.
+`osapi dsl behavior create` writes under `internal/behaviors`; move the package
+of a new block to `pkg/sdk/extension/blocks/<name>`, with its import in
+`internal/behaviors/all`. The internal `netconfig` behavior keeps the network
+config of an interface in three parts: interface writes the config part, dns the
+dns part, and route the routes part. dns, interface and route require it. On the
+Debian family, netconfig writes each part in a file under `/etc/netplan`,
+validates it with `netplan generate`, and applies it. When `netplan generate`
+refuses the file, the file gets back the content that it had, or a new file is
+removed. netplan ignores a second definition of the same interface: the dns part
+goes under the ID of the definition that matches the interface, such as
+cloud-init's `all` for `en*`, and netconfig refuses a config or routes part of
+an interface that a match defines. On the other families, netconfig writes each
+part of an interface in one profile of NetworkManager, such as `osapi-eth0` for
+eth0, loads it with `nmcli connection load` and activates it with
+`nmcli connection up`. When NetworkManager refuses the keyfile, the file gets
+back the content that it had. `netplan status` lists only the interfaces that
+netplan manages, so a behavior asks gohai whether the host has an interface.
 
 A provider reads the host through gohai, never directly. Find the fact under
 "gohai collectors" in `osapi dsl behavior spec get`. Read it with the key of its

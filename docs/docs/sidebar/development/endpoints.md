@@ -20,11 +20,12 @@ the CLI commands of the group. The handlers are typed Go functions.
 
 ## Steps
 
-Build a group in an osapi checkout.
-[Extensions are not supported yet](development.md#extensions-are-not-supported-yet)
-tells why. `osapi` is the installed binary, and `go run .` is the build of the
-checkout. Only the build of the checkout has the new group. Thus each step that
-writes, generates, checks or tests the group runs in the checkout.
+Build a built-in group in an osapi checkout, as these steps do. A group of an
+extension is built in a module of its own, on the same kit
+([Build in osapi, or in an extension](development.md#build-in-osapi-or-in-an-extension)).
+`osapi` is the installed binary, and `go run .` is the build of the checkout.
+Only the build of the checkout has the new group. Thus each step that writes,
+generates, checks or tests the group runs in the checkout.
 
 1. Write the layout: `go run . dsl endpoint create --name <group>`.
 2. Read the [Endpoint DSL](dsl/endpoint.md) reference, or

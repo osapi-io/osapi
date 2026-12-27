@@ -18,41 +18,44 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package object_test
+package managedfile_test
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behaviors/object"
-	"github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 )
 
-type BehaviorPublicTestSuite struct {
+type StatePublicTestSuite struct {
 	suite.Suite
 }
 
-// TestExamples runs every example and refusal on a fake host with each
-// platform's provider, through the methods, and checks what each changes.
-func (s *BehaviorPublicTestSuite) TestExamples() {
+func (s *StatePublicTestSuite) TestStateKey() {
 	tests := []struct {
-		name         string
-		validateFunc func()
+		name      string
+		machineID string
+		path      string
+		want      string
 	}{
 		{
-			name: "each example holds on each platform",
-			validateFunc: func() {
-				extensiontest.Check(s.T(), object.Behavior)
-			},
+			name:      "when a path is keyed, the key is the machine ID and the path's checksum",
+			machineID: machineID,
+			path:      "/etc/motd",
+			want:      machineID + ".a5017c23a9f6ed2d1b4e08408fedf24e39aab24bacd1d1597c1432e80497614b",
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+		s.Run(tc.name, func() {
+			got := managedfile.StateKey(tc.machineID, tc.path)
+
+			s.Equal(tc.want, got)
+		})
 	}
 }
 
-func TestBehaviorPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(BehaviorPublicTestSuite))
+func TestStatePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(StatePublicTestSuite))
 }

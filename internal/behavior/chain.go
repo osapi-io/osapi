@@ -572,7 +572,7 @@ func Call[P any, In any, Out any](
 }
 
 // Func is the name of the method's Go function, such as
-// github.com/osapi-io/osapi/internal/behaviors/managedfile.Update.
+// github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile.Update.
 func (m *Method) Func() string {
 	return m.fn
 }
@@ -614,8 +614,14 @@ var ChainSpec = guide.Spec{
 		},
 		{
 			Kind: KindCompose,
+			Name: "A building block in an extension",
+			Does: "The package of each building block is under pkg/sdk/extension/blocks, such as pkg/sdk/extension/blocks/managedfile. It has the Behavior, the Provider, the methods and their types of the block. Thus an extension requires and calls a block with its types, as a built-in does.",
+			When: "In a behavior of an extension that uses a block: behavior.Requires(managedfile.Behavior), behavior.Require[managedfile.Provider](h, managedfile.Behavior), and behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).",
+		},
+		{
+			Kind: KindCompose,
 			Name: "Make a building block",
-			Does: "Generic work that no block does yet becomes a new internal behavior. The behavior that needs it requires it.",
+			Does: "Generic work that no block does yet becomes a new internal behavior. A block is public, so its package is pkg/sdk/extension/blocks/<name>: osapi dsl behavior create writes under internal/behaviors, and the author moves the package there. The behavior that needs it requires it.",
 			When: "When the work is not about the one thing that the behavior manages, or a second behavior would need it.",
 		},
 		{
@@ -672,9 +678,9 @@ func CurrentChainSpec() guide.Spec {
 	)
 	spec.Terms = append(spec.Terms, guide.Term{
 		Kind: guide.KindNotYet,
-		Name: "Extensions",
-		Does: "A chain in a module other than osapi, or a building block of one. osapi loads no behavior from a different module, so each step of a chain is a behavior of this binary.",
-		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
+		Name: "A behavior of osapi that is not a block, in an extension",
+		Does: "A call with types of a behavior of osapi that is not a building block, such as user or service, from an extension. Only the packages of the blocks are public. An extension names such a behavior with Lookup, and cannot call its methods.",
+		When: guide.StopWhen,
 	})
 	for _, b := range All() {
 		if !b.Internal {
@@ -684,12 +690,15 @@ func CurrentChainSpec() guide.Spec {
 		for _, m := range b.Methods {
 			names = append(names, m.Name)
 		}
+		when := "Require it, and call its methods with Call. "
+		if len(b.Methods) > 0 {
+			when += "An extension imports its package, " + b.Methods[0].In.PkgPath() + ". "
+		}
 		spec.Terms = append(spec.Terms, guide.Term{
 			Kind: KindBlock,
 			Name: b.Name,
 			Does: b.Doc + ". Methods: " + strings.Join(names, ", ") + ".",
-			When: "Require it, and call its methods with Call. osapi dsl behavior get --name " +
-				b.Name + " shows its inputs.",
+			When: when + "osapi dsl behavior get --name " + b.Name + " shows its inputs.",
 		})
 	}
 

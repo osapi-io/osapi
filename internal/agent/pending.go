@@ -28,11 +28,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 

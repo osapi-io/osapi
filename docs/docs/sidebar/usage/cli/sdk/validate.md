@@ -40,8 +40,8 @@ The command prints:
 $ osapi sdk validate
 [1;38;2;0;213;255mValidation:[0m
   [38;2;10;143;176mTypes:[0m     32
-  [38;2;10;143;176mServices:[0m  1
-  [38;2;10;143;176mPackages:[0m  4
+  [38;2;10;143;176mServices:[0m  47
+  [38;2;10;143;176mPackages:[0m  7
   [38;2;10;143;176mValid:[0m     yes
 ```
 
@@ -50,8 +50,8 @@ With `--json`, the command prints:
 ```json
 {
   "types": 32,
-  "services": 1,
-  "packages": 4,
+  "services": 47,
+  "packages": 7,
   "valid": true
 }
 ```

@@ -28,9 +28,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/blocks/netconfig"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
