@@ -42,6 +42,20 @@ func (s *ChainPublicTestSuite) TearDownTest() {
 	internalbehavior.Reset()
 }
 
+// messages are the rules and the messages of the problems of acme.options.
+func messages(
+	problems []internalbehavior.Problem,
+) []string {
+	var out []string
+	for _, p := range problems {
+		if p.Behavior == "acme.options" {
+			out = append(out, p.Rule+": "+p.Message)
+		}
+	}
+
+	return out
+}
+
 // base is a behavior that another one requires.
 func base() *behavior.Behavior {
 	return behavior.Register(behavior.Define("acme.base", "x",
@@ -128,6 +142,44 @@ func (s *ChainPublicTestSuite) TestChain() {
 				s.True(def.UnderCollection)
 			},
 		},
+		{
+			name: "when a behavior requires one that osapi does not have, validate reports it",
+			opts: func(*behavior.Behavior) []behavior.Option {
+				return []behavior.Option{behavior.Requires(behavior.Lookup("acme.none"))}
+			},
+			validateFunc: func(_ *internalbehavior.Behavior) {
+				s.Contains(messages(internalbehavior.ChainProblems()),
+					"requires: requires <nil>, which is not registered")
+			},
+		},
+		{
+			name: "when a behavior is under one that osapi does not have, validate reports it",
+			opts: func(*behavior.Behavior) []behavior.Option {
+				return []behavior.Option{behavior.Under(behavior.Lookup("acme.none"))}
+			},
+			validateFunc: func(def *internalbehavior.Behavior) {
+				s.Contains(messages(internalbehavior.ValidateBehavior(def)),
+					"parent: its parent <nil> is not registered")
+			},
+		},
+		{
+			name: "when a behavior is of, or uses, one that osapi does not have, nothing panics",
+			opts: func(*behavior.Behavior) []behavior.Option {
+				return []behavior.Option{
+					behavior.Of(behavior.Lookup("acme.none")),
+					behavior.UsesSteps(behavior.Lookup("acme.none"), "write"),
+					behavior.UsesCalls(behavior.Lookup("acme.none"), "apply"),
+				}
+			},
+			validateFunc: func(def *internalbehavior.Behavior) {
+				s.Equal("<nil>", def.Parent.Name)
+				s.Equal([]internalbehavior.Use{
+					{Owner: "<nil>", Steps: []string{"write"}},
+					{Owner: "<nil>", Calls: []string{"apply"}},
+				}, def.Uses)
+				s.NotEmpty(internalbehavior.ValidateBehavior(def))
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -158,6 +210,16 @@ func (s *ChainPublicTestSuite) TestCall() {
 				h := behavior.Host{Required: map[string]any{"acme.base": g}}
 				s.Same(g, behavior.Require[*greeter](h, b))
 				s.Nil(behavior.Require[*greeter](behavior.Host{}, b))
+			},
+		},
+		{
+			name: "when the behavior is one that osapi does not have, an error and no provider",
+			validateFunc: func(*behavior.Behavior) {
+				missing := behavior.Lookup("acme.none")
+				s.Equal("<nil>", missing.Name())
+				_, err := behavior.Call(context.Background(), missing, greet, &greeter{}, greetIn{})
+				s.ErrorContains(err, "is not a method of behavior <nil>")
+				s.Nil(behavior.Require[*greeter](behavior.Host{}, missing))
 			},
 		},
 	}

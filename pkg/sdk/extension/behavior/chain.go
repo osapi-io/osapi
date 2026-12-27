@@ -57,7 +57,7 @@ func Requires(
 func Of(
 	parent *Behavior,
 ) Option {
-	return option{behavior.Of(parent.def)}
+	return option{behavior.Of(definition(parent))}
 }
 
 // Under puts the behavior under the collection of parent, with no key of
@@ -66,7 +66,7 @@ func Of(
 func Under(
 	parent *Behavior,
 ) Option {
-	return option{behavior.Under(parent.def)}
+	return option{behavior.Under(definition(parent))}
 }
 
 // UsesSteps declares the write steps of b, a required behavior, that the
@@ -76,7 +76,7 @@ func UsesSteps(
 	b *Behavior,
 	steps ...string,
 ) Option {
-	return option{behavior.UsesSteps(b.def, steps...)}
+	return option{behavior.UsesSteps(definition(b), steps...)}
 }
 
 // UsesCalls declares the calls as root of b, a required behavior, that the
@@ -86,7 +86,7 @@ func UsesCalls(
 	b *Behavior,
 	calls ...string,
 ) Option {
-	return option{behavior.UsesCalls(b.def, calls...)}
+	return option{behavior.UsesCalls(definition(b), calls...)}
 }
 
 // Call runs fn, a method of b, with p, the provider of b, in the span and
@@ -103,7 +103,7 @@ func Call[P, In, Out any](
 	p P,
 	in In,
 ) (Out, error) {
-	return behavior.Call(ctx, b.def, fn, p, in)
+	return behavior.Call(ctx, definition(b), fn, p, in)
 }
 
 // Require is the provider of b, a behavior that Requires declares, built
@@ -118,13 +118,29 @@ func Require[P any](
 	return p
 }
 
+// unregistered is the name of the definition of a nil Behavior.
+const unregistered = "<nil>"
+
+// definition is the internal definition of b. A nil b, such as the Lookup of
+// a name that osapi does not have, is a definition that is not registered.
+// Thus osapi dsl behavior validate reports it, and nothing panics.
+func definition(
+	b *Behavior,
+) *behavior.Behavior {
+	if b == nil {
+		return &behavior.Behavior{Name: unregistered}
+	}
+
+	return b.def
+}
+
 // defs are the internal definitions of behaviors.
 func defs(
 	behaviors []*Behavior,
 ) []*behavior.Behavior {
 	out := make([]*behavior.Behavior, 0, len(behaviors))
 	for _, b := range behaviors {
-		out = append(out, b.def)
+		out = append(out, definition(b))
 	}
 
 	return out

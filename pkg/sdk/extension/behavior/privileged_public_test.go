@@ -240,6 +240,16 @@ func (s *PrivilegedPublicTestSuite) TestRoot() {
 			},
 		},
 		{
+			name: "when an extension changes the account lists, the lists of the agent stay",
+			validateFunc: func() {
+				caps, files := behavior.AccountCaps(), behavior.AccountFiles()
+				caps[0], files[0] = "CAP_SYS_ADMIN", "/etc/sudoers"
+				s.NotContains(internalbehavior.AccountCaps, "CAP_SYS_ADMIN")
+				s.NotContains(internalbehavior.AccountFiles, "/etc/sudoers")
+				s.Equal(internalbehavior.AccountCaps, behavior.AccountCaps())
+			},
+		},
+		{
 			name: "when a path or a group gives root, it is the list of the agent",
 			validateFunc: func() {
 				s.True(behavior.RootOnly("/etc/shadow"))
@@ -247,8 +257,8 @@ func (s *PrivilegedPublicTestSuite) TestRoot() {
 				s.Equal(internalbehavior.RootGroups(), behavior.RootGroups())
 				s.True(behavior.RootGroup(behavior.RootGroups()[0]))
 				s.False(behavior.RootGroup("users"))
-				s.Equal(internalbehavior.AccountCaps, behavior.AccountCaps)
-				s.Equal(internalbehavior.AccountFiles, behavior.AccountFiles)
+				s.Equal(internalbehavior.AccountCaps, behavior.AccountCaps())
+				s.Equal(internalbehavior.AccountFiles, behavior.AccountFiles())
 			},
 		},
 	}

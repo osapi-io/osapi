@@ -35,7 +35,7 @@ type Behavior struct {
 // Name is the name of the behavior: the path of its route, its CLI command
 // and the prefix of its permission.
 func (b *Behavior) Name() string {
-	return b.def.Name
+	return definition(b).Name
 }
 
 // Define makes a behavior with its name, a sentence that says what it is,

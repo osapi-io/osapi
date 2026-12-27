@@ -24,6 +24,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -247,9 +248,13 @@ func RootGroups() []string {
 
 // AccountCaps are the capabilities that the account tools need as root:
 // /etc/shadow has mode 0000 on the RHEL family, and the tools set the owner
-// and the mode of each file that they write.
-var AccountCaps = behavior.AccountCaps
+// and the mode of each file that they write. It is a copy.
+func AccountCaps() []string {
+	return slices.Clone(behavior.AccountCaps)
+}
 
 // AccountFiles are the files that the account tools of shadow-utils, such
-// as useradd and chpasswd, write in /etc.
-var AccountFiles = behavior.AccountFiles
+// as useradd and chpasswd, write in /etc. It is a copy.
+func AccountFiles() []string {
+	return slices.Clone(behavior.AccountFiles)
+}

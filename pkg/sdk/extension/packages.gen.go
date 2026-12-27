@@ -53,14 +53,14 @@ func Packages() []PackageSpec {
 			Kind: "var",
 			Name: "ErrNoEscalator",
 		}, {
-			Decl: "var AccountCaps []string",
-			Doc:  "AccountCaps are the capabilities that the account tools need as root: /etc/shadow has mode 0000 on the RHEL family, and the tools set the owner and the mode of each file that they write.",
-			Kind: "var",
+			Decl: "func AccountCaps() []string",
+			Doc:  "AccountCaps are the capabilities that the account tools need as root: /etc/shadow has mode 0000 on the RHEL family, and the tools set the owner and the mode of each file that they write. It is a copy.",
+			Kind: "func",
 			Name: "AccountCaps",
 		}, {
-			Decl: "var AccountFiles []string",
-			Doc:  "AccountFiles are the files that the account tools of shadow-utils, such as useradd and chpasswd, write in /etc.",
-			Kind: "var",
+			Decl: "func AccountFiles() []string",
+			Doc:  "AccountFiles are the files that the account tools of shadow-utils, such as useradd and chpasswd, write in /etc. It is a copy.",
+			Kind: "func",
 			Name: "AccountFiles",
 		}, {
 			Decl: "func Call[P, In, Out any](ctx context.Context, b *Behavior, fn func(ctx context.Context, p P, in In) (Out, error), p P, in In) (Out, error)",
