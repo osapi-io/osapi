@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package hello is the behavior acme.hello: the greeting of a host, in a
-// file that osapi manages through the building block managedfile.
+// file that osapi manages through the behavior managedfile.
 package hello
 
 import (

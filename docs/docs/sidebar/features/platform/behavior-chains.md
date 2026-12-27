@@ -132,9 +132,9 @@ These are the failures of `dns update`:
 | `netplan generate` refuses the new file | No change. `netconfig` puts back the content that the file had, or removes a new file, with a `managedfile` call. | `netplan generate refused <path>, so its content was put back: ...`, or `..., so it was removed: ...` |
 | `netplan apply` fails                   | The new file stays in `/etc/netplan`. netplan did not apply it. Its record has a mark, so a retry applies it.     | `netplan apply: ...`                                                                                  |
 
-Only a building block undoes its own change, as `netconfig` does when
-`netplan generate` refuses a file. The caller of a step does not undo the work
-of the step.
+Only a behavior that others require undoes its own change, as `netconfig` does
+when `netplan generate` refuses a file. The caller of a step does not undo the
+work of the step.
 
 For the last failure, the chain line of the job is:
 

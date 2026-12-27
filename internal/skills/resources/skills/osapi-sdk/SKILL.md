@@ -135,7 +135,8 @@ each one:
   `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of
   gohai with its `RunCmd`.
 
-- The building blocks, which a behavior requires and calls with their types:
+- The behaviors of the kit, which a behavior requires and calls with their
+  types:
 
   - `github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile`: a file
     that osapi manages. `Steps` declares the privileged steps that write the

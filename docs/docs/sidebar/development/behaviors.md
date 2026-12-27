@@ -193,7 +193,8 @@ Telemetry:
 The behaviors that a behavior calls, and the ones that they call, are its chain.
 `osapi dsl chain get --name <name>` shows each call that its examples make, and
 `osapi dsl chain validate` checks the chain rules. The [Chains](dsl/chain.md)
-reference has how to build one, and each building block of the build.
+reference has how to build one, and each behavior of the build that others
+require.
 
 ## types.go: the contract
 

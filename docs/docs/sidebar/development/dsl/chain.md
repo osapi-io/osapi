@@ -8,7 +8,7 @@ sidebar_position: 3
 # Chains
 
 How a behavior builds on others and calls them on the same host, what occurs
-when a step fails, and the building blocks of this build.
+when a step fails, and the behaviors of this build that others require.
 `osapi dsl chain spec get` prints the same list.
 
 ## What a chain is
@@ -34,43 +34,43 @@ change or when one fails.
 
 ## Building on other behaviors
 
-### `Use a building block`
+### `Require a behavior`
 
-A building block is an internal behavior that does one generic job, such as
-writing a file that osapi manages. Its spans, checks and records come with it.
-"Building blocks" lists the ones in this binary.
+A behavior that others require is an internal behavior that does one generic
+job, such as writing a file that osapi manages. Its spans, checks and records
+come with it. "Behaviors that others require" lists the ones in this binary.
 
 Use: Before a provider does generic work itself: a managed file, a service
-reload, a call to an outside API. Require the block with Requires, and call it
-with Call. osapi dsl behavior create --requires &lt;block&gt; writes the
+reload, a call to an outside API. Require the behavior with Requires, and call
+it with Call. osapi dsl behavior create --requires &lt;behavior&gt; writes the
 Requires, the behavior.Require and a field of the provider; you write each Call.
 
-### `A building block in an extension`
+### `A behavior that others require, in an extension`
 
-The package of each building block is under pkg/sdk/extension/behaviors, such as
-pkg/sdk/extension/behaviors/managedfile. It has the Behavior, the Provider, the
-methods and their types of the block. Thus an extension requires and calls a
-block with its types, as a built-in does.
+The package of each behavior that others require is under
+pkg/sdk/extension/behaviors, such as pkg/sdk/extension/behaviors/managedfile. It
+has the Behavior, the Provider, the methods and their types of the behavior.
+Thus an extension requires and calls it with its types, as a built-in does.
 
-Use: In a behavior of an extension that uses a block:
+Use: In a behavior of an extension that requires one:
 behavior.Requires(managedfile.Behavior),
 behavior.Require\[managedfile.Provider](h, managedfile.Behavior), and
 behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).
 
-### `Make a building block`
+### `Make a behavior that others require`
 
-Generic work that no block does yet becomes a new internal behavior. A block is
-public, so its package is pkg/sdk/extension/behaviors/&lt;name&gt;: osapi dsl
-behavior create writes under internal/behaviors, and the author moves the
-package there. The behavior that needs it requires it.
+Generic work that no behavior does yet becomes a new internal behavior. Such a
+behavior is public, so its package is pkg/sdk/extension/behaviors/&lt;name&gt;:
+osapi dsl behavior create writes under internal/behaviors, and the author moves
+the package there. The behavior that needs it requires it.
 
 Use: When the work is not about the one thing that the behavior manages, or a
 second behavior would need it.
 
 ### `One host, one step`
 
-A behavior acts on one host, in one job. Its building blocks run on the same
-host, in the same job.
+A behavior acts on one host, in one job. The behaviors that it requires run on
+the same host, in the same job.
 
 Use: Work across hosts, or in ordered steps, is an osapi-orchestrator workflow,
 not a behavior.
@@ -105,22 +105,22 @@ Use: In each provider that calls another behavior.
 
 ### `A step undoes its own change`
 
-A building block that changes the host and then fails puts the host back before
-it returns the error: netconfig gives its file back the content that it had, or
-removes a new file, when netplan generate refuses it. The caller does not undo
-the work of a block.
+A required behavior that changes the host and then fails puts the host back
+before it returns the error: netconfig gives its file back the content that it
+had, or removes a new file, when netplan generate refuses it. The caller does
+not undo the work of the behavior that it requires.
 
-Use: In a building block whose change can fail after it started.
+Use: In a behavior that others require, whose change can fail after it started.
 
 ### `Skipped on a platform`
 
 A behavior that a chain needs, and that cannot run on a platform, makes the
 behavior at the top report skipped there too.
 
-Use: When a building block declares fewer platforms than the behavior that
+Use: When a required behavior declares fewer platforms than the behavior that
 requires it.
 
-## Building blocks
+## Behaviors that others require
 
 ### `managedfile`
 
@@ -151,10 +151,11 @@ behavior get --name object shows its inputs.
 
 ## Not supported yet
 
-### `A behavior of osapi that is not a block, in an extension`
+### `A behavior of osapi that others do not require, in an extension`
 
-A call with types of a behavior of osapi that is not a building block, such as
-user or service, from an extension. Only the packages of the blocks are public.
-An extension names such a behavior with Lookup, and cannot call its methods.
+A call with types of a behavior of osapi that others do not require, such as
+user or service, from an extension. Only the packages of the behaviors that
+others require are public. An extension names such a behavior with Lookup, and
+cannot call its methods.
 
 Use: Stop, and tell the person what is missing. Do not build around it.

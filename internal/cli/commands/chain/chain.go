@@ -41,12 +41,12 @@ var Group = command.Register(command.Define(
 		"binary, and run the examples on the fake host that `go test` uses. Thus they\n"+
 		"need no config file and no controller, and show what the code does now."),
 	command.Uses[Deps](),
-	command.SubDoc("spec", "Print how to build a chain, and the building blocks of this binary"),
+	command.SubDoc("spec", "Print how to build a chain, and the behaviors that others require"),
 	command.Method[ListInput, ListOutput]("list").
 		Short("List each behavior in a chain: what it calls, and what calls it").
 		Long("**Chain** is the tree of the behaviors that a behavior calls, down to the\n"+
-			"last one. A building block, with `Internal`, is in the list for the\n"+
-			"behaviors that call it.").
+			"last one. A behavior that others require, with `Internal`, is in the list\n"+
+			"for the behaviors that call it.").
 		Example("").
 		Prints(sampleList).
 		Example("--json").
@@ -76,11 +76,11 @@ var Group = command.Register(command.Define(
 		Handle(Validate),
 	command.Method[SpecInput, SpecOutput]("get").
 		Sub("spec").
-		Short("Print how to build a chain, and the building blocks of this binary").
+		Short("Print how to build a chain, and the behaviors that others require").
 		Long("Print what a chain is, how a behavior builds on others and calls them, what\n"+
-			"happens when a step fails, and each building block of this binary. Read it\n"+
-			"before a behavior requires another, then check the result with `osapi\n"+
-			"dsl chain validate`.").
+			"happens when a step fails, and each behavior of this binary that others\n"+
+			"require. Read it before a behavior requires another, then check the result\n"+
+			"with `osapi dsl chain validate`.").
 		Example("").
 		Prints(sampleSpec).
 		Example("--json").

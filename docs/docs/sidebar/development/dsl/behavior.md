@@ -628,7 +628,7 @@ content type, client.ContentRaw or client.ContentTemplate, as osapi client file
 upload stores it. A provider reads it with h.Objects.Object.
 
 Use: For an example of a behavior that deploys an uploaded file, such as through
-the object building block.
+the object behavior.
 
 ### `Exists("path", "content")`
 
@@ -854,7 +854,7 @@ Reads an object of the Object Store, such as a file that osapi client file
 upload stored. nil when the agent has no store. The tests give the objects of
 Stored.
 
-Use: Only through the object building block, which the behavior requires.
+Use: Only through the object behavior, which the behavior requires.
 
 ### `h.Settings any, h.Required map[string]any`
 
@@ -917,8 +917,9 @@ not a fact, with .NotAFact.
 Writes the file atomically, in a file.write span. atomicfile.Remove and
 atomicfile.Chmod make file.remove and file.chmod spans.
 
-Use: In a building block that writes files. A behavior that manages a file
-requires managedfile instead. A change through h.FS fails the tests.
+Use: In a required behavior that writes files, such as managedfile. Any other
+behavior that manages a file requires managedfile instead. A change through h.FS
+fails the tests.
 
 ### `Render(text, TemplateData{Facts, Vars, Hostname})`
 
@@ -997,8 +998,8 @@ says it.
 
 A behavior that requires others calls them on the same host, in the same job:
 dns calls netconfig, and netconfig calls managedfile. osapi dsl chain spec get
-has how to build one, its rules and the building blocks in this binary; osapi
-dsl chain get shows what each call sends and gets.
+has how to build one, its rules and the behaviors in this binary that others
+require; osapi dsl chain get shows what each call sends and gets.
 
 Use: Before a provider does generic work itself, such as writing a file that
 osapi manages.
@@ -2259,7 +2260,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 A method that streams its output, or that takes a file in its request. A
 behavior reads an object that osapi client file upload stored, with the object
-building block.
+behavior.
 
 Use: Stop, and tell the person what is missing. Do not build around it.
 

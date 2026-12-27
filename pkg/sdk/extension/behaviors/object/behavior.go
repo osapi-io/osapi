@@ -34,9 +34,8 @@ const unit = "[Unit]\nDescription=Example\n\n[Service]\nExecStart=/usr/bin/examp
 
 // Behavior reads the objects of the object store of the fleet: the files that
 // a person uploads once with osapi client file upload, and that behaviors
-// deploy by name. It is a building block: a behavior that deploys a file
-// requires it, gets the content with it, and writes the content with
-// managedfile.
+// deploy by name. A behavior that deploys a file requires it, gets the
+// content with it, and writes the content with managedfile.
 var Behavior = behavior.Register(behavior.Define(
 	"object",
 	"The objects of the object store of the fleet, such as a file uploaded with osapi client file upload",

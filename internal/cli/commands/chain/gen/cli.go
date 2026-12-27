@@ -13,7 +13,7 @@ var chainListCmd = &cobra.Command{
 	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi dsl chain list\n\x1b[1;38;2;0;213;255mBehaviors in a chain (3):\x1b[0m\n  \x1b[38;2;10;143;176mBEHAVIOR     \x1b[0m\x1b[38;2;10;143;176mINTERNAL  \x1b[0m\x1b[38;2;10;143;176mCHAIN                          \x1b[0m\x1b[38;2;10;143;176mCALLS        \x1b[0m\x1b[38;2;10;143;176mUSED BY\x1b[0m\n  dns                    dns → netconfig → managedfile  netconfig    none\n  netconfig    yes       netconfig → managedfile        managedfile  dns, interface, route\n  managedfile  yes       managedfile                    none         certificate, file, netconfig\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"behavior\": \"dns\",\n      \"chain\": \"dns → netconfig → managedfile\",\n      \"calls\": [\n        \"netconfig\"\n      ],\n      \"used_by\": []\n    },\n    {\n      \"behavior\": \"netconfig\",\n      \"internal\": true,\n      \"chain\": \"netconfig → managedfile\",\n      \"calls\": [\n        \"managedfile\"\n      ],\n      \"used_by\": [\n        \"dns\",\n        \"interface\",\n        \"route\"\n      ]\n    },\n    {\n      \"behavior\": \"managedfile\",\n      \"internal\": true,\n      \"chain\": \"managedfile\",\n      \"calls\": [],\n      \"used_by\": [\n        \"certificate\",\n        \"file\",\n        \"netconfig\"\n      ]\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi dsl chain list\n  osapi dsl chain list --json",
-	Long:        "**Chain** is the tree of the behaviors that a behavior calls, down to the\nlast one. A building block, with `Internal`, is in the list for the\nbehaviors that call it.",
+	Long:        "**Chain** is the tree of the behaviors that a behavior calls, down to the\nlast one. A behavior that others require, with `Internal`, is in the list\nfor the behaviors that call it.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return command.Run(cmd, chain.Group, "list", chain.ListInput{})
 	},
@@ -54,11 +54,11 @@ var chainSpecGetCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi dsl chain spec get\n  osapi dsl chain spec get --json",
-	Long:    "Print what a chain is, how a behavior builds on others and calls them, what\nhappens when a step fails, and each building block of this binary. Read it\nbefore a behavior requires another, then check the result with `osapi\ndsl chain validate`.",
+	Long:    "Print what a chain is, how a behavior builds on others and calls them, what\nhappens when a step fails, and each behavior of this binary that others\nrequire. Read it before a behavior requires another, then check the result\nwith `osapi dsl chain validate`.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return command.Run(cmd, chain.Group, "spec get", chain.SpecInput{})
 	},
-	Short: "Print how to build a chain, and the building blocks of this binary",
+	Short: "Print how to build a chain, and the behaviors that others require",
 	Use:   "get",
 }
 

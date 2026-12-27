@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package file is the file behavior: it deploys the objects of the object
-// store to a host, through the object and managedfile building blocks, and
+// store to a host, through the object and managedfile behaviors, and
 // reads how a deployed file is against what osapi wrote. The controller's
 // file endpoints upload, list and delete the objects.
 //

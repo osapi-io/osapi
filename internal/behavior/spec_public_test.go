@@ -304,15 +304,15 @@ func (s *SpecPublicTestSuite) TestCurrentChainSpec() {
 	spec := behavior.CurrentChainSpec()
 
 	s.Equal(
-		[]string{behavior.KindBlock, guide.KindNotYet},
+		[]string{behavior.KindRequired, guide.KindNotYet},
 		[]string{spec.Kinds[len(spec.Kinds)-2].Kind, spec.Kinds[len(spec.Kinds)-1].Kind},
 	)
-	blocks := spec.Of(behavior.KindBlock)
-	s.Require().Len(blocks, 1)
-	s.Equal("files", blocks[0].Name)
-	s.Equal("Files it keeps. Methods: get, update.", blocks[0].Does)
-	s.Contains(blocks[0].When, "osapi dsl behavior get --name files")
-	s.Empty(behavior.ChainSpec.Of(behavior.KindBlock))
+	required := spec.Of(behavior.KindRequired)
+	s.Require().Len(required, 1)
+	s.Equal("files", required[0].Name)
+	s.Equal("Files it keeps. Methods: get, update.", required[0].Does)
+	s.Contains(required[0].When, "osapi dsl behavior get --name files")
+	s.Empty(behavior.ChainSpec.Of(behavior.KindRequired))
 	for _, t := range behavior.ChainSpec.Terms {
 		s.NotEmpty(t.Does)
 		s.NotEmpty(t.When)
@@ -349,9 +349,9 @@ func (s *SpecPublicTestSuite) TestCurrentSpec() {
 		validateFunc func()
 	}{
 		{
-			name: "when the behaviors have no block, the spec has none",
+			name: "when it is the spec of a behavior, it has no behavior that others require",
 			validateFunc: func() {
-				s.Empty(behavior.CurrentSpec().Of(behavior.KindBlock))
+				s.Empty(behavior.CurrentSpec().Of(behavior.KindRequired))
 			},
 		},
 		{

@@ -97,7 +97,7 @@ behavior at its top. It is not declared on its own: `Requires` on each behavior
 makes it. `osapi dsl chain` shows and checks the chains:
 
 - `osapi dsl chain list` shows each chain as a tree, and what calls each
-  building block.
+  behavior that others require.
 - `osapi dsl chain get --name dns` runs each example of dns on the fake host
   that `go test` uses, and shows each call that it makes: what each call sends
   and gets. Thus it shows what the code does now.
@@ -106,7 +106,7 @@ makes it. `osapi dsl chain` shows and checks the chains:
   behavior that requires it. A provider calls only the behaviors that its
   behavior requires. An example calls each behavior that a behavior requires.
 - `osapi dsl chain spec get` tells how to build a chain, what happens when a
-  step fails, and the building blocks of the binary.
+  step fails, and the behaviors of the binary that others require.
 
 A behavior that only other behaviors use is **internal**. `managedfile` has no
 route, no command and no permissions, because only other behaviors call it.

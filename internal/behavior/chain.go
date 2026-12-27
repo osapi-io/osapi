@@ -585,7 +585,8 @@ const (
 
 // ChainSpec is every term of a chain: what one is, how a behavior builds on
 // others, how it calls them, and what happens when a step fails. osapi
-// dsl chain spec get prints it, with the building blocks of the binary.
+// dsl chain spec get prints it, with the behaviors of the binary that others
+// require.
 var ChainSpec = guide.Spec{
 	Kinds: []guide.Kind{
 		{Kind: KindChain, Title: "What a chain is"},
@@ -608,26 +609,26 @@ var ChainSpec = guide.Spec{
 		},
 		{
 			Kind: KindCompose,
-			Name: "Use a building block",
-			Does: "A building block is an internal behavior that does one generic job, such as writing a file that osapi manages. Its spans, checks and records come with it. \"Building blocks\" lists the ones in this binary.",
-			When: "Before a provider does generic work itself: a managed file, a service reload, a call to an outside API. Require the block with Requires, and call it with Call. osapi dsl behavior create --requires <block> writes the Requires, the behavior.Require and a field of the provider; you write each Call.",
+			Name: "Require a behavior",
+			Does: "A behavior that others require is an internal behavior that does one generic job, such as writing a file that osapi manages. Its spans, checks and records come with it. \"Behaviors that others require\" lists the ones in this binary.",
+			When: "Before a provider does generic work itself: a managed file, a service reload, a call to an outside API. Require the behavior with Requires, and call it with Call. osapi dsl behavior create --requires <behavior> writes the Requires, the behavior.Require and a field of the provider; you write each Call.",
 		},
 		{
 			Kind: KindCompose,
-			Name: "A building block in an extension",
-			Does: "The package of each building block is under pkg/sdk/extension/behaviors, such as pkg/sdk/extension/behaviors/managedfile. It has the Behavior, the Provider, the methods and their types of the block. Thus an extension requires and calls a block with its types, as a built-in does.",
-			When: "In a behavior of an extension that uses a block: behavior.Requires(managedfile.Behavior), behavior.Require[managedfile.Provider](h, managedfile.Behavior), and behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).",
+			Name: "A behavior that others require, in an extension",
+			Does: "The package of each behavior that others require is under pkg/sdk/extension/behaviors, such as pkg/sdk/extension/behaviors/managedfile. It has the Behavior, the Provider, the methods and their types of the behavior. Thus an extension requires and calls it with its types, as a built-in does.",
+			When: "In a behavior of an extension that requires one: behavior.Requires(managedfile.Behavior), behavior.Require[managedfile.Provider](h, managedfile.Behavior), and behavior.Call(ctx, managedfile.Behavior, managedfile.Update, p, in).",
 		},
 		{
 			Kind: KindCompose,
-			Name: "Make a building block",
-			Does: "Generic work that no block does yet becomes a new internal behavior. A block is public, so its package is pkg/sdk/extension/behaviors/<name>: osapi dsl behavior create writes under internal/behaviors, and the author moves the package there. The behavior that needs it requires it.",
+			Name: "Make a behavior that others require",
+			Does: "Generic work that no behavior does yet becomes a new internal behavior. Such a behavior is public, so its package is pkg/sdk/extension/behaviors/<name>: osapi dsl behavior create writes under internal/behaviors, and the author moves the package there. The behavior that needs it requires it.",
 			When: "When the work is not about the one thing that the behavior manages, or a second behavior would need it.",
 		},
 		{
 			Kind: KindCompose,
 			Name: "One host, one step",
-			Does: "A behavior acts on one host, in one job. Its building blocks run on the same host, in the same job.",
+			Does: "A behavior acts on one host, in one job. The behaviors that it requires run on the same host, in the same job.",
 			When: "Work across hosts, or in ordered steps, is an osapi-orchestrator workflow, not a behavior.",
 		},
 		{
@@ -651,21 +652,21 @@ var ChainSpec = guide.Spec{
 		{
 			Kind: KindFailStep,
 			Name: "A step undoes its own change",
-			Does: "A building block that changes the host and then fails puts the host back before it returns the error: netconfig gives its file back the content that it had, or removes a new file, when netplan generate refuses it. The caller does not undo the work of a block.",
-			When: "In a building block whose change can fail after it started.",
+			Does: "A required behavior that changes the host and then fails puts the host back before it returns the error: netconfig gives its file back the content that it had, or removes a new file, when netplan generate refuses it. The caller does not undo the work of the behavior that it requires.",
+			When: "In a behavior that others require, whose change can fail after it started.",
 		},
 		{
 			Kind: KindFailStep,
 			Name: "Skipped on a platform",
 			Does: "A behavior that a chain needs, and that cannot run on a platform, makes the behavior at the top report skipped there too.",
-			When: "When a building block declares fewer platforms than the behavior that requires it.",
+			When: "When a required behavior declares fewer platforms than the behavior that requires it.",
 		},
 	},
 }
 
-// CurrentChainSpec is ChainSpec, with "Building blocks": each internal
-// behavior in the registry, with what it does and its methods. Thus the list
-// agrees with the binary.
+// CurrentChainSpec is ChainSpec, with "Behaviors that others require": each
+// internal behavior in the registry, with what it does and its methods. Thus
+// the list agrees with the binary.
 func CurrentChainSpec() guide.Spec {
 	spec := guide.Spec{
 		Kinds: append([]guide.Kind(nil), ChainSpec.Kinds...),
@@ -673,13 +674,13 @@ func CurrentChainSpec() guide.Spec {
 	}
 	spec.Kinds = append(
 		spec.Kinds,
-		guide.Kind{Kind: KindBlock, Title: "Building blocks"},
+		guide.Kind{Kind: KindRequired, Title: "Behaviors that others require"},
 		guide.NotYet,
 	)
 	spec.Terms = append(spec.Terms, guide.Term{
 		Kind: guide.KindNotYet,
-		Name: "A behavior of osapi that is not a block, in an extension",
-		Does: "A call with types of a behavior of osapi that is not a building block, such as user or service, from an extension. Only the packages of the blocks are public. An extension names such a behavior with Lookup, and cannot call its methods.",
+		Name: "A behavior of osapi that others do not require, in an extension",
+		Does: "A call with types of a behavior of osapi that others do not require, such as user or service, from an extension. Only the packages of the behaviors that others require are public. An extension names such a behavior with Lookup, and cannot call its methods.",
 		When: guide.StopWhen,
 	})
 	for _, b := range All() {
@@ -695,7 +696,7 @@ func CurrentChainSpec() guide.Spec {
 			when += "An extension imports its package, " + b.Methods[0].In.PkgPath() + ". "
 		}
 		spec.Terms = append(spec.Terms, guide.Term{
-			Kind: KindBlock,
+			Kind: KindRequired,
 			Name: b.Name,
 			Does: b.Doc + ". Methods: " + strings.Join(names, ", ") + ".",
 			When: when + "osapi dsl behavior get --name " + b.Name + " shows its inputs.",

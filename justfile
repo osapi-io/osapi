@@ -251,8 +251,8 @@ extension-generate-check:
 # Fail when a behavior's own code is not fully covered
 #
 # The repository's figure is a total, so one behavior short of 100% can pass
-# it while the lines its examples miss go untested. Each behavior package,
-# and each building block of pkg/sdk/extension/behaviors, is held to 100% on
+# it while the lines its examples miss go untested. Each behavior package, of
+# internal/behaviors and of pkg/sdk/extension/behaviors, is held to 100% on
 # its own; gen/ and mocks/ are generated and left out, as .coverignore leaves
 # them out of the total.
 behavior-cover-check:

@@ -41,10 +41,12 @@ A behavior has methods. A method is a read or a write:
 A method has a typed input and a typed output. The agent reads them with
 `osapi dsl behavior get --json` before it makes a request.
 
-## Building block
+## Chain
 
-A building block is an internal behavior. Only other behaviors use it, on the
-same host and in the same job. It has no route and no command.
+A behavior can require other behaviors. It calls them on the same host and in
+the same job. The behaviors that it calls, and the behaviors that they call, are
+its chain. A behavior that only other behaviors require is internal. It has no
+route and no command.
 
 For example, sysctl requires `managedfile`. `managedfile` writes files and keeps
 a record of each file. Thus sysctl finds drift, and has no code of its own for

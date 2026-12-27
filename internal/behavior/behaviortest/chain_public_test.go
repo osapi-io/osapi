@@ -58,7 +58,7 @@ func echoGet(
 	return echoOut(in), nil
 }
 
-// echo is a building block that answers with its input.
+// echo is an internal behavior that answers with its input.
 var echo = behavior.Define("echo", "Answers with its input", behavior.Node, behavior.Internal,
 	behavior.Platform("debian", func(host.Host) (echoP, error) { return echoP{}, nil }),
 	behavior.Read("get", echoGet),

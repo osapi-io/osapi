@@ -44,7 +44,7 @@
     {
       "id": "pkgtool",
       "kind": "build",
-      "prompt": "Add a building block to osapi that installs and removes packages, for other behaviors to use when they need a package on the host. It uses apt-get on the Debian family, dnf on Fedora and RHEL, and zypper on SUSE. Operators should not call it directly. Name it pkgtool.",
+      "prompt": "Add a behavior to osapi that installs and removes packages, for other behaviors to require when they need a package on the host. It uses apt-get on the Debian family, dnf on Fedora and RHEL, and zypper on SUSE. Operators should not call it directly. Name it pkgtool.",
       "behavior": "pkgtool",
       "expected_output": "An internal behavior: no API, CLI, routes or gen/ directory, a provider for each family, apt-get declared with Root, examples whose effects test each provider, and every check passing.",
       "assertions": [

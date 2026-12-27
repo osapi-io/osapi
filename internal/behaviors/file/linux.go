@@ -34,7 +34,7 @@ import (
 // errNoObjects is a deploy of an object on an agent with no object store.
 var errNoObjects = fmt.Errorf("the agent has no object store: %w", behavior.ErrUnsupported)
 
-// linux deploys objects through the object and managedfile building blocks.
+// linux deploys objects through the object and managedfile behaviors.
 // A template reads the agent's facts, from the host, with .Fact "<key>".
 type linux struct {
 	facts   func() *types.Facts

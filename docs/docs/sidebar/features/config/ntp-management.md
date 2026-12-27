@@ -3,8 +3,8 @@
 osapi manages the NTP servers that chrony uses on target hosts. The `ntp`
 behavior writes the servers to one file, and makes chrony use them. The file and
 the command are different on each Linux family. The behavior writes through the
-`managedfile` building block. Thus a file that has the same servers does not
-change, and `create` and `update` report `changed: false`.
+`managedfile` behavior. Thus a file that has the same servers does not change,
+and `create` and `update` report `changed: false`.
 
 ## How it works
 

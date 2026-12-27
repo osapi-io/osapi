@@ -302,7 +302,7 @@ func dslPages() []clidocs.DSL {
 		{
 			Slug: dslChain, Title: "Chains", Position: 3,
 			Intro: "How a behavior builds on others and calls them on the same host, what occurs " +
-				"when a step fails, and the building blocks of this build. " +
+				"when a step fails, and the behaviors of this build that others require. " +
 				"`osapi dsl chain spec get` prints the same list.",
 			Spec: behavior.CurrentChainSpec(),
 		},

@@ -1207,7 +1207,7 @@ func Packages() []PackageSpec {
 		Name: "object",
 		Names: []NameSpec{{
 			Decl: "var Behavior *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior",
-			Doc:  "Behavior reads the objects of the object store of the fleet: the files that a person uploads once with osapi client file upload, and that behaviors deploy by name. It is a building block: a behavior that deploys a file requires it, gets the content with it, and writes the content with managedfile.",
+			Doc:  "Behavior reads the objects of the object store of the fleet: the files that a person uploads once with osapi client file upload, and that behaviors deploy by name. A behavior that deploys a file requires it, gets the content with it, and writes the content with managedfile.",
 			Kind: "var",
 			Name: "Behavior",
 		}, {
