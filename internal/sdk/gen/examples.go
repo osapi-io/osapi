@@ -28,6 +28,7 @@ import (
 
 	"github.com/dave/jennifer/jen"
 
+	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -418,7 +419,7 @@ func exampleFile(
 		jen.Id("name").String(),
 		jen.Id("doc").String(),
 		jen.Id("run").Func().Params(params...).Error(),
-	).Values(multi(rows)...)
+	).Add(layout.Multi("{", "}", rows...))
 
 	for _, c := range cs {
 		f.Line()
@@ -441,7 +442,7 @@ func exampleFile(
 				jen.Return(jen.Id("show").Call(jen.Id("resp").Dot("Data"))),
 			)
 		}
-		f.Func().Id(c.Func).Params(multi(params)...).Error().Block(body...)
+		f.Func().Id(c.Func).Add(layout.Params(params...)).Error().Block(body...)
 	}
 
 	f.Line()
@@ -516,7 +517,7 @@ func writeMain(
 	f.Func().Id("main").Params().Block(body...)
 	f.Line()
 	f.Comment("show prints v as JSON.")
-	f.Func().Id("show").Params(multi([]jen.Code{jen.Id("v").Any()})...).Error().Block(
+	f.Func().Id("show").Add(layout.Params(jen.Id("v").Any())).Error().Block(
 		jen.List(jen.Id("out"), jen.Err()).Op(":=").Qual("encoding/json", "MarshalIndent").
 			Call(jen.Id("v"), jen.Lit(""), jen.Lit("  ")),
 		jen.If(jen.Err().Op("!=").Nil()).Block(jen.Return(jen.Err())),

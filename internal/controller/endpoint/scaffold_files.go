@@ -155,12 +155,6 @@ func comments(
 	}
 }
 
-func paramList(
-	items ...jen.Code,
-) *jen.Statement {
-	return layout.Multi("(", ")", items...)
-}
-
 func tagged(
 	pairs ...string,
 ) *jen.Statement {
@@ -290,13 +284,16 @@ func (sc groupScaffold) methodsFile() *jen.File {
 		jen.Values(jen.Id("Name").Op(":").Lit("example")))
 	f.Line()
 	comments(f, "List is every item.")
-	f.Func().Id("List").Add(paramList(ctx, jen.Id("_").Id("Deps"), jen.Id("_").Id("ListInput"))).
-		Params(jen.Id(list), jen.Error()).Block(
-		jen.Return(jen.Id(list).Values(
-			jen.Id("Items").Op(":").Id("items"),
-			jen.Id("Total").Op(":").Len(jen.Id("items")),
-		), jen.Nil()),
-	)
+	f.Func().
+		Id("List").
+		Add(layout.Params(ctx, jen.Id("_").Id("Deps"), jen.Id("_").Id("ListInput"))).
+		Params(jen.Id(list), jen.Error()).
+		Block(
+			jen.Return(jen.Id(list).Values(
+				jen.Id("Items").Op(":").Id("items"),
+				jen.Id("Total").Op(":").Len(jen.Id("items")),
+			), jen.Nil()),
+		)
 	f.Line()
 	comments(f,
 		"Get is the item with the name. An item that is not there is ErrNotFound,",
@@ -304,7 +301,7 @@ func (sc groupScaffold) methodsFile() *jen.File {
 	)
 	f.Func().
 		Id("Get").
-		Add(paramList(ctx.Clone(), jen.Id("_").Id("Deps"), jen.Id("in").Id("GetInput"))).
+		Add(layout.Params(ctx.Clone(), jen.Id("_").Id("Deps"), jen.Id("in").Id("GetInput"))).
 		Params(jen.Id(item), jen.Error()).
 		Block(
 			jen.For(jen.List(jen.Id("_"), jen.Id("it")).Op(":=").Range().Id("items")).Block(
