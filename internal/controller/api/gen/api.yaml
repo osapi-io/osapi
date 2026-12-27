@@ -15089,7 +15089,7 @@ components:
       properties:
         object:
           description: The name of the binary in the object store.
-          example: osapi-0.3.0-linux-arm64
+          example: osapi-v0.3.0-linux-arm64
           maxLength: 255
           minLength: 1
           type: string
@@ -15233,7 +15233,7 @@ components:
             validate: required,url
         version:
           description: 'The version of osapi on each host: the version of the binary of osapi cluster apply.'
-          example: 0.3.0
+          example: v0.3.0
           maxLength: 128
           minLength: 1
           type: string

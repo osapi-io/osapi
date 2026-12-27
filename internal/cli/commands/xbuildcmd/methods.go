@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
-	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
@@ -134,7 +133,7 @@ func Build(
 		return Output{}, fmt.Errorf("xbuild: %w", err)
 	}
 	if p.version != "" {
-		r.ldflags += " -X " + versionVar + "=" + strings.TrimPrefix(p.version, "v")
+		r.ldflags += " -X " + versionVar + "=" + p.version
 	}
 	if err := xbuild.Build(ctx, d.FS, r, o); err != nil {
 		return Output{}, fmt.Errorf("xbuild: %w", err)

@@ -761,13 +761,14 @@ func (s *store) release() string {
 	return releases + s.tag() + "/"
 }
 
-// tag is the tag of the release of this binary. It has a v, and the version
-// of the binary has none.
+// tag is the tag of the release of this binary, such as v1.2.0: the version
+// of the binary, which has its v.
 func (s *store) tag() string {
 	return "v" + strings.TrimPrefix(s.d.Version, "v")
 }
 
-// name is the name of the binary of platform in the release.
+// name is the name of the binary of platform in the release. The name of an
+// asset has the version with no v, as goreleaser writes it.
 func (s *store) name(
 	platform string,
 ) string {

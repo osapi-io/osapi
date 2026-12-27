@@ -333,7 +333,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				b := s.build()
 				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0"}, b.env)
 				s.Equal("build", b.args[2])
-				s.Equal(version+"1.4.0", b.args[3])
+				s.Equal(version+"v1.4.0", b.args[3])
 			},
 		},
 		{
@@ -391,7 +391,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{raid, "github.com/osapi-io/osapi@v1.3.0"},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal(version+"1.3.0", s.build().args[3])
+				s.Equal(version+"v1.3.0", s.build().args[3])
 				s.Equal("<html>v1.3.0</html>", s.index)
 				s.Equal("the release v1.3.0", out.UIFrom)
 			},
@@ -401,7 +401,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{raid, "github.com/osapi-io/osapi"},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal(version+"1.5.0", s.build().args[3])
+				s.Equal(version+"v1.5.0", s.build().args[3])
 				s.Equal("the release v1.5.0", out.UIFrom)
 			},
 		},
@@ -451,7 +451,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				_, err = s.fs.Stat("/build/osapi/ui/dist/index.html")
 				s.NoError(err)
 				// The directory has the name of a subcommand.
-				s.Equal([]string{"-C", "/build", "build", version + "1.4.0"},
+				s.Equal([]string{"-C", "/build", "build", version + "v1.4.0"},
 					s.build().args[:4])
 			},
 		},

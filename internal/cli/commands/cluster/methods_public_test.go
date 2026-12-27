@@ -594,7 +594,8 @@ func changes(
 const releaseURL = "https://github.com/osapi-io/osapi/releases/download/v1.0.0/"
 
 // release are the files of the release v1.0.0, by URL: its checksums and
-// its binaries. The binary of a release has the version 1.0.0, with no v.
+// its binaries. The binary of a release has the version v1.0.0, and the
+// name of each asset has the version with no v.
 var release = map[string]string{
 	releaseURL + "checksums.txt": "" +
 		"0000000000000000000000000000000000000000000000000000000000000000  osapi_1.0.0_linux_amd64\n" +
@@ -805,7 +806,7 @@ func (s *MethodsPublicTestSuite) deps(
 
 			return s.sigstore, nil
 		},
-		Version:    "1.0.0",
+		Version:    "v1.0.0",
 		Extensions: func() []string { return nil },
 		Platform:   "linux/amd64",
 		Agent: func() (agent.Agent, func() error) {
@@ -1137,10 +1138,10 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				}
 				s.Equal(clusterspec.Spec{
 					URL:     "https://ops.example.com",
-					Version: "1.0.0",
+					Version: "v1.0.0",
 					Binaries: []clusterspec.Binary{{
 						Platform: clusterspec.PlatformLinuxAMD64,
-						Object:   "osapi-1.0.0-linux-amd64",
+						Object:   "osapi-v1.0.0-linux-amd64",
 						SHA256:   sha256Hex("osapi binary"),
 					}},
 					Hosts: []clusterspec.Host{
@@ -1163,7 +1164,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 						},
 					},
 				}, s.api.spec)
-				s.Equal("osapi binary", s.api.files["osapi-1.0.0-linux-amd64"])
+				s.Equal("osapi binary", s.api.files["osapi-v1.0.0-linux-amd64"])
 
 				var root, write sdktrace.ReadOnlySpan
 				for _, sp := range s.recorder.Ended() {
@@ -1772,10 +1773,10 @@ telemetry:
 		},
 		{
 			name: "when the store has another build with the name, it is replaced",
-			api:  func(a *controllerAPI) { a.files["osapi-1.0.0-linux-amd64"] = "older build" },
+			api:  func(a *controllerAPI) { a.files["osapi-v1.0.0-linux-amd64"] = "older build" },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Equal("osapi binary", s.api.files["osapi-1.0.0-linux-amd64"])
+				s.Equal("osapi binary", s.api.files["osapi-v1.0.0-linux-amd64"])
 				s.Contains(s.api.got, "PUT file")
 			},
 		},
@@ -1783,7 +1784,7 @@ telemetry:
 			name: "when the controller refuses the upload, it fails at once",
 			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusForbidden },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "upload osapi-1.0.0-linux-amd64")
+				s.ErrorContains(err, "upload osapi-v1.0.0-linux-amd64")
 				s.Equal(1, strings.Count(strings.Join(s.api.got, "\n"), "POST file"))
 			},
 		},
@@ -1791,7 +1792,7 @@ telemetry:
 			name: "when the controller answers the read of the store with 503, it asks again until the last try",
 			api:  func(a *controllerAPI) { a.status["GET file"] = http.StatusServiceUnavailable },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "upload osapi-1.0.0-linux-amd64")
+				s.ErrorContains(err, "upload osapi-v1.0.0-linux-amd64")
 				s.Equal(3, strings.Count(strings.Join(s.api.got, "\n"), "GET file"))
 			},
 		},
@@ -1865,16 +1866,16 @@ telemetry:
 				s.Equal([]clusterspec.Binary{
 					{
 						Platform: clusterspec.PlatformLinuxAMD64,
-						Object:   "osapi-1.0.0-linux-amd64",
+						Object:   "osapi-v1.0.0-linux-amd64",
 						SHA256:   sha256Hex("osapi binary"),
 					},
 					{
 						Platform: clusterspec.PlatformLinuxARM64,
-						Object:   "osapi-1.0.0-linux-arm64",
+						Object:   "osapi-v1.0.0-linux-arm64",
 						SHA256:   sha256Hex("arm binary"),
 					},
 				}, s.api.spec.Binaries)
-				s.Equal("arm binary", s.api.files["osapi-1.0.0-linux-arm64"])
+				s.Equal("arm binary", s.api.files["osapi-v1.0.0-linux-arm64"])
 			},
 		},
 		{
@@ -1885,7 +1886,7 @@ telemetry:
 			}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "the binary of linux/s390x")
-				s.NotContains(s.api.files, "osapi-1.0.0-linux-s390x")
+				s.NotContains(s.api.files, "osapi-v1.0.0-linux-s390x")
 			},
 		},
 		{
@@ -2638,7 +2639,7 @@ telemetry:
 				sum:     sha256Hex("arm binary") + "  /usr/local/bin/osapi\n",
 			}},
 			edit: record,
-			api:  func(a *controllerAPI) { a.files["osapi-1.0.0-linux-arm64"] = "arm binary" },
+			api:  func(a *controllerAPI) { a.files["osapi-v1.0.0-linux-arm64"] = "arm binary" },
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{
@@ -2941,7 +2942,7 @@ telemetry:
 		},
 		{
 			name: "when the release has no checksums, it is the error",
-			edit: func(d *cluster.Deps) { d.Version = "9.9.9" },
+			edit: func(d *cluster.Deps) { d.Version = "v9.9.9" },
 			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
 			}}},

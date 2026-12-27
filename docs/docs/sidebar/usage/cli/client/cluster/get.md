@@ -26,7 +26,7 @@ $ osapi client cluster get
 
 [1;38;2;255;0;255mSpec:[0m
   [38;2;176;48;176mURL:[0m      https://ops.example.com
-  [38;2;176;48;176mVersion:[0m  0.3.0
+  [38;2;176;48;176mVersion:[0m  v0.3.0
 
 [1;38;2;255;209;0mHosts (3):[0m
   [38;2;176;143;0mADDRESS     [0m[38;2;176;143;0mMACHINE ID                        [0m[38;2;176;143;0mROLES                    [0m[38;2;176;143;0mLABELS     [0m[38;2;176;143;0mREMOVE[0m
@@ -44,7 +44,7 @@ With `--json`, the API's response:
   "revision": 3,
   "spec": {
     "url": "https://ops.example.com",
-    "version": "0.3.0",
+    "version": "v0.3.0",
     "hosts": [
       {
         "address": "192.0.2.10",
