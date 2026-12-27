@@ -36,6 +36,10 @@ type ErrorsPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *ErrorsPublicTestSuite) TearDownTest() {
+	unregisterAll()
+}
+
 func (s *ErrorsPublicTestSuite) TestErrors() {
 	tests := []struct {
 		name         string

@@ -39,6 +39,16 @@ type ReconcilerPublicTestSuite struct {
 
 func (s *ReconcilerPublicTestSuite) TearDownTest() {
 	s.NoError(wiring.Take())
+	unregisterAll()
+}
+
+// unregisterAll removes each reconciler that a test registered, so that a
+// second run of the tests, such as go test -count=2, registers each one
+// again. The binary of the tests has no other reconciler.
+func unregisterAll() {
+	for _, d := range internalreconciler.All() {
+		internalreconciler.Unregister(d.Name)
+	}
 }
 
 func (s *ReconcilerPublicTestSuite) TestDefine() {

@@ -51,6 +51,7 @@ var notDSL = map[string]bool{
 	"Validate":          true,
 	"Lookup":            true,
 	"RegisterBy":        true,
+	"Unregister":        true,
 	"All":               true,
 	"Path:Group":        true,
 	"Permission:Group":  true,

@@ -90,6 +90,16 @@ func deleteNote(
 
 func (s *EndpointPublicTestSuite) TearDownTest() {
 	s.NoError(wiring.Take())
+	unregisterAll()
+}
+
+// unregisterAll removes each group that a test registered, so that a second
+// run of the tests, such as go test -count=2, registers each one again. The
+// binary of the tests has no other group.
+func unregisterAll() {
+	for _, g := range internalendpoint.All() {
+		internalendpoint.Unregister(g.Name)
+	}
 }
 
 func (s *EndpointPublicTestSuite) TestDefine() {

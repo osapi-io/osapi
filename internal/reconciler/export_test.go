@@ -145,13 +145,3 @@ func SetScaffoldFailing() {
 func ResetScaffold() {
 	scaffoldSources = reconcilerScaffoldGo
 }
-
-// Unregister removes name from the registry, for testing.
-func Unregister(
-	name string,
-) {
-	mu.Lock()
-	defer mu.Unlock()
-	delete(registry, name)
-	delete(registeredBy, name)
-}

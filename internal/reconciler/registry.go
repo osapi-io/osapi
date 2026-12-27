@@ -123,3 +123,16 @@ func Lookup(
 
 	return registry[name]
 }
+
+// Unregister removes the reconciler with name from the registry. A test that
+// registers one of its own removes it when it ends, so that a second run
+// of the test registers it again.
+func Unregister(
+	name string,
+) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	delete(registry, name)
+	delete(registeredBy, name)
+}

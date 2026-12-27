@@ -430,6 +430,19 @@ func Lookup(
 	return registry[name]
 }
 
+// Unregister removes the group with name from the registry. A test that
+// registers one of its own removes it when it ends, so that a second run
+// of the test registers it again.
+func Unregister(
+	name string,
+) {
+	registryMu.Lock()
+	defer registryMu.Unlock()
+
+	delete(registry, name)
+	delete(registeredBy, name)
+}
+
 // All is each registered group, by name.
 func All() []*Group {
 	registryMu.RLock()

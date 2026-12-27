@@ -71,6 +71,10 @@ func registerNote() *behavior.Behavior {
 	))
 }
 
+func (s *FixPublicTestSuite) TearDownTest() {
+	unregisterAll()
+}
+
 func (s *FixPublicTestSuite) TestAllows() {
 	tests := []struct {
 		name         string

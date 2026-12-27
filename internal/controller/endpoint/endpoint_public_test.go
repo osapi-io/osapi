@@ -471,6 +471,19 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 			},
 		},
 		{
+			name: "when a test removes its group, a second run registers it again",
+			validateFunc: func() {
+				gone := endpoint.Define("zzgone", "A group that goes")
+				endpoint.Register(gone)
+				endpoint.Unregister("zzgone")
+				s.Nil(endpoint.Lookup("zzgone"))
+				endpoint.Register(gone)
+				s.Same(gone, endpoint.Lookup("zzgone"))
+				endpoint.Unregister("zzgone")
+				s.NoError(wiring.Take())
+			},
+		},
+		{
 			name: "the list is in the order of the names",
 			validateFunc: func() {
 				endpoint.Register(endpoint.Define("zzaregistry", "Sorts first"))

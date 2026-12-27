@@ -140,6 +140,30 @@ func (s *RegistryPublicTestSuite) TestLookup() {
 	}
 }
 
+func (s *RegistryPublicTestSuite) TestUnregister() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a test removes its reconciler, a second run registers it again",
+			validateFunc: func() {
+				d := reconciler.Define("registrygone", "Does a thing.", handle)
+				reconciler.Register(d)
+				reconciler.Unregister("registrygone")
+				s.Nil(reconciler.Lookup("registrygone"))
+				reconciler.Register(d)
+				s.Same(d, reconciler.Lookup("registrygone"))
+				reconciler.Unregister("registrygone")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func TestRegistryPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RegistryPublicTestSuite))
 }
