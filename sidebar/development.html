@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Development | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Development | OSAPI"><meta data-rh="true" name="description" content="CONTRIBUTING.md, at the root of the repository, gives the"><meta data-rh="true" property="og:description" content="CONTRIBUTING.md, at the root of the repository, gives the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.a37839f7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.f585786b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fc92e544.js" defer="defer"></script>
 </head>
 <body>
@@ -30,18 +30,20 @@ behavior, from its types to a command that runs.</li>
 API.</li>
 <li class=""><a class="" href="/osapi/sidebar/development/dsl">DSLs</a>: the reference of each DSL, generated from the binary.</li>
 </ul>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensions-are-not-supported-yet">Extensions are not supported yet<a href="#extensions-are-not-supported-yet" class="hash-link" aria-label="Direct link to Extensions are not supported yet" title="Direct link to Extensions are not supported yet" translate="no">​</a></h2>
-<p>Build each behavior, endpoint and command in the osapi repository. osapi cannot
-load a behavior or an endpoint from a different module, and the packages that
-one needs are under <code>internal/</code>, which a different module cannot import.
-<a href="https://github.com/osapi-io/osapi/issues/1064" target="_blank" rel="noopener noreferrer" class="">osapi#1064</a> has the design of extensions, and <a href="https://github.com/osapi-io/osapi/issues/1319" target="_blank" rel="noopener noreferrer" class="">osapi#1319</a> decides what moves
-to <code>pkg/sdk</code>.</p>
-<p>Thus you build in an osapi checkout: a clone of <code>osapi-io/osapi</code>, whose <code>go.mod</code>
-is the module <code>github.com/osapi-io/osapi</code>. <code>osapi dsl behavior create</code> and the
-other <code>create</code> commands write only there, and refuse a different directory with
-<code>is not an osapi checkout</code>. The pages and skills give commands with <code>go run .</code>,
-<code>just</code>, <code>mise exec --</code> and <code>go doc</code>, which need the checkout. With only the
-binary, <code>osapi dsl ... spec get</code>, <code>list</code>, <code>get</code> and <code>validate</code> give the same
-answers, for the behaviors in the binary.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/agent-lifecycle"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent lifecycle</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/development/contributing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Contributing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#extensions-are-not-supported-yet" class="table-of-contents__link toc-highlight">Extensions are not supported yet</a></li></ul></div></div></div></div></main></div></div></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="build-in-osapi-or-in-an-extension">Build in osapi, or in an extension<a href="#build-in-osapi-or-in-an-extension" class="hash-link" aria-label="Direct link to Build in osapi, or in an extension" title="Direct link to Build in osapi, or in an extension" translate="no">​</a></h2>
+<p>A built-in behavior, endpoint group or command is built in the osapi repository.
+A behavior, an endpoint group or a reconciler of an extension is built in a
+module of its own, on the extension kit, <code>pkg/sdk/extension</code>, as a built-in is.
+It requires and calls a building block with its types, from
+<code>pkg/sdk/extension/blocks</code>. <code>osapi extension generate</code> writes its generated
+code, and <code>osapi xbuild</code> builds a binary with it. A command group is not a part
+of an extension. <a href="https://github.com/osapi-io/osapi/issues/1064" target="_blank" rel="noopener noreferrer" class="">osapi#1064</a> has the design of extensions.</p>
+<p>You build a built-in in an osapi checkout: a clone of <code>osapi-io/osapi</code>, whose
+<code>go.mod</code> is the module <code>github.com/osapi-io/osapi</code>. <code>osapi dsl behavior create</code>
+and the other <code>create</code> commands write only there, and refuse a different
+directory with <code>is not an osapi checkout</code>. The pages and skills give commands
+with <code>go run .</code>, <code>just</code>, <code>mise exec --</code> and <code>go doc</code>, which need the checkout.
+With only the binary, <code>osapi dsl ... spec get</code>, <code>list</code>, <code>get</code> and <code>validate</code>
+give the same answers, for the behaviors in the binary.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/agent-lifecycle"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent lifecycle</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/development/contributing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Contributing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#build-in-osapi-or-in-an-extension" class="table-of-contents__link toc-highlight">Build in osapi, or in an extension</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
