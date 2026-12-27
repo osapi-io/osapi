@@ -181,14 +181,20 @@ the token, so keep it.
 
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as
-`privileged: [sysctl, hostname]`. `tracing` of the file is where NATS, the
-controller and each agent send their traces: in a new config of NATS and of the
-controller, and in the config of each agent, also one that the host has. It has
-the keys of `telemetry.tracing` of the config of a component: `otlp_endpoint`,
-`url`, and `tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate
-on each host to trust besides the roots of the system. `url` is where a person
-opens the traces, such as Jaeger. Only the controller gets it, at the first
-reconcile, and `osapi client telemetry trace get` needs it:
+`privileged: [sysctl, hostname]`. Each host also gets `install`: `apply` enables
+it at each run, so that the Cluster reconciler can upgrade the host. `install`
+is root equivalent. It writes the units and the binaries that root starts, and
+loads the policy of the agent. Thus `privileged` names what the agent can do as
+root beyond `install`.
+
+`tracing` of the file is where NATS, the controller and each agent send their
+traces: in a new config of NATS and of the controller, and in the config of each
+agent, also one that the host has. It has the keys of `telemetry.tracing` of the
+config of a component: `otlp_endpoint`, `url`, and `tls` with `enabled`,
+`server_name` and `ca_file`, a PEM certificate on each host to trust besides the
+roots of the system. `url` is where a person opens the traces, such as Jaeger.
+Only the controller gets it, at the first reconcile, and
+`osapi client telemetry trace get` needs it:
 
 ```yaml
 tracing:

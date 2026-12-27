@@ -64,9 +64,16 @@ once, with no restart. Each host names its agent with hostname: two hosts with
 one name stop the run, and so does an agent that has neither the name nor an
 address of its host. For an https URL, it trusts only the certificate whose
 fingerprint the host of the controller reports, so a self-signed one works. Then
-it enables install on each host, with osapi agent privileged enable, and reads
-the machine ID of the agent with osapi pki key get. It uploads the binary of
-each platform to the object store as
+it enables install on each host, with osapi agent privileged enable, at each
+run. The Cluster reconciler upgrades and fixes a host through its agent with
+install update. The broker runs that work only when the enabled list names
+install. install is root equivalent. It writes the units, the configs and the
+binaries of the services that root starts. It also loads the SELinux module and
+the AppArmor profile. Thus each host of a cluster has one root-equivalent
+behavior enabled, also when the cluster file gives it no privileged list. The
+privileged list of a host names what its agent can do as root beyond that. Then
+it reads the machine ID of the agent with osapi pki key get. It uploads the
+binary of each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
 the controller with the admin token. The spec has the tracing and the config of
 the file in the config of each component. The install does not set the keys of

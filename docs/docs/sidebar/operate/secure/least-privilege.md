@@ -418,6 +418,15 @@ restarts the agent.
 The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.
 
+`osapi cluster apply` enables `install` on each host of its cluster file, at
+each run. The Cluster reconciler upgrades and fixes a host through its agent
+with `install update`. The broker runs that work only when the list names
+`install`. `install` is root equivalent. It writes the units, the configs and
+the binaries of the services that root starts. It also loads the SELinux module
+and the AppArmor profile. Thus each host of a cluster has one root-equivalent
+behavior enabled, also when the cluster file gives it no `privileged` list. The
+`privileged` list of a host names what its agent can do as root beyond that.
+
 When `enable` or `disable` changes the list, it writes the audit entry
 `agent.privileged.enable` or `agent.privileged.disable`, as `agent rescue` does,
 on a host that reaches the audit log. It also writes a journal entry with the
