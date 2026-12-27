@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	reconcilerPath = checkout.Module + "/internal/reconciler"
+	reconcilerPath = checkout.Module + "/pkg/sdk/extension/reconciler"
 	suitePath      = "github.com/stretchr/testify/suite"
 )
 

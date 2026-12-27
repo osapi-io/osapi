@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	endpointPath = checkout.Module + "/internal/controller/endpoint"
+	endpointPath = checkout.Module + "/pkg/sdk/extension/endpoint"
 	typesPath    = checkout.Module + "/pkg/sdk/types"
 	suitePath    = "github.com/stretchr/testify/suite"
 )

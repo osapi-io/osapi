@@ -439,6 +439,9 @@ func (s *EndpointPublicTestSuite) TestPath() {
 func (s *EndpointPublicTestSuite) TestRegistry() {
 	const pkg = "github.com/osapi-io/osapi/internal/controller/endpoint_test"
 	g := endpoint.Register(endpoint.Define("zzregistry", "A test group"))
+	// A second run of the test, such as go test -count=2, registers them again.
+	defer endpoint.Unregister("zzregistry")
+	defer endpoint.Unregister("zzaregistry")
 
 	tests := []struct {
 		name         string
@@ -468,6 +471,19 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 						": rename one of them",
 				)
 				s.Same(g, endpoint.Lookup("zzregistry"), "the first group stays")
+			},
+		},
+		{
+			name: "when a test removes its group, a second run registers it again",
+			validateFunc: func() {
+				gone := endpoint.Define("zzgone", "A group that goes")
+				endpoint.Register(gone)
+				endpoint.Unregister("zzgone")
+				s.Nil(endpoint.Lookup("zzgone"))
+				endpoint.Register(gone)
+				s.Same(gone, endpoint.Lookup("zzgone"))
+				endpoint.Unregister("zzgone")
+				s.NoError(wiring.Take())
 			},
 		},
 		{

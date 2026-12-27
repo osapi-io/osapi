@@ -9,8 +9,9 @@ An endpoint is one operation of the controller itself, such as `GET /api/agent`
 or `POST /api/job/{id}/retry`. It runs on the controller, in the request. It has
 no target and no result for each host. A group is one directory,
 `internal/controller/endpoints/<group>/`, plus one import in
-`internal/controller/endpoints/all`. The DSL is in
-`internal/controller/endpoint`.
+`internal/controller/endpoints/all`. A group imports
+`pkg/sdk/extension/endpoint`, the endpoint package of the extension kit, which
+forwards to the DSL in `internal/controller/endpoint`.
 
 This skill gives a procedure and decisions. It is not a catalog. The binary
 tells about the DSL:

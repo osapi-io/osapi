@@ -115,6 +115,7 @@ func (s *ValidatePublicTestSuite) TestSecretFields() {
 		{
 			name: "the secret fields are the fields of a secret.Value and the maps of them",
 			validateFunc: func() {
+				defer endpoint.Unregister("zzsecretfields")
 				endpoint.Register(endpoint.Define("zzsecretfields", "Secret fields",
 					endpoint.Post[secretIn, Node]("create")))
 				got := endpoint.SecretFields()

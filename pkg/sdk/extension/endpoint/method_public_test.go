@@ -78,6 +78,10 @@ func groupOf(
 	return def, string(data)
 }
 
+func (s *MethodPublicTestSuite) TearDownTest() {
+	unregisterAll()
+}
+
 func (s *MethodPublicTestSuite) TestMethod() {
 	tests := []struct {
 		name         string

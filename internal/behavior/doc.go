@@ -65,7 +65,7 @@
 //	Validator(tag, check, schema, message)
 //	              a validate tag of the behavior's own
 //	Requires(bs)  behaviors it is built on; their providers reach its builder
-//	              through host.Require, and it calls their methods as Go calls
+//	              through behavior.Require of the kit, and it calls their methods
 //	Internal      only other behaviors use it: no route, command or permission
 //	Read(n, fn)   a method that reads the host: GET, <name>:read
 //	Write(n, fn)  a method that changes it: POST, or PUT for update and

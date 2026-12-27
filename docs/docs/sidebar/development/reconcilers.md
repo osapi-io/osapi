@@ -11,11 +11,12 @@ change on a host is a [behavior](behaviors.md), and a reconciler of the
 controller calls it with `reconciler.Fix`.
 
 A reconciler is one directory, `internal/reconcilers/<name>/`, and one import in
-`internal/reconcilers/all`. The DSL is in `internal/reconciler`. The definition
-gives its name, what it owns, its process, its sources, its mode and its
-handler. The framework gives the queue, the backoff, the deadline, the lease,
-the status and the pause. `internal/reconcilers/hostname` is a complete
-reconciler.
+`internal/reconcilers/all`. A reconciler is written on
+`pkg/sdk/extension/reconciler`, the reconciler package of the extension kit,
+which forwards to the DSL in `internal/reconciler`. The definition gives its
+name, what it owns, its process, its sources, its mode and its handler. The
+framework gives the queue, the backoff, the deadline, the lease, the status and
+the pause. `internal/reconcilers/hostname` is a complete reconciler.
 
 ## Steps
 

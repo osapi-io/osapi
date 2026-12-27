@@ -33,6 +33,10 @@ type WatchPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *WatchPublicTestSuite) TearDownTest() {
+	unregisterAll()
+}
+
 func (s *WatchPublicTestSuite) TestWatch() {
 	tests := []struct {
 		name         string

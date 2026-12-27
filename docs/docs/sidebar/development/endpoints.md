@@ -11,10 +11,11 @@ is a [behavior](behaviors.md), not an endpoint. Work that spans hosts or orders
 several steps is an osapi-orchestrator workflow.
 
 A group of endpoints is one directory, `internal/controller/endpoints/<group>/`,
-and one import in `internal/controller/endpoints/all`. The DSL is in
-`internal/controller/endpoint`. From the definition, osapi makes the routes, the
-request decoders, the part of the OpenAPI spec, and the CLI commands of the
-group. The handlers are typed Go functions.
+and one import in `internal/controller/endpoints/all`. A group is written on
+`pkg/sdk/extension/endpoint`, the endpoint package of the extension kit, which
+forwards to the DSL in `internal/controller/endpoint`. From the definition,
+osapi makes the routes, the request decoders, the part of the OpenAPI spec, and
+the CLI commands of the group. The handlers are typed Go functions.
 `internal/controller/endpoints/agent` is a complete group.
 
 ## Steps

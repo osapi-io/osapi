@@ -11,6 +11,8 @@ difference. The framework in `internal/reconciler` gives the queue, the dedupe,
 the backoff, the deadline, the resync, the lease, the status, and the pause and
 the run of `osapi client reconciler`. A reconciler is one directory,
 `internal/reconcilers/<name>/`, plus one import in `internal/reconcilers/all`.
+It imports `pkg/sdk/extension/reconciler`, the reconciler package of the
+extension kit.
 
 This skill gives a procedure and decisions. It is not a catalog. The binary
 tells about the DSL:

@@ -60,7 +60,7 @@ var scaffoldName = pattern.New(`^[a-z][a-z0-9]*$`)
 //
 // requires names registered behaviors that the new one is built on. The
 // scaffold writes the wiring of each one: behavior.Requires in the
-// definition, host.Require in the builder and a field of the provider. The
+// definition, behavior.Require in the builder and a field of the provider. The
 // author then writes the behavior.Call of each, which the tests ask for.
 func Scaffold(
 	ctx context.Context,

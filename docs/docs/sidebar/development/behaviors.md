@@ -10,14 +10,16 @@ from the definition: the API routes, the dispatch of the agent, the CLI
 commands, the OpenAPI spec, the docs pages and the telemetry. It also builds the
 tests of each layer above the provider. A new behavior is one directory under
 `internal/behaviors/` and one import line. `osapi dsl behavior create` writes
-both.
+both. A behavior is written on `pkg/sdk/extension/behavior`, the behavior
+package of the extension kit, which forwards to the DSL in `internal/behavior`.
 
 osapi serves a behavior under `/api` and `osapi client node`, next to the
 hand-written domains that did not move yet. A behavior that replaces a
 hand-written domain deletes that domain in the same change: the two never run
 side by side. `internal/behaviors/sysctl` is the reference.
-`osapi dsl behavior spec get` lists each option, and
-`go doc ./internal/behavior` shows the Go API, with examples that run as tests.
+`osapi dsl behavior spec get` lists each option, `osapi sdk get --name behavior`
+lists each name of the kit, and `go doc ./pkg/sdk/extension/behavior` shows its
+Go API.
 
 ## The layout
 

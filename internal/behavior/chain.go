@@ -388,7 +388,7 @@ func (s *Step) add(
 
 // Requires declares the behaviors this one is built on. The agent builds
 // each required behavior's provider before this one's and hands it to this
-// one's builder, which reads it with host.Require; this behavior's provider
+// one's builder, which reads it with Require of the kit; this behavior's provider
 // then calls the required behavior's methods as Go calls, on the same host in
 // the same job. Chaining behaviors across hosts or steps is a workflow, not a
 // requirement.

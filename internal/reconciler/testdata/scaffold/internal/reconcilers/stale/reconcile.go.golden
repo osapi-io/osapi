@@ -23,7 +23,7 @@ package stale
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconcile reads the desired state and the observed state of r.Key, and
