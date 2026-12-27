@@ -36,7 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior/gen/behaviorgen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	_ "github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -77,7 +77,7 @@ func main() {
 func run(
 	root string,
 ) error {
-	w := &genfile.Writer{Root: root}
+	w := &filegen.Writer{Root: root}
 	if err := behaviorgen.Behaviors(w, behaviorgen.Module); err != nil {
 		return err
 	}

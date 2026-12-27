@@ -9,7 +9,7 @@ description: >-
   guide.Checks tables and the tests that keep them complete, validate, typed
   values and the KnownTags list of tag keys, the permissions that the role rule
   reads, the
-  generators and genfile.Writer, the scaffold command and its check, the
+  generators and filegen.Writer, the scaffold command and its check, the
   generated DSL pages, the dev skill of a DSL, records of calls at run time, or
   what extensions need. Not for a change inside one DSL: build-a-behavior,
   build-an-endpoint and build-a-command cover those.
@@ -79,7 +79,7 @@ it. Read it before you start.
    from `dsl.All()`, so nothing else names the DSL. Give it an `AdminOnly()`
    option. A DSL with no API route gives neither. Then add each shared command,
    and run `TestEveryDSLHasTheSharedParts`.
-5. **Generate through `genfile.Writer`.** Record each change and `Flush` at the
+5. **Generate through `filegen.Writer`.** Record each change and `Flush` at the
    end, so a failed run changes nothing on disk. Write a named type with
    `jen.Lit(string(v))`. Add the generated files to `go-generate-check`.
 6. **Add the `create` command and its scaffold check.** The command writes a new

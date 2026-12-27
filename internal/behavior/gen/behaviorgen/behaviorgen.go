@@ -33,7 +33,7 @@ import (
 	"path/filepath"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 )
 
 // Module is the module of osapi.
@@ -43,14 +43,14 @@ const Module = "github.com/osapi-io/osapi"
 // or a CLI, and writes its endpoint group and the test of its routes. The
 // root of w is the directory of module.
 func Behaviors(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	module string,
 ) error {
 	for _, b := range behavior.All() {
 		if !b.API && !b.CLI {
 			continue
 		}
-		rel, ok := genfile.Dir(module, pkgPath(b))
+		rel, ok := filegen.Dir(module, pkgPath(b))
 		if !ok {
 			continue
 		}
@@ -70,7 +70,7 @@ func Behaviors(
 // package of each behavior with an API or a CLI, so a binary gets the
 // commands and the routes of each behavior with one import.
 func Registry(
-	w *genfile.Writer,
+	w *filegen.Writer,
 ) error {
 	return w.Registry("internal/behaviors/all/gen", generated, wrap("Package gen imports the "+
 		"generated code of every behavior with an API or a CLI: its commands and its routes.", 76),
@@ -80,7 +80,7 @@ func Registry(
 // writeBehavior writes the gen directory of b, whose package is the
 // directory rel of its module.
 func writeBehavior(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	b *behavior.Behavior,
 	rel string,
 ) error {

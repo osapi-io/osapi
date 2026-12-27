@@ -342,5 +342,5 @@ and do not wire a group into the controller by hand.
 
 When the change touches what the DSLs share, such as the spec and checks tables,
 typed values and `command.KnownTags`, the permissions that the role rule reads,
-`genfile.Writer` or the generated DSL pages, read the build-a-dsl skill first:
+`filegen.Writer` or the generated DSL pages, read the build-a-dsl skill first:
 `osapi skill get --name build-a-dsl`.

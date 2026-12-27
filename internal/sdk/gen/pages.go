@@ -35,7 +35,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/sdk/gen/sdkmodel"
 )
@@ -98,7 +98,7 @@ func runPages(
 	if err != nil {
 		return err
 	}
-	w := &genfile.Writer{Root: root}
+	w := &filegen.Writer{Root: root}
 	users := typeUsers(m)
 	removeOld(w, root)
 	for i, a := range m.Areas {
@@ -166,7 +166,7 @@ func removeEmpty(
 // Each folder but libraryDir is an area's, so the folder of an area that
 // is gone goes too.
 func removeOld(
-	w *genfile.Writer,
+	w *filegen.Writer,
 	root string,
 ) {
 	//nolint:errcheck // Write only records the data; Flush writes it

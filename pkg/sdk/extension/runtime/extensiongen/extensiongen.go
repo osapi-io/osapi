@@ -42,7 +42,7 @@ import (
 	// The built-in behaviors register, so a behavior of the extension that
 	// requires one resolves.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
-	"github.com/osapi-io/osapi/internal/cli/command/gen/genfile"
+	"github.com/osapi-io/osapi/internal/cli/command/gen/filegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/groupgen"
 	// The built-in groups register, as each binary of osapi has them.
@@ -115,7 +115,7 @@ func run(
 	if err := wiring.Take(); err != nil {
 		return err
 	}
-	w := &genfile.Writer{Root: root}
+	w := &filegen.Writer{Root: root}
 	switch pass {
 	case PassParts:
 		if err := behaviorgen.Behaviors(w, module); err != nil {
@@ -143,7 +143,7 @@ func partsOf(
 	module string,
 ) Parts {
 	in := func(pkg string) bool {
-		_, ok := genfile.Dir(module, pkg)
+		_, ok := filegen.Dir(module, pkg)
 
 		return ok
 	}
