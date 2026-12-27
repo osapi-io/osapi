@@ -231,7 +231,7 @@ func (s *KeysPublicTestSuite) TestExtensionKeys() {
 						Type:        reflect.TypeFor[[]string](),
 						Description: "The field disks of the fact of the gohai extension test.raid.",
 					},
-				}, keys)
+				}, facts.ExportWithoutDecode(keys))
 			},
 		},
 	}
@@ -268,7 +268,7 @@ func (s *KeysPublicTestSuite) TestKeysOf() {
 					Extension:   "acme.count",
 					Type:        reflect.TypeFor[int](),
 					Description: "The fact of the gohai extension acme.count.",
-				}}, keys)
+				}}, facts.ExportWithoutDecode(keys))
 			},
 		},
 		{
@@ -449,7 +449,10 @@ func (s *KeysPublicTestSuite) TestTyped() {
 				Facts: map[string]any{"test.raid": map[string]any{"disks": 5}},
 			},
 			validateFunc: func(_ any, err error) {
-				s.ErrorContains(err, `fact "test.raid.disks": json: cannot unmarshal`)
+				s.ErrorContains(
+					err,
+					`fact "test.raid.disks": read the fact of test.raid: json: cannot unmarshal`,
+				)
 			},
 		},
 		{

@@ -23,6 +23,7 @@ package facts
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collector"
 )
@@ -32,6 +33,19 @@ func ExportKeysOf(
 	exts []collector.Extension,
 ) ([]ExtensionKey, error) {
 	return keysOf(exts)
+}
+
+// ExportWithoutDecode is keys with no decode, to compare with keys that a
+// test writes: a func is equal only to nil.
+func ExportWithoutDecode(
+	keys []ExtensionKey,
+) []ExtensionKey {
+	out := slices.Clone(keys)
+	for i := range out {
+		out[i].decode = nil
+	}
+
+	return out
 }
 
 // ExportField is field.
