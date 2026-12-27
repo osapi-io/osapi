@@ -163,6 +163,9 @@ func New(
 		keep:    timelineKeep,
 	}
 	for _, d := range cfg.Definitions {
+		if d == nil {
+			return nil, fmt.Errorf("%w: a nil definition", ErrNoReconciler)
+		}
 		if d.Process != cfg.Process {
 			continue
 		}

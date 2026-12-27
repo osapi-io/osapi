@@ -26,7 +26,7 @@ package controllerkeyrequests
 import (
 	"time"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconciler is the controller-key-requests reconciler's definition. osapi dsl

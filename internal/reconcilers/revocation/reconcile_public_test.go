@@ -33,9 +33,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // reconcileSpan is the span of the reconcile that the manager starts.

@@ -23,9 +23,8 @@ package cluster
 import (
 	"context"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Install is the Installer of the controller: reconciler.Fix, which checks
@@ -40,7 +39,7 @@ func (Install) Update(
 	machineID string,
 	in install.UpdateInput,
 ) (reconciler.Fixed, error) {
-	return reconciler.Fix(ctx, r, behavior.Lookup(install.Behavior.Name()), "update", machineID, in)
+	return reconciler.Fix(ctx, r, install.Behavior, "update", machineID, in)
 }
 
 // Delete runs install delete through reconciler.Fix.
@@ -53,7 +52,7 @@ func (Install) Delete(
 	_, err := reconciler.Fix(
 		ctx,
 		r,
-		behavior.Lookup(install.Behavior.Name()),
+		install.Behavior,
 		"delete",
 		machineID,
 		in,

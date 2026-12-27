@@ -38,6 +38,14 @@ func (b *Behavior) Name() string {
 	return definition(b).Name
 }
 
+// Permission is the permission of the behavior for verb, such as
+// install:write. A reconciler that fixes the behavior Allows it.
+func (b *Behavior) Permission(
+	verb types.Verb,
+) types.Permission {
+	return definition(b).Permission(verb)
+}
+
 // Define makes a behavior with its name, a sentence that says what it is,
 // and its options: where it runs, its area, its platforms and its methods.
 func Define(

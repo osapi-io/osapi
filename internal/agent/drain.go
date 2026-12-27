@@ -148,7 +148,7 @@ func (a *Agent) finishDrain(
 	if cordoned {
 		a.logger.Info("all consumers stopped, agent cordoned")
 		a.timelineEvent(ctx, hostname, "cordoned", "All jobs completed")
-		a.wake(ctx, agentheartbeat.Reconciler)
+		a.wake(ctx, agentheartbeat.Reconciler.Name())
 	}
 }
 

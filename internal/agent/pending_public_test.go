@@ -45,7 +45,9 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	providermocks "github.com/osapi-io/osapi/internal/provider/mocks"
@@ -80,7 +82,13 @@ type PendingPublicTestSuite struct {
 	agent *agent.Agent
 }
 
+// netconfigDef is the definition of netconfig, whose Rescues the rescue of a
+// netplan change reads, kept before a test of the package resets the
+// registry.
+var netconfigDef = behavior.Lookup(netconfig.Behavior.Name())
+
 func (s *PendingPublicTestSuite) SetupSubTest() {
+	behavior.Register(netconfigDef)
 	s.ctrl = gomock.NewController(s.T())
 	s.jobs = mocks.NewMockJobClient(s.ctrl)
 	s.run = rescuemocks.NewMockRunner(s.ctrl)

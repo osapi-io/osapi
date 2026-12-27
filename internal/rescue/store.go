@@ -99,11 +99,12 @@ var (
 	ErrRolledBack = errors.New("the change was already rolled back")
 )
 
-// rescuer is how the rescue of a provider applies the restored state: the
-// directory of the config that the change tried, which the rescue copies
-// before it restores the files, and the command that it then runs with that
-// copy. The rescue takes both from here, not from the snapshot, so the
-// snapshot cannot name a command.
+// rescuer is how the rescue of a provider applies the restored state, as
+// the behavior declares it with behavior.Rescues: the directory of the
+// config that the change tried, which the rescue copies before it restores
+// the files, and the command that it then runs with that copy. The rescue
+// takes both from the definition, not from the snapshot, so the snapshot
+// cannot name a command.
 type rescuer struct {
 	configDir string
 	command   func(stateDir string) []string
@@ -160,9 +161,9 @@ const SysctlKey = `^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$`
 
 var sysctlKey = pattern.New(SysctlKey)
 
-// sysctlKeyOf is the key of the conf file path of osapi, such as
+// SysctlKeyOf is the key of the conf file path of osapi, such as
 // net.ipv4.ip_forward for osapi-net.ipv4.ip_forward.conf.
-func sysctlKeyOf(
+func SysctlKeyOf(
 	path string,
 ) (string, bool) {
 	key := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "osapi-"), ".conf")
@@ -184,58 +185,9 @@ const NetworkManagerFiles = "osapi-*.nmconnection"
 // NetworkManager rolls back by itself: only when the rescue did not run.
 const checkpointMargin = 30 * time.Second
 
-// rescuers is the rescue of each provider of a behavior, by the platform
-// that the provider is declared for, as behavior.Platform names it. netplan
-// apply --state deletes each virtual interface that the tried config defines
-// and the restored one does not, as the revert of netplan try does: a plain
-// netplan apply leaves it. osapi itself never deletes an interface.
-var rescuers = map[string]map[string]rescuer{
-	"netconfig": {
-		"debian": {
-			configDir: "/etc/netplan",
-			command: func(stateDir string) []string {
-				return []string{"netplan", "apply", "--state", stateDir}
-			},
-			extension: ".yaml",
-			files:     NetplanFiles,
-			check: func(root string) []string {
-				return []string{"netplan", "generate", "--root-dir", root}
-			},
-		},
-		// NetworkManager has no command that restores a tree, so the rescue
-		// rolls the checkpoint back, puts each file back and loads it, and
-		// activates a profile that no checkpoint put back, as after a
-		// reboot.
-		"linux": {
-			configDir:  "/etc/NetworkManager/system-connections",
-			extension:  ".nmconnection",
-			files:      NetworkManagerFiles,
-			checkpoint: true,
-			load: func(path string) []string {
-				return []string{"nmcli", "connection", "load", path}
-			},
-			up: func(path string) []string {
-				return []string{"nmcli", "connection", "up", "id", profileOf(path)}
-			},
-		},
-	},
-	// sysctl has no command that loads a tree of files: the rescue puts the
-	// conf file back, or removes it, and sets the key to the value that the
-	// unit kept. behaviors.sysctl.dir moves the conf files, and OnConfigDir
-	// moves the rescue with them.
-	"sysctl": {
-		"linux": {
-			configDir: "/etc/sysctl.d",
-			files:     SysctlFiles,
-			key:       sysctlKeyOf,
-			perm:      0o644,
-		},
-	},
-}
-
-// profileOf is the profile of NetworkManager in the file path, as osapi
+// ProfileOf is the profile of NetworkManager in the file path, as osapi
 // names it: osapi-eth0 for osapi-eth0.nmconnection.
-func profileOf(
+func ProfileOf(
 	path string,
 ) string {
 	return strings.TrimSuffix(filepath.Base(path), ".nmconnection")
@@ -252,7 +204,7 @@ func (s *Store) interfaces(
 		if s.confine(r, f.Path) != nil {
 			continue
 		}
-		name := strings.TrimPrefix(profileOf(f.Path), "osapi-")
+		name := strings.TrimPrefix(ProfileOf(f.Path), "osapi-")
 		if !slices.Contains(out, name) {
 			out = append(out, name)
 		}
@@ -265,22 +217,28 @@ func (s *Store) interfaces(
 // platform a behavior does not declare, as behavior.PlatformLinux is.
 const platformLinux = "linux"
 
-// rescuer is the rescue of the provider of behavior on the platform of the
-// store: the one declared for that platform, or else the one for linux, as
-// the agent picks a provider. The platform comes from the host, not from
-// the snapshot, so a snapshot cannot pick the commands that root runs.
+// rescuer is the rescue of the provider of the behavior name on the
+// platform of the store: the one declared for that platform, or else the
+// one for linux, as the agent picks a provider. The platform comes from the
+// host, not from the snapshot, so a snapshot cannot pick the commands that
+// root runs.
 func (s *Store) rescuer(
-	behavior string,
+	name string,
 ) (rescuer, bool) {
-	byPlatform, ok := rescuers[behavior]
-	if !ok {
+	b := behavior.Lookup(name)
+	if b == nil {
 		return rescuer{}, false
 	}
-	r, ok := byPlatform[s.platform]
+	d, ok := b.Rescuers[behavior.PlatformName(s.platform)]
 	if !ok {
-		r, ok = byPlatform[platformLinux]
+		d, ok = b.Rescuers[platformLinux]
 	}
-	if dir, moved := s.configDirs[behavior]; ok && moved {
+	r := rescuer{
+		configDir: d.ConfigDir, command: d.Command, check: d.Check, extension: d.Extension,
+		files: d.Files, checkpoint: d.Checkpoint, load: d.Load, up: d.Up, key: d.Key,
+		perm: d.Perm,
+	}
+	if dir, moved := s.configDirs[name]; ok && moved {
 		r.configDir = dir
 	}
 

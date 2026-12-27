@@ -29,9 +29,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 type ReconcilePublicTestSuite struct {

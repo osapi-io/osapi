@@ -100,6 +100,41 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	}
 }
 
+// TestRescues: the rescue of each platform runs the commands of netplan or
+// of NetworkManager that the definition declares, and nothing that a
+// snapshot names.
+func (s *BehaviorPublicTestSuite) TestRescues() {
+	tests := []struct {
+		name         string
+		validateFunc func(debian behavior.Rescue, linux behavior.Rescue)
+	}{
+		{
+			name: "when netplan rescues a change, it applies and checks the tree",
+			validateFunc: func(debian behavior.Rescue, _ behavior.Rescue) {
+				s.Equal(netconfig.NetplanDir, debian.ConfigDir)
+				s.Equal([]string{"netplan", "apply", "--state", "/s"}, debian.Command("/s"))
+				s.Equal([]string{"netplan", "generate", "--root-dir", "/r"}, debian.Check("/r"))
+			},
+		},
+		{
+			name: "when NetworkManager rescues a change, it loads and activates each profile",
+			validateFunc: func(_ behavior.Rescue, linux behavior.Rescue) {
+				s.True(linux.Checkpoint)
+				path := netconfig.NetworkManagerDir + "/osapi-eth0.nmconnection"
+				s.Equal([]string{"nmcli", "connection", "load", path}, linux.Load(path))
+				s.Equal([]string{"nmcli", "connection", "up", "id", "osapi-eth0"}, linux.Up(path))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			r := behavior.Lookup(netconfig.Behavior.Name()).Rescuers
+			tc.validateFunc(r[behavior.PlatformDebian], r[behavior.PlatformLinux])
+		})
+	}
+}
+
 // TestRootCalls holds the shapes of the calls of the rescue and the check:
 // each takes the unit of a job, and only that unit.
 func (s *BehaviorPublicTestSuite) TestRootCalls() {

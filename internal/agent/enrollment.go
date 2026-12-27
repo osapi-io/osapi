@@ -253,7 +253,7 @@ func (a *Agent) handleEnrollmentResponse(
 	a.state = types.AgentReady
 	a.startConsumersLocked()
 	a.lifecycleMu.Unlock()
-	a.wake(ctx, agentheartbeat.Reconciler)
+	a.wake(ctx, agentheartbeat.Reconciler.Name())
 
 	a.pkiLogger.Info(
 		"admitted, agent is now ready",

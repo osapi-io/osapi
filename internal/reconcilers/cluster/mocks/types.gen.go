@@ -17,7 +17,7 @@ import (
 	clusterspec "github.com/osapi-io/osapi/internal/clusterspec"
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	job "github.com/osapi-io/osapi/internal/job"
-	reconciler "github.com/osapi-io/osapi/internal/reconciler"
+	reconciler "github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	gomock "go.uber.org/mock/gomock"
 )
 

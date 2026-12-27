@@ -25,7 +25,7 @@ import (
 	"errors"
 
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconcile follows the hostname of the registration that is r.Key. A

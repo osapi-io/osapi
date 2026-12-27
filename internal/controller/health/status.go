@@ -401,7 +401,7 @@ func (h *Health) populateMetrics(
 		// The list still has the error of the last run of health-metrics, which
 		// this read ends. The first read after an agent left is such an error.
 		loops = slices.DeleteFunc(loops, func(st reconciler.Status) bool {
-			return st.Name == healthmetrics.Reconciler.Name && st.LastErr != ""
+			return st.Name == healthmetrics.Reconciler.Name() && st.LastErr != ""
 		})
 	}
 

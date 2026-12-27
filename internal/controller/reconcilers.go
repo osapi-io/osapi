@@ -77,18 +77,36 @@ func provide(
 	d provided,
 ) error {
 	err := errors.Join(
-		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return d.Hostname }),
-		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return d.Revocation }),
-		reconciler.Provide(stalemachine.Reconciler,
+		reconciler.Provide(
+			reconciler.Lookup(hostname.Reconciler.Name()),
+			func() hostname.Deps { return d.Hostname },
+		),
+		reconciler.Provide(
+			reconciler.Lookup(revocation.Reconciler.Name()),
+			func() revocation.Deps { return d.Revocation },
+		),
+		reconciler.Provide(reconciler.Lookup(stalemachine.Reconciler.Name()),
 			func() stalemachine.Deps { return d.StaleMachine }),
-		reconciler.Provide(controllerkey.Reconciler,
+		reconciler.Provide(reconciler.Lookup(controllerkey.Reconciler.Name()),
 			func() controllerkey.Deps { return d.ControllerKey }),
-		reconciler.Provide(natscert.Reconciler, func() natscert.Deps { return d.NATSCert }),
-		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return d.Conditions }),
-		reconciler.Provide(pendingconfirm.Reconciler,
+		reconciler.Provide(
+			reconciler.Lookup(natscert.Reconciler.Name()),
+			func() natscert.Deps { return d.NATSCert },
+		),
+		reconciler.Provide(
+			reconciler.Lookup(conditions.Reconciler.Name()),
+			func() conditions.Deps { return d.Conditions },
+		),
+		reconciler.Provide(reconciler.Lookup(pendingconfirm.Reconciler.Name()),
 			func() pendingconfirm.Deps { return d.Pending }),
-		reconciler.Provide(keycache.Reconciler, func() keycache.Deps { return d.KeyCache }),
-		reconciler.Provide(cluster.Reconciler, func() cluster.Deps { return d.Cluster }),
+		reconciler.Provide(
+			reconciler.Lookup(keycache.Reconciler.Name()),
+			func() keycache.Deps { return d.KeyCache },
+		),
+		reconciler.Provide(
+			reconciler.Lookup(cluster.Reconciler.Name()),
+			func() cluster.Deps { return d.Cluster },
+		),
 	)
 	for def, step := range d.Steps {
 		err = errors.Join(err, reconciler.Provide(def, func() reconciler.Step { return step }))
@@ -180,11 +198,15 @@ func newReconcilers(
 	// A reconciler that the config turns off does not run, and no command
 	// lists it.
 	off := map[*reconciler.Definition]bool{}
-	for _, d := range []*reconciler.Definition{renewrequests.Reconciler, authcallout.Reconciler} {
+	for _, name := range []string{
+		renewrequests.Reconciler.Name(),
+		authcallout.Reconciler.Name(),
+	} {
+		d := reconciler.Lookup(name)
 		off[d] = enrolled.requests[d] == nil
 	}
 	if clusterStore == nil {
-		off[cluster.Reconciler] = true
+		off[reconciler.Lookup(cluster.Reconciler.Name())] = true
 	} else {
 		buckets[reconciler.BucketCluster] = bus.ClusterKV(namespace, cfg.NATS.Cluster).Bucket
 	}

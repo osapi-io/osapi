@@ -26,7 +26,7 @@ package agentpending
 import (
 	"time"
 
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconciler is the agent-pending reconciler's definition. osapi dsl

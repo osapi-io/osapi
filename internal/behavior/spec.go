@@ -230,6 +230,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
+			Name: "Rescues(platform, behavior.Rescue{ConfigDir, Files, Command, ...})",
+			Does: "Declares how the rescue of a pending change puts back the config of the provider of platform, and applies it: the directory, the files of osapi in it, and the commands that the rescue runs. A host whose platform has no Rescue gets the one of linux.",
+			When: "For a write that can cut the host off, such as a change of the network or of a kernel parameter: the agent starts a rescue unit, and the rescue puts the config back unless the change is confirmed.",
+		},
+		{
+			Kind: KindOption,
 			Name: `ReadsFiles("/etc/sysctl.conf")`,
 			Does: "Lists the files and the directories that the code of the providers reads as the agent, past what they write and what gohai reads. The SELinux and the AppArmor policy of the agent let it read them.",
 			When: "For a file that a program of the provider reads, such as the other files that sysctl --system reads. A fact of the host goes through gohai, not here.",

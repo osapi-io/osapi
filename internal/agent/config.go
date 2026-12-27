@@ -129,7 +129,7 @@ func (a *Agent) applyConfig(
 	}
 	a.lifecycleMu.Unlock()
 	if refacts {
-		a.wake(ctx, agentfacts.Reconciler)
+		a.wake(ctx, agentfacts.Reconciler.Name())
 	}
 
 	a.logger.Info("applied the agent's config",

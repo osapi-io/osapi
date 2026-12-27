@@ -29,11 +29,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -58,7 +57,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	reconciler.Resync(time.Hour),
 	// A job holds a worker up to the job timeout.
 	reconciler.Workers(4),
-	reconciler.Allows(behavior.Lookup(install.Behavior.Name()).Permission(types.VerbWrite)),
+	reconciler.Allows(install.Behavior.Permission(types.VerbWrite)),
 ))
 
 // Hosts maps the key of the spec to the machine ID of each host that its

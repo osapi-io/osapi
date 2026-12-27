@@ -247,7 +247,7 @@ func startEnrollment(
 	watcher.SetTimeline(conn.Jobs)
 
 	requests := map[*reconciler.Definition]*reconciler.Subscription{
-		enrollmentrequests.Reconciler: reconciler.Keep(
+		reconciler.Lookup(enrollmentrequests.Reconciler.Name()): reconciler.Keep(
 			func(context.Context) (*nats.Subscription, error) { return watcher.ServeEnroll(ctx) },
 			conn.NATS.Refusal,
 		),
@@ -279,7 +279,7 @@ func startEnrollment(
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
-	requests[joinrequests.Reconciler] = keepQueued(ctx, conn.NATS,
+	requests[reconciler.Lookup(joinrequests.Reconciler.Name())] = keepQueued(ctx, conn.NATS,
 		func(ctx context.Context, listen admission.JoinListener) error {
 			return watcher.ServeJoin(ctx, listen, agentUser)
 		})
@@ -290,19 +290,23 @@ func startEnrollment(
 		if err != nil {
 			return enrollment{}, fmt.Errorf("auth callout: %w", err)
 		}
-		requests[authcallout.Reconciler] = keepCallout(ctx, log, cfg, svc)
+		requests[reconciler.Lookup(authcallout.Reconciler.Name())] = keepCallout(ctx, log, cfg, svc)
 	}
 	// In operator mode an agent renews the JWT of its NATS user; only an
 	// admitted machine gets a new one.
 	if mint != nil {
-		requests[renewrequests.Reconciler] = keepQueued(ctx, conn.NATS,
+		requests[reconciler.Lookup(renewrequests.Reconciler.Name())] = keepQueued(ctx, conn.NATS,
 			func(ctx context.Context, listen admission.JoinListener) error {
 				return watcher.ServeRenew(ctx, listen, mint)
 			})
 	}
 
 	// An admitted agent rotates its keys over NATS, in each auth mode.
-	requests[rotaterequests.Reconciler] = keepQueued(ctx, conn.NATS, watcher.ServeRotate)
+	requests[reconciler.Lookup(rotaterequests.Reconciler.Name())] = keepQueued(
+		ctx,
+		conn.NATS,
+		watcher.ServeRotate,
+	)
 
 	// The controller's own key rotates with no new admission of the agents:
 	// the grace period is the overlap, in which both keys verify. The

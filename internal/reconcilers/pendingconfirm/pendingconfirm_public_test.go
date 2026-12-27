@@ -174,13 +174,17 @@ func (s *PendingConfirmPublicTestSuite) TestReconciler() {
 					return 0, nil
 				}).AnyTimes()
 			s.Require().NoError(reconciler.Provide(
-				pendingconfirm.Reconciler,
+				reconciler.Lookup(pendingconfirm.Reconciler.Name()),
 				func() pendingconfirm.Deps { return pendingconfirm.Deps{Jobs: jobs} },
 			))
 			m, err := reconciler.New(reconciler.Config{
-				KV: nc, Bucket: "reconcile", Host: "controller-01",
-				Buckets:     map[reconciler.Bucket]string{reconciler.BucketJobs: "jobs"},
-				Definitions: []*reconciler.Definition{pendingconfirm.Reconciler},
+				KV:      nc,
+				Bucket:  "reconcile",
+				Host:    "controller-01",
+				Buckets: map[reconciler.Bucket]string{reconciler.BucketJobs: "jobs"},
+				Definitions: []*reconciler.Definition{
+					reconciler.Lookup(pendingconfirm.Reconciler.Name()),
+				},
 			})
 			s.Require().NoError(err)
 			m.Start(ctx)

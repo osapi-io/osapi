@@ -40,6 +40,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
+// netplanProgram is the program that applies the files of the Debian
+// family.
+const netplanProgram = "netplan"
+
 // applying holds one network change at a time on the host. dns, route and
 // interface each write their own part, through this behavior, from jobs that
 // can run at once, and the program reads each file: two at once would apply
@@ -92,13 +96,13 @@ func netplan(
 	e behavior.Exec,
 ) program {
 	apply := step{"netplan apply", func(ctx context.Context, _ string) (string, error) {
-		return e.RunPrivilegedCmd(ctx, "netplan", []string{"apply"})
+		return e.RunPrivilegedCmd(ctx, netplanProgram, []string{"apply"})
 	}}
 
 	return program{
-		dir: NetplanDir, ext: ".yaml", kind: "netplan",
+		dir: NetplanDir, ext: ".yaml", kind: netplanProgram,
 		load: step{"netplan generate", func(ctx context.Context, _ string) (string, error) {
-			return e.RunPrivilegedCmd(ctx, "netplan", []string{"generate"})
+			return e.RunPrivilegedCmd(ctx, netplanProgram, []string{"generate"})
 		}},
 		apply:   apply,
 		drop:    apply,

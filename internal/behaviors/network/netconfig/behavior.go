@@ -265,6 +265,36 @@ var Behavior = behavior.Register(behavior.Define(
 		NetplanDir+"/"+rescue.NetplanFiles,
 		NetworkManagerDir+"/"+rescue.NetworkManagerFiles,
 	),
+	// netplan apply --state deletes each virtual interface that the tried
+	// config defines and the restored one does not, as the revert of netplan
+	// try does: a plain netplan apply leaves it. osapi itself never deletes
+	// an interface.
+	behavior.Rescues(behavior.PlatformDebian, behavior.Rescue{
+		ConfigDir: NetplanDir,
+		Command: func(stateDir string) []string {
+			return []string{netplanProgram, "apply", "--state", stateDir}
+		},
+		Extension: ".yaml",
+		Files:     rescue.NetplanFiles,
+		Check: func(root string) []string {
+			return []string{netplanProgram, "generate", "--root-dir", root}
+		},
+	}),
+	// NetworkManager has no command that restores a tree, so the rescue rolls
+	// the checkpoint back, puts each file back and loads it, and activates a
+	// profile that no checkpoint put back, as after a reboot.
+	behavior.Rescues(behavior.PlatformLinux, behavior.Rescue{
+		ConfigDir:  NetworkManagerDir,
+		Extension:  ".nmconnection",
+		Files:      rescue.NetworkManagerFiles,
+		Checkpoint: true,
+		Load: func(path string) []string {
+			return []string{"nmcli", "connection", "load", path}
+		},
+		Up: func(path string) []string {
+			return []string{"nmcli", "connection", "up", "id", rescue.ProfileOf(path)}
+		},
+	}),
 	// rescue_after is the delay that the writes of dns, interface and route
 	// take, which each requires netconfig: the API refuses a delay out of
 	// range, and makes no job.

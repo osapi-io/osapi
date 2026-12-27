@@ -120,12 +120,12 @@ func newHeartbeat(
 // pkiLoops are the loops that controller.pki is the state of: the request
 // handlers of the agents, and the controller's key.
 var pkiLoops = []string{
-	authcallout.Reconciler.Name,
-	controllerkey.Reconciler.Name,
-	enrollmentrequests.Reconciler.Name,
-	joinrequests.Reconciler.Name,
-	renewrequests.Reconciler.Name,
-	rotaterequests.Reconciler.Name,
+	authcallout.Reconciler.Name(),
+	controllerkey.Reconciler.Name(),
+	enrollmentrequests.Reconciler.Name(),
+	joinrequests.Reconciler.Name(),
+	renewrequests.Reconciler.Name(),
+	rotaterequests.Reconciler.Name(),
 }
 
 // withLoops is parts with the state of controller.pki and of
@@ -136,7 +136,7 @@ func withLoops(
 	loops []job.Loop,
 ) map[string]job.SubComponentInfo {
 	parts["controller.pki"] = stateOf(loops, pkiLoops...)
-	parts["controller.heartbeat"] = stateOf(loops, controllerheartbeat.Reconciler.Name)
+	parts["controller.heartbeat"] = stateOf(loops, controllerheartbeat.Reconciler.Name())
 
 	return parts
 }

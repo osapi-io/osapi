@@ -24,7 +24,7 @@
 package hostname
 
 import (
-	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 )
 
 // Reconciler is the hostname reconciler's definition.

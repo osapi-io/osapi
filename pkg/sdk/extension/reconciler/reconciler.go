@@ -43,10 +43,14 @@ func (r *Reconciler) Name() string {
 // what the reconciler does with the key next.
 type Handler[D any] func(ctx context.Context, d D, r Request) (Result, error)
 
-// Request is one reconcile.
+// Request is one reconcile: the key, and the reconciler that runs it,
+// which Fix reads.
 type Request struct {
 	// Key is the key that the reconcile fixes, such as the key of a host.
 	Key string
+
+	// in is the internal request, with the reconciler and its job client.
+	in reconciler.Request
 }
 
 // Result is what a reconcile asks osapi to do with its key.
@@ -98,7 +102,7 @@ func Define[D any](
 		name,
 		does,
 		func(ctx context.Context, d D, r reconciler.Request) (reconciler.Result, error) {
-			res, err := handle(ctx, d, Request{Key: r.Key})
+			res, err := handle(ctx, d, Request{Key: r.Key, in: r})
 
 			return reconciler.Result(res), err
 		},

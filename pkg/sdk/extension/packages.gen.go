@@ -178,6 +178,11 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Behavior.Name",
 		}, {
+			Decl: "func (*Behavior).Permission(verb github.com/osapi-io/osapi/pkg/sdk/types.Verb) github.com/osapi-io/osapi/pkg/sdk/types.Permission",
+			Doc:  "Permission is the permission of the behavior for verb, such as install:write. A reconciler that fixes the behavior Allows it.",
+			Kind: "method",
+			Name: "Behavior.Permission",
+		}, {
 			Decl: "type CmdResult struct {\n\t// Stdout is the standard output of the program.\n\tStdout string\n\t// Stderr is the standard error of the program.\n\tStderr string\n\t// ExitCode is the exit code of the program.\n\tExitCode int\n\t// DurationMs is how long the program ran, in milliseconds.\n\tDurationMs int64\n}",
 			Doc:  "CmdResult is the result of RunCmdFull.",
 			Kind: "type",
@@ -563,6 +568,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Requires",
 		}, {
+			Decl: "func Rescues(platform PlatformName, r Rescue) Option",
+			Doc:  "Rescues declares the rescue of the provider of the behavior on platform, for a write that is a pending change: the agent starts a rescue unit, and the rescue puts the config back unless the change is confirmed. A host whose platform has no Rescue gets the one of linux.",
+			Kind: "func",
+			Name: "Rescues",
+		}, {
 			Decl: "func Runs(programs ...string) Option",
 			Doc:  "Runs declares the programs that the providers of the behavior run as the agent, such as ip. The agent warns when one is not installed, and the docs page lists them. A program that Root declares is not declared again.",
 			Kind: "func",
@@ -737,6 +747,11 @@ func Packages() []PackageSpec {
 			Doc:  "NoNewPrivileges lets a program change its SELinux domain when it runs, as the docker command does. It is for a root-equivalent behavior only.",
 			Kind: "const",
 			Name: "NoNewPrivileges",
+		}, {
+			Decl: "type Rescue struct {\n\t// ConfigDir is the directory of the config that the change tried. The\n\t// rescue copies it before it puts the files back.\n\tConfigDir string\n\t// Files is the path.Match pattern of the names in ConfigDir that osapi\n\t// writes: the only files that the rescue puts back.\n\tFiles string\n\t// Extension is the suffix of the files of the config that Check copies.\n\tExtension string\n\t// Command is the command that applies the config that the rescue put\n\t// back, with the copy of the tried config in stateDir, or nil.\n\tCommand func(stateDir string) []string\n\t// Check is the command that validates a tree of the config, rooted at\n\t// root, or nil.\n\tCheck func(root string) []string\n\t// Checkpoint is whether the rescue keeps a checkpoint of NetworkManager\n\t// for the trial, and rolls it back first.\n\tCheckpoint bool\n\t// Load is the command that loads a file that the rescue put back or\n\t// removed, or nil.\n\tLoad func(path string) []string\n\t// Up is the command that activates a file that the rescue put back when\n\t// no checkpoint rolled the device back, or nil.\n\tUp func(path string) []string\n\t// Key is the key that a file sets, for a rescue that also sets the key\n\t// back: a file that the rescue removes leaves its value in the kernel.\n\t// Nil sets no key back.\n\tKey func(path string) (string, bool)\n\t// Perm is the most of the mode of a file that the rescue puts back, or 0\n\t// for 0600, because a file of a config can hold a secret.\n\tPerm fs.FileMode\n}",
+			Doc:  "Rescue is how the rescue of a pending change puts back the config of a provider of the behavior, and applies it: the directory of the config, the files of osapi in it, and the commands that the rescue runs. The rescue takes each one from here, not from the snapshot of the change, so a snapshot cannot name a command.",
+			Kind: "type",
+			Name: "Rescue",
 		}, {
 			Decl: "type RootArg struct {\n\t// contains filtered or unexported fields\n}",
 			Doc:  "RootArg is one argument of a program that runs as root, made of segments.",
@@ -1156,6 +1171,61 @@ func Packages() []PackageSpec {
 		Doc:  "Package reconciler is the DSL of an osapi reconciler: a loop that makes\nthe observed state of osapi equal to a desired state. It gets a key from\nits queue, reads the two states again, and fixes the difference. osapi\ngives each reconciler its queue, a retry with a backoff, a deadline, a\nstatus, and a pause.\n\nThe built-in reconcilers of osapi are written with this package:\n\n\tvar Reconciler = reconciler.Register(reconciler.Define(\n\t\t\"agent-renew\", \"Renews the JWT of the NATS user of the agent.\",\n\t\treconciler.RunStep,\n\t\treconciler.Kind(\"AgentNATSUser\"),\n\t\treconciler.InAgent(),\n\t\treconciler.Every(time.Minute),\n\t))\n\nThe handler of a reconciler takes its deps: the process that runs it gives\nthem when it starts. A reconciler whose work is one function of its\nprocess takes a Step, and RunStep is its handler.",
 		Name: "reconciler",
 		Names: []NameSpec{{
+			Decl: "const Tick = \"tick\"",
+			Doc:  "Tick is the key that an Every source puts in the queue.",
+			Kind: "const",
+			Name: "Tick",
+		}, {
+			Decl: "var ErrEnded error",
+			Doc:  "ErrEnded is a reconcile that cannot succeed until its desired state changes. The key does not run again with a backoff.",
+			Kind: "var",
+			Name: "ErrEnded",
+		}, {
+			Decl: "func Ended(err error) error",
+			Doc:  "Ended is err as a reconcile that cannot succeed until its desired state changes.",
+			Kind: "func",
+			Name: "Ended",
+		}, {
+			Decl: "type Bucket string",
+			Doc:  "Bucket is a KV bucket of osapi that a reconciler watches. The manager gives it the namespace of the fleet.",
+			Kind: "type",
+			Name: "Bucket",
+		}, {
+			Decl: "const BucketRegistry Bucket = \"registry\"",
+			Doc:  "BucketRegistry is the registry, where each component registers.",
+			Kind: "const",
+			Name: "BucketRegistry",
+		}, {
+			Decl: "const BucketEnrollment Bucket = \"enrollment\"",
+			Doc:  "BucketEnrollment is the enrollment bucket of the controller.",
+			Kind: "const",
+			Name: "BucketEnrollment",
+		}, {
+			Decl: "const BucketState Bucket = \"state\"",
+			Doc:  "BucketState is the state bucket of the agents.",
+			Kind: "const",
+			Name: "BucketState",
+		}, {
+			Decl: "const BucketJobs Bucket = \"jobs\"",
+			Doc:  "BucketJobs is the bucket of the jobs and their answers.",
+			Kind: "const",
+			Name: "BucketJobs",
+		}, {
+			Decl: "const BucketCluster Bucket = \"cluster\"",
+			Doc:  "BucketCluster is the bucket of the Cluster spec.",
+			Kind: "const",
+			Name: "BucketCluster",
+		}, {
+			Decl: "type Fixed struct {\n\t// JobID is the ID of the job of the fix.\n\tJobID string `json:\"job_id\"`\n\t// Results is the row of each host that the job ran on.\n\tResults []map[string]any `json:\"results\"`\n}",
+			Doc:  "Fixed is the answer of a fix: its job, and the row of each host.",
+			Kind: "type",
+			Name: "Fixed",
+		}, {
+			Decl: "func Fix(ctx context.Context, r Request, b *github.com/osapi-io/osapi/pkg/sdk/extension/behavior.Behavior, method string, target string, input any) (Fixed, error)",
+			Doc:  "Fix runs method of b on target with input, for the reconcile r, as the API runs it for a person. It refuses a method whose permission Allows does not have, validates input with the validate tags of b, and writes an audit entry with the principal of the reconciler. An input that b refuses, a thing that is not found or not managed, and a host that skips the method end the key (ErrEnded).",
+			Kind: "func",
+			Name: "Fix",
+		}, {
 			Decl: "type Handler[D any] func(ctx context.Context, d D, r Request) (Result, error)",
 			Doc:  "Handler reconciles one key with the deps D of its reconciler. It returns what the reconciler does with the key next.",
 			Kind: "type",
@@ -1165,6 +1235,11 @@ func Packages() []PackageSpec {
 			Doc:  "Option is a part of the definition of a reconciler.",
 			Kind: "type",
 			Name: "Option",
+		}, {
+			Decl: "func Allows(perms ...github.com/osapi-io/osapi/pkg/sdk/types.Permission) Option",
+			Doc:  "Allows are the permissions of the principal of the reconciler, reconciler:<name>. Fix refuses a method of a behavior whose permission is not here.",
+			Kind: "func",
+			Name: "Allows",
 		}, {
 			Decl: "func Deadline(limit time.Duration) Option",
 			Doc:  "Deadline is how long one run of the handler can take. The ctx of the handler ends then, and the run is an error.",
@@ -1211,6 +1286,16 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Resync",
 		}, {
+			Decl: "func Watch(bucket Bucket, pattern string) Option",
+			Doc:  "Watch puts each key of bucket that matches pattern in the queue when it changes, and each one at the start.",
+			Kind: "func",
+			Name: "Watch",
+		}, {
+			Decl: "func WatchKeys(bucket Bucket, pattern string, keys func(key string, value []byte) []string) Option",
+			Doc:  "WatchKeys is Watch, with keys, which maps each key of bucket that changes, with its value, to the keys that go in the queue in its place: such as the key of a spec to the key of each host that the spec names.",
+			Kind: "func",
+			Name: "WatchKeys",
+		}, {
 			Decl: "func Workers(n int) Option",
 			Doc:  "Workers is how many keys the reconciler reconciles at the same time.",
 			Kind: "func",
@@ -1236,8 +1321,8 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "Reconciler.Name",
 		}, {
-			Decl: "type Request struct {\n\t// Key is the key that the reconcile fixes, such as the key of a host.\n\tKey string\n}",
-			Doc:  "Request is one reconcile.",
+			Decl: "type Request struct {\n\t// Key is the key that the reconcile fixes, such as the key of a host.\n\tKey string\n\t// contains filtered or unexported fields\n}",
+			Doc:  "Request is one reconcile: the key, and the reconciler that runs it, which Fix reads.",
 			Kind: "type",
 			Name: "Request",
 		}, {

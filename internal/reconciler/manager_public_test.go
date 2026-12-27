@@ -754,6 +754,13 @@ func (s *ManagerPublicTestSuite) TestNewSteps() {
 		},
 		{name: "when the process has none, the manager runs none", want: []string{}},
 		{
+			name: "when a step has a nil definition, it is ErrNoReconciler",
+			steps: map[*reconciler.Definition]reconciler.Step{
+				reconciler.Lookup("nosuch"): func(context.Context) error { return nil },
+			},
+			wantErr: reconciler.ErrNoReconciler,
+		},
+		{
 			name: "when a reconciler takes no Step, it is ErrDeps",
 			steps: map[*reconciler.Definition]reconciler.Step{
 				define(&s.Suite, "web", &calls{}, reconciler.InAgent()): nil,
@@ -805,6 +812,14 @@ func (s *ManagerPublicTestSuite) TestNew() {
 			defs: func() []*reconciler.Definition {
 				return []*reconciler.Definition{define(&s.Suite, "web", &calls{})}
 			},
+		},
+		{
+			name: "when a definition is nil, such as a name that nothing registered, it is ErrNoReconciler",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{reconciler.Lookup("nosuch")}
+			},
+			wantErr: true,
+			wantIs:  reconciler.ErrNoReconciler,
 		},
 		{
 			name: "when a reconciler has no handler, it is ErrDeps",
