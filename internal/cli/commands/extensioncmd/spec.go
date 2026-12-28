@@ -79,6 +79,12 @@ var extensionSpec = guide.Spec{
 			When: "To find the route, the permission or the setting of a part.",
 		},
 		{
+			Kind: specName,
+			Name: "privileged",
+			Does: "The part needs the privileges of root: a behavior that reaches root, or a collector with a read that only root can do. osapi extension get gives it. The word has this one meaning in gohai and in osapi.",
+			When: "To know whether a part needs root on the host, and the enabled list of the privileged behaviors of the agent.",
+		},
+		{
 			Kind: specStep,
 			Name: "osapi extension create --name <vendor>.<name> --kind <kind>",
 			Does: "Writes a module of one part: the definition, its test, a tool directive that pins osapi, a package that imports the part, and a CI workflow. For a collector, gohai writes the module, which pins gohai.",
@@ -115,9 +121,27 @@ var extensionSpec = guide.Spec{
 			When: guide.StopWhen,
 		},
 		{
+			Kind: specCheck,
+			Name: "osapi client extension list",
+			Does: "Each extension of the fleet, one item for each module version, with its hosts, its go.sum hash and what the Go checksum database says of it. osapi client agent get says how the extensions of one agent differ from those of the controller.",
+			When: "After the build is on the hosts: each host has each extension at the version of the controller.",
+		},
+		{
+			Kind: specCheck,
+			Name: "has_extension",
+			Does: "The rule of the target of each method of a behavior of an extension: the controller sends the job only to the agents that have the extension at its module version, and refuses a target with another one, with each such agent.",
+			When: "When a request is refused on its target: put the build on the hosts that the error names, or target the agents that have it.",
+		},
+		{
+			Kind: specCheck,
+			Name: "osapi client extension disable --name <vendor>.<name> --reason <text>",
+			Does: "The kill switch: the controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its collector. The code is still in the binary, and its init runs at the start: it is not a defence against a malicious extension.",
+			When: "When an extension does harm in the fleet, before a build without it is on the hosts. osapi client extension enable turns it on.",
+		},
+		{
 			Kind: guide.KindNotYet,
-			Name: "The extensions of a fleet",
-			Does: "The extensions that each agent and the controller have, in the API, the CLI and the UI, and a job of an extension that goes only to an agent that has it.",
+			Name: "The extensions of a fleet in the UI",
+			Does: "Fleet > Extensions, the extensions on the page of an agent and on the row of the controller, the tag of each part of an extension, and the toggle of the kill switch.",
 			When: guide.StopWhen,
 		},
 	},

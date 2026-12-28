@@ -54,6 +54,17 @@ the dot of a name there is `_`, which no name has. Thus the map has an inverse.
 A behavior of an extension is on the API, as a built-in is:
 `osapi xbuild --with` is the choice to have it.
 
+Each agent and the controller report the extensions of their binary, with the
+module, its version and its `go.sum` hash.
+[`osapi client extension list`](../usage/cli/client/extension/list.md) gives
+each version of each extension of the fleet and its hosts, and
+[`osapi client agent get`](../usage/cli/client/agent/get.md) says how the
+extensions of one agent differ from those of the controller. The controller
+sends the job of an extension only to agents that have it at its own version.
+[`osapi client extension disable`](../usage/cli/client/extension/disable.md) is
+the kill switch of an extension in the fleet. The code stays in the binary, so
+the switch is not a defence against a malicious extension.
+
 You build a built-in in an osapi checkout: a clone of `osapi-io/osapi`, whose
 `go.mod` is the module `github.com/osapi-io/osapi`. `osapi dsl behavior create`
 and the other `create` commands write only there, and refuse a different

@@ -13,6 +13,7 @@ Under `--json`, a failure writes one document to stderr:
 | `unauthorized`         | the token is missing or invalid                                                                            |
 | `forbidden`            | the token lacks the method's `permission`                                                                  |
 | `not_found`            | the resource or host does not exist                                                                        |
+| `conflict`             | a state refuses it, such as an extension that a person disabled: the error says who, when and why          |
 | `server_error`         | the controller failed; try again                                                                           |
 | `fatal`                | the CLI could not start, usually its config file; `details` says which                                     |
 
