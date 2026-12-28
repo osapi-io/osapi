@@ -146,6 +146,34 @@ the binary as `<path>.sig`. An agent installs only a release or a build that a
 key of the fleet signed
 ([The builds of the fleet](secure/verify-a-release.md#the-builds-of-the-fleet)).
 
+## Approve the extension
+
+The controller signs a build only when an admin approved each of its modules at
+its version with its `go.sum` hash. The first `--sign` of `v0.1.0` fails with a
+409, which names the ID of a pending request. The request has the powers that
+the extension declares, which `xbuild` reads from the binary: the files that it
+reads and writes, the programs that it runs as the agent and as root, the
+capabilities, the privileged steps, and its routes and permissions. An admin
+reads them, then approves or denies the request:
+
+```bash
+osapi client extension approval list --state pending
+osapi client extension approval get --id 3f2a9c1d0b7e4a56
+osapi client extension approval approve --id 3f2a9c1d0b7e4a56
+```
+
+Then run the two `xbuild --sign` commands again. The same source builds the same
+binaries, and the controller signs them. Fleet > Extensions of the UI has the
+same requests, with Approve and Deny, and the dashboard counts them.
+
+An approval covers the module at the version with the hash, and the powers that
+it declares. It does not cover the code itself: the policy of the agent and the
+root broker hold the code to its declarations on each host. A new version, or a
+new hash of the same version, is a new request. A module of a directory has no
+hash, and no approval covers it: install such a build with `--allow-unsigned`.
+`deny` takes a reason, and the fleet disables the extensions of a denied module
+at the version, as the kill switch does.
+
 ## Check the build
 
 Build the binary for this computer too, with no `GOOS` and `GOARCH`. Then run
@@ -243,4 +271,5 @@ runs a program as root runs it only on a host where
 [`osapi client extension disable`](../usage/cli/client/extension/disable.md) is
 the kill switch of the extension in the fleet. The controller refuses its routes
 and its jobs. The code stays in the binary. To remove the extension, build a
-binary without it, and put that binary on the hosts.
+binary without it, and put that binary on the hosts. The deny list of the switch
+is the denied side of the approval list.
