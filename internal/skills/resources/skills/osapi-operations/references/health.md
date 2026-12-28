@@ -35,8 +35,9 @@ A controller of `.registry` has `extensions`: each extension of its binary, as
 `health status` names them. It also has `binary_sha256`, the SHA-256 of its
 binary, and `build`, who built it, from the signature of the fleet, as
 `agent get --json` has it for an agent: `release v1.4.0`,
-`built by this fleet, key 2`, `signed by key 1, which is revoked`, or
-`not signed`. The BUILD column of `health status` is beside VERSION.
+`built by this fleet, key 2`, `signed by key 1, which is revoked`,
+`signed by key 3, which the fleet does not have`, or `not signed`. The BUILD
+column of `health status` is beside VERSION.
 
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.

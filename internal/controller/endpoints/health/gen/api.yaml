@@ -113,7 +113,7 @@ components:
           description: The SHA-256 of the binary of a controller. Absent for another component.
           type: string
         build:
-          description: 'Who built the binary of a controller, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked, or not signed. Absent for another component, and when the controller cannot read the signatures.'
+          description: 'Who built the binary of a controller, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for another component, and when the controller cannot read the signatures.'
           example: built by this fleet, key 2
           type: string
         components:

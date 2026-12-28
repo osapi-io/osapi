@@ -95,8 +95,8 @@ type ComponentEntry struct {
 
 	// Who built the binary of a controller, from the signature of the fleet of its
 	// SHA-256: release vX, built by this fleet, key N, signed by a key that is
-	// revoked, or not signed. Absent for another component, and when the
-	// controller cannot read the signatures.
+	// revoked or that the fleet does not have, or not signed. Absent for another
+	// component, and when the controller cannot read the signatures.
 	Build string `json:"build,omitempty"`
 
 	// The sub-components of the component, such as its api and its metrics server,

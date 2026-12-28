@@ -17,7 +17,7 @@ export interface ComponentEntry {
   age?: string;
   /** The SHA-256 of the binary of a controller. Absent for another component. */
   binary_sha256?: string;
-  /** Who built the binary of a controller, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked, or not signed. Absent for another component, and when the controller cannot read the signatures. */
+  /** Who built the binary of a controller, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for another component, and when the controller cannot read the signatures. */
   build?: string;
   /** The sub-components of the component, such as its api and its metrics server, sorted by name. */
   components?: ComponentEntry[];
