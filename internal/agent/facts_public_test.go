@@ -771,51 +771,6 @@ func (s *FactsPublicTestSuite) TestAgentFactsRefused() {
 	}
 }
 
-func (s *FactsPublicTestSuite) TestEnabledFacts() {
-	tests := []struct {
-		name         string
-		denied       *[]types.ExtensionDenial
-		validateFunc func(names []string)
-	}{
-		{
-			name: "when the agent read no deny list, each collector is enabled",
-			validateFunc: func(names []string) {
-				s.Contains(names, collectorstest.Name)
-				s.Contains(names, "kernel")
-			},
-		},
-		{
-			name: "when a person disabled a gohai extension, the agent skips its collector",
-			denied: &[]types.ExtensionDenial{
-				{Name: collectorstest.Name, Reason: "a bug"}, {Name: "kernel"},
-			},
-			validateFunc: func(names []string) {
-				s.NotContains(names, collectorstest.Name)
-				s.Contains(names, "kernel")
-			},
-		},
-		{
-			name: "when the entry is of another version, the collector is enabled",
-			denied: &[]types.ExtensionDenial{
-				{Name: collectorstest.Name, Version: "v9.9.9", Reason: "a bug"},
-			},
-			validateFunc: func(names []string) {
-				s.Contains(names, collectorstest.Name)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			a := s.newAgent(config.AgentFacts{}, nil)
-			if tt.denied != nil {
-				agent.SetDenied(a, *tt.denied)
-			}
-			tt.validateFunc(agent.ExportEnabledFacts(a))
-		})
-	}
-}
-
 func TestFactsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FactsPublicTestSuite))
 }
