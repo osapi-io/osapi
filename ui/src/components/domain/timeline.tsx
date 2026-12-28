@@ -154,7 +154,7 @@ function EventRow({
         {a.who && <span className="text-text-muted">by {a.who}</span>}
         {a.status && <StatusBadge status={a.status} label={a.label} />}
         {a.link?.to ? (
-          <TextLink to={a.link.to} arrow={false}>
+          <TextLink to={a.link.to}>
             <span
               className={a.link.mono ? "font-mono" : undefined}
               title={a.link.title}

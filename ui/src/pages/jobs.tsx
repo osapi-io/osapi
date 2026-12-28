@@ -107,7 +107,11 @@ export function Jobs() {
       ),
   };
   const target = (id?: string, name?: string) => (
-    <Host id={id || "-"} name={name} />
+    <Host
+      id={id || "-"}
+      name={name}
+      to={name && `/agents/${encodeURIComponent(name)}`}
+    />
   );
 
   if (view === "deadletters" && deadTab) {

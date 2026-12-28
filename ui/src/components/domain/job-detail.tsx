@@ -6,6 +6,7 @@ import { KVList } from "@/components/ui/kv-list";
 import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
 import { formatDuration, formatTime, summarize } from "@/lib/format";
 import { hostSteps, jobDone, jobHosts } from "@/lib/steps";
 import { ChainSection } from "@/components/domain/step-tree";
@@ -111,7 +112,16 @@ export function JobView({
             ],
             [
               "Target",
-              job.target && <Host id={job.target} name={job.target_host} />,
+              job.target && (
+                <Host
+                  id={job.target}
+                  name={job.target_host}
+                  to={
+                    job.target_host &&
+                    `/agents/${encodeURIComponent(job.target_host)}`
+                  }
+                />
+              ),
             ],
             ["Done", jobDone(job)],
             ["Hosts", jobHosts(job).join(", ")],
@@ -141,7 +151,14 @@ export function JobView({
             rows={responses}
             getRowKey={(r) => r.hostname}
             columns={[
-              { header: "Hostname", cell: (r) => r.hostname },
+              {
+                header: "Hostname",
+                cell: (r) => (
+                  <TextLink to={`/agents/${encodeURIComponent(r.hostname)}`}>
+                    {r.hostname}
+                  </TextLink>
+                ),
+              },
               {
                 header: "Status",
                 cell: (r) => (
@@ -171,7 +188,14 @@ export function JobView({
             rows={states}
             getRowKey={(st) => st.hostname}
             columns={[
-              { header: "Hostname", cell: (st) => st.hostname },
+              {
+                header: "Hostname",
+                cell: (st) => (
+                  <TextLink to={`/agents/${encodeURIComponent(st.hostname)}`}>
+                    {st.hostname}
+                  </TextLink>
+                ),
+              },
               {
                 header: "Status",
                 cell: (st) => (
@@ -222,7 +246,15 @@ export function JobView({
                   </Badge>
                 ),
               },
-              { header: "Hostname", cell: (e) => e.hostname },
+              {
+                header: "Hostname",
+                cell: (e) =>
+                  e.hostname && (
+                    <TextLink to={`/agents/${encodeURIComponent(e.hostname)}`}>
+                      {e.hostname}
+                    </TextLink>
+                  ),
+              },
               { header: "Message", cell: (e) => e.message },
               {
                 header: "Error",

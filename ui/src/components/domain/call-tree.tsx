@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom";
 import { CornerDownRight } from "lucide-react";
+import { TextLink } from "@/components/ui/text-link";
 import { runName } from "@/lib/catalog-index";
 import { callRows } from "@/lib/calls";
 import type { CatalogCall } from "@/lib/catalog";
@@ -29,12 +29,9 @@ export function CallTree({
           style={{ paddingLeft: `${depth * 1.25}rem` }}
         >
           <CornerDownRight className="ml-1 h-3 w-3 shrink-0 text-text-muted/60" />
-          <Link
-            to={`/behaviors/${call.behavior}#${call.method}`}
-            className="text-text-muted transition-colors hover:text-heading-1"
-          >
+          <TextLink to={`/behaviors/${call.behavior}#${call.method}`}>
             {runName(call.behavior, call.method)}
-          </Link>
+          </TextLink>
         </li>
       ))}
     </ul>

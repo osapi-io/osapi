@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ContentArea } from "@/components/layout/content-area";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -62,7 +62,10 @@ interface ListPageProps<T> {
   name: (row: T) => ReactNode;
   /** The header of the name, such as Host; Name by default. */
   nameHeader?: string;
-  /** The page of a row; a list or a row with none does not open. */
+  /**
+   * The page of a row. Only a row with a page looks clickable, and it has →
+   * at its end; a row with none does not open.
+   */
   to?: (row: T) => string | undefined;
   /** The columns after Status and Name. */
   columns: Column<T>[];
@@ -82,7 +85,8 @@ interface ListPageProps<T> {
  * ListPage is each list of the app: the title and one line, the status
  * chips with their counts in the URL, the tabs, then one table whose first
  * column is the status and whose second is the name. A row opens the page of
- * its thing: the whole row, Enter, or the name.
+ * its thing: the whole row, Enter, or the name, and it has → at its end. A
+ * row with no page has no hover, no pointer and no focus.
  */
 export function ListPage<T>(p: ListPageProps<T>) {
   const navigate = useNavigate();
@@ -148,6 +152,7 @@ export function ListPage<T>(p: ListPageProps<T>) {
                 if (to) void navigate(to);
               })
             }
+            clickable={(row) => !!p.to?.(row)}
             columns={[
               {
                 header: "Status",
@@ -183,7 +188,7 @@ export function ListPage<T>(p: ListPageProps<T>) {
                       align: "right" as const,
                       cell: (row: T) =>
                         p.to?.(row) && (
-                          <ChevronRight
+                          <ArrowRight
                             aria-hidden
                             className="ml-auto h-4 w-4 text-text-muted"
                           />

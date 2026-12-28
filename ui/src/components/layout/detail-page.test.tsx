@@ -26,9 +26,13 @@ describe("DetailPage", () => {
     );
     const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(crumb.textContent).toBe("Reconcilerskeycache");
-    expect(
-      screen.getByRole("link", { name: "Reconcilers" }).getAttribute("href"),
-    ).toBe("/reconcilers");
+    const parent = screen.getByRole("link", { name: "Reconcilers" });
+    expect(parent.getAttribute("href")).toBe("/reconcilers");
+    // The parent opens a page: → at its end, and no chevron in the crumb.
+    expect(parent.lastElementChild?.getAttribute("class")).toContain(
+      "lucide-arrow-right",
+    );
+    expect(crumb.querySelector(".lucide-chevron-right")).toBeNull();
     expect(screen.getByRole("heading", { name: "keycache" })).toBeTruthy();
     expect(screen.getByText("Paused")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();

@@ -209,7 +209,9 @@ export function ReconcilerPage() {
                       id: "hosts",
                       label: "Hosts",
                       count: hosts.length,
-                      content: <ReconcilerHosts hosts={hosts} />,
+                      content: (
+                        <ReconcilerHosts hosts={hosts} process={d.process} />
+                      ),
                     },
                   ]
                 : []),

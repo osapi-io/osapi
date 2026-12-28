@@ -7,6 +7,7 @@ import type {
 import { KeyValue } from "@/components/ui/key-value";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
 import { HealthDot } from "@/components/ui/health-dot";
 import { IconButton } from "@/components/ui/icon-button";
 import { type CatalogMethod } from "@/lib/catalog";
@@ -125,7 +126,15 @@ export function ResultCard({
             className="flex items-center gap-4 border-b border-border/50 px-4 py-2 last:border-0"
           >
             <StatusIcon status="failed" />
-            <KeyValue label="host" value={e.hostname} variant="strong" />
+            <KeyValue
+              label="host"
+              value={
+                <TextLink to={`/agents/${encodeURIComponent(e.hostname)}`}>
+                  {e.hostname}
+                </TextLink>
+              }
+              variant="strong"
+            />
             <KeyValue label="object" value={e.object_name} variant="accent" />
             <KeyValue label="path" value={e.path} />
             <Text variant="mono-muted" className="ml-auto">

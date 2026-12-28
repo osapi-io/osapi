@@ -6,7 +6,8 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { GenericRowsResult } from "@/components/domain/rows-result";
 import type { CatalogMethod } from "@/lib/catalog";
 import { RowStatus } from "@/sdk/gen/schemas";
@@ -46,13 +47,15 @@ const ping: CatalogMethod = {
 
 const show = (method: CatalogMethod, results: Record<string, unknown>[]) =>
   render(
-    <WithCatalog>
-      <GenericRowsResult
-        data={{ results }}
-        def={method}
-        noun={`connectivity ${method.name}`}
-      />
-    </WithCatalog>,
+    <MemoryRouter>
+      <WithCatalog>
+        <GenericRowsResult
+          data={{ results }}
+          def={method}
+          noun={`connectivity ${method.name}`}
+        />
+      </WithCatalog>
+    </MemoryRouter>,
   ).container.textContent ?? "";
 
 describe("GenericRowsResult", () => {
@@ -71,6 +74,10 @@ describe("GenericRowsResult", () => {
     expect(text).toContain("unchanged");
     expect(text).toContain("packets sent:3");
     expect(text).toContain("avg rtt:1.2ms");
+    // The host is a link to the page of its agent.
+    expect(
+      screen.getByRole("link", { name: "web-01" }).getAttribute("href"),
+    ).toBe("/agents/web-01");
   });
 
   test("a write whose only field is changed has no row under its host", () => {
@@ -80,13 +87,15 @@ describe("GenericRowsResult", () => {
       columns: [col("changed", "Changed")],
     };
     const { container } = render(
-      <WithCatalog>
-        <GenericRowsResult
-          data={{ results: [{ hostname: "web-01", changed: true }] }}
-          def={write}
-          noun="dns update"
-        />
-      </WithCatalog>,
+      <MemoryRouter>
+        <WithCatalog>
+          <GenericRowsResult
+            data={{ results: [{ hostname: "web-01", changed: true }] }}
+            def={write}
+            noun="dns update"
+          />
+        </WithCatalog>
+      </MemoryRouter>,
     );
     expect(container.textContent).toContain("web-01changed");
     expect(container.querySelectorAll(".pl-9").length).toBe(0);
@@ -94,21 +103,23 @@ describe("GenericRowsResult", () => {
 
   test("a host where a read found no item is not found, not failed", () => {
     const { container } = render(
-      <WithCatalog>
-        <GenericRowsResult
-          data={{
-            results: [
-              {
-                hostname: "web-01",
-                status: "not_found",
-                error: "no such unit",
-              },
-            ],
-          }}
-          def={{ ...ping, kind: "read", http_method: "GET" }}
-          noun="service get"
-        />
-      </WithCatalog>,
+      <MemoryRouter>
+        <WithCatalog>
+          <GenericRowsResult
+            data={{
+              results: [
+                {
+                  hostname: "web-01",
+                  status: "not_found",
+                  error: "no such unit",
+                },
+              ],
+            }}
+            def={{ ...ping, kind: "read", http_method: "GET" }}
+            noun="service get"
+          />
+        </WithCatalog>
+      </MemoryRouter>,
     );
     const text = container.textContent ?? "";
     expect(text).toContain("1 host: 1 not found");
@@ -126,22 +137,24 @@ describe("GenericRowsResult", () => {
       columns: [col("changed", "Changed")],
     };
     const { container } = render(
-      <WithCatalog>
-        <GenericRowsResult
-          data={{
-            results: [
-              {
-                hostname: "web-01",
-                status: "pending",
-                changed: true,
-                error: "pending: the rescue rolls the change back at 10:00",
-              },
-            ],
-          }}
-          def={write}
-          noun="dns update"
-        />
-      </WithCatalog>,
+      <MemoryRouter>
+        <WithCatalog>
+          <GenericRowsResult
+            data={{
+              results: [
+                {
+                  hostname: "web-01",
+                  status: "pending",
+                  changed: true,
+                  error: "pending: the rescue rolls the change back at 10:00",
+                },
+              ],
+            }}
+            def={write}
+            noun="dns update"
+          />
+        </WithCatalog>
+      </MemoryRouter>,
     );
     const text = container.textContent ?? "";
     expect(text).toContain("1 host: 1 pending");
@@ -177,23 +190,25 @@ describe("GenericRowsResult", () => {
       columns: [col("name", "Name")],
     };
     const { container } = render(
-      <WithCatalog>
-        <GenericRowsResult
-          data={{
-            results: [
-              {
-                hostname: "web-01",
-                status: "ok",
-                name: "nginx",
-                truncated: true,
-              },
-              { hostname: "web-02", status: "ok", name: "nginx" },
-            ],
-          }}
-          def={list}
-          noun="package list"
-        />
-      </WithCatalog>,
+      <MemoryRouter>
+        <WithCatalog>
+          <GenericRowsResult
+            data={{
+              results: [
+                {
+                  hostname: "web-01",
+                  status: "ok",
+                  name: "nginx",
+                  truncated: true,
+                },
+                { hostname: "web-02", status: "ok", name: "nginx" },
+              ],
+            }}
+            def={list}
+            noun="package list"
+          />
+        </WithCatalog>
+      </MemoryRouter>,
     );
     const cut = container.querySelectorAll("[data-truncated]");
     expect(cut.length).toBe(1);
@@ -284,9 +299,11 @@ describe("GenericRowsResult and the CLI", () => {
       // of the CLI's cell is in the UI's field or row, in order.
       test(`${m.behavior} ${m.name}: ${ex.doc}`, () => {
         const { container } = render(
-          <WithCatalog>
-            <GenericRowsResult data={ex.response} def={def} noun={m.name} />
-          </WithCatalog>,
+          <MemoryRouter>
+            <WithCatalog>
+              <GenericRowsResult data={ex.response} def={def} noun={m.name} />
+            </WithCatalog>
+          </MemoryRouter>,
         );
         // A cell is read by its place: the CLI's headers are its columns.
         expect(ex.headers).toEqual([

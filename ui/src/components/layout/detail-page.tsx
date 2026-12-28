@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { ContentArea } from "@/components/layout/content-area";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { RawView } from "@/components/ui/raw-view";
@@ -56,10 +55,7 @@ export function DetailPage(p: DetailPageProps) {
         aria-label="Breadcrumb"
         className="mb-3 flex items-center gap-1 text-body text-text-muted"
       >
-        <TextLink to={p.parent.to} arrow={false}>
-          {p.parent.label}
-        </TextLink>
-        <ChevronRight aria-hidden className="h-3.5 w-3.5" />
+        <TextLink to={p.parent.to}>{p.parent.label}</TextLink>
         <span className="truncate text-text">{p.title}</span>
       </nav>
       <div className="mb-6 flex flex-wrap items-start gap-3">

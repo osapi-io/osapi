@@ -19,9 +19,15 @@ interface DataTableProps<T> {
   empty?: string;
   /**
    * Called when a row is clicked, or has focus and gets Enter or Space, such
-   * as to expand it.
+   * as to expand it or to open its page.
    */
   onRowClick?: (row: T) => void;
+  /**
+   * The rows that onRowClick takes; each row by default. Only such a row has
+   * the hover, the pointer, the focus and the keys: a row that does nothing
+   * does not look clickable.
+   */
+  clickable?: (row: T) => boolean;
   /**
    * What shows in a full-width row under a row, when it is not undefined.
    * With onRowClick, each row is expandable: a chevron at its start turns
@@ -46,6 +52,7 @@ export function DataTable<T>({
   compact = true,
   empty = "None.",
   onRowClick,
+  clickable,
   expanded,
   group,
   className,
@@ -109,6 +116,10 @@ export function DataTable<T>({
                 (rowIdx === 0 || group?.(rows[rowIdx - 1]) !== heading);
               const detail = expanded?.(row);
               const open = detail !== undefined;
+              const click =
+                onRowClick && (clickable?.(row) ?? true)
+                  ? onRowClick
+                  : undefined;
 
               return (
                 <Fragment key={getRowKey(row, rowIdx)}>
@@ -130,14 +141,14 @@ export function DataTable<T>({
                     // One height for each row, also a row with buttons.
                     className={cn(
                       "h-10 border-b border-border/20 last:border-0",
-                      onRowClick &&
+                      click &&
                         "cursor-pointer transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light",
                       open && "bg-white/[0.03]",
                     )}
-                    tabIndex={onRowClick ? 0 : undefined}
+                    tabIndex={click ? 0 : undefined}
                     aria-expanded={expandable ? open : undefined}
-                    onClick={onRowClick && (() => onRowClick(row))}
-                    onKeyDown={onRowClick && ((e) => onRowKey(e, row))}
+                    onClick={click && (() => click(row))}
+                    onKeyDown={click && ((e) => onRowKey(e, row))}
                   >
                     {expandable && (
                       <td className="w-8 pl-3">

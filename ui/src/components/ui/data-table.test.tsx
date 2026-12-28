@@ -91,6 +91,30 @@ describe("DataTable", () => {
     }
   });
 
+  test.each<[string, boolean]>([
+    ["a row that onRowClick takes looks clickable", true],
+    ["a row that onRowClick does not take does not look clickable", false],
+  ])("%s", (_, takes) => {
+    const onRowClick = mock(() => {});
+    render(
+      <DataTable
+        columns={columns}
+        rows={[{ id: "1", name: "web-01" }]}
+        getRowKey={(r) => r.id}
+        onRowClick={onRowClick}
+        clickable={() => takes}
+      />,
+    );
+    const row = screen.getByText("web-01").closest("tr")!;
+    expect(row.hasAttribute("tabindex")).toBe(takes);
+    expect(row.className.includes("cursor-pointer")).toBe(takes);
+    expect(row.className.includes("hover:")).toBe(takes);
+    expect(row.className.includes("focus-visible:")).toBe(takes);
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(onRowClick).toHaveBeenCalledTimes(takes ? 2 : 0);
+  });
+
   test("a key in a control of the row is the control's", () => {
     const onRowClick = mock(() => {});
     render(

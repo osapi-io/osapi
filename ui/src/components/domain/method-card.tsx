@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ListPlus, Lock } from "lucide-react";
+import { ArrowRight, Check, ListPlus, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CodeBlock } from "@/components/ui/code-block";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { KVList } from "@/components/ui/kv-list";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
 import { CallTree } from "@/components/domain/call-tree";
 import { KindMark } from "@/components/domain/method-kind";
 import { useAuth } from "@/hooks/use-auth";
@@ -27,13 +28,9 @@ export function BehaviorLinks({ names }: { names: readonly string[] }) {
   return (
     <span className="flex flex-wrap gap-x-3">
       {names.map((n) => (
-        <Link
-          key={n}
-          to={`/behaviors/${n}`}
-          className="font-mono text-heading-1 hover:underline"
-        >
+        <TextLink key={n} to={`/behaviors/${n}`} className="font-mono">
           {n}
-        </Link>
+        </TextLink>
       ))}
     </span>
   );
@@ -100,6 +97,7 @@ export function MethodCard({
               >
                 <Check className="h-3.5 w-3.5" />
                 Added, open the plan
+                <ArrowRight aria-hidden className="h-3.5 w-3.5" />
               </Link>
             )}
             <Button

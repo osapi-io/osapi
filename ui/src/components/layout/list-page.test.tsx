@@ -19,7 +19,10 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>;
 }
 
-function show(path = "/things?offset=20") {
+function show(
+  path = "/things?offset=20",
+  to: (r: Row) => string | undefined = (r) => `/things/${r.name}`,
+) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <WithCatalog>
@@ -46,7 +49,7 @@ function show(path = "/things?offset=20") {
                 getRowKey={(r) => r.name}
                 status={(r) => r.status}
                 name={(r) => r.name}
-                to={(r) => `/things/${r.name}`}
+                to={to}
                 columns={[{ header: "Kind", cell: () => "K" }]}
                 page={{ limit: 20, total: 45 }}
               />
@@ -96,6 +99,28 @@ describe("ListPage", () => {
     const row = screen.getAllByRole("row")[2];
     fireEvent.keyDown(row, { key: "Enter" });
     expect(screen.getByText("a thing")).toBeTruthy();
+  });
+
+  test("only a row with a page looks clickable, and it has → at its end", () => {
+    show("/things", (r) =>
+      r.name === "keycache" ? "/things/keycache" : undefined,
+    );
+    const [, withPage, without] = screen.getAllByRole("row");
+    expect(withPage.tabIndex).toBe(0);
+    expect(withPage.className).toContain("cursor-pointer");
+    const cells = withPage.querySelectorAll("td");
+    expect(
+      cells[cells.length - 1].querySelector(".lucide-arrow-right"),
+    ).toBeTruthy();
+    expect(withPage.querySelector(".lucide-chevron-right")).toBeNull();
+    expect(without.hasAttribute("tabindex")).toBe(false);
+    expect(without.className).not.toContain("cursor-pointer");
+    expect(without.className).not.toContain("hover:");
+    expect(without.querySelector(".lucide-arrow-right")).toBeNull();
+    expect(within(without).queryByRole("link")).toBeNull();
+    fireEvent.click(without);
+    fireEvent.keyDown(without, { key: "Enter" });
+    expect(screen.getByTestId("where").textContent).toBe("/things");
   });
 
   test("one pagination, in the URL", () => {

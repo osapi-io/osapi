@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { Host } from "@/components/domain/host";
 
 const id = "238f027c5e1a4c0f9d3b6a7e8c1d2f30";
@@ -32,6 +33,15 @@ describe("Host", () => {
     const text = screen.getByText(shown);
     expect(text.getAttribute("title")).toBe(tooltip);
     expect(screen.queryByRole("button") !== null).toBe(tooltip !== null);
+  });
+
+  test.each<[string, string | undefined]>([
+    ["with a page, the hostname links to it", "/agents/web-01"],
+    ["with no page, the hostname is no link", undefined],
+  ])("%s", (_, to) => {
+    render(<Host id={id} name="web-01" to={to} />, { wrapper: MemoryRouter });
+    expect(screen.queryByRole("link")?.getAttribute("href")).toBe(to);
+    expect(screen.getByText("web-01").getAttribute("title")).toBe(id);
   });
 
   test("copy copies the machine ID, not the hostname", () => {
