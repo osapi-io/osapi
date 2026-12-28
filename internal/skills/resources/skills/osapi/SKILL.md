@@ -64,6 +64,6 @@ host.
 | A fact that no collector has: a build with an extension     | `osapi xbuild --with <module> --json`, then the `osapi-operations` skill, `references/binary.md` |
 | The extensions of this binary                               | `osapi extension list --json`, then the `osapi-operations` skill, `references/binary.md`         |
 | The extensions of the fleet, or one to stop                 | `osapi client extension list --json`, then the `osapi-operations` skill, `references/fleet.md`   |
-| A new extension: a behavior, a route or a reconciler        | the `write-an-extension` skill, and `osapi extension spec get --json`                            |
+| A new extension: a behavior, a route or a reconciler        | the `osapi-extension` skill, and `osapi extension spec get --json`                               |
 | Calling osapi from a Go program, not the CLI                | the `osapi-sdk` skill, and `osapi sdk spec get --json`                                           |
 | The flags, the examples and the JSON of a command           | [references/pages.md](references/pages.md)                                                       |

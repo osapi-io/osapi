@@ -15,9 +15,9 @@ The skills are in `internal/skills/resources/`. Each skill is one directory:
 internal/skills/resources/
   skills/                  the skills that osapi skill install installs
     osapi/
+    osapi-extension/
     osapi-operations/
     osapi-sdk/
-    write-an-extension/
   dev-skills/              the skills for a person who changes osapi
     build-a-behavior/
       SKILL.md             the frontmatter and the procedure
@@ -37,6 +37,12 @@ the skills (`osapi skill install`) and serves them (`osapi skill`).
   `--check`, it writes nothing, and exits 1 when a file is not current.
 - `osapi skill list` lists each skill. `osapi skill get --name <skill>` prints
   its `SKILL.md`, and `--reference <file>` prints one of its other files.
+
+The name of each skill in `skills/` starts with `osapi`, because
+`gohai skill install` writes its skills into the same directory. A skill of
+osapi with the same name as a skill of gohai replaces that skill, and nothing
+tells the user. `TestNamesStartWithOsapi` in `internal/skills` fails when the
+name of a skill does not start with `osapi`.
 
 A skill in `dev-skills/` is only for a checkout of osapi. `osapi skill install`
 does not install it. The checkout has a short pointer at

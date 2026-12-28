@@ -99,7 +99,7 @@ have the tables and the JSON.
 
 ## The code of an extension
 
-The `write-an-extension` skill has each step, from `osapi extension create` to a
+The `osapi-extension` skill has each step, from `osapi extension create` to a
 host that runs the part.
 [Add an osapi behavior extension](https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension)
 has the steps of a behavior, with their output. These commands are the first

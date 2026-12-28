@@ -13,7 +13,7 @@ test the behavior, build osapi with it, put the build on the hosts and run the
 behavior. [Add a gohai extension to osapi](add-a-gohai-extension.md) tells the
 same for the fact of a gohai extension.
 
-The `write-an-extension` skill, which [`osapi skill install`](../agents.md)
+The `osapi-extension` skill, which [`osapi skill install`](../agents.md)
 installs, has the same steps for an agent. It also has the steps of an endpoint
 group and of a reconciler.
 

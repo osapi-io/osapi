@@ -92,7 +92,7 @@ skills:
 - `osapi`, which reads and changes hosts
 - `osapi-operations`, which runs osapi itself
 - `osapi-sdk`, which writes a Go program that uses osapi
-- `write-an-extension`, which writes an extension and builds osapi with it
+- `osapi-extension`, which writes an extension and builds osapi with it
 
 The skills tell the agent to ask the binary what exists. They do not keep a copy
 of the docs. Refer to [Working with an agent](agents.md).

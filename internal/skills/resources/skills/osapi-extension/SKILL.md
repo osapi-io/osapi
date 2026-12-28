@@ -1,5 +1,5 @@
 ---
-name: write-an-extension
+name: osapi-extension
 description: >-
   Write an osapi extension, a behavior, an endpoint group, a reconciler or a
   gohai collector in a Go module outside osapi, test it, build osapi with it,
@@ -72,8 +72,8 @@ build of osapi has no version that `go get` can fetch: give
 For a collector, gohai writes the module, which pins gohai. In the module,
 `go tool gohai extension spec get --json` gives the parts of a collector, and
 `go tool gohai skill install` writes the skills of gohai. Do the steps of the
-write-an-extension skill of gohai to write and test the collector. Then do step
-4 of this skill to build osapi with it.
+`gohai-extension` skill of gohai to write and test the collector. Then do step 4
+of this skill to build osapi with it.
 
 ## 2. Write the part
 
