@@ -3,9 +3,12 @@
 Get an entry of the approval list, with its declared powers.
 
 Read the powers before an approval: the files, the programs, the capabilities,
-the privileged steps, the routes and the permissions that each extension of the
-module declares. The policy of the agent lets the code do only these things, and
-the approval does not vouch for the code.
+the relaxed settings of the sandbox, the groups, the privileged steps, the
+root-equivalent calls and steps, the routes and the permissions that each
+extension of the module declares. On a host, the policy of the agent lets the
+code of a part do only these things, and the approval does not vouch for the
+code. A relaxed setting or a root-equivalent call or step lets it do more than
+its files and programs.
 
 ```bash
 osapi client extension approval get [flags]
@@ -41,7 +44,9 @@ $ osapi client extension approval get --id 3f2a9c1d0b7e4a56
   [38;2;176;143;0mRuns:[0m              tar
   [38;2;176;143;0mRuns as root:[0m      mount
   [38;2;176;143;0mCapabilities:[0m      CAP_SYS_ADMIN
+  [38;2;176;143;0mRelaxes:[0m           PrivateDevices
   [38;2;176;143;0mPrivileged steps:[0m  snapshot
+  [38;2;176;143;0mRoot equivalent:[0m   snapshot
   [38;2;176;143;0mRoutes:[0m            POST /api/node/{hostname}/acme.backup/run
   [38;2;176;143;0mPermissions:[0m       acme.backup:execute
 
@@ -67,7 +72,9 @@ With `--json`, the API's response:
         "runs": ["tar"],
         "runs_as_root": ["mount"],
         "capabilities": ["CAP_SYS_ADMIN"],
+        "relaxes": ["PrivateDevices"],
         "privileged_steps": ["snapshot"],
+        "root_equivalent": ["snapshot"],
         "routes": ["POST /api/node/{hostname}/acme.backup/run"],
         "permissions": ["acme.backup:execute"]
       }

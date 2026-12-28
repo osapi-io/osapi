@@ -13,6 +13,12 @@ export interface ExtensionPowers {
      */
   capabilities?: string[];
   /**
+     * The groups that the agent joins for it, such as systemd-journal.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  groups?: string[];
+  /**
      * The permissions of its routes, such as acme.backup:write.
      * @maxItems 64
      * @items.maxLength 512
@@ -30,6 +36,18 @@ export interface ExtensionPowers {
      * @items.maxLength 512
      */
   reads_files?: string[];
+  /**
+     * The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  relaxes?: string[];
+  /**
+     * Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  root_equivalent?: string[];
   /**
      * The routes that it serves, such as POST /api/node/{hostname}/acme/backup.
      * @maxItems 64

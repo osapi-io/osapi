@@ -252,16 +252,19 @@ A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
 
 ### ExtensionPowers
 
-| Field             | Type       | Description                                                               |
-| ----------------- | ---------- | ------------------------------------------------------------------------- |
-| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.        |
-| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                 |
-| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                 |
-| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                     |
-| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup. |
-| `Runs`            | `[]string` | The programs that it runs as the agent.                                   |
-| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.               |
-| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                         |
+| Field             | Type       | Description                                                                                                                                               |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.                                                                                        |
+| `Groups`          | `[]string` | The groups that the agent joins for it, such as systemd-journal.                                                                                          |
+| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                                                                                                 |
+| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                                                                                                 |
+| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                                                                                                     |
+| `Relaxes`         | `[]string` | The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host. |
+| `RootEquivalent`  | `[]string` | Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.                                      |
+| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup.                                                                                 |
+| `Runs`            | `[]string` | The programs that it runs as the agent.                                                                                                                   |
+| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.                                                                                               |
+| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                                                                                                         |
 
 ## Example
 

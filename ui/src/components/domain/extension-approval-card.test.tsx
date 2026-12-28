@@ -40,6 +40,8 @@ const entry: ExtensionApproval = {
         reads_files: ["/etc/backup.conf"],
         runs_as_root: ["mount", "umount"],
         capabilities: ["CAP_SYS_ADMIN"],
+        relaxes: ["ProtectSystem"],
+        root_equivalent: ["mount"],
       },
     },
     { name: "acme.raid", kind: "collector", powers: {} },
@@ -82,6 +84,12 @@ describe("ExtensionApprovalCard", () => {
       "mount, umount",
     );
     expect(screen.getByText("Capabilities")).toBeTruthy();
+    expect(screen.getByText("Relaxes").nextSibling?.textContent).toBe(
+      "ProtectSystem",
+    );
+    expect(screen.getByText("Root equivalent").nextSibling?.textContent).toBe(
+      "mount",
+    );
     expect(screen.queryByText("Writes")).toBeNull();
   });
 

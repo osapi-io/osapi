@@ -56,8 +56,10 @@ var Group = command.Register(command.Define(
 			"do. A collector has the fields of its fact and what it reads on each\n"+
 			"platform. Powers are what the definition declares: the files that it reads\n"+
 			"and writes, the programs that it runs as the agent and as root, the\n"+
-			"capabilities, the privileged steps, and the route and the permission of\n"+
-			"each method. osapi xbuild reads them, and the request for the approval of\n"+
+			"capabilities, the settings of the sandbox that it turns off, the groups\n"+
+			"that the agent joins for it, the privileged steps, the calls and the steps\n"+
+			"that are root-equivalent, and the route and the permission of each\n"+
+			"method. osapi xbuild reads them, and the request for the approval of\n"+
 			"the module shows them to an admin. More are the commands that show the\n"+
 			"rest of a part of osapi.").
 		Example("--name acme.hello").

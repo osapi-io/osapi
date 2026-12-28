@@ -470,7 +470,7 @@ func All() []TypeSpec {
 		}},
 		Name: "ExtensionPart",
 	}, {
-		Doc: "ExtensionPowers are what the definition of an extension declares that it does: the policy of the agent and the root broker let it do only these things, and the controller serves its routes with its permissions.",
+		Doc: "ExtensionPowers are what the definition of an extension declares that it does: on a host, the policy of the agent and the root broker let it do only these things, and the controller serves its routes with its permissions. A part that relaxes the sandbox or is root-equivalent can do more than its lists of files and programs, and its powers say so.",
 		Fields: []FieldSpec{{
 			Doc:  "ReadsFiles are the files that it reads as the agent.",
 			JSON: "reads_files",
@@ -497,9 +497,24 @@ func All() []TypeSpec {
 			Name: "Capabilities",
 			Type: "[]string",
 		}, {
+			Doc:  "Relaxes are the settings of the sandbox of the agent that it turns off for itself, a root call or a step, such as ProtectSystem.",
+			JSON: "relaxes",
+			Name: "Relaxes",
+			Type: "[]string",
+		}, {
+			Doc:  "Groups are the groups that the agent joins for it.",
+			JSON: "groups",
+			Name: "Groups",
+			Type: "[]string",
+		}, {
 			Doc:  "PrivilegedSteps are its privileged steps, which the root broker runs.",
 			JSON: "privileged_steps",
 			Name: "PrivilegedSteps",
+			Type: "[]string",
+		}, {
+			Doc:  "RootEquivalent are its root calls, by program, and its steps that no check makes safe.",
+			JSON: "root_equivalent",
+			Name: "RootEquivalent",
 			Type: "[]string",
 		}, {
 			Doc:  "Routes are the routes that it serves, such as GET /api/acme/backup.",

@@ -2218,7 +2218,7 @@ paths:
       x-osapi-method: approvals
   /api/extension/approval/{id}:
     get:
-      description: 'Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations.'
+      description: 'Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the settings of the sandbox that it turns off, the groups, the privileged steps, the calls and the steps that are root-equivalent, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: on a host, the policy of the agent holds the code of a part to its declarations. A relaxed sandbox or a root-equivalent call or step lets the code do more than its lists of files and programs. An endpoint or a reconciler runs in the controller, where its routes and permissions hold it.'
       operationId: GetExtensionApproval
       parameters:
         - description: The ID of the entry, as osapi client extension approval list and the answer of a signature give it.
@@ -15456,6 +15456,15 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: max=64,dive,max=512
+        groups:
+          description: The groups that the agent joins for it, such as systemd-journal.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
         permissions:
           description: The permissions of its routes, such as acme.backup:write.
           items:
@@ -15476,6 +15485,24 @@ components:
             validate: max=64,dive,max=512
         reads_files:
           description: The files that it reads as the agent.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        relaxes:
+          description: The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        root_equivalent:
+          description: 'Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.'
           items:
             maxLength: 512
             type: string

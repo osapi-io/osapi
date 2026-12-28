@@ -100,9 +100,14 @@ Returns the entry of the ID: the module, its version and its go.sum hash, who
 asked and when, the decision, and each extension of the module with the powers
 that its definition declares, as the request gave them: the files that it reads
 and writes, the programs that it runs as the agent and as root, the
-capabilities, the privileged steps, and its routes and permissions. An approval
-covers the module at the version with the hash, and these powers. It does not
-cover the code: the policy of the agent holds the code to its declarations.
+capabilities, the settings of the sandbox that it turns off, the groups, the
+privileged steps, the calls and the steps that are root-equivalent, and its
+routes and permissions. An approval covers the module at the version with the
+hash, and these powers. It does not cover the code: on a host, the policy of the
+agent holds the code of a part to its declarations. A relaxed sandbox or a
+root-equivalent call or step lets the code do more than its lists of files and
+programs. An endpoint or a reconciler runs in the controller, where its routes
+and permissions hold it.
 
 It sends `GET /api/extension/approval/{id}`, and needs the permission
 `extension:read`.
@@ -336,16 +341,19 @@ A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
 
 ### ExtensionPowers
 
-| Field             | Type       | Description                                                               |
-| ----------------- | ---------- | ------------------------------------------------------------------------- |
-| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.        |
-| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                 |
-| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                 |
-| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                     |
-| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup. |
-| `Runs`            | `[]string` | The programs that it runs as the agent.                                   |
-| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.               |
-| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                         |
+| Field             | Type       | Description                                                                                                                                               |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.                                                                                        |
+| `Groups`          | `[]string` | The groups that the agent joins for it, such as systemd-journal.                                                                                          |
+| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                                                                                                 |
+| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                                                                                                 |
+| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                                                                                                     |
+| `Relaxes`         | `[]string` | The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host. |
+| `RootEquivalent`  | `[]string` | Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.                                      |
+| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup.                                                                                 |
+| `Runs`            | `[]string` | The programs that it runs as the agent.                                                                                                                   |
+| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.                                                                                               |
+| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                                                                                                         |
 
 ### FleetExtension
 

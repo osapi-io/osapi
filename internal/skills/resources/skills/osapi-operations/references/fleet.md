@@ -89,19 +89,24 @@ covers it: install such a build with `--allow-unsigned`.
 `module`, `module_version`, `sum`, `parts`, `requested_by` and `requested_at`,
 and `decided_by`, `decided_at` and `reason` after a decision. Each part has
 `name`, `kind`, `module` and `powers`: `reads_files`, `writes`, `runs`,
-`runs_as_root`, `capabilities`, `privileged_steps`, `routes` and `permissions`.
-Read the powers with `get` before an approval. The list and `get` need
-`extension:read`.
+`runs_as_root`, `capabilities`, `relaxes`, `groups`, `privileged_steps`,
+`root_equivalent`, `routes` and `permissions`. `relaxes` are the settings of the
+sandbox that the part turns off, and `root_equivalent` are its calls and steps
+that can do all that root can do. Read the powers with `get` before an approval.
+The list and `get` need `extension:read`.
 
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code: the policy of the agent and the root
-broker hold the code to its declarations on each host. `approve` and `deny`
-decide on a pending entry only, and an entry that is not pending is a 404. They
-need `extension:approve`, which only the admin role has. A denial is on the deny
-list of the kill switch: the fleet disables the extensions of the module at the
-version, and the controller refuses a build with it.
-`osapi client extension enable` takes the denial off, and the next signature
-asks again. An entry that `disable` wrote is denied, with no module.
+broker hold the code of a part to its declarations on each host. A relaxed
+setting or a root-equivalent call or step lets the code do more than its files
+and programs. An endpoint or a reconciler runs in the controller, where no
+policy of the agent holds it. `approve` and `deny` decide on a pending entry
+only, and an entry that is not pending is a 404. They need `extension:approve`,
+which only the admin role has. A denial is on the deny list of the kill switch:
+the fleet disables the extensions of the module at the version, and the
+controller refuses a build with it. `osapi client extension enable` takes the
+denial off, and the next signature asks again. An entry that `disable` wrote is
+denied, with no module.
 [`osapi client extension approval list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/list),
 [`get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/get),
 [`approve`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/approve)

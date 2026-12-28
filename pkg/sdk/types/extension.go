@@ -186,8 +186,10 @@ type ExtensionPart struct {
 }
 
 // ExtensionPowers are what the definition of an extension declares that it
-// does: the policy of the agent and the root broker let it do only these
-// things, and the controller serves its routes with its permissions.
+// does: on a host, the policy of the agent and the root broker let it do
+// only these things, and the controller serves its routes with its
+// permissions. A part that relaxes the sandbox or is root-equivalent can do
+// more than its lists of files and programs, and its powers say so.
 type ExtensionPowers struct {
 	// ReadsFiles are the files that it reads as the agent.
 	ReadsFiles []string `json:"reads_files,omitempty" validate:"max=64,dive,max=512" doc:"The files that it reads as the agent." label:"Reads files"`
@@ -200,8 +202,16 @@ type ExtensionPowers struct {
 	RunsAsRoot []string `json:"runs_as_root,omitempty" validate:"max=64,dive,max=512" doc:"The programs that it runs as root, through the root broker." label:"Runs as root"`
 	// Capabilities are the capabilities that its programs need as root.
 	Capabilities []string `json:"capabilities,omitempty" validate:"max=64,dive,max=512" doc:"The capabilities that its programs need as root, such as CAP_KILL."`
+	// Relaxes are the settings of the sandbox of the agent that it turns off
+	// for itself, a root call or a step, such as ProtectSystem.
+	Relaxes []string `json:"relaxes,omitempty" validate:"max=64,dive,max=512" doc:"The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host."`
+	// Groups are the groups that the agent joins for it.
+	Groups []string `json:"groups,omitempty" validate:"max=64,dive,max=512" doc:"The groups that the agent joins for it, such as systemd-journal."`
 	// PrivilegedSteps are its privileged steps, which the root broker runs.
 	PrivilegedSteps []string `json:"privileged_steps,omitempty" validate:"max=64,dive,max=512" doc:"Its privileged steps, which the root broker runs as root." label:"Privileged steps"`
+	// RootEquivalent are its root calls, by program, and its steps that no
+	// check makes safe.
+	RootEquivalent []string `json:"root_equivalent,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do." label:"Root equivalent"`
 	// Routes are the routes that it serves, such as GET /api/acme/backup.
 	Routes []string `json:"routes,omitempty" validate:"max=64,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
 	// Permissions are the permissions of its routes.

@@ -65,6 +65,7 @@ var (
 		Sum: sampleSum, SumStatus: types.SumVerified, Privileged: true,
 		Powers: types.ExtensionPowers{
 			ReadsFiles: []string{"/etc/hello.conf"}, RunsAsRoot: []string{"systemctl"},
+			Groups:      []string{"systemd-journal"},
 			Routes:      []string{"GET /api/node/{hostname}/" + sampleName},
 			Permissions: []string{sampleName + ":read"},
 		},

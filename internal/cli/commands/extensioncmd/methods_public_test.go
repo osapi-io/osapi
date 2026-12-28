@@ -415,12 +415,16 @@ func registerParts() func() {
 	backup.ReadFiles = []string{"/etc/backup.conf"}
 	backup.Writes = []string{"/var/backups/*"}
 	backup.Runs = []string{"tar"}
+	backup.Relaxed = []behavior.Relax{behavior.PrivateDevices}
+	backup.GroupNames = []string{"backup"}
 	backup.RootCalls = []*behavior.RootCall{{
 		Program: "mount", WritePaths: []string{"/mnt/backup"}, Caps: []string{"CAP_SYS_ADMIN"},
+		Relaxed: []behavior.Relax{behavior.ProtectSystem}, RootEq: true,
 	}}
 	backup.Steps = []*behavior.PrivilegedStep{{
 		Name: "snapshot", RunsPrograms: []string{"lvcreate"}, Caps: []string{"CAP_SYS_ADMIN"},
-		WritePaths: []string{"/dev/vg0/*"},
+		WritePaths: []string{"/dev/vg0/*"}, Relaxed: []behavior.Relax{behavior.PrivateDevices},
+		RootEq: true,
 	}}
 	backup.Methods = []*behavior.Method{
 		{Name: "get", Verb: types.VerbRead},
@@ -516,7 +520,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		},
 		{
 			name: "when the behavior declares powers, they are its files, its programs, its " +
-				"capabilities, its steps, and the route and the permission of each method",
+				"capabilities, its relaxed settings, its groups, its steps, its root-equivalent " +
+				"calls and steps, and the route and the permission of each method",
 			in: "acme.backup",
 			deps: func() extensioncmd.Deps {
 				return extensionDeps(types.Extension{
@@ -532,7 +537,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					Runs:            []string{"tar"},
 					RunsAsRoot:      []string{"lvcreate", "mount"},
 					Capabilities:    []string{"CAP_SYS_ADMIN"},
+					Relaxes:         []string{"PrivateDevices", "ProtectSystem"},
+					Groups:          []string{"backup"},
 					PrivilegedSteps: []string{"snapshot"},
+					RootEquivalent:  []string{"mount", "snapshot"},
 					Routes: []string{
 						"GET /api/node/{hostname}/acme.backup",
 						"POST /api/node/{hostname}/acme.backup/run",

@@ -183,15 +183,23 @@ var Group = endpoint.Register(endpoint.Define(
 			"who asked and when, the decision, and each extension of the module with the "+
 			"powers that its definition declares, as the request gave them: the files that "+
 			"it reads and writes, the programs that it runs as the agent and as root, the "+
-			"capabilities, the privileged steps, and its routes and permissions. An approval "+
-			"covers the module at the version with the hash, and these powers. It does not "+
-			"cover the code: the policy of the agent holds the code to its declarations.").
+			"capabilities, the settings of the sandbox that it turns off, the groups, the "+
+			"privileged steps, the calls and the steps that are root-equivalent, and its "+
+			"routes and permissions. An approval covers the module at the version with the "+
+			"hash, and these powers. It does not cover the code: on a host, the policy of the "+
+			"agent holds the code of a part to its declarations. A relaxed sandbox or a "+
+			"root-equivalent call or step lets the code do more than its lists of files and "+
+			"programs. An endpoint or a reconciler runs in the controller, where its routes "+
+			"and permissions hold it.").
 		Returns("The entry.").
 		Command("Get an entry of the approval list, with its declared powers",
 			"Read the powers before an approval: the files, the programs, the\n"+
-				"capabilities, the privileged steps, the routes and the permissions that\n"+
-				"each extension of the module declares. The policy of the agent lets the\n"+
-				"code do only these things, and the approval does not vouch for the code.").
+				"capabilities, the relaxed settings of the sandbox, the groups, the\n"+
+				"privileged steps, the root-equivalent calls and steps, the routes and the\n"+
+				"permissions that each extension of the module declares. On a host, the\n"+
+				"policy of the agent lets the code of a part do only these things, and the\n"+
+				"approval does not vouch for the code. A relaxed setting or a\n"+
+				"root-equivalent call or step lets it do more than its files and programs.").
 		Example("--id "+sampleApproval).
 		NoCheck("the example reads an entry that only a signature of a build with an "+
 			"extension writes, and the builds of the lab have none").

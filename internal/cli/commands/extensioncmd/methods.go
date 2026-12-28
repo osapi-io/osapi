@@ -119,25 +119,35 @@ func collectorPowers(
 
 // behaviorPowers are what b declares on each platform, as the policy of the
 // agent and the root broker read it: the files that it reads and writes,
-// the programs that it runs as the agent and as root, the capabilities of
-// its root calls and steps, its privileged steps, and the route and the
-// permission of each method.
+// the programs that it runs as the agent and as root, the capabilities and
+// the relaxed sandbox settings of b, its root calls and its steps, its
+// groups, its privileged steps, those of its calls and steps that are
+// root-equivalent, and the route and the permission of each method.
 func behaviorPowers(
 	b *behavior.Behavior,
 ) types.ExtensionPowers {
 	root, runs := b.Programs(behavior.EveryPlatform)
 	p := types.ExtensionPowers{
 		ReadsFiles: b.ReadFiles, Writes: b.Writes, Runs: runs, RunsAsRoot: root,
+		Relaxes: relaxed(b.Relaxed), Groups: b.GroupNames,
 	}
 	for _, c := range b.EachRootCall() {
 		p.Writes = append(p.Writes, c.WritePaths...)
 		p.Capabilities = append(p.Capabilities, c.Caps...)
+		p.Relaxes = append(p.Relaxes, relaxed(c.Relaxed)...)
+		if c.RootEq {
+			p.RootEquivalent = append(p.RootEquivalent, c.Program)
+		}
 	}
 	for _, st := range b.Steps {
 		p.PrivilegedSteps = append(p.PrivilegedSteps, st.Name)
 		p.Writes = append(p.Writes, st.WritePaths...)
 		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
 		p.Capabilities = append(p.Capabilities, st.Caps...)
+		p.Relaxes = append(p.Relaxes, relaxed(st.Relaxed)...)
+		if st.RootEq {
+			p.RootEquivalent = append(p.RootEquivalent, st.Name)
+		}
 	}
 	for _, m := range b.Methods {
 		p.Routes = append(p.Routes, m.HTTPMethod()+" "+b.Path(m))
@@ -145,6 +155,18 @@ func behaviorPowers(
 	}
 
 	return sortedPowers(p)
+}
+
+// relaxed are the names of settings.
+func relaxed(
+	settings []behavior.Relax,
+) []string {
+	out := make([]string, 0, len(settings))
+	for _, r := range settings {
+		out = append(out, string(r))
+	}
+
+	return out
 }
 
 // groupPowers are the route and the permission of each method of g, which
@@ -169,7 +191,8 @@ func sortedPowers(
 ) types.ExtensionPowers {
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
-		&p.PrivilegedSteps, &p.Routes, &p.Permissions,
+		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Routes,
+		&p.Permissions,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
 	}

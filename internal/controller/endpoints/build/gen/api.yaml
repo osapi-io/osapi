@@ -199,6 +199,15 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: max=64,dive,max=512
+        groups:
+          description: The groups that the agent joins for it, such as systemd-journal.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
         permissions:
           description: The permissions of its routes, such as acme.backup:write.
           items:
@@ -219,6 +228,24 @@ components:
             validate: max=64,dive,max=512
         reads_files:
           description: The files that it reads as the agent.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        relaxes:
+          description: The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        root_equivalent:
+          description: 'Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.'
           items:
             maxLength: 512
             type: string

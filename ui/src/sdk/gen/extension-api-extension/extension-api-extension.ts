@@ -328,7 +328,7 @@ export const getGetExtensionApprovalUrl = (id: string,) => {
 }
 
 /**
- * Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations.
+ * Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the settings of the sandbox that it turns off, the groups, the privileged steps, the calls and the steps that are root-equivalent, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: on a host, the policy of the agent holds the code of a part to its declarations. A relaxed sandbox or a root-equivalent call or step lets the code do more than its lists of files and programs. An endpoint or a reconciler runs in the controller, where its routes and permissions hold it.
  * @summary Get an entry of the approval list
  */
 export const getExtensionApproval = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getExtensionApprovalResponse> => {

@@ -7,10 +7,12 @@ Privileged is whether the extension needs the privileges of root: a behavior
 that reaches root, or a collector with a read that only root can do. A collector
 has the fields of its fact and what it reads on each platform. Powers are what
 the definition declares: the files that it reads and writes, the programs that
-it runs as the agent and as root, the capabilities, the privileged steps, and
-the route and the permission of each method. osapi xbuild reads them, and the
-request for the approval of the module shows them to an admin. More are the
-commands that show the rest of a part of osapi.
+it runs as the agent and as root, the capabilities, the settings of the sandbox
+that it turns off, the groups that the agent joins for it, the privileged steps,
+the calls and the steps that are root-equivalent, and the route and the
+permission of each method. osapi xbuild reads them, and the request for the
+approval of the module shows them to an admin. More are the commands that show
+the rest of a part of osapi.
 
 ```bash
 osapi extension get [flags]
@@ -41,6 +43,7 @@ $ osapi extension get --name acme.hello
 [1;38;2;255;0;255mPowers:[0m
   [38;2;176;48;176mReads files:[0m   /etc/hello.conf
   [38;2;176;48;176mRuns as root:[0m  systemctl
+  [38;2;176;48;176mGroups:[0m        systemd-journal
   [38;2;176;48;176mRoutes:[0m        GET /api/node/{hostname}/acme.hello
   [38;2;176;48;176mPermissions:[0m   acme.hello:read
 
@@ -64,6 +67,7 @@ With `--json`, the command prints:
   "powers": {
     "reads_files": ["/etc/hello.conf"],
     "runs_as_root": ["systemctl"],
+    "groups": ["systemd-journal"],
     "routes": ["GET /api/node/{hostname}/acme.hello"],
     "permissions": ["acme.hello:read"]
   },

@@ -155,10 +155,11 @@ osapi client extension approval deny --id <id> --reason "<why>" --json
 
 Then run the `xbuild --sign` again. The approval covers the module at the
 version with the hash, and the powers that it declares. It does not cover the
-code: the policy of the agent holds the code to its declarations. A module of a
-directory, `<package>=<dir>`, has no hash, and no approval covers it: install
-such a build with `--allow-unsigned`. The `osapi-operations` skill,
-`references/fleet.md`, has the approval list.
+code: on a host, the policy of the agent holds the code to its declarations. A
+relaxed setting or a root-equivalent call or step lets the code do more than its
+files and programs. A module of a directory, `<package>=<dir>`, has no hash, and
+no approval covers it: install such a build with `--allow-unsigned`. The
+`osapi-operations` skill, `references/fleet.md`, has the approval list.
 
 ## 5. Put the build on the hosts
 

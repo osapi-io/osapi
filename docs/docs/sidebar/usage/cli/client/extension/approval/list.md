@@ -61,7 +61,9 @@ With `--json`, the API's response:
             "runs": ["tar"],
             "runs_as_root": ["mount"],
             "capabilities": ["CAP_SYS_ADMIN"],
+            "relaxes": ["PrivateDevices"],
             "privileged_steps": ["snapshot"],
+            "root_equivalent": ["snapshot"],
             "routes": ["POST /api/node/{hostname}/acme.backup/run"],
             "permissions": ["acme.backup:execute"]
           }

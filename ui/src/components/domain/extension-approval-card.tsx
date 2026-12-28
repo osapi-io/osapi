@@ -28,7 +28,10 @@ const powers: [keyof ExtensionPowers, string][] = [
   ["runs", "Runs"],
   ["runs_as_root", "Runs as root"],
   ["capabilities", "Capabilities"],
+  ["relaxes", "Relaxes"],
+  ["groups", "Groups"],
   ["privileged_steps", "Privileged steps"],
+  ["root_equivalent", "Root equivalent"],
   ["routes", "Routes"],
   ["permissions", "Permissions"],
 ];
@@ -121,7 +124,9 @@ export function ExtensionApprovalCard({
         ))}
         <Text variant="muted" as="p">
           An approval covers this module at this version with its hash, and
-          these powers. The policy of the agent holds the code to them.
+          these powers. On a host, the policy of the agent holds the code to
+          them. Relaxes and Root equivalent let the code do more than its files
+          and programs.
         </Text>
 
         {denying && (
