@@ -202,9 +202,16 @@ func declared(
 				"of the extensions: %w", err)
 		}
 	}
+	// The binary has the code of each extension, which no admin approved
+	// yet: it gets PATH, a HOME of its own and GOSUMDB=off, and no other
+	// variable of this process, such as a token of controller.client.
 	// GOSUMDB=off: the binary needs no status of a hash to give its powers.
+	home := d.FS.Join(o.Dir, ".home")
+	//nolint:errcheck // a HOME left in the work directory changes no build
+	defer func() { _ = d.FS.RemoveAll(home) }()
+	env := []string{"PATH=" + d.Getenv("PATH"), "HOME=" + home, "GOSUMDB=off"}
 	run := func(out any, args ...string) error {
-		data, err := d.Run(ctx, []string{"GOSUMDB=off"}, bin, args...)
+		data, err := d.RunBare(ctx, env, bin, args...)
 		if err != nil {
 			return fmt.Errorf("osapi %s: %w", strings.Join(args, " "), err)
 		}

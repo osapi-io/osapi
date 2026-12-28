@@ -243,9 +243,10 @@ func (s *MethodsPublicTestSuite) run(
 
 func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 	return xbuildcmd.Deps{
-		FS:  s.fs,
-		Run: s.run,
-		Get: s.get,
+		FS:      s.fs,
+		Run:     s.run,
+		RunBare: s.run,
+		Get:     s.get,
 		Verify: func(_ context.Context, version string, name string, data []byte) error {
 			s.verified = append(s.verified, version+" "+name+" "+string(data[:4]))
 
@@ -433,15 +434,23 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 		},
 		{
-			name: "when it builds, the binary gives the powers of each extension, and links " +
-				"again with them in main.parts, in a span",
+			name: "when it builds, the binary gives the powers of each extension with only " +
+				"PATH, a HOME of its own and GOSUMDB=off, and links again with them in " +
+				"main.parts, in a span",
 			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.env = map[string]string{"PATH": "/usr/bin", "OSAPI_CONTROLLER_CLIENT_TOKEN": "t"}
+			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
 				var ran []string
 				for _, c := range s.calls {
 					if c.name == "/tmp/osapi" {
-						s.Equal([]string{"GOSUMDB=off"}, c.env)
+						s.Require().Len(c.env, 3)
+						s.Equal("PATH=/usr/bin", c.env[0])
+						s.True(strings.HasPrefix(c.env[1], "HOME="))
+						s.True(strings.HasSuffix(c.env[1], "/.home"))
+						s.Equal("GOSUMDB=off", c.env[2])
 						ran = append(ran, strings.Join(c.args, " "))
 					}
 				}
@@ -527,8 +536,8 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			name: "when the binary prints no JSON, it is the error",
 			with: []string{raid},
 			edit: func(d *xbuildcmd.Deps) {
-				run := d.Run
-				d.Run = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
+				run := d.RunBare
+				d.RunBare = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
 					if name == "/tmp/osapi" {
 						return []byte("not json"), nil
 					}

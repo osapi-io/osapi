@@ -77,6 +77,37 @@ func (s *RunnerPublicTestSuite) TestRun() {
 	}
 }
 
+// TestRunBare runs the commands of the shell.
+func (s *RunnerPublicTestSuite) TestRunBare() {
+	tests := []struct {
+		name         string
+		env          []string
+		validateFunc func(out []byte, err error)
+	}{
+		{
+			name: "when the command passes, it has only the variables of env",
+			env:  []string{"XBUILD_TEST=on"},
+			validateFunc: func(out []byte, err error) {
+				s.Require().NoError(err)
+				s.Equal("on/\n", string(out))
+			},
+		},
+		{
+			name: "when env is empty, the command has no variable of this process",
+			validateFunc: func(out []byte, err error) {
+				s.Require().NoError(err)
+				s.Equal("/\n", string(out))
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(xbuildcmd.RunBare(context.Background(), tt.env, "sh",
+				"-c", "echo $XBUILD_TEST/$HOME"))
+		})
+	}
+}
+
 func TestRunnerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RunnerPublicTestSuite))
 }

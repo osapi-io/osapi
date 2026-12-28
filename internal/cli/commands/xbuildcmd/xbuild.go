@@ -62,13 +62,17 @@ var Group = command.Register(command.Define(
 			"The binary also keeps the powers that each extension declares: xbuild\n"+
 			"runs osapi extension list and get of the binary, or of a build of the\n"+
 			"same source for this computer when GOOS or GOARCH is another platform,\n"+
-			"and links the binary again with them. The controller signs a build only\n"+
-			"when an admin approved each module at its version with its go.sum hash.\n"+
-			"A module with no decision gets a request with those powers, and --sign\n"+
-			"fails with the ID of the request. An admin approves it with osapi client\n"+
-			"extension approval approve --id <id>. Then run xbuild --sign again: the\n"+
-			"same source builds the same binary. A module of a directory has no hash,\n"+
-			"and no approval covers it: install such a build with --allow-unsigned.\n\n"+
+			"and links the binary again with them. Thus xbuild runs the code of each\n"+
+			"extension on this computer, before an admin approved it: build only with\n"+
+			"a module that you trust. That run gets PATH, a HOME of its own and\n"+
+			"GOSUMDB=off, and no other variable of this process, such as a token of\n"+
+			"controller.client. The controller signs a build only when an admin\n"+
+			"approved each module at its version with its go.sum hash. A module with\n"+
+			"no decision gets a request with those powers, and --sign fails with the\n"+
+			"ID of the request. An admin approves it with osapi client extension\n"+
+			"approval approve --id <id>. Then run xbuild --sign again: the same source\n"+
+			"builds the same binary. A module of a directory has no hash, and no\n"+
+			"approval covers it: install such a build with --allow-unsigned.\n\n"+
 			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
 			"whether it has the UI, the build key that signed it, and the steps after\n"+
 			"it. It writes no audit entry: it changes no host and no store of osapi,\n"+

@@ -35,13 +35,16 @@ apply also signs each binary that it puts on a host.
 The binary also keeps the powers that each extension declares: xbuild runs osapi
 extension list and get of the binary, or of a build of the same source for this
 computer when GOOS or GOARCH is another platform, and links the binary again
-with them. The controller signs a build only when an admin approved each module
-at its version with its go.sum hash. A module with no decision gets a request
-with those powers, and --sign fails with the ID of the request. An admin
-approves it with osapi client extension approval approve --id &lt;id&gt;. Then
-run xbuild --sign again: the same source builds the same binary. A module of a
-directory has no hash, and no approval covers it: install such a build with
---allow-unsigned.
+with them. Thus xbuild runs the code of each extension on this computer, before
+an admin approved it: build only with a module that you trust. That run gets
+PATH, a HOME of its own and GOSUMDB=off, and no other variable of this process,
+such as a token of controller.client. The controller signs a build only when an
+admin approved each module at its version with its go.sum hash. A module with no
+decision gets a request with those powers, and --sign fails with the ID of the
+request. An admin approves it with osapi client extension approval approve --id
+&lt;id&gt;. Then run xbuild --sign again: the same source builds the same
+binary. A module of a directory has no hash, and no approval covers it: install
+such a build with --allow-unsigned.
 
 It prints the path of the binary, its SHA-256, its platform, each --with,
 whether it has the UI, the build key that signed it, and the steps after it. It

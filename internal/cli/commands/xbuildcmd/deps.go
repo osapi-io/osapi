@@ -39,6 +39,10 @@ type Deps struct {
 	// the environment of this process, and returns its standard output, as
 	// Run of this package does.
 	Run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
+	// RunBare runs the command name with args with only the variables of
+	// env, as RunBare of this package does. xbuild runs the binary that it
+	// built with it, which has the code of each extension.
+	RunBare func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
 	// Get downloads url.
 	Get func(ctx context.Context, url string) ([]byte, error)
 	// Verify passes when the release workflow of osapi attested data, the
