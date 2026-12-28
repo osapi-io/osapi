@@ -73,12 +73,14 @@ func (s *ExtensionService) Approvals(
 // that it reads and writes, the programs that it runs as the agent and as
 // root, the capabilities, the settings of the sandbox that it turns off, the
 // groups, the privileged steps, the calls and the steps that are
-// root-equivalent, and its routes and permissions. An approval covers the
-// module at the version with the hash, and these powers. It does not cover the
-// code: on a host, the policy of the agent holds the code of a part to its
-// declarations. A relaxed sandbox or a root-equivalent call or step lets the
-// code do more than its lists of files and programs. An endpoint or a
-// reconciler runs in the controller, where its routes and permissions hold it.
+// root-equivalent, and its routes and permissions. These include the steps,
+// the calls, the groups and the settings that a part gets from the behaviors
+// that it requires. An approval covers the module at the version with the
+// hash, and these powers. It does not cover the code: on a host, the policy of
+// the agent holds the code of a part to its declarations. A relaxed sandbox or
+// a root-equivalent call or step lets the code do more than its lists of files
+// and programs. An endpoint or a reconciler runs in the controller, where its
+// routes and permissions hold it.
 //
 // It sends GET /api/extension/approval/{id}, and needs the permission
 // extension:read.

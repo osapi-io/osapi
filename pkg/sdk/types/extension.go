@@ -205,7 +205,9 @@ type ExtensionPowers struct {
 	// Capabilities are the capabilities that its programs need as root.
 	Capabilities []string `json:"capabilities,omitempty" validate:"max=64,dive,max=512" doc:"The capabilities that its programs need as root, such as CAP_KILL."`
 	// Relaxes are the settings of the sandbox of the agent that it turns off
-	// for itself, a root call or a step, such as ProtectSystem.
+	// for itself, a root call or a step, such as ProtectSystem, and those
+	// that a required behavior turns off for the steps and the calls that it
+	// grants.
 	Relaxes []string `json:"relaxes,omitempty" validate:"max=64,dive,max=512" doc:"The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host."`
 	// Groups are the groups that the agent joins for it.
 	Groups []string `json:"groups,omitempty" validate:"max=64,dive,max=512" doc:"The groups that the agent joins for it, such as systemd-journal."`

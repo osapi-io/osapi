@@ -497,7 +497,7 @@ func All() []TypeSpec {
 			Name: "Capabilities",
 			Type: "[]string",
 		}, {
-			Doc:  "Relaxes are the settings of the sandbox of the agent that it turns off for itself, a root call or a step, such as ProtectSystem.",
+			Doc:  "Relaxes are the settings of the sandbox of the agent that it turns off for itself, a root call or a step, such as ProtectSystem, and those that a required behavior turns off for the steps and the calls that it grants.",
 			JSON: "relaxes",
 			Name: "Relaxes",
 			Type: "[]string",

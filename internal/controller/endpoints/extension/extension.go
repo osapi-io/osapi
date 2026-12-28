@@ -185,8 +185,10 @@ var Group = endpoint.Register(endpoint.Define(
 			"it reads and writes, the programs that it runs as the agent and as root, the "+
 			"capabilities, the settings of the sandbox that it turns off, the groups, the "+
 			"privileged steps, the calls and the steps that are root-equivalent, and its "+
-			"routes and permissions. An approval covers the module at the version with the "+
-			"hash, and these powers. It does not cover the code: on a host, the policy of the "+
+			"routes and permissions. These include the steps, the calls, the groups and the "+
+			"settings that a part gets from the behaviors that it requires. An approval "+
+			"covers the module at the version with the hash, and these powers. It does not "+
+			"cover the code: on a host, the policy of the "+
 			"agent holds the code of a part to its declarations. A relaxed sandbox or a "+
 			"root-equivalent call or step lets the code do more than its lists of files and "+
 			"programs. An endpoint or a reconciler runs in the controller, where its routes "+
@@ -196,10 +198,12 @@ var Group = endpoint.Register(endpoint.Define(
 			"Read the powers before an approval: the files, the programs, the\n"+
 				"capabilities, the relaxed settings of the sandbox, the groups, the\n"+
 				"privileged steps, the root-equivalent calls and steps, the routes and the\n"+
-				"permissions that each extension of the module declares. On a host, the\n"+
-				"policy of the agent lets the code of a part do only these things, and the\n"+
-				"approval does not vouch for the code. A relaxed setting or a\n"+
-				"root-equivalent call or step lets it do more than its files and programs.").
+				"permissions that each extension of the module declares. These include the\n"+
+				"steps, the calls, the groups and the settings that a part gets from the\n"+
+				"behaviors that it requires. On a host, the policy of the agent lets the\n"+
+				"code of a part do only these things, and the approval does not vouch for\n"+
+				"the code. A relaxed setting or a root-equivalent call or step lets it do\n"+
+				"more than its files and programs.").
 		Example("--id "+sampleApproval).
 		NoCheck("the example reads an entry that only a signature of a build with an "+
 			"extension writes, and the builds of the lab have none").

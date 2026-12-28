@@ -90,7 +90,7 @@ var extensionApprovalCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client extension approval get --id 3f2a9c1d0b7e4a56",
-	Long:    "Read the powers before an approval: the files, the programs, the\ncapabilities, the relaxed settings of the sandbox, the groups, the\nprivileged steps, the root-equivalent calls and steps, the routes and the\npermissions that each extension of the module declares. On a host, the\npolicy of the agent lets the code of a part do only these things, and the\napproval does not vouch for the code. A relaxed setting or a\nroot-equivalent call or step lets it do more than its files and programs.",
+	Long:    "Read the powers before an approval: the files, the programs, the\ncapabilities, the relaxed settings of the sandbox, the groups, the\nprivileged steps, the root-equivalent calls and steps, the routes and the\npermissions that each extension of the module declares. These include the\nsteps, the calls, the groups and the settings that a part gets from the\nbehaviors that it requires. On a host, the policy of the agent lets the\ncode of a part do only these things, and the approval does not vouch for\nthe code. A relaxed setting or a root-equivalent call or step lets it do\nmore than its files and programs.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 

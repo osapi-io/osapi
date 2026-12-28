@@ -5,10 +5,11 @@ Get an entry of the approval list, with its declared powers.
 Read the powers before an approval: the files, the programs, the capabilities,
 the relaxed settings of the sandbox, the groups, the privileged steps, the
 root-equivalent calls and steps, the routes and the permissions that each
-extension of the module declares. On a host, the policy of the agent lets the
-code of a part do only these things, and the approval does not vouch for the
-code. A relaxed setting or a root-equivalent call or step lets it do more than
-its files and programs.
+extension of the module declares. These include the steps, the calls, the groups
+and the settings that a part gets from the behaviors that it requires. On a
+host, the policy of the agent lets the code of a part do only these things, and
+the approval does not vouch for the code. A relaxed setting or a root-equivalent
+call or step lets it do more than its files and programs.
 
 ```bash
 osapi client extension approval get [flags]

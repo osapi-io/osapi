@@ -61,9 +61,11 @@ var Group = command.Register(command.Define(
 			"that are root-equivalent, and the route and the permission of each\n"+
 			"method. The steps, the calls and the groups include those that a\n"+
 			"behavior gets from the behaviors that it requires. Such a step has the\n"+
-			"name of its owner, such as managedfile/write. osapi xbuild reads the\n"+
-			"powers, and the request for the approval of the module shows them to an\n"+
-			"admin. More are the commands that show the rest of a part of osapi.").
+			"name of its owner, such as managedfile/write. The settings include those\n"+
+			"that a required behavior turns off for the steps and the calls that it\n"+
+			"grants. osapi xbuild reads the powers, and the request for the approval\n"+
+			"of the module shows them to an admin. More are the commands that show the\n"+
+			"rest of a part of osapi.").
 		Example("--name acme.hello").
 		Prints(sampleGet).
 		Example("--name acme.raid --json").

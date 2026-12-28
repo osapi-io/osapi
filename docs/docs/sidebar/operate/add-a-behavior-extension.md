@@ -157,12 +157,13 @@ capabilities, the settings of the sandbox that it turns off, the groups, the
 privileged steps, the calls and the steps that are root-equivalent, and its
 routes and permissions. The steps, the calls and the groups include those that
 the extension gets from the behaviors that it requires, such as
-`managedfile/write`, the root-equivalent `write` step of `managedfile`. To read
-them, `xbuild` runs the code of the extension on this computer, before an admin
-approved it. That run gets `PATH`, a `HOME` of its own and `GOSUMDB=off`, and no
-other variable of your shell, such as a token of the CLI. Thus build only with a
-module that you trust. An admin reads the powers, then approves or denies the
-request:
+`managedfile/write`, the root-equivalent `write` step of `managedfile`. The
+settings include those that a required behavior turns off for the steps and the
+calls that it grants. To read them, `xbuild` runs the code of the extension on
+this computer, before an admin approved it. That run gets `PATH`, a `HOME` of
+its own and `GOSUMDB=off`, and no other variable of your shell, such as a token
+of the CLI. Thus build only with a module that you trust. An admin reads the
+powers, then approves or denies the request:
 
 ```bash
 osapi client extension approval list --state pending
