@@ -146,9 +146,9 @@ func RolePermissions(
 		}
 		p.readObjects(n.objects)
 		// The agent reads its signed config, the approval list of the
-		// extensions, whose denied side it follows, and the build keys and the signatures of the fleet from
-		// the reconcile bucket, and no other key of it: a lease that it could
-		// read or write is the controller's.
+		// extensions, whose denied side it follows, and the build keys and
+		// the signatures of the fleet from the reconcile bucket, and no other
+		// key of it: a lease that it could read or write is the controller's.
 		p.readKeys(n.reconcile, AgentConfigPrefix+">")
 		p.readKeys(n.reconcile, ExtensionApprovalsKey)
 		p.readKeys(n.reconcile, BuildKeysKey)
