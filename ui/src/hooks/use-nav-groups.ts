@@ -7,6 +7,7 @@ import {
   KeyRound,
   ListChecks,
   Lock,
+  Puzzle,
   Repeat,
   Server,
   ShieldAlert,
@@ -40,6 +41,12 @@ const navGroups: { label: string; pages: NavPage[] }[] = [
     label: "Fleet",
     pages: [
       { to: "/agents", label: "Agents", icon: Server, operation: "GetAgents" },
+      {
+        to: "/extensions",
+        label: "Extensions",
+        icon: Puzzle,
+        operation: "GetExtensions",
+      },
       {
         to: "/admission",
         label: "Admission",

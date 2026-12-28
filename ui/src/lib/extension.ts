@@ -1,0 +1,22 @@
+import type { CatalogIndex } from "@/lib/catalog-index";
+import { ExtensionKind, type FleetExtension } from "@/sdk/gen/schemas";
+
+/**
+ * partOf is the page of the part of an extension in the catalog: the page of
+ * its behavior or of its reconciler. A part that the catalog of this
+ * controller does not have, and a gohai collector, have none.
+ */
+export function partOf(
+  e: FleetExtension,
+  catalog: CatalogIndex,
+): string | undefined {
+  const name = encodeURIComponent(e.name);
+  switch (e.kind) {
+    case ExtensionKind.behavior:
+      return catalog.behavior(e.name) ? `/behaviors/${name}` : undefined;
+    case ExtensionKind.reconciler:
+      return `/reconcilers/${name}`;
+    default:
+      return undefined;
+  }
+}
