@@ -55,6 +55,11 @@ deploy, or undeployed. Status refuses a path that is a directory with a 400.
 1. To replace a file, use `osapi client file update`, which sends
    `PUT /api/file/{name}`. The server writes the new content and answers 200, or
    201 when the name is new. The same content changes nothing.
+1. When the Object Store is full, the server rejects the upload or the update
+   with **507 Insufficient Storage**. To get space, list the files with
+   `osapi client file list`, and delete each file that no deploy needs with
+   `osapi client file delete`. `osapi cluster apply` removes each binary of
+   osapi that no host uses.
 
 ### File deploy flow
 

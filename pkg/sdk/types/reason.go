@@ -32,16 +32,17 @@ type Reason string
 // reason its cause, and the message is for a person. The ErrorResponse
 // schema of the spec lists the same words.
 const (
-	ReasonInvalidRequest Reason = "invalid_request"
-	ReasonUnauthorized   Reason = "unauthorized"
-	ReasonForbidden      Reason = "forbidden"
-	ReasonNotFound       Reason = "not_found"
-	ReasonNotManaged     Reason = "not_managed"
-	ReasonNotInstalled   Reason = "not_installed"
-	ReasonConflict       Reason = "conflict"
-	ReasonUnavailable    Reason = "unavailable"
-	ReasonJobStoreFull   Reason = "job_store_full"
-	ReasonServerError    Reason = "server_error"
+	ReasonInvalidRequest      Reason = "invalid_request"
+	ReasonUnauthorized        Reason = "unauthorized"
+	ReasonForbidden           Reason = "forbidden"
+	ReasonNotFound            Reason = "not_found"
+	ReasonNotManaged          Reason = "not_managed"
+	ReasonNotInstalled        Reason = "not_installed"
+	ReasonConflict            Reason = "conflict"
+	ReasonUnavailable         Reason = "unavailable"
+	ReasonJobStoreFull        Reason = "job_store_full"
+	ReasonInsufficientStorage Reason = "insufficient_storage"
+	ReasonServerError         Reason = "server_error"
 )
 
 // Values are each reason, in the order of the schema.
@@ -49,7 +50,7 @@ func (Reason) Values() []Reason {
 	return []Reason{
 		ReasonInvalidRequest, ReasonUnauthorized, ReasonForbidden, ReasonNotFound,
 		ReasonNotManaged, ReasonNotInstalled, ReasonConflict, ReasonUnavailable,
-		ReasonJobStoreFull, ReasonServerError,
+		ReasonJobStoreFull, ReasonInsufficientStorage, ReasonServerError,
 	}
 }
 

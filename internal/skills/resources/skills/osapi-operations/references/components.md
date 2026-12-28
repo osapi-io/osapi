@@ -331,6 +331,21 @@ yourself:
 https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release has the
 steps.
 
+Before its uploads, apply removes from the object store each binary of the name
+`osapi-<version>-<os>-<arch>` that the Cluster spec on the controller does not
+name and that the run does not upload. No host moves to such a binary. `removed`
+of the output lists each one. A file with another name stays, also one that a
+person uploaded. Thus each upgrade keeps at most the binaries of two builds.
+
+An upload to a full object store fails with 507 and the reason
+`insufficient_storage`, and apply stops at once. List the files, and delete each
+that no deploy needs:
+
+```sh
+osapi client file list --json
+osapi client file delete --name app.conf --json
+```
+
 The controller keeps the Cluster spec: the desired cluster, with each host by
 its machine ID, its roles, the binary of each platform and the config of each
 component. The spec has a revision. An update gives the revision that it read,

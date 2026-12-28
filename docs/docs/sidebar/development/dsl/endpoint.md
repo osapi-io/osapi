@@ -446,7 +446,8 @@ error answer is &#123;error, reason&#125;: the status is the class of the
 problem, the reason is the cause that a program branches on, one of the values
 of types.Reason, and the message is for a person. Each helper sets the reason of
 its status: NotFound not_found, Conflict conflict, Invalid invalid_request,
-Forbidden forbidden, Unavailable unavailable.
+Forbidden forbidden, Unavailable unavailable, InsufficientStorage
+insufficient_storage.
 
 Use: When two errors of one status are different causes, such as not_managed and
 not_installed beside conflict.
@@ -501,6 +502,13 @@ that the host refuses because it is a directory.
 Maps err to 503.
 
 Use: When a backend the method needs is not set, such as the trace backend.
+
+### `InsufficientStorage(err, "doc")`
+
+Maps err to 507.
+
+Use: When a store of the controller has no room for the write, such as an Object
+Store at its max_bytes.
 
 ## What a Deps takes
 
@@ -1256,7 +1264,8 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 Reason is the reason of an error answer, one of its Values. A program branches
 on it, so a reason outside the list breaks the contract of the spec's
 ErrorResponse. Values: invalid_request, unauthorized, forbidden, not_found,
-not_managed, not_installed, conflict, unavailable, job_store_full, server_error.
+not_managed, not_installed, conflict, unavailable, job_store_full,
+insufficient_storage, server_error.
 
 Use: A field that takes one of these values: types.Reason with validate:"enum".
 A closed set that pkg/sdk/types does not have is a named type with Values and

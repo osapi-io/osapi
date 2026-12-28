@@ -35,11 +35,12 @@ import (
 )
 
 // members are the hosts of the Cluster spec that a run read before it
-// changed the spec, and the machine ID of each host of the file with
-// remove, by its address.
+// changed the spec, the objects of its binaries, and the machine ID of each
+// host of the file with remove, by its address.
 type members struct {
-	old     []client.ClusterHost
-	leaving map[string]string
+	old      []client.ClusterHost
+	binaries []string
+	leaving  map[string]string
 }
 
 // readMembers reads the spec of the controller, and finds the machine ID of
@@ -58,6 +59,9 @@ func readMembers(
 		return members{}, err
 	}
 	m := members{old: spec.Hosts, leaving: map[string]string{}}
+	for _, b := range spec.Binaries {
+		m.binaries = append(m.binaries, b.Object)
+	}
 	ids := map[string]bool{}
 	for _, h := range f.Hosts {
 		if !h.Remove {

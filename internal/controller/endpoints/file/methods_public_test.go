@@ -255,14 +255,22 @@ func (s *MethodsPublicTestSuite) TestGet() {
 func (s *MethodsPublicTestSuite) TestUpload() {
 	exists := &jetstream.ObjectInfo{Digest: digest(content)}
 	other := &jetstream.ObjectInfo{Digest: "SHA-256=old"}
+	// stored checks an upload that answered with the file, with the status
+	// code and whether it changed.
+	stored := func(code int, changed bool) func(file.UploadResponse, error) {
+		return func(got file.UploadResponse, err error) {
+			s.Equal(code, answered(err))
+			s.Equal(changed, got.Changed)
+			s.Equal(types.ContentRaw, got.ContentType)
+			s.Equal(hexOf(content), got.Sha256)
+		}
+	}
 
 	tests := []struct {
-		name     string
-		fileName string
-		setup    func()
-		wantErr  error
-		wantCode int
-		changed  bool
+		name         string
+		fileName     string
+		setup        func()
+		validateFunc func(got file.UploadResponse, err error)
 	}{
 		{
 			name: "when an upload names a new file, it is stored: 201", fileName: "nginx.conf",
@@ -274,7 +282,7 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 					Put(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(&jetstream.ObjectInfo{}, nil)
 			},
-			changed: true,
+			validateFunc: stored(0, true),
 		},
 		{
 			name:     "when an upload has the same content, nothing is written: 200",
@@ -282,18 +290,21 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(exists, nil)
 			},
-			wantCode: http.StatusOK,
+			validateFunc: stored(http.StatusOK, false),
 		},
 		{
 			name: "when an upload has other content, it is ErrExists", fileName: "nginx.conf",
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(other, nil)
 			},
-			wantErr: file.ErrExists,
+			validateFunc: func(_ file.UploadResponse, err error) { s.ErrorIs(err, file.ErrExists) },
 		},
 		{
 			name: "when an upload names an osapi file, it is ErrProtected", fileName: "osapi/x",
-			setup: func() {}, wantErr: file.ErrProtected,
+			setup: func() {},
+			validateFunc: func(_ file.UploadResponse, err error) {
+				s.ErrorIs(err, file.ErrProtected)
+			},
 		},
 		{
 			name: "when the store fails, the upload is a 500", fileName: "nginx.conf",
@@ -305,7 +316,32 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 					Put(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil, errBoom)
 			},
-			wantErr: errBoom,
+			validateFunc: func(_ file.UploadResponse, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotErrorIs(err, file.ErrStoreFull)
+			},
+		},
+		{
+			name: "when the Object Store is at its max_bytes, the upload is ErrStoreFull, " +
+				"and says how to free room",
+			fileName: "nginx.conf",
+			setup: func() {
+				s.objects.EXPECT().
+					Info(gomock.Any(), "nginx.conf").
+					Return(nil, jetstream.ErrObjectNotFound)
+				s.objects.EXPECT().
+					Put(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, &jetstream.APIError{
+						Code: 503, ErrorCode: 10077, Description: "maximum bytes exceeded",
+					})
+			},
+			validateFunc: func(_ file.UploadResponse, err error) {
+				s.ErrorIs(err, file.ErrStoreFull)
+				s.EqualError(err, "the Object Store is full: list its files with osapi "+
+					"client file list, and delete each that no deploy needs with osapi client "+
+					"file delete --name <name>. osapi cluster apply removes each binary of osapi "+
+					"that no host uses")
+			},
 		},
 		{
 			name:     "when the store cannot be read, the upload is a 500 and writes nothing",
@@ -313,7 +349,7 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 			setup: func() {
 				s.objects.EXPECT().Info(gomock.Any(), "nginx.conf").Return(nil, errBoom)
 			},
-			wantErr: errBoom,
+			validateFunc: func(_ file.UploadResponse, err error) { s.ErrorIs(err, errBoom) },
 		},
 	}
 	for _, tc := range tests {
@@ -323,15 +359,7 @@ func (s *MethodsPublicTestSuite) TestUpload() {
 			got, err := file.Upload(context.Background(), s.deps(),
 				file.UploadInput{Name: tc.fileName, File: content, ContentType: "raw"})
 
-			if tc.wantErr != nil {
-				s.ErrorIs(err, tc.wantErr)
-
-				return
-			}
-			s.Equal(tc.wantCode, answered(err))
-			s.Equal(tc.changed, got.Changed)
-			s.Equal(types.ContentRaw, got.ContentType)
-			s.Equal(hexOf(content), got.Sha256)
+			tc.validateFunc(got, err)
 		})
 	}
 }

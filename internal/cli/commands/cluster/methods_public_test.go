@@ -30,6 +30,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -172,10 +173,15 @@ func newControllerAPI() *controllerAPI {
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if kind == "cluster" || kind == "file" {
-			a.got = append(a.got, r.Method+" "+kind)
+		// op is the method of the request, and LIST for the list of the files.
+		op := r.Method
+		if kind == "file" && name == "" && r.Method == http.MethodGet {
+			op = "LIST"
 		}
-		code := a.status[r.Method+" "+kind]
+		if kind == "cluster" || kind == "file" {
+			a.got = append(a.got, op+" "+kind)
+		}
+		code := a.status[op+" "+kind]
 		if a.refused != "" && r.Header.Get("Authorization") == "Bearer "+a.refused {
 			code = http.StatusUnauthorized
 		}
@@ -195,7 +201,7 @@ func newControllerAPI() *controllerAPI {
 			return
 		}
 		if kind == "cluster" || kind == "file" {
-			code, body := a.store(r, kind, name)
+			code, body := a.store(r, op, kind, name)
 			w.WriteHeader(code)
 			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
@@ -280,10 +286,12 @@ func newControllerAPI() *controllerAPI {
 	return a
 }
 
-// store answers a request of the Cluster spec or of the object store, as
-// the controller does, and keeps what it writes.
+// store answers a request of the Cluster spec or of the object store, by
+// op, the method of the request or LIST, as the controller does, and keeps
+// what it writes.
 func (a *controllerAPI) store(
 	r *http.Request,
+	op string,
 	kind string,
 	name string,
 ) (int, any) {
@@ -297,7 +305,18 @@ func (a *controllerAPI) store(
 
 		return http.StatusServiceUnavailable, map[string]string{"error": "NATS restarts"}
 	}
-	switch r.Method + " " + kind {
+	switch op + " " + kind {
+	case "LIST file":
+		list := client.FileListResponse{Items: []client.FileInfo{}}
+		for _, n := range slices.Sorted(maps.Keys(a.files)) {
+			list.Items = append(list.Items, client.FileInfo{Name: n, SHA256: sha256Hex(a.files[n])})
+		}
+
+		return http.StatusOK, list
+	case "DELETE file":
+		delete(a.files, name)
+
+		return http.StatusNoContent, nil
 	case "GET cluster":
 		if a.rev == 0 {
 			return http.StatusOK, map[string]int{"revision": 0}
@@ -1975,11 +1994,134 @@ telemetry:
 			},
 		},
 		{
+			name: "when the store has a binary of osapi that no host uses, it removes it " +
+				"before the upload, in a span, and names it",
+			api: func(a *controllerAPI) {
+				a.files["osapi-v0.8.0-linux-amd64"] = "old build"
+				a.files["osapi-v0.8.0-linux-arm64"] = "old arm build"
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					[]string{"osapi-v0.8.0-linux-amd64", "osapi-v0.8.0-linux-arm64"},
+					out.Removed,
+				)
+				s.Equal(map[string]string{"osapi-v1.0.0-linux-amd64": "osapi binary"}, s.api.files)
+				s.Equal([]string{
+					"LIST file", "DELETE file", "DELETE file", "GET file", "GET file", "POST file",
+				}, slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
+					return strings.HasSuffix(g, " cluster")
+				}))
+				var root trace.SpanID
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.apply" {
+						root = sp.SpanContext().SpanID()
+					}
+				}
+				var got [][]attribute.KeyValue
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.binary.delete" {
+						s.Equal(root, sp.Parent().SpanID())
+						got = append(got, sp.Attributes())
+					}
+				}
+				s.Equal([][]attribute.KeyValue{
+					{attribute.String("osapi.object", "osapi-v0.8.0-linux-amd64")},
+					{attribute.String("osapi.object", "osapi-v0.8.0-linux-arm64")},
+				}, got)
+			},
+		},
+		{
+			name: "when the store has the binary of the spec that the run writes, it keeps it",
+			api:  func(a *controllerAPI) { a.files["osapi-v1.0.0-linux-amd64"] = "osapi binary" },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(out.Removed)
+				s.NotContains(s.api.got, "DELETE file")
+				s.NotContains(s.api.got, "POST file")
+			},
+		},
+		{
+			name: "when the Cluster spec on the controller names a binary, it keeps it, " +
+				"because the hosts move to it",
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 1, clusterspec.Spec{Binaries: []clusterspec.Binary{{
+					Platform: clusterspec.PlatformLinuxARM64,
+					Object:   "osapi-v0.9.0-linux-arm64",
+					SHA256:   sha256Hex("arm build"),
+				}}}
+				a.files["osapi-v0.9.0-linux-arm64"] = "arm build"
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(out.Removed)
+				s.Equal("arm build", s.api.files["osapi-v0.9.0-linux-arm64"])
+				s.NotContains(s.api.got, "DELETE file")
+			},
+		},
+		{
+			name: "when a person uploaded a file with another name, it keeps it",
+			api: func(a *controllerAPI) {
+				a.files["osapi-1.1.0"] = "a build of a person"
+				a.files["osapi--linux-amd64"] = "a build with no version"
+				a.files["app.conf"] = "a config of a person"
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(out.Removed)
+				s.Equal("a build of a person", s.api.files["osapi-1.1.0"])
+				s.Equal("a build with no version", s.api.files["osapi--linux-amd64"])
+				s.Equal("a config of a person", s.api.files["app.conf"])
+				s.NotContains(s.api.got, "DELETE file")
+			},
+		},
+		{
+			name: "when the controller does not list the store, it writes no spec",
+			api:  func(a *controllerAPI) { a.status["LIST file"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "list the files of the object store: ")
+				s.NotContains(s.api.got, "PUT cluster")
+			},
+		},
+		{
+			name: "when the controller refuses the removal of a binary, it writes no spec",
+			api: func(a *controllerAPI) {
+				a.files["osapi-v0.8.0-linux-amd64"] = "old build"
+				a.status["DELETE file"] = http.StatusForbidden
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "remove osapi-v0.8.0-linux-amd64 from the object store: ")
+				s.Equal("old build", s.api.files["osapi-v0.8.0-linux-amd64"])
+				s.NotContains(s.api.got, "PUT cluster")
+			},
+		},
+		{
+			name: "when another run removed a binary after the list, it counts as removed",
+			api: func(a *controllerAPI) {
+				a.files["osapi-v0.8.0-linux-amd64"] = "old build"
+				a.status["DELETE file"] = http.StatusNotFound
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-v0.8.0-linux-amd64"}, out.Removed)
+				s.Contains(s.api.got, "PUT cluster")
+			},
+		},
+		{
 			name: "when the controller refuses the upload, it fails at once",
 			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusForbidden },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "upload osapi-v1.0.0-linux-amd64")
 				s.Equal(1, strings.Count(strings.Join(s.api.got, "\n"), "POST file"))
+			},
+		},
+		{
+			name: "when the object store is full, the upload fails at once, with the 507",
+			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusInsufficientStorage },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "upload osapi-v1.0.0-linux-amd64: api error (status 507): ")
+				s.Equal(1, strings.Count(strings.Join(s.api.got, "\n"), "POST file"))
+				s.NotContains(s.api.got, "PUT cluster")
 			},
 		},
 		{

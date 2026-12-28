@@ -35,6 +35,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/bus/storefull"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -329,7 +330,13 @@ func (w write) store(
 		Name:    w.name,
 		Headers: nats.Header{ContentTypeHeader: []string{string(w.kind())}},
 	}
-	if _, err := objects.Put(ctx, meta, bytes.NewReader(w.data)); err != nil {
+	_, err := objects.Put(ctx, meta, bytes.NewReader(w.data))
+	switch {
+	case storefull.Is(err):
+		return endpoint.Errorf(ErrStoreFull, "the Object Store is full: list its files with "+
+			"osapi client file list, and delete each that no deploy needs with osapi client file "+
+			"delete --name <name>. osapi cluster apply removes each binary of osapi that no host uses")
+	case err != nil:
 		return endpoint.Internal("failed to store file", err)
 	}
 

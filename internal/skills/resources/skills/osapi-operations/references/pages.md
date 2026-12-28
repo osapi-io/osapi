@@ -42,6 +42,7 @@ the flags of this build.
 - [`osapi client extension disable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/disable)
 - [`osapi client extension enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/enable)
 - [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
+- [`osapi client file delete`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/delete)
 - [`osapi client file list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/list)
 - [`osapi client file stale list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/stale/list)
 - [`osapi client file upload`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/upload)

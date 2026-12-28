@@ -54,7 +54,8 @@ var (
 // command.Fail when no other host got there in hostsStall, when the revision
 // refuses each late host, and when the reconciler is paused. Each late host of
 // out then has its reason in Error. A read that fails does not end the wait: the
-// controller restarts when its own config changes.
+// controller restarts when its own config changes. An ended ctx is the error of
+// the wait, unless the last read showed each host done.
 func waitHosts(
 	ctx context.Context,
 	c *client.Client,
@@ -73,6 +74,8 @@ func waitHosts(
 		switch {
 		case readErr == nil && len(w.late) == 0:
 			return nil
+		case ctx.Err() != nil:
+			return errors.Join(readErr, ctx.Err())
 		case readErr == nil && w.over:
 			return w.fail(out)
 		case readErr == nil && (least < 0 || len(w.late) < least):
@@ -89,9 +92,9 @@ func waitHosts(
 
 			return w.fail(out)
 		}
+		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-			return errors.Join(readErr, ctx.Err())
 		case <-time.After(hostsEvery):
 		}
 	}
@@ -159,11 +162,12 @@ func (w *hostWait) read(
 // waitReady reads the list of the agents, as osapi client agent list does,
 // until the agent of each host of the spec that stays is Ready. The wait ends
 // with command.Fail after timeout, and each host whose agent is not Ready then
-// has the reason in Error. A read that fails does not end the wait. Ready is
-// that of the new process of an agent that the run restarted: the install
-// over SSH restarts it before the run goes on, and the Cluster reconciler is
-// done with a host whose agent its update restarts only when the registry has
-// the new process.
+// has the reason in Error. A read that fails does not end the wait, and an
+// ended ctx is the error of the wait, unless the last read showed each agent
+// Ready. Ready is that of the new process of an agent that the run restarted:
+// the install over SSH restarts it before the run goes on, and the Cluster
+// reconciler is done with a host whose agent its update restarts only when the
+// registry has the new process.
 func waitReady(
 	ctx context.Context,
 	c *client.Client,
@@ -183,6 +187,8 @@ func waitReady(
 		switch {
 		case readErr == nil && len(w.late) == 0:
 			return nil
+		case ctx.Err() != nil:
+			return errors.Join(readErr, ctx.Err())
 		case !hostsNow().Before(end):
 			if w.late == nil {
 				w.late = map[string]string{}
@@ -199,9 +205,9 @@ func waitReady(
 
 			return command.Fail()
 		}
+		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-			return errors.Join(readErr, ctx.Err())
 		case <-time.After(hostsEvery):
 		}
 	}

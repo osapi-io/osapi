@@ -74,6 +74,15 @@ func Unavailable(
 	return Error{e: endpoint.Unavailable(err, doc)}
 }
 
+// InsufficientStorage answers err with 507: a store of the controller has
+// no room for the write, such as an Object Store at its max_bytes.
+func InsufficientStorage(
+	err error,
+	doc string,
+) Error {
+	return Error{e: endpoint.InsufficientStorage(err, doc)}
+}
+
 // Because is e with reason in place of the reason of its status, such as
 // not_managed for a 409 of a thing that osapi did not deploy.
 func (e Error) Because(

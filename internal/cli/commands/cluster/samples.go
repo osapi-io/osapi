@@ -112,6 +112,21 @@ var sampleNotReady = ApplyOutput{
 	Binaries: sampleApply.Binaries[:1],
 }
 
+// sampleUpgrade is the output of a run of a new build, which removed the
+// binary of a build that the Cluster spec on the controller did not name.
+var sampleUpgrade = ApplyOutput{
+	URL:      sampleApply.URL,
+	Token:    sampleApply.Token,
+	Revision: 5,
+	Config:   sampleApply.Config,
+	Hosts: []HostResult{
+		{Address: sampleController, State: HostUpdated, Roles: sampleApply.Hosts[0].Roles},
+		{Address: sampleAgent, State: HostUpdated, Roles: []Role{RoleAgent}},
+	},
+	Binaries: sampleApply.Binaries[:1],
+	Removed:  []string{"osapi-v0.9.0-linux-amd64"},
+}
+
 // sampleReset is the output of the example of reset.
 var sampleReset = ResetOutput{
 	Hosts: []HostResult{

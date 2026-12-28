@@ -81,6 +81,17 @@ func (s *ErrorsPublicTestSuite) TestErrors() {
 				s.Equal(types.Reason("not_managed"), def.Methods[0].Mapped()[0].Reason)
 			},
 		},
+		{
+			name: "when a store has no room, the method maps the error to 507",
+			validateFunc: func() {
+				def, _ := groupOf(s.T(), endpoint.Get[getInput, note]("get").Errors(
+					endpoint.InsufficientStorage(errChanged, "The store is full."),
+				))
+				s.Require().Len(def.Methods[0].Mapped(), 1)
+				s.Equal(http.StatusInsufficientStorage, def.Methods[0].Mapped()[0].Code)
+				s.Equal(types.ReasonInsufficientStorage, def.Methods[0].Mapped()[0].Reason)
+			},
+		},
 	}
 
 	for _, tc := range tests {
