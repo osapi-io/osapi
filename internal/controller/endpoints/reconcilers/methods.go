@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -48,8 +49,10 @@ func List(
 	}
 	items := make([]Reconciler, 0, len(all))
 	counts := map[types.ReconcilerState]int{}
+	sources := extensions.Sources()
 	for _, st := range all {
 		r := reconcilerOf(st)
+		r.Source = sources[r.Name]
 		counts[r.Status]++
 		items = append(items, r)
 	}
@@ -87,6 +90,7 @@ func Get(
 		Ready:       r.Ready,
 		LastRun:     r.LastRun,
 		LastError:   r.LastError,
+		Source:      extensions.Sources()[r.Name],
 		Results:     make([]KeyResult, 0, len(got.Results)),
 	}
 	for _, h := range got.Status.Hosts {

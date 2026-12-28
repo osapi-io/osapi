@@ -26,6 +26,7 @@ import (
 	"fmt"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
@@ -39,10 +40,11 @@ func List(
 	_ ListInput,
 ) (ListOutput, error) {
 	out := ListOutput{Items: []Summary{}}
+	from := extensions.Sources()
 	for _, r := range d.Reconcilers() {
 		out.Items = append(out.Items, Summary{
 			Name: r.Name, Kind: r.Kind, Process: string(r.Process), Mode: string(r.Mode),
-			Sources: sources(r),
+			Sources: sources(r), Source: from[r.Name],
 		})
 	}
 

@@ -33,4 +33,26 @@ describe("BehaviorList", () => {
       screen.queryByLabelText("Your role can run none of its methods") !== null,
     ).toBe(!allowed);
   });
+
+  test.each<[string, string | undefined, string]>([
+    [
+      "a behavior of an extension has the tag of its source",
+      "acme github.com/acme/osapi-backup@v0.4.0",
+      "acmegithub.com/acme/osapi-backup@v0.4.0",
+    ],
+    ["a built-in has no tag", undefined, ""],
+  ])("%s", (_, source, tag) => {
+    render(
+      <MemoryRouter>
+        <BehaviorList
+          label="Area"
+          behaviors={[{ ...behavior, source }]}
+          allowed={() => true}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTitle(/^From the extension/)?.textContent ?? "").toBe(
+      tag,
+    );
+  });
 });

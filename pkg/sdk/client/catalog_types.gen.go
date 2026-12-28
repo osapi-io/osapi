@@ -39,6 +39,10 @@ type CatalogBehavior struct {
 	// The platforms of the providers of the behavior.
 	Platforms []string `json:"platforms"`
 
+	// Where a behavior of an extension comes from: its vendor and its
+	// module@version, as osapi dsl behavior list shows it. Absent for a built-in.
+	Source string `json:"source,omitempty"`
+
 	// The title of the behavior.
 	Title string `json:"title"`
 
@@ -131,6 +135,9 @@ type CatalogEndpoint struct {
 
 	// The name of the group, <vendor>.<name>.
 	Name string `json:"name"`
+
+	// Where the group comes from: its vendor and its module@version.
+	Source string `json:"source,omitempty"`
 
 	// The title of the group, which is its name when it sets none.
 	Title string `json:"title"`

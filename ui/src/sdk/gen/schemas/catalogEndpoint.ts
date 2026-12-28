@@ -15,6 +15,8 @@ export interface CatalogEndpoint {
   methods: CatalogEndpointMethod[];
   /** The name of the group, <vendor>.<name>. */
   name: string;
+  /** Where the group comes from: its vendor and its module@version. */
+  source?: string;
   /** The title of the group, which is its name when it sets none. */
   title: string;
 }

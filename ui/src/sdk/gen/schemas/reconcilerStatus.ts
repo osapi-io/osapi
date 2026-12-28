@@ -35,5 +35,7 @@ export interface ReconcilerStatus {
   ready?: number;
   /** Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. */
   runs_on: string;
+  /** Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in. */
+  source?: string;
   status?: ReconcilerState;
 }

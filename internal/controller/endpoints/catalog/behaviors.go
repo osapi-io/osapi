@@ -28,6 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -44,11 +45,13 @@ func Behaviors(
 	runs Runs,
 ) []Behavior {
 	out := []Behavior{}
+	sources := extensions.Sources()
 	for _, b := range all {
 		if !b.API && !b.Internal {
 			continue
 		}
 		cb := Behavior{
+			Source:    sources[b.Name],
 			Name:      b.Name,
 			Title:     b.Title,
 			Area:      string(b.Area),

@@ -15247,6 +15247,10 @@ components:
           items:
             type: string
           type: array
+        source:
+          description: 'Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
+          type: string
         title:
           description: The title of the behavior.
           example: DNS
@@ -15391,6 +15395,10 @@ components:
         name:
           description: The name of the group, <vendor>.<name>.
           example: acme.greet
+          type: string
+        source:
+          description: 'Where the group comes from: its vendor and its module@version.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
           type: string
         title:
           description: The title of the group, which is its name when it sets none.
@@ -17549,6 +17557,10 @@ components:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
           type: string
+        source:
+          description: 'Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
+          type: string
         status:
           $ref: '#/components/schemas/ReconcilerState'
       required:
@@ -17734,6 +17746,10 @@ components:
         runs_on:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
+          type: string
+        source:
+          description: 'Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
           type: string
         status:
           $ref: '#/components/schemas/ReconcilerState'

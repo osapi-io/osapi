@@ -22,15 +22,15 @@ The command prints:
 ```ansi
 $ osapi dsl behavior list
 [1;38;2;0;213;255mBehaviors (8):[0m
-  [38;2;10;143;176mNAME         [0m[38;2;10;143;176mUNDER  [0m[38;2;10;143;176mOF    [0m[38;2;10;143;176mMETHODS                            [0m[38;2;10;143;176mDESCRIPTION                                               [0m[38;2;10;143;176mINTERNAL[0m
-  [1mhostname[0m                  get, update                        The hostname of the host
-  [1mmanagedfile[0m               get, update, delete                The files that osapi writes and tracks                    yes
-  [1mdns[0m                       get, update, delete                The DNS resolvers of an interface
-  [1msource[0m       log          list                               The sources that write to the systemd journal
-  [1msysctl[0m                    list, get, create, update, delete  Kernel parameters, written to sysctl.d files and applied
-  [1muser[0m                      list, get, create, update, delete  The users of the host
-  [1msshkey[0m              user  list, create, delete               The authorized SSH keys of a user
-  [1mpassword[0m            user  update                             The password of a user
+  [38;2;10;143;176mNAME         [0m[38;2;10;143;176mUNDER  [0m[38;2;10;143;176mOF    [0m[38;2;10;143;176mMETHODS                            [0m[38;2;10;143;176mDESCRIPTION                                               [0m[38;2;10;143;176mINTERNAL  [0m[38;2;10;143;176mSOURCE[0m
+  [1mhostname[0m                  get, update                        The hostname of the host                                            built-in
+  [1mmanagedfile[0m               get, update, delete                The files that osapi writes and tracks                    yes       built-in
+  [1mdns[0m                       get, update, delete                The DNS resolvers of an interface                                   built-in
+  [1msource[0m       log          list                               The sources that write to the systemd journal                       built-in
+  [1msysctl[0m                    list, get, create, update, delete  Kernel parameters, written to sysctl.d files and applied            built-in
+  [1muser[0m                      list, get, create, update, delete  The users of the host                                               built-in
+  [1msshkey[0m              user  list, create, delete               The authorized SSH keys of a user                                   built-in
+  [1mpassword[0m            user  update                             The password of a user                                              built-in
 ```
 
 With `--json`, the command prints:

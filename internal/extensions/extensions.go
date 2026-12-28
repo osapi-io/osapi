@@ -78,6 +78,33 @@ func List() []types.Extension {
 	return out
 }
 
+// Sources is the source of each extension of the binary, by name, as
+// Source gives it. A built-in is not in it.
+func Sources() map[string]string {
+	out := map[string]string{}
+	for _, e := range List() {
+		out[e.Name] = Source(e)
+	}
+
+	return out
+}
+
+// Source is where e comes from: its vendor, the name before the dot, and its
+// module@version, such as acme github.com/acme/osapi-backup@v0.4.0. The
+// module is what Go verified by its checksum, so an extension cannot claim
+// another owner. A module that the build information does not name gives
+// the vendor only.
+func Source(
+	e types.Extension,
+) string {
+	vendor, _, _ := strings.Cut(e.Name, ".")
+	if e.Module == "" {
+		return vendor
+	}
+
+	return vendor + " " + e.Module + "@" + e.ModuleVersion
+}
+
 // moduleOf is the module of info that has pkg, the one with the longest
 // path, its version and its go.sum hash, as gohai extension list gives
 // the first two. A module that a replace points to a directory has the

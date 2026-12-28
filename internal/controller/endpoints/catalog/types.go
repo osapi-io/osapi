@@ -92,11 +92,12 @@ type ControllerMethod struct {
 type Endpoint struct {
 	_ struct{} `schema:"CatalogEndpoint"`
 
-	Name    string           `json:"name"    doc:"The name of the group, <vendor>.<name>."                      example:"acme.greet"`
-	Title   string           `json:"title"   doc:"The title of the group, which is its name when it sets none." example:"Greet API"`
-	Doc     string           `json:"doc"     doc:"What the group is, in one line."                              example:"The greetings."`
-	Area    string           `json:"area"    doc:"The area of the group."                                       example:"node"`
-	Methods []EndpointMethod `json:"methods" doc:"The methods of the group, in its order."`
+	Name    string           `json:"name"             doc:"The name of the group, <vendor>.<name>."                        example:"acme.greet"`
+	Title   string           `json:"title"            doc:"The title of the group, which is its name when it sets none."   example:"Greet API"`
+	Doc     string           `json:"doc"              doc:"What the group is, in one line."                                example:"The greetings."`
+	Area    string           `json:"area"             doc:"The area of the group."                                         example:"node"`
+	Source  string           `json:"source,omitempty" doc:"Where the group comes from: its vendor and its module@version." example:"acme github.com/acme/osapi-backup@v0.4.0"`
+	Methods []EndpointMethod `json:"methods"          doc:"The methods of the group, in its order."`
 }
 
 // EndpointMethod is a method of an endpoint group of an extension: its
@@ -174,10 +175,10 @@ type Operation struct {
 type Behavior struct {
 	_ struct{} `schema:"CatalogBehavior"`
 
-	Name      string   `json:"name"             doc:"The name of the behavior."                                         example:"dns"`
-	Title     string   `json:"title"            doc:"The title of the behavior."                                        example:"DNS"`
-	Area      string   `json:"area"             doc:"The area of the behavior, or empty for an internal behavior."      example:"networking"`
-	Doc       string   `json:"doc"              doc:"What the behavior manages."                                                             table:"-"`
+	Name      string   `json:"name"             doc:"The name of the behavior."                                                                                                                   example:"dns"`
+	Title     string   `json:"title"            doc:"The title of the behavior."                                                                                                                  example:"DNS"`
+	Area      string   `json:"area"             doc:"The area of the behavior, or empty for an internal behavior."                                                                                example:"networking"`
+	Doc       string   `json:"doc"              doc:"What the behavior manages."                                                                                                                                                                     table:"-"`
 	Internal  bool     `json:"internal"         doc:"Only other behaviors call it: it has no route."`
 	Parent    string   `json:"parent,omitempty" doc:"The behavior that the behavior is under, such as user for sshkey."`
 	Platforms []string `json:"platforms"        doc:"The platforms of the providers of the behavior."`
@@ -185,6 +186,7 @@ type Behavior struct {
 	UsedBy    []string `json:"used_by"          doc:"The behaviors that call the behavior."`
 	Chain     string   `json:"chain"            doc:"The chain of the behavior, as osapi dsl chain list prints it."`
 	Methods   []Method `json:"methods"          doc:"The methods of the behavior."`
+	Source    string   `json:"source,omitempty" doc:"Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in." example:"acme github.com/acme/osapi-backup@v0.4.0"`
 }
 
 // Method is one method of a behavior, as the UI shows and runs it.

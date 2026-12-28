@@ -13,6 +13,7 @@ import {
   Platforms,
 } from "@/components/domain/method-card";
 import { BackLink, PlanLink } from "@/components/domain/behavior-nav";
+import { SourceTag } from "@/components/domain/source-tag";
 
 /**
  * BehaviorPage is one behavior, as osapi dsl behavior get and chain get print
@@ -52,6 +53,7 @@ export function BehaviorPage() {
           <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-bold text-white">{b.title}</h1>
             <span className="font-mono text-sm text-text-muted">{b.name}</span>
+            <SourceTag source={b.source} />
           </div>
           <p className="mt-1 max-w-[70ch] text-sm text-text-muted">{b.doc}</p>
         </div>

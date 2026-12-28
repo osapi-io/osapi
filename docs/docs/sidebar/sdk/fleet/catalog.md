@@ -53,19 +53,20 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CatalogBehavior
 
-| Field       | Type              | Description                                                       |
-| ----------- | ----------------- | ----------------------------------------------------------------- |
-| `Area`      | `string`          | The area of the behavior, or empty for an internal behavior.      |
-| `Chain`     | `string`          | The chain of the behavior, as osapi dsl chain list prints it.     |
-| `Doc`       | `string`          | What the behavior manages.                                        |
-| `Internal`  | `bool`            | Only other behaviors call it: it has no route.                    |
-| `Methods`   | `[]CatalogMethod` | The methods of the behavior.                                      |
-| `Name`      | `string`          | The name of the behavior.                                         |
-| `Parent`    | `string`          | The behavior that the behavior is under, such as user for sshkey. |
-| `Platforms` | `[]string`        | The platforms of the providers of the behavior.                   |
-| `Title`     | `string`          | The title of the behavior.                                        |
-| `UsedBy`    | `[]string`        | The behaviors that call the behavior.                             |
-| `Uses`      | `[]string`        | The behaviors that the behavior calls.                            |
+| Field       | Type              | Description                                                                                                                                 |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Area`      | `string`          | The area of the behavior, or empty for an internal behavior.                                                                                |
+| `Chain`     | `string`          | The chain of the behavior, as osapi dsl chain list prints it.                                                                               |
+| `Doc`       | `string`          | What the behavior manages.                                                                                                                  |
+| `Internal`  | `bool`            | Only other behaviors call it: it has no route.                                                                                              |
+| `Methods`   | `[]CatalogMethod` | The methods of the behavior.                                                                                                                |
+| `Name`      | `string`          | The name of the behavior.                                                                                                                   |
+| `Parent`    | `string`          | The behavior that the behavior is under, such as user for sshkey.                                                                           |
+| `Platforms` | `[]string`        | The platforms of the providers of the behavior.                                                                                             |
+| `Source`    | `string`          | Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in. |
+| `Title`     | `string`          | The title of the behavior.                                                                                                                  |
+| `UsedBy`    | `[]string`        | The behaviors that call the behavior.                                                                                                       |
+| `Uses`      | `[]string`        | The behaviors that the behavior calls.                                                                                                      |
 
 ### CatalogCall
 
@@ -108,13 +109,14 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CatalogEndpoint
 
-| Field     | Type                      | Description                                                  |
-| --------- | ------------------------- | ------------------------------------------------------------ |
-| `Area`    | `string`                  | The area of the group.                                       |
-| `Doc`     | `string`                  | What the group is, in one line.                              |
-| `Methods` | `[]CatalogEndpointMethod` | The methods of the group, in its order.                      |
-| `Name`    | `string`                  | The name of the group, <vendor>.<name>.                      |
-| `Title`   | `string`                  | The title of the group, which is its name when it sets none. |
+| Field     | Type                      | Description                                                    |
+| --------- | ------------------------- | -------------------------------------------------------------- |
+| `Area`    | `string`                  | The area of the group.                                         |
+| `Doc`     | `string`                  | What the group is, in one line.                                |
+| `Methods` | `[]CatalogEndpointMethod` | The methods of the group, in its order.                        |
+| `Name`    | `string`                  | The name of the group, <vendor>.<name>.                        |
+| `Source`  | `string`                  | Where the group comes from: its vendor and its module@version. |
+| `Title`   | `string`                  | The title of the group, which is its name when it sets none.   |
 
 ### CatalogEndpointMethod
 

@@ -26,6 +26,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -37,11 +38,13 @@ func Endpoints(
 	groups []*endpoint.Group,
 ) []Endpoint {
 	out := []Endpoint{}
+	sources := extensions.Sources()
 	for _, g := range groups {
 		if !strings.Contains(g.Name, ".") {
 			continue
 		}
 		e := Endpoint{
+			Source:  sources[g.Name],
 			Name:    g.Name,
 			Title:   g.Title,
 			Doc:     g.Doc,

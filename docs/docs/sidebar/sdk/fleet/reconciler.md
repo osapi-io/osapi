@@ -241,6 +241,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Ready`       | `int`                   | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                                                           |
 | `Results`     | `[]ReconcilerKeyResult` | The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.                                              |
 | `RunsOn`      | `string`                | Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. |
+| `Source`      | `string`                | Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.       |
 | `Status`      | `ReconcilerState`       | ReconcilerState is the state of a reconciler in one word.                                                                                             |
 
 ### ReconcilerHost
@@ -313,6 +314,7 @@ A `string`, one of `healthy`, `paused`, `error`.
 | `Queue`       | `int`             | The keys that wait in its queue.                                                                                                                      |
 | `Ready`       | `int`             | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                                                           |
 | `RunsOn`      | `string`          | Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name. |
+| `Source`      | `string`          | Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.       |
 | `Status`      | `ReconcilerState` | ReconcilerState is the state of a reconciler in one word.                                                                                             |
 
 ### ReconcilerTimeline

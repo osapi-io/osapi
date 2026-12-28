@@ -24,6 +24,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -84,8 +85,42 @@ func deps(
 func (s *MethodsPublicTestSuite) TestList() {
 	tests := []struct {
 		name string
-		want []reconcilerdsl.Summary
+		// extension is a reconciler of an extension that the registry has,
+		// which the source reads, after the reconcilers of the binary.
+		extension *reconciler.Definition
+		want      []reconcilerdsl.Summary
 	}{
+		{
+			name: "when a reconciler is of an extension, its item has its vendor and module@version",
+			extension: reconciler.Define(
+				"acme.tick",
+				"Does nothing.",
+				handle,
+				reconciler.Kind("Tick"),
+			),
+			want: []reconcilerdsl.Summary{
+				{
+					Name:    "hostname",
+					Kind:    "AgentHostname",
+					Process: "controller",
+					Mode:    "leader",
+					Sources: []string{"watch registry agents.>", "watch cluster spec mapped"},
+				},
+				{
+					Name: "stale", Kind: "Stale", Process: "controller", Mode: "each",
+					Sources: []string{"every 1m0s"},
+				},
+				{
+					Name: "agent-facts", Kind: "Facts", Process: "agent", Mode: "each",
+					Sources: []string{"once at the start"},
+				},
+				{
+					Name: "acme.tick", Kind: "Tick", Process: "controller", Mode: "leader",
+					Sources: []string{},
+					Source:  "acme github.com/osapi-io/osapi@(devel)",
+				},
+			},
+		},
 		{
 			name: "when the binary has reconcilers, each is an item with its sources",
 			want: []reconcilerdsl.Summary{
@@ -110,11 +145,15 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := reconcilerdsl.List(
-				context.Background(),
-				deps(nil, ""),
-				reconcilerdsl.ListInput{},
-			)
+			d := deps(nil, "")
+			if tc.extension != nil {
+				reconciler.Register(tc.extension)
+				defer reconciler.Unregister(tc.extension.Name)
+				d.Reconcilers = func() []*reconciler.Definition {
+					return append(slices.Clone(defs), tc.extension)
+				}
+			}
+			got, err := reconcilerdsl.List(context.Background(), d, reconcilerdsl.ListInput{})
 
 			s.Require().NoError(err)
 			s.Equal(tc.want, got.Items)

@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Time } from "@/components/ui/time";
+import { SourceTag } from "@/components/domain/source-tag";
 import { processLabel } from "@/lib/reconciler";
 import { ReconcilerState, type ReconcilerList } from "@/sdk/gen/schemas";
 import { getReconcilers } from "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
@@ -63,7 +64,8 @@ export function Reconcilers() {
           {r.name}{" "}
           <span className="text-small font-normal text-text-muted">
             {r.kind}
-          </span>
+          </span>{" "}
+          <SourceTag source={r.source} />
         </>
       )}
       to={(r) => `/reconcilers/${encodeURIComponent(r.name)}`}

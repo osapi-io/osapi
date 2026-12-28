@@ -65,6 +65,11 @@ type ReconcilerDetail struct {
 	// name.
 	RunsOn string `json:"runs_on"`
 
+	// Where a reconciler of an extension comes from: its vendor and its
+	// module@version, as osapi dsl reconciler list shows it. Absent for a
+	// built-in.
+	Source string `json:"source,omitempty"`
+
 	// ReconcilerState is the state of a reconciler in one word.
 	Status types.ReconcilerState `json:"status,omitzero"`
 }
@@ -186,6 +191,11 @@ type ReconcilerStatus struct {
 	// controller, each agent or each NATS server, with the first three hosts by
 	// name.
 	RunsOn string `json:"runs_on"`
+
+	// Where a reconciler of an extension comes from: its vendor and its
+	// module@version, as osapi dsl reconciler list shows it. Absent for a
+	// built-in.
+	Source string `json:"source,omitempty"`
 
 	// ReconcilerState is the state of a reconciler in one word.
 	Status types.ReconcilerState `json:"status,omitzero"`

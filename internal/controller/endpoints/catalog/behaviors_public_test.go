@@ -285,6 +285,18 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 		s.Require().Len(got[0].Methods[0].Fields, 1)
 		s.Equal("password", got[0].Methods[0].Fields[0].Name)
 	})
+
+	s.Run("when a behavior is of an extension it has its vendor and module@version", func() {
+		ext := behavior.Define("acme.backup", "Backups", behavior.Node, behavior.API)
+		plain := behavior.Define("backup", "Backups", behavior.Node, behavior.API)
+		behavior.Register(ext)
+		s.T().Cleanup(func() { behavior.Unregister("acme.backup") })
+
+		got := catalog.Behaviors([]*behavior.Behavior{ext, plain}, noRuns)
+		s.Require().Len(got, 2)
+		s.Equal("acme github.com/osapi-io/osapi@(devel)", got[0].Source)
+		s.Empty(got[1].Source)
+	})
 }
 
 func TestBehaviorsPublicTestSuite(t *testing.T) {

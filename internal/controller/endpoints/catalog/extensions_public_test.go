@@ -73,8 +73,10 @@ func (s *ExtensionsPublicTestSuite) TestEndpoints() {
 		Name: "greeting", Label: "Greeting", Doc: "The greeting.", Kind: "value",
 	}}
 	tests := []struct {
-		name         string
-		groups       []*endpoint.Group
+		name   string
+		groups []*endpoint.Group
+		// register puts the groups in the registry, which the source reads.
+		register     bool
 		validateFunc func(got []catalog.Endpoint)
 	}{
 		{
@@ -129,6 +131,15 @@ func (s *ExtensionsPublicTestSuite) TestEndpoints() {
 			},
 		},
 		{
+			name:     "when a group is registered it has its vendor and module@version",
+			groups:   []*endpoint.Group{greet()},
+			register: true,
+			validateFunc: func(got []catalog.Endpoint) {
+				s.Require().Len(got, 1)
+				s.Equal("acme github.com/osapi-io/osapi@(devel)", got[0].Source)
+			},
+		},
+		{
 			name:   "when a group has no title its name is the title",
 			groups: []*endpoint.Group{endpoint.Define("acme.quiet", "Nothing to say.")},
 			validateFunc: func(got []catalog.Endpoint) {
@@ -148,6 +159,12 @@ func (s *ExtensionsPublicTestSuite) TestEndpoints() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			for _, g := range tt.groups {
+				if tt.register {
+					endpoint.Register(g)
+					defer endpoint.Unregister(g.Name)
+				}
+			}
 			tt.validateFunc(catalog.Endpoints(tt.groups))
 		})
 	}
