@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/reference"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -270,10 +271,16 @@ func requestFields(
 	m *behavior.Method,
 	f *jen.File,
 ) []jen.Code {
+	target := "required,min=1,valid_target"
+	// The controller sends the job of an extension only to the agents that
+	// have it at its version.
+	if strings.Contains(b.Name, ".") {
+		target += "," + validation.RuleHasExtension + "=" + b.Name
+	}
 	out := []jen.Code{
 		jen.Id("Hostname").String().Tag(map[string]string{
 			tagJSON: fieldHostname, "in": "path", "param": "Hostname",
-			tagValidate: "required,min=1,valid_target", tagDoc: hostnameDoc,
+			tagValidate: target, tagDoc: hostnameDoc,
 			"flag": "target", "short": "T",
 		}),
 		jen.Id("NoWait").Bool().Tag(map[string]string{

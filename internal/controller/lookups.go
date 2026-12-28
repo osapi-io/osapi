@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -85,6 +86,7 @@ func registerLookups(
 	l := &lookups{jobs: jobs, nc: nc, bucket: bucket, builds: map[string]install.Build{}}
 	registerLookup(log, validation.RuleIdleComponents, l.idleComponents)
 	registerLookup(log, validation.RuleRetryJob, l.retryJob)
+	registerLookup(log, validation.RuleHasExtension, l.hasExtension)
 	if bucket != "" {
 		registerLookup(log, validation.RuleInstallObject, l.installObject)
 		registerLookup(log, validation.RuleScheduleCommand, l.scheduleCommand)
@@ -110,6 +112,52 @@ func registerLookup(
 			return refusal, err
 		},
 	)
+}
+
+// listExtensions are the extensions of the binary of this controller. A
+// test replaces it.
+var listExtensions = extensions.List
+
+// hasExtension says which hosts that target names do not have the extension
+// that fl names, has_extension=<name>, at the module version of this
+// controller. The controller sends the job of an extension only to an agent
+// that has it at its own version, because its catalog and its routes are of
+// that version. A drained or a cordoned host counts: it gets the job after
+// its undrain.
+func (l *lookups) hasExtension(
+	ctx context.Context,
+	target string,
+	fl validator.FieldLevel,
+) (string, error) {
+	name := fl.Param()
+	mine := listExtensions()
+	i := slices.IndexFunc(mine, func(e types.Extension) bool { return e.Name == name })
+	if i < 0 {
+		return fmt.Sprintf("this controller does not have the extension %s", name), nil
+	}
+	version := mine[i].ModuleVersion
+	hosts, err := hostsOf(ctx, l.jobs, target)
+	if err != nil {
+		return "", err
+	}
+	var lack []string
+	for _, h := range hosts {
+		j := slices.IndexFunc(h.Extensions, func(e types.Extension) bool { return e.Name == name })
+		switch {
+		case j < 0:
+			lack = append(lack, h.Hostname+", which has none")
+		case h.Extensions[j].ModuleVersion != version:
+			lack = append(lack, h.Hostname+", which has "+h.Extensions[j].ModuleVersion)
+		}
+	}
+	if len(lack) == 0 {
+		return "", nil
+	}
+
+	return fmt.Sprintf("%s %s, the version of the controller, is not on %s: the controller "+
+		"sends the job of an extension only to an agent that has it at its version; target "+
+		"the agents that have it, as osapi client extension list shows them",
+		name, version, strings.Join(lack, "; ")), nil
 }
 
 // installObject says why the hosts that target names cannot install the object

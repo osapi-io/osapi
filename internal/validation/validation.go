@@ -274,6 +274,9 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleTemplate, lookedUp))
 	register(instance.RegisterValidationCtx(RuleJetStreamNewKey, lookedUp))
 
+	// has_extension has the lookup that the controller gives at its start.
+	register(instance.RegisterValidationCtx(RuleHasExtension, lookedUp))
+
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
 
@@ -531,6 +534,9 @@ func init() {
 			"offline, and the target is one host."))
 	rule.RegisterLookup(tagOneHost, rule.Describe(
 		"It needs a target of one host, not _all or a label of more hosts."))
+	rule.RegisterLookup(RuleHasExtension, rule.Describe(
+		"Each host of the target has the extension at the module version of the controller, "+
+			"which sends the job of an extension only to an agent that has it."))
 	rule.Register(tagNotOsapiPath, rule.Describe(
 		"It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, "+
 			"/var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, "+
@@ -810,6 +816,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleClusterServers:  refusalHint,
 	RuleClusterSpec:     refusalHint,
 	RuleTemplate:        refusalHint,
+	RuleHasExtension:    refusalHint,
 	RuleJetStreamNewKey: refusalHint,
 	"alphanum_or_fact":  factRefHint,
 	"interface_name":    factRefHint,

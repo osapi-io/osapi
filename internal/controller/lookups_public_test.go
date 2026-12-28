@@ -79,6 +79,7 @@ func (s *LookupsPublicTestSuite) TearDownSubTest() {
 	validation.RegisterLookup(validation.RuleIdleComponents, nil)
 	validation.RegisterLookup(validation.RuleScheduleCommand, nil)
 	validation.RegisterLookup(validation.RuleRetryJob, nil)
+	validation.RegisterLookup(validation.RuleHasExtension, nil)
 	validation.RegisterHostnameValidator(nil)
 	controller.ResetReadBuildInfo()
 }
@@ -346,6 +347,103 @@ func (s *LookupsPublicTestSuite) TestIdleComponents() {
 			// The target has a rule of its own, which reads the agents too.
 			if _, body, found := strings.Cut(got, "; "); found {
 				got = body
+			}
+			s.Equal(tc.want, got)
+			s.Equal(tc.want == "", ok)
+		})
+	}
+}
+
+// extensionRequest is the request of a method of the extension acme.backup,
+// with the rules of its target as the behavior generator writes them.
+type extensionRequest struct {
+	Hostname string `json:"hostname" validate:"required,min=1,valid_target,has_extension=acme.backup"`
+}
+
+// TestHasExtension checks the target of a method of the extension
+// acme.backup, which the controller has at v0.5.0: one host, and a
+// broadcast.
+func (s *LookupsPublicTestSuite) TestHasExtension() {
+	backup := func(version string) []types.Extension {
+		return []types.Extension{{
+			Name: "acme.backup", Kind: types.ExtensionBehavior,
+			ModuleVersion: version,
+		}}
+	}
+	agent := func(id, hostname string, state types.AgentState, exts []types.Extension) job.AgentInfo {
+		return job.AgentInfo{
+			MachineID: id, Hostname: hostname, State: state, Verified: true,
+			Labels: map[string]string{"group": "backup"}, Extensions: exts,
+		}
+	}
+	fleet := []job.AgentInfo{
+		agent("m-1", "web-01", types.AgentReady, backup("v0.5.0")),
+		agent("m-2", "web-02", types.AgentCordoned, backup("v0.4.0")),
+		agent("m-3", "web-03", types.AgentReady, nil),
+	}
+	tests := []struct {
+		name       string
+		target     string
+		agents     []job.AgentInfo
+		listErr    error
+		controller []types.Extension
+		want       string
+	}{
+		{
+			name: "when the one host of the target has the extension at the version of the " +
+				"controller, the job goes",
+			target: "web-01", agents: fleet, controller: backup("v0.5.0"),
+		},
+		{
+			name:   "when the one host of the target does not have the extension, it is refused",
+			target: "m-3", agents: fleet, controller: backup("v0.5.0"),
+			want: "hostname: acme.backup v0.5.0, the version of the controller, is not on " +
+				"web-03, which has none: the controller sends the job of an extension only to " +
+				"an agent that has it at its version; target the agents that have it, as osapi " +
+				"client extension list shows them (rule has_extension)",
+		},
+		{
+			name: "when a broadcast reaches hosts without the extension at the version, it is " +
+				"refused with each of them, also a cordoned one",
+			target: "_all", agents: fleet, controller: backup("v0.5.0"),
+			want: "hostname: acme.backup v0.5.0, the version of the controller, is not on " +
+				"web-02, which has v0.4.0; web-03, which has none: the controller sends the job " +
+				"of an extension only to an agent that has it at its version; target the agents " +
+				"that have it, as osapi client extension list shows them (rule has_extension)",
+		},
+		{
+			name:   "when each host of a broadcast has the extension at the version, the job goes",
+			target: "_all", agents: fleet[:1], controller: backup("v0.5.0"),
+		},
+		{
+			name:   "when the controller does not have the extension, it is refused",
+			target: "web-01", agents: fleet,
+			want: "hostname: this controller does not have the extension acme.backup " +
+				"(rule has_extension)",
+		},
+		{
+			name:   "when the agents do not read, it is refused",
+			target: "_all", listErr: errBoom, controller: backup("v0.5.0"),
+			want: "hostname: the controller could not read the agents of the target: try again " +
+				"(rule has_extension)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer controller.ResetListExtensions()
+			controller.SetListExtensions(tc.controller)
+			s.jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr).AnyTimes()
+
+			got, ok := validation.Struct(
+				context.Background(),
+				extensionRequest{Hostname: tc.target},
+			)
+
+			// The target has a rule of its own, which reads the agents too.
+			if before, rest, found := strings.Cut(got, "; hostname: "); found &&
+				strings.Contains(before, "valid_target") {
+				got = "hostname: " + rest
 			}
 			s.Equal(tc.want, got)
 			s.Equal(tc.want == "", ok)

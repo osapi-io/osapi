@@ -53,6 +53,10 @@ const (
 	// RuleClusterServers is the rule of the hosts of a Cluster spec: NATS and
 	// the controller stay on their machines.
 	RuleClusterServers = "cluster_servers"
+	// RuleHasExtension is the rule has_extension=<name> of the target of a
+	// method of an extension: each host of the target has the extension at
+	// the module version of the controller, which sends the job.
+	RuleHasExtension = "has_extension"
 	// RuleTemplate is the rule template=<vars> of a field that holds a
 	// template: it parses, and it reads only the data that a host gives it
 	// and the vars that the field <vars> has.
@@ -87,6 +91,7 @@ var unread = map[string]string{
 	RuleRetryJob:        "the controller could not read the job: try again",
 	RuleClusterSpec:     "the controller could not read the spec: try again",
 	RuleTemplate:        "the controller could not read the template: try again",
+	RuleHasExtension:    "the controller could not read the agents of the target: try again",
 	RuleClusterServers: "the controller could not read the machines of NATS and of the " +
 		"controller, or the spec that it has: try again",
 	RuleJetStreamNewKey: "osapi could not read the key, the store or the unit of NATS: try again",
