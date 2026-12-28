@@ -423,7 +423,7 @@ func registerParts() func() {
 	}}
 	backup.Steps = []*behavior.PrivilegedStep{{
 		Name: "snapshot", RunsPrograms: []string{"lvcreate"}, Caps: []string{"CAP_SYS_ADMIN"},
-		WritePaths: []string{"/dev/vg0/*"}, Relaxed: []behavior.Relax{behavior.PrivateDevices},
+		WritePaths: []string{"/dev/vg0/*"}, Relaxed: []behavior.Relax{behavior.ProtectHome},
 		RootEq: true,
 	}}
 	backup.Methods = []*behavior.Method{
@@ -537,7 +537,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					Runs:            []string{"tar"},
 					RunsAsRoot:      []string{"lvcreate", "mount"},
 					Capabilities:    []string{"CAP_SYS_ADMIN"},
-					Relaxes:         []string{"PrivateDevices", "ProtectSystem"},
+					Relaxes:         []string{"PrivateDevices", "ProtectHome", "ProtectSystem"},
 					Groups:          []string{"backup"},
 					PrivilegedSteps: []string{"snapshot"},
 					RootEquivalent:  []string{"mount", "snapshot"},
