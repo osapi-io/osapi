@@ -130,6 +130,24 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 			},
 		},
 		{
+			name:   "when an admin disables a reconciler with a hyphen in its name, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup-sweep/disable",
+			body:   `{"reason":"a bug"}`,
+			token:  token("extension:write"),
+			setup: func() {
+				s.jobs.EXPECT().DisableExtension(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, d types.ExtensionDenial) error {
+						s.Equal("acme.backup-sweep", d.Name)
+
+						return nil
+					})
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
 			name:   "when a disable has no reason, it is a 400",
 			method: http.MethodPost,
 			path:   "/api/extension/acme.backup/disable",
@@ -172,6 +190,19 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 			token:  token("extension:write"),
 			setup: func() {
 				s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme.backup", "").Return(nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
+			name:   "when an admin enables a gohai collector with a hyphen in its vendor, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/acme-corp.raid_health/enable",
+			body:   `{}`,
+			token:  token("extension:write"),
+			setup: func() {
+				s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme-corp.raid_health", "").Return(nil)
 			},
 			validateFunc: func(rec *httptest.ResponseRecorder) {
 				s.Equal(http.StatusNoContent, rec.Code)

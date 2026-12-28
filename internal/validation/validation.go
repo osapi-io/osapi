@@ -38,6 +38,7 @@ import (
 	"unicode"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
 
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
@@ -117,9 +118,12 @@ const accountNameMaxLength = 32
 // written into.
 var resourceNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
 
-// extensionNamePattern is the name of an extension: <vendor>.<name>, two
-// words of lowercase letters and digits that start with a letter.
-var extensionNamePattern = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
+// extensionNamePattern is the name of an extension, <vendor>.<name>, of
+// each kind: the form of a gohai collector, which has the form of a behavior
+// and of an endpoint in it, or of a reconciler, whose name has a hyphen at
+// any place.
+var extensionNamePattern = pattern.New(`^(?:` +
+	strings.Trim(collector.ExtensionPattern, "^$") + `|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$`)
 
 // dirModePattern is the mode of a directory: three or four octal digits,
 // with no setuid or sticky bit, so the first of four is 0 or 2.

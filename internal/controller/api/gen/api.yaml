@@ -1683,7 +1683,7 @@ paths:
           schema:
             example: acme.backup
             maxLength: 129
-            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$
+            pattern: ^(?:[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+([_-][a-z0-9]+)*|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$
             type: string
           x-oapi-codegen-extra-tags:
             validate: required,max=129,extension_name
@@ -1750,7 +1750,7 @@ paths:
           schema:
             example: acme.backup
             maxLength: 129
-            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$
+            pattern: ^(?:[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+([_-][a-z0-9]+)*|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$
             type: string
           x-oapi-codegen-extra-tags:
             validate: required,max=129,extension_name

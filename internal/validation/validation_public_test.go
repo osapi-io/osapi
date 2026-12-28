@@ -1124,8 +1124,47 @@ func (s *ValidationPublicTestSuite) TestExtensionName() {
 			},
 		},
 		{
-			name:  "when a word starts with a digit, it is refused",
+			name:  "when the vendor has a hyphen, it is a gohai collector, and it is valid",
+			field: "acme-corp.raid",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the name has an underscore, it is a gohai collector, and it is valid",
+			field: "acme.raid_health",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when a word starts with a digit, it is a gohai collector, and it is valid",
 			field: "acme.2backup",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the name ends in a hyphen, it is a reconciler, and it is valid",
+			field: "acme.backup-",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the vendor has an underscore, it is refused",
+			field: "acme_corp.raid",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when a word starts with a hyphen, it is refused",
+			field: "acme.-backup",
 			validateFunc: func(_ string, ok bool) {
 				s.False(ok)
 			},
