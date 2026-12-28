@@ -2096,6 +2096,18 @@ telemetry:
 			},
 		},
 		{
+			name: "when another run removed a binary after the list, it counts as removed",
+			api: func(a *controllerAPI) {
+				a.files["osapi-v0.8.0-linux-amd64"] = "old build"
+				a.status["DELETE file"] = http.StatusNotFound
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-v0.8.0-linux-amd64"}, out.Removed)
+				s.Contains(s.api.got, "PUT cluster")
+			},
+		},
+		{
 			name: "when the controller refuses the upload, it fails at once",
 			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusForbidden },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {

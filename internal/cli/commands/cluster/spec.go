@@ -286,8 +286,9 @@ func uploaded(
 // spec that the run read, which the hosts move to, and those of the run. A
 // file with another name stays, as a file that a person uploaded. It runs
 // before the uploads, so that a full store has the room for them, and gives
-// the names that it removed. Each removal is a span cluster.binary.delete,
-// and the route audits it.
+// the names that it removed. A binary that is gone at its delete counts as
+// removed. Each removal is a span cluster.binary.delete, and the route audits
+// it.
 func prune(
 	ctx context.Context,
 	c *client.Client,
@@ -329,7 +330,9 @@ func removeBinary(
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.binary.delete",
 		attribute.String("osapi.object", name))
 	defer func() { err = opspan.End(span, err) }()
-	if err := wait(ctx, func() error { return answered(c.File.Delete(ctx, name)) }); err != nil {
+	err = wait(ctx, func() error { return answered(c.File.Delete(ctx, name)) })
+	// A 404 is a binary that another run removed after the list.
+	if missing := new(client.NotFoundError); err != nil && !errors.As(err, &missing) {
 		return fmt.Errorf("remove %s from the object store: %w", name, err)
 	}
 
