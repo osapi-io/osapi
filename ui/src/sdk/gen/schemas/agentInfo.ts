@@ -47,7 +47,7 @@ export interface AgentInfo {
   extensions?: Extension[];
   /** The list of the extensions of the agent is different from the list of the controller that answered: an extension that only one has, or one at another module version. Each row of extensions says how. */
   extensions_differ?: boolean;
-  /** Extended facts from additional providers. */
+  /** The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat gives them. */
   facts?: AgentInfoFacts;
   /** The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys. */
   fingerprint?: string;

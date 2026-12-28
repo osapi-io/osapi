@@ -14222,7 +14222,7 @@ components:
           type: boolean
         facts:
           additionalProperties: true
-          description: Extended facts from additional providers.
+          description: 'The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai''s Facts.Flat gives them.'
           type: object
         fingerprint:
           description: The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys.

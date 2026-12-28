@@ -108,6 +108,10 @@ const (
 	// RenderShort is the prefix of short=N, which prints the first N
 	// characters, with ... after them.
 	RenderShort = "short="
+	// RenderFlat prints an object with no type as one line for each dotted
+	// key, as gohai's Facts.Flat gives them, such as acme.raid.disks: 2, so
+	// no value hides behind a count.
+	RenderFlat = "flat"
 )
 
 // TableBlocks is the table tag of a list whose items print as blocks of
@@ -1043,6 +1047,9 @@ func object(
 				continue
 			}
 			list(p, c.Label, c, items, -1)
+		case isFree(c.Type) && isMap(value) && len(value.(map[string]any)) > 0 &&
+			c.Render == RenderFlat:
+			free(p, c.Label, flatten(map[string]any{}, "", value))
 		case isFree(c.Type) && isMap(value) && len(value.(map[string]any)) > 0:
 			free(p, c.Label, value.(map[string]any))
 		}
@@ -1077,6 +1084,37 @@ func free(
 		pairs = append(pairs, termtext.Clean(k), scalar(obj[k]))
 	}
 	p.KV(pairs...)
+}
+
+// flatten puts v into out under key, or, for an object or a list, each of
+// its values under its dotted key, such as acme.raid.disks.0, as gohai's
+// Facts.Flat does. It returns out.
+func flatten(
+	out map[string]any,
+	key string,
+	v any,
+) map[string]any {
+	join := func(k string) string {
+		if key == "" {
+			return k
+		}
+
+		return key + "." + k
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		for k, item := range t {
+			flatten(out, join(k), item)
+		}
+	case []any:
+		for i, item := range t {
+			flatten(out, join(strconv.Itoa(i)), item)
+		}
+	default:
+		out[key] = v
+	}
+
+	return out
 }
 
 // zero reports whether v is the zero value of its JSON kind, which a field
@@ -1187,6 +1225,6 @@ func exampleInput(
 func RenderTags() []string {
 	return []string{
 		RenderHidden, RenderBytes, RenderAge, RenderTime, RenderDuration,
-		RenderDurationMs, RenderStatus, RenderBody, RenderShort,
+		RenderDurationMs, RenderStatus, RenderBody, RenderShort, RenderFlat,
 	}
 }

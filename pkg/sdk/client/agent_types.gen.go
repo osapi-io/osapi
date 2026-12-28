@@ -91,7 +91,9 @@ type AgentInfo struct {
 	// module version. Each row of extensions says how.
 	ExtensionsDiffer bool `json:"extensions_differ,omitempty"`
 
-	// Extended facts from additional providers.
+	// The fact of each gohai extension, as JSON under its name. The text has one
+	// line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat
+	// gives them.
 	Facts map[string]any `json:"facts,omitempty"`
 
 	// The SHA256 fingerprint of the agent's PKI public key. Empty until the agent

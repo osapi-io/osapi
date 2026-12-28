@@ -91,9 +91,15 @@ $ osapi client agent get --hostname web-01
   [38;2;58;143;20mVersion:[0m     2.15.3
 
 [1;38;2;69;174;23mMemory:[0m
-  [38;2;58;143;20mTotal:[0m  8.0 GB
-  [38;2;58;143;20mFree:[0m   5.0 GB
-  [38;2;58;143;20mUsed:[0m   3.0 GB
+  [38;2;89;76;216mTotal:[0m  8.0 GB
+  [38;2;89;76;216mFree:[0m   5.0 GB
+  [38;2;89;76;216mUsed:[0m   3.0 GB
+
+[1;38;2;107;92;255mFacts:[0m
+  [38;2;89;76;216macme.raid.disks:[0m      2
+  [38;2;89;76;216macme.raid.level:[0m      raid1
+  [38;2;89;76;216macme.raid.members.0:[0m  sda
+  [38;2;89;76;216macme.raid.members.1:[0m  sdb
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -237,7 +243,14 @@ With `--json`, the API's response:
   "fqdn": "web-01.example.com",
   "service_mgr": "systemd",
   "package_mgr": "apt",
-  "primary_interface": "eth0"
+  "primary_interface": "eth0",
+  "facts": {
+    "acme.raid": {
+      "disks": 2,
+      "level": "raid1",
+      "members": ["sda", "sdb"]
+    }
+  }
 }
 ```
 

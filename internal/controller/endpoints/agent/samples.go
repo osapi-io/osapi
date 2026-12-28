@@ -58,6 +58,9 @@ var (
 		ExtensionCount:   "3 differs",
 		ExtensionsDiffer: true,
 		Extensions:       sampleExtensions,
+		Facts: map[string]any{"acme.raid": map[string]any{
+			"disks": 2, "level": "raid1", "members": []any{"sda", "sdb"},
+		}},
 		Uptime:           "2 days, 3 hours",
 		Memory:           &MemoryResponse{Total: 8589934592, Used: 3221225472, Free: 5368709120},
 		Architecture:     "amd64",

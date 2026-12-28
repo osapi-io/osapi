@@ -76,6 +76,16 @@ describe("the catalog", () => {
     expect(index.endpoint("acme.tape")).toBeUndefined();
   });
 
+  test("a gohai extension is found by the name of its fact", () => {
+    const raid = {
+      name: "acme.raid",
+      fields: [{ name: "disks", type: "int" }],
+    };
+    const index = buildIndex({ ...testCatalog, collectors: [raid] });
+    expect(index.collector("acme.raid")).toBe(raid);
+    expect(index.collector("acme.tape")).toBeUndefined();
+  });
+
   test("each method's kind is the verb of its permission", () => {
     for (const s of catalogIndex.steps) {
       if (s.permission) expect(s.kind).toBe(permissionKind(s.permission));

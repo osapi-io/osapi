@@ -442,9 +442,13 @@ extension and the path.
 
 The agent collects the fact of each gohai extension of its binary. `facts` of
 `osapi client agent get --json` has the fact under the name of the extension.
-Each fact has a key: `acme.raid` for the whole fact, and `acme.raid.<field>` for
-a field, with the JSON name of the field. `osapi client agent facts list --json`
-lists these keys with the built-in keys, each with its Go type.
+The text of `osapi client agent get` has one line for each dotted key of a fact,
+such as `acme.raid.disks: 2`, so no value hides. The page of the agent in the UI
+shows each field with its type, from `collectors` of
+`osapi client catalog get --json`. Each fact has a key: `acme.raid` for the
+whole fact, and `acme.raid.<field>` for a field, with the JSON name of the
+field. `osapi client agent facts list --json` lists these keys with the built-in
+keys, each with its Go type.
 
 An `@fact.<key>` reference in a string input takes only a scalar key, one value:
 a string, a number or a bool, such as `@fact.interface.primary` or

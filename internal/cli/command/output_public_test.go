@@ -177,6 +177,7 @@ type (
 		Meta  map[string]any    `json:"meta,omitempty"`
 		Env   map[string]string `json:"env,omitempty"`
 		Name  string            `json:"name,omitempty"`
+		Facts map[string]any    `json:"facts,omitempty" render:"flat"`
 	}
 	osInfo struct {
 		Name    string `json:"name"`
@@ -414,6 +415,15 @@ func (s *OutputPublicTestSuite) TestOutput() {
 				"nats | ok\n",
 		},
 		{
+			name:   "when a free field is tagged render:\"flat\", each nested value is a line of its dotted key",
+			method: "values",
+			answer: `{"name":"x","meta":{"k":{"a":{"b":1}}},` +
+				`"facts":{"acme.raid":{"disks":2,"members":["sda","sdb"]},"acme.tape":"lto"}}`,
+			want: "# Zzderive\nName: x\n# Meta\nk: 1 field\n" +
+				"# Facts\nacme.raid.disks: 2\nacme.raid.members.0: sda\nacme.raid.members.1: sdb\n" +
+				"acme.tape: lto\n",
+		},
+		{
 			name:   "when a field is tagged render:\"body\", it is the whole output, as it is",
 			method: "doc",
 			answer: `{"name":"a","body":"# Title\n\ntext\n"}`,
@@ -522,7 +532,8 @@ func (s *OutputPublicTestSuite) TestRenderTags() {
 				tags := command.RenderTags()
 				s.Contains(tags, command.RenderBytes)
 				s.Contains(tags, command.RenderShort)
-				s.Len(tags, 9)
+				s.Contains(tags, command.RenderFlat)
+				s.Len(tags, 10)
 			},
 		},
 	}
