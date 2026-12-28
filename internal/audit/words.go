@@ -31,10 +31,12 @@ import (
 // such as cert.create.
 var verbs = map[string]string{
 	"admit":    "Admitted",
+	"approve":  "Approved",
 	"confirm":  "Confirmed",
 	"connect":  "Connected",
 	"create":   "Made",
 	"delete":   "Deleted",
+	"deny":     "Denied",
 	"disable":  "Disabled",
 	"drain":    "Drained",
 	"enable":   "Enabled",

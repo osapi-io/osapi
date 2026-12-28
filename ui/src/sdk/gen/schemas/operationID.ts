@@ -13,6 +13,7 @@ export type OperationID = typeof OperationID[keyof typeof OperationID];
 
 export const OperationID = {
   AdmitMachine: 'AdmitMachine',
+  ApproveExtension: 'ApproveExtension',
   CreateBuildKey: 'CreateBuildKey',
   DeleteCluster: 'DeleteCluster',
   DeleteFileByName: 'DeleteFileByName',
@@ -36,6 +37,7 @@ export const OperationID = {
   DeleteNodeUser: 'DeleteNodeUser',
   DeleteNodeUserSshkey: 'DeleteNodeUserSshkey',
   DeleteSecret: 'DeleteSecret',
+  DenyExtension: 'DenyExtension',
   DisableExtension: 'DisableExtension',
   DrainAgent: 'DrainAgent',
   EnableExtension: 'EnableExtension',
@@ -51,6 +53,7 @@ export const OperationID = {
   GetBuildSignature: 'GetBuildSignature',
   GetCatalog: 'GetCatalog',
   GetCluster: 'GetCluster',
+  GetExtensionApproval: 'GetExtensionApproval',
   GetExtensions: 'GetExtensions',
   GetFileByName: 'GetFileByName',
   GetFileStale: 'GetFileStale',
@@ -115,6 +118,7 @@ export const OperationID = {
   GetTrace: 'GetTrace',
   ListBuildKeys: 'ListBuildKeys',
   ListDeadLetters: 'ListDeadLetters',
+  ListExtensionApprovals: 'ListExtensionApprovals',
   ListPKICerts: 'ListPKICerts',
   ListPKITLS: 'ListPKITLS',
   PauseReconciler: 'PauseReconciler',

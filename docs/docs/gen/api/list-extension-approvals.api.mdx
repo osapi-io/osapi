@@ -1,0 +1,69 @@
+---
+id: list-extension-approvals
+title: "List the approval list of the extensions"
+description: "Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules."
+sidebar_label: "List the approval list of the extensions"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the approval list of the extensions"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/extension/approval"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./list-extension-approvals.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-extension-approvals.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-extension-approvals.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

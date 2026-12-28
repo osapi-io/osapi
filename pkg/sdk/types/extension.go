@@ -159,7 +159,7 @@ type ExtensionApproval struct {
 	Sum string `json:"sum,omitempty" doc:"The go.sum hash of the module, h1:..., which the approval covers." example:"h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=" render:"short=16" table:"-"`
 	// Parts are the extensions of the module, each with the powers that the
 	// request declared. An entry of the kill switch has the name only.
-	Parts []ExtensionPart `json:"parts" doc:"Each extension of the module, with the powers that its definition declares, as the request gave them." table:"-"`
+	Parts []ExtensionPart `json:"parts" doc:"Each extension of the module, with the powers that its definition declares, as the request gave them." table:"sections" label:"Extensions"`
 	// RequestedBy and RequestedAt are who asked for the approval and when.
 	RequestedBy string    `json:"requested_by,omitempty" doc:"The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch." example:"alice" label:"Requested by"`
 	RequestedAt time.Time `json:"requested_at,omitzero"  doc:"When the signature of a build asked for the approval."                                                                      label:"Requested"    render:"age"`
@@ -182,7 +182,7 @@ type ExtensionPart struct {
 	// gives it, and the entry of the module has it as its own.
 	Module string `json:"module,omitempty" validate:"omitempty,max=255" doc:"The Go module of the extension." example:"github.com/acme/osapi-backup" table:"-"`
 	// Powers are what the definition of the extension declares.
-	Powers ExtensionPowers `json:"powers" doc:"What the definition of the extension declares that it does." table:"-"`
+	Powers ExtensionPowers `json:"powers" doc:"What the definition of the extension declares that it does."`
 }
 
 // ExtensionPowers are what the definition of an extension declares that it

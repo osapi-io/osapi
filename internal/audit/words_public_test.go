@@ -55,6 +55,16 @@ func (s *WordsPublicTestSuite) TestWords() {
 			want:  "Admitted machine 5f3c9a2b",
 		},
 		{
+			name:  "when the path approves an extension, it is Approved and the entry",
+			entry: audit.Entry{Method: "POST", Path: "/api/extension/approval/3f2a9c1d/approve"},
+			want:  "Approved extension approval 3f2a9c1d",
+		},
+		{
+			name:  "when the path denies an extension, it is Denied and the entry",
+			entry: audit.Entry{Method: "POST", Path: "/api/extension/approval/3f2a9c1d/deny"},
+			want:  "Denied extension approval 3f2a9c1d",
+		},
+		{
 			name:  "when the write starts a rotation of the certificate of NATS",
 			entry: audit.Entry{Method: "POST", Path: "/api/pki/nats"},
 			want:  "Started the rotation of the certificate",

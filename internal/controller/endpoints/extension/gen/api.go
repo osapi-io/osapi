@@ -33,6 +33,30 @@ func Routes(
 			Permission: "extension:write",
 			Handler:    server.Serve(s, endpoint.Lookup("extension"), "enable", extension.Enable, decodeEnable),
 		},
+		{
+			Method:     http.MethodGet,
+			Path:       "/api/extension/approval",
+			Permission: "extension:read",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "approvals", extension.ListApprovals, decodeApprovals),
+		},
+		{
+			Method:     http.MethodGet,
+			Path:       "/api/extension/approval/:id",
+			Permission: "extension:read",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "approval", extension.GetApproval, decodeApproval),
+		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/extension/approval/:id/approve",
+			Permission: "extension:approve",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "approve", extension.Approve, decodeApprove),
+		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/extension/approval/:id/deny",
+			Permission: "extension:approve",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "deny", extension.Deny, decodeDeny),
+		},
 	}
 }
 

@@ -4,6 +4,20 @@ package client
 
 import types "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// ExtensionApprovalList is the ExtensionApprovalList of the spec.
+type ExtensionApprovalList struct {
+	// The entries, pending first, then approved, then denied, each by module and
+	// version.
+	Items []types.ExtensionApproval `json:"items"`
+
+	// The count of the entries in each state, of all states: the state filter does
+	// not change it.
+	StateCounts map[string]int `json:"state_counts,omitempty"`
+
+	// The number of the entries.
+	TotalItems int `json:"total_items"`
+}
+
 // FleetExtension is the FleetExtension of the spec.
 type FleetExtension struct {
 	// The hostname of each controller that has the extension at the version.

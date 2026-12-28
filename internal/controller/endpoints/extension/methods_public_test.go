@@ -328,4 +328,238 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 	}
 }
 
+// The entries of the approval list of the tests.
+var (
+	pendingBackup = types.ExtensionApproval{
+		ID: "cb9d237c8a48b7f7", State: types.ExtensionPending,
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.5.0", Sum: "h1:backup=",
+		Parts: []types.ExtensionPart{{
+			Name: "acme.backup", Kind: types.ExtensionBehavior,
+			Powers: types.ExtensionPowers{RunsAsRoot: []string{"mount"}},
+		}},
+	}
+	pendingAudit = types.ExtensionApproval{
+		ID: "11aa", State: types.ExtensionPending,
+		Module: "github.com/acme/osapi-audit", ModuleVersion: "v1.0.0",
+		Parts: []types.ExtensionPart{{Name: "acme.audit"}},
+	}
+	approvedBackup = types.ExtensionApproval{
+		ID: "22bb", State: types.ExtensionApproved,
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+		Parts: []types.ExtensionPart{{Name: "acme.backup"}},
+	}
+	disabledRaid = types.ExtensionApproval{
+		ID: "33cc", State: types.ExtensionDenied, Parts: []types.ExtensionPart{{Name: "acme.raid"}},
+	}
+	disabledDisk = types.ExtensionApproval{
+		ID: "44dd", State: types.ExtensionDenied, Parts: []types.ExtensionPart{{Name: "acme.disk"}},
+	}
+)
+
+func (s *MethodsPublicTestSuite) TestListApprovals() {
+	all := []types.ExtensionApproval{
+		disabledRaid, approvedBackup, pendingBackup, disabledDisk, pendingAudit,
+	}
+	tests := []struct {
+		name         string
+		in           extension.ApprovalListInput
+		err          error
+		validateFunc func(got extension.ApprovalList, err error)
+	}{
+		{
+			name: "when the list has entries, they are pending, then approved, then denied, " +
+				"each by module and name, with the count of each state",
+			validateFunc: func(got extension.ApprovalList, err error) {
+				s.Require().NoError(err)
+				s.Equal(extension.ApprovalList{
+					TotalItems: 5,
+					StateCounts: map[types.ExtensionApprovalState]int{
+						types.ExtensionPending: 2, types.ExtensionApproved: 1,
+						types.ExtensionDenied: 2,
+					},
+					Items: []types.ExtensionApproval{
+						pendingAudit, pendingBackup, approvedBackup, disabledDisk, disabledRaid,
+					},
+				}, got)
+			},
+		},
+		{
+			name: "when a state filters the list, the counts are of each state",
+			in:   extension.ApprovalListInput{State: types.ExtensionPending},
+			validateFunc: func(got extension.ApprovalList, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, got.TotalItems)
+				s.Equal([]types.ExtensionApproval{pendingAudit, pendingBackup}, got.Items)
+				s.Equal(2, got.StateCounts[types.ExtensionDenied])
+			},
+		},
+		{
+			name: "when the list does not read, it is the error",
+			err:  errBoom,
+			validateFunc: func(_ extension.ApprovalList, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(all, tc.err)
+
+			tc.validateFunc(extension.ListApprovals(context.Background(), s.deps(), tc.in))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestGetApproval() {
+	tests := []struct {
+		name         string
+		id           string
+		err          error
+		validateFunc func(got types.ExtensionApproval, err error)
+	}{
+		{
+			name: "when the list has the ID, it is the entry with the powers of its parts",
+			id:   "cb9d237c8a48b7f7",
+			validateFunc: func(got types.ExtensionApproval, err error) {
+				s.Require().NoError(err)
+				s.Equal(pendingBackup, got)
+			},
+		},
+		{
+			name: "when the list has no entry of the ID, it is ErrNoApproval",
+			id:   "0000",
+			validateFunc: func(_ types.ExtensionApproval, err error) {
+				s.ErrorIs(err, extension.ErrNoApproval)
+				s.EqualError(err, "the approval list has no entry 0000: osapi client extension "+
+					"approval list has each one")
+			},
+		},
+		{
+			name: "when the list does not read, it is the error",
+			err:  errBoom,
+			validateFunc: func(_ types.ExtensionApproval, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).
+				Return([]types.ExtensionApproval{approvedBackup, pendingBackup}, tc.err)
+
+			tc.validateFunc(extension.GetApproval(context.Background(), s.deps(),
+				extension.ApprovalInput{ID: tc.id}))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestApprove() {
+	tests := []struct {
+		name         string
+		err          error
+		validateFunc func(got types.ExtensionApproval, err error)
+	}{
+		{
+			name: "when the entry is pending, it is approved by the subject at the time, in UTC",
+			validateFunc: func(got types.ExtensionApproval, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionApproval{
+					ID: "cb9d237c8a48b7f7", State: types.ExtensionApproved, DecidedBy: "bob",
+					DecidedAt: time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC),
+				}, got)
+			},
+		},
+		{
+			name: "when the list has no pending entry of the ID, it is ErrNotPending with the " +
+				"words of the list and the command that lists them",
+			err: fmt.Errorf("%w: the approval list has no pending entry cb9d237c8a48b7f7",
+				job.ErrNotFound),
+			validateFunc: func(_ types.ExtensionApproval, err error) {
+				s.ErrorIs(err, extension.ErrNotPending)
+				s.EqualError(err, "not found: the approval list has no pending entry "+
+					"cb9d237c8a48b7f7: osapi client extension approval list --state pending has "+
+					"each one")
+			},
+		},
+		{
+			name: "when the list cannot be written, it is the error",
+			err:  errBoom,
+			validateFunc: func(_ types.ExtensionApproval, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotErrorIs(err, extension.ErrNotPending)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			extension.SetNow(time.Date(2026, 12, 27, 10, 0, 0, 0, time.FixedZone("x", 3600)))
+			var got types.ExtensionApproval
+			s.jobs.EXPECT().DecideExtensionApproval(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, d types.ExtensionApproval) (types.ExtensionApproval, error) {
+					got = d
+
+					return d, tc.err
+				})
+			ctx := authtoken.WithSubject(context.Background(), "bob")
+
+			_, err := extension.Approve(ctx, s.deps(),
+				extension.ApprovalInput{ID: "cb9d237c8a48b7f7"})
+
+			tc.validateFunc(got, err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestDeny() {
+	tests := []struct {
+		name         string
+		err          error
+		validateFunc func(got types.ExtensionApproval, err error)
+	}{
+		{
+			name: "when the entry is pending, it is denied by the subject at the time, with " +
+				"the reason",
+			validateFunc: func(got types.ExtensionApproval, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionApproval{
+					ID: "cb9d237c8a48b7f7", State: types.ExtensionDenied, DecidedBy: "bob",
+					DecidedAt: time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC),
+					Reason:    "it reads the keys of the agent",
+				}, got)
+			},
+		},
+		{
+			name: "when the list has no pending entry of the ID, it is ErrNotPending",
+			err:  fmt.Errorf("%w: no pending entry", job.ErrNotFound),
+			validateFunc: func(_ types.ExtensionApproval, err error) {
+				s.ErrorIs(err, extension.ErrNotPending)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			extension.SetNow(time.Date(2026, 12, 27, 10, 0, 0, 0, time.FixedZone("x", 3600)))
+			var got types.ExtensionApproval
+			s.jobs.EXPECT().DecideExtensionApproval(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, d types.ExtensionApproval) (types.ExtensionApproval, error) {
+					got = d
+
+					return d, tc.err
+				})
+			ctx := authtoken.WithSubject(context.Background(), "bob")
+
+			_, err := extension.Deny(ctx, s.deps(), extension.DenyInput{
+				ID:   "cb9d237c8a48b7f7",
+				Body: extension.DenyRequest{Reason: "it reads the keys of the agent"},
+			})
+
+			tc.validateFunc(got, err)
+		})
+	}
+}
+
 func TestMethodsPublicTestSuite(t *testing.T) { suite.Run(t, new(MethodsPublicTestSuite)) }

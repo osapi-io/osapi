@@ -56,6 +56,10 @@ var Group = endpoint.Register(endpoint.Define(
 		"The extensions of the fleet: each extension of each agent and of each controller, "+
 			"with its source and each version that the fleet has."),
 	endpoint.Uses[Deps](),
+	endpoint.SubDoc("approval", "Approve or deny the extensions that the fleet signs into a build"),
+	endpoint.Doc[types.ExtensionApprovalState](
+		"The state of an entry of the approval list of the extensions: pending, approved or denied.",
+	),
 	endpoint.Get[ListInput, ListResponse]("list").
 		Handle(List).
 		ID("GetExtensions").
@@ -146,4 +150,111 @@ var Group = endpoint.Register(endpoint.Define(
 		Returns("The extension is enabled.").
 		Errors(endpoint.NotFound(ErrNotFound, "The deny list has no entry of the extension "+
 			"at the version.")),
+	endpoint.Get[ApprovalListInput, ApprovalList]("approvals").
+		Fails("a state that is not one of the three", ApprovalListInput{State: "admitted"}).
+		Handle(ListApprovals).
+		Sub("approval").
+		Use("list").
+		ID("ListExtensionApprovals").
+		Describe("List the approval list of the extensions").
+		Explain("Returns each entry of the approval list: each module of an extension that a "+
+			"signature of a build asked for, at its version with its go.sum hash, pending, "+
+			"approved or denied, and each extension that a person disabled in the fleet. "+
+			"state_counts counts each state of the whole list. The controller signs a build "+
+			"only when an admin approved each of its modules.").
+		Returns("The approval list.").
+		Command("List the approval list of the extensions",
+			"Each module that a signature of a build asked for, pending, approved or\n"+
+				"denied, and each extension that osapi client extension disable denied. A\n"+
+				"pending entry waits for osapi client extension approval approve or deny.\n"+
+				"get shows the powers that each extension of an entry declares.").
+		Example("").
+		Prints(sampleApprovals).
+		Example("--state pending --json"),
+	endpoint.Get[ApprovalInput, types.ExtensionApproval]("approval").
+		Fails("an ID over 64 characters", ApprovalInput{ID: strings.Repeat("a", 65)}).
+		Handle(GetApproval).
+		Sub("approval").
+		Use("get").
+		Key("id").
+		ID("GetExtensionApproval").
+		Describe("Get an entry of the approval list").
+		Explain("Returns the entry of the ID: the module, its version and its go.sum hash, "+
+			"who asked and when, the decision, and each extension of the module with the "+
+			"powers that its definition declares, as the request gave them: the files that "+
+			"it reads and writes, the programs that it runs as the agent and as root, the "+
+			"capabilities, the privileged steps, and its routes and permissions. An approval "+
+			"covers the module at the version with the hash, and these powers. It does not "+
+			"cover the code: the policy of the agent holds the code to its declarations.").
+		Returns("The entry.").
+		Command("Get an entry of the approval list, with its declared powers",
+			"Read the powers before an approval: the files, the programs, the\n"+
+				"capabilities, the privileged steps, the routes and the permissions that\n"+
+				"each extension of the module declares. The policy of the agent lets the\n"+
+				"code do only these things, and the approval does not vouch for the code.").
+		Example("--id "+sampleApproval).
+		NoCheck("the example reads an entry that only a signature of a build with an "+
+			"extension writes, and the builds of the lab have none").
+		Prints(samplePending).
+		Errors(endpoint.NotFound(ErrNoApproval, "The approval list has no entry with the ID.")),
+	endpoint.Post[ApprovalInput, struct{}]("approve").
+		Permission(types.PermExtensionApprove).
+		AdminOnly().
+		Fails("an ID over 64 characters", ApprovalInput{ID: strings.Repeat("a", 65)}).
+		Status(http.StatusNoContent).
+		Handle(Approve).
+		Sub("approval").
+		Key("id").
+		Action("approve").
+		Says("approved").
+		ID("ApproveExtension").
+		Describe("Approve a module of an extension").
+		Explain("Approves the pending entry: the controller signs a build with the module at "+
+			"its version with its go.sum hash from then on. It needs extension:approve, which "+
+			"only the admin role has. Sign the build again after the approval: run osapi "+
+			"xbuild --sign or osapi cluster apply again.").
+		Returns("The module is approved.").
+		Command("Approve a module of an extension",
+			"Read the powers of the entry with osapi client extension approval get first.\n"+
+				"The controller then signs a build with the module at its version with its\n"+
+				"hash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.").
+		Example("--id "+sampleApproval).
+		NoCheck("the example decides on a request that only a signature of a build with an "+
+			"extension writes, and the builds of the lab have none").
+		Errors(endpoint.NotFound(ErrNotPending, "The approval list has no pending entry "+
+			"with the ID.")),
+	endpoint.Post[DenyInput, struct{}]("deny").
+		Permission(types.PermExtensionApprove).
+		AdminOnly().
+		Fails("an ID over 64 characters", DenyInput{
+			ID: strings.Repeat("a", 65), Body: DenyRequest{Reason: sampleReason},
+		}).
+		Fails("no reason", DenyInput{ID: sampleApproval}).
+		Fails("a reason over 1024 characters", DenyInput{
+			ID: sampleApproval, Body: DenyRequest{Reason: strings.Repeat("a", 1025)},
+		}).
+		Status(http.StatusNoContent).
+		Handle(Deny).
+		Sub("approval").
+		Key("id").
+		Action("deny").
+		Says("denied").
+		ID("DenyExtension").
+		Describe("Deny a module of an extension").
+		Explain("Denies the pending entry, with the reason: the controller refuses a build "+
+			"with the module at the version, and the routes, the jobs, the reconcilers and "+
+			"the agents disable its extensions at the version, as osapi client extension "+
+			"disable does. osapi client extension enable takes the denial off. It needs "+
+			"extension:approve, which only the admin role has.").
+		Returns("The module is denied.").
+		Command("Deny a module of an extension",
+			"The controller refuses a build with the module at the version, and the\n"+
+				"fleet disables its extensions at the version, as osapi client extension\n"+
+				"disable does. osapi client extension enable takes the denial off, and the\n"+
+				"next signature asks again.").
+		Example("--id "+sampleApproval+" --reason \"it reads the keys of the agent\"").
+		NoCheck("the example decides on a request that only a signature of a build with an "+
+			"extension writes, and the builds of the lab have none").
+		Errors(endpoint.NotFound(ErrNotPending, "The approval list has no pending entry "+
+			"with the ID.")),
 ))

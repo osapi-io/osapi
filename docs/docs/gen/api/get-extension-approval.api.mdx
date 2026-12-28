@@ -1,0 +1,69 @@
+---
+id: get-extension-approval
+title: "Get an entry of the approval list"
+description: "Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations."
+sidebar_label: "Get an entry of the approval list"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get an entry of the approval list"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/extension/approval/{id}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-extension-approval.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-extension-approval.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-extension-approval.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

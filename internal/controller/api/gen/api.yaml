@@ -2159,6 +2159,254 @@ paths:
             name: acme.backup
             version: v0.4.0
       x-osapi-method: enable
+  /api/extension/approval:
+    get:
+      description: 'Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules.'
+      operationId: ListExtensionApprovals
+      parameters:
+        - description: 'Only the entries in this state: pending, approved or denied.'
+          in: query
+          name: state
+          schema:
+            $ref: '#/components/schemas/ExtensionApprovalState'
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,enum
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionApprovalList'
+          description: The approval list.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:read
+      summary: List the approval list of the extensions
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the approval list of the extensions
+          input: {}
+        - doc: List the approval list of the extensions, with --state pending --json
+          input:
+            state: pending
+      x-osapi-method: approvals
+  /api/extension/approval/{id}:
+    get:
+      description: 'Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations.'
+      operationId: GetExtensionApproval
+      parameters:
+        - description: The ID of the entry, as osapi client extension approval list and the answer of a signature give it.
+          in: path
+          name: id
+          required: true
+          schema:
+            example: 3f2a9c1d0b7e4a56
+            maxLength: 64
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionApproval'
+          description: The entry.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The approval list has no entry with the ID.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:read
+      summary: Get an entry of the approval list
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Get an entry of the approval list
+          input:
+            id: 3f2a9c1d0b7e4a56
+      x-osapi-method: approval
+  /api/extension/approval/{id}/approve:
+    post:
+      description: 'Approves the pending entry: the controller signs a build with the module at its version with its go.sum hash from then on. It needs extension:approve, which only the admin role has. Sign the build again after the approval: run osapi xbuild --sign or osapi cluster apply again.'
+      operationId: ApproveExtension
+      parameters:
+        - description: The ID of the entry, as osapi client extension approval list and the answer of a signature give it.
+          in: path
+          name: id
+          required: true
+          schema:
+            example: 3f2a9c1d0b7e4a56
+            maxLength: 64
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=64
+      responses:
+        "204":
+          description: The module is approved.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The approval list has no pending entry with the ID.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:approve
+      summary: Approve a module of an extension
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Approve a module of an extension
+          input:
+            id: 3f2a9c1d0b7e4a56
+      x-osapi-method: approve
+  /api/extension/approval/{id}/deny:
+    post:
+      description: 'Denies the pending entry, with the reason: the controller refuses a build with the module at the version, and the routes, the jobs, the reconcilers and the agents disable its extensions at the version, as osapi client extension disable does. osapi client extension enable takes the denial off. It needs extension:approve, which only the admin role has.'
+      operationId: DenyExtension
+      parameters:
+        - description: The ID of the entry, as osapi client extension approval list and the answer of a signature give it.
+          in: path
+          name: id
+          required: true
+          schema:
+            example: 3f2a9c1d0b7e4a56
+            maxLength: 64
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DenyRequest'
+        required: true
+      responses:
+        "204":
+          description: The module is denied.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The approval list has no pending entry with the ID.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:approve
+      summary: Deny a module of an extension
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Deny a module of an extension
+          input:
+            id: 3f2a9c1d0b7e4a56
+            reason: it reads the keys of the agent
+      x-osapi-method: deny
   /api/file:
     get:
       description: List all files stored in the Object Store.
@@ -15871,6 +16119,7 @@ components:
       description: An operationId of an operation that needs a permission.
       enum:
         - AdmitMachine
+        - ApproveExtension
         - CreateBuildKey
         - DeleteCluster
         - DeleteFileByName
@@ -15894,6 +16143,7 @@ components:
         - DeleteNodeUser
         - DeleteNodeUserSshkey
         - DeleteSecret
+        - DenyExtension
         - DisableExtension
         - DrainAgent
         - EnableExtension
@@ -15909,6 +16159,7 @@ components:
         - GetBuildSignature
         - GetCatalog
         - GetCluster
+        - GetExtensionApproval
         - GetExtensions
         - GetFileByName
         - GetFileStale
@@ -15973,6 +16224,7 @@ components:
         - GetTrace
         - ListBuildKeys
         - ListDeadLetters
+        - ListExtensionApprovals
         - ListPKICerts
         - ListPKITLS
         - PauseReconciler
@@ -16305,6 +16557,19 @@ components:
         - linux/amd64
         - linux/arm64
       type: string
+    DenyRequest:
+      properties:
+        reason:
+          description: Why the module is denied, which the entry, the refusal of a signature and the deny list of the agents show.
+          example: it reads the keys of the agent
+          maxLength: 1024
+          minLength: 1
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=1024
+      required:
+        - reason
+      type: object
     DisableRequest:
       properties:
         reason:
@@ -16335,6 +16600,83 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=128
       type: object
+    ExtensionApproval:
+      properties:
+        decided_at:
+          description: When the entry was approved, denied or disabled.
+          format: date-time
+          type: string
+        decided_by:
+          description: The subject of the token that approved, denied or disabled. Absent on a pending entry.
+          example: bob
+          type: string
+        id:
+          description: The ID of the entry, which approve, deny and get take.
+          example: 3f2a9c1d0b7e4a56
+          type: string
+        module:
+          description: The Go module of the extension. Absent on an entry that osapi client extension disable wrote.
+          example: github.com/acme/osapi-backup
+          type: string
+        module_version:
+          description: The version of the module. Absent on an entry of the kill switch that disables each version.
+          example: v0.4.0
+          type: string
+        parts:
+          description: Each extension of the module, with the powers that its definition declares, as the request gave them.
+          items:
+            $ref: '#/components/schemas/ExtensionPart'
+          type: array
+        reason:
+          description: Why the module was denied or the extension disabled.
+          example: it deletes the wrong backups
+          type: string
+        requested_at:
+          description: When the signature of a build asked for the approval.
+          format: date-time
+          type: string
+        requested_by:
+          description: The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch.
+          example: alice
+          type: string
+        state:
+          $ref: '#/components/schemas/ExtensionApprovalState'
+        sum:
+          description: The go.sum hash of the module, h1:..., which the approval covers.
+          example: h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+          type: string
+      required:
+        - id
+        - state
+        - parts
+      type: object
+    ExtensionApprovalList:
+      properties:
+        items:
+          description: The entries, pending first, then approved, then denied, each by module and version.
+          items:
+            $ref: '#/components/schemas/ExtensionApproval'
+          type: array
+        state_counts:
+          additionalProperties:
+            type: integer
+          description: 'The count of the entries in each state, of all states: the state filter does not change it.'
+          type: object
+        total_items:
+          description: The number of the entries.
+          example: 3
+          type: integer
+      required:
+        - total_items
+        - items
+      type: object
+    ExtensionApprovalState:
+      description: 'The state of an entry of the approval list of the extensions: pending, approved or denied.'
+      enum:
+        - pending
+        - approved
+        - denied
+      type: string
     FleetExtension:
       properties:
         controllers:

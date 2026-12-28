@@ -227,6 +227,132 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 			},
 		},
 		{
+			name:   "when a token with extension:read lists the approval list, it is a 200",
+			method: http.MethodGet,
+			path:   "/api/extension/approval?state=pending",
+			token:  token("extension:read"),
+			setup: func() {
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					{ID: "cb9d237c8a48b7f7", State: types.ExtensionPending},
+					{ID: "33cc", State: types.ExtensionDenied},
+				}, nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusOK, rec.Code)
+				s.Contains(rec.Body.String(), `"total_items":1`)
+				s.Contains(rec.Body.String(), `"state_counts":{"denied":1,"pending":1}`)
+			},
+		},
+		{
+			name:   "when a list names a state that is not one, it is a 400",
+			method: http.MethodGet,
+			path:   "/api/extension/approval?state=admitted",
+			token:  token("extension:read"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusBadRequest, rec.Code)
+			},
+		},
+		{
+			name:   "when a token with extension:read gets an entry, it is a 200 with its powers",
+			method: http.MethodGet,
+			path:   "/api/extension/approval/cb9d237c8a48b7f7",
+			token:  token("extension:read"),
+			setup: func() {
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{{
+					ID: "cb9d237c8a48b7f7", State: types.ExtensionPending,
+					Parts: []types.ExtensionPart{{
+						Name: "acme.backup", Powers: types.ExtensionPowers{Runs: []string{"tar"}},
+					}},
+				}}, nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusOK, rec.Code)
+				s.Contains(rec.Body.String(), `"powers":{"runs":["tar"]}`)
+			},
+		},
+		{
+			name:   "when the approval list has no entry of the ID, it is a 404",
+			method: http.MethodGet,
+			path:   "/api/extension/approval/0000",
+			token:  token("extension:read"),
+			setup: func() {
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNotFound, rec.Code)
+			},
+		},
+		{
+			name:   "when a token with extension:approve approves an entry, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/approval/cb9d237c8a48b7f7/approve",
+			token:  token("extension:approve"),
+			setup: func() {
+				s.jobs.EXPECT().DecideExtensionApproval(gomock.Any(), gomock.Any()).
+					Return(types.ExtensionApproval{}, nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
+			name: "when a token with extension:write and no extension:approve approves an " +
+				"entry, it is a 403",
+			method: http.MethodPost,
+			path:   "/api/extension/approval/cb9d237c8a48b7f7/approve",
+			token:  token("extension:write"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusForbidden, rec.Code)
+				s.Contains(rec.Body.String(), "extension:approve")
+			},
+		},
+		{
+			name:   "when the entry of an approval is not pending, it is a 404",
+			method: http.MethodPost,
+			path:   "/api/extension/approval/22bb/approve",
+			token:  token("extension:approve"),
+			setup: func() {
+				s.jobs.EXPECT().DecideExtensionApproval(gomock.Any(), gomock.Any()).
+					Return(types.ExtensionApproval{}, fmt.Errorf("%w: no pending entry 22bb",
+						job.ErrNotFound))
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNotFound, rec.Code)
+				s.Contains(rec.Body.String(), "no pending entry 22bb")
+			},
+		},
+		{
+			name:   "when a token with extension:approve denies an entry with a reason, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/approval/cb9d237c8a48b7f7/deny",
+			body:   `{"reason":"it reads the keys of the agent"}`,
+			token:  token("extension:approve"),
+			setup: func() {
+				s.jobs.EXPECT().DecideExtensionApproval(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, d types.ExtensionApproval) (types.ExtensionApproval, error) {
+						s.Equal("it reads the keys of the agent", d.Reason)
+
+						return d, nil
+					})
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
+			name:   "when a deny has no reason, it is a 400",
+			method: http.MethodPost,
+			path:   "/api/extension/approval/cb9d237c8a48b7f7/deny",
+			body:   `{}`,
+			token:  token("extension:approve"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusBadRequest, rec.Code)
+			},
+		},
+		{
 			name:   "when a token with no extension:read lists the extensions, it is a 403",
 			method: http.MethodGet,
 			path:   "/api/extension",

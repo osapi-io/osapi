@@ -9,6 +9,7 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var extensionListCmd = &cobra.Command{
@@ -63,6 +64,79 @@ var extensionEnableCmd = &cobra.Command{
 	Use:   "enable",
 }
 
+var extensionApprovalsCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "extension:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client extension approval list\n\x1b[1;38;2;0;213;255mExtensions (3):\x1b[0m\n  \x1b[38;2;10;143;176mID                \x1b[0m\x1b[38;2;10;143;176mSTATE     \x1b[0m\x1b[38;2;10;143;176mMODULE                        \x1b[0m\x1b[38;2;10;143;176mMODULE VERSION  \x1b[0m\x1b[38;2;10;143;176mEXTENSIONS   \x1b[0m\x1b[38;2;10;143;176mREQUESTED BY  \x1b[0m\x1b[38;2;10;143;176mREQUESTED  \x1b[0m\x1b[38;2;10;143;176mDECIDED BY  \x1b[0m\x1b[38;2;10;143;176mDECIDED\x1b[0m\n  \x1b[38;2;138;138;138m3f2a9c1d0b7e4a56\x1b[0m  pending   github.com/acme/osapi-backup  v0.5.0          acme.backup  alice         2h 0m                  \n  \x1b[38;2;138;138;138ma81c0f3e9d2b4c67\x1b[0m  approved  github.com/acme/gohai-raid    v1.2.0          acme.raid    alice         5d 1h      bob         5d 0h\n  \x1b[38;2;138;138;138m752c9bf7f5fa52d3\x1b[0m  denied                                  v0.4.0          acme.backup                           alice       1h 0m\n  \x1b[38;2;10;143;176mState counts:\x1b[0m  approved:1, denied:1, pending:1\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"total_items\": 3,\n  \"state_counts\": {\n    \"approved\": 1,\n    \"denied\": 1,\n    \"pending\": 1\n  },\n  \"items\": [\n    {\n      \"id\": \"3f2a9c1d0b7e4a56\",\n      \"state\": \"pending\",\n      \"module\": \"github.com/acme/osapi-backup\",\n      \"module_version\": \"v0.5.0\",\n      \"sum\": \"h1:Lr5Eq0M7Yf4rT3m6bQ2s8uV1wX9yZ0aB4cD6eF8gH1i=\",\n      \"parts\": [\n        {\n          \"name\": \"acme.backup\",\n          \"kind\": \"behavior\",\n          \"module\": \"github.com/acme/osapi-backup\",\n          \"powers\": {\n            \"reads_files\": [\n              \"/etc/backup.conf\"\n            ],\n            \"runs\": [\n              \"tar\"\n            ],\n            \"runs_as_root\": [\n              \"mount\"\n            ],\n            \"capabilities\": [\n              \"CAP_SYS_ADMIN\"\n            ],\n            \"privileged_steps\": [\n              \"snapshot\"\n            ],\n            \"routes\": [\n              \"POST /api/node/{hostname}/acme.backup/run\"\n            ],\n            \"permissions\": [\n              \"acme.backup:execute\"\n            ]\n          }\n        }\n      ],\n      \"requested_by\": \"alice\",\n      \"requested_at\": \"2026-01-15T08:00:00Z\"\n    },\n    {\n      \"id\": \"a81c0f3e9d2b4c67\",\n      \"state\": \"approved\",\n      \"module\": \"github.com/acme/gohai-raid\",\n      \"module_version\": \"v1.2.0\",\n      \"sum\": \"h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=\",\n      \"parts\": [\n        {\n          \"name\": \"acme.raid\",\n          \"kind\": \"collector\",\n          \"module\": \"github.com/acme/gohai-raid\",\n          \"powers\": {\n            \"reads_files\": [\n              \"/proc/mdstat\"\n            ]\n          }\n        }\n      ],\n      \"requested_by\": \"alice\",\n      \"requested_at\": \"2026-01-10T09:00:00Z\",\n      \"decided_by\": \"bob\",\n      \"decided_at\": \"2026-01-10T10:00:00Z\"\n    },\n    {\n      \"id\": \"752c9bf7f5fa52d3\",\n      \"state\": \"denied\",\n      \"module_version\": \"v0.4.0\",\n      \"parts\": [\n        {\n          \"name\": \"acme.backup\",\n          \"powers\": {}\n        }\n      ],\n      \"decided_by\": \"alice\",\n      \"decided_at\": \"2026-01-15T09:00:00Z\",\n      \"reason\": \"it deletes the wrong backups\"\n    }\n  ]\n}\n```",
+		command.SubKey:     "approval",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client extension approval list\n  osapi client extension approval list --state pending --json",
+	Long:    "Each module that a signature of a build asked for, pending, approved or\ndenied, and each extension that osapi client extension disable denied. A\npending entry waits for osapi client extension approval approve or deny.\nget shows the powers that each extension of an entry declares.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		state, _ := cmd.Flags().GetString("state")
+
+		apicommand.Run(cmd, endpoint.Lookup("extension"), "approvals", extension.ApprovalListInput{State: types.ExtensionApprovalState(state)})
+	},
+	Short: "List the approval list of the extensions",
+	Use:   "list",
+}
+
+var extensionApprovalCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "extension:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client extension approval get --id 3f2a9c1d0b7e4a56\n\x1b[1;38;2;0;213;255mExtension:\x1b[0m\n  \x1b[38;2;176;48;176mID:\x1b[0m              3f2a9c1d0b7e4a56\n  \x1b[38;2;176;48;176mState:\x1b[0m           pending\n  \x1b[38;2;176;48;176mModule:\x1b[0m          github.com/acme/osapi-backup\n  \x1b[38;2;176;48;176mModule version:\x1b[0m  v0.5.0\n  \x1b[38;2;176;48;176mSum:\x1b[0m             h1:Lr5Eq0M7Yf4rT3m6bQ2s8uV1wX9yZ0aB4cD6eF8gH1i=\n  \x1b[38;2;176;48;176mRequested by:\x1b[0m    alice\n  \x1b[38;2;176;48;176mRequested:\x1b[0m       2h 0m\n\n\x1b[1;38;2;255;0;255macme.backup:\x1b[0m\n  \x1b[38;2;176;143;0mKind:\x1b[0m    behavior\n  \x1b[38;2;176;143;0mModule:\x1b[0m  github.com/acme/osapi-backup\n\n\x1b[1;38;2;255;209;0mPowers:\x1b[0m\n  \x1b[38;2;176;143;0mReads files:\x1b[0m       /etc/backup.conf\n  \x1b[38;2;176;143;0mRuns:\x1b[0m              tar\n  \x1b[38;2;176;143;0mRuns as root:\x1b[0m      mount\n  \x1b[38;2;176;143;0mCapabilities:\x1b[0m      CAP_SYS_ADMIN\n  \x1b[38;2;176;143;0mPrivileged steps:\x1b[0m  snapshot\n  \x1b[38;2;176;143;0mRoutes:\x1b[0m            POST /api/node/{hostname}/acme.backup/run\n  \x1b[38;2;176;143;0mPermissions:\x1b[0m       acme.backup:execute\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"id\": \"3f2a9c1d0b7e4a56\",\n  \"state\": \"pending\",\n  \"module\": \"github.com/acme/osapi-backup\",\n  \"module_version\": \"v0.5.0\",\n  \"sum\": \"h1:Lr5Eq0M7Yf4rT3m6bQ2s8uV1wX9yZ0aB4cD6eF8gH1i=\",\n  \"parts\": [\n    {\n      \"name\": \"acme.backup\",\n      \"kind\": \"behavior\",\n      \"module\": \"github.com/acme/osapi-backup\",\n      \"powers\": {\n        \"reads_files\": [\n          \"/etc/backup.conf\"\n        ],\n        \"runs\": [\n          \"tar\"\n        ],\n        \"runs_as_root\": [\n          \"mount\"\n        ],\n        \"capabilities\": [\n          \"CAP_SYS_ADMIN\"\n        ],\n        \"privileged_steps\": [\n          \"snapshot\"\n        ],\n        \"routes\": [\n          \"POST /api/node/{hostname}/acme.backup/run\"\n        ],\n        \"permissions\": [\n          \"acme.backup:execute\"\n        ]\n      }\n    }\n  ],\n  \"requested_by\": \"alice\",\n  \"requested_at\": \"2026-01-15T08:00:00Z\"\n}\n```",
+		command.SubKey:     "approval",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client extension approval get --id 3f2a9c1d0b7e4a56",
+	Long:    "Read the powers before an approval: the files, the programs, the\ncapabilities, the privileged steps, the routes and the permissions that\neach extension of the module declares. The policy of the agent lets the\ncode do only these things, and the approval does not vouch for the code.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		id, _ := cmd.Flags().GetString("id")
+
+		apicommand.Run(cmd, endpoint.Lookup("extension"), "approval", extension.ApprovalInput{ID: id})
+	},
+	Short: "Get an entry of the approval list, with its declared powers",
+	Use:   "get",
+}
+
+var extensionApproveCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "extension:approve",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client extension approval approve --id 3f2a9c1d0b7e4a56\n\x1b[38;2;103;234;147m✓\x1b[0m 3f2a9c1d0b7e4a56 approved\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"id\":\"3f2a9c1d0b7e4a56\",\"result\":\"approved\"}\n```",
+		command.SubKey:     "approval",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client extension approval approve --id 3f2a9c1d0b7e4a56",
+	Long:    "Read the powers of the entry with osapi client extension approval get first.\nThe controller then signs a build with the module at its version with its\nhash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		id, _ := cmd.Flags().GetString("id")
+
+		apicommand.Run(cmd, endpoint.Lookup("extension"), "approve", extension.ApprovalInput{ID: id})
+	},
+	Short: "Approve a module of an extension",
+	Use:   "approve",
+}
+
+var extensionDenyCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "extension:approve",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client extension approval deny --id 3f2a9c1d0b7e4a56 --reason \"it reads the keys of the agent\"\n\x1b[38;2;103;234;147m✓\x1b[0m 3f2a9c1d0b7e4a56 denied\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"id\":\"3f2a9c1d0b7e4a56\",\"result\":\"denied\"}\n```",
+		command.SubKey:     "approval",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client extension approval deny --id 3f2a9c1d0b7e4a56 --reason \"it reads the keys of the agent\"",
+	Long:    "The controller refuses a build with the module at the version, and the\nfleet disables its extensions at the version, as osapi client extension\ndisable does. osapi client extension enable takes the denial off, and the\nnext signature asks again.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		id, _ := cmd.Flags().GetString("id")
+		reason, _ := cmd.Flags().GetString("reason")
+
+		apicommand.Run(cmd, endpoint.Lookup("extension"), "deny", extension.DenyInput{ID: id, Body: extension.DenyRequest{Reason: reason}})
+	},
+	Short: "Deny a module of an extension",
+	Use:   "deny",
+}
+
 func init() {
 	extensionDisableCmd.Flags().String("name", "", "The extension, <vendor>.<name>, as osapi client extension list names it")
 	_ = extensionDisableCmd.MarkFlagRequired("name")
@@ -72,5 +146,14 @@ func init() {
 	extensionEnableCmd.Flags().String("name", "", "The extension, <vendor>.<name>, as osapi client extension list names it")
 	_ = extensionEnableCmd.MarkFlagRequired("name")
 	extensionEnableCmd.Flags().String("version", "", "The module version of the entry to remove, as it was disabled. Empty is the entry of each version")
-	command.AddCommands(endpoint.Lookup("extension"), extensionListCmd, extensionDisableCmd, extensionEnableCmd)
+	extensionApprovalsCmd.Flags().String("state", "", "Only the entries in this state: pending, approved or denied (pending, approved, denied)")
+	extensionApprovalCmd.Flags().String("id", "", "The ID of the entry, as osapi client extension approval list and the answer of a signature give it")
+	_ = extensionApprovalCmd.MarkFlagRequired("id")
+	extensionApproveCmd.Flags().String("id", "", "The ID of the entry, as osapi client extension approval list and the answer of a signature give it")
+	_ = extensionApproveCmd.MarkFlagRequired("id")
+	extensionDenyCmd.Flags().String("id", "", "The ID of the entry, as osapi client extension approval list and the answer of a signature give it")
+	_ = extensionDenyCmd.MarkFlagRequired("id")
+	extensionDenyCmd.Flags().String("reason", "", "Why the module is denied, which the entry, the refusal of a signature and the deny list of the agents show")
+	_ = extensionDenyCmd.MarkFlagRequired("reason")
+	command.AddCommands(endpoint.Lookup("extension"), extensionListCmd, extensionDisableCmd, extensionEnableCmd, extensionApprovalsCmd, extensionApprovalCmd, extensionApproveCmd, extensionDenyCmd)
 }

@@ -1,0 +1,69 @@
+---
+id: approve-extension
+title: "Approve a module of an extension"
+description: "Approves the pending entry: the controller signs a build with the module at its version with its go.sum hash from then on. It needs extension:approve, which only the admin role has. Sign the build again after the approval: run osapi xbuild --sign or osapi cluster apply again."
+sidebar_label: "Approve a module of an extension"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Approve a module of an extension"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/extension/approval/{id}/approve"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Approves the pending entry: the controller signs a build with the module at its version with its go.sum hash from then on. It needs extension:approve, which only the admin role has. Sign the build again after the approval: run osapi xbuild --sign or osapi cluster apply again.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./approve-extension.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./approve-extension.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./approve-extension.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

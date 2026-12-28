@@ -21,6 +21,7 @@ import (
 	"os"
 
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // examples are the examples of the service, by the name that runs each one.
@@ -30,6 +31,11 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client) error
 }{
 	{"list", "List the extensions of the fleet", runList},
+	{"approvals", "List the approval list of the extensions", runApprovals},
+	{"approvals-2", "List the approval list of the extensions, with --state pending --json", runApprovals2},
+	{"approval", "Get an entry of the approval list", runApproval},
+	{"approve", "Approve a module of an extension", runApprove},
+	{"deny", "Deny a module of an extension", runDeny},
 	{"disable", "Disable an extension in the fleet", runDisable},
 	{"disable-2", "Disable an extension in the fleet, with --name acme.backup --version v0.4.0 --reason \"it deletes the wrong backups\"", runDisable2},
 	{"enable", "Enable an extension in the fleet again", runEnable},
@@ -47,6 +53,74 @@ func runList(
 	}
 
 	return show(resp.Data)
+}
+
+// runApprovals runs the example approvals: list the approval list of the extensions.
+func runApprovals(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Extension.Approvals(ctx, client.ExtensionApprovalsParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runApprovals2 runs the example approvals-2: list the approval list of the extensions, with --state pending --json.
+func runApprovals2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Extension.Approvals(ctx, client.ExtensionApprovalsParams{State: types.ExtensionApprovalState("pending")})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runApproval runs the example approval: get an entry of the approval list.
+func runApproval(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Extension.Approval(ctx, "3f2a9c1d0b7e4a56")
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runApprove runs the example approve: approve a module of an extension.
+func runApprove(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Approve(ctx, "3f2a9c1d0b7e4a56"); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runDeny runs the example deny: deny a module of an extension.
+func runDeny(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Deny(ctx, client.ExtensionDenyInput{
+		ID:     "3f2a9c1d0b7e4a56",
+		Reason: "it reads the keys of the agent",
+	}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
 }
 
 // runDisable runs the example disable: disable an extension in the fleet.

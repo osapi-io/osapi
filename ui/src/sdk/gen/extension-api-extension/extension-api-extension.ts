@@ -5,10 +5,14 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DenyRequest,
   DisableRequest,
   EnableRequest,
   ErrorResponse,
-  FleetExtensionList
+  ExtensionApproval,
+  ExtensionApprovalList,
+  FleetExtensionList,
+  ListExtensionApprovalsParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -207,6 +211,259 @@ export const enableExtension = async (name: string,
   {
     ...options,
     ...jsonRequestOptions('POST', enableRequest, options?.headers)
+  }
+);}
+
+
+export type listExtensionApprovalsResponse200 = {
+  data: ExtensionApprovalList
+  status: 200
+}
+
+export type listExtensionApprovalsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listExtensionApprovalsResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listExtensionApprovalsResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listExtensionApprovalsResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listExtensionApprovalsResponseSuccess = (listExtensionApprovalsResponse200) & {
+  headers: Headers;
+};
+export type listExtensionApprovalsResponseError = (listExtensionApprovalsResponse400 | listExtensionApprovalsResponse401 | listExtensionApprovalsResponse403 | listExtensionApprovalsResponse500) & {
+  headers: Headers;
+};
+
+export type listExtensionApprovalsResponse = (listExtensionApprovalsResponseSuccess | listExtensionApprovalsResponseError)
+
+export const getListExtensionApprovalsUrl = (params?: ListExtensionApprovalsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/extension/approval?${stringifiedParams}` : `/api/extension/approval`
+}
+
+/**
+ * Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules.
+ * @summary List the approval list of the extensions
+ */
+export const listExtensionApprovals = async (params?: ListExtensionApprovalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listExtensionApprovalsResponse> => {
+
+  return apiFetch<listExtensionApprovalsResponse>(getListExtensionApprovalsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getExtensionApprovalResponse200 = {
+  data: ExtensionApproval
+  status: 200
+}
+
+export type getExtensionApprovalResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getExtensionApprovalResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getExtensionApprovalResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getExtensionApprovalResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getExtensionApprovalResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getExtensionApprovalResponseSuccess = (getExtensionApprovalResponse200) & {
+  headers: Headers;
+};
+export type getExtensionApprovalResponseError = (getExtensionApprovalResponse400 | getExtensionApprovalResponse401 | getExtensionApprovalResponse403 | getExtensionApprovalResponse404 | getExtensionApprovalResponse500) & {
+  headers: Headers;
+};
+
+export type getExtensionApprovalResponse = (getExtensionApprovalResponseSuccess | getExtensionApprovalResponseError)
+
+export const getGetExtensionApprovalUrl = (id: string,) => {
+
+
+
+
+  return `/api/extension/approval/${id}`
+}
+
+/**
+ * Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the privileged steps, and its routes and permissions. An approval covers the module at the version with the hash, and these powers. It does not cover the code: the policy of the agent holds the code to its declarations.
+ * @summary Get an entry of the approval list
+ */
+export const getExtensionApproval = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getExtensionApprovalResponse> => {
+
+  return apiFetch<getExtensionApprovalResponse>(getGetExtensionApprovalUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type approveExtensionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type approveExtensionResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type approveExtensionResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type approveExtensionResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type approveExtensionResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type approveExtensionResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type approveExtensionResponseSuccess = (approveExtensionResponse204) & {
+  headers: Headers;
+};
+export type approveExtensionResponseError = (approveExtensionResponse400 | approveExtensionResponse401 | approveExtensionResponse403 | approveExtensionResponse404 | approveExtensionResponse500) & {
+  headers: Headers;
+};
+
+export type approveExtensionResponse = (approveExtensionResponseSuccess | approveExtensionResponseError)
+
+export const getApproveExtensionUrl = (id: string,) => {
+
+
+
+
+  return `/api/extension/approval/${id}/approve`
+}
+
+/**
+ * Approves the pending entry: the controller signs a build with the module at its version with its go.sum hash from then on. It needs extension:approve, which only the admin role has. Sign the build again after the approval: run osapi xbuild --sign or osapi cluster apply again.
+ * @summary Approve a module of an extension
+ */
+export const approveExtension = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<approveExtensionResponse> => {
+
+  return apiFetch<approveExtensionResponse>(getApproveExtensionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export type denyExtensionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type denyExtensionResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type denyExtensionResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type denyExtensionResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type denyExtensionResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type denyExtensionResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type denyExtensionResponseSuccess = (denyExtensionResponse204) & {
+  headers: Headers;
+};
+export type denyExtensionResponseError = (denyExtensionResponse400 | denyExtensionResponse401 | denyExtensionResponse403 | denyExtensionResponse404 | denyExtensionResponse500) & {
+  headers: Headers;
+};
+
+export type denyExtensionResponse = (denyExtensionResponseSuccess | denyExtensionResponseError)
+
+export const getDenyExtensionUrl = (id: string,) => {
+
+
+
+
+  return `/api/extension/approval/${id}/deny`
+}
+
+/**
+ * Denies the pending entry, with the reason: the controller refuses a build with the module at the version, and the routes, the jobs, the reconcilers and the agents disable its extensions at the version, as osapi client extension disable does. osapi client extension enable takes the denial off. It needs extension:approve, which only the admin role has.
+ * @summary Deny a module of an extension
+ */
+export const denyExtension = async (id: string,
+    denyRequest: DenyRequest, options?: Parameters<typeof apiFetch>[1]): Promise<denyExtensionResponse> => {
+
+  return apiFetch<denyExtensionResponse>(getDenyExtensionUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', denyRequest, options?.headers)
   }
 );}
 

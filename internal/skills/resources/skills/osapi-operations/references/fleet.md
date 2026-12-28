@@ -49,21 +49,64 @@ needs `extension:read`.
 has the table and the JSON.
 
 `disable` is the kill switch of an extension in the fleet. The controller keeps
-the deny list. It refuses the routes of the extension with a 409, refuses its
-jobs, and stops its reconcilers. The agents do not run its behaviors and skip
-its gohai collector at their next read of the list, within 10 seconds. An agent
-also reads the list at its start, and runs no extension until it reads it.
-`--version` disables only one module version. `disabled` of an item of
-`extension list`, of a row of `agent get` and of an extension of the controller
-in `health status` has `by`, `at` and `reason`. `enable` takes the entry off the
-list: `--version` names the entry of one version, and an entry that the list
-does not have is a 404. The two need `extension:write`, which only the admin
-role has. The code of a disabled extension is still in the binary and its `init`
-runs at the start: the switch is not a defence against a malicious extension.
-Build a binary without it.
+the deny list, the denied side of the approval list. It refuses the routes of
+the extension with a 409, refuses its jobs, and stops its reconcilers. The
+agents do not run its behaviors and skip its gohai collector at their next read
+of the list, within 10 seconds. An agent also reads the list at its start, and
+runs no extension until it reads it. `--version` disables only one module
+version. `disabled` of an item of `extension list`, of a row of `agent get` and
+of an extension of the controller in `health status` has `by`, `at` and
+`reason`. `enable` takes the entry off the list: `--version` names the entry of
+one version, and an entry that the list does not have is a 404. The two need
+`extension:write`, which only the admin role has. The code of a disabled
+extension is still in the binary and its `init` runs at the start: the switch is
+not a defence against a malicious extension. Build a binary without it.
 [`osapi client extension disable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/disable)
 and
 [`osapi client extension enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/enable)
+have the flags.
+
+## The approval of an extension
+
+```sh
+osapi client extension approval list --state pending --json   # each module that waits
+osapi client extension approval get --id 3f2a9c1d0b7e4a56 --json   # the declared powers of each extension
+osapi client extension approval approve --id 3f2a9c1d0b7e4a56 --json
+osapi client extension approval deny --id 3f2a9c1d0b7e4a56 --reason "it reads the keys of the agent" --json
+```
+
+The controller signs a build only when an admin approved each of its modules at
+its version with its `go.sum` hash. `osapi xbuild --sign` and
+`osapi cluster apply` send the module of each extension, with the powers that
+each extension declares, which `xbuild` keeps in the build information of the
+binary. A module with no entry gets a pending entry, and the signature is a 409
+that names the ID of the request. After the approval, run `xbuild --sign` or
+`cluster apply` again. A module of a directory has no hash, and no approval
+covers it: install such a build with `--allow-unsigned`.
+
+`list` gives `total_items`, `state_counts` of each state of the whole list, and
+`items`: pending first, then approved, then denied. An entry has `id`, `state`,
+`module`, `module_version`, `sum`, `parts`, `requested_by` and `requested_at`,
+and `decided_by`, `decided_at` and `reason` after a decision. Each part has
+`name`, `kind`, `module` and `powers`: `reads_files`, `writes`, `runs`,
+`runs_as_root`, `capabilities`, `privileged_steps`, `routes` and `permissions`.
+Read the powers with `get` before an approval. The list and `get` need
+`extension:read`.
+
+An approval covers the module at the version with the hash, and the powers that
+it declares. It does not cover the code: the policy of the agent and the root
+broker hold the code to its declarations on each host. `approve` and `deny`
+decide on a pending entry only, and an entry that is not pending is a 404. They
+need `extension:approve`, which only the admin role has. A denial is on the deny
+list of the kill switch: the fleet disables the extensions of the module at the
+version, and the controller refuses a build with it.
+`osapi client extension enable` takes the denial off, and the next signature
+asks again. An entry that `disable` wrote is denied, with no module.
+[`osapi client extension approval list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/list),
+[`get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/get),
+[`approve`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/approve)
+and
+[`deny`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/deny)
 have the flags.
 
 ## The audit log
