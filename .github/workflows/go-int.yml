@@ -176,6 +176,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           js: "false"
+      - name: The filter of the denials
+        run: .github/scripts/int-vm.sh selftest
       - name: KVM
         run: |
           sudo chmod a+rw /dev/kvm
@@ -219,6 +221,8 @@ jobs:
           pass='--- PASS: TestScenarioSuite/TestScenarios/'
           grep -F -- "${pass}a_good_netplan_change_is_pending,_then_confirmed " "$VM_DIR/int.log"
           grep -F -- "${pass}a_netplan_change_that_cuts_NATS_is_rolled_back_by_the_rescue " "$VM_DIR/int.log"
+      # It fails on a denial that names osapi, and on a host that does not
+      # enforce.
       - name: Security module
         if: always() && steps.boot.outcome == 'success'
         run: .github/scripts/int-vm.sh security
