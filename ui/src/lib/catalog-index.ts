@@ -15,6 +15,7 @@ import { rolesOf, type RoleDefinition } from "@/lib/permissions";
 import type { Tones } from "@/lib/status";
 import type {
   CatalogArea,
+  CatalogEndpoint,
   CatalogTarget,
   CatalogResponse,
   OperationID,
@@ -129,6 +130,9 @@ export interface CatalogIndex {
   /** The behaviors that only other behaviors call. */
   internal: CatalogBehavior[];
   behavior: (name: string) => CatalogBehavior | undefined;
+  /** Each endpoint group of an extension, with the spec of its methods. */
+  endpoints: readonly CatalogEndpoint[];
+  endpoint: (name: string) => CatalogEndpoint | undefined;
   /** Each step that a plan can run, in the order of the sections. */
   steps: StepDef[];
   step: (run: string) => StepDef | undefined;
@@ -141,6 +145,7 @@ export function buildIndex(catalog: CatalogResponse): CatalogIndex {
     catalog.operations.map((o) => [o.id, o.permission]),
   );
   const byName = new Map(behaviors.map((b) => [b.name, b]));
+  const endpointByName = new Map(catalog.endpoints.map((e) => [e.name, e]));
   const served = behaviors.filter((b) => !b.internal);
   const steps: StepDef[] = [];
   const sections: CatalogSection[] = [];
@@ -198,6 +203,8 @@ export function buildIndex(catalog: CatalogResponse): CatalogIndex {
     sections,
     internal: behaviors.filter((b) => b.internal),
     behavior: (name) => byName.get(name),
+    endpoints: catalog.endpoints,
+    endpoint: (name) => endpointByName.get(name),
     steps,
     step: (run) => stepByRun.get(run),
   };

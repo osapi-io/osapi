@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { buildIndex } from "@/lib/catalog-index";
 import { partOf } from "@/lib/extension";
 import { testCatalog } from "@/test/catalog";
+import { greetGroup } from "@/test/endpoint";
 import type { FleetExtension } from "@/sdk/gen/schemas";
 
-// The catalog of the controller has the behavior of acme.backup.
+// The catalog of the controller has the behavior of acme.backup and the
+// endpoint group acme.greet.
 const catalog = buildIndex({
   ...testCatalog,
+  endpoints: [greetGroup],
   behaviors: [
     ...testCatalog.behaviors,
     { ...testCatalog.behaviors[0], name: "acme.backup", title: "Backup" },
@@ -36,6 +39,16 @@ describe("partOf", () => {
       "a reconciler",
       { name: "acme.tick", kind: "reconciler" },
       "/reconcilers/acme.tick",
+    ],
+    [
+      "an endpoint group in the catalog",
+      { name: "acme.greet", kind: "endpoint" },
+      "/endpoints/acme.greet",
+    ],
+    [
+      "an endpoint group that the catalog does not have",
+      { name: "acme.tape", kind: "endpoint" },
+      undefined,
     ],
     ["a gohai collector", { name: "acme.raid", kind: "collector" }, undefined],
   ])("%s", (_, e, want) => {
