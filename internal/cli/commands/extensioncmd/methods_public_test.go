@@ -433,12 +433,8 @@ func registerParts() func() {
 	behavior.Register(backup)
 	vault := behavior.Define("acme.vault", "The vault", behavior.Node)
 	vault.GroupNames = []string{"vault"}
+	vault.Relaxed = []behavior.Relax{behavior.ProtectSystem}
 	vault.RootCalls = []*behavior.RootCall{
-		{
-			Name: "seal", Program: "vaultctl", ReadPaths: []string{"/etc/vault/key"},
-			Caps: []string{"CAP_IPC_LOCK"}, Relaxed: []behavior.Relax{behavior.ProtectClock},
-			RootEq: true,
-		},
 		{Name: "wipe", Program: "shred", WritePaths: []string{"/var/vault/*"}},
 	}
 	vault.Steps = []*behavior.PrivilegedStep{
@@ -450,9 +446,17 @@ func registerParts() func() {
 		{Name: "remove", WritePaths: []string{"/var/vault/*"}, RootEq: true},
 	}
 	behavior.Register(vault)
+	seal := behavior.Define("acme.seal", "The seal", behavior.Node)
+	seal.Relaxed = []behavior.Relax{behavior.ProtectKernelModules}
+	seal.RootCalls = []*behavior.RootCall{{
+		Name: "seal", Program: "vaultctl", ReadPaths: []string{"/etc/vault/key"},
+		Caps: []string{"CAP_IPC_LOCK"}, Relaxed: []behavior.Relax{behavior.ProtectClock},
+		RootEq: true,
+	}}
+	behavior.Register(seal)
 	keeper := behavior.Define("acme.keeper", "The keeper", behavior.Node,
-		behavior.UsesSteps(vault, "write"), behavior.UsesCalls(vault, "seal"))
-	keeper.Requires = []*behavior.Behavior{vault}
+		behavior.UsesSteps(vault, "write"), behavior.UsesCalls(seal, "seal"))
+	keeper.Requires = []*behavior.Behavior{vault, seal}
 	behavior.Register(keeper)
 	behavior.Register(behavior.Define("plain", "A built-in", behavior.Node))
 	type in struct{}
@@ -467,6 +471,7 @@ func registerParts() func() {
 		behavior.Unregister("acme.hello")
 		behavior.Unregister("acme.backup")
 		behavior.Unregister("acme.vault")
+		behavior.Unregister("acme.seal")
 		behavior.Unregister("acme.keeper")
 		behavior.Unregister("plain")
 		endpoint.Unregister("acme.greet")
@@ -576,7 +581,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		},
 		{
 			name: "when the behavior requires a behavior, the powers have its groups, its read " +
-				"steps, and the steps and the calls that the behavior uses, with their owner",
+				"steps, and the steps and the calls that the behavior uses, with their owner and the " +
+				"settings that the owner relaxes",
 			in: "acme.keeper",
 			deps: func() extensioncmd.Deps {
 				return extensionDeps(types.Extension{
@@ -587,11 +593,16 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Require().NoError(err)
 				s.True(out.Privileged)
 				s.Equal(types.ExtensionPowers{
-					ReadsFiles:      []string{"/etc/vault/key"},
-					Writes:          []string{"*"},
-					RunsAsRoot:      []string{"vault-status", "vaultctl"},
-					Capabilities:    []string{"CAP_IPC_LOCK"},
-					Relaxes:         []string{"ProtectClock", "ProtectKernelTunables"},
+					ReadsFiles:   []string{"/etc/vault/key"},
+					Writes:       []string{"*"},
+					RunsAsRoot:   []string{"vault-status", "vaultctl"},
+					Capabilities: []string{"CAP_IPC_LOCK"},
+					Relaxes: []string{
+						"ProtectClock",
+						"ProtectKernelModules",
+						"ProtectKernelTunables",
+						"ProtectSystem",
+					},
 					Groups:          []string{"vault"},
 					PrivilegedSteps: []string{"acme.vault/status", "acme.vault/write"},
 					RootEquivalent:  []string{"acme.vault/write", "vaultctl"},

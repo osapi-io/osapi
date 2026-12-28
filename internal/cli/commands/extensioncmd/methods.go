@@ -122,7 +122,8 @@ func collectorPowers(
 // writes, the programs that it runs, and the groups of b and of each
 // behavior that it requires. Then, of each root call and step that b is
 // granted, its own and those of a required behavior: the files, the programs
-// as root, the capabilities, the relaxed sandbox settings, and whether it is
+// as root, the capabilities, the sandbox settings that it and its owner
+// relax, as the unit of the root broker has them, and whether it is
 // root-equivalent. Then the route and the permission of each method. A step
 // of a required behavior has the name of its owner, such as
 // managedfile/write.
@@ -140,7 +141,7 @@ func behaviorPowers(
 		p.Writes = append(p.Writes, c.WritePaths...)
 		p.RunsAsRoot = append(p.RunsAsRoot, c.Program)
 		p.Capabilities = append(p.Capabilities, c.Caps...)
-		p.Relaxes = append(p.Relaxes, relaxed(c.Relaxed)...)
+		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, c.Relaxed))...)
 		if c.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, c.Program)
 		}
@@ -154,7 +155,7 @@ func behaviorPowers(
 		p.Writes = append(p.Writes, st.WritePaths...)
 		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
 		p.Capabilities = append(p.Capabilities, st.Caps...)
-		p.Relaxes = append(p.Relaxes, relaxed(st.Relaxed)...)
+		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, st.Relaxed))...)
 		if st.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, name)
 		}
