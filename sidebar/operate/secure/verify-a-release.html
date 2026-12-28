@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Verify a release | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Verify a release | OSAPI"><meta data-rh="true" name="description" content="The release workflow of osapi signs a build provenance attestation for each"><meta data-rh="true" property="og:description" content="The release workflow of osapi signs a build provenance attestation for each"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Verify a Release","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.39b8fc51.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.56236af7.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0de8d419.js" defer="defer"></script>
 </head>
 <body>
@@ -67,6 +67,15 @@ in, with its version and its <code>go.sum</code> hash. It proves that a person w
 for the code of an extension. <code>osapi cluster apply</code> asks the controller to sign
 each binary that it puts on a host, also a release, after its attestation
 passed.</p>
+<p>The controller does not sign a build with the module of an extension that a
+person disabled in the fleet, at the version of the module. The 409 names the
+module, who disabled the extension, when and why. Build the binary without the
+extension, or with a version that is not disabled. The controller gets the
+module of an extension from the extensions that the agents and the controllers
+report. Thus it signs a build with a disabled extension that no host has.</p>
+<p>A signature does not protect against a compromised controller. The controller
+keeps the build key, so a person who controls it can sign each build. That
+person can also already run each job as root on each agent.</p>
 <p>Each place that puts a binary on a host checks it:</p>
 <ul>
 <li class="">An agent installs a binary from the object store only when a build key of the
