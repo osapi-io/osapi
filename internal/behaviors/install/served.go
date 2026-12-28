@@ -21,6 +21,7 @@
 package install
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -32,9 +33,17 @@ import (
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
+
+// ErrUnsigned is the binary of an upgrade that no build key of the fleet
+// signed, with no allow_unsigned. The agent puts no such binary on the host.
+var ErrUnsigned = fmt.Errorf("%w: the binary of the upgrade has no valid signature of the "+
+	"fleet: sign it with osapi xbuild --sign or osapi cluster apply, or give allow_unsigned "+
+	"for a development build", behavior.ErrInvalid)
 
 // ErrOlderJob is a job that the agent gets after it ran a newer install with
 // Managed. Each job has the Cluster spec of its time, so an older install would
@@ -60,8 +69,10 @@ func newLinux(
 
 // Install runs the chain of in in the step install, or in this process for an
 // input of osapi install that no step takes. With an object that the
-// host does not have as its binary, it first writes the object at Staged, for
-// the step to check and copy as root, and removes it after the step. On a host
+// host does not have as its binary, it first checks that a build key of the
+// fleet signed the object, unless in allows a binary with no signature. It
+// writes the object at Staged, for the step to check and copy as root, and
+// removes it after the step. On a host
 // with a root broker, the agent runs the install, so the step restarts the
 // agent later. A job with Managed that is older than the last one that ran is
 // ErrOlderJob.
@@ -90,7 +101,7 @@ func (p served) Install(
 		// With no SHA-256, the step copies no binary.
 		si.SHA256 = ""
 	default:
-		if err := p.stage(ctx, in.Object); err != nil {
+		if err := p.stage(ctx, in); err != nil {
 			return Result{}, err
 		}
 		//nolint:errcheck // the next stage writes over a binary that stays
@@ -171,21 +182,54 @@ func (p served) installed(
 	return errors.Join(err, f.Close()) == nil && hex.EncodeToString(sum.Sum(nil)) == in.SHA256
 }
 
-// stage writes the object at Staged, as the agent. The binary does not go
-// in the input of the step, which holds a few KiB.
+// stage writes the object of in at Staged, as the agent, when a build key of
+// the fleet signed it or in allows a binary with no signature. The binary
+// does not go in the input of the step, which holds a few KiB.
 func (p served) stage(
 	ctx context.Context,
-	object string,
+	in UpdateInput,
 ) error {
 	if p.h.Objects == nil {
-		return fmt.Errorf("the object %s: this host has no object store", object)
+		return fmt.Errorf("the object %s: this host has no object store", in.Object)
 	}
-	content, _, err := p.h.Objects.Object(ctx, object)
+	content, _, err := p.h.Objects.Object(ctx, in.Object)
 	if err != nil {
 		return err
 	}
+	if !in.AllowUnsigned {
+		if err := p.signed(ctx, in.SHA256, content); err != nil {
+			return fmt.Errorf("%w: %w", ErrUnsigned, err)
+		}
+	}
 
 	return p.write(ctx, Staged, content)
+}
+
+// signed is nil when a build key of the fleet that is not revoked signed
+// content, with the SHA-256 sum and each module that osapi xbuild built in,
+// which the agent reads from the build information of content. The
+// controller writes the keys and the signatures, and the agent reads them.
+// The step checks that the bytes that it copies have sum.
+func (p served) signed(
+	ctx context.Context,
+	sum string,
+	content []byte,
+) error {
+	if p.h.Builds == nil {
+		return errors.New("this host has no store of the signatures of the fleet")
+	}
+	sig, err := p.h.Builds.BuildSignature(ctx, sum)
+	if err != nil {
+		return err
+	}
+	keys, err := p.h.Builds.BuildKeys(ctx)
+	if err != nil {
+		return err
+	}
+	//nolint:errcheck // a binary with no build information has no module, and the step refuses it
+	info, _ := p.h.ReadBuildInfo(bytes.NewReader(content))
+
+	return buildkey.Check(sig, keys, sum, extensions.Built(info))
 }
 
 // write writes content at path, a file in AgentDir, as the agent.

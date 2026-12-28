@@ -3385,3 +3385,34 @@ func (s *LinuxPublicTestSuite) TearDownTest() {
 	install.ResetExecutable()
 	install.ResetReadFile()
 }
+
+func (s *LinuxPublicTestSuite) TestSums() {
+	tests := []struct {
+		name         string
+		data         string
+		validateFunc func(got map[install.Part]string)
+	}{
+		{
+			name: "when the host has an install, it is the sum of each component",
+			data: "nats aa\ncontroller bb\nagent cc\n",
+			validateFunc: func(got map[install.Part]string) {
+				s.Equal(map[install.Part]string{
+					install.NATS: "aa", install.Controller: "bb", install.Agent: "cc",
+				}, got)
+			},
+		},
+		{
+			name: "when the host has no install, it has none",
+			validateFunc: func(got map[install.Part]string) {
+				s.Empty(got)
+				s.NotNil(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(install.Sums([]byte(tc.data)))
+		})
+	}
+}

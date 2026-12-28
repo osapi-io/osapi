@@ -60,6 +60,12 @@ type ClusterHost struct {
 
 // ClusterSpec is the ClusterSpec of the spec.
 type ClusterSpec struct {
+	// The agents install the binaries with no signature of the fleet: a
+	// development build, which osapi cluster apply --allow-unsigned installs.
+	// Without it, an agent installs only a binary that a build key of the fleet
+	// signed.
+	AllowUnsigned bool `json:"allow_unsigned,omitempty"`
+
 	// The binary of each platform in the object store, for an upgrade. A platform
 	// with none gets no upgrade.
 	Binaries []ClusterBinary `json:"binaries,omitempty"`

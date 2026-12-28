@@ -6933,7 +6933,7 @@
       ],
       "examples": [
         {
-          "doc": "Upgrade the agent to a binary from the object store, on a host that has its config",
+          "doc": "Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [

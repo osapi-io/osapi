@@ -61,7 +61,9 @@ func writeSpec(
 	hosts []joined,
 	m members,
 ) (int, []DroppedHost, error) {
-	spec := clusterspec.Spec{URL: f.URL, Version: d.Version, Config: specConfig(f)}
+	spec := clusterspec.Spec{
+		URL: f.URL, Version: d.Version, Config: specConfig(f), AllowUnsigned: st.unsigned,
+	}
 	for _, h := range hosts {
 		sh, err := specHost(ctx, h)
 		if err != nil {
@@ -82,8 +84,10 @@ func writeSpec(
 		if err != nil {
 			return 0, nil, err
 		}
-		if _, err := st.sign(ctx, c, p); err != nil {
-			return 0, nil, err
+		if !st.unsigned {
+			if _, err := st.sign(ctx, c, p); err != nil {
+				return 0, nil, err
+			}
 		}
 		spec.Binaries = append(spec.Binaries, b)
 	}
@@ -256,15 +260,19 @@ func upload(
 }
 
 // sign asks the controller of c to sign the binary of platform p, after sum
-// of it: a binary of the release with its release, whose attestation the run
-// checked, and a binary of this computer with each module that osapi xbuild
-// built in. The result of the platform gets the number of the build key. The
-// request is a span cluster.sign, and the controller audits it.
+// of it, one time in the run: a binary of the release with its release, whose
+// attestation the run checked, and a binary of this computer with each module
+// that osapi xbuild built in. The result of the platform gets the number of
+// the build key. The request is a span cluster.sign, and the controller
+// audits it.
 func (s *store) sign(
 	ctx context.Context,
 	c *client.Client,
 	p string,
 ) (_ types.BuildSignature, err error) {
+	if sig, ok := s.signatures[p]; ok {
+		return sig, nil
+	}
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.sign",
 		attribute.String("osapi.platform", p), attribute.String("osapi.sha256", s.sums[p]))
 	defer func() { err = opspan.End(span, err) }()
@@ -286,6 +294,7 @@ func (s *store) sign(
 		return types.BuildSignature{}, fmt.Errorf("sign the binary of %s: %w", p, err)
 	}
 	span.SetAttributes(attribute.Int("osapi.build.key", resp.Data.Key))
+	s.signatures[p] = resp.Data
 	from.Key = resp.Data.Key
 	s.from[p] = from
 

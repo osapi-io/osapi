@@ -245,6 +245,18 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			},
 		},
 		{
+			name: "when the agent read the SHA-256 of its binary its registration has it",
+			setup: func() {
+				agent.SetBinarySum(s.testAgent, "9b74")
+				s.T().Cleanup(func() { agent.SetBinarySum(s.testAgent, "") })
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal("9b74", regs[0].BinarySHA256)
+			},
+		},
+		{
 			name: "when the binary has an extension the registration has it, and the gohai version",
 			setup: func() {
 				behavior.Register(behavior.Define("acme.hello", "The greeting", behavior.Node))

@@ -1524,3 +1524,31 @@ func ExportEnabledFacts(
 ) []string {
 	return a.enabledFacts()
 }
+
+// ExportBinarySum calls binarySum with fs.
+func ExportBinarySum(
+	fs avfs.VFS,
+) string {
+	return binarySum(fs)
+}
+
+// SetExecutable replaces how the agent finds the path of its binary.
+func SetExecutable(
+	fn func() (string, error),
+) {
+	executable = fn
+}
+
+// ResetExecutable puts os.Executable back.
+func ResetExecutable() {
+	executable = os.Executable
+}
+
+// SetBinarySum sets the SHA-256 of the binary of the agent, which Start
+// reads.
+func SetBinarySum(
+	a *Agent,
+	sum string,
+) {
+	a.binarySum = sum
+}

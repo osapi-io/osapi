@@ -27,6 +27,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -246,4 +247,63 @@ func KeyStatement(
 ) []byte {
 	return []byte(keyDomain + "\nnumber=" + strconv.Itoa(number) +
 		"\nkey=" + pki.FingerprintOf(pub))
+}
+
+// Check is nil when s is a valid signature of the fleet of a binary with the
+// SHA-256 sum and the modules that osapi xbuild built in: keys, the build
+// keys of the fleet, have its key, the key is not revoked, s names sum and
+// the modules, and the key signed the statement of s.
+func Check(
+	s types.BuildSignature,
+	keys []types.BuildKey,
+	sum string,
+	modules []types.BuildModule,
+) error {
+	i := slices.IndexFunc(keys, func(k types.BuildKey) bool { return k.Number == s.Key })
+	switch {
+	case i < 0:
+		return fmt.Errorf("the fleet has no build key %d, which signed the build", s.Key)
+	case !keys[i].RevokedAt.IsZero():
+		return fmt.Errorf("build key %d, which signed the build, is revoked", s.Key)
+	case s.SHA256 != sum:
+		return fmt.Errorf("the signature is of the SHA-256 %s, not of %s", s.SHA256, sum)
+	case !slices.Equal(s.Extensions, modules):
+		return errors.New("the signature names other extensions than the binary has")
+	case !pki.Verified(keys[i].PublicKey, Statement(s), s.Signature):
+		return fmt.Errorf("build key %d did not sign the build", s.Key)
+	}
+
+	return nil
+}
+
+// Endorsed reports whether one of the controller keys by endorsed the build
+// key of s: the public key and the endorsement that s has.
+func Endorsed(
+	s types.BuildSignature,
+	by ...pki.PublicKey,
+) bool {
+	return slices.ContainsFunc(by, func(pub pki.PublicKey) bool {
+		return pki.Verified(pub, KeyStatement(s.Key, s.PublicKey), s.Endorsement)
+	})
+}
+
+// Words say who built the binary of s for a person, from s and keys, the
+// build keys of the fleet: release vX for a release whose attestation the
+// signer checked, built by this fleet, key N for a build of the fleet, and
+// the key when the fleet does not have it or a person revoked it.
+func Words(
+	s types.BuildSignature,
+	keys []types.BuildKey,
+) string {
+	i := slices.IndexFunc(keys, func(k types.BuildKey) bool { return k.Number == s.Key })
+	switch {
+	case i < 0:
+		return fmt.Sprintf("signed by key %d, which the fleet does not have", s.Key)
+	case !keys[i].RevokedAt.IsZero():
+		return fmt.Sprintf("signed by key %d, which is revoked", s.Key)
+	case s.Release != "":
+		return "release " + s.Release
+	}
+
+	return fmt.Sprintf("built by this fleet, key %d", s.Key)
 }

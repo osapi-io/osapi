@@ -48,6 +48,7 @@ func (a *Agent) Start() error {
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.lifecycleMu.Unlock()
 	a.startedAt = time.Now()
+	a.binarySum = binarySum(a.appFs)
 	a.setState(types.AgentReady)
 
 	a.logger.Info("starting node agent")

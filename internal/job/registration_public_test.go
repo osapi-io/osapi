@@ -228,6 +228,28 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 			validateFunc: func(ok bool) { s.False(ok) },
 		},
 		{
+			name: "accepts a registration with the SHA-256 of its binary",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.base()
+				reg.BinarySHA256 = "9b74"
+
+				return s.signed(reg), s.pub
+			},
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+		{
+			name: "rejects a SHA-256 of the binary that the agent did not sign",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.base()
+				reg.BinarySHA256 = "9b74"
+				reg = s.signed(reg)
+				reg.BinarySHA256 = "0000"
+
+				return reg, s.pub
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
 			name: "rejects an added extension",
 			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())

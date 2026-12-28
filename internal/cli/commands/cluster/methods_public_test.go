@@ -632,6 +632,10 @@ func sha256Hex(
 	return hex.EncodeToString(sum[:])
 }
 
+// copySig is the command that copies the signature of a binary to a host.
+const copySig = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.sig.new && " +
+	"mv -f /usr/local/bin/osapi.sig.new /usr/local/bin/osapi.sig'"
+
 // upload is the command that copies a binary to a host.
 const upload = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " +
 	"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
@@ -980,7 +984,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		noFlag bool
 		// wait, when set, is the --wait-timeout of a run with --wait.
 		wait string
-		edit func(d *cluster.Deps)
+		// unsigned is a run with --allow-unsigned.
+		unsigned bool
+		edit     func(d *cluster.Deps)
 		// api, when set, sets the configs and the answers of the API.
 		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
@@ -1839,6 +1845,80 @@ telemetry:
 					attribute.String("osapi.sha256", sha256Hex("osapi binary")),
 					attribute.Int("osapi.build.key", 3),
 				}}, got)
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI answers, it signs each binary " +
+				"before the copy, one time, and copies the signature beside the binary",
+			hosts: map[string]*fakeHost{"192.0.2.10": {agent: true}, "192.0.2.11": {agent: true}},
+			edit:  stored,
+			api:   storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.signs, 1)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					var got types.BuildSignature
+					s.Require().NoError(json.Unmarshal([]byte(hosts[addr].stdin[copySig]), &got))
+					s.Equal(3, got.Key)
+					s.Equal(sha256Hex("osapi binary"), got.SHA256)
+					// The signature goes after the binary.
+					s.Less(slices.Index(hosts[addr].got, upload),
+						slices.Index(hosts[addr].got, copySig))
+				}
+				s.Equal(3, out.Binaries[0].Key)
+				s.False(s.api.spec.AllowUnsigned)
+			},
+		},
+		{
+			name:  "when the controller of the config of the CLI does not sign, it copies no binary",
+			hosts: map[string]*fakeHost{"192.0.2.10": {agent: true}, "192.0.2.11": {agent: true}},
+			edit:  stored,
+			api: func(a *controllerAPI) {
+				storedSpec("192.0.2.10", "192.0.2.10")(a)
+				a.status["POST build"] = http.StatusForbidden
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10: sign the binary of linux/amd64: ")
+				s.NotContains(hosts["192.0.2.10"].got, upload)
+			},
+		},
+		{
+			name: "when the signature does not copy, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, fail: map[string]error{"osapi.sig.new": errBoom}},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the run installs a development build, it signs nothing, each install " +
+				"allows it, and so does the spec",
+			unsigned: true,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true},
+				"192.0.2.11": {agent: true},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.signs)
+				s.True(s.api.spec.AllowUnsigned)
+				s.Zero(out.Binaries[0].Key)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					s.NotContains(hosts[addr].got, copySig)
+					installs := 0
+					for _, cmd := range hosts[addr].got {
+						if strings.Contains(cmd, "osapi install --json") {
+							s.Contains(cmd, " --allow-unsigned")
+							installs++
+						}
+					}
+					s.Equal(1, installs)
+				}
 			},
 		},
 		{
@@ -3462,6 +3542,25 @@ telemetry:
 			},
 		},
 		{
+			name:     "when NATS is on a host of its own, its install allows a development build too",
+			file:     splitFile,
+			unsigned: true,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(map[string]string{natsTrusts: "controller.pub\n"})
+				for _, h := range hosts {
+					h.agent, h.sum = true, thisSum
+				}
+
+				return hosts
+			}(),
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.11"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.10"].got, installNATS+" --allow-unsigned")
+			},
+		},
+		{
 			name: "when only the install of NATS on a host of its own changed it, that host is updated",
 			file: splitFile,
 			hosts: func() map[string]*fakeHost {
@@ -3822,6 +3921,7 @@ telemetry:
 				in.File = ""
 			}
 			in.Wait, in.WaitTimeout = tc.wait != "", tc.wait
+			in.AllowUnsigned = tc.unsigned
 			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
 		})

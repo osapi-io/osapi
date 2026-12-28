@@ -112,8 +112,9 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
    not use a response that does not name its job. Thus the row of the host is
    `timeout`.
 1. Make sure that each agent has the version of the controller before you send a
-   job. `agent list` shows the version of each agent. The UI shows the version
-   on a card only when it is not the controller's.
+   job. `agent list` shows the version of each agent, and BUILD beside it: who
+   built its binary, such as `release v1.4.0` or `built by this fleet, key 2`.
+   The UI shows the version on a card only when it is not the controller's.
 1. In operator mode, sign the NATS credentials again when the notes of the
    release say that a role has a new subject: `osapi nats auth operator update`.
 

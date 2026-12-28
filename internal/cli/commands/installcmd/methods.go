@@ -21,7 +21,11 @@
 package installcmd
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -30,13 +34,32 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/extensions"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrNotRoot is the error of a run as a user that is not root: the install
 // writes /etc and systemd.
 var ErrNotRoot = errors.New("run osapi install and osapi uninstall as root")
+
+// ErrUnsigned is a binary that would replace the osapi of this host, which is
+// not a release whose attestation verifies, and has no signature of the
+// fleet beside it.
+var ErrUnsigned = errors.New("this binary would replace the osapi of the host, and it has " +
+	"no signature of the fleet and is not a release: sign it with osapi xbuild --sign, or " +
+	"give --allow-unsigned for a development build")
+
+// controllerKeys are the files of the controller keys that the host trusts:
+// the key of the controller that admitted its agent, as the agent keeps it,
+// and the key of the controller of the host.
+var controllerKeys = []string{
+	install.AgentKeyDir + "/enrolled-controller.pub",
+	install.ControllerKeyDir + "/controller.pub",
+}
 
 // adminToken is the command that makes the first admin token, with the
 // config of the controller that the install wrote.
@@ -78,6 +101,12 @@ func Install(
 			})
 
 		return output(r, nil), err
+	}
+
+	if !in.AllowUnsigned {
+		if err := checkBinary(ctx, d, bin, components); err != nil {
+			return InstallOutput{}, err
+		}
 	}
 
 	agent := install.UpdateInput{
@@ -124,6 +153,82 @@ func Install(
 	out.UI, out.Next = d.UI(), adminToken
 
 	return out, nil
+}
+
+// checkBinary is nil when bin, this binary, may be the osapi of components
+// on this host. A host with no osapi of components takes it, as a first
+// install trusts the binary that the person gives it. A host that has an
+// install of this binary takes it. A different binary needs the signature of
+// the fleet beside it as <bin>.sig, which a controller key of the host
+// endorsed, or the attestation of a release.
+func checkBinary(
+	ctx context.Context,
+	d Deps,
+	bin string,
+	components []install.Part,
+) error {
+	data, err := d.ReadFile(bin)
+	if err != nil {
+		return fmt.Errorf("read this binary: %w", err)
+	}
+	sum := sha256.Sum256(data)
+	have := hex.EncodeToString(sum[:])
+	//nolint:errcheck // a host with no sums has no install, which takes the binary
+	last, _ := d.ReadFile(install.BinarySum)
+	sums := install.Sums(last)
+	if !slices.ContainsFunc(components, func(c install.Part) bool {
+		s, ok := sums[c]
+
+		return ok && s != have
+	}) {
+		return nil
+	}
+	//nolint:errcheck // a binary with no build information has no extension
+	info, _ := d.BuildInfo(bytes.NewReader(data))
+	signed := fleetSigned(d, bin, have, extensions.Built(info))
+	if signed == nil {
+		return nil
+	}
+	release := d.Release(ctx, data)
+	if release == nil {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %w; %w", ErrUnsigned, signed, release)
+}
+
+// fleetSigned is nil when <bin>.sig is a signature of the fleet of the
+// binary with the SHA-256 sum and modules, and a controller key of the host
+// endorsed its build key. The file has the build key, so the host needs no
+// request.
+func fleetSigned(
+	d Deps,
+	bin string,
+	sum string,
+	modules []types.BuildModule,
+) error {
+	data, err := d.ReadFile(bin + ".sig")
+	if err != nil {
+		return fmt.Errorf("no signature: %w", err)
+	}
+	var s types.BuildSignature
+	if err := json.Unmarshal(data, &s); err != nil {
+		return fmt.Errorf("%s.sig is not a signature: %w", bin, err)
+	}
+	var by []pki.PublicKey
+	for _, path := range controllerKeys {
+		if pem, err := d.ReadFile(path); err == nil {
+			if pub, err := pki.ParsePublicKeyPEM(pem); err == nil {
+				by = append(by, pub)
+			}
+		}
+	}
+	if !buildkey.Endorsed(s, by...) {
+		return fmt.Errorf("no controller key of this host endorsed build key %d", s.Key)
+	}
+
+	return buildkey.Check(s, []types.BuildKey{{Number: s.Key, PublicKey: s.PublicKey}}, sum,
+		modules)
 }
 
 // fingerprints are the files of a secret that steps changed, each with the

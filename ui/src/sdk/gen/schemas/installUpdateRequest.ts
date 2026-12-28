@@ -16,6 +16,8 @@ export interface InstallUpdateRequest {
      * @maximum 256
      */
   agent_keys?: InstallUpdateRequestAgentKeys;
+  /** Install the binary of object with no signature of the fleet: a development build. Without it, the agent installs only a binary that a build key of the fleet signed, which osapi cluster apply and osapi xbuild --sign ask for */
+  allow_unsigned?: boolean;
   /**
      * The absolute path of the osapi binary that each unit runs
      * @pattern ^/

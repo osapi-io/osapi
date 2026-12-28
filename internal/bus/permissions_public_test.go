@@ -181,7 +181,8 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 			namespace: "osapi",
 			validateFunc: func(p bus.Permissions, err error) {
 				s.Require().NoError(err)
-				s.Empty(refused(p.Publish,
+				s.Empty(refused(
+					p.Publish,
 					"$JS.API.INFO",
 					"$JS.API.CONSUMER.DURABLE.CREATE.osapi-JOBS.agent-m1",
 					"$JS.API.CONSUMER.CREATE.osapi-JOBS.agent-m1.osapi.jobs.query.host.m1",
@@ -194,6 +195,8 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$JS.API.STREAM.INFO.KV_osapi-reconcile",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.agent-config.m1",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.extensions-denied",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.build-keys",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.build-signature.9b74",
 					"osapi.enroll.request",
 					"osapi.join.renew",
 					"osapi.join.rotate",
@@ -208,6 +211,8 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$KV.osapi-reconcile.lease.hostname",
 					"$KV.osapi-reconcile.agent-config.m1",
 					"$KV.osapi-reconcile.extensions-denied",
+					"$KV.osapi-reconcile.build-keys",
+					"$KV.osapi-reconcile.build-signature.9b74",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.lease.hostname",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.agent-config-version.m1",
 					"$JS.API.CONSUMER.CREATE.KV_osapi-reconcile.x",

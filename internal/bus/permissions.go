@@ -145,11 +145,14 @@ func RolePermissions(
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
-		// The agent reads its signed config and the deny list of the
-		// extensions from the reconcile bucket, and no other key of it: a
-		// lease that it could read or write is the controller's.
+		// The agent reads its signed config, the deny list of the
+		// extensions, and the build keys and the signatures of the fleet from
+		// the reconcile bucket, and no other key of it: a lease that it could
+		// read or write is the controller's.
 		p.readKeys(n.reconcile, AgentConfigPrefix+">")
 		p.readKeys(n.reconcile, ExtensionsDeniedKey)
+		p.readKeys(n.reconcile, BuildKeysKey)
+		p.readKeys(n.reconcile, BuildSignaturePrefix+">")
 		p.consume(n.stream)
 		p.pub[subject(namespace, pki.EnrollRequestSuffix)] = true
 		p.pub[subject(namespace, pki.RenewRequestSuffix)] = true
@@ -418,7 +421,8 @@ const ExtensionsDeniedKey = "extensions-denied"
 
 // BuildKeysKey is the key of the build keys of the fleet in the reconcile
 // bucket, and BuildSignaturePrefix is the start of the key of the signature
-// of a build, before its SHA-256. Only the controller writes them.
+// of a build, before its SHA-256. Only the controller writes them, and the
+// agent role reads them.
 const (
 	BuildKeysKey         = "build-keys"
 	BuildSignaturePrefix = "build-signature."

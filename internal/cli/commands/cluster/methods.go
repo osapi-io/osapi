@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // sudoProgram is the program that runs each command of a host as root,
@@ -93,7 +94,8 @@ func Apply(
 	if err := checkClient(d.FS, path, cli); err != nil {
 		return ApplyOutput{}, err
 	}
-	if err := checkStored(ctx, d, f, cli); err != nil {
+	stored, err := checkStored(ctx, d, f, cli)
+	if err != nil {
 		return ApplyOutput{}, err
 	}
 	key, via, err := keys(d, f.SSH)
@@ -122,6 +124,10 @@ func Apply(
 		return out, err
 	}
 	st := newStore(d, f)
+	st.unsigned = in.AllowUnsigned
+	if !in.AllowUnsigned {
+		st.pre = stored
+	}
 	// auth is what a controller with no NATS on its host takes from NATS, and
 	// natsChanged whether its install changed the host of NATS.
 	var auth []byte
@@ -452,6 +458,7 @@ func apply(
 		args = append(args, "--privileged", strings.Join(enabledOf(h), ","))
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
+	args = append(args, st.unsignedArgs()...)
 	installed, err := runInstall(ctx, sh, h.Address, args, stdin, again)
 	switch {
 	case err != nil:
@@ -551,13 +558,41 @@ func put(
 	if err != nil {
 		return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
-	_, err = run(ctx, sh, host, []string{
+	// A controller that runs signs the binary before the copy, so the install
+	// of a host that has osapi takes it.
+	var sig []byte
+	if st.pre != nil {
+		s, err := st.sign(ctx, st.pre, p)
+		if err != nil {
+			return false, fmt.Errorf("the host %s: %w", host, err)
+		}
+		//nolint:errcheck // a signature has no type that does not marshal
+		sig, _ = json.Marshal(s)
+	}
+	if _, err = run(ctx, sh, host, []string{
 		sudoProgram, "-n", "sh", "-c",
 		"umask 022 && cat > " + binary + ".new && chmod 0755 " + binary + ".new && " +
 			"mv -f " + binary + ".new " + binary,
-	}, data)
+	}, data); err != nil || sig == nil {
+		return err == nil, err
+	}
+	_, err = run(ctx, sh, host, []string{
+		sudoProgram, "-n", "sh", "-c",
+		"umask 022 && cat > " + binary + ".sig.new && mv -f " + binary + ".sig.new " + binary +
+			".sig",
+	}, sig)
 
 	return err == nil, err
+}
+
+// unsignedArgs are the flags of osapi install for a run that installs a
+// development build, with no signature of the fleet.
+func (s *store) unsignedArgs() []string {
+	if !s.unsigned {
+		return nil
+	}
+
+	return []string{"--allow-unsigned"}
 }
 
 // natsAuth is where NATS keeps its keys and the credentials of each role,
@@ -596,6 +631,13 @@ type store struct {
 	// and verifier checks each one of them.
 	attestations []byte
 	verifier     *verify.Verifier
+	// unsigned is a run that installs a development build: it signs nothing.
+	// pre is the controller that answered at the start of the run, which
+	// signs a binary before its copy, and signatures are the signatures of
+	// the run, by platform.
+	unsigned   bool
+	pre        *client.Client
+	signatures map[string]types.BuildSignature
 }
 
 // newStore is the store of a run with the deps d and the file f.
@@ -605,7 +647,7 @@ func newStore(
 ) *store {
 	return &store{
 		d: d, f: f, from: map[string]BinaryResult{}, sums: map[string]string{},
-		data: map[string][]byte{},
+		data: map[string][]byte{}, signatures: map[string]types.BuildSignature{},
 	}
 }
 

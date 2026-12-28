@@ -22,12 +22,17 @@ controller only when the host does not have it. In the config of the agent that
 the host has, it sets the labels of --labels and removes each other label. It
 sets the owner and the mode of each config on each run. A second run changes
 only what drifted, and restarts a component only when its unit, its config or
-this binary changed. To upgrade, replace the binary and run it again. --tracing
-is the OTLP endpoint, host:port, that NATS, the controller and the agent send
-their traces to, and --tracing-tls, --tracing-server-name and --tracing-ca-file
-are the TLS of that connection, as telemetry.tracing.tls of the config of each
-component has them. --dry-run prints each step that it would change, and changes
-nothing.
+this binary changed. To upgrade, replace the binary and run it again. The first
+install trusts this binary. When the host has an install of a different binary,
+this binary must be a release whose attestation verifies, as osapi cluster apply
+checks a release, or have the signature of the fleet beside it as
+&lt;binary&gt;.sig, which a controller key of the host endorsed: osapi xbuild
+--sign writes it, and osapi cluster apply copies it. --allow-unsigned installs a
+development build with neither. --tracing is the OTLP endpoint, host:port, that
+NATS, the controller and the agent send their traces to, and --tracing-tls,
+--tracing-server-name and --tracing-ca-file are the TLS of that connection, as
+telemetry.tracing.tls of the config of each component has them. --dry-run prints
+each step that it would change, and changes nothing.
 
 ```bash
 osapi install [flags]
@@ -41,6 +46,7 @@ osapi install --agent --join - --privileged sysctl,hostname
 osapi install --nats --nats-url tls://192.0.2.10:4222
 osapi install --controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth -
 osapi install --url https://ops.example.com --dry-run
+osapi install --url https://ops.example.com --allow-unsigned
 ```
 
 ## Result
@@ -112,6 +118,7 @@ With `--json`, the command prints:
 | Flag                    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Default |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--agent`               | Install only the agent, which joins the controller of --join                                                                                                                                                                                                                                                                                                                                                                                                         |         |
+| `--allow-unsigned`      | Put this binary in place of the osapi of the host when it is not a release whose attestation verifies, and has no signature of the fleet beside it: a development build                                                                                                                                                                                                                                                                                              |         |
 | `--controller`          | Install only the controller and the agent of its host, with NATS on another host                                                                                                                                                                                                                                                                                                                                                                                     |         |
 | `--dry-run`             | Print each step that the install would change, and change nothing                                                                                                                                                                                                                                                                                                                                                                                                    |         |
 | `--join`                | The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input)                                                                                                                                                                                       |         |

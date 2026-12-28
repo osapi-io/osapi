@@ -29,6 +29,8 @@ $ osapi client agent get --hostname web-01
   [38;2;176;48;176mLabels:[0m             group:web
   [38;2;176;48;176mAge:[0m                2d 3h
   [38;2;176;48;176mVersion:[0m            v1.4.0
+  [38;2;176;48;176mBuild:[0m              built by this fleet, key 2
+  [38;2;176;48;176mBinary SHA-256:[0m     9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
   [38;2;176;48;176mExtensions:[0m         3 differs
   [38;2;176;48;176mExtensions differ:[0m  yes
   [38;2;176;48;176mGohai version:[0m      v1.33.0
@@ -118,6 +120,8 @@ With `--json`, the API's response:
     "family": "debian"
   },
   "version": "v1.4.0",
+  "build": "built by this fleet, key 2",
+  "binary_sha256": "9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809",
   "extension_count": "3 differs",
   "extensions_differ": true,
   "gohai_version": "v1.33.0",

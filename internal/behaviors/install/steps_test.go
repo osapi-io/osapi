@@ -40,6 +40,7 @@ import (
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
@@ -442,7 +443,39 @@ func (s *StepsTestSuite) TestServedInstall() {
 	managed := UpdateInput{
 		Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
 	}
+	// unsigned is in, for a development build.
+	unsigned := in
+	unsigned.AllowUnsigned = true
 	now := time.Date(2026, 12, 20, 9, 4, 44, 0, time.UTC)
+	// key is build key 2 of the fleet, which signed the object of in.
+	key, err := buildkey.Load(context.Background(), memfs.New(), "/keys")
+	s.Require().NoError(err)
+	keys := []types.BuildKey{{Number: 2, PublicKey: key.PublicKey()}}
+	sig := buildkey.Sign(types.BuildSignature{
+		Key: 2, SHA256: in.SHA256, SignedBy: "alice", SignedAt: now,
+		Extensions: []types.BuildModule{},
+	}, key.Sign)
+	// fleet is the store of the fleet, with the signature of the object, the
+	// keys, and an error of each read.
+	fleet := func(got types.BuildSignature, sigErr error, list []types.BuildKey, keysErr error) func(*gomock.Controller) behavior.Builds {
+		return func(ctrl *gomock.Controller) behavior.Builds {
+			b := mocks.NewMockBuilds(ctrl)
+			b.EXPECT().BuildSignature(gomock.Any(), in.SHA256).Return(got, sigErr)
+			if sigErr == nil {
+				b.EXPECT().BuildKeys(gomock.Any()).Return(list, keysErr)
+			}
+
+			return b
+		}
+	}
+	// object is an object store with the binary of in.
+	object := func(ctrl *gomock.Controller) behavior.Objects {
+		o := mocks.NewMockObjects(ctrl)
+		o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
+			Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
+
+		return o
+	}
 	// ranAt is a host that ran a job of the Cluster spec made at text.
 	ranAt := func(text string) func() avfs.VFS {
 		return func() avfs.VFS {
@@ -466,8 +499,11 @@ func (s *StepsTestSuite) TestServedInstall() {
 		created time.Time
 		// objects is the object store of the host; nil is none.
 		objects func(*gomock.Controller) behavior.Objects
-		fs      func() avfs.VFS
-		in      UpdateInput
+		// builds are the build keys and the signatures of the fleet; nil is
+		// none.
+		builds func(*gomock.Controller) behavior.Builds
+		fs     func() avfs.VFS
+		in     UpdateInput
 		// stepErr is what the broker gives back for a step that failed.
 		stepErr error
 		// platform is the platform of the host, for a chain in this process.
@@ -513,16 +549,11 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
-			name: "when the request names an object, the step gets its SHA-256 and the agent " +
-				"removes it after the step",
-			objects: func(ctrl *gomock.Controller) behavior.Objects {
-				o := mocks.NewMockObjects(ctrl)
-				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
-					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
-
-				return o
-			},
-			in: in,
+			name: "when the request names an object that a key of the fleet signed, the step gets " +
+				"its SHA-256 and the agent removes it after the step",
+			objects: object,
+			builds:  fleet(sig, nil, keys, nil),
+			in:      in,
 			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
 				s.Require().NoError(err)
 				s.Equal(in.SHA256, got.SHA256)
@@ -565,7 +596,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 
 				return fs
 			},
-			in: in,
+			in: unsigned,
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
 				s.Require().NoError(err)
 				s.Equal(in.SHA256, got.SHA256)
@@ -586,7 +617,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 
 				return fs
 			},
-			in: in,
+			in: unsigned,
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
 				s.Require().NoError(err)
 				s.Equal(in.SHA256, got.SHA256)
@@ -615,6 +646,63 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
+			name:    "when the request allows a development build, the agent reads no signature",
+			objects: object,
+			in:      unsigned,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Equal(in.SHA256, got.SHA256)
+			},
+		},
+		{
+			name:    "when the host has no store of the signatures, it puts no binary on the host",
+			objects: object,
+			in:      in,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.ErrorIs(err, ErrUnsigned)
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "this host has no store of the signatures of the fleet")
+				s.Nil(got)
+				_, err = fs.Stat(Staged)
+				s.ErrorIs(err, avfs.ErrNoSuchFileOrDir)
+			},
+		},
+		{
+			name:    "when the fleet has no signature of the object, it puts no binary on the host",
+			objects: object,
+			builds:  fleet(types.BuildSignature{}, errBoom, nil, nil),
+			in:      in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, ErrUnsigned)
+				s.ErrorIs(err, errBoom)
+				s.Nil(got)
+			},
+		},
+		{
+			name:    "when the keys of the fleet do not read, it puts no binary on the host",
+			objects: object,
+			builds:  fleet(sig, nil, nil, errBoom),
+			in:      in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, ErrUnsigned)
+				s.ErrorIs(err, errBoom)
+				s.Nil(got)
+			},
+		},
+		{
+			name:    "when the key that signed the object is revoked, it puts no binary on the host",
+			objects: object,
+			builds: fleet(sig, nil, []types.BuildKey{
+				{Number: 2, PublicKey: key.PublicKey(), RevokedAt: now},
+			}, nil),
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, ErrUnsigned)
+				s.ErrorContains(err, "build key 2, which signed the build, is revoked")
+				s.Nil(got)
+			},
+		},
+		{
 			name: "when the state directory of the agent cannot be made, it is the error",
 			objects: func(ctrl *gomock.Controller) behavior.Objects {
 				o := mocks.NewMockObjects(ctrl)
@@ -631,7 +719,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 
 				return fs
 			},
-			in: in,
+			in: unsigned,
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
 				s.Error(err)
 				s.Nil(got)
@@ -755,6 +843,9 @@ func (s *StepsTestSuite) TestServedInstall() {
 			}
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
+			}
+			if tc.builds != nil {
+				h.Builds = tc.builds(ctrl)
 			}
 			ctx := internalbehavior.WithJob(context.Background(), "job-1", "", tc.created)
 			_, err := served{h: h}.Install(ctx, tc.in)

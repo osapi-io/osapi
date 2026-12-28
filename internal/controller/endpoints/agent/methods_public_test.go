@@ -678,12 +678,73 @@ func (s *MethodsPublicTestSuite) TestKeyMismatch() {
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
+	// built is an agent that reports the SHA-256 of its binary.
+	built := &job.AgentInfo{Hostname: "server9", BinarySHA256: "9b74"}
+	// signed gives the fleet the signature sig of the binary, with err, and
+	// the keys, with keysErr, when the signature reads.
+	signed := func(sig types.BuildSignature, err error, keysErr error) func() {
+		return func() {
+			s.jobs.EXPECT().BuildSignature(gomock.Any(), "9b74").Return(sig, err)
+			if err == nil {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).
+					Return([]types.BuildKey{{Number: 2}}, keysErr)
+			}
+		}
+	}
 	tests := []struct {
 		name         string
 		info         *job.AgentInfo
 		err          error
+		setup        func()
 		validateFunc func(agent.Info, error)
 	}{
+		{
+			name:  "when a key of the fleet signed the binary of the agent, it is built by the fleet",
+			info:  built,
+			setup: signed(types.BuildSignature{Key: 2}, nil, nil),
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal("9b74", got.BinarySHA256)
+				s.Equal("built by this fleet, key 2", got.Build)
+			},
+		},
+		{
+			name:  "when the fleet signed a release, it is the release",
+			info:  built,
+			setup: signed(types.BuildSignature{Key: 2, Release: "v1.4.0"}, nil, nil),
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal("release v1.4.0", got.Build)
+			},
+		},
+		{
+			name:  "when the fleet has no signature of the binary, it is not signed",
+			info:  built,
+			setup: signed(types.BuildSignature{}, missing(), nil),
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal("not signed", got.Build)
+			},
+		},
+		{
+			name:  "when the signatures do not read, the build is absent, and the agent is there",
+			info:  built,
+			setup: signed(types.BuildSignature{}, errBoom, nil),
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Empty(got.Build)
+				s.Equal("9b74", got.BinarySHA256)
+			},
+		},
+		{
+			name:  "when the keys do not read, the build is absent",
+			info:  built,
+			setup: signed(types.BuildSignature{Key: 2}, nil, errBoom),
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Empty(got.Build)
+			},
+		},
 		{
 			name: "when the agent has an extension, it is in the answer with how it differs",
 			info: &job.AgentInfo{
@@ -718,6 +779,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.jobs.EXPECT().GetAgent(gomock.Any(), "server9").Return(tc.info, tc.err)
+			if tc.setup != nil {
+				tc.setup()
+			}
 			d := s.deps()
 			d.Extensions = s.binary([]types.Extension{ext("acme.backup", "v0.5.0")})
 

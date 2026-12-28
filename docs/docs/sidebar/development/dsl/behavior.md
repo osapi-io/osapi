@@ -856,6 +856,15 @@ Stored.
 
 Use: Only through the object behavior, which the behavior requires.
 
+### `h.Builds behavior.Builds`
+
+Reads the build keys of the fleet and the signature of a build by its SHA-256,
+which only the controller writes. nil when the agent has no store of them, as in
+the tests.
+
+Use: Only through the install, which checks the signature of a new binary before
+it puts the binary on the host.
+
 ### `h.Settings any, h.Required map[string]any`
 
 The decoded settings of the behavior, which Settings\[T](h) reads, and the

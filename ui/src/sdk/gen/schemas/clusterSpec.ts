@@ -9,6 +9,8 @@ import type { ClusterConfig } from './clusterConfig';
 import type { ClusterHost } from './clusterHost';
 
 export interface ClusterSpec {
+  /** The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed. */
+  allow_unsigned?: boolean;
   /**
      * The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.
      * @maxItems 2

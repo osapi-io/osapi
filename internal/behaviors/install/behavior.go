@@ -234,18 +234,22 @@ var Behavior = behavior.Register(behavior.Define(
 			"when its admin ran sudo osapi agent privileged enable --name install. Thus a list of "+
 			"privileged that is not empty has install: without it, the host takes no later "+
 			"update. With object "+
-			"and sha256, it first copies a new binary from the object store to binary: the agent "+
-			"writes the object in its state directory, and the step checks its SHA-256 as root, "+
+			"and sha256, it first copies a new binary from the object store to binary. The agent "+
+			"checks that a build key of the fleet that is not revoked signed the SHA-256 and "+
+			"each extension of the object, as osapi cluster apply and osapi xbuild --sign ask "+
+			"the controller to: allow_unsigned installs a development build with no signature. "+
+			"The agent writes the object in its state directory, and the step checks its "+
+			"SHA-256 as root, "+
 			"and that it is osapi for the CPU of the host, and copies the bytes that it "+
 			"checked. The controller refuses an object that is not osapi for each host of the "+
 			"target before it sends the job. When the agent of the host runs the update, "+
 			"the step restarts the agent five seconds later, so the agent writes the result of "+
 			"its job first.").
-		Example("Upgrade the agent to a binary from the object store, on a host that has its "+
-			"config",
+		Example("Upgrade the agent to a development build from the object store, which no key "+
+			"of the fleet signed, on a host that has its config",
 			UpdateInput{
 				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
-				SHA256: newSum, Labels: map[string]string{"group": "web"},
+				SHA256: newSum, Labels: map[string]string{"group": "web"}, AllowUnsigned: true,
 			},
 			Result{Changed: true, Restarted: []string{"osapi-agent"}, Steps: []Step{
 				{Behavior: "file", Method: "update", Item: "/usr/local/bin/osapi", Changed: true},

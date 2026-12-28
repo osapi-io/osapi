@@ -76,6 +76,8 @@ type Jobs interface {
 	) error
 	GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error)
 	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
 	SetAgentConfig(
 		ctx context.Context,
 		machineID string,

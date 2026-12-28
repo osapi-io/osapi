@@ -52,6 +52,8 @@ var (
 			Family:       "debian",
 		},
 		Version:          "v1.4.0",
+		Build:            "built by this fleet, key 2",
+		BinarySHA256:     "9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809",
 		GohaiVersion:     "v1.33.0",
 		ExtensionCount:   "3 differs",
 		ExtensionsDiffer: true,
@@ -91,6 +93,8 @@ var (
 			Family:       "rhel",
 		},
 		Version:        "v1.4.0",
+		Build:          "release v1.4.0",
+		BinarySHA256:   "5d0f6c1e2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5",
 		GohaiVersion:   "v1.33.0",
 		ExtensionCount: "3",
 		// 0: the host has none. Absent is an agent that could not read them.

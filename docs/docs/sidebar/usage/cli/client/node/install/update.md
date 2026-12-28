@@ -31,13 +31,16 @@ restart. It runs the chain as root, in the privileged step install of the root
 broker, which is root equivalent: a host runs it only when its admin ran sudo
 osapi agent privileged enable --name install. Thus a list of privileged that is
 not empty has install: without it, the host takes no later update. With object
-and sha256, it first copies a new binary from the object store to binary: the
-agent writes the object in its state directory, and the step checks its SHA-256
-as root, and that it is osapi for the CPU of the host, and copies the bytes that
-it checked. The controller refuses an object that is not osapi for each host of
-the target before it sends the job. When the agent of the host runs the update,
-the step restarts the agent five seconds later, so the agent writes the result
-of its job first.
+and sha256, it first copies a new binary from the object store to binary. The
+agent checks that a build key of the fleet that is not revoked signed the
+SHA-256 and each extension of the object, as osapi cluster apply and osapi
+xbuild --sign ask the controller to: allow_unsigned installs a development build
+with no signature. The agent writes the object in its state directory, and the
+step checks its SHA-256 as root, and that it is osapi for the CPU of the host,
+and copies the bytes that it checked. The controller refuses an object that is
+not osapi for each host of the target before it sends the job. When the agent of
+the host runs the update, the step restarts the agent five seconds later, so the
+agent writes the result of its job first.
 
 ```bash
 osapi client node install update [flags]
@@ -46,17 +49,17 @@ osapi client node install update [flags]
 ## Examples
 
 ```bash
-# Upgrade the agent to a binary from the object store, on a host that has its config
-osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9
+# Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config
+osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9 --allow-unsigned
 ```
 
 ## Result
 
-Upgrade the agent to a binary from the object store, on a host that has its
-config, on one host:
+Upgrade the agent to a development build from the object store, which no key of
+the fleet signed, on a host that has its config, on one host:
 
 ```ansi
-$ osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9
+$ osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9 --allow-unsigned
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  file, group, user, group, directory, directory, directory, directory, director…  osapi-agent
@@ -67,7 +70,7 @@ $ osapi client node install update --target web-01 --components agent --binary /
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node install update --target _all --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9
+$ osapi client node install update --target _all --components agent --binary /usr/local/bin/osapi --labels group=web --object osapi-1.1.0 --sha256 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9 --allow-unsigned
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mSTEPS                                                                            [0m[38;2;10;143;176mRESTARTED[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  file, group, user, group, directory, directory, directory, directory, director…  osapi-agent
@@ -243,9 +246,9 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                                                            | On the host                                                                                                                                                  |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Upgrade the agent to a binary from the object store, on a host that has its config | writes `/usr/local/bin/osapi`: `osapi 1.1.0`; writes `/var/lib/osapi/osapi.sha256`: `agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9` |
+| Example                                                                                                                         | On the host                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config | writes `/usr/local/bin/osapi`: `osapi 1.1.0`; writes `/var/lib/osapi/osapi.sha256`: `agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9` |
 
 The command fails in these cases:
 
@@ -288,6 +291,7 @@ It needs the `install:write` permission.
 | Flag                    | Description                                                                                                                                                                                                                                                   | Default |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--agent-keys`          | With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text                                                                                                                                                |         |
+| `--allow-unsigned`      | Install the binary of object with no signature of the fleet: a development build. Without it, the agent installs only a binary that a build key of the fleet signed, which osapi cluster apply and osapi xbuild --sign ask for                                |         |
 | `--binary`              | The absolute path of the osapi binary that each unit runs (required)                                                                                                                                                                                          |         |
 | `--components`          | The components to install: nats, controller and agent (nats, controller, agent) (required)                                                                                                                                                                    |         |
 | `--controller-keys`     | With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text                                                                                                                                           |         |

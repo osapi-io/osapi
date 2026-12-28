@@ -539,4 +539,204 @@ func (s *BuildKeyPublicTestSuite) TestKeyStatement() {
 	}
 }
 
+func (s *BuildKeyPublicTestSuite) TestCheck() {
+	backup := types.BuildModule{
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:abc=",
+	}
+	tests := []struct {
+		name         string
+		change       func(sig *types.BuildSignature, keys []types.BuildKey)
+		sum          string
+		modules      []types.BuildModule
+		validateFunc func(err error)
+	}{
+		{
+			name:    "when the key of the fleet signed the binary and its modules, it is valid",
+			sum:     "9b74",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the fleet does not have the key, it is not valid",
+			change: func(sig *types.BuildSignature, _ []types.BuildKey) {
+				sig.Key = 9
+			},
+			sum:     "9b74",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.EqualError(err, "the fleet has no build key 9, which signed the build")
+			},
+		},
+		{
+			name: "when the key is revoked, it is not valid",
+			change: func(_ *types.BuildSignature, keys []types.BuildKey) {
+				keys[1].RevokedAt = at
+			},
+			sum:     "9b74",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.EqualError(err, "build key 2, which signed the build, is revoked")
+			},
+		},
+		{
+			name:    "when the binary has another SHA-256, it is not valid",
+			sum:     "0000",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.EqualError(err, "the signature is of the SHA-256 9b74, not of 0000")
+			},
+		},
+		{
+			name: "when the binary has other extensions, it is not valid",
+			sum:  "9b74",
+			validateFunc: func(err error) {
+				s.EqualError(err, "the signature names other extensions than the binary has")
+			},
+		},
+		{
+			name: "when the statement changed after the signature, it is not valid",
+			change: func(sig *types.BuildSignature, _ []types.BuildKey) {
+				sig.SignedBy = "mallory"
+			},
+			sum:     "9b74",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.EqualError(err, "build key 2 did not sign the build")
+			},
+		},
+		{
+			name: "when a different key of the fleet has the number, it is not valid",
+			change: func(_ *types.BuildSignature, keys []types.BuildKey) {
+				keys[1].PublicKey = keys[0].PublicKey
+			},
+			sum:     "9b74",
+			modules: []types.BuildModule{backup},
+			validateFunc: func(err error) {
+				s.EqualError(err, "build key 2 did not sign the build")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			one, _ := s.loaded()
+			two, _ := s.loaded()
+			keys := []types.BuildKey{
+				{Number: 1, PublicKey: one.PublicKey()},
+				{Number: 2, PublicKey: two.PublicKey()},
+			}
+			sig := buildkey.Sign(types.BuildSignature{
+				Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at,
+				Extensions: []types.BuildModule{backup},
+			}, two.Sign)
+			if tc.change != nil {
+				tc.change(&sig, keys)
+			}
+
+			tc.validateFunc(buildkey.Check(sig, keys, tc.sum, tc.modules))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestEndorsed() {
+	tests := []struct {
+		name         string
+		change       func(sig *types.BuildSignature)
+		by           func(controller pki.PublicKey) []pki.PublicKey
+		validateFunc func(ok bool)
+	}{
+		{
+			name: "when the controller key endorsed the build key, it is endorsed",
+			by: func(controller pki.PublicKey) []pki.PublicKey {
+				return []pki.PublicKey{{1, 2}, controller}
+			},
+			validateFunc: func(ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when no key of the host endorsed it, it is not endorsed",
+			by:   func(pki.PublicKey) []pki.PublicKey { return []pki.PublicKey{{1, 2}} },
+			validateFunc: func(ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:   "when the number of the key changed, it is not endorsed",
+			change: func(sig *types.BuildSignature) { sig.Key = 3 },
+			by:     func(controller pki.PublicKey) []pki.PublicKey { return []pki.PublicKey{controller} },
+			validateFunc: func(ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name: "when the host has no controller key, it is not endorsed",
+			by:   func(pki.PublicKey) []pki.PublicKey { return nil },
+			validateFunc: func(ok bool) {
+				s.False(ok)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			controller, _ := s.loaded()
+			build, _ := s.loaded()
+			sig := buildkey.Endorse(types.BuildSignature{Key: 2},
+				types.BuildKey{Number: 2, PublicKey: build.PublicKey()}, controller.Sign)
+			if tc.change != nil {
+				tc.change(&sig)
+			}
+
+			tc.validateFunc(buildkey.Endorsed(sig, tc.by(controller.PublicKey())...))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestWords() {
+	keys := []types.BuildKey{{Number: 1, RevokedAt: at}, {Number: 2}}
+	tests := []struct {
+		name         string
+		sig          types.BuildSignature
+		validateFunc func(got string)
+	}{
+		{
+			name: "when a key of the fleet signed a release, it is the release",
+			sig:  types.BuildSignature{Key: 2, Release: "v1.4.0"},
+			validateFunc: func(got string) {
+				s.Equal("release v1.4.0", got)
+			},
+		},
+		{
+			name: "when a key of the fleet signed a build, it is the fleet and the key",
+			sig:  types.BuildSignature{Key: 2},
+			validateFunc: func(got string) {
+				s.Equal("built by this fleet, key 2", got)
+			},
+		},
+		{
+			name: "when the key is revoked, it says so, also for a release",
+			sig:  types.BuildSignature{Key: 1, Release: "v1.4.0"},
+			validateFunc: func(got string) {
+				s.Equal("signed by key 1, which is revoked", got)
+			},
+		},
+		{
+			name: "when the fleet does not have the key, it says so",
+			sig:  types.BuildSignature{Key: 9},
+			validateFunc: func(got string) {
+				s.Equal("signed by key 9, which the fleet does not have", got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(buildkey.Words(tc.sig, keys))
+		})
+	}
+}
+
 func TestBuildKeyPublicTestSuite(t *testing.T) { suite.Run(t, new(BuildKeyPublicTestSuite)) }

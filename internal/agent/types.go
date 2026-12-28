@@ -126,6 +126,9 @@ type Agent struct {
 	// version is the build version of the agent binary, from SetVersion. It
 	// is in the started event of each job and in the registration.
 	version string
+	// binarySum is the SHA-256 of the agent binary, which Start reads, for
+	// the registration.
+	binarySum string
 	// fileLabels are the labels of the agent's config file, which the
 	// labels of the controller's config are laid over.
 	fileLabels map[string]string
