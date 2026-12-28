@@ -549,6 +549,18 @@ var Spec = guide.Spec{
 			When: "For the secret group. A handler reads the metadata of a key from List, so that no method reads a value that it does not give.",
 		},
 		{
+			Kind: KindDeps,
+			Name: "Key",
+			Does: "The build key of this controller, the *buildkey.Key that startBuildKey loads or makes at the start: its public key, a signature with it, and a new key in its place. The private key stays in the key directory. A test gives a mockgen mock.",
+			When: "For the build group, which signs a build and rotates the build key of the controller.",
+		},
+		{
+			Kind: KindDeps,
+			Name: "Controller",
+			Does: "Signs with the controller key, the pki.Manager of enrollment: the endorsement of a build key, so a host that trusts the controller key trusts the build key. A test gives a mockgen mock.",
+			When: "For the build group, whose signature of a build has the endorsement of its build key.",
+		},
+		{
 			Kind: KindTag,
 			Name: `param:"Name"`,
 			Does: "Makes a path field a shared parameter: the spec has it once, under components.parameters.Name, and each operation refers to it.",

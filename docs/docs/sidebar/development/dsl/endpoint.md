@@ -703,6 +703,24 @@ vault.Set that the controller opens at startup.
 Use: For the secret group. A handler reads the metadata of a key from List, so
 that no method reads a value that it does not give.
 
+### `Key`
+
+The build key of this controller, the \*buildkey.Key that startBuildKey loads or
+makes at the start: its public key, a signature with it, and a new key in its
+place. The private key stays in the key directory. A test gives a mockgen mock.
+
+Use: For the build group, which signs a build and rotates the build key of the
+controller.
+
+### `Controller`
+
+Signs with the controller key, the pki.Manager of enrollment: the endorsement of
+a build key, so a host that trusts the controller key trusts the build key. A
+test gives a mockgen mock.
+
+Use: For the build group, whose signature of a build has the endorsement of its
+build key.
+
 ## Tags on input and output fields
 
 ### `param:"Name"`
