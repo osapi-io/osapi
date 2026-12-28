@@ -60,9 +60,10 @@ var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 // reserved are the names that the files of a new module use beside the
 // package of the part: the packages that its test imports, the locals of
 // the test and the builtins that it calls. A part with such a name does
-// not compile, and no package can import a part named main.
+// not compile, and no package can import a part named main. generate
+// skips each package named gen, so a part named gen has no gen package.
 var reserved = []string{
-	"context", "error", "extensiontest", "main", "new", "reconciler",
+	"context", "error", "extensiontest", "gen", "main", "new", "reconciler",
 	"s", "string", "suite", "tc", "testing", "tests",
 }
 

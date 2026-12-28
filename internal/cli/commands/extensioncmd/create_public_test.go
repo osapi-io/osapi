@@ -268,6 +268,11 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			wantErr: `the files of a new module use "extensiontest", so it cannot be the Go package`,
 		},
 		{
+			name:    "when the name is gen, a package that generate skips, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.gen", Kind: "behavior"},
+			wantErr: `the files of a new module use "gen", so it cannot be the Go package`,
+		},
+		{
 			name:    "when the name is main, which no package can import, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.main", Kind: "behavior"},
 			wantErr: `the files of a new module use "main", so it cannot be the Go package`,
