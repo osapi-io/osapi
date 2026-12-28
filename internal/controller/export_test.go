@@ -308,6 +308,11 @@ func ExportClusterDeps(
 	return clusterDeps(handlerDeps{log: log, cluster: store})
 }
 
+// ExportBinarySHA256 is binarySHA256.
+func ExportBinarySHA256() string {
+	return binarySHA256()
+}
+
 // ExportRunningBuild is runningBuild.
 func ExportRunningBuild(
 	log *slog.Logger,

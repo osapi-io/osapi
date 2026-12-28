@@ -23,6 +23,7 @@ package buildkey_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	iofs "io/fs"
 	"testing"
 	"time"
@@ -31,8 +32,11 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/buildkey/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -811,6 +815,81 @@ func (s *BuildKeyPublicTestSuite) TestEndorsed() {
 			}
 
 			tc.validateFunc(buildkey.Endorsed(sig, tc.by(controller.PublicKey())...))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestOf() {
+	const sum = "9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809"
+	keys := []types.BuildKey{{Number: 2}}
+	tests := []struct {
+		name         string
+		sha256       string
+		setupMock    func(m *mocks.MockSignatures)
+		validateFunc func(got string)
+	}{
+		{
+			name:   "when a key of the fleet signed the binary, it is the words of the key",
+			sha256: sum,
+			setupMock: func(m *mocks.MockSignatures) {
+				m.EXPECT().BuildSignature(gomock.Any(), sum).
+					Return(types.BuildSignature{Key: 2}, nil)
+				m.EXPECT().BuildKeys(gomock.Any()).Return(keys, nil)
+			},
+			validateFunc: func(got string) {
+				s.Equal("built by this fleet, key 2", got)
+			},
+		},
+		{
+			name:   "when the fleet has no signature of the binary, it is not signed",
+			sha256: sum,
+			setupMock: func(m *mocks.MockSignatures) {
+				m.EXPECT().BuildSignature(gomock.Any(), sum).
+					Return(types.BuildSignature{}, fmt.Errorf("get: %w", job.ErrNotFound))
+			},
+			validateFunc: func(got string) {
+				s.Equal("not signed", got)
+			},
+		},
+		{
+			name:   "when the signatures do not read, it is empty",
+			sha256: sum,
+			setupMock: func(m *mocks.MockSignatures) {
+				m.EXPECT().BuildSignature(gomock.Any(), sum).
+					Return(types.BuildSignature{}, errors.New("the bucket is down"))
+			},
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name:   "when the keys do not read, it is empty",
+			sha256: sum,
+			setupMock: func(m *mocks.MockSignatures) {
+				m.EXPECT().BuildSignature(gomock.Any(), sum).
+					Return(types.BuildSignature{Key: 2}, nil)
+				m.EXPECT().BuildKeys(gomock.Any()).Return(nil, errors.New("the bucket is down"))
+			},
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name:      "when the binary reports no SHA-256, it is empty and reads nothing",
+			setupMock: func(*mocks.MockSignatures) {},
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			m := mocks.NewMockSignatures(ctrl)
+			tc.setupMock(m)
+
+			tc.validateFunc(buildkey.Of(context.Background(), m, tc.sha256))
 		})
 	}
 }

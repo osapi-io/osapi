@@ -276,6 +276,61 @@ describe("AgentPage", () => {
     expect(screen.getByText("1 day, 2 hours, 5 minutes")).toBeTruthy();
     expect(screen.queryByText("Up:")).toBeNull();
   });
+  test("the version has who built the binary beside it, and gohai has its version", async () => {
+    agent = {
+      ...base,
+      version: "v1.4.0",
+      build: "built by this fleet, key 2",
+      gohai_version: "v1.33.0",
+    };
+    show();
+    await loaded();
+    expect(screen.getByText("v1.4.0", { exact: false }).textContent).toBe(
+      "v1.4.0 · built by this fleet, key 2",
+    );
+    expect(screen.getByText("v1.33.0")).toBeTruthy();
+  });
+
+  test("the extensions of the host are one table, with the count and the flag of the API", async () => {
+    agent = {
+      ...base,
+      extension_count: "2 differs",
+      extensions_differ: true,
+      extensions: [
+        {
+          name: "acme.raid",
+          kind: "collector",
+          module: "github.com/acme/gohai-raid",
+          module_version: "v1.2.0",
+          sum_status: "verified",
+        },
+        {
+          name: "acme.backup",
+          kind: "behavior",
+          module: "github.com/acme/osapi-backup",
+          module_version: "v0.4.0",
+          sum_status: "private",
+          differs: "the controller has v0.5.0",
+        },
+      ],
+    };
+    show();
+    await loaded();
+    expect(screen.getByText("2 differs").className).toContain(
+      "text-status-pending",
+    );
+    expect(screen.getByText("acme.raid").closest("tr")!.textContent).toContain(
+      "collector",
+    );
+    expect(screen.getByText("the controller has v0.5.0")).toBeTruthy();
+  });
+
+  test("a host with no extension has no table of them", async () => {
+    show();
+    await loaded();
+    expect(screen.queryByText("Extensions")).toBeNull();
+  });
+
   test("the overview has the FIPS mode and the first certificate to expire", async () => {
     agent = {
       ...base,

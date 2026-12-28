@@ -239,7 +239,10 @@ export function Dashboard() {
             controllerEntry.parts && `${controllerEntry.parts} parts`,
             `age ${formatUptime(health.uptime)}`,
             version(health.version, details),
+            controllerEntry.build,
             controllerEntry.fips_mode && `FIPS ${controllerEntry.fips_mode}`,
+            controllerEntry.extensions?.length &&
+              `extensions ${controllerEntry.extensions.map((e) => e.name).join(", ")}`,
           ].filter(Boolean),
           to: controllerPage ?? "#controller",
         },

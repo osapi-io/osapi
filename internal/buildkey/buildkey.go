@@ -36,6 +36,7 @@ import (
 
 	"github.com/avfs/avfs"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -303,6 +304,40 @@ func Endorsed(
 	return slices.ContainsFunc(by, func(pub pki.PublicKey) bool {
 		return pki.Verified(pub, KeyStatement(s.Key, s.PublicKey), s.Endorsement)
 	})
+}
+
+// Signatures read the signatures and the build keys of the fleet: the job
+// client.
+type Signatures interface {
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+}
+
+// Of is who built the binary whose SHA-256 is sha256, as Words say it, or
+// not signed when the fleet has no signature of it. It is "" when sha256 is
+// "", or when s cannot be read: the API gives the words beside a version,
+// so a store that does not read leaves them out.
+func Of(
+	ctx context.Context,
+	s Signatures,
+	sha256 string,
+) string {
+	if sha256 == "" {
+		return ""
+	}
+	sig, err := s.BuildSignature(ctx, sha256)
+	switch {
+	case errors.Is(err, job.ErrNotFound):
+		return "not signed"
+	case err != nil:
+		return ""
+	}
+	keys, err := s.BuildKeys(ctx)
+	if err != nil {
+		return ""
+	}
+
+	return Words(sig, keys)
 }
 
 // Words say who built the binary of s for a person, from s and keys, the

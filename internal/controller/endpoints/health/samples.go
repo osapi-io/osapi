@@ -93,6 +93,8 @@ var (
 				CPUPercent:   1.2,
 				MemBytes:     52428800,
 				Version:      sampleVersion,
+				Build:        "release " + sampleVersion,
+				BinarySHA256: "9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809",
 				Address:      "0.0.0.0:8080",
 				FIPS:         "off",
 				FIPSMode:     types.FIPSOff,

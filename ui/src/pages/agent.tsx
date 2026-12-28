@@ -31,6 +31,7 @@ import { FIPSBadge } from "@/components/domain/fips-badge";
 import { TLSListeners } from "@/components/domain/tls-section";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
+import { ExtensionTable } from "@/components/domain/extension-table";
 
 /**
  * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
@@ -214,7 +215,18 @@ function Overview({ agent }: { agent: AgentInfo }) {
       "Fingerprint",
       agent.fingerprint && <CopyField label="" value={agent.fingerprint} />,
     ],
-    ["Version", agent.version],
+    [
+      "Version",
+      agent.version && (
+        <span>
+          {agent.version}
+          {agent.build && (
+            <span className="text-text-muted"> · {agent.build}</span>
+          )}
+        </span>
+      ),
+    ],
+    ["Gohai version", agent.gohai_version],
     [
       "Labels",
       agent.labels && Object.keys(agent.labels).length > 0 && (
@@ -282,6 +294,22 @@ function Overview({ agent }: { agent: AgentInfo }) {
           <KVList pairs={pairs} />
         </CardContent>
       </Card>
+
+      {agent.extensions?.length ? (
+        <section>
+          <SectionLabel>
+            Extensions{" "}
+            <span
+              className={
+                agent.extensions_differ ? "text-status-pending" : undefined
+              }
+            >
+              {agent.extension_count}
+            </span>
+          </SectionLabel>
+          <ExtensionTable rows={agent.extensions} />
+        </section>
+      ) : null}
 
       {agent.crypto?.listeners?.length ? (
         <section>

@@ -141,6 +141,8 @@ type ComponentEntry struct {
 	NATS *natsconn.Connection
 	// Extensions are the extensions of the binary of a controller.
 	Extensions []types.Extension
+	// BinarySHA256 is the SHA-256 of the binary of a controller.
+	BinarySHA256 string
 }
 
 // ClosureMetricsProvider implements MetricsProvider using function closures.

@@ -405,6 +405,9 @@ type ComponentRegistration struct {
 	Extensions []types.Extension `json:"extensions,omitempty"`
 	// GohaiVersion is the version of gohai in the binary of a controller.
 	GohaiVersion string `json:"gohai_version,omitempty"`
+	// BinarySHA256 is the SHA-256 of the binary of a controller, which the
+	// API looks up in the signatures of the fleet. It is not signed.
+	BinarySHA256 string `json:"binary_sha256,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.

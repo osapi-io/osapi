@@ -148,7 +148,7 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			},
 		},
 		{
-			name: "when the component has extensions, the registration has them and gohai",
+			name: "when the component has extensions, the registration has them, gohai and the SHA-256",
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
 				Component: "controller", Process: s.mockProcess, SubComponents: none,
@@ -157,6 +157,7 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 				}},
 				GohaiVersion: "v1.33.0",
+				BinarySHA256: "9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809",
 			}),
 			setupMock: func() {
 				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
@@ -171,6 +172,10 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 				}}, reg.Extensions)
 				s.Equal("v1.33.0", reg.GohaiVersion)
+				s.Equal(
+					"9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809",
+					reg.BinarySHA256,
+				)
 			},
 		},
 		{

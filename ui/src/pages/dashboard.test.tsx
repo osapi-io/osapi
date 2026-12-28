@@ -230,6 +230,37 @@ describe("Dashboard", () => {
     );
   });
 
+  test("the Controller row has who built its binary and its extensions, from the API", () => {
+    health = {
+      ...base,
+      registry: [
+        {
+          ...base.registry![0],
+          build: "built by this fleet, key 2",
+          extensions: [
+            {
+              name: "acme.backup",
+              kind: "endpoint",
+              module: "github.com/acme/osapi-backup",
+              module_version: "v0.5.0",
+            },
+            {
+              name: "acme.disk",
+              kind: "behavior",
+              module: "github.com/acme/osapi-disk",
+              module_version: "v0.1.0",
+            },
+          ],
+        },
+      ],
+    };
+    show();
+    expect(healthRows()).toContainEqual([
+      "Controllercontroller-11/1 parts· age 1h 20m· v0.3.1· built by this fleet, key 2· FIPS off· extensions acme.backup, acme.disk",
+      "/controller/controller-1",
+    ]);
+  });
+
   test("the Certificates row says one expired from the expiry of the API", () => {
     allowed = ["ListPKICerts"];
     // Less than a day after it expired, days_left is 0.

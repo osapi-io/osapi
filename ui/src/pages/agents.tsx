@@ -11,7 +11,7 @@ import { useAgents } from "@/hooks/use-agents";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
 import { useTLS } from "@/hooks/use-tls";
-import { formatAgeSince } from "@/lib/format";
+import { formatAgeSince, shortVersion } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
 import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
 
@@ -137,6 +137,36 @@ export function Agents() {
             a.os_info ? (
               <span className="whitespace-nowrap">
                 {a.os_info.distribution} {a.os_info.version}
+              </span>
+            ) : (
+              dash
+            ),
+        },
+        {
+          header: "Version",
+          cell: (a) =>
+            a.version ? (
+              <span className="whitespace-nowrap" title={a.version}>
+                {shortVersion(a.version)}
+                {a.build && (
+                  <span className="text-text-muted"> · {a.build}</span>
+                )}
+              </span>
+            ) : (
+              dash
+            ),
+        },
+        {
+          header: "Extensions",
+          // The API gives the count and the flag, such as 3 differs.
+          cell: (a) =>
+            a.extension_count ? (
+              <span
+                className={
+                  a.extensions_differ ? "text-status-pending" : undefined
+                }
+              >
+                {a.extension_count}
               </span>
             ) : (
               dash

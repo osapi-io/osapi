@@ -381,14 +381,15 @@ func newMetricsProvider(
 						continue
 					}
 					entry = health.ComponentEntry{
-						Type:       reg.Type,
-						Hostname:   reg.Hostname,
-						Status:     string(types.AgentReady),
-						Age:        cli.FormatAge(time.Since(reg.StartedAt)),
-						Version:    reg.Version,
-						Crypto:     reg.Crypto,
-						NATS:       reg.NATS,
-						Extensions: reg.Extensions,
+						Type:         reg.Type,
+						Hostname:     reg.Hostname,
+						Status:       string(types.AgentReady),
+						Age:          cli.FormatAge(time.Since(reg.StartedAt)),
+						Version:      reg.Version,
+						Crypto:       reg.Crypto,
+						NATS:         reg.NATS,
+						Extensions:   reg.Extensions,
+						BinarySHA256: reg.BinarySHA256,
 					}
 					for _, c := range reg.Conditions {
 						if c.Status {
