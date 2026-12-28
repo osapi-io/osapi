@@ -17,6 +17,7 @@ internal/skills/resources/
     osapi/
     osapi-operations/
     osapi-sdk/
+    write-an-extension/
   dev-skills/              the skills for a person who changes osapi
     build-a-behavior/
       SKILL.md             the frontmatter and the procedure

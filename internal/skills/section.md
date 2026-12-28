@@ -13,6 +13,8 @@ copy them here.
 - Run osapi itself: the osapi-operations skill.
 - Write a Go program that uses osapi: the osapi-sdk skill, and
   `osapi sdk spec get`.
+- Write an extension: the write-an-extension skill, and
+  `osapi extension spec get`.
 
 `osapi skill install` writes this section and the skills. Run it again after an
 upgrade of osapi. `osapi skill install --check` fails when they do not agree

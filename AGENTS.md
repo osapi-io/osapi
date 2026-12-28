@@ -58,6 +58,7 @@ a command into a skill.
 | [osapi](internal/skills/resources/skills/osapi/SKILL.md)                               | Read and change hosts through osapi                                       |
 | [osapi-operations](internal/skills/resources/skills/osapi-operations/SKILL.md)         | Run osapi itself: start it, configure it, make tokens, find what is wrong |
 | [osapi-sdk](internal/skills/resources/skills/osapi-sdk/SKILL.md)                       | Write a Go program that uses the osapi SDK                                |
+| [write-an-extension](internal/skills/resources/skills/write-an-extension/SKILL.md)     | Write an extension in a module outside osapi, and build osapi with it     |
 | [build-a-behavior](internal/skills/resources/dev-skills/build-a-behavior/SKILL.md)     | Build or change a behavior                                                |
 | [break-a-behavior](internal/skills/resources/dev-skills/break-a-behavior/SKILL.md)     | Attack the root declarations of a behavior                                |
 | [build-an-endpoint](internal/skills/resources/dev-skills/build-an-endpoint/SKILL.md)   | Build or change an endpoint group of the controller                       |
