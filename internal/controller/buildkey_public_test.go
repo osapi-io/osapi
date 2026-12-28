@@ -22,6 +22,8 @@ package controller_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -29,9 +31,14 @@ import (
 
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
@@ -45,16 +52,35 @@ type BuildKeyPublicTestSuite struct {
 
 	ctrl *gomock.Controller
 	jobs *jobmocks.MockJobClient
+	// spans are the spans that a row ended, and previous is the tracer
+	// provider of the process before the row.
+	spans    *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
 
 func (s *BuildKeyPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.jobs = jobmocks.NewMockJobClient(s.ctrl)
+	s.spans = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
 }
 
 func (s *BuildKeyPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
 	controller.ResetHostnameFn()
+	otel.SetTracerProvider(s.previous)
+}
+
+// secret is the private key of the build key in dir, as hex and as
+// base64: the forms that a leak of it in an entry or a span has.
+func (s *BuildKeyPublicTestSuite) secret(
+	dir string,
+) string {
+	data, err := os.ReadFile(filepath.Join(dir, "build.skey"))
+	s.Require().NoError(err)
+
+	return hex.EncodeToString(data) + "\n" + base64.StdEncoding.EncodeToString(data)
 }
 
 // recorded is an audit writer that keeps each entry.
@@ -91,9 +117,20 @@ func (s *BuildKeyPublicTestSuite) TestStartBuildKey() {
 				s.Equal("ops-01", list[1].Controller)
 				s.Equal([]byte(key.PublicKey()), list[1].PublicKey)
 				// A rotation of the key writes its entry at once too.
+				made := s.secret(dir)
 				s.Require().NoError(key.Make(context.Background()))
 				s.Len(log.entries, 2)
 				s.NoFileExists(filepath.Join(dir, "audit.pending"))
+				var creates int
+				for _, sp := range s.spans.Ended() {
+					if sp.Name() == "pki.key.create" {
+						creates++
+					}
+				}
+				s.Equal(2, creates)
+				// No entry and no span has the private key of the make or of the
+				// rotation.
+				s.Empty(audittest.Leaks(made+"\n"+s.secret(dir), log.entries, s.spans.Ended()))
 			},
 		},
 		{

@@ -236,6 +236,8 @@ func (s *BuildPublicTestSuite) TestChangeBuildKeys() {
 				s.Require().NoError(err)
 				s.Equal([]types.BuildKey{key2}, written)
 				s.Equal(codes.Unset, s.span("build.key.update").Status().Code)
+				// The span has no key.
+				s.Empty(s.span("build.key.update").Attributes())
 			},
 		},
 		{
@@ -374,8 +376,9 @@ func (s *BuildPublicTestSuite) TestBuildSignature() {
 			validateFunc: func(got types.BuildSignature, err error) {
 				s.Require().NoError(err)
 				s.Equal(signature, got)
-				s.Contains(s.span("build.signature.get").Attributes(),
-					attribute.String("osapi.sha256", "9b74c989"))
+				// The span has no key and no signature.
+				s.Equal([]attribute.KeyValue{attribute.String("osapi.sha256", "9b74c989")},
+					s.span("build.signature.get").Attributes())
 			},
 		},
 		{
