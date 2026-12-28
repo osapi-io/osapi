@@ -39,13 +39,14 @@ var (
 	sampleSeen    = time.Date(2026, time.January, 15, 9, 59, 52, 0, time.UTC)
 
 	sampleWeb01 = Info{
-		Hostname:     sampleHostname,
-		MachineID:    "d530664edc1c431eb5ef1e9dfd6617a5",
-		State:        types.AgentReady,
-		Labels:       map[string]string{"group": "web"},
-		StartedAt:    sampleStarted,
-		RegisteredAt: sampleSeen,
-		LoadAverage:  &LoadAverageResponse{OneMin: 0.32, FiveMin: 0.28, FifteenMin: 0.25},
+		Hostname:       sampleHostname,
+		MachineID:      "d530664edc1c431eb5ef1e9dfd6617a5",
+		State:          types.AgentReady,
+		Labels:         map[string]string{"group": "web"},
+		ReportedLabels: map[string]string{"env": "dev"},
+		StartedAt:      sampleStarted,
+		RegisteredAt:   sampleSeen,
+		LoadAverage:    &LoadAverageResponse{OneMin: 0.32, FiveMin: 0.28, FifteenMin: 0.25},
 		OSInfo: &OSInfoResponse{
 			Distribution: "Ubuntu",
 			Version:      "24.04",

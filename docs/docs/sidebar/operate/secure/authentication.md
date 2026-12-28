@@ -101,7 +101,9 @@ The controller compares the target of each request with the scope:
   above it. `group:web` covers `group:web` and `group:web.dev`. It does not
   cover `group:webapp`.
 - A host target is in the scope when the scope names the host. It is also in the
-  scope when the agent of the host has a label that the scope covers.
+  scope when the agent of the host has a label that the scope covers. Only a
+  label of its join token or of the controller's config of the agent counts. A
+  label that only the agent reports does not.
 - `_all` and `_any` are never in a scope, because they reach hosts outside it.
 
 A request to a target outside the scope gets `403 Forbidden`, and no job goes to

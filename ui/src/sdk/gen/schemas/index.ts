@@ -17,6 +17,7 @@ export * from './agentDetail';
 export * from './agentInfo';
 export * from './agentInfoFacts';
 export * from './agentInfoLabels';
+export * from './agentInfoReportedLabels';
 export * from './agentJobStatus';
 export * from './agentState';
 export * from './agentStats';

@@ -6,6 +6,7 @@
  */
 import type { AgentInfoFacts } from './agentInfoFacts';
 import type { AgentInfoLabels } from './agentInfoLabels';
+import type { AgentInfoReportedLabels } from './agentInfoReportedLabels';
 import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
 import type { Extension } from './extension';
@@ -67,7 +68,7 @@ export interface AgentInfo {
   kernel_version?: string;
   /** Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement. */
   key_stored?: boolean;
-  /** Key-value labels configured on the agent. */
+  /** The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. */
   labels?: AgentInfoLabels;
   load_average?: LoadAverageResponse;
   /** The permanent machine identifier. */
@@ -87,6 +88,8 @@ export interface AgentInfo {
   primary_interface?: string;
   /** When the agent last refreshed its heartbeat. */
   registered_at?: string;
+  /** The labels that the agent reports and that the controller does not count: a key that neither its join token nor the controller's config sets, or a different value. */
+  reported_labels?: AgentInfoReportedLabels;
   /** Network routing table entries. */
   routes?: RouteResponse[];
   /** Init system. */

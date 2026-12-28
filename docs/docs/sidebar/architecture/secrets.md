@@ -90,9 +90,12 @@ stores the job (`request` in `internal/job/client`, and `internal/secret/seal`):
    ciphertext and the tag.
 2. It seals the job key to the encryption key of each agent that the target can
    reach, with HPKE, in the suite of the key of that agent. `job.Recipients`
-   gives the agents: each agent that takes jobs for `_all`, `_any` or a label,
-   and the agent of one host. The admission store gives the encryption key of
-   each agent.
+   gives the agents: each agent that takes jobs for `_all` or `_any`, for a
+   label each agent that takes jobs and whose signed registration has the label,
+   and the agent of one host. The label of an agent counts only when its join
+   token or the controller's config of the agent gives it, so the controller
+   seals no job key to an agent by a label that only the agent reports. The
+   admission store gives the encryption key of each agent.
 3. The operation of the job has `sealed_keys`, a map from machine ID to the
    sealed job key. Each sealed key has its own encapsulation. The controller
    signs the job as before, so an agent knows that the controller sealed it.

@@ -43,6 +43,9 @@ With `--json`, the API's response:
       "labels": {
         "group": "web"
       },
+      "reported_labels": {
+        "env": "dev"
+      },
       "started_at": "2026-01-13T07:00:00Z",
       "load_average": {
         "1min": 0.32,

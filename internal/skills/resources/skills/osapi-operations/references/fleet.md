@@ -13,6 +13,14 @@ osapi agent collector get --name <name> --json
 osapi agent collector spec get --json           # the parts of a collector
 ```
 
+`labels` of `agent list --json` and `agent get --json` are the labels that
+count: the labels of the join token of the agent, then the labels of
+`agent config update` over them. They select the hosts of a label target, the
+agents that open the secrets of a job, and the hosts of the scope of a token or
+a vault. `reported_labels` are the labels that the agent reports and that the
+controller does not count, such as a label of its `agent.labels` with a key that
+neither sets.
+
 `agent get --json` has `gohai_version` and `extensions`: each extension of the
 binary of the agent, as `osapi extension list --json` gives it, with
 `sum_status`. The API compares the list with the list of the controller that

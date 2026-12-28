@@ -418,7 +418,10 @@ through `controller.nats.*` and `agent.nats.*`, which must point at the server
 and use the same `namespace` as `nats.server.namespace`.
 
 An agent's name is `agent.hostname`, or the host's own name when that is empty.
-Its `agent.labels`, at most five, are what a `group:web` style target matches.
+Its `agent.labels`, at most five, are the labels that it consumes jobs on. A
+`group:web` style target matches only the labels that the controller counts: the
+labels of the join token of the agent, then the labels of
+`osapi client agent config update` over them (`references/fleet.md`).
 
 The agent reads the facts of its host through the gohai collectors of its
 binary. A gohai extension is a collector of a module outside gohai, such as

@@ -243,6 +243,20 @@ function Overview({ agent }: { agent: AgentInfo }) {
         </span>
       ),
     ],
+    // The agent reports these labels, and the controller does not count them.
+    [
+      "Reported labels",
+      agent.reported_labels &&
+        Object.keys(agent.reported_labels).length > 0 && (
+          <span className="flex flex-wrap gap-1">
+            {Object.entries(agent.reported_labels).map(([k, v]) => (
+              <Chip key={k} className="border-dashed">
+                {k}:{v}
+              </Chip>
+            ))}
+          </span>
+        ),
+    ],
     ["Age", agent.started_at && formatAgeSince(agent.started_at)],
     ["Uptime", agent.uptime],
     ["Load", agent.load_average?.["1min"].toFixed(2)],

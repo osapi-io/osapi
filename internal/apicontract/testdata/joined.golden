@@ -235,6 +235,7 @@ schema AgentInfo.package_mgr = string
 schema AgentInfo.pending_changes = integer
 schema AgentInfo.primary_interface = string
 schema AgentInfo.registered_at = string/date-time
+schema AgentInfo.reported_labels = map[string]
 schema AgentInfo.routes = [RouteResponse]
 schema AgentInfo.service_mgr = string
 schema AgentInfo.started_at = string/date-time

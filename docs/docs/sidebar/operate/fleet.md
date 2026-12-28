@@ -60,6 +60,16 @@ give the labels again when you change only a setting. Each update increments the
 version of the config. `agent list` shows the version that each agent applied,
 as `config_version`.
 
+The controller counts only the labels of the join token of the agent, and the
+labels of this config over them. These labels select the hosts of a label
+target, the agents that open the secrets of a job, and the hosts of the scope of
+a token or a vault. The controller decides them, because they decide who gets a
+secret. A label that only the agent reports, such as a label of `agent.labels`
+with a key that neither sets, is a reported label. The controller does not count
+it. `osapi client agent get` shows the labels that count as `Labels`, and the
+other labels as `Reported labels`, `reported_labels` in its JSON. A registration
+that the admitted key of the agent did not sign has no labels that count.
+
 The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.
 
