@@ -160,7 +160,7 @@ func result(
 	platform := goos + "/" + cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH)
 	next := []Step{
 		{Step: path + " version"},
-		{Step: path + " agent extension validate"},
+		{Step: path + " extension validate"},
 	}
 	// binaries of a cluster file has only the platforms of the hosts, which
 	// are Linux.

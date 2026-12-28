@@ -35,6 +35,25 @@ It requires and calls a behavior of the kit with its types, from
 code, and `osapi xbuild` builds a binary with it. A command group is not a part
 of an extension. [osapi#1064] has the design of extensions.
 
+The name of a part of an extension is `<vendor>.<name>`, such as `acme.hello`. A
+built-in name has no dot, so the two cannot clash, and the vendor is not the
+name of a built-in. The dot stays in each name that can hold it:
+
+| Name           | For `acme.hello`                                                    |
+| -------------- | ------------------------------------------------------------------- |
+| Route          | `/api/node/{hostname}/acme.hello`, and `/api/acme.hello` of a group |
+| Permission     | `acme.hello:read`                                                   |
+| Command        | `osapi client node acme.hello get`                                  |
+| Setting        | `behaviors.acme.hello.<key>`, `OSAPI_BEHAVIORS_ACME_HELLO_<KEY>`    |
+| Run of a plan  | `acme.hello.get`                                                    |
+| Go name        | `AcmeHello`                                                         |
+| Key of a store | `status.acme_tick` of the reconciler `acme.tick`                    |
+
+A Go name has no dot. A key of the reconcile bucket of NATS cuts at a dot, so
+the dot of a name there is `_`, which no name has. Thus the map has an inverse.
+A behavior of an extension is on the API, as a built-in is:
+`osapi xbuild --with` is the choice to have it.
+
 You build a built-in in an osapi checkout: a clone of `osapi-io/osapi`, whose
 `go.mod` is the module `github.com/osapi-io/osapi`. `osapi dsl behavior create`
 and the other `create` commands write only there, and refuse a different

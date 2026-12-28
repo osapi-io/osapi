@@ -1,0 +1,103 @@
+# Get
+
+Print each part of an extension, what it does and when to use it.
+
+Each part, by kind: the parts that an extension can have, its name, the steps
+from a new module to a build, and the checks. The last kind is what osapi does
+not support yet: stop there, and tell the person. --json has the kinds, each
+with its terms.
+
+```bash
+osapi extension spec get
+```
+
+## Examples
+
+```bash
+osapi extension spec get
+osapi extension spec get --json
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi extension spec get
+[1;38;2;0;213;255mParts:[0m
+  [1mbehavior[0m
+    One thing that osapi manages on a host, written on
+    pkg/sdk/extension/behavior as a built-in is. Its definition gives its
+    routes, its commands, its permissions, its part of the API spec and its
+    audit entries. osapi dsl behavior spec get has each part of the DSL.
+    [38;2;138;138;138mUse: To read or change a thing on a host that no built-in behavior has.[0m
+
+  [1mendpoint[0m
+    A group of endpoints of the controller, written on
+    pkg/sdk/extension/endpoint as a built-in is. osapi dsl endpoint spec get
+    has each part of the DSL.
+    [38;2;138;138;138mUse: For a request that the controller answers itself, with no job on a[0m
+    [38;2;138;138;138mhost.[0m
+
+  [1mreconciler[0m
+    A loop of the controller that makes an observed state equal to a desired
+    state, written on pkg/sdk/extension/reconciler as a built-in is. osapi
+    dsl reconciler spec get has each part of the DSL.
+    [38;2;138;138;138mUse: For work that runs again and again, such as a check each minute.[0m
+
+  [1mcollector[0m
+    A gohai extension: a collector whose fact the agent keeps next to its
+    built-in facts. Its module pins gohai, and go tool gohai extension spec
+    get has each part of it.
+    [38;2;138;138;138mUse: To read a fact of a host that no collector of gohai has.[0m
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "kinds": [
+    {
+      "kind": "part",
+      "title": "Parts",
+      "terms": [
+        {
+          "kind": "part",
+          "name": "behavior",
+          "does": "One thing that osapi manages on a host, written on pkg/sdk/extension/behavior as a built-in is. Its definition gives its routes, its commands, its permissions, its part of the API spec and its audit entries. osapi dsl behavior spec get has each part of the DSL.",
+          "when": "To read or change a thing on a host that no built-in behavior has."
+        },
+        {
+          "kind": "part",
+          "name": "endpoint",
+          "does": "A group of endpoints of the controller, written on pkg/sdk/extension/endpoint as a built-in is. osapi dsl endpoint spec get has each part of the DSL.",
+          "when": "For a request that the controller answers itself, with no job on a host."
+        },
+        {
+          "kind": "part",
+          "name": "reconciler",
+          "does": "A loop of the controller that makes an observed state equal to a desired state, written on pkg/sdk/extension/reconciler as a built-in is. osapi dsl reconciler spec get has each part of the DSL.",
+          "when": "For work that runs again and again, such as a check each minute."
+        },
+        {
+          "kind": "part",
+          "name": "collector",
+          "does": "A gohai extension: a collector whose fact the agent keeps next to its built-in facts. Its module pins gohai, and go tool gohai extension spec get has each part of it.",
+          "when": "To read a fact of a host that no collector of gohai has."
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](../../output.md) tells how the result is printed, and what `--json`
+gives.

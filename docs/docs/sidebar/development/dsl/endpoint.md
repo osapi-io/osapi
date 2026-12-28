@@ -1241,12 +1241,11 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 ## Not supported yet
 
-### `Extensions`
+### `Deps of an extension`
 
-An endpoint in a module other than osapi. osapi loads no endpoint from a
-different module, and the packages that one needs are under internal/. Build
-each endpoint in an osapi checkout, whose go.mod is the module
-github.com/osapi-io/osapi.
+An endpoint group of an extension whose Deps has a field. The controller gives
+deps only to the built-in groups, and stops when a group has none. A group of an
+extension uses a Deps with no field.
 
 Use: Stop, and tell the person what is missing. osapi-io/osapi#1064 has the
 design.

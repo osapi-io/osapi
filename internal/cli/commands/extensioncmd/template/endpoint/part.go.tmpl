@@ -1,0 +1,42 @@
+// Package {{.Package}} is the endpoint group {{.Name}} of the controller.
+package {{.Package}}
+
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// Group is the definition of {{.Name}}.
+var Group = endpoint.Register(endpoint.Define(
+	"{{.Name}}", "The {{.Package}} of the controller",
+	endpoint.Area(types.AreaFleet),
+	endpoint.Uses[Deps](),
+	endpoint.Get[ListInput, List]("list").
+		Handle(Get).
+		Describe("List the {{.Package}}").
+		Example(""),
+))
+
+// Deps is what the handlers use.
+type Deps struct{}
+
+// ListInput is the input of list.
+type ListInput struct{}
+
+// List is the {{.Package}} of the controller.
+type List struct {
+	_ struct{} `schema:"{{.Type}}List"`
+
+	Items []string `json:"items" doc:"The items."`
+}
+
+// Get lists the {{.Package}}.
+func Get(
+	_ context.Context,
+	_ Deps,
+	_ ListInput,
+) (List, error) {
+	return List{Items: []string{"hello"}}, nil
+}

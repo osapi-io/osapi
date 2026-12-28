@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package greet is the endpoint group acmegreet of the controller.
+// Package greet is the endpoint group acme.greet of the controller.
 package greet
 
 import (
@@ -28,9 +28,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Group is the definition of acmegreet.
+// Group is the definition of acme.greet.
 var Group = endpoint.Register(endpoint.Define(
-	"acmegreet", "The greetings of the controller",
+	"acme.greet", "The greetings of the controller",
 	endpoint.Area(types.AreaFleet),
 	endpoint.Uses[Deps](),
 	endpoint.Get[ListInput, List]("list").

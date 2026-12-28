@@ -27,7 +27,7 @@ type Deps struct {
 	// Build is the build of the binary, which the release sets with
 	// -ldflags in cmd/.
 	Build func() Info
-	// Extensions are the extensions of the binary: the gohai extensions of
-	// gohai's extension list.
+	// Extensions are the extensions of the binary, as osapi extension list
+	// gives them.
 	Extensions func() ([]collectors.Item, error)
 }

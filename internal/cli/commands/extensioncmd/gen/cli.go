@@ -9,8 +9,80 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
 )
 
+var extensionListCmd = &cobra.Command{
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension list\n\x1b[1;38;2;0;213;255mExtensions (4):\x1b[0m\n  \x1b[38;2;10;143;176mNAME        \x1b[0m\x1b[38;2;10;143;176mKIND        \x1b[0m\x1b[38;2;10;143;176mMODULE                       \x1b[0m\x1b[38;2;10;143;176mMODULE VERSION\x1b[0m\n  \x1b[1macme.raid\x1b[0m   collector   github.com/acme/gohai-raid   v1.2.0\n  \x1b[1macme.hello\x1b[0m  behavior    github.com/acme/osapi-hello  v0.4.0\n  \x1b[1macme.greet\x1b[0m  endpoint    github.com/acme/osapi-hello  v0.4.0\n  \x1b[1macme.tick\x1b[0m   reconciler  github.com/acme/osapi-hello  v0.4.0\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"acme.raid\",\n      \"kind\": \"collector\",\n      \"module\": \"github.com/acme/gohai-raid\",\n      \"module_version\": \"v1.2.0\"\n    },\n    {\n      \"name\": \"acme.hello\",\n      \"kind\": \"behavior\",\n      \"module\": \"github.com/acme/osapi-hello\",\n      \"module_version\": \"v0.4.0\"\n    },\n    {\n      \"name\": \"acme.greet\",\n      \"kind\": \"endpoint\",\n      \"module\": \"github.com/acme/osapi-hello\",\n      \"module_version\": \"v0.4.0\"\n    },\n    {\n      \"name\": \"acme.tick\",\n      \"kind\": \"reconciler\",\n      \"module\": \"github.com/acme/osapi-hello\",\n      \"module_version\": \"v0.4.0\"\n    }\n  ]\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi extension list\n  osapi extension list --json",
+	Long:        "Each extension that the binary has: each collector of gohai, then each\nbehavior, endpoint group and reconciler of osapi, with the module and the\nversion of the module that it comes from, from the build information of\nthe binary. A module of a directory, such as a --with <package>=<dir> of\nosapi xbuild, has the version (devel). osapi version lists the same\nextensions.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		return command.Run(cmd, extensioncmd.Group, "list", extensioncmd.ListInput{})
+	},
+	Short: "List the extensions: kind, module and module version",
+	Use:   "list",
+}
+
+var extensionGetCmd = &cobra.Command{
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension get --name acme.hello\n\x1b[1;38;2;0;213;255mExtension:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m            acme.hello\n  \x1b[38;2;10;143;176mKind:\x1b[0m            behavior\n  \x1b[38;2;10;143;176mModule:\x1b[0m          github.com/acme/osapi-hello\n  \x1b[38;2;10;143;176mModule version:\x1b[0m  v0.4.0\n  \x1b[38;2;10;143;176mPrivileged:\x1b[0m      yes\n\n\x1b[1;38;2;255;0;255mMore (2):\x1b[0m\n  \x1b[38;2;176;48;176mSTEP\x1b[0m\n  osapi dsl behavior get --name acme.hello\n  osapi dsl behavior privileges get --name acme.hello\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"acme.hello\",\n  \"kind\": \"behavior\",\n  \"module\": \"github.com/acme/osapi-hello\",\n  \"module_version\": \"v0.4.0\",\n  \"privileged\": true,\n  \"more\": [\n    {\n      \"step\": \"osapi dsl behavior get --name acme.hello\"\n    },\n    {\n      \"step\": \"osapi dsl behavior privileges get --name acme.hello\"\n    }\n  ]\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi extension get --name acme.hello\n  osapi extension get --name acme.raid --json",
+	Long:        "Privileged is whether the extension needs the privileges of root: a\nbehavior that reaches root, or a collector with a read that only root can\ndo. A collector has the fields of its fact and what it reads on each\nplatform. More are the commands that show the rest of a part of osapi.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		name, _ := cmd.Flags().GetString("name")
+
+		return command.Run(cmd, extensioncmd.Group, "get", extensioncmd.GetInput{Name: name})
+	},
+	Short: "Show an extension: its kind, its module, whether it needs root, and its fact",
+	Use:   "get",
+}
+
+var extensionSpecGetCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Result: "The command prints:\n\n```ansi\n$ osapi extension spec get\n\x1b[1;38;2;0;213;255mParts:\x1b[0m\n  \x1b[1mbehavior\x1b[0m\n    One thing that osapi manages on a host, written on\n    pkg/sdk/extension/behavior as a built-in is. Its definition gives its\n    routes, its commands, its permissions, its part of the API spec and its\n    audit entries. osapi dsl behavior spec get has each part of the DSL.\n    \x1b[38;2;138;138;138mUse: To read or change a thing on a host that no built-in behavior has.\x1b[0m\n\n  \x1b[1mendpoint\x1b[0m\n    A group of endpoints of the controller, written on\n    pkg/sdk/extension/endpoint as a built-in is. osapi dsl endpoint spec get\n    has each part of the DSL.\n    \x1b[38;2;138;138;138mUse: For a request that the controller answers itself, with no job on a\x1b[0m\n    \x1b[38;2;138;138;138mhost.\x1b[0m\n\n  \x1b[1mreconciler\x1b[0m\n    A loop of the controller that makes an observed state equal to a desired\n    state, written on pkg/sdk/extension/reconciler as a built-in is. osapi\n    dsl reconciler spec get has each part of the DSL.\n    \x1b[38;2;138;138;138mUse: For work that runs again and again, such as a check each minute.\x1b[0m\n\n  \x1b[1mcollector\x1b[0m\n    A gohai extension: a collector whose fact the agent keeps next to its\n    built-in facts. Its module pins gohai, and go tool gohai extension spec\n    get has each part of it.\n    \x1b[38;2;138;138;138mUse: To read a fact of a host that no collector of gohai has.\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"kinds\": [\n    {\n      \"kind\": \"part\",\n      \"title\": \"Parts\",\n      \"terms\": [\n        {\n          \"kind\": \"part\",\n          \"name\": \"behavior\",\n          \"does\": \"One thing that osapi manages on a host, written on pkg/sdk/extension/behavior as a built-in is. Its definition gives its routes, its commands, its permissions, its part of the API spec and its audit entries. osapi dsl behavior spec get has each part of the DSL.\",\n          \"when\": \"To read or change a thing on a host that no built-in behavior has.\"\n        },\n        {\n          \"kind\": \"part\",\n          \"name\": \"endpoint\",\n          \"does\": \"A group of endpoints of the controller, written on pkg/sdk/extension/endpoint as a built-in is. osapi dsl endpoint spec get has each part of the DSL.\",\n          \"when\": \"For a request that the controller answers itself, with no job on a host.\"\n        },\n        {\n          \"kind\": \"part\",\n          \"name\": \"reconciler\",\n          \"does\": \"A loop of the controller that makes an observed state equal to a desired state, written on pkg/sdk/extension/reconciler as a built-in is. osapi dsl reconciler spec get has each part of the DSL.\",\n          \"when\": \"For work that runs again and again, such as a check each minute.\"\n        },\n        {\n          \"kind\": \"part\",\n          \"name\": \"collector\",\n          \"does\": \"A gohai extension: a collector whose fact the agent keeps next to its built-in facts. Its module pins gohai, and go tool gohai extension spec get has each part of it.\",\n          \"when\": \"To read a fact of a host that no collector of gohai has.\"\n        }\n      ]\n    }\n  ]\n}\n```",
+		command.SubKey: "spec",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi extension spec get\n  osapi extension spec get --json",
+	Long:    "Each part, by kind: the parts that an extension can have, its name, the\nsteps from a new module to a build, and the checks. The last kind is what\nosapi does not support yet: stop there, and tell the person. --json has\nthe kinds, each with its terms.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		return command.Run(cmd, extensioncmd.Group, "spec get", extensioncmd.SpecInput{})
+	},
+	Short: "Print each part of an extension, what it does and when to use it",
+	Use:   "get",
+}
+
+var extensionValidateCmd = &cobra.Command{
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension validate\n\x1b[1;38;2;0;213;255mValidation:\x1b[0m\n  \x1b[38;2;10;143;176mExtensions:\x1b[0m  4\n  \x1b[38;2;10;143;176mValid:\x1b[0m       yes\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"extensions\": 4,\n  \"valid\": true\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi extension validate\n  osapi extension validate --json",
+	Long:        "It checks each behavior, endpoint group and reconciler of an extension\nwith the rules of osapi dsl behavior, endpoint and reconciler validate,\nand each collector with the rules of gohai extension validate. It prints\neach problem with its extension, its kind and its rule, then the fix of\neach rule, and exits 1 when a rule fails.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		return command.Run(cmd, extensioncmd.Group, "validate", extensioncmd.ValidateInput{})
+	},
+	Short: "Check every extension of this binary against the rules of its kind",
+	Use:   "validate",
+}
+
+var extensionCreateCmd = &cobra.Command{
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension create --name acme.hello --kind behavior\n\x1b[1;38;2;0;213;255mCreate:\x1b[0m\n  \x1b[38;2;10;143;176mName:\x1b[0m    acme.hello\n  \x1b[38;2;10;143;176mKind:\x1b[0m    behavior\n  \x1b[38;2;10;143;176mModule:\x1b[0m  example.com/acme/osapi-hello\n  \x1b[38;2;10;143;176mDir:\x1b[0m     acme-hello\n  \x1b[38;2;10;143;176mFiles:\x1b[0m   .github/workflows/test.yml, extension.go, go.mod, hello/hello.go, hello/hello_public_test.go\n\n\x1b[1;38;2;255;0;255mNext (4):\x1b[0m\n  \x1b[38;2;176;48;176mSTEP\x1b[0m\n  cd acme-hello && go tool osapi extension generate\n  go test ./...\n  git add each file, and commit\n  osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"name\": \"acme.hello\",\n  \"kind\": \"behavior\",\n  \"module\": \"example.com/acme/osapi-hello\",\n  \"dir\": \"acme-hello\",\n  \"files\": [\n    \".github/workflows/test.yml\",\n    \"extension.go\",\n    \"go.mod\",\n    \"hello/hello.go\",\n    \"hello/hello_public_test.go\"\n  ],\n  \"next\": [\n    {\n      \"step\": \"cd acme-hello \\u0026\\u0026 go tool osapi extension generate\"\n    },\n    {\n      \"step\": \"go test ./...\"\n    },\n    {\n      \"step\": \"git add each file, and commit\"\n    },\n    {\n      \"step\": \"osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello\"\n    }\n  ]\n}\n```"},
+	Args:        cobra.NoArgs,
+	Example:     "  osapi extension create --name acme.hello --kind behavior\n  osapi extension create --name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json",
+	Long:        "It writes a module with one part of the kind: go.mod, with a tool\ndirective that pins osapi, the definition of the part and its test, a\npackage that imports the part, for osapi xbuild --with, and a CI workflow\nthat fails on stale generated code. Then it runs go mod tidy, so the go\ncommand must be on PATH. It refuses a directory that has one of the\nfiles. Then run go tool osapi extension generate, and go test ./...\npasses with no change.\n\nThe module requires the version of this osapi. go get cannot fetch the\nversion of a development build of osapi: give --osapi-path for a\ncheckout of osapi, or --osapi-version for a release.\n\nA collector is a gohai extension, so gohai extension create writes its\nmodule, which pins gohai.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		name, _ := cmd.Flags().GetString("name")
+		kind, _ := cmd.Flags().GetString("kind")
+		dir, _ := cmd.Flags().GetString("dir")
+		module, _ := cmd.Flags().GetString("module")
+		oSAPIVersion, _ := cmd.Flags().GetString("osapi-version")
+		oSAPIPath, _ := cmd.Flags().GetString("osapi-path")
+
+		return command.Run(cmd, extensioncmd.Group, "create", extensioncmd.CreateInput{Name: name, Kind: kind, Dir: dir, Module: module, OSAPIVersion: oSAPIVersion, OSAPIPath: oSAPIPath})
+	},
+	Short: "Write an extension module: the part, its test, a tool directive and CI",
+	Use:   "create",
+}
+
 var extensionGenerateCmd = &cobra.Command{
-	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension generate\n\x1b[1;38;2;0;213;255mGenerate:\x1b[0m\n  \x1b[38;2;10;143;176mModule:\x1b[0m     github.com/acme/osapi-hello\n  \x1b[38;2;10;143;176mDir:\x1b[0m        /home/alice/osapi-hello\n  \x1b[38;2;10;143;176mosapi:\x1b[0m      v1.4.0\n  \x1b[38;2;10;143;176mGenerated:\x1b[0m  github.com/acme/osapi-hello/greet/gen, github.com/acme/osapi-hello/hello/gen\n\n\x1b[1;38;2;255;0;255mParts (3):\x1b[0m\n  \x1b[38;2;176;48;176mKIND            \x1b[0m\x1b[38;2;176;48;176mNAME\x1b[0m\n  behavior        \x1b[1macme.hello\x1b[0m\n  endpoint group  \x1b[1macmegreet\x1b[0m\n  reconciler      \x1b[1macme-tick\x1b[0m\n\n\x1b[1;38;2;255;209;0mNext (3):\x1b[0m\n  \x1b[38;2;176;143;0mSTEP\x1b[0m\n  go test ./...\n  git add each gen directory, and commit\n  osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"module\": \"github.com/acme/osapi-hello\",\n  \"dir\": \"/home/alice/osapi-hello\",\n  \"osapi\": \"v1.4.0\",\n  \"parts\": [\n    {\n      \"kind\": \"behavior\",\n      \"name\": \"acme.hello\"\n    },\n    {\n      \"kind\": \"endpoint group\",\n      \"name\": \"acmegreet\"\n    },\n    {\n      \"kind\": \"reconciler\",\n      \"name\": \"acme-tick\"\n    }\n  ],\n  \"generated\": [\n    \"github.com/acme/osapi-hello/greet/gen\",\n    \"github.com/acme/osapi-hello/hello/gen\"\n  ],\n  \"next\": [\n    {\n      \"step\": \"go test ./...\"\n    },\n    {\n      \"step\": \"git add each gen directory, and commit\"\n    },\n    {\n      \"step\": \"osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello\"\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi extension generate\n\x1b[1;38;2;0;213;255mGenerate:\x1b[0m\n  \x1b[38;2;10;143;176mModule:\x1b[0m     github.com/acme/osapi-hello\n  \x1b[38;2;10;143;176mDir:\x1b[0m        /home/alice/osapi-hello\n  \x1b[38;2;10;143;176mosapi:\x1b[0m      v1.4.0\n  \x1b[38;2;10;143;176mGenerated:\x1b[0m  github.com/acme/osapi-hello/greet/gen, github.com/acme/osapi-hello/hello/gen\n\n\x1b[1;38;2;255;0;255mParts (3):\x1b[0m\n  \x1b[38;2;176;48;176mKIND        \x1b[0m\x1b[38;2;176;48;176mNAME\x1b[0m\n  behavior    \x1b[1macme.hello\x1b[0m\n  endpoint    \x1b[1macme.greet\x1b[0m\n  reconciler  \x1b[1macme.tick\x1b[0m\n\n\x1b[1;38;2;255;209;0mNext (3):\x1b[0m\n  \x1b[38;2;176;143;0mSTEP\x1b[0m\n  go test ./...\n  git add each gen directory, and commit\n  osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"module\": \"github.com/acme/osapi-hello\",\n  \"dir\": \"/home/alice/osapi-hello\",\n  \"osapi\": \"v1.4.0\",\n  \"parts\": [\n    {\n      \"kind\": \"behavior\",\n      \"name\": \"acme.hello\"\n    },\n    {\n      \"kind\": \"endpoint\",\n      \"name\": \"acme.greet\"\n    },\n    {\n      \"kind\": \"reconciler\",\n      \"name\": \"acme.tick\"\n    }\n  ],\n  \"generated\": [\n    \"github.com/acme/osapi-hello/greet/gen\",\n    \"github.com/acme/osapi-hello/hello/gen\"\n  ],\n  \"next\": [\n    {\n      \"step\": \"go test ./...\"\n    },\n    {\n      \"step\": \"git add each gen directory, and commit\"\n    },\n    {\n      \"step\": \"osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello\"\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi extension generate\n  osapi extension generate --dir ../osapi-hello --json",
 	Long:        "An extension module defines its behaviors and its endpoint groups on\npkg/sdk/extension, as osapi defines its own. The generators of osapi\nwrite the gen package of each: the endpoint group of a behavior, its\nspec, its routes, its decoders, its commands and their tests. Run it in\nthe directory of the go.mod of the module, and commit what it writes,\nas osapi commits its own generated code.\n\nA generator sees only the parts that its own program links. Thus the\ncommand builds a program of the generators that links each package of\nthe module, with the builder of osapi xbuild, and runs it. It runs two\npasses, because the second reads the endpoint group of each behavior,\nwhich the gen package of the first registers. The program links the\nosapi that the module requires: its version, or the directory of a\nreplace. Thus the module pins osapi with a tool directive, and runs\ngo tool osapi extension generate. The go command must be on PATH.\n\nThe first pass links each package of the module that imports no gen\npackage of the module, such as the package of a behavior. The second\npass also links the gen packages that the first wrote. Neither links a\npackage that imports a gen package, such as the package that osapi\nxbuild --with names.\n\nIt refuses a module that registers no part. A module whose parts have\nno generated code, such as one with only a reconciler, has nothing to\ngenerate, and gets only the step of osapi xbuild.\n\nIt prints the module, the osapi that it generated with, the parts of\nthe module, each gen package, and the steps after it. It writes no audit entry: it changes no\nhost and no store of osapi. With tracing on, the run is a span\nextension.generate, with a span for each run of the go command and each\npass.",
@@ -24,6 +96,16 @@ var extensionGenerateCmd = &cobra.Command{
 }
 
 func init() {
+	extensionGetCmd.Flags().String("name", "", "The extension, <vendor>.<name>, from osapi extension list")
+	_ = extensionGetCmd.MarkFlagRequired("name")
+	extensionCreateCmd.Flags().String("name", "", "The name of the extension, <vendor>.<name>, such as acme.hello")
+	_ = extensionCreateCmd.MarkFlagRequired("name")
+	extensionCreateCmd.Flags().String("kind", "", "The kind of the extension: behavior, endpoint, reconciler or collector")
+	_ = extensionCreateCmd.MarkFlagRequired("kind")
+	extensionCreateCmd.Flags().String("dir", "", "The directory to write, which has no go.mod (default: <vendor>-<name>)")
+	extensionCreateCmd.Flags().String("module", "", "The module path of the extension (default: example.com/<vendor>/osapi-<name>, or gohai-<name> for a collector)")
+	extensionCreateCmd.Flags().String("osapi-version", "", "The version of osapi that the module requires (default: the version of this osapi)")
+	extensionCreateCmd.Flags().String("osapi-path", "", "A checkout of osapi, which the module uses with a replace directive")
 	extensionGenerateCmd.Flags().String("dir", ".", "A directory of the extension module, such as the directory of its go.mod")
-	command.AddCommands(extensioncmd.Group, extensionGenerateCmd)
+	command.AddCommands(extensioncmd.Group, extensionListCmd, extensionGetCmd, extensionSpecGetCmd, extensionValidateCmd, extensionCreateCmd, extensionGenerateCmd)
 }

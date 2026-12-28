@@ -222,8 +222,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: guide.KindNotYet,
-			Name: "Extensions",
-			Does: "A reconciler in a module other than osapi. An extension has behaviors and endpoint groups, and no reconciler. Build each reconciler in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
+			Name: "Deps of an extension",
+			Does: "A reconciler of an extension that takes deps, or that runs in an agent or in the NATS server. The controller gives deps only to the built-in reconcilers, and an agent and a NATS server run only their built-in reconcilers. A reconciler of an extension runs in the controller, with a Deps that has no field.",
 			When: guide.StopWhen,
 		},
 	},

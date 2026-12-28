@@ -9,8 +9,8 @@ osapi version --json
 The output has the build of this binary: `version`, `commit`, `tree_state`,
 `build_date`, `go_version` and `platform`. It also has `extensions`, with an
 item for each extension that the binary has. An item has `name`, `kind`,
-`module` and `module_version`, as in `osapi agent extension list --json`. A
-release has no extension, so `extensions` is `[]`.
+`module` and `module_version`, as in `osapi extension list --json`. A release
+has no extension, so `extensions` is `[]`.
 
 [`osapi version`](https://osapi-io.github.io/osapi/sidebar/usage/cli/version)
 has the table and the JSON.
@@ -44,12 +44,56 @@ platform with no path when the binary that runs it has extensions.
 [`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild) has
 the flags and the JSON.
 
+## The extensions of a binary
+
+```bash
+osapi extension list --json                   # each extension: name, kind, module, version
+osapi extension get --name acme.hello --json  # one extension: privileged, the fact of a collector
+osapi extension spec get --json               # the parts of an extension, and what is not built
+osapi extension validate --json               # each problem of each extension, with its fix
+```
+
+An extension is a behavior, an endpoint group or a reconciler of osapi, or a
+collector of gohai, that a build of `osapi xbuild` compiles in. Its name is
+`<vendor>.<name>`, such as `acme.hello`, and no built-in name has a dot. The dot
+stays in its route, its permission, its command and its setting:
+`/api/node/{hostname}/acme.hello`, `acme.hello:read` and
+`behaviors.acme.hello.<key>`. A behavior of an extension is on the API, as a
+built-in is.
+
+These commands read the extensions of the binary that runs them. An item of
+`list` has `name`, `kind`, `module` and `module_version`. `kind` is `behavior`,
+`endpoint`, `reconciler` or `collector`. `get` adds `privileged`, which is
+`true` when the extension needs the privileges of root, the `fields` and the
+`reads` of the fact of a collector, and `more`, the commands that show the rest
+of a part of osapi. `validate` checks each part with the rules of its kind, and
+exits 1 when one breaks a rule.
+
+[`osapi extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/list),
+[`osapi extension get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/get),
+[`osapi extension spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/spec/get)
+and
+[`osapi extension validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/validate)
+have the tables and the JSON.
+
 ## The code of an extension
 
 ```bash
+osapi extension create --name acme.hello --kind behavior --json  # a new module
 go tool osapi extension generate --json                # in the module of the extension
 osapi extension generate --dir ../osapi-hello --json
 ```
+
+`osapi extension create` writes a module with one part of the kind: `behavior`,
+`endpoint`, `reconciler` or `collector`. The module has the definition of the
+part and its test, a `tool` directive that pins osapi, a package that imports
+the part, and a CI workflow. Then the command runs `go mod tidy`. The module
+requires the version of this osapi. A development build of osapi has no version
+that `go get` can fetch: give `--osapi-path` for a checkout, or
+`--osapi-version`. gohai writes the module of a collector, which pins gohai. The
+output has `files` and `next`, the steps after the command.
+[`osapi extension create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/create)
+has the flags and the JSON.
 
 `osapi extension generate` runs the generators of osapi on the behaviors and the
 endpoint groups of an extension module, as osapi runs them on its own. It writes

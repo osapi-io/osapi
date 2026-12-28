@@ -108,6 +108,18 @@ func Lookup(
 	return registry[name]
 }
 
+// RegisteredBy is the package that registered the behavior with name, or
+// "" when no package registered it. osapi extension list reads it for the
+// module of an extension's behavior.
+func RegisteredBy(
+	name string,
+) string {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	return registeredBy[name]
+}
+
 // Reset empties the registry. Tests use it to start from nothing.
 func Reset() {
 	mu.Lock()

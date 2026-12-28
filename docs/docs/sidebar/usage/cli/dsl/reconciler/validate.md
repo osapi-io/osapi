@@ -8,7 +8,10 @@ each rule, and exits 1 when a rule fails.
 The rules:
 
 - `name`: The name is lower case letters, digits and hyphens, and starts with a
-  letter. Fix: Rename the reconciler, such as hostname or stale-machine.
+  letter. The name of an extension's reconciler is &lt;vendor&gt;.&lt;name&gt;:
+  a vendor of lower case letters and digits, a dot, and such a name. The vendor
+  is not the name of a built-in reconciler. Fix: Rename the reconciler, such as
+  hostname or stale-machine.
 - `does`: Define has what the reconciler does, in one sentence. Fix: Give Define
   its second argument.
 - `kind`: The reconciler names the thing that it owns with Kind. Fix: Add

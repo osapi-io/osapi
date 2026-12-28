@@ -341,6 +341,13 @@ func token(
 	return strings.Join(parts, ".")
 }
 
+// key is the name of d as one token of a key of the reconcile bucket. A
+// key cuts at a dot, so the dot of an extension's <vendor>.<name> is _,
+// which no name holds: acme.tick is acme_tick.
+func (d *Definition) key() string {
+	return strings.ReplaceAll(d.Name, ".", "_")
+}
+
 // own is the part of a status key or a result key that names the
 // controller in ModeEach, where each controller writes its own: the host
 // as one token. It is empty in ModeLeader, where only the leader writes.
@@ -481,7 +488,7 @@ func (r *runner) run(
 		return
 	}
 	l := &lease{
-		kv: r.m.cfg.KV, bucket: r.m.cfg.Bucket, key: keyLease + r.def.Name,
+		kv: r.m.cfg.KV, bucket: r.m.cfg.Bucket, key: keyLease + r.def.key(),
 		holder: r.m.holder, host: r.m.cfg.Host, expire: r.m.expire, now: r.m.now,
 	}
 	var stop context.CancelFunc
@@ -573,7 +580,7 @@ func (r *runner) stored(
 	if r.m.local() {
 		return
 	}
-	results, err := r.m.results(ctx, keyResult+r.def.Name+r.own()+".>")
+	results, err := r.m.results(ctx, keyResult+r.def.key()+r.own()+".>")
 	if err != nil {
 		r.m.cfg.Log.Warn("read the stored results of a reconciler",
 			slog.String("name", r.def.Name), slog.String("error", err.Error()))
@@ -854,7 +861,7 @@ func (r *runner) reconcile(
 	//nolint:errcheck // a result of strings, a count and a time always marshals
 	data, _ := json.Marshal(out)
 	if _, werr := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
-		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
+		keyResult+r.def.key()+r.own()+"."+token(key), data); werr != nil {
 		r.m.cfg.Log.Warn("write the result of a reconcile", slog.String("name", r.def.Name),
 			slog.String("error", werr.Error()))
 	}
@@ -869,7 +876,7 @@ func (r *runner) nextSlot(
 	if r.m.local() {
 		return
 	}
-	prefix := keyTimeline + r.def.Name + r.own() + "."
+	prefix := keyTimeline + r.def.key() + r.own() + "."
 	keys, err := r.m.cfg.KV.KVKeys(ctx, r.m.cfg.Bucket, prefix+"*")
 	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
 		r.m.cfg.Log.Warn("read the timeline of a reconciler",
@@ -908,7 +915,7 @@ func (r *runner) remember(
 	//nolint:errcheck // a result of strings, a count and a time always marshals
 	data, _ := json.Marshal(res)
 	if _, err := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
-		fmt.Sprintf("%s%s%s.%03d", keyTimeline, r.def.Name, r.own(), slot), data); err != nil {
+		fmt.Sprintf("%s%s%s.%03d", keyTimeline, r.def.key(), r.own(), slot), data); err != nil {
 		r.m.cfg.Log.Warn("write the timeline of a reconciler", slog.String("name", r.def.Name),
 			slog.String("error", err.Error()))
 	}
@@ -983,7 +990,7 @@ func (r *runner) forget(
 		return
 	}
 	if err := r.m.cfg.KV.KVDelete(ctx, r.m.cfg.Bucket,
-		keyResult+r.def.Name+r.own()+"."+token(key)); err != nil {
+		keyResult+r.def.key()+r.own()+"."+token(key)); err != nil {
 		r.m.cfg.Log.Warn("remove the result of a key that is gone",
 			slog.String("name", r.def.Name), slog.String("key", key),
 			slog.String("error", err.Error()))
@@ -1017,7 +1024,7 @@ func (r *runner) writeStatus(
 	if _, err := r.m.cfg.KV.KVPut(
 		ctx,
 		r.m.cfg.Bucket,
-		keyStatus+r.def.Name+r.own(),
+		keyStatus+r.def.key()+r.own(),
 		data,
 	); err != nil &&
 		ctx.Err() == nil {

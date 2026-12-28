@@ -158,6 +158,19 @@ func (s *LoadPublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when the file and the environment set an extension behavior's settings",
+			body: validConfig("behaviors:", "  acme:", "    kv:", "      dir: /srv/acme"),
+			env:  map[string]string{"OSAPI_BEHAVIORS_ACME_KV_LEVEL": "4"},
+			validateFunc: func(v *viper.Viper, _ config.Config) {
+				got := behavior.Settings[kvSettings](acmeKV)
+				s.Equal("/srv/acme", got.Dir)
+				s.Equal(4, got.Level)
+				s.Equal(config.SourceFile, config.Source(v, "behaviors.acme.kv.dir"))
+				s.Equal(config.SourceEnv, config.Source(v, "behaviors.acme.kv.level"))
+				s.Equal("/var/kv", behavior.Settings[kvSettings](s.kv).Dir)
+			},
+		},
+		{
 			name: "when the file and the environment set an endpoint group's settings",
 			body: validConfig("  endpoints:", "    kvgroup:", "      dir: /srv/kvgroup"),
 			env:  map[string]string{"OSAPI_CONTROLLER_ENDPOINTS_KVGROUP_LEVEL": "4"},

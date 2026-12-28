@@ -318,8 +318,8 @@ agent. The list comes from what the code declares:
 | The CPU limit of its unit, which the Go runtime reads                                | read                    |
 | The process group of each program that the agent runs                                | process                 |
 
-The reads of a gohai extension are what `osapi agent extension get` shows: the
-reads of the extension on an empty host of each platform, and the reads that it
+The reads of a gohai extension are what `osapi extension get` shows: the reads
+of the extension on an empty host of each platform, and the reads that it
 declares for a host with content with `collector.ContentReads`. A read of a path
 in a home, such as `~/.config/acme`, is a read in the home of each user, below a
 directory that the policy labels: `.ssh` or `.config`. On SELinux it is a read

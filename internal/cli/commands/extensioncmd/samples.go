@@ -20,6 +20,74 @@
 
 package extensioncmd
 
+import "github.com/osapi-io/osapi/internal/behavior/collectors"
+
+// sampleName is the name of the extension of the samples.
+const sampleName = "acme.hello"
+
+// sampleModule is the module of the extension of the samples, and
+// sampleVersion its version.
+const (
+	sampleModule  = "github.com/acme/osapi-hello"
+	sampleVersion = "v0.4.0"
+)
+
+// The sample answers of the examples, which the docs page of each command
+// shows as the CLI prints it.
+var (
+	sampleList = ListOutput{Items: []collectors.Item{
+		{
+			Name: "acme.raid", Kind: kindCollector,
+			Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0",
+		},
+		{Name: sampleName, Kind: kindBehavior, Module: sampleModule, ModuleVersion: sampleVersion},
+		{
+			Name:          "acme.greet",
+			Kind:          kindEndpoint,
+			Module:        sampleModule,
+			ModuleVersion: sampleVersion,
+		},
+		{
+			Name:          "acme.tick",
+			Kind:          kindReconciler,
+			Module:        sampleModule,
+			ModuleVersion: sampleVersion,
+		},
+	}}
+
+	sampleGet = GetOutput{
+		Name: sampleName, Kind: kindBehavior, Module: sampleModule, ModuleVersion: sampleVersion,
+		Privileged: true,
+		More: []Step{
+			{Step: "osapi dsl behavior get --name " + sampleName},
+			{Step: "osapi dsl behavior privileges get --name " + sampleName},
+		},
+	}
+
+	// sampleSpec is the first part of the spec that spec get prints.
+	sampleSpec = SpecOutput{Kinds: extensionSpec.Sections()[:1]}
+
+	sampleValidate = ValidateOutput{Extensions: 4, Valid: true}
+
+	sampleCreate = CreateOutput{
+		Name: sampleName, Kind: kindBehavior, Module: "example.com/acme/osapi-hello",
+		Dir: "acme-hello",
+		Files: []string{
+			".github/workflows/test.yml",
+			"extension.go",
+			"go.mod",
+			"hello/hello.go",
+			"hello/hello_public_test.go",
+		},
+		Next: []Step{
+			{Step: "cd acme-hello && go tool osapi extension generate"},
+			{Step: goTest},
+			{Step: "git add each file, and commit"},
+			{Step: "osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello"},
+		},
+	}
+)
+
 // sampleGenerate is the sample output of the first example, which the docs
 // page of the command shows as the CLI prints it.
 var sampleGenerate = GenerateOutput{
@@ -28,15 +96,15 @@ var sampleGenerate = GenerateOutput{
 	OSAPI:  "v1.4.0",
 	Parts: []Part{
 		{Kind: "behavior", Name: "acme.hello"},
-		{Kind: "endpoint group", Name: "acmegreet"},
-		{Kind: "reconciler", Name: "acme-tick"},
+		{Kind: "endpoint", Name: "acme.greet"},
+		{Kind: "reconciler", Name: "acme.tick"},
 	},
 	Generated: []string{
 		"github.com/acme/osapi-hello/greet/gen",
 		"github.com/acme/osapi-hello/hello/gen",
 	},
 	Next: []Step{
-		{Step: "go test ./..."},
+		{Step: goTest},
 		{Step: "git add each gen directory, and commit"},
 		{Step: "osapi xbuild --with github.com/acme/osapi-hello=/home/alice/osapi-hello"},
 	},

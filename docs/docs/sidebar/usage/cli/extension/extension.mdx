@@ -2,6 +2,13 @@
 
 Generate the code of an extension module of osapi, for authors.
 
+An extension is code from outside osapi that a build of osapi xbuild compiles
+in: a behavior, an endpoint group or a reconciler of osapi, or a collector of
+gohai. Its name is &lt;vendor&gt;.&lt;name&gt;, with a dot, which no built-in
+has. list, get and validate read the extensions of the binary. Thus what they
+print always agrees with the build that you run. create writes a new extension
+module, and generate writes its generated code.
+
 import DocCardList from '@theme/DocCardList';
 
 <DocCardList />

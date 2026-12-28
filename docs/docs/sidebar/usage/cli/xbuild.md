@@ -59,7 +59,7 @@ $ osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
 [1;38;2;255;0;255mNext (3):[0m
   [38;2;176;48;176mSTEP[0m
   /home/alice/osapi version
-  /home/alice/osapi agent extension validate
+  /home/alice/osapi extension validate
   put linux/amd64: /home/alice/osapi in binaries, then osapi cluster apply
 ```
 
@@ -78,7 +78,7 @@ With `--json`, the command prints:
       "step": "/home/alice/osapi version"
     },
     {
-      "step": "/home/alice/osapi agent extension validate"
+      "step": "/home/alice/osapi extension validate"
     },
     {
       "step": "put linux/amd64: /home/alice/osapi in binaries, then osapi cluster apply"

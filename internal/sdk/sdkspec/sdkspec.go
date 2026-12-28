@@ -111,7 +111,7 @@ func Spec(
 	s.Terms = append(s.Terms, guide.Term{
 		Kind: guide.KindNotYet,
 		Name: "Extensions",
-		Does: "A service for a behavior or an endpoint group of an extension. The SDK has a service for each behavior and endpoint group of this binary, and osapi loads none from a different module.",
+		Does: "A service for a behavior or an endpoint group of an extension. The SDK has a service for each built-in behavior and endpoint group, and an extension module generates no typed client of its own.",
 		When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 	})
 	if len(ps) > 0 {

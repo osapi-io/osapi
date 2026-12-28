@@ -223,6 +223,16 @@ var cliPolicies = map[string]cliPolicy{
 		elsewhere: "just extension-generate-check, on the sample module of " +
 			"internal/cli/commands/extensioncmd/testdata",
 	},
+	"extension create": {
+		skip: "writes a module and runs the go command, and the build of the suite is a " +
+			"development build, which create refuses without --osapi-path",
+		elsewhere: "just extension-generate-check, which creates a module of each kind, and " +
+			"the unit tests of internal/cli/commands/extensioncmd",
+	},
+	"extension get": {
+		skip:      "reads a part of an extension, and the build of the suite has no extension",
+		elsewhere: "the unit tests of internal/cli/commands/extensioncmd",
+	},
 	"xbuild": {
 		skip: "builds a binary with the go command and fetches the modules of its --with, " +
 			"and the build of the suite is a development build, which xbuild refuses " +

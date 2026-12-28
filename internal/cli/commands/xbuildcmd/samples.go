@@ -31,7 +31,7 @@ var sampleBuild = Output{
 	UIFrom:   "the release v1.4.0",
 	Next: []Step{
 		{Step: "/home/alice/osapi version"},
-		{Step: "/home/alice/osapi agent extension validate"},
+		{Step: "/home/alice/osapi extension validate"},
 		{Step: "put linux/amd64: /home/alice/osapi in binaries, then osapi cluster apply"},
 	},
 }

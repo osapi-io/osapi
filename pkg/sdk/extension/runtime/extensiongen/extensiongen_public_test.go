@@ -96,15 +96,15 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				}
 			},
 			setup: func() {
-				reconciler.Register(reconciler.Define("acme-tick", "Does nothing.",
+				reconciler.Register(reconciler.Define("acme.tick", "Does nothing.",
 					func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
 						return reconciler.Result{}, nil
 					}))
 			},
 			wantCode: 0,
 			validateFunc: func(_ string, stdout string, _ string) {
-				s.JSONEq(`{"behaviors":[],"groups":[],"reconcilers":["acme-tick"]}`, stdout)
-				reconciler.Unregister("acme-tick")
+				s.JSONEq(`{"behaviors":[],"groups":[],"reconcilers":["acme.tick"]}`, stdout)
+				reconciler.Unregister("acme.tick")
 			},
 		},
 		{

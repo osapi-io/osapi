@@ -346,6 +346,9 @@ func ValidateBehavior(
 			b.Name,
 		)
 	}
+	if vendor, _, ok := strings.Cut(b.Name, "."); ok && Lookup(vendor) != nil {
+		add("", RuleName, "the vendor %s of %s is the name of a built-in behavior", vendor, b.Name)
+	}
 	if b.Name == "all" {
 		add(
 			"",

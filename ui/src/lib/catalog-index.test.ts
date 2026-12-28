@@ -4,6 +4,7 @@ import {
   buildIndex,
   nested,
   permissionKind,
+  runLink,
   stepMatches,
 } from "@/lib/catalog-index";
 import type { CatalogBehavior } from "@/lib/catalog";
@@ -80,6 +81,13 @@ describe("permissionKind", () => {
     expect(permissionKind("dns:write")).toBe("write");
     expect(permissionKind("power:execute")).toBe("action");
     expect(permissionKind("docker:exec")).toBe("action");
+  });
+});
+
+describe("runLink", () => {
+  test("links the method on the page of its behavior, an extension's too", () => {
+    expect(runLink("dns.update")).toBe("/behaviors/dns#update");
+    expect(runLink("acme.hello.get")).toBe("/behaviors/acme.hello#get");
   });
 });
 

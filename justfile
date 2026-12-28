@@ -190,16 +190,19 @@ reconciler-scaffold-check:
     go run . dsl reconciler validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     go test -count=1 ./internal/reconcilers/... ./internal/controller/
 
-# Fail when an extension module that osapi extension generate writes into
-# does not pass its tests, or does not build with osapi xbuild
+# Fail when an extension module that osapi extension generate writes into,
+# or that osapi extension create writes, does not pass its tests, or does not
+# build with osapi xbuild
 #
 # As the scaffold checks do for osapi: the recipe copies the module of
 # internal/cli/commands/extensioncmd/testdata/acme to a temporary
 # directory, with osapi replaced by this checkout. It runs the generators
 # there with go tool osapi, as an author does, and checks that it wrote only
-# the gen directory of each part. Then it runs the tests of the module, then
-# osapi xbuild, and validates the parts in the binary. The checkout itself
-# does not change.
+# the gen directory of each part. Then it runs the tests of the module. It
+# writes a module of each kind of osapi with osapi extension create, and
+# generates and tests each. Then it builds the modules with osapi xbuild,
+# and validates the parts in the binary. The checkout itself does not
+# change.
 extension-generate-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -213,7 +216,11 @@ extension-generate-check:
     go mod tidy -e >/dev/null 2>&1
     sums() { find . -type f ! -name go.mod ! -name go.sum -exec shasum {} + | LC_ALL=C sort -k2; }
     before=$(sums)
-    go tool osapi extension generate
+    go tool osapi extension generate >"$tmp/generate.out"
+    # The parts of each kind, the reconciler too, which has no generated code.
+    for part in 'behavior +acme.hello' 'endpoint +acme.greet' 'reconciler +acme.tick'; do
+        grep -qE "^ +$part\$" "$tmp/generate.out" || { cat "$tmp/generate.out"; exit 1; }
+    done
     # The generated code of a part is in its gen directory, as a built-in's
     # is, and the run changes, adds or removes no other file.
     changed=$(diff <(echo "$before") <(sums) | grep '^[<>]' | awk '{print $3}' | LC_ALL=C sort -u || true)
@@ -236,17 +243,32 @@ extension-generate-check:
     go mod tidy
     go vet ./...
     go test -count=1 ./...
-    go tool osapi xbuild --with example.com/acme=. --with "github.com/osapi-io/osapi=$root" \
+    # osapi extension create writes a module of each kind of osapi, which
+    # generates, passes its tests and builds with no change.
+    withs=()
+    for part in behavior:motd endpoint:ping reconciler:beat; do
+        name=${part#*:}
+        go tool osapi extension create --name "acme.$name" --kind "${part%%:*}" \
+            --dir "$tmp/$name" --osapi-path "$root" >/dev/null
+        (cd "$tmp/$name" && go tool osapi extension generate >/dev/null && go vet ./... && go test -count=1 ./...)
+        withs+=(--with "example.com/acme/osapi-$name=$tmp/$name")
+    done
+    go tool osapi xbuild --with example.com/acme=. "${withs[@]}" --with "github.com/osapi-io/osapi=$root" \
         -o "$tmp/osapi" >/dev/null
     for dsl in behavior endpoint reconciler; do
         "$tmp/osapi" dsl "$dsl" validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     done
+    "$tmp/osapi" extension validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
+    # The three parts of acme and the three that create wrote.
+    "$tmp/osapi" extension list --json >"$tmp/list.out"
+    [ "$(grep -o '"kind":' "$tmp/list.out" | wc -l | tr -d ' ')" = 6 ] || { cat "$tmp/list.out"; exit 1; }
     "$tmp/osapi" client node acme.hello get --help >/dev/null
     "$tmp/osapi" client node acme.hello update --help >/dev/null
     # acme.hello requires managedfile, which the chain of the binary has.
     "$tmp/osapi" dsl chain get --name acme.hello >"$tmp/chain.out"
     grep -q managedfile "$tmp/chain.out" || { cat "$tmp/chain.out"; exit 1; }
-    "$tmp/osapi" client acmegreet list --help >/dev/null
+    "$tmp/osapi" client acme.greet list --help >/dev/null
+    "$tmp/osapi" dsl reconciler get --name acme.tick >/dev/null
 
 # Fail when a behavior's own code is not fully covered
 #

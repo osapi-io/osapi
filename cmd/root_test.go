@@ -236,10 +236,11 @@ func (s *RootTestSuite) TestInitConfig() {
 }
 
 // describers are the groups of a part of osapi-io that describes itself:
-// each DSL, the Go SDK and gohai's collectors. CONTRIBUTING.md of the specs
-// says each has the same four commands.
+// each DSL, the Go SDK, gohai's collectors and the extensions of the binary.
+// CONTRIBUTING.md of the specs says each has the same four commands.
 var describers = []string{
 	"dsl behavior", "dsl endpoint", "dsl command", "dsl chain", "sdk", "agent collector", "config",
+	"extension",
 }
 
 // TestFourCommands: each group that describes a part of osapi-io has list,

@@ -47,8 +47,10 @@ The rules:
   group's definition with a constant of types.Area, such as types.AreaFleet. Add
   a new area to types.Area, and to area.All with its label, first.
 - `name`: The group and each method have a name of lowercase letters and digits,
-  starting with a letter. Fix: Name the group as its path segment, such as
-  agent, and each method for what it does, such as list or drain.
+  starting with a letter. The name of an extension's group is
+  &lt;vendor&gt;.&lt;name&gt;, two such words, and the vendor is not the name of
+  a built-in group. Fix: Name the group as its path segment, such as agent, and
+  each method for what it does, such as list or drain.
 - `methods`: The group has at least one method. Fix: Add a method with
   endpoint.Get, Post, Put or Delete.
 - `unique`: No two methods of a group have one name. Fix: Give each method its

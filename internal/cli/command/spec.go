@@ -495,7 +495,7 @@ var Spec = guide.Spec{
 		{
 			Kind: guide.KindNotYet,
 			Name: "Extensions",
-			Does: "A local group in a module other than osapi. An extension has behaviors and endpoint groups, and no local group. Build each local group in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
+			Does: "A local group in a module other than osapi. An extension has behaviors, endpoint groups and reconcilers, and no local group. Build each local group in an osapi checkout, whose go.mod is the module github.com/osapi-io/osapi.",
 			When: guide.StopWhen,
 		},
 	},

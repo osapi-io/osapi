@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package acme is the extension acme of osapi: the behavior acme.hello,
-// the endpoint group acmegreet and the reconciler acme-tick. osapi xbuild
+// the endpoint group acme.greet and the reconciler acme.tick. osapi xbuild
 // --with example.com/acme compiles each part in.
 package acme
 

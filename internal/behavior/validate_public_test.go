@@ -252,7 +252,10 @@ type Result struct {
 
 func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 	tests := []struct {
-		name      string
+		name string
+		// builtIn, when set, is the name of a built-in behavior that the
+		// case registers first.
+		builtIn   string
 		b         *behavior.Behavior
 		wantRules []string
 		// wantMessages, when set, are the messages of the settings
@@ -404,6 +407,16 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			name: "when a name is an extension's vendor.name",
 			b: behavior.Define("acme.hello", "x", behavior.Node, onLinux,
 				behavior.Read("list", readList).Describe("List")),
+		},
+		{
+			name:    "when the vendor of a name is the name of a built-in behavior",
+			builtIn: "sysctl",
+			b: behavior.Define("sysctl.hello", "x", behavior.Node, onLinux,
+				behavior.Read("list", readList).Describe("List")),
+			wantRules: []string{behavior.RuleName},
+			wantMessagesOf: map[string][]string{behavior.RuleName: {
+				"the vendor sysctl of sysctl.hello is the name of a built-in behavior",
+			}},
 		},
 		{
 			name: "when a name has two dots",
@@ -1262,6 +1275,10 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			rules := []string{}
 			var messages []string
 			messagesOf := map[string][]string{}
+			if tc.builtIn != "" {
+				behavior.Register(behavior.Define(tc.builtIn, "x", behavior.Node))
+				defer behavior.Unregister(tc.builtIn)
+			}
 			for _, p := range behavior.ValidateBehavior(tc.b) {
 				assert.NotEmpty(s.T(), p.Message)
 				assert.NotEmpty(s.T(), p.Fix)

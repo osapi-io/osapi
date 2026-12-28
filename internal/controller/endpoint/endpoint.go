@@ -430,6 +430,18 @@ func Lookup(
 	return registry[name]
 }
 
+// RegisteredBy is the package that registered the group with name, or ""
+// when no package registered it. osapi extension list reads it for the
+// module of an extension's group.
+func RegisteredBy(
+	name string,
+) string {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+
+	return registeredBy[name]
+}
+
 // Unregister removes the group with name from the registry. A test that
 // registers one of its own removes it when it ends, so that a second run
 // of the test registers it again.
@@ -1104,7 +1116,13 @@ func (m *Method) OperationID(
 		return m.id
 	}
 
-	return upper(strings.ToLower(m.verb)) + upper(g.Name) + upper(m.sub) + upper(m.Name)
+	id := upper(strings.ToLower(m.verb))
+	// A Go name has no dot: acme.greet is AcmeGreet.
+	for part := range strings.SplitSeq(g.Name, ".") {
+		id += upper(part)
+	}
+
+	return id + upper(m.sub) + upper(m.Name)
 }
 
 // Error is an error a method can return, and the status code it maps to.

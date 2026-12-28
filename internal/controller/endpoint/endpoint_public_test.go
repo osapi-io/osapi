@@ -365,11 +365,20 @@ func (s *EndpointPublicTestSuite) TestDefine() {
 func (s *EndpointPublicTestSuite) TestPath() {
 	tests := []struct {
 		name   string
+		group  string
 		method *endpoint.Method
 		path   string
 		perm   string
 		id     string
 	}{
+		{
+			name:   "when the group is an extension's vendor.name, the path and the permission keep the dot",
+			group:  "acme.node",
+			method: endpoint.Get[noInput, Node]("list"),
+			path:   "/api/acme.node",
+			perm:   "acme.node:read",
+			id:     "GetAcmeNodeList",
+		},
 		{
 			name:   "when a GET has no key",
 			method: endpoint.Get[noInput, Node]("list"),
@@ -427,7 +436,11 @@ func (s *EndpointPublicTestSuite) TestPath() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			g := endpoint.Define("node", "The nodes", tc.method)
+			name := tc.group
+			if name == "" {
+				name = "node"
+			}
+			g := endpoint.Define(name, "The nodes", tc.method)
 
 			s.Equal(tc.path, g.Path(tc.method))
 			s.Equal(tc.perm, string(g.Permission(tc.method)))
@@ -458,6 +471,13 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 			name: "when the group is not registered, the lookup is nil",
 			validateFunc: func() {
 				s.Nil(endpoint.Lookup("zznone"))
+			},
+		},
+		{
+			name: "when a package registers the group, it is that package, and no other name has one",
+			validateFunc: func() {
+				s.Equal(pkg, endpoint.RegisteredBy("zzregistry"))
+				s.Empty(endpoint.RegisteredBy("zznone"))
 			},
 		},
 		{
@@ -1107,9 +1127,10 @@ type sentEmptyQuery struct {
 
 func (s *EndpointPublicTestSuite) TestValidate() {
 	tests := []struct {
-		name  string
-		group *endpoint.Group
-		want  []string
+		name    string
+		builtIn string
+		group   *endpoint.Group
+		want    []string
 	}{
 		{
 			name:  "when the group is valid",
@@ -1323,8 +1344,35 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 			name:  "when the group has a bad name and no methods",
 			group: endpoint.Define("Node", "The nodes"),
 			want: []string{
-				`group name "Node" is not lowercase letters and digits.`,
+				`group name "Node" is not lowercase letters and digits, or <vendor>.<name> of two such words.`,
 				"the group has no methods.",
+			},
+		},
+		{
+			name:  "when the group is an extension's vendor.name, it has no problem",
+			group: endpoint.Define("acme.node", "The nodes", endpoint.Get[noInput, Node]("list")),
+		},
+		{
+			name: "when the group has two dots, it is the name rule",
+			group: endpoint.Define(
+				"acme.node.list",
+				"The nodes",
+				endpoint.Get[noInput, Node]("list"),
+			),
+			want: []string{
+				`group name "acme.node.list" is not lowercase letters and digits, or <vendor>.<name> of two such words.`,
+			},
+		},
+		{
+			name:    "when the vendor of the group is the name of a built-in group, it is the name rule",
+			builtIn: "zzvendor",
+			group: endpoint.Define(
+				"zzvendor.node",
+				"The nodes",
+				endpoint.Get[noInput, Node]("list"),
+			),
+			want: []string{
+				"the vendor zzvendor of zzvendor.node is the name of a built-in group.",
 			},
 		},
 		{
@@ -1394,6 +1442,10 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 	seen := map[string]bool{}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.builtIn != "" {
+				endpoint.Register(endpoint.Define(tc.builtIn, "A built-in group"))
+				defer endpoint.Unregister(tc.builtIn)
+			}
 			// Each group but the one about its area has one, so the other
 			// rules are what the case reads.
 			if tc.group.Area == "" {

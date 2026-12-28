@@ -74,6 +74,16 @@ export function runName(behavior: string, method: string): string {
 }
 
 /**
+ * The link of a run name to its method on the page of its behavior. A method
+ * name has no dot, so the method is after the last dot: acme.hello.get is
+ * /behaviors/acme.hello#get.
+ */
+export function runLink(run: string): string {
+  const at = run.lastIndexOf(".");
+  return `/behaviors/${run.slice(0, at)}#${run.slice(at + 1)}`;
+}
+
+/**
  * The behaviors with each one under a parent right after its parent, such
  * as the SSH keys of a user after the user, else in the order given.
  */

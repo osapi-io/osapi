@@ -826,8 +826,8 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: guide.KindNotYet,
-			Name: "Extensions",
-			Does: "A behavior in a module other than osapi. osapi loads no behavior from a different module, and the packages that one needs are under internal/. Build each behavior in an osapi checkout: a clone of osapi-io/osapi, whose go.mod is the module github.com/osapi-io/osapi. osapi dsl behavior create writes only there. With only the binary, spec get, list, get, privileges get and validate read the behaviors in the binary.",
+			Name: "Verify and vaults of an extension",
+			Does: "osapi dsl behavior verify for a behavior of an extension, and a vault type that an extension adds. An extension builds its behavior in a module of its own, on pkg/sdk/extension, with osapi extension generate and osapi xbuild, and verify runs only the built-in behaviors.",
 			When: "Stop, and tell the person what is missing. osapi-io/osapi#1064 has the design.",
 		},
 	},

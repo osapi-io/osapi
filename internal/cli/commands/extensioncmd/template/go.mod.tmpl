@@ -1,0 +1,13 @@
+module {{.Module}}
+{{- if .GoVersion}}
+
+go {{.GoVersion}}
+{{- end}}
+
+require github.com/osapi-io/osapi {{.OSAPIVersion}}
+{{- if .OSAPIPath}}
+
+replace github.com/osapi-io/osapi => {{.OSAPIPath}}
+{{- end}}
+
+tool github.com/osapi-io/osapi

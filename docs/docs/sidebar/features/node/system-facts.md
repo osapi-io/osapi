@@ -59,7 +59,8 @@ A gohai extension is a collector of a module outside gohai, such as `acme.raid`.
 A build of `osapi xbuild` can have gohai extensions. The agent collects the fact
 of each gohai extension of its binary with the built-in facts. It also collects
 an extension that is opt-in, because the build selected it.
-`osapi agent extension list` shows the gohai extensions of a binary.
+`osapi extension list` shows the extensions of a binary, the gohai extensions
+with the parts of osapi.
 [Add a gohai extension to osapi](../../operate/add-a-gohai-extension.md) tells
 how to build osapi with one.
 

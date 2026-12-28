@@ -1,0 +1,13 @@
+// Package extension is the extension {{.Vendor}} of osapi. It imports each
+// part, so osapi xbuild --with {{.Module}} compiles each part in. A part of a
+// behavior or a group is its gen package, which go tool osapi extension
+// generate writes.
+package extension
+
+import (
+{{- if eq .Kind "reconciler"}}
+	_ "{{.Module}}/{{.Package}}"
+{{- else}}
+	_ "{{.Module}}/{{.Package}}/gen"
+{{- end}}
+)

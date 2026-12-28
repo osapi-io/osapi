@@ -395,15 +395,15 @@ Its `agent.labels`, at most five, are what a `group:web` style target matches.
 The agent reads the facts of its host through the gohai collectors of its
 binary. A gohai extension is a collector of a module outside gohai, such as
 `acme.raid`, that a build of `osapi xbuild` has (`references/binary.md`). These
-commands show and check the gohai extensions of the binary that runs them:
+commands show and check the extensions of the binary that runs them, the gohai
+extensions with the parts of osapi:
 
 ```sh
-osapi agent extension list --json                  # each extension: kind, module, version
-osapi agent extension get --name acme.raid --json  # its fields, and what it reads
-osapi agent extension spec get --json              # the parts of an extension
-osapi agent extension validate --json              # each problem, with its fix
-osapi agent extension create --name acme.raid      # the module of a new extension
-osapi dsl behavior validate --json                 # the rule policy: each read has a rule
+osapi extension list --json                   # each extension: kind, module, version
+osapi extension get --name acme.raid --json   # its fields, and what it reads
+osapi extension validate --json               # each problem, with its fix
+osapi extension create --name acme.raid --kind collector  # a new module
+osapi dsl behavior validate --json            # the rule policy: each read has a rule
 ```
 
 What an extension reads has the reads that it declares for a host with content,

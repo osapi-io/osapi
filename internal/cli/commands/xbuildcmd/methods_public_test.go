@@ -309,7 +309,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal("the release v1.4.0", out.UIFrom)
 				s.Equal([]xbuildcmd.Step{
 					{Step: "/tmp/osapi version"},
-					{Step: "/tmp/osapi agent extension validate"},
+					{Step: "/tmp/osapi extension validate"},
 					{Step: "put linux/amd64: /tmp/osapi in binaries, then osapi cluster apply"},
 				}, out.Next)
 			},
@@ -361,7 +361,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				s.Equal("darwin/arm64", out.Platform)
 				s.Equal([]xbuildcmd.Step{
 					{Step: "/tmp/osapi version"},
-					{Step: "/tmp/osapi agent extension validate"},
+					{Step: "/tmp/osapi extension validate"},
 				}, out.Next)
 			},
 		},

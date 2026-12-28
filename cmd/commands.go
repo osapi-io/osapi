@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -209,11 +210,9 @@ func init() {
 		}
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
-		return versioncmd.Deps{Build: buildInfo, Extensions: collectors.ExtensionItems}
+		return versioncmd.Deps{Build: buildInfo, Extensions: extensionDeps().Items}
 	})
-	command.Provide(extensioncmd.Group, func() extensioncmd.Deps {
-		return extensioncmd.Deps{FS: appFs, Run: xbuildcmd.Run, Tracer: startTracer}
-	})
+	command.Provide(extensioncmd.Group, extensionDeps)
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
 		return xbuildcmd.Deps{
 			FS:  appFs,
@@ -514,5 +513,21 @@ func pkiKeyDeps() pkikey.Deps {
 
 			return nc, func() { bus.Close(nc) }, nil
 		},
+	}
+}
+
+// extensionDeps is what osapi extension uses, and osapi version for its
+// list of the extensions.
+func extensionDeps() extensioncmd.Deps {
+	return extensioncmd.Deps{
+		FS:                appFs,
+		Run:               xbuildcmd.Run,
+		Tracer:            startTracer,
+		Collectors:        collectors.ExtensionItems,
+		CollectorSpecs:    collectors.Extensions,
+		CollectorProblems: collectors.ExtensionProblems,
+		CreateCollector:   collectors.Create,
+		Build:             debug.ReadBuildInfo,
+		Version:           releaseVersion,
 	}
 }

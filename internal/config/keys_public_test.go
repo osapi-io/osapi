@@ -46,8 +46,11 @@ type kvSettings struct {
 var kvGroup = endpoint.Register(endpoint.Define("kvgroup", "Key values",
 	endpoint.Config(kvSettings{Dir: "/var/kvgroup", Level: 2})))
 
-// registerKV registers a behavior with settings and one without, and returns
-// the first.
+// acmeKV is the behavior acme.kv of an extension, with the settings of kv.
+var acmeKV *behavior.Behavior
+
+// registerKV registers a behavior with settings, one without, and acmeKV,
+// and returns the first.
 func registerKV() *behavior.Behavior {
 	behavior.Reset()
 	defaults := kvSettings{Dir: "/var/kv", Level: 1}
@@ -56,6 +59,9 @@ func registerKV() *behavior.Behavior {
 		behavior.Define("kv", "Key values", behavior.Node, behavior.Config(defaults)),
 	)
 	behavior.Register(behavior.Define("plain", "No settings", behavior.Node))
+	acmeKV = behavior.Register(
+		behavior.Define("acme.kv", "Key values", behavior.Node, behavior.Config(defaults)),
+	)
 
 	return b
 }
@@ -203,6 +209,15 @@ func (s *KeysPublicTestSuite) TestKeys() {
 				}, byName["behaviors.kv.dir"])
 				s.Equal("kv-limit-max", byName["behaviors.kv.limit.max"].Flag)
 				s.Equal(10, byName["behaviors.kv.limit.max"].Default)
+			},
+		},
+		{
+			name: "when an extension's behavior declares settings, its key keeps the dot",
+			validateFunc: func() {
+				k := byName["behaviors.acme.kv.dir"]
+				s.Equal("OSAPI_BEHAVIORS_ACME_KV_DIR", k.Env)
+				s.Equal("acme.kv", k.Behavior)
+				s.Equal("acme.kv-dir", k.Flag)
 			},
 		},
 		{
