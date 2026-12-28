@@ -57,6 +57,15 @@ var templates fs.FS = embedded
 // of lowercase letters and digits. The name is the Go package of the part.
 var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 
+// reserved are the names that the files of a new module use beside the
+// package of the part: the packages that its test imports, the locals of
+// the test and the builtins that it calls. A part with such a name does
+// not compile, and no package can import a part named main.
+var reserved = []string{
+	"context", "error", "extensiontest", "main", "new", "reconciler",
+	"s", "string", "suite", "tc", "testing", "tests",
+}
+
 // goVersion is runtime.Version, which a test replaces.
 var goVersion = runtime.Version
 
@@ -99,6 +108,11 @@ func Create(
 		return CreateOutput{}, fmt.Errorf(
 			"%q is a Go keyword, so it cannot be the Go package of the part: choose another name",
 			name)
+	}
+	if slices.Contains(reserved, name) {
+		return CreateOutput{}, fmt.Errorf(
+			"the files of a new module use %q, so it cannot be the Go package of the part: "+
+				"choose another name", name)
 	}
 	prefix := "osapi-"
 	if in.Kind == kindCollector {

@@ -253,6 +253,66 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			wantErr: `"type" is a Go keyword, so it cannot be the Go package of the part: choose another name`,
 		},
 		{
+			name:    "when the name is context, which the test of an endpoint imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.context", Kind: "endpoint"},
+			wantErr: `the files of a new module use "context", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is error, which the test of an endpoint names, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.error", Kind: "endpoint"},
+			wantErr: `the files of a new module use "error", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is extensiontest, which the test of a behavior imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.extensiontest", Kind: "behavior"},
+			wantErr: `the files of a new module use "extensiontest", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is main, which no package can import, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.main", Kind: "behavior"},
+			wantErr: `the files of a new module use "main", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is new, which each test calls, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.new", Kind: "behavior"},
+			wantErr: `the files of a new module use "new", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is reconciler, which the test of a reconciler imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.reconciler", Kind: "reconciler"},
+			wantErr: `the files of a new module use "reconciler", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is s, which is the receiver of each test, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.s", Kind: "behavior"},
+			wantErr: `the files of a new module use "s", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is string, which each test names, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.string", Kind: "behavior"},
+			wantErr: `the files of a new module use "string", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is suite, which each test imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.suite", Kind: "behavior"},
+			wantErr: `the files of a new module use "suite", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is tc, which is the row of each test, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.tc", Kind: "behavior"},
+			wantErr: `the files of a new module use "tc", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is testing, which each test imports, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.testing", Kind: "behavior"},
+			wantErr: `the files of a new module use "testing", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is tests, which are the rows of each test, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.tests", Kind: "behavior"},
+			wantErr: `the files of a new module use "tests", so it cannot be the Go package`,
+		},
+		{
 			name:  "when this osapi is a development build and no osapi is given, it is refused",
 			in:    behavior,
 			setup: func(d *extensioncmd.Deps) { d.Version = func() string { return "" } },
