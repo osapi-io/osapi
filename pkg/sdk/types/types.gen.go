@@ -382,27 +382,27 @@ func All() []TypeSpec {
 			Name: "Parts",
 			Type: "[]ExtensionPart",
 		}, {
-			Doc:  "RequestedBy and RequestedAt are who asked for the approval and when.",
+			Doc:  "RequestedBy is the subject of the token that asked for the approval.",
 			JSON: "requested_by",
 			Name: "RequestedBy",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "RequestedAt is when the signature of a build asked for the approval.",
 			JSON: "requested_at",
 			Name: "RequestedAt",
 			Type: "time.Time",
 		}, {
-			Doc:  "DecidedBy and DecidedAt are who decided and when, and Reason is why an admin denied the module or disabled the extension.",
+			Doc:  "DecidedBy is the subject of the token that decided.",
 			JSON: "decided_by",
 			Name: "DecidedBy",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "DecidedAt is when the entry was approved, denied or disabled.",
 			JSON: "decided_at",
 			Name: "DecidedAt",
 			Type: "time.Time",
 		}, {
-			Doc:  "",
+			Doc:  "Reason is why an admin denied the module or disabled the extension.",
 			JSON: "reason",
 			Name: "Reason",
 			Type: "string",

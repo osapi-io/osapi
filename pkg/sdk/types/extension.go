@@ -160,14 +160,16 @@ type ExtensionApproval struct {
 	// Parts are the extensions of the module, each with the powers that the
 	// request declared. An entry of the kill switch has the name only.
 	Parts []ExtensionPart `json:"parts" doc:"Each extension of the module, with the powers that its definition declares, as the request gave them." table:"sections" label:"Extensions"`
-	// RequestedBy and RequestedAt are who asked for the approval and when.
-	RequestedBy string    `json:"requested_by,omitempty" doc:"The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch." example:"alice" label:"Requested by"`
-	RequestedAt time.Time `json:"requested_at,omitzero"  doc:"When the signature of a build asked for the approval."                                                                      label:"Requested"    render:"age"`
-	// DecidedBy and DecidedAt are who decided and when, and Reason is why an
-	// admin denied the module or disabled the extension.
-	DecidedBy string    `json:"decided_by,omitempty" doc:"The subject of the token that approved, denied or disabled. Absent on a pending entry." example:"bob"                          label:"Decided by"`
-	DecidedAt time.Time `json:"decided_at,omitzero"  doc:"When the entry was approved, denied or disabled."                                                                              label:"Decided"    render:"age"`
-	Reason    string    `json:"reason,omitempty"     doc:"Why the module was denied or the extension disabled."                                   example:"it deletes the wrong backups"                                 table:"-"`
+	// RequestedBy is the subject of the token that asked for the approval.
+	RequestedBy string `json:"requested_by,omitempty" doc:"The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch." example:"alice" label:"Requested by"`
+	// RequestedAt is when the signature of a build asked for the approval.
+	RequestedAt time.Time `json:"requested_at,omitzero" doc:"When the signature of a build asked for the approval." label:"Requested" render:"age"`
+	// DecidedBy is the subject of the token that decided.
+	DecidedBy string `json:"decided_by,omitempty" doc:"The subject of the token that approved, denied or disabled. Absent on a pending entry." example:"bob" label:"Decided by"`
+	// DecidedAt is when the entry was approved, denied or disabled.
+	DecidedAt time.Time `json:"decided_at,omitzero" doc:"When the entry was approved, denied or disabled." label:"Decided" render:"age"`
+	// Reason is why an admin denied the module or disabled the extension.
+	Reason string `json:"reason,omitempty" doc:"Why the module was denied or the extension disabled." example:"it deletes the wrong backups" table:"-"`
 }
 
 // ExtensionPart is an extension of a module, with the powers that its
