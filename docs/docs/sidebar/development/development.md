@@ -34,6 +34,8 @@ It requires and calls a behavior of the kit with its types, from
 `pkg/sdk/extension/behaviors`. `osapi extension generate` writes its generated
 code, and `osapi xbuild` builds a binary with it. A command group is not a part
 of an extension. [osapi#1064] has the design of extensions.
+[Add an osapi behavior extension](../operate/add-a-behavior-extension.md) has
+each step, from `osapi extension create` to a host that runs the behavior.
 
 The name of a part of an extension is `<vendor>.<name>`, such as `acme.hello`. A
 built-in name has no dot, so the two cannot clash, and the vendor is not the
