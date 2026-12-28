@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Development | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Development | OSAPI"><meta data-rh="true" name="description" content="CONTRIBUTING.md, at the root of the repository, gives the"><meta data-rh="true" property="og:description" content="CONTRIBUTING.md, at the root of the repository, gives the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.5ff53201.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.0de8d419.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.b54956eb.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -37,7 +37,9 @@ module of its own, on the extension kit, <code>pkg/sdk/extension</code>, as a bu
 It requires and calls a behavior of the kit with its types, from
 <code>pkg/sdk/extension/behaviors</code>. <code>osapi extension generate</code> writes its generated
 code, and <code>osapi xbuild</code> builds a binary with it. A command group is not a part
-of an extension. <a href="https://github.com/osapi-io/osapi/issues/1064" target="_blank" rel="noopener noreferrer" class="">osapi#1064</a> has the design of extensions.</p>
+of an extension. <a href="https://github.com/osapi-io/osapi/issues/1064" target="_blank" rel="noopener noreferrer" class="">osapi#1064</a> has the design of extensions.
+<a class="" href="/osapi/sidebar/operate/add-a-behavior-extension">Add an osapi behavior extension</a> has
+each step, from <code>osapi extension create</code> to a host that runs the behavior.</p>
 <p>The name of a part of an extension is <code>&lt;vendor&gt;.&lt;name&gt;</code>, such as <code>acme.hello</code>. A
 built-in name has no dot, so the two cannot clash, and the vendor is not the
 name of a built-in. The dot stays in each name that can hold it:</p>
