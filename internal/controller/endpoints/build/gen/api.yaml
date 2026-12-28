@@ -411,7 +411,7 @@ paths:
       x-osapi-examples:
         - doc: Rotate the build key of the controller
           input:
-            number: 2
+            number: 1
       x-osapi-method: keyrotate
   /api/build/signature:
     post:

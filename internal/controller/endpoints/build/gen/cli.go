@@ -46,11 +46,11 @@ var buildKeycreateCmd = &cobra.Command{
 var buildKeyrotateCmd = &cobra.Command{
 	Annotations: map[string]string{
 		command.Permission: "build:write",
-		command.Result:     "The command prints:\n\n```ansi\n$ osapi client build key rotate --number 2\n\x1b[1;38;2;0;213;255mBuild:\x1b[0m\n  \x1b[38;2;10;143;176mNumber:\x1b[0m       2\n  \x1b[38;2;10;143;176mFingerprint:\x1b[0m  3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d\n  \x1b[38;2;10;143;176mController:\x1b[0m   ops-01\n  \x1b[38;2;10;143;176mSigns:\x1b[0m        yes\n  \x1b[38;2;10;143;176mCreated:\x1b[0m      2026-01-15 09:00:00\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"number\": 2,\n  \"fingerprint\": \"3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d\",\n  \"controller\": \"ops-01\",\n  \"signs\": true,\n  \"created_at\": \"2026-01-15T09:00:00Z\",\n  \"public_key\": null\n}\n```",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client build key rotate --number 1\n\x1b[1;38;2;0;213;255mBuild:\x1b[0m\n  \x1b[38;2;10;143;176mNumber:\x1b[0m       2\n  \x1b[38;2;10;143;176mFingerprint:\x1b[0m  3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d\n  \x1b[38;2;10;143;176mController:\x1b[0m   ops-01\n  \x1b[38;2;10;143;176mSigns:\x1b[0m        yes\n  \x1b[38;2;10;143;176mCreated:\x1b[0m      2026-01-15 09:00:00\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"number\": 2,\n  \"fingerprint\": \"3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d\",\n  \"controller\": \"ops-01\",\n  \"signs\": true,\n  \"created_at\": \"2026-01-15T09:00:00Z\",\n  \"public_key\": null\n}\n```",
 		command.SubKey:     "key",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client build key rotate --number 2",
+	Example: "  osapi client build key rotate --number 1",
 	Long:    "Makes a new build key in place of the key that the controller signs with.\nThe new key signs each build from now on. The signatures of the old key\nstay valid: revoke it to make them not valid.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		number, _ := cmd.Flags().GetInt("number")

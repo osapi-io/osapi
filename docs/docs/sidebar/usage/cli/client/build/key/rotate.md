@@ -13,7 +13,7 @@ osapi client build key rotate [flags]
 ## Examples
 
 ```bash
-osapi client build key rotate --number 2
+osapi client build key rotate --number 1
 ```
 
 ## Result
@@ -21,7 +21,7 @@ osapi client build key rotate --number 2
 The command prints:
 
 ```ansi
-$ osapi client build key rotate --number 2
+$ osapi client build key rotate --number 1
 [1;38;2;0;213;255mBuild:[0m
   [38;2;10;143;176mNumber:[0m       2
   [38;2;10;143;176mFingerprint:[0m  3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d

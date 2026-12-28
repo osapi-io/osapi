@@ -112,7 +112,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"Makes a new build key in place of the key that the controller signs with.\n"+
 				"The new key signs each build from now on. The signatures of the old key\n"+
 				"stay valid: revoke it to make them not valid.").
-		Example("--number 2").
+		Example("--number 1").
 		NoCheck("a rotation changes the key that signs the builds of the lab").
 		Prints(sampleKey).
 		Fails("no number", KeyRotateInput{}).

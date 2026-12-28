@@ -120,7 +120,7 @@ The examples of the method's definition:
 Rotate the build key of the controller, `go run build.go keyrotate`:
 
 ```go
-resp, err := c.Build.Keyrotate(ctx, 2)
+resp, err := c.Build.Keyrotate(ctx, 1)
 ```
 
 ### Sign

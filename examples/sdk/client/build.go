@@ -79,7 +79,7 @@ func runKeyrotate(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	resp, err := c.Build.Keyrotate(ctx, 2)
+	resp, err := c.Build.Keyrotate(ctx, 1)
 	if err != nil {
 		return err
 	}

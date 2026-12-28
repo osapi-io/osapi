@@ -138,6 +138,9 @@ func (s *CommandSmokeSuite) TestExamples() {
 						Skip("names the host of osapi's NATS server: the cluster mode has none")
 				case deployment() && c.path == "client cluster delete":
 					s.T().Skip("deletes the Cluster spec of the deployment")
+				case deployment() && (c.path == "client build key rotate" ||
+					c.path == "client build key revoke"):
+					s.T().Skip("changes the build key that signs the builds of the deployment")
 				}
 				// A command that reads the files of a component on its host
 				// runs against a fixture server of the suite's own when the

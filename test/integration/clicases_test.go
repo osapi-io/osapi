@@ -242,6 +242,11 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "reads a part of an extension, and the build of the suite has no extension",
 		elsewhere: "the unit tests of internal/cli/commands/extensioncmd",
 	},
+	"client build key create": {
+		skip: "makes a key only when the controller has no key that signs, and the " +
+			"controller of the suite makes key 1 at its start, so create is a 409",
+		elsewhere: "TestCreateKey of internal/controller/endpoints/build",
+	},
 	"client build signature get": {
 		skip: "reads the signature of the SHA-256 of the example, and only the sign route, " +
 			"which has no command, writes one: osapi xbuild --sign and cluster apply call it " +
