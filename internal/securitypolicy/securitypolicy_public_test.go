@@ -631,7 +631,16 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"systemd_systemctl_exec_t (file (getattr open read execute execute_no_trans map))))",
 		},
 		{
-			name:   "SELinux: gpg and gpgsm, which zypper runs, have the type of gpg",
+			name:   "SELinux: gpg, which zypper runs, has the type of gpg",
+			render: securitypolicy.SELinuxAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "gpg", From: "program zypper"},
+			},
+			want: "(optional osapi_agent_run_gpg_exec_t_file (allow osapi_agent_t gpg_exec_t " +
+				"(file (getattr open read execute execute_no_trans map))))",
+		},
+		{
+			name:   "SELinux: gpgsm, which zypper runs, has the type of gpg",
 			render: securitypolicy.SELinuxAgent,
 			rules: []securitypolicy.Rule{
 				{Access: securitypolicy.Run, Target: "gpgsm", From: "program zypper"},
