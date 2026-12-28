@@ -253,9 +253,29 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			wantErr: `"type" is a Go keyword, so it cannot be the Go package of the part: choose another name`,
 		},
 		{
+			name:    "when the name is c, the echo context of the gen files of an endpoint, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.c", Kind: "endpoint"},
+			wantErr: `the files of a new module use "c", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is cmd, the command of the gen files of an endpoint, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.cmd", Kind: "endpoint"},
+			wantErr: `the files of a new module use "cmd", so it cannot be the Go package`,
+		},
+		{
 			name:    "when the name is context, which the test of an endpoint imports, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.context", Kind: "endpoint"},
 			wantErr: `the files of a new module use "context", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is ctx, a local of the gen files of a behavior, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.ctx", Kind: "behavior"},
+			wantErr: `the files of a new module use "ctx", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is d, a local of the gen files of a behavior, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.d", Kind: "behavior"},
+			wantErr: `the files of a new module use "d", so it cannot be the Go package`,
 		},
 		{
 			name:    "when the name is error, which the test of an endpoint names, it is refused",
@@ -271,6 +291,16 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			name:    "when the name is gen, a package that generate skips, it is refused",
 			in:      extensioncmd.CreateInput{Name: "acme.gen", Kind: "behavior"},
 			wantErr: `the files of a new module use "gen", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is in, a local of the gen files of a behavior, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.in", Kind: "behavior"},
+			wantErr: `the files of a new module use "in", so it cannot be the Go package`,
+		},
+		{
+			name:    "when the name is init, which no package can import, it is refused",
+			in:      extensioncmd.CreateInput{Name: "acme.init", Kind: "reconciler"},
+			wantErr: `the files of a new module use "init", so it cannot be the Go package`,
 		},
 		{
 			name:    "when the name is main, which no package can import, it is refused",
