@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Catalog | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Catalog | OSAPI"><meta data-rh="true" name="description" content="c.Catalog calls the API&#x27;s Catalog group. The behaviors, the permissions and"><meta data-rh="true" property="og:description" content="c.Catalog calls the API&#x27;s Catalog group. The behaviors, the permissions and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Catalog","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.56236af7.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5ff53201.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.0de8d419.js" defer="defer"></script>
 </head>
 <body>
@@ -134,7 +134,12 @@ has catalog:read.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Area</code></td><td><code>string</code></td><td>The area of the behavior, or empty for an internal behavior.</td></tr><tr><td><code>Chain</code></td><td><code>string</code></td><td>The chain of the behavior, as osapi dsl chain list prints it.</td></tr><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the behavior manages.</td></tr><tr><td><code>Internal</code></td><td><code>bool</code></td><td>Only other behaviors call it: it has no route.</td></tr><tr><td><code>Methods</code></td><td><code>[]CatalogMethod</code></td><td>The methods of the behavior.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the behavior.</td></tr><tr><td><code>Parent</code></td><td><code>string</code></td><td>The behavior that the behavior is under, such as user for sshkey.</td></tr><tr><td><code>Platforms</code></td><td><code>[]string</code></td><td>The platforms of the providers of the behavior.</td></tr><tr><td><code>Title</code></td><td><code>string</code></td><td>The title of the behavior.</td></tr><tr><td><code>UsedBy</code></td><td><code>[]string</code></td><td>The behaviors that call the behavior.</td></tr><tr><td><code>Uses</code></td><td><code>[]string</code></td><td>The behaviors that the behavior calls.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Area</code></td><td><code>string</code></td><td>The area of the behavior, or empty for an internal behavior.</td></tr><tr><td><code>Chain</code></td><td><code>string</code></td><td>The chain of the behavior, as osapi dsl chain list prints it.</td></tr><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the behavior manages.</td></tr><tr><td><code>Internal</code></td><td><code>bool</code></td><td>Only other behaviors call it: it has no route.</td></tr><tr><td><code>Methods</code></td><td><code>[]CatalogMethod</code></td><td>The methods of the behavior.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the behavior.</td></tr><tr><td><code>Parent</code></td><td><code>string</code></td><td>The behavior that the behavior is under, such as user for sshkey.</td></tr><tr><td><code>Platforms</code></td><td><code>[]string</code></td><td>The platforms of the providers of the behavior.</td></tr><tr><td><code>Source</code></td><td><code>string</code></td><td>Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in.</td></tr><tr><td><code>Title</code></td><td><code>string</code></td><td>The title of the behavior.</td></tr><tr><td><code>UsedBy</code></td><td><code>[]string</code></td><td>The behaviors that call the behavior.</td></tr><tr><td><code>Uses</code></td><td><code>[]string</code></td><td>The behaviors that the behavior calls.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogcall">CatalogCall<a href="#catalogcall" class="hash-link" aria-label="Direct link to CatalogCall" title="Direct link to CatalogCall" translate="no">​</a></h3>
 
 
@@ -162,6 +167,28 @@ has catalog:read.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Behavior</code></td><td><code>string</code></td><td>The behavior that is called.</td></tr><tr><td><code>Calls</code></td><td><code>[]CatalogCall</code></td><td>The calls that the call makes.</td></tr><tr><td><code>Method</code></td><td><code>string</code></td><td>The method that is called.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogcollector">CatalogCollector<a href="#catalogcollector" class="hash-link" aria-label="Direct link to CatalogCollector" title="Direct link to CatalogCollector" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Fields</code></td><td><code>[]CatalogFactField</code></td><td>The fields of its fact, as gohai extension get gives them.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the extension, <vendor>.<name>, which is the name of its fact.</name></vendor></td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogcolumn">CatalogColumn<a href="#catalogcolumn" class="hash-link" aria-label="Direct link to CatalogColumn" title="Direct link to CatalogColumn" translate="no">​</a></h3>
 
 
@@ -256,6 +283,105 @@ has catalog:read.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the method does, in one line.</td></tr><tr><td><code>Group</code></td><td><code>string</code></td><td>The endpoint group.</td></tr><tr><td><code>Method</code></td><td><code>string</code></td><td>The method.</td></tr><tr><td><code>Operation</code></td><td><code>OperationID</code></td><td>An operationId of an operation that needs a permission.</td></tr><tr><td><code>Permission</code></td><td><code>Permission</code></td><td>A permission that osapi knows, as resource:verb.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogendpoint">CatalogEndpoint<a href="#catalogendpoint" class="hash-link" aria-label="Direct link to CatalogEndpoint" title="Direct link to CatalogEndpoint" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Area</code></td><td><code>string</code></td><td>The area of the group.</td></tr><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the group is, in one line.</td></tr><tr><td><code>Methods</code></td><td><code>[]CatalogEndpointMethod</code></td><td>The methods of the group, in its order.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the group, <vendor>.<name>.</name></vendor></td></tr><tr><td><code>Source</code></td><td><code>string</code></td><td>Where the group comes from: its vendor and its module@version.</td></tr><tr><td><code>Title</code></td><td><code>string</code></td><td>The title of the group, which is its name when it sets none.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogendpointmethod">CatalogEndpointMethod<a href="#catalogendpointmethod" class="hash-link" aria-label="Direct link to CatalogEndpointMethod" title="Direct link to CatalogEndpointMethod" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Columns</code></td><td><code>[]CatalogColumn</code></td><td>The fields of its output, as the CLI&#x27;s output reads them.</td></tr><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the method does, in one line.</td></tr><tr><td><code>Fields</code></td><td><code>[]CatalogField</code></td><td>The fields of its input: each one in the path, in the query or in the body.</td></tr><tr><td><code>HttpMethod</code></td><td><code>string</code></td><td>The HTTP method of its route.</td></tr><tr><td><code>Long</code></td><td><code>string</code></td><td>The rest of its help.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The method.</td></tr><tr><td><code>Operation</code></td><td><code>OperationID</code></td><td>An operationId of an operation that needs a permission.</td></tr><tr><td><code>Path</code></td><td><code>string</code></td><td>The path of its route.</td></tr><tr><td><code>Permission</code></td><td><code>Permission</code></td><td>A permission that osapi knows, as resource:verb.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogexample">CatalogExample<a href="#catalogexample" class="hash-link" aria-label="Direct link to CatalogExample" title="Direct link to CatalogExample" translate="no">​</a></h3>
 
 
@@ -283,6 +409,33 @@ has catalog:read.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Doc</code></td><td><code>string</code></td><td>What the example does.</td></tr><tr><td><code>Input</code></td><td><code>any</code></td><td>The input of the example.</td></tr><tr><td><code>Output</code></td><td><code>any</code></td><td>The output of the example.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogfactfield">CatalogFactField<a href="#catalogfactfield" class="hash-link" aria-label="Direct link to CatalogFactField" title="Direct link to CatalogFactField" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Doc</code></td><td><code>string</code></td><td>What it holds, from its doc tag.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>Its JSON name.</td></tr><tr><td><code>Type</code></td><td><code>string</code></td><td>Its Go type.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogfield">CatalogField<a href="#catalogfield" class="hash-link" aria-label="Direct link to CatalogField" title="Direct link to CatalogField" translate="no">​</a></h3>
 
 
@@ -520,7 +673,17 @@ has catalog:read.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Areas</code></td><td><code>[]CatalogArea</code></td><td>Each area, in order, with its label.</td></tr><tr><td><code>Behaviors</code></td><td><code>[]CatalogBehavior</code></td><td>Each behavior that the API serves, and each internal behavior, in the order of the registry.</td></tr><tr><td><code>Controller</code></td><td><code>[]CatalogControllerMethod</code></td><td>Each method of an endpoint group of the Object Store area: a call of the controller that takes no target.</td></tr><tr><td><code>CountTones</code></td><td><code>map[string]string</code></td><td>The tone of a count above zero, by what it counts: ok, warn or err.</td></tr><tr><td><code>HostFamilies</code></td><td><code>[]string</code></td><td>The host platforms that gohai names. A method&#x27;s runs_on has * for any other Linux.</td></tr><tr><td><code>Operations</code></td><td><code>[]CatalogOperation</code></td><td>The permission of each operation that needs one, in the order of the operationIds.</td></tr><tr><td><code>Outcomes</code></td><td><code>[]string</code></td><td>The outcomes of a host, from the best to the worst, as the CLI&#x27;s summary orders them.</td></tr><tr><td><code>Permissions</code></td><td><code>[]Permission</code></td><td>Each permission that osapi knows.</td></tr><tr><td><code>RenderTags</code></td><td><code>[]string</code></td><td>The render tags of an output field, as the CLI reads them. short= takes a number, such as short=12.</td></tr><tr><td><code>Roles</code></td><td><code>[]CatalogRole</code></td><td>The built-in roles, in order, with the permissions of each.</td></tr><tr><td><code>StatusTones</code></td><td><code>map[string]string</code></td><td>The tone of each status word, as the CLI colors it: ok, warn or err.</td></tr><tr><td><code>Targets</code></td><td><code>[]CatalogTarget</code></td><td>The targets that name no host: each agent, or any one agent.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Areas</code></td><td><code>[]CatalogArea</code></td><td>Each area, in order, with its label.</td></tr><tr><td><code>Behaviors</code></td><td><code>[]CatalogBehavior</code></td><td>Each behavior that the API serves, and each internal behavior, in the order of the registry.</td></tr><tr><td><code>Collectors</code></td><td><code>[]CatalogCollector</code></td><td>Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them.</td></tr><tr><td><code>Controller</code></td><td><code>[]CatalogControllerMethod</code></td><td>Each method of an endpoint group of the Object Store area: a call of the controller that takes no target.</td></tr><tr><td><code>CountTones</code></td><td><code>map[string]string</code></td><td>The tone of a count above zero, by what it counts: ok, warn or err.</td></tr><tr><td><code>Endpoints</code></td><td><code>[]CatalogEndpoint</code></td><td>Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields.</td></tr><tr><td><code>HostFamilies</code></td><td><code>[]string</code></td><td>The host platforms that gohai names. A method&#x27;s runs_on has * for any other Linux.</td></tr><tr><td><code>Operations</code></td><td><code>[]CatalogOperation</code></td><td>The permission of each operation that needs one, in the order of the operationIds.</td></tr><tr><td><code>Outcomes</code></td><td><code>[]string</code></td><td>The outcomes of a host, from the best to the worst, as the CLI&#x27;s summary orders them.</td></tr><tr><td><code>Permissions</code></td><td><code>[]Permission</code></td><td>Each permission that osapi knows.</td></tr><tr><td><code>RenderTags</code></td><td><code>[]string</code></td><td>The render tags of an output field, as the CLI reads them. short= takes a number, such as short=12.</td></tr><tr><td><code>Roles</code></td><td><code>[]CatalogRole</code></td><td>The built-in roles, in order, with the permissions of each.</td></tr><tr><td><code>StatusTones</code></td><td><code>map[string]string</code></td><td>The tone of each status word, as the CLI colors it: ok, warn or err.</td></tr><tr><td><code>Targets</code></td><td><code>[]CatalogTarget</code></td><td>The targets that name no host: each agent, or any one agent.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="catalogrole">CatalogRole<a href="#catalogrole" class="hash-link" aria-label="Direct link to CatalogRole" title="Direct link to CatalogRole" translate="no">​</a></h3>
 
 
@@ -658,6 +821,6 @@ action.</p>
 <code>timeline:read</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/catalog.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/catalog.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/build"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Build</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/cluster"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Cluster</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#catalogarea" class="table-of-contents__link toc-highlight">CatalogArea</a></li><li><a href="#catalogbehavior" class="table-of-contents__link toc-highlight">CatalogBehavior</a></li><li><a href="#catalogcall" class="table-of-contents__link toc-highlight">CatalogCall</a></li><li><a href="#catalogcolumn" class="table-of-contents__link toc-highlight">CatalogColumn</a></li><li><a href="#catalogcontrollermethod" class="table-of-contents__link toc-highlight">CatalogControllerMethod</a></li><li><a href="#catalogexample" class="table-of-contents__link toc-highlight">CatalogExample</a></li><li><a href="#catalogfield" class="table-of-contents__link toc-highlight">CatalogField</a></li><li><a href="#catalogmethod" class="table-of-contents__link toc-highlight">CatalogMethod</a></li><li><a href="#catalogoperation" class="table-of-contents__link toc-highlight">CatalogOperation</a></li><li><a href="#catalogresponse" class="table-of-contents__link toc-highlight">CatalogResponse</a></li><li><a href="#catalogrole" class="table-of-contents__link toc-highlight">CatalogRole</a></li><li><a href="#catalogtarget" class="table-of-contents__link toc-highlight">CatalogTarget</a></li><li><a href="#columnkind" class="table-of-contents__link toc-highlight">ColumnKind</a></li><li><a href="#fieldin" class="table-of-contents__link toc-highlight">FieldIn</a></li><li><a href="#fieldkind" class="table-of-contents__link toc-highlight">FieldKind</a></li><li><a href="#methodkind" class="table-of-contents__link toc-highlight">MethodKind</a></li><li><a href="#operationid" class="table-of-contents__link toc-highlight">OperationID</a></li><li><a href="#permission" class="table-of-contents__link toc-highlight">Permission</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/build"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Build</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/cluster"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Cluster</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#catalogarea" class="table-of-contents__link toc-highlight">CatalogArea</a></li><li><a href="#catalogbehavior" class="table-of-contents__link toc-highlight">CatalogBehavior</a></li><li><a href="#catalogcall" class="table-of-contents__link toc-highlight">CatalogCall</a></li><li><a href="#catalogcollector" class="table-of-contents__link toc-highlight">CatalogCollector</a></li><li><a href="#catalogcolumn" class="table-of-contents__link toc-highlight">CatalogColumn</a></li><li><a href="#catalogcontrollermethod" class="table-of-contents__link toc-highlight">CatalogControllerMethod</a></li><li><a href="#catalogendpoint" class="table-of-contents__link toc-highlight">CatalogEndpoint</a></li><li><a href="#catalogendpointmethod" class="table-of-contents__link toc-highlight">CatalogEndpointMethod</a></li><li><a href="#catalogexample" class="table-of-contents__link toc-highlight">CatalogExample</a></li><li><a href="#catalogfactfield" class="table-of-contents__link toc-highlight">CatalogFactField</a></li><li><a href="#catalogfield" class="table-of-contents__link toc-highlight">CatalogField</a></li><li><a href="#catalogmethod" class="table-of-contents__link toc-highlight">CatalogMethod</a></li><li><a href="#catalogoperation" class="table-of-contents__link toc-highlight">CatalogOperation</a></li><li><a href="#catalogresponse" class="table-of-contents__link toc-highlight">CatalogResponse</a></li><li><a href="#catalogrole" class="table-of-contents__link toc-highlight">CatalogRole</a></li><li><a href="#catalogtarget" class="table-of-contents__link toc-highlight">CatalogTarget</a></li><li><a href="#columnkind" class="table-of-contents__link toc-highlight">ColumnKind</a></li><li><a href="#fieldin" class="table-of-contents__link toc-highlight">FieldIn</a></li><li><a href="#fieldkind" class="table-of-contents__link toc-highlight">FieldKind</a></li><li><a href="#methodkind" class="table-of-contents__link toc-highlight">MethodKind</a></li><li><a href="#operationid" class="table-of-contents__link toc-highlight">OperationID</a></li><li><a href="#permission" class="table-of-contents__link toc-highlight">Permission</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
