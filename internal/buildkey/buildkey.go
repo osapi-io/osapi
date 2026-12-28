@@ -28,8 +28,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,7 +36,6 @@ import (
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -66,21 +63,28 @@ type Key struct {
 	keys *pki.Manager
 }
 
+// nextPrefix names the files of a new build key before a make moves them in
+// place of the key: build.next.skey and build.next.pub, the prefix of the
+// next keys that pki.Manager.ResumeNext reads.
+const nextPrefix = Prefix + ".next"
+
 // Load loads the build key of the key directory dir, or makes it when the
-// directory has none. opts are the options of the pki manager, such as
-// pki.WithMaker, through which the make writes the audit entry key.create.
+// directory has none. It first finishes a make that stopped. opts are the
+// options of the pki manager, such as pki.WithMaker, through which the make
+// writes the audit entry key.create.
 func Load(
 	ctx context.Context,
 	vfs avfs.VFS,
 	dir string,
 	opts ...pki.Option,
 ) (*Key, error) {
-	k := &Key{fs: vfs, dir: dir, opts: opts}
-	m := pki.New(vfs, dir, Prefix, opts...)
-	if err := m.LoadOrGenerate(ctx); err != nil {
+	k := &Key{fs: vfs, dir: dir, opts: opts, keys: pki.New(vfs, dir, Prefix, opts...)}
+	if err := k.settle(ctx); err != nil {
 		return nil, err
 	}
-	k.keys = m
+	if err := k.keys.LoadOrGenerate(ctx); err != nil {
+		return nil, err
+	}
 
 	return k, nil
 }
@@ -103,26 +107,40 @@ func (k *Key) Sign(
 	return k.keys.Sign(data)
 }
 
-// Make makes a new build key in place of the key of the files. A make that
-// fails keeps the key that signs now.
+// Make makes a new build key in place of the key of the files. It writes the
+// new key as build.next.skey and build.next.pub, then moves the private key
+// and the public key in place of the old ones, as a rotation of the
+// controller key does. A make that stops before its moves keeps the old
+// key, and the next Load finishes a make that stopped between them. A make
+// that fails keeps the key that signs now.
 func (k *Key) Make(
 	ctx context.Context,
 ) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for _, name := range []string{Prefix + ".skey", Prefix + ".pub"} {
-		err := atomicfile.Remove(ctx, k.fs, filepath.Join(k.dir, name))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	m := pki.New(k.fs, k.dir, Prefix, k.opts...)
-	if err := m.LoadOrGenerate(ctx); err != nil {
+	if err := k.settle(ctx); err != nil {
 		return err
 	}
-	k.keys = m
+	// Not pki.Manager.Next: it has no maker, and a rotation writes key.create.
+	next := pki.New(k.fs, k.dir, nextPrefix, k.opts...)
+	if err := next.LoadOrGenerate(ctx); err != nil {
+		return err
+	}
 
-	return nil
+	return k.keys.Promote(ctx, next)
+}
+
+// settle finishes the moves of a make that stopped between them, and
+// removes the new key of a make that stopped before them, which signed
+// nothing.
+func (k *Key) settle(
+	ctx context.Context,
+) error {
+	if _, err := k.keys.ResumeNext(ctx); err != nil {
+		return err
+	}
+
+	return pki.New(k.fs, k.dir, nextPrefix).Drop()
 }
 
 // Enter is list with pub as a key of the controller hostname, made at now,

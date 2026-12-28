@@ -23,10 +23,12 @@ package buildkey_test
 import (
 	"context"
 	"errors"
+	iofs "io/fs"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
@@ -63,6 +65,52 @@ func maker(
 
 		return write(ctx)
 	}
+}
+
+// stopping is fs, with each rename after the first n-1 failing: a process
+// that stops at rename n.
+func stopping(
+	fs avfs.VFS,
+	n int,
+) avfs.VFS {
+	renames := 0
+	stop := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
+	_ = stop.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
+		if f != avfs.FnRename {
+			return nil
+		}
+		if renames++; renames >= n {
+			return errBoom
+		}
+
+		return nil
+	})
+
+	return stop
+}
+
+// restarted is the public key of the build key that the next start loads
+// from fs: build.pub has it, it verifies what the key signs, no new key of
+// a make is left, and a make works again.
+func (s *BuildKeyPublicTestSuite) restarted(
+	fs avfs.VFS,
+) pki.PublicKey {
+	k, err := buildkey.Load(context.Background(), fs, "/keys")
+	s.Require().NoError(err)
+	pub := k.PublicKey()
+	data, err := fs.ReadFile("/keys/build.pub")
+	s.Require().NoError(err)
+	s.Equal(pki.PublicKeyPEM(pub), data)
+	s.True(pki.Verified(pub, []byte("data"), k.Sign([]byte("data"))))
+	for _, name := range []string{"/keys/build.next.skey", "/keys/build.next.pub"} {
+		_, err := fs.Stat(name)
+		s.ErrorIs(err, iofs.ErrNotExist)
+	}
+	s.Require().NoError(k.Make(context.Background()))
+	s.NotEqual(pub, k.PublicKey())
+
+	return pub
 }
 
 // loaded is a build key in /keys of a new memfs.
@@ -109,6 +157,18 @@ func (s *BuildKeyPublicTestSuite) TestLoad() {
 				pub, err := fs.ReadFile("/keys/build.pub")
 				s.Require().NoError(err)
 				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
+			},
+		},
+		{
+			name: "when a make stopped and build.next.pub is not a key, it is an error",
+			setup: func(fs avfs.VFS) {
+				_, err := buildkey.Load(context.Background(), fs, "/keys")
+				s.Require().NoError(err)
+				s.Require().NoError(fs.WriteFile("/keys/build.next.pub", []byte("x"), 0o640))
+			},
+			validateFunc: func(k *buildkey.Key, _ avfs.VFS, _ []string, err error) {
+				s.ErrorContains(err, "decode key /keys/build.next.pub")
+				s.Nil(k)
 			},
 		},
 		{
@@ -188,8 +248,11 @@ func (s *BuildKeyPublicTestSuite) TestKeySign() {
 
 func (s *BuildKeyPublicTestSuite) TestMake() {
 	tests := []struct {
-		name         string
-		failMaker    bool
+		name      string
+		failMaker bool
+		// stopAt stops the make at this rename of its four: build.next.skey,
+		// build.next.pub, then the move of each in place of the key.
+		stopAt       int
 		setup        func(fs avfs.VFS)
 		validateFunc func(k *buildkey.Key, old pki.PublicKey, fs avfs.VFS, made []string, err error)
 	}{
@@ -198,12 +261,16 @@ func (s *BuildKeyPublicTestSuite) TestMake() {
 			setup: func(avfs.VFS) {},
 			validateFunc: func(k *buildkey.Key, old pki.PublicKey, fs avfs.VFS, made []string, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{"build", "build"}, made)
+				s.Equal([]string{"build", "build.next"}, made)
 				s.NotEqual(old, k.PublicKey())
 				pub, err := fs.ReadFile("/keys/build.pub")
 				s.Require().NoError(err)
 				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
 				s.True(pki.Verified(k.PublicKey(), []byte("data"), k.Sign([]byte("data"))))
+				for _, name := range []string{"/keys/build.next.skey", "/keys/build.next.pub"} {
+					_, err := fs.Stat(name)
+					s.ErrorIs(err, iofs.ErrNotExist)
+				}
 			},
 		},
 		{
@@ -218,7 +285,7 @@ func (s *BuildKeyPublicTestSuite) TestMake() {
 			},
 		},
 		{
-			name: "when a file does not go, it keeps the key that signs, and it is the error",
+			name: "when the public key does not move, it keeps the key that signs, and it is the error",
 			setup: func(fs avfs.VFS) {
 				s.Require().NoError(fs.Remove("/keys/build.pub"))
 				s.Require().NoError(fs.MkdirAll("/keys/build.pub/x", 0o700))
@@ -226,6 +293,54 @@ func (s *BuildKeyPublicTestSuite) TestMake() {
 			validateFunc: func(k *buildkey.Key, old pki.PublicKey, _ avfs.VFS, _ []string, err error) {
 				s.Error(err)
 				s.Equal(old, k.PublicKey())
+			},
+		},
+		{
+			name: "when build.next.pub of a make that stopped is not a key, it keeps the key that " +
+				"signs, and it is the error",
+			setup: func(fs avfs.VFS) {
+				s.Require().NoError(fs.WriteFile("/keys/build.next.pub", []byte("x"), 0o640))
+			},
+			validateFunc: func(k *buildkey.Key, old pki.PublicKey, _ avfs.VFS, _ []string, err error) {
+				s.ErrorContains(err, "decode key /keys/build.next.pub")
+				s.Equal(old, k.PublicKey())
+			},
+		},
+		{
+			name:   "when a make stops at the write of build.next.skey, the next load has the old key",
+			stopAt: 1,
+			setup:  func(avfs.VFS) {},
+			validateFunc: func(_ *buildkey.Key, old pki.PublicKey, fs avfs.VFS, _ []string, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Equal(old, s.restarted(fs))
+			},
+		},
+		{
+			name:   "when a make stops after build.next.skey, the next load has the old key",
+			stopAt: 2,
+			setup:  func(avfs.VFS) {},
+			validateFunc: func(_ *buildkey.Key, old pki.PublicKey, fs avfs.VFS, _ []string, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Equal(old, s.restarted(fs))
+			},
+		},
+		{
+			name:   "when a make stops after the new key, before its moves, the next load has the old key",
+			stopAt: 3,
+			setup:  func(avfs.VFS) {},
+			validateFunc: func(_ *buildkey.Key, old pki.PublicKey, fs avfs.VFS, _ []string, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Equal(old, s.restarted(fs))
+			},
+		},
+		{
+			name: "when a make stops between its moves, the next load finishes them, and has the " +
+				"new key",
+			stopAt: 4,
+			setup:  func(avfs.VFS) {},
+			validateFunc: func(_ *buildkey.Key, old pki.PublicKey, fs avfs.VFS, _ []string, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotEqual(old, s.restarted(fs))
 			},
 		},
 		{
@@ -257,6 +372,11 @@ func (s *BuildKeyPublicTestSuite) TestMake() {
 			k, fs := s.loaded(pki.WithMaker(fail))
 			old := k.PublicKey()
 			tc.setup(fs)
+			if tc.stopAt > 0 {
+				var err error
+				k, err = buildkey.Load(context.Background(), stopping(fs, tc.stopAt), "/keys")
+				s.Require().NoError(err)
+			}
 
 			err := k.Make(context.Background())
 
