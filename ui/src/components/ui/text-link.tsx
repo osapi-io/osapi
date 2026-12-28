@@ -16,7 +16,7 @@ interface TextLinkProps {
    */
   href?: string;
   children?: ReactNode;
-  /** In a table row that has its own ›, the name leaves out its →. */
+  /** In a table row that has its own → at its end, the name leaves out its →. */
   arrow?: boolean;
   className?: string;
 }

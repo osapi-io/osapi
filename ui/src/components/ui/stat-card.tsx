@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -13,8 +13,7 @@ interface StatCardProps {
   className?: string;
   /**
    * The page that shows what the tile counts, such as the Jobs page filtered
-   * on failed. Then the whole tile is one link, with an arrow at its top
-   * right.
+   * on failed. Then the whole tile is one link, with → at its top right.
    */
   to?: string;
   /** A count that needs a person: the value and the border take the color. */
@@ -37,7 +36,7 @@ export function StatCard({
       <div className="flex items-center gap-2">
         <p className="text-small font-medium text-text-muted">{label}</p>
         {to && (
-          <ArrowUpRight
+          <ArrowRight
             aria-hidden
             className="ml-auto h-3.5 w-3.5 text-text-muted transition-colors group-hover:text-text"
           />

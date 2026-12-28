@@ -1,17 +1,18 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { TextLink } from "@/components/ui/text-link";
 import { usePlan } from "@/hooks/use-plan";
 
+/** The breadcrumb of a behavior, as DetailPage has: Behaviors →, its area. */
 export function BackLink({ area }: { area?: string }) {
   return (
-    <Link
-      to="/behaviors"
-      className="mb-4 inline-flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-text"
+    <nav
+      aria-label="Breadcrumb"
+      className="mb-4 flex items-center gap-1 text-sm text-text-muted"
     >
-      <ChevronLeft className="h-4 w-4" />
-      Behaviors
-      {area && <span className="text-text-muted/60">/ {area}</span>}
-    </Link>
+      <TextLink to="/behaviors">Behaviors</TextLink>
+      {area && <span className="text-text-muted/60">{area}</span>}
+    </nav>
   );
 }
 
@@ -25,6 +26,7 @@ export function PlanLink() {
       className="inline-flex h-8 items-center gap-2 rounded-md border border-border px-3 text-xs font-semibold text-text transition-colors hover:border-white/20"
     >
       Open the plan: {steps.length} {steps.length === 1 ? "step" : "steps"}
+      <ArrowRight aria-hidden className="h-3.5 w-3.5" />
     </Link>
   );
 }

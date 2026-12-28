@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 
@@ -31,7 +31,7 @@ export function Pagination({
           disabled={offset === 0}
           onClick={() => onChange(Math.max(0, offset - limit))}
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ArrowLeft aria-hidden className="h-4 w-4" />
           Previous
         </Button>
         <Button
@@ -41,7 +41,7 @@ export function Pagination({
           onClick={() => onChange(offset + limit)}
         >
           Next
-          <ChevronRight className="h-4 w-4" />
+          <ArrowRight aria-hidden className="h-4 w-4" />
         </Button>
       </div>
     </div>

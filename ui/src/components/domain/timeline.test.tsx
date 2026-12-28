@@ -74,6 +74,7 @@ describe("Timeline", () => {
     renderTimeline();
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/agents/web-01");
+    expect(link.querySelector(".lucide-arrow-right")).toBeTruthy();
     expect(link.innerHTML).not.toContain("font-mono");
     expect(screen.getByText("6e0bd0b1c7a04d0e").className).toContain(
       "font-mono",
