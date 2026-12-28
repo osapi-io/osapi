@@ -57,6 +57,11 @@ func (EventKind) Doc() string {
 	return "EventKind is the record of an event of a timeline. It is one of Values."
 }
 
+// Doc is what ExtensionApprovalState is, from its doc comment.
+func (ExtensionApprovalState) Doc() string {
+	return "ExtensionApprovalState is the state of an entry of the approval list of the extensions."
+}
+
 // Doc is what ExtensionKind is, from its doc comment.
 func (ExtensionKind) Doc() string {
 	return "ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi."
@@ -345,6 +350,69 @@ func All() []TypeSpec {
 		}},
 		Name: "Extension",
 	}, {
+		Doc: "ExtensionApproval is an entry of the approval list of the extensions. An entry of a module is a module of an extension at one version with its go.sum hash, which a signature of a build asked for, with the declared powers of its parts and the decision of an admin. An entry of the kill switch has no module: it is the extension that a person disabled.",
+		Fields: []FieldSpec{{
+			Doc:  "ID names the entry: osapi client extension approval approve --id.",
+			JSON: "id",
+			Name: "ID",
+			Type: "string",
+		}, {
+			Doc:  "State is pending, approved or denied.",
+			JSON: "state",
+			Name: "State",
+			Type: "ExtensionApprovalState",
+		}, {
+			Doc:  "Module is the Go module of the extension. It is empty on an entry of the kill switch.",
+			JSON: "module",
+			Name: "Module",
+			Type: "string",
+		}, {
+			Doc:  "ModuleVersion is the version of the module. On an entry of the kill switch, it is empty for each version.",
+			JSON: "module_version",
+			Name: "ModuleVersion",
+			Type: "string",
+		}, {
+			Doc:  "Sum is the go.sum hash of the module, h1:..., which the approval covers.",
+			JSON: "sum",
+			Name: "Sum",
+			Type: "string",
+		}, {
+			Doc:  "Parts are the extensions of the module, each with the powers that the request declared. An entry of the kill switch has the name only.",
+			JSON: "parts",
+			Name: "Parts",
+			Type: "[]ExtensionPart",
+		}, {
+			Doc:  "RequestedBy and RequestedAt are who asked for the approval and when.",
+			JSON: "requested_by",
+			Name: "RequestedBy",
+			Type: "string",
+		}, {
+			Doc:  "",
+			JSON: "requested_at",
+			Name: "RequestedAt",
+			Type: "time.Time",
+		}, {
+			Doc:  "DecidedBy and DecidedAt are who decided and when, and Reason is why an admin denied the module or disabled the extension.",
+			JSON: "decided_by",
+			Name: "DecidedBy",
+			Type: "string",
+		}, {
+			Doc:  "",
+			JSON: "decided_at",
+			Name: "DecidedAt",
+			Type: "time.Time",
+		}, {
+			Doc:  "",
+			JSON: "reason",
+			Name: "Reason",
+			Type: "string",
+		}},
+		Name: "ExtensionApproval",
+	}, {
+		Doc:    ExtensionApprovalState("").Doc(),
+		Name:   "ExtensionApprovalState",
+		Values: names(ExtensionApprovalState("").Values()),
+	}, {
 		Doc: "ExtensionDenial is an extension that a person disabled in the fleet: an entry of the deny list of the controller.",
 		Fields: []FieldSpec{{
 			Doc:  "Name is the name of the extension, <vendor>.<name>.",
@@ -377,6 +445,74 @@ func All() []TypeSpec {
 		Doc:    ExtensionKind("").Doc(),
 		Name:   "ExtensionKind",
 		Values: names(ExtensionKind("").Values()),
+	}, {
+		Doc: "ExtensionPart is an extension of a module, with the powers that its definition declares, as osapi extension get gives them.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the name of the extension, <vendor>.<name>.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "Kind is the kind of the extension. It is empty on an entry of the kill switch.",
+			JSON: "kind",
+			Name: "Kind",
+			Type: "ExtensionKind",
+		}, {
+			Doc:  "Module is the Go module of the extension. A request for a signature gives it, and the entry of the module has it as its own.",
+			JSON: "module",
+			Name: "Module",
+			Type: "string",
+		}, {
+			Doc:  "Powers are what the definition of the extension declares.",
+			JSON: "powers",
+			Name: "Powers",
+			Type: "ExtensionPowers",
+		}},
+		Name: "ExtensionPart",
+	}, {
+		Doc: "ExtensionPowers are what the definition of an extension declares that it does: the policy of the agent and the root broker let it do only these things, and the controller serves its routes with its permissions.",
+		Fields: []FieldSpec{{
+			Doc:  "ReadsFiles are the files that it reads as the agent.",
+			JSON: "reads_files",
+			Name: "ReadsFiles",
+			Type: "[]string",
+		}, {
+			Doc:  "Writes are the paths that it writes, as path.Match patterns.",
+			JSON: "writes",
+			Name: "Writes",
+			Type: "[]string",
+		}, {
+			Doc:  "Runs are the programs that it runs as the agent.",
+			JSON: "runs",
+			Name: "Runs",
+			Type: "[]string",
+		}, {
+			Doc:  "RunsAsRoot are the programs that it runs as root, through the root broker.",
+			JSON: "runs_as_root",
+			Name: "RunsAsRoot",
+			Type: "[]string",
+		}, {
+			Doc:  "Capabilities are the capabilities that its programs need as root.",
+			JSON: "capabilities",
+			Name: "Capabilities",
+			Type: "[]string",
+		}, {
+			Doc:  "PrivilegedSteps are its privileged steps, which the root broker runs.",
+			JSON: "privileged_steps",
+			Name: "PrivilegedSteps",
+			Type: "[]string",
+		}, {
+			Doc:  "Routes are the routes that it serves, such as GET /api/acme/backup.",
+			JSON: "routes",
+			Name: "Routes",
+			Type: "[]string",
+		}, {
+			Doc:  "Permissions are the permissions of its routes.",
+			JSON: "permissions",
+			Name: "Permissions",
+			Type: "[]string",
+		}},
+		Name: "ExtensionPowers",
 	}, {
 		Doc:    FIPSMode("").Doc(),
 		Name:   "FIPSMode",

@@ -145,12 +145,12 @@ func RolePermissions(
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
-		// The agent reads its signed config, the deny list of the
-		// extensions, and the build keys and the signatures of the fleet from
+		// The agent reads its signed config, the approval list of the
+		// extensions, whose denied side it follows, and the build keys and the signatures of the fleet from
 		// the reconcile bucket, and no other key of it: a lease that it could
 		// read or write is the controller's.
 		p.readKeys(n.reconcile, AgentConfigPrefix+">")
-		p.readKeys(n.reconcile, ExtensionsDeniedKey)
+		p.readKeys(n.reconcile, ExtensionApprovalsKey)
 		p.readKeys(n.reconcile, BuildKeysKey)
 		p.readKeys(n.reconcile, BuildSignaturePrefix+">")
 		p.consume(n.stream)
@@ -414,10 +414,12 @@ const (
 	AgentConfigVersionPrefix = "agent-config-version."
 )
 
-// ExtensionsDeniedKey is the key of the deny list of the extensions in the
-// reconcile bucket: each extension that a person disabled in the fleet.
-// Only the controller writes it, and the agent role reads it.
-const ExtensionsDeniedKey = "extensions-denied"
+// ExtensionApprovalsKey is the key of the approval list of the extensions in
+// the reconcile bucket: each module that a signature of a build asked for,
+// with its state, and each extension that a person disabled in the fleet.
+// Its denied side is the deny list of the kill switch. Only the controller
+// writes it, and the agent role reads it.
+const ExtensionApprovalsKey = "extension-approvals"
 
 // BuildKeysKey is the key of the build keys of the fleet in the reconcile
 // bucket, and BuildSignaturePrefix is the start of the key of the signature

@@ -63,16 +63,19 @@ const verbRead = "read"
 // health:read and trace:read, which endpoint groups name with Permission,
 // secret:use, which a request needs for each secret://<vault>/<key>
 // reference that it gives, secret:reveal, which secret reveal names
-// and marks AdminOnly: the one method that gives the value of a secret, and
-// build:sign, which the signature of a build names and marks AdminOnly. An
-// endpoint group's own permissions and a behavior's come from their
-// definitions.
+// and marks AdminOnly: the one method that gives the value of a secret,
+// build:sign, which the signature of a build names and marks AdminOnly, and
+// extension:approve, which the approval and the denial of an extension name
+// and mark AdminOnly: the decision of which code the fleet signs, apart from
+// extension:write of the kill switch. An endpoint group's own permissions
+// and a behavior's come from their definitions.
 var builtinPermissions = []Permission{
 	healthRead,
 	"trace:read",
 	"secret:use",
 	"secret:reveal",
 	"build:sign",
+	"extension:approve",
 }
 
 // declared is a permission that something needs: a built-in permission, a

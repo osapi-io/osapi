@@ -111,6 +111,103 @@ type Extension struct {
 	Disabled *ExtensionDenial `json:"disabled,omitempty" doc:"Who disabled the extension in the fleet, when and why. Absent for an extension that is not disabled."`
 }
 
+// ExtensionApprovalState is the state of an entry of the approval list of
+// the extensions.
+type ExtensionApprovalState string
+
+// The states of an entry of the approval list.
+const (
+	// ExtensionPending is a module that a signature of a build asked for, and
+	// that no admin decided on.
+	ExtensionPending ExtensionApprovalState = "pending"
+	// ExtensionApproved is a module that an admin approved: the controller
+	// signs a build that has it.
+	ExtensionApproved ExtensionApprovalState = "approved"
+	// ExtensionDenied is a module that an admin denied, or an extension that
+	// a person disabled in the fleet: the deny list of the kill switch.
+	ExtensionDenied ExtensionApprovalState = "denied"
+)
+
+// Values are the states of an entry of the approval list, in their order.
+func (ExtensionApprovalState) Values() []ExtensionApprovalState {
+	return []ExtensionApprovalState{ExtensionPending, ExtensionApproved, ExtensionDenied}
+}
+
+// Valid reports whether s is one of the states.
+func (s ExtensionApprovalState) Valid() bool {
+	return slices.Contains(s.Values(), s)
+}
+
+// ExtensionApproval is an entry of the approval list of the extensions. An
+// entry of a module is a module of an extension at one version with its
+// go.sum hash, which a signature of a build asked for, with the declared
+// powers of its parts and the decision of an admin. An entry of the kill
+// switch has no module: it is the extension that a person disabled.
+type ExtensionApproval struct {
+	// ID names the entry: osapi client extension approval approve --id.
+	ID string `json:"id" doc:"The ID of the entry, which approve, deny and get take." example:"3f2a9c1d0b7e4a56"`
+	// State is pending, approved or denied.
+	State ExtensionApprovalState `json:"state" doc:"pending, approved or denied." example:"pending"`
+	// Module is the Go module of the extension. It is empty on an entry of
+	// the kill switch.
+	Module string `json:"module,omitempty" doc:"The Go module of the extension. Absent on an entry that osapi client extension disable wrote." example:"github.com/acme/osapi-backup"`
+	// ModuleVersion is the version of the module. On an entry of the kill
+	// switch, it is empty for each version.
+	ModuleVersion string `json:"module_version,omitempty" doc:"The version of the module. Absent on an entry of the kill switch that disables each version." example:"v0.4.0" label:"Module version"`
+	// Sum is the go.sum hash of the module, h1:..., which the approval
+	// covers.
+	Sum string `json:"sum,omitempty" doc:"The go.sum hash of the module, h1:..., which the approval covers." example:"h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=" render:"short=16" table:"-"`
+	// Parts are the extensions of the module, each with the powers that the
+	// request declared. An entry of the kill switch has the name only.
+	Parts []ExtensionPart `json:"parts" doc:"Each extension of the module, with the powers that its definition declares, as the request gave them." table:"-"`
+	// RequestedBy and RequestedAt are who asked for the approval and when.
+	RequestedBy string    `json:"requested_by,omitempty" doc:"The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch." example:"alice" label:"Requested by"`
+	RequestedAt time.Time `json:"requested_at,omitzero"  doc:"When the signature of a build asked for the approval."                                                                      label:"Requested"    render:"age"`
+	// DecidedBy and DecidedAt are who decided and when, and Reason is why an
+	// admin denied the module or disabled the extension.
+	DecidedBy string    `json:"decided_by,omitempty" doc:"The subject of the token that approved, denied or disabled. Absent on a pending entry." example:"bob"                          label:"Decided by"`
+	DecidedAt time.Time `json:"decided_at,omitzero"  doc:"When the entry was approved, denied or disabled."                                                                              label:"Decided"    render:"age"`
+	Reason    string    `json:"reason,omitempty"     doc:"Why the module was denied or the extension disabled."                                   example:"it deletes the wrong backups"                                 table:"-"`
+}
+
+// ExtensionPart is an extension of a module, with the powers that its
+// definition declares, as osapi extension get gives them.
+type ExtensionPart struct {
+	// Name is the name of the extension, <vendor>.<name>.
+	Name string `json:"name" validate:"required,max=129" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
+	// Kind is the kind of the extension. It is empty on an entry of the
+	// kill switch.
+	Kind ExtensionKind `json:"kind,omitempty" validate:"omitempty,max=16" doc:"The kind of the extension: collector, behavior, endpoint or reconciler." example:"behavior"`
+	// Module is the Go module of the extension. A request for a signature
+	// gives it, and the entry of the module has it as its own.
+	Module string `json:"module,omitempty" validate:"omitempty,max=255" doc:"The Go module of the extension." example:"github.com/acme/osapi-backup" table:"-"`
+	// Powers are what the definition of the extension declares.
+	Powers ExtensionPowers `json:"powers" doc:"What the definition of the extension declares that it does." table:"-"`
+}
+
+// ExtensionPowers are what the definition of an extension declares that it
+// does: the policy of the agent and the root broker let it do only these
+// things, and the controller serves its routes with its permissions.
+type ExtensionPowers struct {
+	// ReadsFiles are the files that it reads as the agent.
+	ReadsFiles []string `json:"reads_files,omitempty" validate:"max=256,dive,max=4096" doc:"The files that it reads as the agent." label:"Reads files"`
+	// Writes are the paths that it writes, as path.Match patterns.
+	Writes []string `json:"writes,omitempty" validate:"max=256,dive,max=4096" doc:"The paths that it writes, as path.Match patterns."`
+	// Runs are the programs that it runs as the agent.
+	Runs []string `json:"runs,omitempty" validate:"max=256,dive,max=4096" doc:"The programs that it runs as the agent."`
+	// RunsAsRoot are the programs that it runs as root, through the root
+	// broker.
+	RunsAsRoot []string `json:"runs_as_root,omitempty" validate:"max=256,dive,max=4096" doc:"The programs that it runs as root, through the root broker." label:"Runs as root"`
+	// Capabilities are the capabilities that its programs need as root.
+	Capabilities []string `json:"capabilities,omitempty" validate:"max=256,dive,max=64" doc:"The capabilities that its programs need as root, such as CAP_KILL."`
+	// PrivilegedSteps are its privileged steps, which the root broker runs.
+	PrivilegedSteps []string `json:"privileged_steps,omitempty" validate:"max=256,dive,max=255" doc:"Its privileged steps, which the root broker runs as root." label:"Privileged steps"`
+	// Routes are the routes that it serves, such as GET /api/acme/backup.
+	Routes []string `json:"routes,omitempty" validate:"max=256,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
+	// Permissions are the permissions of its routes.
+	Permissions []string `json:"permissions,omitempty" validate:"max=256,dive,max=255" doc:"The permissions of its routes, such as acme.backup:write."`
+}
+
 // ExtensionDenial is an extension that a person disabled in the fleet: an entry
 // of the deny list of the controller.
 type ExtensionDenial struct {

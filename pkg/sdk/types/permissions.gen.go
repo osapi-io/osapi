@@ -12,6 +12,7 @@ const (
 	PermSecretUse           Permission = "secret:use"
 	PermSecretReveal        Permission = "secret:reveal"
 	PermBuildSign           Permission = "build:sign"
+	PermExtensionApprove    Permission = "extension:approve"
 	PermCertificateRead     Permission = "certificate:read"
 	PermCertificateWrite    Permission = "certificate:write"
 	PermCommandExecute      Permission = "command:execute"
@@ -95,6 +96,7 @@ func (Permission) Values() []Permission {
 		PermSecretUse,
 		PermSecretReveal,
 		PermBuildSign,
+		PermExtensionApprove,
 		PermCertificateRead,
 		PermCertificateWrite,
 		PermCommandExecute,

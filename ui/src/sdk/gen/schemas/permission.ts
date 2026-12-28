@@ -17,6 +17,7 @@ export const Permission = {
   'secret:use': 'secret:use',
   'secret:reveal': 'secret:reveal',
   'build:sign': 'build:sign',
+  'extension:approve': 'extension:approve',
   'certificate:read': 'certificate:read',
   'certificate:write': 'certificate:write',
   'command:execute': 'command:execute',

@@ -765,6 +765,7 @@ components:
         - secret:use
         - secret:reveal
         - build:sign
+        - extension:approve
         - certificate:read
         - certificate:write
         - command:execute

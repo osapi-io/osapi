@@ -181,6 +181,21 @@ func (mr *MockJobClientMockRecorder) CreateOrUpdateConsumer(ctx, streamName, con
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOrUpdateConsumer", reflect.TypeOf((*MockJobClient)(nil).CreateOrUpdateConsumer), ctx, streamName, consumerConfig)
 }
 
+// DecideExtensionApproval mocks base method.
+func (m *MockJobClient) DecideExtensionApproval(ctx context.Context, d types.ExtensionApproval) (types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DecideExtensionApproval", ctx, d)
+	ret0, _ := ret[0].(types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DecideExtensionApproval indicates an expected call of DecideExtensionApproval.
+func (mr *MockJobClientMockRecorder) DecideExtensionApproval(ctx, d any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecideExtensionApproval", reflect.TypeOf((*MockJobClient)(nil).DecideExtensionApproval), ctx, d)
+}
+
 // DeleteDrainFlag mocks base method.
 func (m *MockJobClient) DeleteDrainFlag(ctx context.Context, hostname string) error {
 	m.ctrl.T.Helper()
@@ -235,6 +250,21 @@ func (m *MockJobClient) EnableExtension(ctx context.Context, name, version strin
 func (mr *MockJobClientMockRecorder) EnableExtension(ctx, name, version any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnableExtension", reflect.TypeOf((*MockJobClient)(nil).EnableExtension), ctx, name, version)
+}
+
+// ExtensionApprovals mocks base method.
+func (m *MockJobClient) ExtensionApprovals(ctx context.Context) ([]types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionApprovals", ctx)
+	ret0, _ := ret[0].([]types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionApprovals indicates an expected call of ExtensionApprovals.
+func (mr *MockJobClientMockRecorder) ExtensionApprovals(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionApprovals", reflect.TypeOf((*MockJobClient)(nil).ExtensionApprovals), ctx)
 }
 
 // ExtensionDenials mocks base method.
@@ -525,6 +555,21 @@ func (m *MockJobClient) QueryBroadcast(ctx context.Context, target, category str
 func (mr *MockJobClientMockRecorder) QueryBroadcast(ctx, target, category, operation, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryBroadcast", reflect.TypeOf((*MockJobClient)(nil).QueryBroadcast), ctx, target, category, operation, data)
+}
+
+// RequestExtensionApprovals mocks base method.
+func (m *MockJobClient) RequestExtensionApprovals(ctx context.Context, requests []types.ExtensionApproval) ([]types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RequestExtensionApprovals", ctx, requests)
+	ret0, _ := ret[0].([]types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RequestExtensionApprovals indicates an expected call of RequestExtensionApprovals.
+func (mr *MockJobClientMockRecorder) RequestExtensionApprovals(ctx, requests any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RequestExtensionApprovals", reflect.TypeOf((*MockJobClient)(nil).RequestExtensionApprovals), ctx, requests)
 }
 
 // RetryJob mocks base method.

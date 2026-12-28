@@ -135,6 +135,15 @@ func (s *SpecPublicTestSuite) TestValid() {
 		{name: "when an extension kind is not listed", valid: types.ExtensionKind("plugin").Valid},
 		{name: "when a sum status is listed", valid: types.SumDevel.Valid, want: true},
 		{name: "when a sum status is not listed", valid: types.SumStatus("signed").Valid},
+		{
+			name:  "when an approval state is listed",
+			valid: types.ExtensionDenied.Valid,
+			want:  true,
+		},
+		{
+			name:  "when an approval state is not listed",
+			valid: types.ExtensionApprovalState("admitted").Valid,
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
