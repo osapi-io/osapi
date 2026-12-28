@@ -121,9 +121,13 @@ func Create(
 	defer func() { err = opspan.End(span, err) }()
 
 	// A module that uses a checkout of osapi needs the same checkout for
-	// xbuild, which cannot fetch a development build.
+	// xbuild, which cannot fetch a development build. The path is absolute,
+	// for go.mod reads a replace from the module, and xbuild from here.
 	with := ""
 	if in.OSAPIPath != "" {
+		if in.OSAPIPath, err = d.FS.Abs(in.OSAPIPath); err != nil {
+			return CreateOutput{}, fmt.Errorf("--osapi-path: %w", err)
+		}
 		with = "--with github.com/osapi-io/osapi=" + in.OSAPIPath + " "
 	}
 	xbuildStep := Step{Step: "osapi xbuild " + with + "--with " + out.Module + "=" + out.Dir}

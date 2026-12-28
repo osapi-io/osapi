@@ -28,6 +28,7 @@ import (
 	"testing/fstest"
 
 	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -169,6 +170,37 @@ func (s *CreatePublicTestSuite) TestCreate() {
 				s.Equal("osapi xbuild --with github.com/osapi-io/osapi=/src/osapi "+
 					"--with github.com/acme/greet=/srv/greet", out.Next[3].Step)
 			},
+		},
+		{
+			name: "when the checkout is a relative path, the replace and xbuild have its absolute path",
+			in: extensioncmd.CreateInput{
+				Name: "acme.greet", Kind: "endpoint", OSAPIPath: "./osapi",
+			},
+			validateFunc: func(out extensioncmd.CreateOutput) {
+				s.Contains(s.file("/work/acme-greet/go.mod"),
+					"replace github.com/osapi-io/osapi => /work/osapi\n")
+				s.Equal("osapi xbuild --with github.com/osapi-io/osapi=/work/osapi "+
+					"--with example.com/acme/osapi-greet=acme-greet", out.Next[3].Step)
+			},
+		},
+		{
+			name: "when the checkout has no absolute path, it is the error",
+			in: extensioncmd.CreateInput{
+				Name: "acme.greet", Kind: "endpoint", OSAPIPath: "./osapi",
+			},
+			setup: func(d *extensioncmd.Deps) {
+				ffs := failfs.New(s.fs)
+				s.Require().NoError(ffs.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnAbs {
+							return errors.New("no working directory")
+						}
+
+						return nil
+					}))
+				d.FS = ffs
+			},
+			wantErr: "--osapi-path: no working directory",
 		},
 		{
 			name: "when the kind is reconciler, the package imports it, for it has no gen package",
