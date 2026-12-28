@@ -1272,6 +1272,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Forbidden",
 		}, {
+			Decl: "func InsufficientStorage(err error, doc string) Error",
+			Doc:  "InsufficientStorage answers err with 507: a store of the controller has no room for the write, such as an Object Store at its max_bytes.",
+			Kind: "func",
+			Name: "InsufficientStorage",
+		}, {
 			Decl: "func Invalid(err error, doc string) Error",
 			Doc:  "Invalid answers err with 400: the request is not valid.",
 			Kind: "func",

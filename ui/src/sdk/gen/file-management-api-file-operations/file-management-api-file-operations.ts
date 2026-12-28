@@ -114,10 +114,15 @@ export type postFileResponse503 = {
   status: 503
 }
 
+export type postFileResponse507 = {
+  data: ErrorResponse
+  status: 507
+}
+
 export type postFileResponseSuccess = (postFileResponse200 | postFileResponse201) & {
   headers: Headers;
 };
-export type postFileResponseError = (postFileResponse400 | postFileResponse401 | postFileResponse403 | postFileResponse409 | postFileResponse500 | postFileResponse503) & {
+export type postFileResponseError = (postFileResponse400 | postFileResponse401 | postFileResponse403 | postFileResponse409 | postFileResponse500 | postFileResponse503 | postFileResponse507) & {
   headers: Headers;
 };
 
@@ -324,10 +329,15 @@ export type putFileByNameResponse503 = {
   status: 503
 }
 
+export type putFileByNameResponse507 = {
+  data: ErrorResponse
+  status: 507
+}
+
 export type putFileByNameResponseSuccess = (putFileByNameResponse200) & {
   headers: Headers;
 };
-export type putFileByNameResponseError = (putFileByNameResponse400 | putFileByNameResponse401 | putFileByNameResponse403 | putFileByNameResponse404 | putFileByNameResponse500 | putFileByNameResponse503) & {
+export type putFileByNameResponseError = (putFileByNameResponse400 | putFileByNameResponse401 | putFileByNameResponse403 | putFileByNameResponse404 | putFileByNameResponse500 | putFileByNameResponse503 | putFileByNameResponse507) & {
   headers: Headers;
 };
 

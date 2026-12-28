@@ -364,7 +364,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindError,
 			Name: `.Because(reason)`,
-			Does: "Gives a mapped error a reason other than the reason of its status, such as Conflict(behavior.ErrNotManaged, doc).Because(types.ReasonNotManaged). Each error answer is {error, reason}: the status is the class of the problem, the reason is the cause that a program branches on, one of the values of types.Reason, and the message is for a person. Each helper sets the reason of its status: NotFound not_found, Conflict conflict, Invalid invalid_request, Forbidden forbidden, Unavailable unavailable.",
+			Does: "Gives a mapped error a reason other than the reason of its status, such as Conflict(behavior.ErrNotManaged, doc).Because(types.ReasonNotManaged). Each error answer is {error, reason}: the status is the class of the problem, the reason is the cause that a program branches on, one of the values of types.Reason, and the message is for a person. Each helper sets the reason of its status: NotFound not_found, Conflict conflict, Invalid invalid_request, Forbidden forbidden, Unavailable unavailable, InsufficientStorage insufficient_storage.",
 			When: "When two errors of one status are different causes, such as not_managed and not_installed beside conflict.",
 		},
 		{
@@ -408,6 +408,12 @@ var Spec = guide.Spec{
 			Name: `Unavailable(err, "doc")`,
 			Does: "Maps err to 503.",
 			When: "When a backend the method needs is not set, such as the trace backend.",
+		},
+		{
+			Kind: KindError,
+			Name: `InsufficientStorage(err, "doc")`,
+			Does: "Maps err to 507.",
+			When: "When a store of the controller has no room for the write, such as an Object Store at its max_bytes.",
 		},
 
 		{

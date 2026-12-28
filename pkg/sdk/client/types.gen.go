@@ -133,10 +133,11 @@ type ErrorResponse struct {
 	// state of the item blocks the request, such as a create of one that exists
 	// (409). unavailable: a part that osapi depends on is down, such as NATS
 	// (503). job_store_full: the job store is at its max_bytes and has no finished
-	// job to remove (503). server_error: the controller failed; its log has the
-	// cause (500). It is one of: invalid_request, unauthorized, forbidden,
-	// not_found, not_managed, not_installed, conflict, unavailable,
-	// job_store_full, server_error.
+	// job to remove (503). insufficient_storage: a store of the controller is at
+	// its max_bytes, such as the Object Store (507). server_error: the controller
+	// failed; its log has the cause (500). It is one of: invalid_request,
+	// unauthorized, forbidden, not_found, not_managed, not_installed, conflict,
+	// unavailable, job_store_full, insufficient_storage, server_error.
 	Reason ErrorResponseReason `json:"reason,omitzero"`
 }
 
@@ -152,22 +153,24 @@ type ErrorResponse struct {
 // (409). conflict: the state of the item blocks the request, such as a create
 // of one that exists (409). unavailable: a part that osapi depends on is down,
 // such as NATS (503). job_store_full: the job store is at its max_bytes and
-// has no finished job to remove (503). server_error: the controller failed;
-// its log has the cause (500).
+// has no finished job to remove (503). insufficient_storage: a store of the
+// controller is at its max_bytes, such as the Object Store (507).
+// server_error: the controller failed; its log has the cause (500).
 type ErrorResponseReason string
 
 // The values of ErrorResponseReason.
 const (
-	ErrorResponseReasonInvalidRequest ErrorResponseReason = "invalid_request"
-	ErrorResponseReasonUnauthorized   ErrorResponseReason = "unauthorized"
-	ErrorResponseReasonForbidden      ErrorResponseReason = "forbidden"
-	ErrorResponseReasonNotFound       ErrorResponseReason = "not_found"
-	ErrorResponseReasonNotManaged     ErrorResponseReason = "not_managed"
-	ErrorResponseReasonNotInstalled   ErrorResponseReason = "not_installed"
-	ErrorResponseReasonConflict       ErrorResponseReason = "conflict"
-	ErrorResponseReasonUnavailable    ErrorResponseReason = "unavailable"
-	ErrorResponseReasonJobStoreFull   ErrorResponseReason = "job_store_full"
-	ErrorResponseReasonServerError    ErrorResponseReason = "server_error"
+	ErrorResponseReasonInvalidRequest      ErrorResponseReason = "invalid_request"
+	ErrorResponseReasonUnauthorized        ErrorResponseReason = "unauthorized"
+	ErrorResponseReasonForbidden           ErrorResponseReason = "forbidden"
+	ErrorResponseReasonNotFound            ErrorResponseReason = "not_found"
+	ErrorResponseReasonNotManaged          ErrorResponseReason = "not_managed"
+	ErrorResponseReasonNotInstalled        ErrorResponseReason = "not_installed"
+	ErrorResponseReasonConflict            ErrorResponseReason = "conflict"
+	ErrorResponseReasonUnavailable         ErrorResponseReason = "unavailable"
+	ErrorResponseReasonJobStoreFull        ErrorResponseReason = "job_store_full"
+	ErrorResponseReasonInsufficientStorage ErrorResponseReason = "insufficient_storage"
+	ErrorResponseReasonServerError         ErrorResponseReason = "server_error"
 )
 
 // NATSConnection is the NATSConnection of the spec.

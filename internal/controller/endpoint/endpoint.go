@@ -1140,16 +1140,17 @@ type Error struct {
 // ReasonDocs say when each reason is the answer, with its status. The
 // ErrorResponse schema of the spec has them.
 var ReasonDocs = map[types.Reason]string{
-	types.ReasonInvalidRequest: "the request breaks a rule, such as a missing field (400).",
-	types.ReasonUnauthorized:   "no token, or a token that is not valid (401).",
-	types.ReasonForbidden:      "the token does not have the permission (403).",
-	types.ReasonNotFound:       "the host or osapi does not have what the request names (404).",
-	types.ReasonNotManaged:     "the item is there, but osapi did not deploy it, so osapi does not change it (409).",
-	types.ReasonNotInstalled:   "the host does not have a program that the request needs (409).",
-	types.ReasonConflict:       "the state of the item blocks the request, such as a create of one that exists (409).",
-	types.ReasonUnavailable:    "a part that osapi depends on is down, such as NATS (503).",
-	types.ReasonJobStoreFull:   "the job store is at its max_bytes and has no finished job to remove (503).",
-	types.ReasonServerError:    "the controller failed; its log has the cause (500).",
+	types.ReasonInvalidRequest:      "the request breaks a rule, such as a missing field (400).",
+	types.ReasonUnauthorized:        "no token, or a token that is not valid (401).",
+	types.ReasonForbidden:           "the token does not have the permission (403).",
+	types.ReasonNotFound:            "the host or osapi does not have what the request names (404).",
+	types.ReasonNotManaged:          "the item is there, but osapi did not deploy it, so osapi does not change it (409).",
+	types.ReasonNotInstalled:        "the host does not have a program that the request needs (409).",
+	types.ReasonConflict:            "the state of the item blocks the request, such as a create of one that exists (409).",
+	types.ReasonUnavailable:         "a part that osapi depends on is down, such as NATS (503).",
+	types.ReasonJobStoreFull:        "the job store is at its max_bytes and has no finished job to remove (503).",
+	types.ReasonInsufficientStorage: "a store of the controller is at its max_bytes, such as the Object Store (507).",
+	types.ReasonServerError:         "the controller failed; its log has the cause (500).",
 }
 
 // ErrorResponse is the body of each answer that is not a success: the
@@ -1297,6 +1298,20 @@ func Unavailable(
 		Err:    err,
 		Code:   http.StatusServiceUnavailable,
 		Reason: types.ReasonUnavailable,
+		Doc:    doc,
+	}
+}
+
+// InsufficientStorage maps err to 507: a store of the controller that has no
+// room for the write, such as an Object Store at its max_bytes.
+func InsufficientStorage(
+	err error,
+	doc string,
+) Error {
+	return Error{
+		Err:    err,
+		Code:   http.StatusInsufficientStorage,
+		Reason: types.ReasonInsufficientStorage,
 		Doc:    doc,
 	}
 }

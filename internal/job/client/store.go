@@ -22,23 +22,16 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/nats-io/nats.go/jetstream"
-
+	"github.com/osapi-io/osapi/internal/bus/storefull"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
-
-// codeStoreFailed is the JetStream error code of a write that the stream's
-// store refused, such as a write past a bucket's max_bytes. The nats.go
-// jetstream package names no constant for it.
-const codeStoreFailed jetstream.ErrorCode = 10077
 
 // evictShare is the share of the bucket's jobs that one eviction removes,
 // of the finished ones, oldest first: a third. One job at a time would
@@ -46,23 +39,6 @@ const codeStoreFailed jetstream.ErrorCode = 10077
 // takes a full bucket below the 80% at which health status warns, so the
 // warning clears after a removal.
 const evictShare = 3
-
-// storeFull reports whether err is a write that the jobs bucket refused
-// because it is at its max_bytes. A KV bucket discards new writes, not old
-// ones, so it stays full until something removes old messages.
-func storeFull(
-	err error,
-) bool {
-	if err == nil {
-		return false
-	}
-	var apiErr *jetstream.APIError
-	if errors.As(err, &apiErr) && apiErr.ErrorCode == codeStoreFailed {
-		return true
-	}
-
-	return strings.Contains(err.Error(), "maximum bytes exceeded")
-}
 
 // putJob writes a job's record to the jobs bucket. When the bucket is
 // full, it removes the oldest finished jobs and writes again. When nothing
@@ -74,7 +50,7 @@ func (c *Client) putJob(
 	value []byte,
 ) (uint64, error) {
 	rev, err := c.natsClient.KVPut(ctx, c.jobsBucket, key, value)
-	if !storeFull(err) {
+	if !storefull.Is(err) {
 		return rev, err
 	}
 	if c.purger == nil {
@@ -85,7 +61,7 @@ func (c *Client) putJob(
 	// again first, because the write before it may have freed room.
 	c.evictMu.Lock()
 	defer c.evictMu.Unlock()
-	if rev, err = c.natsClient.KVPut(ctx, c.jobsBucket, key, value); !storeFull(err) {
+	if rev, err = c.natsClient.KVPut(ctx, c.jobsBucket, key, value); !storefull.Is(err) {
 		return rev, err
 	}
 
@@ -98,7 +74,7 @@ func (c *Client) putJob(
 	}
 
 	rev, err = c.natsClient.KVPut(ctx, c.jobsBucket, key, value)
-	if storeFull(err) {
+	if storefull.Is(err) {
 		return 0, c.full(ctx, err)
 	}
 

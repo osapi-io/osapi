@@ -42,6 +42,8 @@ var (
 	ErrNoStore = errors.New("the Object Store is not configured")
 	// ErrNoState is a controller with no file state KV.
 	ErrNoState = errors.New("the file state KV is not configured")
+	// ErrStoreFull is an Object Store at its max_bytes.
+	ErrStoreFull = errors.New("the Object Store is full")
 )
 
 // notAContentType is a content type that the API refuses, for the Fails of
@@ -52,6 +54,10 @@ const notAContentType = "zip"
 // Store.
 var noStore503 = endpoint.Unavailable(ErrNoStore,
 	"The Object Store is not configured on the controller.")
+
+// full507 is the 507 of a write, when the Object Store is at its max_bytes.
+var full507 = endpoint.InsufficientStorage(ErrStoreFull,
+	"The Object Store is at its max_bytes. Delete a file that no deploy needs to free room.")
 
 // Group is the file group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -100,6 +106,7 @@ var Group = endpoint.Register(endpoint.Define(
 				"The file exists with different content. Replace it with PUT /api/file/{name}."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),
 			noStore503,
+			full507,
 		).
 		Command("Upload a file to the Object Store",
 			"An upload of the same content changes nothing (`Changed: false`). If the\n"+
@@ -154,6 +161,7 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.NotFound(ErrNotFound, "No file has that name. Upload it with POST /api/file."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),
 			noStore503,
+			full507,
 		),
 	endpoint.Delete[DeleteInput, struct{}]("delete").
 		AdminOnly().

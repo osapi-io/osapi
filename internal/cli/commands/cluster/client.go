@@ -100,14 +100,15 @@ func waitRun(
 type stopError struct{ error }
 
 // answered is err as the end of a wait when the controller refused the
-// request, with a status under 500, or showed another certificate, and as
-// a reason to wait when it did not answer, or answered 5xx, as it does
-// while NATS restarts.
+// request, with a status under 500 or a 507 of a store that has no room,
+// or showed another certificate, and as a reason to wait when it did not
+// answer, or answered another 5xx, as it does while NATS restarts.
 func answered(
 	err error,
 ) error {
 	apiErr := new(client.APIError)
-	if errors.Is(err, errPin) || errors.As(err, &apiErr) && apiErr.StatusCode < 500 {
+	if errors.Is(err, errPin) || errors.As(err, &apiErr) &&
+		(apiErr.StatusCode < 500 || apiErr.StatusCode == http.StatusInsufficientStorage) {
 		return stopError{err}
 	}
 

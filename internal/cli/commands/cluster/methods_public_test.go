@@ -2102,6 +2102,15 @@ telemetry:
 			},
 		},
 		{
+			name: "when the object store is full, the upload fails at once, with the 507",
+			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusInsufficientStorage },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "upload osapi-v1.0.0-linux-amd64: api error (status 507): ")
+				s.Equal(1, strings.Count(strings.Join(s.api.got, "\n"), "POST file"))
+				s.NotContains(s.api.got, "PUT cluster")
+			},
+		},
+		{
 			name: "when the controller answers the read of the store with 503, it asks again until the last try",
 			api:  func(a *controllerAPI) { a.status["GET file"] = http.StatusServiceUnavailable },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {

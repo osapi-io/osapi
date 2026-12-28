@@ -235,6 +235,7 @@ func (s *SpecPublicTestSuite) TestReasons() {
 	s.Equal(types.ReasonInvalidRequest, endpoint.Invalid(err, "").Reason)
 	s.Equal(types.ReasonForbidden, endpoint.Forbidden(err, "").Reason)
 	s.Equal(types.ReasonUnavailable, endpoint.Unavailable(err, "").Reason)
+	s.Equal(types.ReasonInsufficientStorage, endpoint.InsufficientStorage(err, "").Reason)
 	for status, want := range map[int]types.Reason{
 		401: types.ReasonUnauthorized, 403: types.ReasonForbidden,
 		404: types.ReasonNotFound, 405: types.ReasonInvalidRequest,
