@@ -32,12 +32,23 @@ beside the binary as &lt;output&gt;.sig. An agent installs only a release or a
 build that the fleet signed, and osapi install checks the file. osapi cluster
 apply also signs each binary that it puts on a host.
 
+The binary also keeps the powers that each extension declares: xbuild runs osapi
+extension list and get of the binary, or of a build of the same source for this
+computer when GOOS or GOARCH is another platform, and links the binary again
+with them. The controller signs a build only when an admin approved each module
+at its version with its go.sum hash. A module with no decision gets a request
+with those powers, and --sign fails with the ID of the request. An admin
+approves it with osapi client extension approval approve --id &lt;id&gt;. Then
+run xbuild --sign again: the same source builds the same binary. A module of a
+directory has no hash, and no approval covers it: install such a build with
+--allow-unsigned.
+
 It prints the path of the binary, its SHA-256, its platform, each --with,
 whether it has the UI, the build key that signed it, and the steps after it. It
 writes no audit entry: it changes no host and no store of osapi, and the
 controller audits the signature. With tracing on, the build is a span
-xbuild.build, with a span for each run of the go command, each download and the
-signature, xbuild.sign.
+xbuild.build, with a span for each run of the go command, each download, the
+read of the powers, xbuild.parts, and the signature, xbuild.sign.
 
 ```bash
 osapi xbuild [flags]
@@ -47,7 +58,7 @@ osapi xbuild [flags]
 
 ```bash
 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
-osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --sign --json
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 -o ./dist/osapi-linux-arm64 --sign --json
 osapi xbuild --with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build
 ```
 

@@ -82,7 +82,8 @@ type GetInput struct {
 
 // GetOutput is one extension of this binary: its item, whether it needs the
 // privileges of root, the fields and the reads of the fact of a collector,
-// and the commands that show the rest of it.
+// the powers that its definition declares, and the commands that show the
+// rest of it.
 type GetOutput struct {
 	_             struct{}            `title:"Extension"`
 	Name          string              `                  json:"name"`
@@ -98,6 +99,9 @@ type GetOutput struct {
 	// Fields and Reads are of the fact of a collector, as gohai describes it.
 	Fields []collectors.Field `json:"fields,omitempty"`
 	Reads  []collectors.Reads `json:"reads,omitempty"`
+	// Powers are what the definition of the part declares: osapi xbuild
+	// reads them, and a request for the approval of its module shows them.
+	Powers types.ExtensionPowers `json:"powers"`
 	// More are the commands that show the rest of the part.
 	More []Step `json:"more"`
 }

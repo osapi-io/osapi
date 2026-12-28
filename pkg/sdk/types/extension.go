@@ -190,22 +190,22 @@ type ExtensionPart struct {
 // things, and the controller serves its routes with its permissions.
 type ExtensionPowers struct {
 	// ReadsFiles are the files that it reads as the agent.
-	ReadsFiles []string `json:"reads_files,omitempty" validate:"max=256,dive,max=4096" doc:"The files that it reads as the agent." label:"Reads files"`
+	ReadsFiles []string `json:"reads_files,omitempty" validate:"max=64,dive,max=512" doc:"The files that it reads as the agent." label:"Reads files"`
 	// Writes are the paths that it writes, as path.Match patterns.
-	Writes []string `json:"writes,omitempty" validate:"max=256,dive,max=4096" doc:"The paths that it writes, as path.Match patterns."`
+	Writes []string `json:"writes,omitempty" validate:"max=64,dive,max=512" doc:"The paths that it writes, as path.Match patterns."`
 	// Runs are the programs that it runs as the agent.
-	Runs []string `json:"runs,omitempty" validate:"max=256,dive,max=4096" doc:"The programs that it runs as the agent."`
+	Runs []string `json:"runs,omitempty" validate:"max=64,dive,max=512" doc:"The programs that it runs as the agent."`
 	// RunsAsRoot are the programs that it runs as root, through the root
 	// broker.
-	RunsAsRoot []string `json:"runs_as_root,omitempty" validate:"max=256,dive,max=4096" doc:"The programs that it runs as root, through the root broker." label:"Runs as root"`
+	RunsAsRoot []string `json:"runs_as_root,omitempty" validate:"max=64,dive,max=512" doc:"The programs that it runs as root, through the root broker." label:"Runs as root"`
 	// Capabilities are the capabilities that its programs need as root.
-	Capabilities []string `json:"capabilities,omitempty" validate:"max=256,dive,max=64" doc:"The capabilities that its programs need as root, such as CAP_KILL."`
+	Capabilities []string `json:"capabilities,omitempty" validate:"max=64,dive,max=512" doc:"The capabilities that its programs need as root, such as CAP_KILL."`
 	// PrivilegedSteps are its privileged steps, which the root broker runs.
-	PrivilegedSteps []string `json:"privileged_steps,omitempty" validate:"max=256,dive,max=255" doc:"Its privileged steps, which the root broker runs as root." label:"Privileged steps"`
+	PrivilegedSteps []string `json:"privileged_steps,omitempty" validate:"max=64,dive,max=512" doc:"Its privileged steps, which the root broker runs as root." label:"Privileged steps"`
 	// Routes are the routes that it serves, such as GET /api/acme/backup.
-	Routes []string `json:"routes,omitempty" validate:"max=256,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
+	Routes []string `json:"routes,omitempty" validate:"max=64,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
 	// Permissions are the permissions of its routes.
-	Permissions []string `json:"permissions,omitempty" validate:"max=256,dive,max=255" doc:"The permissions of its routes, such as acme.backup:write."`
+	Permissions []string `json:"permissions,omitempty" validate:"max=64,dive,max=512" doc:"The permissions of its routes, such as acme.backup:write."`
 }
 
 // ExtensionDenial is an extension that a person disabled in the fleet: an entry

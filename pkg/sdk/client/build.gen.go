@@ -87,6 +87,11 @@ type BuildSignInput struct {
 	// hash. Empty for a build with no extension.
 	Extensions []types.BuildModule `json:"extensions"`
 
+	// Each extension of the modules, with its module and the powers that its
+	// definition declares, as osapi xbuild put them in the build information of
+	// the binary. A module that waits for an approval shows them to the admin.
+	Parts []types.ExtensionPart `json:"parts,omitempty"`
+
 	// The release of osapi whose attestation the caller checked, such as v1.4.0.
 	// Empty for a build that is not a release.
 	Release string `json:"release,omitempty"`
@@ -107,9 +112,13 @@ type BuildSignInput struct {
 // build:sign. The private key does not leave the controller. A signature
 // proves that a person with build:sign built the binary with these extension
 // versions. It does not vouch for the code of an extension. The controller
-// refuses a build with the module of an extension that a person disabled in
-// the fleet, at the version of the module, and names the module and the
-// reason.
+// signs a build only when an admin approved each of its modules at its version
+// with its go.sum hash: a module with no decision gets a pending request, with
+// the powers that parts declares, and the answer is a 409 that names the
+// request and the command that approves it. Sign the build again after the
+// approval. The controller refuses a build with the module of an extension
+// that a person disabled in the fleet, at the version of the module, or that
+// an admin denied, and names the module and the reason.
 //
 // It sends POST /api/build/signature, and needs the permission build:sign.
 func (s *BuildService) Sign(

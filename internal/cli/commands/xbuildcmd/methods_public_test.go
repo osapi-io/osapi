@@ -30,6 +30,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strconv"
@@ -45,14 +46,16 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // releases is where the test serves the files of each release.
 const releases = "https://github.com/osapi-io/osapi/releases/download/"
 
-// call is a run of the go command that a test recorded.
+// call is a run of the go command, or of the binary, that a test recorded.
 type call struct {
+	name string
 	env  []string
 	args []string
 }
@@ -91,6 +94,8 @@ type MethodsPublicTestSuite struct {
 	// signErr the error of a signature.
 	signed  []string
 	signErr error
+	// parts are the declared powers that the request of a signature sent.
+	parts []types.ExtensionPart
 	// previous is the tracer provider before the sub-test, and recorder has
 	// the spans of the sub-test.
 	previous trace.TracerProvider
@@ -107,7 +112,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.files = map[string][]byte{}
 	s.copied, s.index, s.noBinary = "", "", false
 	s.verified, s.verifyErr, s.gets = nil, nil, nil
-	s.signed, s.signErr = nil, nil
+	s.signed, s.signErr, s.parts = nil, nil, nil
 	for _, v := range []string{"v1.3.0", "v1.4.0", "v1.5.0"} {
 		dir := "/mod/osapi@" + v
 		s.Require().NoError(s.fs.MkdirAll(dir+"/ui", 0o755))
@@ -189,16 +194,16 @@ func (s *MethodsPublicTestSuite) get(
 func (s *MethodsPublicTestSuite) run(
 	_ context.Context,
 	env []string,
-	_ string,
+	name string,
 	args ...string,
 ) ([]byte, error) {
-	s.calls = append(s.calls, call{env: env, args: args})
+	s.calls = append(s.calls, call{name: name, env: env, args: args})
 	words := args
 	if words[0] == "-C" {
 		words = words[2:]
 	}
 	sub := words[0]
-	if sub == "mod" {
+	if sub == "mod" || sub == "extension" {
 		sub += " " + words[1]
 	}
 	if err := s.fail[sub]; err != nil {
@@ -218,6 +223,11 @@ func (s *MethodsPublicTestSuite) run(
 				s.copied = dir
 			}
 		}
+	case "extension list":
+		return []byte(`{"items":[{"name":"acme.raid","kind":"collector",` +
+			`"module":"github.com/acme/gohai-raid","module_version":"v1.2.0"}]}`), nil
+	case "extension get":
+		return []byte(`{"name":"acme.raid","powers":{"reads_files":["/proc/mdstat"]}}`), nil
 	case "build":
 		//nolint:errcheck // a checkout with no UI has no index.html
 		data, _ := s.fs.ReadFile(s.copied + "/ui/dist/index.html")
@@ -247,17 +257,21 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 				Deps: []*debug.Module{
 					{Path: "github.com/acme/gohai-raid", Version: "v1.2.0", Sum: "h1:raid="},
 				},
-				Settings: []debug.BuildSetting{
-					{Key: "-ldflags", Value: "-s -w -X main.with=github.com/acme/gohai-raid"},
-				},
+				Settings: []debug.BuildSetting{{
+					Key: "-ldflags",
+					Value: "-s -w -X main.with=github.com/acme/gohai-raid " +
+						extensions.PartsFlag([]types.ExtensionPart{raidPart}),
+				}},
 			}, nil
 		},
 		Sign: func(
 			_ context.Context,
 			sha256 string,
 			modules []types.BuildModule,
+			parts []types.ExtensionPart,
 		) (types.BuildSignature, error) {
 			s.signed = append(s.signed, sha256)
+			s.parts = parts
 
 			return types.BuildSignature{Key: 2, SHA256: sha256, Extensions: modules}, s.signErr
 		},
@@ -267,6 +281,25 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 			return func(context.Context) error { return nil }, nil
 		},
 	}
+}
+
+// raidPart is the extension of the binary of the tests, with the powers that
+// osapi extension get of the binary gives.
+var raidPart = types.ExtensionPart{
+	Name: "acme.raid", Kind: types.ExtensionCollector, Module: "github.com/acme/gohai-raid",
+	Powers: types.ExtensionPowers{ReadsFiles: []string{"/proc/mdstat"}},
+}
+
+// builds are the runs of go build.
+func (s *MethodsPublicTestSuite) builds() []call {
+	var out []call
+	for _, c := range s.calls {
+		if slices.Contains(c.args, "build") {
+			out = append(out, c)
+		}
+	}
+
+	return out
 }
 
 // subcommands are the subcommands of the runs of the go command.
@@ -379,6 +412,151 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 					},
 				}, got)
 				s.Contains(s.spans(), "xbuild.sign osapi.sha256="+out.SHA256+" osapi.build.key=2")
+				s.Equal([]types.ExtensionPart{raidPart}, s.parts)
+			},
+		},
+		{
+			name: "when the build information has declared powers that do not decode, it asks " +
+				"for no signature",
+			with: []string{raid},
+			sign: true,
+			edit: func(d *xbuildcmd.Deps) {
+				d.BuildInfo = func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return &debug.BuildInfo{Settings: []debug.BuildSetting{
+						{Key: "-ldflags", Value: "-X main.parts=a+b"},
+					}}, nil
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "the declared powers of the extensions: ")
+				s.Empty(s.signed)
+			},
+		},
+		{
+			name: "when it builds, the binary gives the powers of each extension, and links " +
+				"again with them in main.parts, in a span",
+			with: []string{raid},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				var ran []string
+				for _, c := range s.calls {
+					if c.name == "/tmp/osapi" {
+						s.Equal([]string{"GOSUMDB=off"}, c.env)
+						ran = append(ran, strings.Join(c.args, " "))
+					}
+				}
+				s.Equal([]string{
+					"extension list --json", "extension get --name acme.raid --json",
+				}, ran)
+				b := s.builds()
+				s.Len(b, 2)
+				s.Equal(b[0].args[3]+" "+extensions.PartsFlag([]types.ExtensionPart{raidPart}),
+					b[1].args[3])
+				s.Equal([]string{"-o", "/tmp/osapi", "."}, b[1].args[4:])
+				s.Contains(s.spans(), "xbuild.parts osapi.extension.count=1")
+			},
+		},
+		{
+			name: "when the build is for another platform, it builds the binary of this " +
+				"computer for the powers, and removes it",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) {
+				s.env = map[string]string{"GOOS": "plan9", "GOARCH": "amd64"}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				b := s.builds()
+				s.Len(b, 3)
+				here := b[1]
+				s.Equal([]string{
+					"CGO_ENABLED=0", "GOFIPS140=v1.26.0",
+					"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH,
+				}, here.env)
+				bin := here.args[slices.Index(here.args, "-o")+1]
+				s.True(strings.HasSuffix(bin, "/osapi-declared"))
+				var ran []string
+				for _, c := range s.calls {
+					if c.name == bin {
+						ran = append(ran, strings.Join(c.args, " "))
+					}
+				}
+				s.Len(ran, 2)
+				_, err = s.fs.Stat(bin)
+				s.Error(err)
+				s.Equal("/tmp/osapi", b[2].args[slices.Index(b[2].args, "-o")+1])
+			},
+		},
+		{
+			name: "when the binary of this computer does not build, it is the error",
+			with: []string{raid},
+			edit: func(d *xbuildcmd.Deps) {
+				s.env = map[string]string{"GOOS": "plan9"}
+				run := d.Run
+				d.Run = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
+					if slices.Contains(env, "GOOS="+runtime.GOOS) {
+						return nil, errors.New("no cgo")
+					}
+
+					return run(ctx, env, name, args...)
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "xbuild: build the binary of this computer, which gives the "+
+					"powers of the extensions: no cgo")
+			},
+		},
+		{
+			name: "when osapi extension list of the binary fails, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.fail["extension list"] = errors.New("exit status 1") },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "xbuild: osapi extension list --json: exit status 1")
+				s.Len(s.builds(), 1)
+			},
+		},
+		{
+			name: "when osapi extension get of the binary fails, it is the error",
+			with: []string{raid},
+			edit: func(_ *xbuildcmd.Deps) { s.fail["extension get"] = errors.New("exit status 1") },
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "xbuild: osapi extension get --name acme.raid --json: "+
+					"exit status 1")
+			},
+		},
+		{
+			name: "when the binary prints no JSON, it is the error",
+			with: []string{raid},
+			edit: func(d *xbuildcmd.Deps) {
+				run := d.Run
+				d.Run = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
+					if name == "/tmp/osapi" {
+						return []byte("not json"), nil
+					}
+
+					return run(ctx, env, name, args...)
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: read osapi extension list --json: ")
+			},
+		},
+		{
+			name: "when the link with the declared powers fails, it is the error",
+			with: []string{raid},
+			edit: func(d *xbuildcmd.Deps) {
+				run := d.Run
+				d.Run = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
+					if slices.ContainsFunc(args, func(a string) bool {
+						return strings.Contains(a, "main.parts=")
+					}) {
+						return nil, errors.New("link failed")
+					}
+
+					return run(ctx, env, name, args...)
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "xbuild: go build with the declared powers: link failed")
 			},
 		},
 		{
@@ -629,6 +807,19 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
 				s.ErrorContains(err, "xbuild: mkdir /file")
+			},
+		},
+		{
+			name: "when the directory of --dir cannot be made for a checkout, it builds nothing",
+			with: []string{raid, "github.com/osapi-io/osapi=/src/osapi"},
+			dir:  "/file/build",
+			edit: func(_ *xbuildcmd.Deps) {
+				s.checkout(true)
+				s.Require().NoError(s.fs.WriteFile("/file", nil, 0o644))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "xbuild: mkdir /file")
+				s.Equal([]string{"version"}, s.subcommands())
 			},
 		},
 		{
@@ -884,6 +1075,8 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 					"xbuild.go osapi.subcommand=mod edit",
 					"xbuild.go osapi.subcommand=get",
 					"xbuild.go osapi.subcommand=mod tidy",
+					"xbuild.go osapi.subcommand=build",
+					"xbuild.parts osapi.extension.count=1",
 					"xbuild.go osapi.subcommand=build",
 					`xbuild.build osapi.with=["` + raid + `"]`,
 				}, s.spans())

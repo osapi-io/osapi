@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/checkout"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // tracerName names the spans of osapi xbuild.
@@ -114,6 +115,9 @@ func Build(
 		if in.Dir != "" {
 			return in.Dir, d.FS.MkdirAll(in.Dir, 0o755)
 		}
+		if tmp != "" {
+			return tmp, nil
+		}
 		var err error
 		tmp, err = d.FS.MkdirTemp("", "osapi-xbuild-")
 
@@ -145,11 +149,92 @@ func Build(
 		r.ldflags += " -X " + versionVar + "=" + p.version
 	}
 	r.ldflags += " -X " + extensions.WithVar + "=" + strings.Join(packages(o), ",")
+	// The source stays in the work directory: the binary links again with
+	// the powers that it declares.
+	if o.Dir, err = work(); err != nil {
+		return Output{}, fmt.Errorf("xbuild: %w", err)
+	}
 	if err := xbuild.Build(ctx, d.FS, r, o); err != nil {
 		return Output{}, fmt.Errorf("xbuild: %w", err)
 	}
+	parts, err := declared(ctx, d, r, o)
+	if err != nil {
+		return Output{}, fmt.Errorf("xbuild: %w", err)
+	}
+	r.ldflags += " " + extensions.PartsFlag(parts)
+	//nolint:errcheck // the builder wrote the binary at the Abs of the output
+	bin, _ := d.FS.Abs(o.Output)
+	if _, err := r.Execute(ctx, "go", "-C", o.Dir, "build", "-o", bin, "."); err != nil {
+		return Output{}, fmt.Errorf("xbuild: go build with the declared powers: %w", err)
+	}
 
 	return result(ctx, d, in, p)
+}
+
+// declared are the extensions of the binary that the build of o wrote, each
+// with its module and the powers that its definition declares, as the
+// binary gives them with osapi extension list and get, in a span
+// xbuild.parts. A binary of another platform does not run here, so declared
+// builds the source of o for this computer, and runs that one.
+//
+// shortcut: a part that only a build tag of the other platform registers is
+// not in the binary of this computer; read it from a binary of that
+// platform when an extension registers a part in that way.
+func declared(
+	ctx context.Context,
+	d Deps,
+	r runner,
+	o xbuild.Options,
+) (_ []types.ExtensionPart, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "xbuild.parts")
+	defer func() { err = opspan.End(span, err) }()
+	//nolint:errcheck // the builder wrote the binary at the Abs of the output
+	bin, _ := d.FS.Abs(o.Output)
+	if cmp.Or(d.Getenv("GOOS"), runtime.GOOS) != runtime.GOOS ||
+		cmp.Or(d.Getenv("GOARCH"), runtime.GOARCH) != runtime.GOARCH {
+		bin = d.FS.Join(o.Dir, "osapi-declared")
+		//nolint:errcheck // the binary of this computer is in the work directory
+		defer func() { _ = d.FS.Remove(bin) }()
+		here := r
+		here.env = append(slices.Clone(r.env), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
+		if _, err := here.Execute(ctx, "go", "-C", o.Dir, "build", "-o", bin, "."); err != nil {
+			return nil, fmt.Errorf("build the binary of this computer, which gives the powers "+
+				"of the extensions: %w", err)
+		}
+	}
+	// GOSUMDB=off: the binary needs no status of a hash to give its powers.
+	run := func(out any, args ...string) error {
+		data, err := d.Run(ctx, []string{"GOSUMDB=off"}, bin, args...)
+		if err != nil {
+			return fmt.Errorf("osapi %s: %w", strings.Join(args, " "), err)
+		}
+		if err := json.Unmarshal(data, out); err != nil {
+			return fmt.Errorf("read osapi %s: %w", strings.Join(args, " "), err)
+		}
+
+		return nil
+	}
+	var list struct {
+		Items []types.Extension `json:"items"`
+	}
+	if err := run(&list, "extension", "list", "--json"); err != nil {
+		return nil, err
+	}
+	parts := make([]types.ExtensionPart, 0, len(list.Items))
+	for _, e := range list.Items {
+		var got struct {
+			Powers types.ExtensionPowers `json:"powers"`
+		}
+		if err := run(&got, "extension", "get", "--name", e.Name, "--json"); err != nil {
+			return nil, err
+		}
+		parts = append(parts, types.ExtensionPart{
+			Name: e.Name, Kind: e.Kind, Module: e.Module, Powers: got.Powers,
+		})
+	}
+	span.SetAttributes(attribute.Int("osapi.extension.count", len(parts)))
+
+	return parts, nil
 }
 
 // packages is the package of each extension of o: each --with but the
@@ -218,8 +303,10 @@ func result(
 // signed is out with the signature of the build, data, by the controller of
 // the config of the CLI, which it writes beside the binary as <path>.sig:
 // the file that osapi install checks. The signature names the SHA-256 and
-// each module that xbuild built in. The request is a span xbuild.sign, and
-// the controller audits it.
+// each module that xbuild built in. The request has the declared powers of
+// each extension, from the build information, for an admin who approves a
+// module that waits. The request is a span xbuild.sign, and the controller
+// audits it.
 func signed(
 	ctx context.Context,
 	d Deps,
@@ -233,7 +320,11 @@ func signed(
 	if err != nil {
 		return out, fmt.Errorf("read the build information of the binary: %w", err)
 	}
-	sig, err := d.Sign(ctx, out.SHA256, extensions.Built(info))
+	parts, err := extensions.Parts(info)
+	if err != nil {
+		return out, err
+	}
+	sig, err := d.Sign(ctx, out.SHA256, extensions.Built(info), parts)
 	if err != nil {
 		return out, fmt.Errorf("sign the build: %w", err)
 	}

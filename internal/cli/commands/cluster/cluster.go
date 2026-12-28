@@ -128,7 +128,11 @@ var Group = command.Register(command.Define(
 			"osapi-<version>-<os>-<arch>, and asks the controller to sign it with\n"+
 			"the build key of the fleet: a release with its version, after its\n"+
 			"attestation passed, and a build of osapi xbuild with the module of each\n"+
-			"extension. The admin token has build:sign. Then it writes the Cluster spec to the\n"+
+			"extension and the powers that each declares. The admin token has\n"+
+			"build:sign. The controller signs a build only when an admin approved each\n"+
+			"module at its version with its go.sum hash. A module with no decision\n"+
+			"stops the run with the ID of its request: approve it with osapi client\n"+
+			"extension approval approve --id <id>, then run apply again. Then it writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
 			"config of the file in the config of each component. The install does\n"+
 			"not set the keys of config: the Cluster reconciler writes them at the\n"+

@@ -63,6 +63,11 @@ var (
 		Name: sampleName, Kind: types.ExtensionBehavior,
 		Module: sampleModule, ModuleVersion: sampleVersion,
 		Sum: sampleSum, SumStatus: types.SumVerified, Privileged: true,
+		Powers: types.ExtensionPowers{
+			ReadsFiles: []string{"/etc/hello.conf"}, RunsAsRoot: []string{"systemctl"},
+			Routes:      []string{"GET /api/node/{hostname}/" + sampleName},
+			Permissions: []string{sampleName + ":read"},
+		},
 		More: []Step{
 			{Step: "osapi dsl behavior get --name " + sampleName},
 			{Step: "osapi dsl behavior privileges get --name " + sampleName},

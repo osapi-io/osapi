@@ -153,6 +153,21 @@ func (mr *MockJobsMockRecorder) ChangeBuildKeys(ctx, change any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeBuildKeys", reflect.TypeOf((*MockJobs)(nil).ChangeBuildKeys), ctx, change)
 }
 
+// ExtensionApprovals mocks base method.
+func (m *MockJobs) ExtensionApprovals(ctx context.Context) ([]types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionApprovals", ctx)
+	ret0, _ := ret[0].([]types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionApprovals indicates an expected call of ExtensionApprovals.
+func (mr *MockJobsMockRecorder) ExtensionApprovals(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionApprovals", reflect.TypeOf((*MockJobs)(nil).ExtensionApprovals), ctx)
+}
+
 // ExtensionDenials mocks base method.
 func (m *MockJobs) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
 	m.ctrl.T.Helper()
@@ -210,6 +225,21 @@ func (m *MockJobs) PutBuildSignature(ctx context.Context, s types.BuildSignature
 func (mr *MockJobsMockRecorder) PutBuildSignature(ctx, s any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutBuildSignature", reflect.TypeOf((*MockJobs)(nil).PutBuildSignature), ctx, s)
+}
+
+// RequestExtensionApprovals mocks base method.
+func (m *MockJobs) RequestExtensionApprovals(ctx context.Context, requests []types.ExtensionApproval) ([]types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RequestExtensionApprovals", ctx, requests)
+	ret0, _ := ret[0].([]types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RequestExtensionApprovals indicates an expected call of RequestExtensionApprovals.
+func (mr *MockJobsMockRecorder) RequestExtensionApprovals(ctx, requests any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RequestExtensionApprovals", reflect.TypeOf((*MockJobs)(nil).RequestExtensionApprovals), ctx, requests)
 }
 
 // MockSigner is a mock of Signer interface.

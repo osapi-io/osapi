@@ -21,7 +21,9 @@
 package extensions_test
 
 import (
+	"encoding/base64"
 	"runtime/debug"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -103,6 +105,100 @@ func (s *BuiltPublicTestSuite) TestBuilt() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(extensions.Built(tc.info))
+		})
+	}
+}
+
+// backupPart is the extension of the tests with its declared powers.
+var backupPart = types.ExtensionPart{
+	Name: "acme.backup", Kind: types.ExtensionBehavior, Module: "github.com/acme/osapi-backup",
+	Powers: types.ExtensionPowers{
+		ReadsFiles: []string{"/etc/backup.conf"}, RunsAsRoot: []string{"tar"},
+		Routes: []string{"POST /api/node/{hostname}/acme/backup"},
+	},
+}
+
+func (s *BuiltPublicTestSuite) TestPartsFlag() {
+	tests := []struct {
+		name         string
+		parts        []types.ExtensionPart
+		validateFunc func(flag string)
+	}{
+		{
+			name:  "when xbuild read the parts, the flag sets main.parts to them in base64url",
+			parts: []types.ExtensionPart{backupPart},
+			validateFunc: func(flag string) {
+				value, ok := strings.CutPrefix(flag, "-X main.parts=")
+				s.Require().True(ok)
+				s.NotContains(value, " ")
+				data, err := base64.RawURLEncoding.DecodeString(value)
+				s.Require().NoError(err)
+				s.JSONEq(`[{"name":"acme.backup","kind":"behavior",`+
+					`"module":"github.com/acme/osapi-backup","powers":{`+
+					`"reads_files":["/etc/backup.conf"],"runs_as_root":["tar"],`+
+					`"routes":["POST /api/node/{hostname}/acme/backup"]}}]`, string(data))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(extensions.PartsFlag(tc.parts))
+		})
+	}
+}
+
+func (s *BuiltPublicTestSuite) TestParts() {
+	tests := []struct {
+		name         string
+		info         *debug.BuildInfo
+		validateFunc func(got []types.ExtensionPart, err error)
+	}{
+		{
+			name: "when xbuild put the parts in the build information, they are the parts",
+			info: built("-s -w -X main.with=github.com/acme/osapi-backup " +
+				extensions.PartsFlag([]types.ExtensionPart{backupPart})),
+			validateFunc: func(got []types.ExtensionPart, err error) {
+				s.Require().NoError(err)
+				s.Equal([]types.ExtensionPart{backupPart}, got)
+			},
+		},
+		{
+			name: "when xbuild did not build the binary, it has none",
+			info: built("-s -w"),
+			validateFunc: func(got []types.ExtensionPart, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
+				s.NotNil(got)
+			},
+		},
+		{
+			name: "when the binary has no build information, it has none",
+			validateFunc: func(got []types.ExtensionPart, err error) {
+				s.Require().NoError(err)
+				s.Empty(got)
+				s.NotNil(got)
+			},
+		},
+		{
+			name: "when the value is not base64url, it is an error",
+			info: built("-X main.parts=a+b"),
+			validateFunc: func(_ []types.ExtensionPart, err error) {
+				s.ErrorContains(err, "the declared powers of the extensions: illegal base64")
+			},
+		},
+		{
+			name: "when the value is not a list, it is an error",
+			info: built("-X main.parts=" + base64.RawURLEncoding.EncodeToString([]byte("{"))),
+			validateFunc: func(_ []types.ExtensionPart, err error) {
+				s.ErrorContains(err, "the declared powers of the extensions: unexpected end")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(extensions.Parts(tc.info))
 		})
 	}
 }

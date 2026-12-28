@@ -45,10 +45,66 @@ func signWith(
 	return SignatureCreateInput{Body: r}
 }
 
+// partsFail gives m an input that breaks each rule of the parts of a
+// signature: their count, the name, the kind and the module of a part, and
+// the count and the length of each list of its powers.
+func partsFail(
+	m *endpoint.Method,
+) *endpoint.Method {
+	part := func(change func(*types.ExtensionPart)) SignatureCreateInput {
+		return signWith(func(r *SignatureRequest) {
+			p := types.ExtensionPart{Name: "acme.backup", Module: sampleModule}
+			change(&p)
+			r.Parts = []types.ExtensionPart{p}
+		})
+	}
+	m.Fails("more than 256 parts", signWith(func(r *SignatureRequest) {
+		r.Parts = make([]types.ExtensionPart, 257)
+		for i := range r.Parts {
+			r.Parts[i] = types.ExtensionPart{Name: "acme.backup"}
+		}
+	})).
+		Fails("a part with no name", part(func(p *types.ExtensionPart) { p.Name = "" })).
+		Fails("a part name over 129 characters", part(func(p *types.ExtensionPart) {
+			p.Name = strings.Repeat("a", 130)
+		})).
+		Fails("a part kind over 16 characters", part(func(p *types.ExtensionPart) {
+			p.Kind = types.ExtensionKind(strings.Repeat("a", 17))
+		})).
+		Fails("a part module over 255 characters", part(func(p *types.ExtensionPart) {
+			p.Module = strings.Repeat("a", 256)
+		}))
+	for _, l := range []struct {
+		name string
+		list func(*types.ExtensionPowers) *[]string
+	}{
+		{"reads_files", func(p *types.ExtensionPowers) *[]string { return &p.ReadsFiles }},
+		{"writes", func(p *types.ExtensionPowers) *[]string { return &p.Writes }},
+		{"runs", func(p *types.ExtensionPowers) *[]string { return &p.Runs }},
+		{"runs_as_root", func(p *types.ExtensionPowers) *[]string { return &p.RunsAsRoot }},
+		{"capabilities", func(p *types.ExtensionPowers) *[]string { return &p.Capabilities }},
+		{"privileged_steps", func(p *types.ExtensionPowers) *[]string { return &p.PrivilegedSteps }},
+		{"routes", func(p *types.ExtensionPowers) *[]string { return &p.Routes }},
+		{"permissions", func(p *types.ExtensionPowers) *[]string { return &p.Permissions }},
+	} {
+		m.Fails("a part with more than 64 "+l.name, part(func(p *types.ExtensionPart) {
+			*l.list(&p.Powers) = make([]string, 65)
+		})).
+			Fails("a part with one of its "+l.name+" over 512 characters",
+				part(func(p *types.ExtensionPart) {
+					*l.list(&p.Powers) = []string{strings.Repeat("a", 513)}
+				}))
+	}
+
+	return m
+}
+
 // signConflict is the doc of the 409 of a signature.
 const signConflict = "The controller has no build key that signs: make one with osapi client " +
 	"build key create. Or the build has the module of an extension that a person disabled in " +
-	"the fleet at the version of the module."
+	"the fleet at the version of the module, or that an admin denied. Or a module of the build " +
+	"waits for an approval: the error names each request and the command that approves it. " +
+	"Or a module has no go.sum hash, which no approval covers."
 
 // Group is the build group's definition. The routes, the spec, the CLI
 // commands and their pages come from it.
@@ -151,7 +207,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("no number", KeyRevokeInput{}).
 		Fails("a number below 1", KeyRevokeInput{Number: -1}).
 		Errors(endpoint.NotFound(ErrNotFound, "The fleet has no build key with the number.")),
-	endpoint.Post[SignatureCreateInput, types.BuildSignature]("sign").
+	partsFail(endpoint.Post[SignatureCreateInput, types.BuildSignature]("sign")).
 		Permission(types.PermBuildSign).
 		AdminOnly().
 		Handle(Sign).
@@ -168,9 +224,14 @@ var Group = endpoint.Register(endpoint.Define(
 			"the controller key can check the signature with no request. It needs "+
 			"build:sign. The private key does not leave the controller. A signature proves "+
 			"that a person with build:sign built the binary with these extension versions. "+
-			"It does not vouch for the code of an extension. The controller refuses a build "+
-			"with the module of an extension that a person disabled in the fleet, at the "+
-			"version of the module, and names the module and the reason.").
+			"It does not vouch for the code of an extension. The controller signs a build only "+
+			"when an admin approved each of its modules at its version with its go.sum hash: "+
+			"a module with no decision gets a pending request, with the powers that parts "+
+			"declares, and the answer is a 409 that names the request and the command that "+
+			"approves it. Sign the build again after the approval. The controller refuses a "+
+			"build with the module of an extension that a person disabled in the fleet, at the "+
+			"version of the module, or that an admin denied, and names the module and the "+
+			"reason.").
 		Returns("The signature of the build.").
 		Fails("no SHA-256", signWith(func(r *SignatureRequest) { r.SHA256 = "" })).
 		Fails("a SHA-256 that is not one", signWith(func(r *SignatureRequest) { r.SHA256 = "9B74" })).
@@ -201,6 +262,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(
 			endpoint.Conflict(ErrNoKey, signConflict),
 			endpoint.Conflict(ErrDenied, signConflict),
+			endpoint.Conflict(ErrPending, signConflict),
+			endpoint.Conflict(ErrNoSum, signConflict),
 		),
 	endpoint.Get[SignatureGetInput, types.BuildSignature]("signature").
 		Handle(GetSignature).

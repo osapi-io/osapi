@@ -156,12 +156,127 @@ components:
           example: not_found
           type: string
       type: object
+    ExtensionKind:
+      description: 'ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.'
+      enum:
+        - collector
+        - behavior
+        - endpoint
+        - reconciler
+      type: string
+    ExtensionPart:
+      properties:
+        kind:
+          $ref: '#/components/schemas/ExtensionKind'
+        module:
+          description: The Go module of the extension.
+          example: github.com/acme/osapi-backup
+          maxLength: 255
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          maxLength: 129
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=129
+        powers:
+          $ref: '#/components/schemas/ExtensionPowers'
+      required:
+        - name
+        - powers
+      type: object
+    ExtensionPowers:
+      properties:
+        capabilities:
+          description: The capabilities that its programs need as root, such as CAP_KILL.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        permissions:
+          description: The permissions of its routes, such as acme.backup:write.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        privileged_steps:
+          description: Its privileged steps, which the root broker runs as root.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        reads_files:
+          description: The files that it reads as the agent.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        routes:
+          description: The routes that it serves, such as POST /api/node/{hostname}/acme/backup.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        runs:
+          description: The programs that it runs as the agent.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        runs_as_root:
+          description: The programs that it runs as root, through the root broker.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        writes:
+          description: The paths that it writes, as path.Match patterns.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+      type: object
     SignatureRequest:
       properties:
         extensions:
           description: Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.
           items:
             $ref: '#/components/schemas/BuildModule'
+          maxItems: 256
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=256,dive
+        parts:
+          description: Each extension of the modules, with its module and the powers that its definition declares, as osapi xbuild put them in the build information of the binary. A module that waits for an approval shows them to the admin.
+          items:
+            $ref: '#/components/schemas/ExtensionPart'
           maxItems: 256
           type: array
           x-oapi-codegen-extra-tags:
@@ -415,7 +530,7 @@ paths:
       x-osapi-method: keyrotate
   /api/build/signature:
     post:
-      description: Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension. The controller refuses a build with the module of an extension that a person disabled in the fleet, at the version of the module, and names the module and the reason.
+      description: 'Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension. The controller signs a build only when an admin approved each of its modules at its version with its go.sum hash: a module with no decision gets a pending request, with the powers that parts declares, and the answer is a 409 that names the request and the command that approves it. Sign the build again after the approval. The controller refuses a build with the module of an extension that a person disabled in the fleet, at the version of the module, or that an admin denied, and names the module and the reason.'
       operationId: SignBuild
       requestBody:
         content:
@@ -453,7 +568,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The controller has no build key that signs: make one with osapi client build key create. Or the build has the module of an extension that a person disabled in the fleet at the version of the module.'
+          description: 'The controller has no build key that signs: make one with osapi client build key create. Or the build has the module of an extension that a person disabled in the fleet at the version of the module, or that an admin denied. Or a module of the build waits for an approval: the error names each request and the command that approves it. Or a module has no go.sum hash, which no approval covers.'
         "500":
           content:
             application/json:

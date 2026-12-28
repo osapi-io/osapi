@@ -25,11 +25,11 @@ List, describe, validate, start and generate the extensions this binary has.
 
 ## [osapi extension get](../../usage/cli/extension/get.md)
 
-|             |                                                                              |
-| ----------- | ---------------------------------------------------------------------------- |
-| Method      | get                                                                          |
-| Description | Show an extension: its kind, its module, whether it needs root, and its fact |
-| Refuses     | no name                                                                      |
+|             |                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Method      | get                                                                                     |
+| Description | Show an extension: its kind, its module, whether it needs root, its powers and its fact |
+| Refuses     | no name                                                                                 |
 
 ### Flags (1)
 

@@ -143,9 +143,13 @@ signature of the controller key over it, so a host that trusts the controller
 key can check the signature with no request. It needs build:sign. The private
 key does not leave the controller. A signature proves that a person with
 build:sign built the binary with these extension versions. It does not vouch for
-the code of an extension. The controller refuses a build with the module of an
-extension that a person disabled in the fleet, at the version of the module, and
-names the module and the reason.
+the code of an extension. The controller signs a build only when an admin
+approved each of its modules at its version with its go.sum hash: a module with
+no decision gets a pending request, with the powers that parts declares, and the
+answer is a 409 that names the request and the command that approves it. Sign
+the build again after the approval. The controller refuses a build with the
+module of an extension that a person disabled in the fleet, at the version of
+the module, or that an admin denied, and names the module and the reason.
 
 It sends `POST /api/build/signature`, and needs the permission `build:sign`.
 
@@ -209,11 +213,12 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### BuildSignInput
 
-| Field        | Type            | Description                                                                                                         |
-| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Extensions` | `[]BuildModule` | Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.  |
-| `Release`    | `string`        | The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release. |
-| `SHA256`     | `string`        | The SHA-256 of the binary, in hex.                                                                                  |
+| Field        | Type              | Description                                                                                                                                                                                                               |
+| ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Extensions` | `[]BuildModule`   | Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.                                                                                                        |
+| `Parts`      | `[]ExtensionPart` | Each extension of the modules, with its module and the powers that its definition declares, as osapi xbuild put them in the build information of the binary. A module that waits for an approval shows them to the admin. |
+| `Release`    | `string`          | The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.                                                                                                       |
+| `SHA256`     | `string`          | The SHA-256 of the binary, in hex.                                                                                                                                                                                        |
 
 ### BuildSignature
 
@@ -228,6 +233,35 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Signature`   | `string`        | The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time.                                          |
 | `SignedAt`    | `time.Time`     | When the controller signed the build.                                                                                                                        |
 | `SignedBy`    | `string`        | The subject of the token that asked for the signature.                                                                                                       |
+
+### ExtensionKind
+
+ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi.
+
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
+
+### ExtensionPart
+
+| Field    | Type              | Description                                                                       |
+| -------- | ----------------- | --------------------------------------------------------------------------------- |
+| `Kind`   | `ExtensionKind`   | ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi. |
+| `Module` | `string`          | The Go module of the extension.                                                   |
+| `Name`   | `string`          | The name of the extension, <vendor>.<name>.                                       |
+| `Powers` | `ExtensionPowers` |                                                                                   |
+
+### ExtensionPowers
+
+| Field             | Type       | Description                                                               |
+| ----------------- | ---------- | ------------------------------------------------------------------------- |
+| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.        |
+| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                 |
+| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                 |
+| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                     |
+| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup. |
+| `Runs`            | `[]string` | The programs that it runs as the agent.                                   |
+| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.               |
+| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                         |
 
 ## Example
 

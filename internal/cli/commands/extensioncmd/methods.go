@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -82,17 +83,98 @@ func Get(
 			if spec.Name == it.Name {
 				out.Privileged = spec.Privilege.Needs != ""
 				out.Fields, out.Reads = spec.Fields, spec.Reads
+				out.Powers = collectorPowers(spec)
 			}
 		}
 
 		return out, nil
 	case types.ExtensionBehavior:
-		out.Privileged = behavior.Lookup(it.Name).ReachesRoot()
+		b := behavior.Lookup(it.Name)
+		out.Privileged = b.ReachesRoot()
+		out.Powers = behaviorPowers(b)
 		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
+	case types.ExtensionEndpoint:
+		out.Powers = groupPowers(endpoint.Lookup(it.Name))
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
 	return out, nil
+}
+
+// collectorPowers are what the fact of a gohai extension reads: the files
+// and the programs of each platform.
+func collectorPowers(
+	spec collectors.Spec,
+) types.ExtensionPowers {
+	var p types.ExtensionPowers
+	for _, r := range spec.Reads {
+		p.ReadsFiles = append(p.ReadsFiles, r.Files...)
+		for _, c := range r.Commands {
+			p.Runs = append(p.Runs, strings.Fields(c)[0])
+		}
+	}
+
+	return sortedPowers(p)
+}
+
+// behaviorPowers are what b declares on each platform, as the policy of the
+// agent and the root broker read it: the files that it reads and writes,
+// the programs that it runs as the agent and as root, the capabilities of
+// its root calls and steps, its privileged steps, and the route and the
+// permission of each method.
+func behaviorPowers(
+	b *behavior.Behavior,
+) types.ExtensionPowers {
+	root, runs := b.Programs("")
+	p := types.ExtensionPowers{
+		ReadsFiles: b.ReadFiles, Writes: b.Writes, Runs: runs, RunsAsRoot: root,
+	}
+	for _, c := range b.EachRootCall() {
+		p.Writes = append(p.Writes, c.WritePaths...)
+		p.Capabilities = append(p.Capabilities, c.Caps...)
+	}
+	for _, st := range b.Steps {
+		p.PrivilegedSteps = append(p.PrivilegedSteps, st.Name)
+		p.Writes = append(p.Writes, st.WritePaths...)
+		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
+		p.Capabilities = append(p.Capabilities, st.Caps...)
+	}
+	for _, m := range b.Methods {
+		p.Routes = append(p.Routes, m.HTTPMethod()+" "+b.Path(m))
+		p.Permissions = append(p.Permissions, string(b.Permission(m.PermissionVerb())))
+	}
+
+	return sortedPowers(p)
+}
+
+// groupPowers are the route and the permission of each method of g, which
+// runs in the controller.
+func groupPowers(
+	g *endpoint.Group,
+) types.ExtensionPowers {
+	var p types.ExtensionPowers
+	for _, m := range g.Methods {
+		p.Routes = append(p.Routes, m.HTTPMethod()+" "+g.Path(m))
+		if perm := g.Permission(m); perm != "" {
+			p.Permissions = append(p.Permissions, string(perm))
+		}
+	}
+
+	return sortedPowers(p)
+}
+
+// sortedPowers is p with each list sorted, each item once.
+func sortedPowers(
+	p types.ExtensionPowers,
+) types.ExtensionPowers {
+	for _, l := range []*[]string{
+		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
+		&p.PrivilegedSteps, &p.Routes, &p.Permissions,
+	} {
+		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
+	}
+
+	return p
 }
 
 // Spec is each part of an extension, by kind.

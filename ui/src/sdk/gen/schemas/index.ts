@@ -155,6 +155,8 @@ export * from './exportAuditResponse';
 export * from './extension';
 export * from './extensionDenial';
 export * from './extensionKind';
+export * from './extensionPart';
+export * from './extensionPowers';
 export * from './factKeyEntry';
 export * from './factKeyEntryFields';
 export * from './factKeysResponse';

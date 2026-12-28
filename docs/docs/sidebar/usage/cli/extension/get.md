@@ -1,10 +1,15 @@
 # Get
 
-Show an extension: its kind, its module, whether it needs root, and its fact.
+Show an extension: its kind, its module, whether it needs root, its powers and
+its fact.
 
 Privileged is whether the extension needs the privileges of root: a behavior
 that reaches root, or a collector with a read that only root can do. A collector
-has the fields of its fact and what it reads on each platform. More are the
+has the fields of its fact and what it reads on each platform. Powers are what
+the definition declares: the files that it reads and writes, the programs that
+it runs as the agent and as root, the capabilities, the privileged steps, and
+the route and the permission of each method. osapi xbuild reads them, and the
+request for the approval of the module shows them to an admin. More are the
 commands that show the rest of a part of osapi.
 
 ```bash
@@ -25,16 +30,22 @@ The command prints:
 ```ansi
 $ osapi extension get --name acme.hello
 [1;38;2;0;213;255mExtension:[0m
-  [38;2;10;143;176mName:[0m            acme.hello
-  [38;2;10;143;176mKind:[0m            behavior
-  [38;2;10;143;176mModule:[0m          github.com/acme/osapi-hello
-  [38;2;10;143;176mModule version:[0m  v0.4.0
-  [38;2;10;143;176mSum:[0m             h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
-  [38;2;10;143;176mSum status:[0m      verified
-  [38;2;10;143;176mPrivileged:[0m      yes
+  [38;2;176;48;176mName:[0m            acme.hello
+  [38;2;176;48;176mKind:[0m            behavior
+  [38;2;176;48;176mModule:[0m          github.com/acme/osapi-hello
+  [38;2;176;48;176mModule version:[0m  v0.4.0
+  [38;2;176;48;176mSum:[0m             h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+  [38;2;176;48;176mSum status:[0m      verified
+  [38;2;176;48;176mPrivileged:[0m      yes
 
-[1;38;2;255;0;255mMore (2):[0m
-  [38;2;176;48;176mSTEP[0m
+[1;38;2;255;0;255mPowers:[0m
+  [38;2;176;48;176mReads files:[0m   /etc/hello.conf
+  [38;2;176;48;176mRuns as root:[0m  systemctl
+  [38;2;176;48;176mRoutes:[0m        GET /api/node/{hostname}/acme.hello
+  [38;2;176;48;176mPermissions:[0m   acme.hello:read
+
+[1;38;2;255;209;0mMore (2):[0m
+  [38;2;176;143;0mSTEP[0m
   osapi dsl behavior get --name acme.hello
   osapi dsl behavior privileges get --name acme.hello
 ```
@@ -50,6 +61,12 @@ With `--json`, the command prints:
   "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
   "sum_status": "verified",
   "privileged": true,
+  "powers": {
+    "reads_files": ["/etc/hello.conf"],
+    "runs_as_root": ["systemctl"],
+    "routes": ["GET /api/node/{hostname}/acme.hello"],
+    "permissions": ["acme.hello:read"]
+  },
   "more": [
     {
       "step": "osapi dsl behavior get --name acme.hello"

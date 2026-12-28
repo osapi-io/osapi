@@ -57,8 +57,14 @@ type Deps struct {
 	// debug/buildinfo.Read.
 	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// Sign asks the controller of the config of the CLI to sign the build
-	// with the SHA-256 sha256 and the modules that xbuild built in.
-	Sign func(ctx context.Context, sha256 string, modules []types.BuildModule) (types.BuildSignature, error)
+	// with the SHA-256 sha256 and the modules that xbuild built in, with the
+	// declared powers of each extension.
+	Sign func(
+		ctx context.Context,
+		sha256 string,
+		modules []types.BuildModule,
+		parts []types.ExtensionPart,
+	) (types.BuildSignature, error)
 	// Tracer starts the tracer of the command, and gives the function that
 	// flushes its spans.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
