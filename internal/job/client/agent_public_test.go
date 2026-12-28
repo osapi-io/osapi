@@ -1253,13 +1253,76 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 		})
 	}
 
+	labeled := func(labels map[string]string) job.AgentRegistration {
+		reg := s.base()
+		reg.Labels = labels
+
+		return reg
+	}
+	joined := func(labels map[string]string) func(*jobmocks.MockAgentKeyStore) {
+		return func(st *jobmocks.MockAgentKeyStore) {
+			st.EXPECT().
+				LookupAgentKey(gomock.Any(), "machine-001").
+				Return(&client.AgentKey{
+					MachineID:  "machine-001",
+					Hostname:   "web-01",
+					PublicKey:  s.pub,
+					JoinLabels: labels,
+				}, nil)
+		}
+	}
+	web := map[string]string{"group": "web"}
+	db := map[string]string{"group": "db"}
 	trustTests := []struct {
 		name         string
 		reg          func() job.AgentRegistration
 		setupStore   func(*jobmocks.MockAgentKeyStore)
 		noStore      bool
+		config       []byte
 		validateFunc func(job.AgentInfo)
 	}{
+		{
+			name: "the labels of the join count, and a label that only the agent reports selects nothing",
+			reg: func() job.AgentRegistration {
+				return s.signed(labeled(map[string]string{"group": "db", "env": "prod"}))
+			},
+			setupStore: joined(web),
+			validateFunc: func(a job.AgentInfo) {
+				s.Equal(web, a.Labels)
+				s.Equal(map[string]string{"group": "db", "env": "prod"}, a.ReportedLabels)
+			},
+		},
+		{
+			name:       "a label of the controller's config wins over the label of the join",
+			reg:        func() job.AgentRegistration { return s.signed(labeled(db)) },
+			setupStore: joined(web),
+			config: signedConfig(
+				"machine-001", job.AgentConfig{Version: 1, Labels: db}, testControllerPriv,
+			),
+			validateFunc: func(a job.AgentInfo) {
+				s.Equal(db, a.Labels)
+				s.Nil(a.ReportedLabels)
+			},
+		},
+		{
+			name:       "when the controller's config does not read, no label counts",
+			reg:        func() job.AgentRegistration { return s.signed(labeled(web)) },
+			setupStore: joined(web),
+			config:     []byte("{"),
+			validateFunc: func(a job.AgentInfo) {
+				s.Nil(a.Labels)
+				s.Equal(web, a.ReportedLabels)
+			},
+		},
+		{
+			name:       "a registration that the admitted key did not sign has no label that counts",
+			reg:        func() job.AgentRegistration { return labeled(web) },
+			setupStore: joined(web),
+			validateFunc: func(a job.AgentInfo) {
+				s.Nil(a.Labels)
+				s.Equal(web, a.ReportedLabels)
+			},
+		},
 		{
 			name: "a registration signed by the stored key is authoritative",
 			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
@@ -1403,6 +1466,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 
 	for _, tt := range trustTests {
 		s.Run(tt.name, func() {
+			s.mockNC = jobmocks.NewMockNATSClient(s.mockCtrl)
 			reg := tt.reg()
 			s.registry(reg)
 
@@ -1410,9 +1474,22 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 				Timeout:        30 * time.Second,
 				JobsBucket:     "jobs",
 				RegistryBucket: "registry",
+				ConfigBucket:   "config",
 				StreamName:     "JOBS",
 			})
 			s.Require().NoError(err)
+			c.SetPKISigner(testSigner{})
+			var config jetstream.KeyValueEntry
+			configErr := jetstream.ErrKeyNotFound
+			if tt.config != nil {
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return(tt.config)
+				config, configErr = entry, nil
+			}
+			s.mockNC.EXPECT().
+				KVGet(gomock.Any(), "config", "agent-config.machine-001").
+				Return(config, configErr).
+				AnyTimes()
 
 			if !tt.noStore {
 				store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)

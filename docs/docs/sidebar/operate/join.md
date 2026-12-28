@@ -51,7 +51,11 @@ agent:
 ```
 
 `agent.labels` in this file adds labels to the labels of the token. A label of
-the file has priority over a label of the token with the same key.
+the token has priority over a label of the file with the same key. The
+controller counts only the labels of the token, and the labels of its config of
+the agent over them. A label that only the file has is a reported label, and it
+selects no secret and no scope. Refer to
+[Change the labels and the settings of an agent](fleet.md#change-the-labels-and-the-settings-of-an-agent).
 
 ### 3. Start the agent
 
@@ -257,9 +261,9 @@ can read the user data:
 - each person whose cloud account can read the settings of the machine
 
 Each of them can join a machine with the string while the token has a use left.
-That machine gets the labels of the token and the jobs for those labels. Thus
-give the token a short life and only the uses that you need. Revoke a token that
-has uses left when all the machines joined:
+That machine gets the labels of the token, the jobs for those labels and the
+secrets of those jobs. Thus give the token a short life and only the uses that
+you need. Revoke a token that has uses left when all the machines joined:
 `osapi controller join token revoke --id <id>`. Put no other secret in the user
 data.
 

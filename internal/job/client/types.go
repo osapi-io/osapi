@@ -70,6 +70,9 @@ type AgentKey struct {
 	// pki.EncryptionKeyEncoding, that the controller seals the secrets of a job to. Empty for an
 	// agent that enrolled before agents had one.
 	EncryptionKey string
+	// JoinLabels are the labels of the join token that admitted the agent,
+	// and none when a person or auto_admit admitted it.
+	JoinLabels map[string]string
 }
 
 // AcceptableKeys returns the keys a message from this agent may be signed with:

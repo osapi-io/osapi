@@ -660,13 +660,19 @@ func (suite *SubjectsPublicTestSuite) TestApplyNamespaceToSubjects() {
 
 func (suite *SubjectsPublicTestSuite) TestRecipients() {
 	agents := []job.AgentInfo{
-		{MachineID: "m-web1", Hostname: "web-01", Labels: map[string]string{"group": "web.prod"}},
+		{
+			MachineID: "m-web1", Hostname: "web-01", Signed: true,
+			Labels: map[string]string{"group": "web.prod"},
+		},
 		{
 			MachineID: "m-web2",
 			Hostname:  "web-02",
+			Signed:    true,
 			Labels:    map[string]string{"group": "web"},
 			State:     types.AgentCordoned,
 		},
+		// A registration that the admitted key of its machine did not sign.
+		{MachineID: "m-web3", Hostname: "web-03", Labels: map[string]string{"group": "web.dev"}},
 		{
 			MachineID: "m-db", Hostname: "db-01", Verified: true,
 			Labels: map[string]string{"group": "db"},
@@ -685,17 +691,21 @@ func (suite *SubjectsPublicTestSuite) TestRecipients() {
 		{
 			name:   "when the target is _all, it is each agent that takes jobs",
 			target: "_all",
-			want:   []string{"m-web1", "m-db"},
+			want:   []string{"m-web1", "m-web3", "m-db"},
 		},
 		{
 			name:   "when the target is _any, it is each agent that takes jobs",
 			target: "_any",
-			want:   []string{"m-web1", "m-db"},
+			want:   []string{"m-web1", "m-web3", "m-db"},
 		},
 		{
 			name:   "when the target is a label, it is each agent under it",
 			target: "group:web",
 			want:   []string{"m-web1"},
+		},
+		{
+			name:   "when the target is a label, an agent whose registration is not signed is not one",
+			target: "group:web.dev",
 		},
 		{
 			name:     "when the target is a host, it is the agent of its machine ID",

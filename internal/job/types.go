@@ -497,8 +497,14 @@ type AgentInfo struct {
 	MachineID string `json:"machine_id"`
 	// Hostname is the hostname of the agent.
 	Hostname string `json:"hostname"`
-	// Labels are the key-value labels configured on the agent.
+	// Labels are the labels that select the agent: the labels of its join
+	// token, then the labels of the controller's signed config over them. A
+	// registration that the admitted key of the agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
+	// ReportedLabels are the labels that the agent reports and that are not
+	// in Labels: a key that neither its join token nor the controller's
+	// config sets, or a different value. The controller does not count them.
+	ReportedLabels map[string]string `json:"reported_labels,omitempty"`
 	// RegisteredAt is the timestamp when the agent last registered (heartbeat).
 	RegisteredAt time.Time `json:"registered_at"`
 	// StartedAt is the timestamp when the agent process started.

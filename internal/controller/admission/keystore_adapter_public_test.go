@@ -155,7 +155,7 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 		validateFunc func(*client.AgentKey, error)
 	}{
 		{
-			name:      "returns the stored key, the enrolled hostname and the encryption key",
+			name:      "returns the stored key, the enrolled hostname, the encryption key and the join labels",
 			machineID: "machine-001",
 			setupMock: func() {
 				record := admission.AcceptedAgent{
@@ -165,6 +165,7 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 					EncryptionKey: testEncryptionKey,
 					Fingerprint:   pki.FingerprintOf(s.pubKey),
 					AcceptedAt:    s.fixedTime,
+					JoinLabels:    map[string]string{"group": "web"},
 				}
 				data, err := json.Marshal(record)
 				s.Require().NoError(err)
@@ -184,6 +185,7 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 					testEncryptionKey,
 					key.EncryptionKey,
 				)
+				s.Equal(map[string]string{"group": "web"}, key.JoinLabels)
 			},
 		},
 		{

@@ -135,7 +135,11 @@ type AgentInfo struct {
 	// key store existed, which is what to re-enrol before enabling enforcement.
 	KeyStored bool `json:"key_stored,omitempty"`
 
-	// Key-value labels configured on the agent.
+	// The labels that select the agent: the labels of its join token, then the
+	// labels of the controller's config of the agent over them. They select the
+	// hosts of a label target, the agents that open the secrets of a job, and the
+	// hosts of the scope of a token or a vault. A registration that the admitted
+	// key of the agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
 
 	// The system load averages for 1, 5, and 15 minutes.
@@ -174,6 +178,11 @@ type AgentInfo struct {
 
 	// When the agent last refreshed its heartbeat.
 	RegisteredAt time.Time `json:"registered_at,omitzero"`
+
+	// The labels that the agent reports and that the controller does not count: a
+	// key that neither its join token nor the controller's config sets, or a
+	// different value.
+	ReportedLabels map[string]string `json:"reported_labels,omitempty"`
 
 	// Network routing table entries.
 	Routes []RouteResponse `json:"routes,omitempty"`

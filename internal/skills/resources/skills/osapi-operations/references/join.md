@@ -1,7 +1,13 @@
 # Joining a host
 
 A host joins with a join string, which a join token makes on the controller's
-host. The token admits the host at once, and gives it the token's labels. The
+host. The token admits the host at once, and gives it the token's labels. A
+label of the token wins over a label of `agent.labels` with the same key. The
+controller counts only the labels of the token, and the labels of
+`osapi client agent config update` over them. These select the hosts of a label
+target, the agents that open the secrets of a job, and the hosts of the scope of
+a token or a vault. Each other label of the agent is in `reported_labels` of
+`osapi client agent get --json`, and the controller does not count it. The
 string has the servers of `controller.join.urls`, or else `nats.server.url`,
 with a comma between the hosts. For `tls://`, it carries the trust of the
 controller: the CA of `controller.nats.tls.ca_file` and its `server_name`, or

@@ -727,33 +727,49 @@ func (s *ControllerPublicTestSuite) TestNew() {
 
 func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 	tests := []struct {
-		name   string
-		agents []job.AgentInfo
-		err    error
-		want   string
+		name         string
+		agents       []job.AgentInfo
+		err          error
+		validateFunc func()
 	}{
 		{
 			name: "when the agents answer resolves a hostname to its machine ID",
 			agents: []job.AgentInfo{
 				{MachineID: "machine-1", Hostname: "web-01", State: "Ready", Verified: true},
 			},
-			want: "machine-1",
+			validateFunc: func() {
+				s.Equal("machine-1", validation.ResolveTarget(context.Background(), "web-01"))
+			},
 		},
 		{
 			name: "when the agents fail leaves the target as it is",
 			err:  errBoom,
-			want: "web-01",
+			validateFunc: func() {
+				s.Equal("web-01", validation.ResolveTarget(context.Background(), "web-01"))
+			},
+		},
+		{
+			name: "when the host only reports a label, a scope of that label does not cover it",
+			agents: []job.AgentInfo{{
+				MachineID: "machine-1", Hostname: "web-01", State: "Ready", Verified: true,
+				Signed: true, Labels: map[string]string{"group": "web"},
+				ReportedLabels: map[string]string{"group": "db"},
+			}},
+			validateFunc: func() {
+				s.False(validation.InScope(context.Background(), "web-01", []string{"group:db"}))
+				s.True(validation.InScope(context.Background(), "web-01", []string{"group:web"}))
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
-			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.err)
+			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.err).AnyTimes()
 
 			controller.ExportRegisterTargetValidator(jobs)
 
-			s.Equal(tc.want, validation.ResolveTarget(context.Background(), "web-01"))
+			tc.validateFunc()
 		})
 	}
 }
@@ -765,7 +781,8 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 	web := map[string]string{"group": "web"}
 	agent := func(id string, labels map[string]string, state types.AgentState) job.AgentInfo {
 		return job.AgentInfo{
-			MachineID: id, Hostname: "host-" + id, Labels: labels, State: state, Verified: true,
+			MachineID: id, Hostname: "host-" + id, Labels: labels, State: state,
+			Verified: true, Signed: true,
 		}
 	}
 	two := []job.AgentInfo{
@@ -894,6 +911,7 @@ func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
 			Labels:    labels,
 			State:     "Ready",
 			Verified:  true,
+			Signed:    true,
 		}
 	}
 	cordoned := agent("m-2", web)

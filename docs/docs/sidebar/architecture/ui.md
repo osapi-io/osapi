@@ -243,7 +243,10 @@ listeners, the network and the facts), **Timeline**, **Conditions** and **Raw**.
 The fields are the ones that `osapi client agent get` prints, with the OS
 family, the time the agent was last seen, the controller key and the next one,
 and the next NATS certificate. The version has `build` beside it, and the gohai
-version follows it. Drain and Undrain are in the header of the page.
+version follows it. Labels has the labels that count, `labels` of the API.
+Reported labels has the chips of `reported_labels`, with a dashed border. They
+are the labels that the agent reports and that the controller does not count.
+Drain and Undrain are in the header of the page.
 
 The table has a Version column: the short version, then `build` of the API, such
 as `v1.4.0 · built by this fleet, key 2`. Its Extensions column is

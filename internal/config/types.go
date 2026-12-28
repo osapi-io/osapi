@@ -722,8 +722,10 @@ type AgentConfig struct {
 	MaxJobs int `mapstructure:"max_jobs" doc:"Maximum number of concurrent jobs to process." validate:"min=1"`
 	// Labels are key-value pairs for label-based routing (e.g., role: web, env: prod).
 	// Maximum 5 labels per agent. Each label creates multiple NATS consumers
-	// for hierarchical prefix matching.
-	Labels map[string]string `mapstructure:"labels" doc:"Key-value labels for label-based routing (max 5). Values can be hierarchical with dot separators. Each label creates NATS consumers for prefix matching. See Job System Architecture for details." validate:"max=5" choice:"the labels of the host, which the operator picks"`
+	// for hierarchical prefix matching. A label of the join token wins for
+	// each key that it sets. The controller counts only the labels of the
+	// join token and of its config of the agent.
+	Labels map[string]string `mapstructure:"labels" doc:"Key-value labels for label-based routing (max 5). Values can be hierarchical with dot separators. Each label creates NATS consumers for prefix matching. A label of the join token wins for each key that it sets, and the controller's config of the agent wins over both. The controller counts only the labels of the join token and of its config of the agent, and shows each other label as reported. See Job System Architecture for details." validate:"max=5" choice:"the labels of the host, which the operator picks"`
 	// Conditions holds threshold settings for node condition evaluation.
 	Conditions AgentConditions `mapstructure:"conditions,omitempty"`
 	// ProcessConditions holds threshold settings for process-level condition evaluation.

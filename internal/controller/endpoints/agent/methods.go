@@ -334,6 +334,9 @@ func buildAgentInfo(
 	if len(a.Labels) > 0 {
 		info.Labels = a.Labels
 	}
+	if len(a.ReportedLabels) > 0 {
+		info.ReportedLabels = a.ReportedLabels
+	}
 	if len(a.Facts) > 0 {
 		info.Facts = a.Facts
 	}

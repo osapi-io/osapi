@@ -328,8 +328,11 @@ job or sends it again, and checks that the signed ID is the ID of that job.
 
 An agent sends more than job responses. At each heartbeat, it writes its own
 entry in the agent registry again. Targeting reads that entry. It reads the
-hostname that a job names and the labels that a label target selects. It also
-reads the scheduling state, which decides if the agent can get work.
+hostname that a job names, and the scheduling state, which decides if the agent
+can get work. The labels that a label target selects do not come from the entry.
+They are the labels of the join token of the agent, then the labels of the
+controller's config of the agent over them, and only for an entry that the
+admitted key of the agent signed.
 
 The agent signs the routing fields of its registration with its own key pair.
 The signature includes:
@@ -340,7 +343,7 @@ The signature includes:
 | `hostname`    | A job names it. A false one sends the work of that host elsewhere   |
 | `fingerprint` | The fleet view shows it as the key of this agent                    |
 | `state`       | osapi refuses work to a `Pending` agent. A false `Ready` stops that |
-| `labels`      | A label target uses them. A false label gets jobs                   |
+| `labels`      | The fleet view shows the labels that the agent reports              |
 
 The other fields of a registration, for example uptime, load, memory and
 conditions, only report data. They do not route work, and the agent does not
@@ -450,7 +453,9 @@ machine-ID targets do not see it. Work for that hostname continues to go to the
 agent that enrolled with it. A registration that fails only the last check has
 the signature of its machine, so the target of its machine ID reaches it. A job
 to `_all`, `_any` or a label can still reach the agent of a registration that
-fails a check, because each agent reads the jobs of those targets itself.
+fails a check, because each agent reads the jobs of those targets itself. The
+controller seals the job key of a secret to an agent by a label only when the
+admitted key of the agent signed its registration.
 
 When more than one agent claims a target, the result is always the same. A
 verified registration wins, then a machine ID before a hostname, then an agent

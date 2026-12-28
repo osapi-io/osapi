@@ -46,7 +46,9 @@ before it queues the job. It refuses the request when one of these is false:
 
 The target scope of the token applies too, as to each request. A vault with
 `targets` gives its secrets to one host or to a label, such as `group:prod`. A
-target such as `_all` is not in them, so give the host or the label.
+label covers a host only by a label of its join token or of the controller's
+config of the agent, not by a label that only the agent reports. A target such
+as `_all` is not in them, so give the host or the label.
 
 A reference keeps the value out of the request, the shell history and the audit
 log. The controller then seals the value in the job, as it seals a value that

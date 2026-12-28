@@ -1043,15 +1043,18 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			},
 		},
 		{
-			name: "when the agent has its own labels they win over the token's",
+			name: "when the agent has its own labels the token's win for each key that it sets",
 			setup: func() {
-				s.cfg.Agent.Labels = map[string]string{"group": "db"}
+				s.cfg.Agent.Labels = map[string]string{"group": "db", "tier": "edge"}
 				use(id, s.reply(admitted, "osapi.join.request"))
 			},
 			validateFunc: func(got config.Config, err error) {
 				s.Require().NoError(err)
-				s.Equal(map[string]string{"group": "db", "dc": "east"}, got.Agent.Labels)
-				s.Equal(map[string]string{"group": "db"}, s.cfg.Agent.Labels)
+				s.Equal(
+					map[string]string{"group": "web", "dc": "east", "tier": "edge"},
+					got.Agent.Labels,
+				)
+				s.Equal(map[string]string{"group": "db", "tier": "edge"}, s.cfg.Agent.Labels)
 			},
 		},
 		{

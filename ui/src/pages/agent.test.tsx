@@ -126,6 +126,7 @@ const base: AgentInfo = {
   state: AgentState.Ready,
   machine_id: "0123456789abcdef",
   labels: { distro: "ubuntu" },
+  reported_labels: { env: "dev" },
   os_info: { distribution: "Ubuntu", version: "24.04", family: "debian" },
   registered_at: "2026-12-20T09:30:00Z",
   controller_key: "SHA256:9c1f2e3d",
@@ -175,10 +176,13 @@ describe("AgentPage", () => {
   test.each<[string, string, () => void]>([
     [
       "Overview",
-      "the fields, with the labels as chips, the keys and the TLS listeners",
+      "the fields, with the labels and the reported labels as chips, the keys and the TLS listeners",
       () => {
         expect(screen.getByText("0123456789abcdef")).toBeTruthy();
         expect(screen.getByText("distro:ubuntu").className).toContain("border");
+        expect(
+          screen.getByText("Reported labels:").nextElementSibling!.textContent,
+        ).toBe("env:dev");
         expect(screen.getByText("debian")).toBeTruthy();
         expect(
           document.querySelector('time[datetime="2026-12-20T09:30:00Z"]'),

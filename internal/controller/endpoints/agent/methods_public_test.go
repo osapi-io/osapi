@@ -225,22 +225,27 @@ func (s *MethodsPublicTestSuite) TestList() {
 					{
 						MachineID: "m1",
 						Hostname:  "web-01",
+						Signed:    true,
 						Labels:    map[string]string{"group": "web.dev"},
 					},
 					{
 						MachineID: "m2", Hostname: "web-02", State: types.AgentDraining,
-						Labels: map[string]string{"group": "web"},
+						Signed: true, Labels: map[string]string{"group": "web"},
 					},
 					{
 						MachineID: "m3",
 						Hostname:  "web-03",
+						Signed:    true,
 						Labels:    map[string]string{"group": "webapp"},
 					},
 					{
 						MachineID: "m4", Hostname: "web-04", State: types.AgentPending,
-						Labels: map[string]string{"group": "web"},
+						Signed: true, Labels: map[string]string{"group": "web"},
 					},
-					{MachineID: "m5", Hostname: "db-01", Labels: map[string]string{"group": "db"}},
+					{
+						MachineID: "m5", Hostname: "db-01", Signed: true,
+						Labels: map[string]string{"group": "db"},
+					},
 				}, nil)
 			},
 			validateFunc: func(got agent.ListAgentsResponse, err error) {
@@ -469,8 +474,9 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 			info: job.AgentInfo{
 				Hostname: "server1", MachineID: "m-1", Fingerprint: "SHA256:x",
 				AgentVersion: "v1.4.0", Labels: map[string]string{"role": "web"},
-				GohaiVersion: "v1.33.0",
-				RegisteredAt: at, StartedAt: at.Add(-time.Hour),
+				ReportedLabels: map[string]string{"env": "dev"},
+				GohaiVersion:   "v1.33.0",
+				RegisteredAt:   at, StartedAt: at.Add(-time.Hour),
 				Uptime:       26*time.Hour + 1*time.Minute,
 				OSInfo:       &host.Result{Distribution: "debian", Version: "13", Family: "debian"},
 				LoadAverages: &load.Result{Load1: 0.5, Load5: 0.25, Load15: 0.125},
@@ -514,6 +520,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.Equal("v1.4.0", got.Version)
 				s.Equal("v1.33.0", got.GohaiVersion)
 				s.Equal(map[string]string{"role": "web"}, got.Labels)
+				s.Equal(map[string]string{"env": "dev"}, got.ReportedLabels)
 				s.Equal(at, got.RegisteredAt)
 				s.Equal("1 day, 2 hours, 1 minute", got.Uptime)
 				s.Equal(
@@ -559,6 +566,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.Nil(got.Crypto)
 				s.Nil(got.FIPSApproved)
 				s.Nil(got.Labels)
+				s.Nil(got.ReportedLabels)
 				s.Nil(got.Facts)
 				s.Nil(got.MissingPrograms)
 				s.Empty(got.Uptime)
