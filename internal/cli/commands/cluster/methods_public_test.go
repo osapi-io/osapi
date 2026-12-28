@@ -2063,12 +2063,14 @@ telemetry:
 			name: "when a person uploaded a file with another name, it keeps it",
 			api: func(a *controllerAPI) {
 				a.files["osapi-1.1.0"] = "a build of a person"
+				a.files["osapi--linux-amd64"] = "a build with no version"
 				a.files["app.conf"] = "a config of a person"
 			},
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Empty(out.Removed)
 				s.Equal("a build of a person", s.api.files["osapi-1.1.0"])
+				s.Equal("a build with no version", s.api.files["osapi--linux-amd64"])
 				s.Equal("a config of a person", s.api.files["app.conf"])
 				s.NotContains(s.api.got, "DELETE file")
 			},
