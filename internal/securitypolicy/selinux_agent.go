@@ -121,6 +121,8 @@ var programLabels = map[string][]string{
 	"chronyc":    {"chronyc_exec_t"},
 	"dnf":        {"rpm_exec_t"},
 	"docker":     {"container_runtime_exec_t"},
+	"gpg":        {"gpg_exec_t"},
+	"gpgsm":      {"gpg_exec_t"},
 	"hostname":   {"hostname_exec_t"},
 	"ip":         {"ifconfig_exec_t"},
 	"journalctl": {"journalctl_exec_t"},
@@ -355,10 +357,13 @@ var listenRules = map[string][]string{
 var blockNames = map[Access]string{Network: "net", Listen: "listen", Bus: "bus"}
 
 // statfsRules let df and zypper read the size of each filesystem, at its
-// mount point. zypper also lists the mount point.
+// mount point. zypper also lists the mount point. A mount point can be a
+// file: ProtectKernelTunables=yes of the unit of the agent mounts
+// /proc/mtrr, and df reads its attributes.
 var statfsRules = []string{
 	"(allow osapi_agent_t filesystem_type (filesystem (getattr)))",
 	"(allow osapi_agent_t filesystem_type (dir (getattr open read search)))",
+	"(allow osapi_agent_t mtrr_device_t (file (getattr)))",
 }
 
 // busRules are the rules of each service of D-Bus that the agent calls: the

@@ -359,6 +359,8 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			want: []securitypolicy.Rule{
 				{Access: securitypolicy.Run, Target: "dpkg", From: "program apt"},
 				{Access: securitypolicy.Read, Target: "/etc/dpkg", From: "program dpkg"},
+				{Access: securitypolicy.Run, Target: "gpg", From: "program zypper"},
+				{Access: securitypolicy.Run, Target: "gpgsm", From: "program zypper"},
 				{Access: securitypolicy.Run, Target: "networkctl", From: "program netplan"},
 				{
 					Access: securitypolicy.Connect,
@@ -629,6 +631,15 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"systemd_systemctl_exec_t (file (getattr open read execute execute_no_trans map))))",
 		},
 		{
+			name:   "SELinux: gpg and gpgsm, which zypper runs, have the type of gpg",
+			render: securitypolicy.SELinuxAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "gpgsm", From: "program zypper"},
+			},
+			want: "(optional osapi_agent_run_gpg_exec_t_file (allow osapi_agent_t gpg_exec_t " +
+				"(file (getattr open read execute execute_no_trans map))))",
+		},
+		{
 			name:   "SELinux: mdadm, which a gohai extension runs, has its own type",
 			render: securitypolicy.SELinuxAgent,
 			rules: []securitypolicy.Rule{
@@ -723,6 +734,12 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Statfs, "/"),
 			want:   "(optional osapi_agent_statfs (allow osapi_agent_t filesystem_type (filesystem (getattr))))",
+		},
+		{
+			name:   "SELinux: the attributes of a mount point that is a file, as /proc/mtrr",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Statfs, "/"),
+			want:   "(optional osapi_agent_statfs (allow osapi_agent_t mtrr_device_t (file (getattr))))",
 		},
 		{
 			name:   "SELinux: a change to the process of the agent",

@@ -198,10 +198,14 @@ var programNeeds = map[string][]Rule{
 	"timedatectl": {{Access: Bus, Target: "org.freedesktop.timedate1"}},
 	// zypper reads its cache and the database of rpm, the free space of
 	// each filesystem, and asks NetworkManager whether the host is online.
-	// gpg checks a key in a directory of /tmp.
+	// It runs gpg on the keys of the rpm database, in a keyring in the
+	// /var/tmp of the unit, which has the type of /tmp. It also runs gpgsm
+	// for its version.
 	"zypper": {
 		{Access: Bus, Target: "org.freedesktop.NetworkManager"},
 		{Access: Network, Target: "unix"},
+		{Access: Run, Target: "gpg"},
+		{Access: Run, Target: "gpgsm"},
 		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
 		{Access: Read, Target: "/var/cache/zypp"},
 		{Access: Lock, Target: "/var/lib/rpm"},
