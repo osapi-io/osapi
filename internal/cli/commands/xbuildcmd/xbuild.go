@@ -67,9 +67,8 @@ var Group = command.Register(command.Define(
 			"download and the signature, xbuild.sign.").
 		Example("--with github.com/acme/gohai-raid@v1.2.0").
 		Prints(sampleBuild).
-		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json").
+		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --sign --json").
 		Example("--with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build").
-		Example("--with github.com/acme/gohai-raid@v1.2.0 --sign --json").
 		Fails("no --with", Input{Output: "osapi"}).
 		Fails("a --with that is not a package", Input{With: []string{"-x"}, Output: "osapi"}).
 		Fails("an empty --output", Input{With: []string{"github.com/acme/gohai-raid"}}).

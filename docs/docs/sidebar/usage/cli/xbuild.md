@@ -47,9 +47,8 @@ osapi xbuild [flags]
 
 ```bash
 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
-osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json
+osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --sign --json
 osapi xbuild --with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build
-osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 --sign --json
 ```
 
 ## Result
