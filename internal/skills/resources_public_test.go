@@ -24,7 +24,6 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
-	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -96,18 +95,19 @@ func (s *ResourcesPublicTestSuite) TestNamesStartWithOsapi() {
 			name: "each skill that a user installs starts with osapi",
 			fsys: skills.Installed(),
 			validateFunc: func(unprefixed []string) {
-				s.Empty(unprefixed, "rename each skill to start with osapi")
+				s.Empty(unprefixed)
 			},
 		},
 		{
-			name: "a skill with the name of a gohai skill fails",
+			name: "a skill with the name of a gohai skill or osapix fails",
 			fsys: fstest.MapFS{
 				"osapi/SKILL.md":           {},
 				"osapi-extension/SKILL.md": {},
 				"gohai-extension/SKILL.md": {},
+				"osapix/SKILL.md":          {},
 			},
 			validateFunc: func(unprefixed []string) {
-				s.Equal([]string{"gohai-extension"}, unprefixed)
+				s.Equal([]string{"gohai-extension", "osapix"}, unprefixed)
 			},
 		},
 	}
@@ -117,9 +117,10 @@ func (s *ResourcesPublicTestSuite) TestNamesStartWithOsapi() {
 			dirs, err := fs.ReadDir(tc.fsys, ".")
 			s.Require().NoError(err)
 
+			prefixed := regexp.MustCompile(`^osapi(-|$)`)
 			var unprefixed []string
 			for _, d := range dirs {
-				if !strings.HasPrefix(d.Name(), "osapi") {
+				if !prefixed.MatchString(d.Name()) {
 					unprefixed = append(unprefixed, d.Name())
 				}
 			}
