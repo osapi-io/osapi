@@ -73,3 +73,34 @@ type EnableInput struct {
 type EnableRequest struct {
 	Version string `json:"version,omitempty" validate:"omitempty,max=128" doc:"The module version of the entry to remove, as it was disabled. Empty is the entry of each version." example:"v0.4.0"`
 }
+
+// ApprovalListInput filters the approval list by state.
+type ApprovalListInput struct {
+	State types.ExtensionApprovalState `json:"state" in:"query" validate:"omitempty,enum" doc:"Only the entries in this state: pending, approved or denied."`
+}
+
+// ApprovalList is the approval list of the extensions, with the count of
+// each state.
+type ApprovalList struct {
+	_ struct{} `schema:"ExtensionApprovalList"`
+
+	TotalItems  int                                  `json:"total_items"            doc:"The number of the entries."                                                                  example:"3"`
+	StateCounts map[types.ExtensionApprovalState]int `json:"state_counts,omitempty" doc:"The count of the entries in each state, of all states: the state filter does not change it."`
+	Items       []types.ExtensionApproval            `json:"items"                  doc:"The entries, pending first, then approved, then denied, each by module and version."                     empty:"A signature of a build with an extension asks for its approval."`
+}
+
+// ApprovalInput names an entry of the approval list.
+type ApprovalInput struct {
+	ID string `json:"id" in:"path" validate:"required,max=64" doc:"The ID of the entry, as osapi client extension approval list and the answer of a signature give it." example:"3f2a9c1d0b7e4a56"`
+}
+
+// DenyInput names a pending entry, and why an admin denies it.
+type DenyInput struct {
+	ID   string      `json:"id"   in:"path" validate:"required,max=64" doc:"The ID of the entry, as osapi client extension approval list and the answer of a signature give it." example:"3f2a9c1d0b7e4a56"`
+	Body DenyRequest `json:"body" in:"body" validate:"required"`
+}
+
+// DenyRequest is why an admin denies the module.
+type DenyRequest struct {
+	Reason string `json:"reason" validate:"required,min=1,max=1024" doc:"Why the module is denied, which the entry, the refusal of a signature and the deny list of the agents show." example:"it reads the keys of the agent"`
+}

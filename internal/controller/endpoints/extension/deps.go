@@ -31,8 +31,8 @@ import (
 // at startup; a test gives the mocks.
 type Deps struct {
 	// Jobs reads the registry: the agents and the controllers, with the
-	// extensions that each reports. It reads and writes the deny list of
-	// the extensions.
+	// extensions that each reports. It reads and writes the approval list
+	// of the extensions, whose denied side is the deny list.
 	Jobs Jobs
 	// Extensions say what the Go checksum database says of the hash of
 	// each extension.
@@ -40,11 +40,16 @@ type Deps struct {
 }
 
 // Jobs is the part of the job client that the group uses: the registry,
-// and the deny list of the extensions.
+// and the approval list and the deny list of the extensions.
 type Jobs interface {
 	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+	ExtensionApprovals(ctx context.Context) ([]types.ExtensionApproval, error)
+	DecideExtensionApproval(
+		ctx context.Context,
+		d types.ExtensionApproval,
+	) (types.ExtensionApproval, error)
 	DisableExtension(ctx context.Context, d types.ExtensionDenial) error
 	EnableExtension(ctx context.Context, name string, version string) error
 }

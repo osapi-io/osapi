@@ -42,6 +42,21 @@ func (m *MockJobs) EXPECT() *MockJobsMockRecorder {
 	return m.recorder
 }
 
+// DecideExtensionApproval mocks base method.
+func (m *MockJobs) DecideExtensionApproval(ctx context.Context, d types.ExtensionApproval) (types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DecideExtensionApproval", ctx, d)
+	ret0, _ := ret[0].(types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DecideExtensionApproval indicates an expected call of DecideExtensionApproval.
+func (mr *MockJobsMockRecorder) DecideExtensionApproval(ctx, d any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecideExtensionApproval", reflect.TypeOf((*MockJobs)(nil).DecideExtensionApproval), ctx, d)
+}
+
 // DisableExtension mocks base method.
 func (m *MockJobs) DisableExtension(ctx context.Context, d types.ExtensionDenial) error {
 	m.ctrl.T.Helper()
@@ -68,6 +83,21 @@ func (m *MockJobs) EnableExtension(ctx context.Context, name, version string) er
 func (mr *MockJobsMockRecorder) EnableExtension(ctx, name, version any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnableExtension", reflect.TypeOf((*MockJobs)(nil).EnableExtension), ctx, name, version)
+}
+
+// ExtensionApprovals mocks base method.
+func (m *MockJobs) ExtensionApprovals(ctx context.Context) ([]types.ExtensionApproval, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionApprovals", ctx)
+	ret0, _ := ret[0].([]types.ExtensionApproval)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionApprovals indicates an expected call of ExtensionApprovals.
+func (mr *MockJobsMockRecorder) ExtensionApprovals(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionApprovals", reflect.TypeOf((*MockJobs)(nil).ExtensionApprovals), ctx)
 }
 
 // ExtensionDenials mocks base method.

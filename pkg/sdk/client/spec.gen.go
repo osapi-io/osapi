@@ -448,6 +448,33 @@ func Services() []ServiceSpec {
 			Permission: "extension:read",
 			Result:     "FleetExtensionList",
 		}, {
+			Doc:        "List the approval list of the extensions",
+			Examples:   2,
+			HTTP:       "GET /api/extension/approval",
+			Name:       "Approvals",
+			Permission: "extension:read",
+			Result:     "ExtensionApprovalList",
+		}, {
+			Doc:        "Get an entry of the approval list",
+			Examples:   1,
+			HTTP:       "GET /api/extension/approval/{id}",
+			Name:       "Approval",
+			Permission: "extension:read",
+			Result:     "ExtensionApproval",
+		}, {
+			Doc:        "Approve a module of an extension",
+			Examples:   1,
+			HTTP:       "POST /api/extension/approval/{id}/approve",
+			Name:       "Approve",
+			Permission: "extension:approve",
+		}, {
+			Doc:        "Deny a module of an extension",
+			Examples:   1,
+			HTTP:       "POST /api/extension/approval/{id}/deny",
+			Input:      "ExtensionDenyInput",
+			Name:       "Deny",
+			Permission: "extension:approve",
+		}, {
 			Doc:        "Disable an extension in the fleet",
 			Examples:   2,
 			HTTP:       "POST /api/extension/{name}/disable",

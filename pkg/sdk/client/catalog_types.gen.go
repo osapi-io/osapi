@@ -373,6 +373,7 @@ type OperationID string
 // The values of OperationID.
 const (
 	OperationIDAdmitMachine             OperationID = "AdmitMachine"
+	OperationIDApproveExtension         OperationID = "ApproveExtension"
 	OperationIDCreateBuildKey           OperationID = "CreateBuildKey"
 	OperationIDDeleteCluster            OperationID = "DeleteCluster"
 	OperationIDDeleteFileByName         OperationID = "DeleteFileByName"
@@ -396,6 +397,7 @@ const (
 	OperationIDDeleteNodeUser           OperationID = "DeleteNodeUser"
 	OperationIDDeleteNodeUserSshkey     OperationID = "DeleteNodeUserSshkey"
 	OperationIDDeleteSecret             OperationID = "DeleteSecret"
+	OperationIDDenyExtension            OperationID = "DenyExtension"
 	OperationIDDisableExtension         OperationID = "DisableExtension"
 	OperationIDDrainAgent               OperationID = "DrainAgent"
 	OperationIDEnableExtension          OperationID = "EnableExtension"
@@ -411,6 +413,7 @@ const (
 	OperationIDGetBuildSignature        OperationID = "GetBuildSignature"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
+	OperationIDGetExtensionApproval     OperationID = "GetExtensionApproval"
 	OperationIDGetExtensions            OperationID = "GetExtensions"
 	OperationIDGetFileByName            OperationID = "GetFileByName"
 	OperationIDGetFileStale             OperationID = "GetFileStale"
@@ -475,6 +478,7 @@ const (
 	OperationIDGetTrace                 OperationID = "GetTrace"
 	OperationIDListBuildKeys            OperationID = "ListBuildKeys"
 	OperationIDListDeadLetters          OperationID = "ListDeadLetters"
+	OperationIDListExtensionApprovals   OperationID = "ListExtensionApprovals"
 	OperationIDListPKICerts             OperationID = "ListPKICerts"
 	OperationIDListPKITLS               OperationID = "ListPKITLS"
 	OperationIDPauseReconciler          OperationID = "PauseReconciler"

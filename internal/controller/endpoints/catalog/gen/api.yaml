@@ -590,6 +590,7 @@ components:
       description: An operationId of an operation that needs a permission.
       enum:
         - AdmitMachine
+        - ApproveExtension
         - CreateBuildKey
         - DeleteCluster
         - DeleteFileByName
@@ -613,6 +614,7 @@ components:
         - DeleteNodeUser
         - DeleteNodeUserSshkey
         - DeleteSecret
+        - DenyExtension
         - DisableExtension
         - DrainAgent
         - EnableExtension
@@ -628,6 +630,7 @@ components:
         - GetBuildSignature
         - GetCatalog
         - GetCluster
+        - GetExtensionApproval
         - GetExtensions
         - GetFileByName
         - GetFileStale
@@ -692,6 +695,7 @@ components:
         - GetTrace
         - ListBuildKeys
         - ListDeadLetters
+        - ListExtensionApprovals
         - ListPKICerts
         - ListPKITLS
         - PauseReconciler
@@ -765,6 +769,7 @@ components:
         - secret:use
         - secret:reveal
         - build:sign
+        - extension:approve
         - certificate:read
         - certificate:write
         - command:execute

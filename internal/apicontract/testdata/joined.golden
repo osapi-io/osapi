@@ -34,6 +34,8 @@ op GET /api/build/signature/{sha256} id=GetBuildSignature tags=[Build_API_build]
 op GET /api/catalog id=GetCatalog tags=[Catalog_API_catalog] auth=BearerAuth:catalog:read params=[] body= responses=[200=application/json:CatalogResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/cluster id=GetCluster tags=[Cluster_API_cluster] auth=BearerAuth:cluster:read params=[] body= responses=[200=application/json:ClusterDetail 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
 op GET /api/extension id=GetExtensions tags=[Extension_API_extension] auth=BearerAuth:extension:read params=[] body= responses=[200=application/json:FleetExtensionList 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op GET /api/extension/approval id=ListExtensionApprovals tags=[Extension_API_extension] auth=BearerAuth:extension:read params=[query:state:ExtensionApprovalState] body= responses=[200=application/json:ExtensionApprovalList 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op GET /api/extension/approval/{id} id=GetExtensionApproval tags=[Extension_API_extension] auth=BearerAuth:extension:read params=[path:id!:string] body= responses=[200=application/json:ExtensionApproval 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op GET /api/file id=GetFiles tags=[File_Management_API_file_operations] auth=BearerAuth:file:read params=[] body= responses=[200=application/json:FileListResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
 op GET /api/file/stale id=GetFileStale tags=[File_Management_API_file_operations] auth=BearerAuth:file:read params=[] body= responses=[200=application/json:StaleDeploymentsResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
 op GET /api/file/{name} id=GetFileByName tags=[File_Management_API_file_operations] auth=BearerAuth:file:read params=[path:name!:string] body= responses=[200=application/json:FileInfoResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
@@ -110,6 +112,8 @@ op POST /api/build/key id=CreateBuildKey tags=[Build_API_build] auth=BearerAuth:
 op POST /api/build/key/{number}/revoke id=RevokeBuildKey tags=[Build_API_build] auth=BearerAuth:build:write params=[path:number!:integer] body= responses=[200=application/json:BuildKey 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op POST /api/build/key/{number}/rotate id=RotateBuildKey tags=[Build_API_build] auth=BearerAuth:build:write params=[path:number!:integer] body= responses=[200=application/json:BuildKey 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op POST /api/build/signature id=SignBuild tags=[Build_API_build] auth=BearerAuth:build:sign params=[] body=application/json:SignatureRequest! responses=[200=application/json:BuildSignature 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op POST /api/extension/approval/{id}/approve id=ApproveExtension tags=[Extension_API_extension] auth=BearerAuth:extension:approve params=[path:id!:string] body= responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
+op POST /api/extension/approval/{id}/deny id=DenyExtension tags=[Extension_API_extension] auth=BearerAuth:extension:approve params=[path:id!:string] body=application/json:DenyRequest! responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op POST /api/extension/{name}/disable id=DisableExtension tags=[Extension_API_extension] auth=BearerAuth:extension:write params=[path:name!:string] body=application/json:DisableRequest! responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op POST /api/extension/{name}/enable id=EnableExtension tags=[Extension_API_extension] auth=BearerAuth:extension:write params=[path:name!:string] body=application/json:EnableRequest! responses=[204=- 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 404=application/json:ErrorResponse 500=application/json:ErrorResponse]
 op POST /api/file id=PostFile tags=[File_Management_API_file_operations] auth=BearerAuth:file:write params=[] body=multipart/form-data:{content_type:ContentType,file!:string/binary,name!:string}! responses=[200=application/json:FileUploadResponse 201=application/json:FileUploadResponse 400=application/json:ErrorResponse 401=application/json:ErrorResponse 403=application/json:ErrorResponse 409=application/json:ErrorResponse 500=application/json:ErrorResponse 503=application/json:ErrorResponse]
@@ -563,6 +567,7 @@ schema DeadLetter.target_host = string
 schema DeadLetter.time! = string/date-time
 schema DeadLetterList.items! = [DeadLetter]
 schema DeadLetterList.total_items! = integer
+schema DenyRequest.reason! = string
 schema DirectoryDeleteRequest.path! = string
 schema DirectoryDeleteRequest.recursive = boolean
 schema DirectoryDeleteResponse.job_id = string/uuid
@@ -707,12 +712,42 @@ schema Extension.module_version! = string
 schema Extension.name! = string
 schema Extension.sum = string
 schema Extension.sum_status = SumStatus
+schema ExtensionApproval.decided_at = string/date-time
+schema ExtensionApproval.decided_by = string
+schema ExtensionApproval.id! = string
+schema ExtensionApproval.module = string
+schema ExtensionApproval.module_version = string
+schema ExtensionApproval.parts! = [ExtensionPart]
+schema ExtensionApproval.reason = string
+schema ExtensionApproval.requested_at = string/date-time
+schema ExtensionApproval.requested_by = string
+schema ExtensionApproval.state! = ExtensionApprovalState
+schema ExtensionApproval.sum = string
+schema ExtensionApprovalList.items! = [ExtensionApproval]
+schema ExtensionApprovalList.state_counts = map[integer]
+schema ExtensionApprovalList.total_items! = integer
+schema ExtensionApprovalState = string(pending|approved|denied)
 schema ExtensionDenial.at! = string/date-time
 schema ExtensionDenial.by! = string
 schema ExtensionDenial.name! = string
 schema ExtensionDenial.reason! = string
 schema ExtensionDenial.version = string
 schema ExtensionKind = string(collector|behavior|endpoint|reconciler)
+schema ExtensionPart.kind = ExtensionKind
+schema ExtensionPart.module = string
+schema ExtensionPart.name! = string
+schema ExtensionPart.powers! = ExtensionPowers
+schema ExtensionPowers.capabilities = [string]
+schema ExtensionPowers.groups = [string]
+schema ExtensionPowers.permissions = [string]
+schema ExtensionPowers.privileged_steps = [string]
+schema ExtensionPowers.reads_files = [string]
+schema ExtensionPowers.relaxes = [string]
+schema ExtensionPowers.root_equivalent = [string]
+schema ExtensionPowers.routes = [string]
+schema ExtensionPowers.runs = [string]
+schema ExtensionPowers.runs_as_root = [string]
+schema ExtensionPowers.writes = [string]
 schema FIPSMode = string(off|on|only)
 schema FIPSStats.approved! = integer
 schema FIPSStats.tone! = string
@@ -1113,7 +1148,7 @@ schema OSInfoResponse.family = string
 schema OSInfoResponse.version! = string
 schema ObjectStoreInfo.name! = string
 schema ObjectStoreInfo.size! = integer
-schema OperationID = string(AdmitMachine|CreateBuildKey|DeleteCluster|DeleteFileByName|DeleteJobByID|DeleteMachine|DeleteNodeCertificate|DeleteNodeDirectory|DeleteNodeDns|DeleteNodeDocker|DeleteNodeFile|DeleteNodeGroup|DeleteNodeImage|DeleteNodeInstall|DeleteNodeInterface|DeleteNodeInterfaceRoute|DeleteNodeNtp|DeleteNodePackage|DeleteNodeSchedule|DeleteNodeService|DeleteNodeSysctl|DeleteNodeUser|DeleteNodeUserSshkey|DeleteSecret|DisableExtension|DrainAgent|EnableExtension|GetAdmission|GetAdmissions|GetAgentConfig|GetAgentDetails|GetAgentFacts|GetAgents|GetAuditExport|GetAuditLogByID|GetAuditLogs|GetBuildSignature|GetCatalog|GetCluster|GetExtensions|GetFileByName|GetFileStale|GetFiles|GetHealthStatus|GetHealthTimeline|GetJobByID|GetJobs|GetNodeCertificate|GetNodeCertificateByKey|GetNodeDirectory|GetNodeDisk|GetNodeDnsByKey|GetNodeDocker|GetNodeDockerByKey|GetNodeFile|GetNodeGroup|GetNodeGroupByKey|GetNodeHostname|GetNodeImage|GetNodeInstall|GetNodeInterface|GetNodeInterfaceByKey|GetNodeInterfaceRoute|GetNodeLoad|GetNodeLog|GetNodeLogSource|GetNodeMemory|GetNodeNtp|GetNodeOs|GetNodePackage|GetNodePackageByKey|GetNodePackageUpdates|GetNodePending|GetNodePendingByKey|GetNodeProcess|GetNodeProcessByKey|GetNodeSchedule|GetNodeScheduleByKey|GetNodeService|GetNodeServiceByKey|GetNodeStatus|GetNodeSysctl|GetNodeSysctlByKey|GetNodeTimezone|GetNodeUptime|GetNodeUser|GetNodeUserByKey|GetNodeUserSshkey|GetPKICert|GetPKIKeyRotation|GetPKINATSCertRotation|GetPKITLS|GetReconciler|GetReconcilerTimeline|GetReconcilers|GetSecret|GetSecretValue|GetSecretVaults|GetSecrets|GetTimeline|GetTrace|ListBuildKeys|ListDeadLetters|ListPKICerts|ListPKITLS|PauseReconciler|PostFile|PostNodeCertificate|PostNodeCommandExec|PostNodeCommandShell|PostNodeConnectivityPing|PostNodeDocker|PostNodeDockerExec|PostNodeDockerStart|PostNodeDockerStop|PostNodeGroup|PostNodeImagePull|PostNodeInterface|PostNodeInterfaceRoute|PostNodeNtp|PostNodePackage|PostNodePowerReboot|PostNodePowerShutdown|PostNodeProcessSignal|PostNodeSchedule|PostNodeService|PostNodeServiceDisable|PostNodeServiceEnable|PostNodeServiceRestart|PostNodeServiceStart|PostNodeServiceStop|PostNodeSysctl|PostNodeUser|PostNodeUserSshkey|PostSecret|PutAgentConfig|PutCluster|PutFileByName|PutNodeCertificate|PutNodeDirectory|PutNodeDns|PutNodeFile|PutNodeGroup|PutNodeHostname|PutNodeInstall|PutNodeInterface|PutNodeInterfaceRoute|PutNodeNtp|PutNodePackageUpdates|PutNodeSchedule|PutNodeService|PutNodeSysctl|PutNodeTimezone|PutNodeUser|PutNodeUserPassword|PutSecret|RejectMachine|ResumeReconciler|RetryJobByID|RevokeBuildKey|RevokeMachine|RotateBuildKey|RotatePKIKey|RotatePKINATSCert|RunReconciler|SignBuild|UndrainAgent)
+schema OperationID = string(AdmitMachine|ApproveExtension|CreateBuildKey|DeleteCluster|DeleteFileByName|DeleteJobByID|DeleteMachine|DeleteNodeCertificate|DeleteNodeDirectory|DeleteNodeDns|DeleteNodeDocker|DeleteNodeFile|DeleteNodeGroup|DeleteNodeImage|DeleteNodeInstall|DeleteNodeInterface|DeleteNodeInterfaceRoute|DeleteNodeNtp|DeleteNodePackage|DeleteNodeSchedule|DeleteNodeService|DeleteNodeSysctl|DeleteNodeUser|DeleteNodeUserSshkey|DeleteSecret|DenyExtension|DisableExtension|DrainAgent|EnableExtension|GetAdmission|GetAdmissions|GetAgentConfig|GetAgentDetails|GetAgentFacts|GetAgents|GetAuditExport|GetAuditLogByID|GetAuditLogs|GetBuildSignature|GetCatalog|GetCluster|GetExtensionApproval|GetExtensions|GetFileByName|GetFileStale|GetFiles|GetHealthStatus|GetHealthTimeline|GetJobByID|GetJobs|GetNodeCertificate|GetNodeCertificateByKey|GetNodeDirectory|GetNodeDisk|GetNodeDnsByKey|GetNodeDocker|GetNodeDockerByKey|GetNodeFile|GetNodeGroup|GetNodeGroupByKey|GetNodeHostname|GetNodeImage|GetNodeInstall|GetNodeInterface|GetNodeInterfaceByKey|GetNodeInterfaceRoute|GetNodeLoad|GetNodeLog|GetNodeLogSource|GetNodeMemory|GetNodeNtp|GetNodeOs|GetNodePackage|GetNodePackageByKey|GetNodePackageUpdates|GetNodePending|GetNodePendingByKey|GetNodeProcess|GetNodeProcessByKey|GetNodeSchedule|GetNodeScheduleByKey|GetNodeService|GetNodeServiceByKey|GetNodeStatus|GetNodeSysctl|GetNodeSysctlByKey|GetNodeTimezone|GetNodeUptime|GetNodeUser|GetNodeUserByKey|GetNodeUserSshkey|GetPKICert|GetPKIKeyRotation|GetPKINATSCertRotation|GetPKITLS|GetReconciler|GetReconcilerTimeline|GetReconcilers|GetSecret|GetSecretValue|GetSecretVaults|GetSecrets|GetTimeline|GetTrace|ListBuildKeys|ListDeadLetters|ListExtensionApprovals|ListPKICerts|ListPKITLS|PauseReconciler|PostFile|PostNodeCertificate|PostNodeCommandExec|PostNodeCommandShell|PostNodeConnectivityPing|PostNodeDocker|PostNodeDockerExec|PostNodeDockerStart|PostNodeDockerStop|PostNodeGroup|PostNodeImagePull|PostNodeInterface|PostNodeInterfaceRoute|PostNodeNtp|PostNodePackage|PostNodePowerReboot|PostNodePowerShutdown|PostNodeProcessSignal|PostNodeSchedule|PostNodeService|PostNodeServiceDisable|PostNodeServiceEnable|PostNodeServiceRestart|PostNodeServiceStart|PostNodeServiceStop|PostNodeSysctl|PostNodeUser|PostNodeUserSshkey|PostSecret|PutAgentConfig|PutCluster|PutFileByName|PutNodeCertificate|PutNodeDirectory|PutNodeDns|PutNodeFile|PutNodeGroup|PutNodeHostname|PutNodeInstall|PutNodeInterface|PutNodeInterfaceRoute|PutNodeNtp|PutNodePackageUpdates|PutNodeSchedule|PutNodeService|PutNodeSysctl|PutNodeTimezone|PutNodeUser|PutNodeUserPassword|PutSecret|RejectMachine|ResumeReconciler|RetryJobByID|RevokeBuildKey|RevokeMachine|RotateBuildKey|RotatePKIKey|RotatePKINATSCert|RunReconciler|SignBuild|UndrainAgent)
 schema OsEntry.error = string
 schema OsEntry.hostname! = string
 schema OsEntry.os_info = Release
@@ -1256,7 +1291,7 @@ schema PendingEntry.summary = string
 schema PendingEntry.truncated = boolean
 schema PendingGetResponse.job_id = string/uuid
 schema PendingGetResponse.results! = [PendingDetail]
-schema Permission = string(health:read|trace:read|secret:use|secret:reveal|build:sign|certificate:read|certificate:write|command:execute|command:shell|connectivity:execute|directory:read|directory:write|disk:read|dns:read|dns:write|docker:read|docker:write|docker:execute|docker:exec|file:read|file:write|group:read|group:write|hostname:read|hostname:write|image:read|image:execute|image:write|install:read|install:write|interface:read|interface:write|load:read|log:read|memory:read|ntp:read|ntp:write|os:read|package:read|package:write|pending:read|power:execute|process:read|process:execute|schedule:read|schedule:write|service:read|service:write|service:execute|status:read|sysctl:read|sysctl:write|timezone:read|timezone:write|uptime:read|user:read|user:write|admission:read|admission:write|agent:read|agent:write|audit:read|build:read|build:write|catalog:read|cluster:read|cluster:write|extension:read|extension:write|job:read|job:write|pki:read|pki:write|reconciler:read|reconciler:write|secret:read|secret:write|timeline:read)
+schema Permission = string(health:read|trace:read|secret:use|secret:reveal|build:sign|extension:approve|certificate:read|certificate:write|command:execute|command:shell|connectivity:execute|directory:read|directory:write|disk:read|dns:read|dns:write|docker:read|docker:write|docker:execute|docker:exec|file:read|file:write|group:read|group:write|hostname:read|hostname:write|image:read|image:execute|image:write|install:read|install:write|interface:read|interface:write|load:read|log:read|memory:read|ntp:read|ntp:write|os:read|package:read|package:write|pending:read|power:execute|process:read|process:execute|schedule:read|schedule:write|service:read|service:write|service:execute|status:read|sysctl:read|sysctl:write|timezone:read|timezone:write|uptime:read|user:read|user:write|admission:read|admission:write|agent:read|agent:write|audit:read|build:read|build:write|catalog:read|cluster:read|cluster:write|extension:read|extension:write|job:read|job:write|pki:read|pki:write|reconciler:read|reconciler:write|secret:read|secret:write|timeline:read)
 schema Platform = string(linux/amd64|linux/arm64)
 schema PowerRebootRequest.delay = integer
 schema PowerRebootRequest.message = string
@@ -1456,6 +1491,7 @@ schema ServiceUpdateResponse.job_id = string/uuid
 schema ServiceUpdateResponse.results! = [ServiceResult]
 schema Signal = string(TERM|KILL|HUP|INT|USR1|USR2)
 schema SignatureRequest.extensions! = [BuildModule]
+schema SignatureRequest.parts = [ExtensionPart]
 schema SignatureRequest.release = string
 schema SignatureRequest.sha256! = string
 schema SpanStatus = string(ok|error)

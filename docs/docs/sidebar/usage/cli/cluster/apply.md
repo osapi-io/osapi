@@ -86,9 +86,13 @@ binary of each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and asks the controller to sign
 it with the build key of the fleet: a release with its version, after its
 attestation passed, and a build of osapi xbuild with the module of each
-extension. The admin token has build:sign. Then it writes the Cluster spec to
-the controller with the admin token. The spec has the tracing and the config of
-the file in the config of each component. The install does not set the keys of
+extension and the powers that each declares. The admin token has build:sign. The
+controller signs a build only when an admin approved each module at its version
+with its go.sum hash. A module with no decision stops the run with the ID of its
+request: approve it with osapi client extension approval approve --id
+&lt;id&gt;, then run apply again. Then it writes the Cluster spec to the
+controller with the admin token. The spec has the tracing and the config of the
+file in the config of each component. The install does not set the keys of
 config: the Cluster reconciler writes them at the first reconcile of each host.
 At the end it writes osapi.yaml in the directory of the cluster file, with
 mode 0600. The file has the URL, the fingerprint of the certificate and the

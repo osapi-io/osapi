@@ -273,9 +273,19 @@ type JobClient interface {
 		set job.AgentConfig,
 	) (job.AgentConfig, error)
 
-	// The deny list of the extensions: each extension that a person
-	// disabled in the fleet. Only the controller writes it, and the agents
-	// read it.
+	// The approval list of the extensions: each module that a signature of
+	// a build asked for, with its state, and each extension that a person
+	// disabled in the fleet. Its denied side is the deny list, which the
+	// agents follow. Only the controller writes it, and the agents read it.
+	ExtensionApprovals(ctx context.Context) ([]types.ExtensionApproval, error)
+	RequestExtensionApprovals(
+		ctx context.Context,
+		requests []types.ExtensionApproval,
+	) ([]types.ExtensionApproval, error)
+	DecideExtensionApproval(
+		ctx context.Context,
+		d types.ExtensionApproval,
+	) (types.ExtensionApproval, error)
 	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
 	DisableExtension(ctx context.Context, d types.ExtensionDenial) error
 	EnableExtension(ctx context.Context, name string, version string) error

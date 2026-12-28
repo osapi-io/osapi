@@ -21,6 +21,7 @@
 package build_test
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -108,12 +109,15 @@ func (s *BuildPublicTestSuite) TestRoutes() {
 			name:   "when a token with build:sign signs a build, it is a 200 with the signature",
 			method: http.MethodPost,
 			path:   "/api/build/signature",
-			body:   `{"sha256":"` + sum + `","extensions":[{"module":"github.com/acme/osapi-backup","module_version":"v0.4.0"}]}`,
+			body:   `{"sha256":"` + sum + `","extensions":[{"module":"github.com/acme/osapi-backup","module_version":"v0.4.0","sum":"h1:backup="}]}`,
 			token:  token("build:sign"),
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
 				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(module, types.ExtensionApproved),
+				}, nil)
 				s.key.EXPECT().Sign(gomock.Any()).Return([]byte{1})
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
 				s.controller.EXPECT().Sign(gomock.Any()).Return([]byte{2})
@@ -187,6 +191,33 @@ func (s *BuildPublicTestSuite) TestRoutes() {
 					"the build has the module github.com/acme/osapi-backup@v0.4.0",
 				)
 				s.Contains(rec.Body.String(), "it deletes the wrong backups")
+			},
+		},
+		{
+			name: "when a module of a build waits for an approval, it is a 409 that names the " +
+				"request and the command that approves it",
+			method: http.MethodPost,
+			path:   "/api/build/signature",
+			body:   `{"sha256":"` + sum + `","extensions":[{"module":"github.com/acme/osapi-backup","module_version":"v0.4.0","sum":"h1:backup="}],"parts":[{"name":"acme.backup","module":"github.com/acme/osapi-backup","powers":{"runs":["tar"]}}]}`,
+			token:  token("build:sign"),
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().RequestExtensionApprovals(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, r []types.ExtensionApproval) ([]types.ExtensionApproval, error) {
+						s.Equal([]string{"tar"}, r[0].Parts[0].Powers.Runs)
+
+						return []types.ExtensionApproval{
+							approval(module, types.ExtensionPending),
+						}, nil
+					})
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusConflict, rec.Code)
+				s.Contains(rec.Body.String(), "(request 3f2a9c1d0b7e4a56)")
+				s.Contains(rec.Body.String(), "osapi client extension approval approve --id")
 			},
 		},
 		{

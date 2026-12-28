@@ -68,6 +68,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	reconciler "github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
@@ -441,6 +442,13 @@ const leavingID = "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"
 
 // askedAgainID is the machine ID of an admitted host whose agent asked again.
 const askedAgainID = "8f14e45fceea167a5a36dedd4bea2543"
+
+// backupPart is the extension of "my arm build", with the powers that its
+// definition declares.
+var backupPart = types.ExtensionPart{
+	Name: "acme.backup", Kind: types.ExtensionBehavior, Module: "github.com/acme/osapi-backup",
+	Powers: types.ExtensionPowers{Runs: []string{"tar"}},
+}
 
 // adminToken is the admin token that the controller of a test makes.
 const adminToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
@@ -845,9 +853,11 @@ func (s *MethodsPublicTestSuite) deps(
 				Deps: []*debug.Module{{
 					Path: "github.com/acme/osapi-backup", Version: "v0.4.0", Sum: "h1:backup=",
 				}},
-				Settings: []debug.BuildSetting{
-					{Key: "-ldflags", Value: "-s -w -X main.with=github.com/acme/osapi-backup"},
-				},
+				Settings: []debug.BuildSetting{{
+					Key: "-ldflags",
+					Value: "-s -w -X main.with=github.com/acme/osapi-backup " +
+						extensions.PartsFlag([]types.ExtensionPart{backupPart}),
+				}},
 			}, nil
 		},
 		Agent: func() (agent.Agent, func() error) {
@@ -1826,6 +1836,21 @@ telemetry:
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.EqualError(err, "read the build information of the binary of linux/amd64: not "+
 					"a Go binary")
+				s.Empty(s.api.signs)
+			},
+		},
+		{
+			name: "when the declared powers of a binary do not decode, it asks for no signature",
+			edit: func(d *cluster.Deps) {
+				d.BuildInfo = func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return &debug.BuildInfo{Settings: []debug.BuildSetting{
+						{Key: "-ldflags", Value: "-X main.parts=a+b"},
+					}}, nil
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the binary of linux/amd64: the declared powers of the "+
+					"extensions: ")
 				s.Empty(s.api.signs)
 			},
 		},
@@ -2974,7 +2999,7 @@ telemetry:
 					{SHA256: sha256Hex("my arm build"), Extensions: []types.BuildModule{{
 						Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 						Sum: "h1:backup=",
-					}}},
+					}}, Parts: []types.ExtensionPart{backupPart}},
 				}, s.api.signs)
 			},
 		},

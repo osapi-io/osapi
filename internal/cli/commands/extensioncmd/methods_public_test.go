@@ -383,9 +383,11 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 
 // raidSpec is the fact of raid, as gohai describes it.
 var raidSpec = collectors.Spec{
-	Name:      "acme.raid",
-	Fields:    []collectors.Field{{Name: "level", Type: "int"}},
-	Reads:     []collectors.Reads{{Platform: "debian", Files: []string{"/proc/mdstat"}}},
+	Name:   "acme.raid",
+	Fields: []collectors.Field{{Name: "level", Type: "int"}},
+	Reads: []collectors.Reads{{
+		Platform: "debian", Files: []string{"/proc/mdstat"}, Commands: []string{"mdadm --detail"},
+	}},
 	Privilege: collectors.Privilege{Needs: "/dev/md0 needs root"},
 }
 
@@ -409,8 +411,57 @@ var (
 // built-in behavior, and returns the function that removes them.
 func registerParts() func() {
 	behavior.Register(behavior.Define("acme.hello", "The greeting", behavior.Node))
+	backup := behavior.Define("acme.backup", "The backups", behavior.Node)
+	backup.ReadFiles = []string{"/etc/backup.conf"}
+	backup.Writes = []string{"/var/backups/*"}
+	backup.Runs = []string{"tar"}
+	backup.Relaxed = []behavior.Relax{behavior.PrivateDevices}
+	backup.GroupNames = []string{"backup"}
+	backup.RootCalls = []*behavior.RootCall{{
+		Program: "mount", WritePaths: []string{"/mnt/backup"}, Caps: []string{"CAP_SYS_ADMIN"},
+		Relaxed: []behavior.Relax{behavior.ProtectSystem}, RootEq: true,
+	}}
+	backup.Steps = []*behavior.PrivilegedStep{{
+		Name: "snapshot", RunsPrograms: []string{"lvcreate"}, Caps: []string{"CAP_SYS_ADMIN"},
+		WritePaths: []string{"/dev/vg0/*"}, Relaxed: []behavior.Relax{behavior.ProtectHome},
+		RootEq: true,
+	}}
+	backup.Methods = []*behavior.Method{
+		{Name: "get", Verb: types.VerbRead},
+		{Name: "run", Verb: types.VerbWrite, Action: true},
+	}
+	behavior.Register(backup)
+	vault := behavior.Define("acme.vault", "The vault", behavior.Node)
+	vault.GroupNames = []string{"vault"}
+	vault.Relaxed = []behavior.Relax{behavior.ProtectSystem}
+	vault.RootCalls = []*behavior.RootCall{
+		{Name: "wipe", Program: "shred", WritePaths: []string{"/var/vault/*"}},
+	}
+	vault.Steps = []*behavior.PrivilegedStep{
+		{
+			Name: "write", WritePaths: []string{"*"},
+			Relaxed: []behavior.Relax{behavior.ProtectKernelTunables}, RootEq: true,
+		},
+		{Name: "status", RunsPrograms: []string{"vault-status"}, ReadOnly: true},
+		{Name: "remove", WritePaths: []string{"/var/vault/*"}, RootEq: true},
+	}
+	behavior.Register(vault)
+	seal := behavior.Define("acme.seal", "The seal", behavior.Node)
+	seal.Relaxed = []behavior.Relax{behavior.ProtectKernelModules}
+	seal.RootCalls = []*behavior.RootCall{{
+		Name: "seal", Program: "vaultctl", ReadPaths: []string{"/etc/vault/key"},
+		Caps: []string{"CAP_IPC_LOCK"}, Relaxed: []behavior.Relax{behavior.ProtectClock},
+		RootEq: true,
+	}}
+	behavior.Register(seal)
+	keeper := behavior.Define("acme.keeper", "The keeper", behavior.Node,
+		behavior.UsesSteps(vault, "write"), behavior.UsesCalls(seal, "seal"))
+	keeper.Requires = []*behavior.Behavior{vault, seal}
+	behavior.Register(keeper)
 	behavior.Register(behavior.Define("plain", "A built-in", behavior.Node))
-	endpoint.Register(endpoint.Define("acme.greet", "The greetings"))
+	type in struct{}
+	endpoint.Register(endpoint.Define("acme.greet", "The greetings",
+		endpoint.Get[in, in]("list"), endpoint.Post[in, in]("open").Action("open").Public()))
 	reconciler.Register(reconciler.Define("acme.tick", "Does nothing.",
 		func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
 			return reconciler.Result{}, nil
@@ -418,6 +469,10 @@ func registerParts() func() {
 
 	return func() {
 		behavior.Unregister("acme.hello")
+		behavior.Unregister("acme.backup")
+		behavior.Unregister("acme.vault")
+		behavior.Unregister("acme.seal")
+		behavior.Unregister("acme.keeper")
 		behavior.Unregister("plain")
 		endpoint.Unregister("acme.greet")
 		reconciler.Unregister("acme.tick")
@@ -486,8 +541,72 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					Module: raid.Module, ModuleVersion: raid.ModuleVersion,
 					Sum: raid.Sum, SumStatus: types.SumVerified,
 					Privileged: true, Fields: raidSpec.Fields, Reads: raidSpec.Reads,
+					Powers: types.ExtensionPowers{
+						ReadsFiles: []string{"/proc/mdstat"}, Runs: []string{"mdadm"},
+					},
 					More: []extensioncmd.Step{},
 				}, out)
+			},
+		},
+		{
+			name: "when the behavior declares powers, they are its files, its programs, its " +
+				"capabilities, its relaxed settings, its groups, its steps, its root-equivalent " +
+				"calls and steps, and the route and the permission of each method",
+			in: "acme.backup",
+			deps: func() extensioncmd.Deps {
+				return extensionDeps(types.Extension{
+					Name: "acme.backup", Kind: types.ExtensionBehavior,
+				})
+			},
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.True(out.Privileged)
+				s.Equal(types.ExtensionPowers{
+					ReadsFiles:      []string{"/etc/backup.conf"},
+					Writes:          []string{"/dev/vg0/*", "/mnt/backup", "/var/backups/*"},
+					Runs:            []string{"tar"},
+					RunsAsRoot:      []string{"lvcreate", "mount"},
+					Capabilities:    []string{"CAP_SYS_ADMIN"},
+					Relaxes:         []string{"PrivateDevices", "ProtectHome", "ProtectSystem"},
+					Groups:          []string{"backup"},
+					PrivilegedSteps: []string{"snapshot"},
+					RootEquivalent:  []string{"mount", "snapshot"},
+					Routes: []string{
+						"GET /api/node/{hostname}/acme.backup",
+						"POST /api/node/{hostname}/acme.backup/run",
+					},
+					Permissions: []string{"acme.backup:execute", "acme.backup:read"},
+				}, out.Powers)
+			},
+		},
+		{
+			name: "when the behavior requires a behavior, the powers have its groups, its read " +
+				"steps, and the steps and the calls that the behavior uses, with their owner and the " +
+				"settings that the owner relaxes",
+			in: "acme.keeper",
+			deps: func() extensioncmd.Deps {
+				return extensionDeps(types.Extension{
+					Name: "acme.keeper", Kind: types.ExtensionBehavior,
+				})
+			},
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.True(out.Privileged)
+				s.Equal(types.ExtensionPowers{
+					ReadsFiles:   []string{"/etc/vault/key"},
+					Writes:       []string{"*"},
+					RunsAsRoot:   []string{"vault-status", "vaultctl"},
+					Capabilities: []string{"CAP_IPC_LOCK"},
+					Relaxes: []string{
+						"ProtectClock",
+						"ProtectKernelModules",
+						"ProtectKernelTunables",
+						"ProtectSystem",
+					},
+					Groups:          []string{"vault"},
+					PrivilegedSteps: []string{"acme.vault/status", "acme.vault/write"},
+					RootEquivalent:  []string{"acme.vault/write", "vaultctl"},
+				}, out.Powers)
 			},
 		},
 		{
@@ -512,6 +631,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					[]extensioncmd.Step{{Step: "osapi dsl endpoint get --name acme.greet"}},
 					out.More,
 				)
+				s.Equal(types.ExtensionPowers{
+					Routes:      []string{"GET /api/acme.greet", "POST /api/acme.greet/open"},
+					Permissions: []string{"acme.greet:read"},
+				}, out.Powers)
 				out, err = extensioncmd.Get(context.Background(), extensionDeps(items...),
 					extensioncmd.GetInput{Name: "acme.tick"})
 				s.Require().NoError(err)

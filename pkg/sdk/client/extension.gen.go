@@ -6,6 +6,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ExtensionService calls the API's Extension group: the extensions of the
@@ -30,6 +32,108 @@ func (s *ExtensionService) List(
 	ctx context.Context,
 ) (*Response[FleetExtensionList], error) {
 	return send[FleetExtensionList](ctx, s.client, http.MethodGet, "/api/extension", nil, nil)
+}
+
+// ExtensionApprovalsParams are the parameters of ExtensionService.Approvals
+// that a request can leave out.
+type ExtensionApprovalsParams struct {
+	// State is the state of the query: only the entries in this state: pending,
+	// approved or denied. The zero value leaves it out.
+	State types.ExtensionApprovalState
+}
+
+// Approvals is the operation ListExtensionApprovals: list the approval list of
+// the extensions.
+//
+// Returns each entry of the approval list: each module of an extension that a
+// signature of a build asked for, at its version with its go.sum hash,
+// pending, approved or denied, and each extension that a person disabled in
+// the fleet. state_counts counts each state of the whole list. The controller
+// signs a build only when an admin approved each of its modules.
+//
+// It sends GET /api/extension/approval, and needs the permission
+// extension:read.
+func (s *ExtensionService) Approvals(
+	ctx context.Context,
+	params ExtensionApprovalsParams,
+) (*Response[ExtensionApprovalList], error) {
+	q := url.Values{}
+	if params.State != "" {
+		q.Set("state", string(params.State))
+	}
+	return send[ExtensionApprovalList](ctx, s.client, http.MethodGet, "/api/extension/approval", q, nil)
+}
+
+// Approval is the operation GetExtensionApproval: get an entry of the approval
+// list.
+//
+// Returns the entry of the ID: the module, its version and its go.sum hash,
+// who asked and when, the decision, and each extension of the module with the
+// powers that its definition declares, as the request gave them: the files
+// that it reads and writes, the programs that it runs as the agent and as
+// root, the capabilities, the settings of the sandbox that it turns off, the
+// groups, the privileged steps, the calls and the steps that are
+// root-equivalent, and its routes and permissions. These include the steps,
+// the calls, the groups and the settings that a part gets from the behaviors
+// that it requires. An approval covers the module at the version with the
+// hash, and these powers. It does not cover the code: on a host, the policy of
+// the agent holds the code of a part to its declarations. A relaxed sandbox or
+// a root-equivalent call or step lets the code do more than its lists of files
+// and programs. An endpoint or a reconciler runs in the controller, where its
+// routes and permissions hold it.
+//
+// It sends GET /api/extension/approval/{id}, and needs the permission
+// extension:read.
+func (s *ExtensionService) Approval(
+	ctx context.Context,
+	id string,
+) (*Response[types.ExtensionApproval], error) {
+	return send[types.ExtensionApproval](ctx, s.client, http.MethodGet, "/api/extension/approval/"+url.PathEscape(id), nil, nil)
+}
+
+// Approve is the operation ApproveExtension: approve a module of an extension.
+//
+// Approves the pending entry: the controller signs a build with the module at
+// its version with its go.sum hash from then on. It needs extension:approve,
+// which only the admin role has. Sign the build again after the approval: run
+// osapi xbuild --sign or osapi cluster apply again.
+//
+// It sends POST /api/extension/approval/{id}/approve, and needs the permission
+// extension:approve.
+func (s *ExtensionService) Approve(
+	ctx context.Context,
+	id string,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/extension/approval/"+url.PathEscape(id)+"/approve", nil, nil)
+}
+
+// ExtensionDenyInput is the input of ExtensionService.Deny. A field of the
+// path goes in the path, and each other field in the body.
+type ExtensionDenyInput struct {
+	// The id of the path: the ID of the entry, as osapi client extension approval
+	// list and the answer of a signature give it.
+	ID string `json:"-"`
+
+	// Why the module is denied, which the entry, the refusal of a signature and
+	// the deny list of the agents show.
+	Reason string `json:"reason"`
+}
+
+// Deny is the operation DenyExtension: deny a module of an extension.
+//
+// Denies the pending entry, with the reason: the controller refuses a build
+// with the module at the version, and the routes, the jobs, the reconcilers
+// and the agents disable its extensions at the version, as osapi client
+// extension disable does. osapi client extension enable takes the denial off.
+// It needs extension:approve, which only the admin role has.
+//
+// It sends POST /api/extension/approval/{id}/deny, and needs the permission
+// extension:approve.
+func (s *ExtensionService) Deny(
+	ctx context.Context,
+	input ExtensionDenyInput,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/extension/approval/"+url.PathEscape(input.ID)+"/deny", nil, input)
 }
 
 // ExtensionDisableInput is the input of ExtensionService.Disable. A field of

@@ -262,7 +262,8 @@ func upload(
 // sign asks the controller of c to sign the binary of platform p, after sum
 // of it, one time in the run: a binary of the release with its release, whose
 // attestation the run checked, and a binary of this computer with each module
-// that osapi xbuild built in. The result of the platform gets the number of
+// that osapi xbuild built in and the declared powers of each extension, from
+// its build information. The result of the platform gets the number of
 // the build key. The request is a span cluster.sign, and the controller
 // audits it.
 func (s *store) sign(
@@ -288,6 +289,9 @@ func (s *store) sign(
 				"of %s: %w", p, err)
 		}
 		in.Extensions = extensions.Built(info)
+		if in.Parts, err = extensions.Parts(info); err != nil {
+			return types.BuildSignature{}, fmt.Errorf("the binary of %s: %w", p, err)
+		}
 	}
 	resp, err := c.Build.Sign(ctx, in)
 	if err != nil {

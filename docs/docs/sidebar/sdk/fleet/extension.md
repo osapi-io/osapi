@@ -12,11 +12,15 @@ that the fleet has.
 
 ## Methods
 
-| Method                            | Returns                         | Permission        | Description                             |
-| --------------------------------- | ------------------------------- | ----------------- | --------------------------------------- |
-| [`List(ctx)`](#list)              | `*Response[FleetExtensionList]` | `extension:read`  | List the extensions of the fleet.       |
-| [`Disable(ctx, input)`](#disable) | `error`                         | `extension:write` | Disable an extension in the fleet.      |
-| [`Enable(ctx, input)`](#enable)   | `error`                         | `extension:write` | Enable an extension in the fleet again. |
+| Method                                 | Returns                              | Permission          | Description                               |
+| -------------------------------------- | ------------------------------------ | ------------------- | ----------------------------------------- |
+| [`List(ctx)`](#list)                   | `*Response[FleetExtensionList]`      | `extension:read`    | List the extensions of the fleet.         |
+| [`Approvals(ctx, params)`](#approvals) | `*Response[ExtensionApprovalList]`   | `extension:read`    | List the approval list of the extensions. |
+| [`Approval(ctx, id)`](#approval)       | `*Response[types.ExtensionApproval]` | `extension:read`    | Get an entry of the approval list.        |
+| [`Approve(ctx, id)`](#approve)         | `error`                              | `extension:approve` | Approve a module of an extension.         |
+| [`Deny(ctx, input)`](#deny)            | `error`                              | `extension:approve` | Deny a module of an extension.            |
+| [`Disable(ctx, input)`](#disable)      | `error`                              | `extension:write`   | Disable an extension in the fleet.        |
+| [`Enable(ctx, input)`](#enable)        | `error`                              | `extension:write`   | Enable an extension in the fleet again.   |
 
 ### List
 
@@ -44,6 +48,135 @@ List the extensions of the fleet, `go run extension.go list`:
 
 ```go
 resp, err := c.Extension.List(ctx)
+```
+
+### Approvals
+
+```go
+func (s *ExtensionService) Approvals(
+	ctx context.Context,
+	params ExtensionApprovalsParams,
+) (*Response[ExtensionApprovalList], error)
+```
+
+List the approval list of the extensions.
+
+Returns each entry of the approval list: each module of an extension that a
+signature of a build asked for, at its version with its go.sum hash, pending,
+approved or denied, and each extension that a person disabled in the fleet.
+state_counts counts each state of the whole list. The controller signs a build
+only when an admin approved each of its modules.
+
+It sends `GET /api/extension/approval`, and needs the permission
+`extension:read`.
+
+The examples of the method's definition:
+
+List the approval list of the extensions, `go run extension.go approvals`:
+
+```go
+resp, err := c.Extension.Approvals(ctx, client.ExtensionApprovalsParams{})
+```
+
+List the approval list of the extensions, with --state pending --json,
+`go run extension.go approvals-2`:
+
+```go
+resp, err := c.Extension.Approvals(ctx, client.ExtensionApprovalsParams{State: types.ExtensionApprovalState("pending")})
+```
+
+### Approval
+
+```go
+func (s *ExtensionService) Approval(
+	ctx context.Context,
+	id string,
+) (*Response[types.ExtensionApproval], error)
+```
+
+Get an entry of the approval list.
+
+Returns the entry of the ID: the module, its version and its go.sum hash, who
+asked and when, the decision, and each extension of the module with the powers
+that its definition declares, as the request gave them: the files that it reads
+and writes, the programs that it runs as the agent and as root, the
+capabilities, the settings of the sandbox that it turns off, the groups, the
+privileged steps, the calls and the steps that are root-equivalent, and its
+routes and permissions. These include the steps, the calls, the groups and the
+settings that a part gets from the behaviors that it requires. An approval
+covers the module at the version with the hash, and these powers. It does not
+cover the code: on a host, the policy of the agent holds the code of a part to
+its declarations. A relaxed sandbox or a root-equivalent call or step lets the
+code do more than its lists of files and programs. An endpoint or a reconciler
+runs in the controller, where its routes and permissions hold it.
+
+It sends `GET /api/extension/approval/{id}`, and needs the permission
+`extension:read`.
+
+The examples of the method's definition:
+
+Get an entry of the approval list, `go run extension.go approval`:
+
+```go
+resp, err := c.Extension.Approval(ctx, "3f2a9c1d0b7e4a56")
+```
+
+### Approve
+
+```go
+func (s *ExtensionService) Approve(
+	ctx context.Context,
+	id string,
+) error
+```
+
+Approve a module of an extension.
+
+Approves the pending entry: the controller signs a build with the module at its
+version with its go.sum hash from then on. It needs extension:approve, which
+only the admin role has. Sign the build again after the approval: run osapi
+xbuild --sign or osapi cluster apply again.
+
+It sends `POST /api/extension/approval/{id}/approve`, and needs the permission
+`extension:approve`.
+
+The examples of the method's definition:
+
+Approve a module of an extension, `go run extension.go approve`:
+
+```go
+err := c.Extension.Approve(ctx, "3f2a9c1d0b7e4a56")
+```
+
+### Deny
+
+```go
+func (s *ExtensionService) Deny(
+	ctx context.Context,
+	input ExtensionDenyInput,
+) error
+```
+
+Deny a module of an extension.
+
+Denies the pending entry, with the reason: the controller refuses a build with
+the module at the version, and the routes, the jobs, the reconcilers and the
+agents disable its extensions at the version, as osapi client extension disable
+does. osapi client extension enable takes the denial off. It needs
+extension:approve, which only the admin role has.
+
+It sends `POST /api/extension/approval/{id}/deny`, and needs the permission
+`extension:approve`.
+
+The examples of the method's definition:
+
+Deny a module of an extension, `go run extension.go deny`:
+
+```go
+err := c.Extension.Deny(ctx, client.ExtensionDenyInput{
+	ID:     "3f2a9c1d0b7e4a56",
+	Reason: "it reads the keys of the agent",
+})
 ```
 
 ### Disable
@@ -128,6 +261,37 @@ err := c.Extension.Enable(ctx, client.ExtensionEnableInput{
 
 The fields of each type are the properties of its schema in the API's spec.
 
+### ExtensionApproval
+
+| Field           | Type                     | Description                                                                                                |
+| --------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `DecidedAt`     | `time.Time`              | When the entry was approved, denied or disabled.                                                           |
+| `DecidedBy`     | `string`                 | The subject of the token that approved, denied or disabled. Absent on a pending entry.                     |
+| `ID`            | `string`                 | The ID of the entry, which approve, deny and get take.                                                     |
+| `Module`        | `string`                 | The Go module of the extension. Absent on an entry that osapi client extension disable wrote.              |
+| `ModuleVersion` | `string`                 | The version of the module. Absent on an entry of the kill switch that disables each version.               |
+| `Parts`         | `[]ExtensionPart`        | Each extension of the module, with the powers that its definition declares, as the request gave them.      |
+| `Reason`        | `string`                 | Why the module was denied or the extension disabled.                                                       |
+| `RequestedAt`   | `time.Time`              | When the signature of a build asked for the approval.                                                      |
+| `RequestedBy`   | `string`                 | The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch. |
+| `State`         | `ExtensionApprovalState` | The state of an entry of the approval list of the extensions: pending, approved or denied.                 |
+| `Sum`           | `string`                 | The go.sum hash of the module, h1:..., which the approval covers.                                          |
+
+### ExtensionApprovalList
+
+| Field         | Type                  | Description                                                                                 |
+| ------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| `Items`       | `[]ExtensionApproval` | The entries, pending first, then approved, then denied, each by module and version.         |
+| `StateCounts` | `map[string]int`      | The count of the entries in each state, of all states: the state filter does not change it. |
+| `TotalItems`  | `int`                 | The number of the entries.                                                                  |
+
+### ExtensionApprovalState
+
+The state of an entry of the approval list of the extensions: pending, approved
+or denied.
+
+A `string`, one of `pending`, `approved`, `denied`.
+
 ### ExtensionDenial
 
 | Field     | Type        | Description                                                                |
@@ -137,6 +301,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Name`    | `string`    | The name of the extension, <vendor>.<name>.                                |
 | `Reason`  | `string`    | Why a person disabled the extension.                                       |
 | `Version` | `string`    | The module version that is disabled. Absent when each version is disabled. |
+
+### ExtensionDenyInput
+
+| Field    | Type     | Description                                                                                                             |
+| -------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ID`     | `string` | The id of the path. The ID of the entry, as osapi client extension approval list and the answer of a signature give it. |
+| `Reason` | `string` | Why the module is denied, which the entry, the refusal of a signature and the deny list of the agents show.             |
 
 ### ExtensionDisableInput
 
@@ -159,6 +330,31 @@ ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
 A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
+
+### ExtensionPart
+
+| Field    | Type              | Description                                                                       |
+| -------- | ----------------- | --------------------------------------------------------------------------------- |
+| `Kind`   | `ExtensionKind`   | ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi. |
+| `Module` | `string`          | The Go module of the extension.                                                   |
+| `Name`   | `string`          | The name of the extension, <vendor>.<name>.                                       |
+| `Powers` | `ExtensionPowers` |                                                                                   |
+
+### ExtensionPowers
+
+| Field             | Type       | Description                                                                                                                                               |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Capabilities`    | `[]string` | The capabilities that its programs need as root, such as CAP_KILL.                                                                                        |
+| `Groups`          | `[]string` | The groups that the agent joins for it, such as systemd-journal.                                                                                          |
+| `Permissions`     | `[]string` | The permissions of its routes, such as acme.backup:write.                                                                                                 |
+| `PrivilegedSteps` | `[]string` | Its privileged steps, which the root broker runs as root.                                                                                                 |
+| `ReadsFiles`      | `[]string` | The files that it reads as the agent.                                                                                                                     |
+| `Relaxes`         | `[]string` | The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host. |
+| `RootEquivalent`  | `[]string` | Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.                                      |
+| `Routes`          | `[]string` | The routes that it serves, such as POST /api/node/{hostname}/acme/backup.                                                                                 |
+| `Runs`            | `[]string` | The programs that it runs as the agent.                                                                                                                   |
+| `RunsAsRoot`      | `[]string` | The programs that it runs as root, through the root broker.                                                                                               |
+| `Writes`          | `[]string` | The paths that it writes, as path.Match patterns.                                                                                                         |
 
 ### FleetExtension
 

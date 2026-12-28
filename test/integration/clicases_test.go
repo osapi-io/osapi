@@ -188,7 +188,15 @@ const (
 	// denyListTests run the disable and the enable through the routes, and
 	// the deny list on a mock of NATS.
 	denyListTests = "TestRoutes of internal/controller/endpoints/extension, and the tests of " +
-		"the deny list in internal/job/client"
+		"the approval list in internal/job/client, whose denied side is the deny list"
+	skipApproval = "reads or decides on an entry of the approval list, which only a signature " +
+		"of a build with an extension writes: the build of the suite has no extension"
+	// approvalTests run the get and the decisions through the routes, and the
+	// approval list on a mock of NATS, and the sign route writes a request.
+	approvalTests = "TestRoutes, TestGetApproval, TestApprove and TestDeny of " +
+		"internal/controller/endpoints/extension, TestSign of " +
+		"internal/controller/endpoints/build, and the tests of the approval list in " +
+		"internal/job/client"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
 		"and reconciler-scaffold-check"
@@ -224,8 +232,13 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
 	},
-	"client extension disable": {skip: skipDenyList, elsewhere: denyListTests},
-	"client extension enable":  {skip: skipDenyList, elsewhere: denyListTests},
+	"client extension disable":      {skip: skipDenyList, elsewhere: denyListTests},
+	"client extension enable":       {skip: skipDenyList, elsewhere: denyListTests},
+	"client extension approval get": {skip: skipApproval, elsewhere: approvalTests},
+	"client extension approval approve": {
+		skip: skipApproval, elsewhere: approvalTests,
+	},
+	"client extension approval deny": {skip: skipApproval, elsewhere: approvalTests},
 	"extension generate": {
 		skip: "runs the generators in an extension module, with the go command, and the " +
 			"suite runs in a temporary directory that is no module",

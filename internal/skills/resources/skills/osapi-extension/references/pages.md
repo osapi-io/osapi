@@ -7,6 +7,10 @@ the flags of this build.
 
 - [`osapi agent privileged enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/agent/privileged/enable)
 - [`osapi client agent get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/agent/get)
+- [`osapi client extension approval approve`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/approve)
+- [`osapi client extension approval deny`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/deny)
+- [`osapi client extension approval get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/get)
+- [`osapi client extension approval list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/list)
 - [`osapi client extension disable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/disable)
 - [`osapi client extension enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/enable)
 - [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)

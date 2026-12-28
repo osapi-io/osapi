@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BuildModule } from './buildModule';
+import type { ExtensionPart } from './extensionPart';
 
 export interface SignatureRequest {
   /**
@@ -12,6 +13,11 @@ export interface SignatureRequest {
      * @maxItems 256
      */
   extensions: BuildModule[];
+  /**
+     * Each extension of the modules, with its module and the powers that its definition declares, as osapi xbuild put them in the build information of the binary. A module that waits for an approval shows them to the admin.
+     * @maxItems 256
+     */
+  parts?: ExtensionPart[];
   /**
      * The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.
      * @maxLength 64

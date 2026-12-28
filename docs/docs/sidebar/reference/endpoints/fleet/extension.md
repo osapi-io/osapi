@@ -17,18 +17,26 @@ same.
 | Description | The extensions of the fleet |
 | Area        | fleet                       |
 
-### Methods (3)
+### Methods (7)
 
-| NAME    | VERB | PATH                                    | PERMISSION      | OPERATION ID     |
-| ------- | ---- | --------------------------------------- | --------------- | ---------------- |
-| list    | GET  | /api/extension                          | extension:read  | GetExtensions    |
-| disable | POST | /api/extension/&#123;name&#125;/disable | extension:write | DisableExtension |
-| enable  | POST | /api/extension/&#123;name&#125;/enable  | extension:write | EnableExtension  |
+| NAME      | VERB | PATH                                           | PERMISSION        | OPERATION ID           |
+| --------- | ---- | ---------------------------------------------- | ----------------- | ---------------------- |
+| list      | GET  | /api/extension                                 | extension:read    | GetExtensions          |
+| disable   | POST | /api/extension/&#123;name&#125;/disable        | extension:write   | DisableExtension       |
+| enable    | POST | /api/extension/&#123;name&#125;/enable         | extension:write   | EnableExtension        |
+| approvals | GET  | /api/extension/approval                        | extension:read    | ListExtensionApprovals |
+| approval  | GET  | /api/extension/approval/&#123;id&#125;         | extension:read    | GetExtensionApproval   |
+| approve   | POST | /api/extension/approval/&#123;id&#125;/approve | extension:approve | ApproveExtension       |
+| deny      | POST | /api/extension/approval/&#123;id&#125;/deny    | extension:approve | DenyExtension          |
 
-### Types (3)
+### Types (7)
 
-| NAME    | INPUT                                     | OUTPUT                                        |
-| ------- | ----------------------------------------- | --------------------------------------------- |
-| list    | ListInput                                 | ListResponse &#123; items, total_items &#125; |
-| disable | DisableInput &#123; name\*, body\* &#125; |                                               |
-| enable  | EnableInput &#123; name\*, body\* &#125;  |                                               |
+| NAME      | INPUT                                     | OUTPUT                                                                                                                                    |
+| --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| list      | ListInput                                 | ListResponse &#123; items, total_items &#125;                                                                                             |
+| disable   | DisableInput &#123; name\*, body\* &#125; |                                                                                                                                           |
+| enable    | EnableInput &#123; name\*, body\* &#125;  |                                                                                                                                           |
+| approvals | ApprovalListInput &#123; state &#125;     | ApprovalList &#123; total_items, state_counts, items &#125;                                                                               |
+| approval  | ApprovalInput &#123; id\* &#125;          | ExtensionApproval &#123; id, state, module, module_version, sum, parts, requested_by, requested_at, decided_by, decided_at, reason &#125; |
+| approve   | ApprovalInput &#123; id\* &#125;          |                                                                                                                                           |
+| deny      | DenyInput &#123; id\*, body\* &#125;      |                                                                                                                                           |

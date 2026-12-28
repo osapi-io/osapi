@@ -50,11 +50,22 @@ var Group = command.Register(command.Define(
 		Example("--json").
 		Handle(List),
 	command.Method[GetInput, GetOutput]("get").
-		Short("Show an extension: its kind, its module, whether it needs root, and its fact").
+		Short("Show an extension: its kind, its module, whether it needs root, its powers and its fact").
 		Long("Privileged is whether the extension needs the privileges of root: a\n"+
 			"behavior that reaches root, or a collector with a read that only root can\n"+
 			"do. A collector has the fields of its fact and what it reads on each\n"+
-			"platform. More are the commands that show the rest of a part of osapi.").
+			"platform. Powers are what the definition declares: the files that it reads\n"+
+			"and writes, the programs that it runs as the agent and as root, the\n"+
+			"capabilities, the settings of the sandbox that it turns off, the groups\n"+
+			"that the agent joins for it, the privileged steps, the calls and the steps\n"+
+			"that are root-equivalent, and the route and the permission of each\n"+
+			"method. The steps, the calls and the groups include those that a\n"+
+			"behavior gets from the behaviors that it requires. Such a step has the\n"+
+			"name of its owner, such as managedfile/write. The settings include those\n"+
+			"that a required behavior turns off for the steps and the calls that it\n"+
+			"grants. osapi xbuild reads the powers, and the request for the approval\n"+
+			"of the module shows them to an admin. More are the commands that show the\n"+
+			"rest of a part of osapi.").
 		Example("--name acme.hello").
 		Prints(sampleGet).
 		Example("--name acme.raid --json").

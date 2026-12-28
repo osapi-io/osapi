@@ -60,7 +60,20 @@ var (
 )
 
 // module is a module of the builds of the tests.
-var module = types.BuildModule{Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0"}
+var module = types.BuildModule{
+	Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:backup=",
+}
+
+// approval is the entry of the approval list of m in state.
+func approval(
+	m types.BuildModule,
+	state types.ExtensionApprovalState,
+) types.ExtensionApproval {
+	return types.ExtensionApproval{
+		ID: "3f2a9c1d0b7e4a56", State: state, Module: m.Module, ModuleVersion: m.ModuleVersion,
+		Sum: m.Sum, DecidedBy: "bob", DecidedAt: at, Reason: "it reads the keys",
+	}
+}
 
 type MethodsPublicTestSuite struct {
 	suite.Suite
@@ -397,7 +410,17 @@ func (s *MethodsPublicTestSuite) TestRevokeKey() {
 }
 
 func (s *MethodsPublicTestSuite) TestSign() {
-	raid := types.BuildModule{Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0"}
+	raid := types.BuildModule{
+		Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0", Sum: "h1:raid=",
+	}
+	// part is the extension of module, with its declared powers.
+	part := types.ExtensionPart{
+		Name: "acme.backup", Kind: types.ExtensionBehavior, Module: module.Module,
+		Powers: types.ExtensionPowers{ReadsFiles: []string{"/etc/backup.conf"}},
+	}
+	raidPart := types.ExtensionPart{
+		Name: "acme.raid", Kind: types.ExtensionCollector, Module: raid.Module,
+	}
 	var kept types.BuildSignature
 	var attrs []attribute.KeyValue
 	tests := []struct {
@@ -416,6 +439,10 @@ func (s *MethodsPublicTestSuite) TestSign() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key1, key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
 				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(raid, types.ExtensionApproved),
+					approval(module, types.ExtensionApproved),
+				}, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, sig types.BuildSignature) error {
 						kept = sig
@@ -533,6 +560,9 @@ func (s *MethodsPublicTestSuite) TestSign() {
 					{Hostname: "web-01", Extensions: []types.Extension{reported("v0.3.0")}},
 				}, nil)
 				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(module, types.ExtensionApproved),
+				}, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
 			},
 			validateFunc: func(got types.BuildSignature, err error) {
@@ -578,11 +608,175 @@ func (s *MethodsPublicTestSuite) TestSign() {
 					{Hostname: "web-01", Extensions: []types.Extension{other}},
 				}, nil)
 				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(module, types.ExtensionApproved),
+				}, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
 			},
 			validateFunc: func(_ types.BuildSignature, err error) {
 				s.Require().NoError(err)
 				s.Empty(attrs)
+			},
+		},
+		{
+			name: "when a part of the request is the extension of an entry, it refuses its " +
+				"module that no host reports",
+			in: build.SignatureRequest{
+				SHA256: "9b74", Extensions: []types.BuildModule{module},
+				Parts: []types.ExtensionPart{part},
+			},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrDenied)
+			},
+		},
+		{
+			name: "when the approval list has no entry of a module, it asks for one with the " +
+				"parts of the module, the subject and the time, and is ErrPending with the ID " +
+				"and the command, and the span has the module",
+			in: build.SignatureRequest{
+				SHA256: "9b74", Extensions: []types.BuildModule{raid, module},
+				Parts: []types.ExtensionPart{part, raidPart},
+			},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(raid, types.ExtensionApproved),
+				}, nil)
+				s.jobs.EXPECT().RequestExtensionApprovals(gomock.Any(), []types.ExtensionApproval{{
+					Module: module.Module, ModuleVersion: "v0.4.0", Sum: "h1:backup=",
+					Parts:       []types.ExtensionPart{part},
+					RequestedBy: "alice", RequestedAt: at,
+				}}).Return([]types.ExtensionApproval{{
+					ID: "cb9d237c8a48b7f7", State: types.ExtensionPending, Module: module.Module,
+					ModuleVersion: "v0.4.0", Sum: "h1:backup=",
+				}}, nil)
+			},
+			validateFunc: func(got types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrPending)
+				s.EqualError(err, "the build waits for an approval of "+
+					"github.com/acme/osapi-backup@v0.4.0 (request cb9d237c8a48b7f7): an admin "+
+					"approves each with osapi client extension approval approve --id <request>, "+
+					"then signs the build again")
+				s.Zero(got)
+				s.Zero(kept)
+				s.Equal([]attribute.KeyValue{
+					build.AttrPending.StringSlice([]string{"github.com/acme/osapi-backup@v0.4.0"}),
+				}, attrs)
+			},
+		},
+		{
+			name: "when an admin approved the module with a different hash, it asks for an " +
+				"approval of this hash",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				other := module
+				other.Sum = "h1:other="
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(other, types.ExtensionApproved),
+				}, nil)
+				s.jobs.EXPECT().RequestExtensionApprovals(gomock.Any(), gomock.Len(1)).
+					Return([]types.ExtensionApproval{approval(module, types.ExtensionPending)}, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrPending)
+			},
+		},
+		{
+			name: "when the entry of a module is pending, it asks for nothing more, and is " +
+				"ErrPending",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(module, types.ExtensionPending),
+				}, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrPending)
+				s.ErrorContains(err, "(request 3f2a9c1d0b7e4a56)")
+			},
+		},
+		{
+			name: "when an admin denied the module at its version with its hash, it is " +
+				"ErrDenied with who, when and why, and the span has the module",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+					approval(module, types.ExtensionDenied),
+				}, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrDenied)
+				s.EqualError(err, "the build has the module github.com/acme/osapi-backup@v0.4.0, "+
+					"which bob denied at 2026-12-27T10:00:00Z: it reads the keys")
+				s.Equal([]attribute.KeyValue{
+					build.AttrDenied.String("github.com/acme/osapi-backup@v0.4.0"),
+				}, attrs)
+			},
+		},
+		{
+			name: "when a module has no go.sum hash, it is ErrNoSum, and it reads no approval",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{{
+				Module: module.Module, ModuleVersion: "(devel)",
+			}}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrNoSum)
+				s.EqualError(err, "the module github.com/acme/osapi-backup@(devel) has no go.sum "+
+					"hash, and an approval covers a module at a version with its hash: build it at "+
+					"a version, or install the build with --allow-unsigned")
+			},
+		},
+		{
+			name: "when the approval list does not read, it signs nothing",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+				s.EqualError(err, "the approval list of the extensions does not read")
+			},
+		},
+		{
+			name: "when the request for an approval does not write, it signs nothing",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().RequestExtensionApprovals(gomock.Any(), gomock.Any()).
+					Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Zero(kept)
 			},
 		},
 		{

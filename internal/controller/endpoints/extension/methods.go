@@ -37,8 +37,115 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// ErrNotFound is an extension that the deny list does not have.
-var ErrNotFound = errors.New("not on the deny list")
+// The errors of the group.
+var (
+	// ErrNotFound is an extension that the deny list does not have.
+	ErrNotFound = errors.New("not on the deny list")
+	// ErrNoApproval is an ID that the approval list does not have.
+	ErrNoApproval = errors.New("no entry of the approval list")
+	// ErrNotPending is an ID with no pending entry, which a decision needs.
+	ErrNotPending = errors.New("no pending entry of the approval list")
+)
+
+// ListApprovals is the approval list of the extensions, in the state of in,
+// or each state: pending first, then approved, then denied, each by module,
+// version and name. StateCounts counts each state of the whole list.
+func ListApprovals(
+	ctx context.Context,
+	d Deps,
+	in ApprovalListInput,
+) (ApprovalList, error) {
+	list, err := d.Jobs.ExtensionApprovals(ctx)
+	if err != nil {
+		return ApprovalList{}, err
+	}
+	counts := map[types.ExtensionApprovalState]int{}
+	items := []types.ExtensionApproval{}
+	for _, a := range list {
+		counts[a.State]++
+		if in.State == "" || a.State == in.State {
+			items = append(items, a)
+		}
+	}
+	order := types.ExtensionApprovalState("").Values()
+	slices.SortStableFunc(items, func(a, b types.ExtensionApproval) int {
+		return cmp.Or(
+			cmp.Compare(slices.Index(order, a.State), slices.Index(order, b.State)),
+			cmp.Compare(a.Module, b.Module),
+			semver.Compare(a.ModuleVersion, b.ModuleVersion),
+			slices.CompareFunc(a.Parts, b.Parts, func(x, y types.ExtensionPart) int {
+				return cmp.Compare(x.Name, y.Name)
+			}),
+		)
+	})
+
+	return ApprovalList{TotalItems: len(items), StateCounts: counts, Items: items}, nil
+}
+
+// GetApproval is the entry of the ID of in, with the declared powers of each
+// part. An ID that the list does not have is ErrNoApproval.
+func GetApproval(
+	ctx context.Context,
+	d Deps,
+	in ApprovalInput,
+) (types.ExtensionApproval, error) {
+	list, err := d.Jobs.ExtensionApprovals(ctx)
+	if err != nil {
+		return types.ExtensionApproval{}, err
+	}
+	i := slices.IndexFunc(list, func(a types.ExtensionApproval) bool { return a.ID == in.ID })
+	if i < 0 {
+		return types.ExtensionApproval{}, endpoint.Errorf(ErrNoApproval,
+			"the approval list has no entry %s: osapi client extension approval list has each one",
+			in.ID)
+	}
+
+	return list[i], nil
+}
+
+// Approve approves the pending entry of the ID of in, with the subject of
+// the token and the time: the controller signs a build with the module at
+// its version with its hash from then on. An ID with no pending entry is
+// ErrNotPending. The API audits the request.
+func Approve(
+	ctx context.Context,
+	d Deps,
+	in ApprovalInput,
+) (struct{}, error) {
+	return decide(ctx, d, types.ExtensionApproval{ID: in.ID, State: types.ExtensionApproved})
+}
+
+// Deny denies the pending entry of the ID of in, with the subject of the
+// token, the time and the reason: the controller refuses a build with the
+// module, and the routes, the jobs and the agents disable its extensions at
+// the version, as the kill switch does. An ID with no pending entry is
+// ErrNotPending. The API audits the request.
+func Deny(
+	ctx context.Context,
+	d Deps,
+	in DenyInput,
+) (struct{}, error) {
+	return decide(ctx, d, types.ExtensionApproval{
+		ID: in.ID, State: types.ExtensionDenied, Reason: in.Body.Reason,
+	})
+}
+
+// decide puts the decision a on its pending entry, with the subject of the
+// token and the time.
+func decide(
+	ctx context.Context,
+	d Deps,
+	a types.ExtensionApproval,
+) (struct{}, error) {
+	a.DecidedBy, a.DecidedAt = authtoken.SubjectFrom(ctx), now().UTC()
+	_, err := d.Jobs.DecideExtensionApproval(ctx, a)
+	if errors.Is(err, job.ErrNotFound) {
+		return struct{}{}, endpoint.Errorf(ErrNotPending, "%s: osapi client extension approval "+
+			"list --state pending has each one", err.Error())
+	}
+
+	return struct{}{}, err
+}
 
 // Disable puts the extension of in on the deny list of the fleet, with the
 // subject of the token and the time. The controller then refuses the routes

@@ -198,9 +198,11 @@ Thus Back, a reload and a shared link keep the filter and the page of the list.
 
 The Dashboard tells whether something is wrong, and where:
 
-- **Needs you** has the counts that wait for a person: Pending admission, Failed
-  jobs and Dead letters. It shows only when a count is above 0. Each count opens
-  its list, such as `/jobs?status=failed`.
+- **Needs you** has the counts that wait for a person: Pending admission,
+  Pending approval, Failed jobs and Dead letters. It shows only when a count is
+  above 0. Each count opens its list, such as `/jobs?status=failed`. Pending
+  approval is the `pending` of `state_counts` of `GET /api/extension/approval`,
+  and opens `/extensions`.
 - **Health** has one row for each part of the system: the controller, NATS, the
   agents, the reconcilers, the certificates and FIPS. A row that is not healthy
   is first. Each row opens its page. The row of the agents shows the ready
@@ -295,6 +297,18 @@ row is disabled. Disable asks for the reason, as
 [`osapi client extension disable`](../usage/cli/client/extension/disable.md)
 takes it, and is off until the reason has text. Enable asks nothing, because it
 undoes a disable.
+
+Above the table, **Waiting for approval** has a card for each pending entry of
+`GET /api/extension/approval?state=pending`, as
+[`osapi client extension approval list`](../usage/cli/client/extension/approval/list.md)
+gives them. A card has the module at its version, who asked and when, the ID of
+the request, and each extension of the module with the powers that it declares,
+in the words of
+[`osapi client extension approval get`](../usage/cli/client/extension/approval/get.md).
+A card is not a link. For a role with `extension:approve`, it has Approve and
+Deny. Deny asks for the reason in the card, and is off until the reason has
+text. The section shows only when an entry waits, and only for a role that can
+list the approvals.
 
 ### Certificates (`/certificates`)
 

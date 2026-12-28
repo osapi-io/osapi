@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -51,13 +52,23 @@ var (
 	// ErrRevoked is a signature of a build key that a person revoked.
 	ErrRevoked = errors.New("the build key that signed the build is revoked")
 	// ErrDenied is a build with the module of an extension that a person
-	// disabled in the fleet.
+	// disabled in the fleet, or that an admin denied.
 	ErrDenied = errors.New("the build has an extension that is disabled in the fleet")
+	// ErrPending is a build with a module that no admin approved at its
+	// version with its hash.
+	ErrPending = errors.New("the build waits for an approval of its extensions")
+	// ErrNoSum is a build with a module that has no go.sum hash, which no
+	// approval covers.
+	ErrNoSum = errors.New("the build has a module with no go.sum hash")
 )
 
-// AttrDenied is the attribute of the span of a request that the controller
-// does not sign: the module of the disabled extension, with its version.
-const AttrDenied = attribute.Key("osapi.build.denied")
+// The attributes of the span of a request that the controller does not
+// sign: AttrDenied is the module of the disabled or denied extension, with
+// its version, and AttrPending each module that waits for an approval.
+const (
+	AttrDenied  = attribute.Key("osapi.build.denied")
+	AttrPending = attribute.Key("osapi.build.pending")
+)
 
 // now is time.Now, which a test replaces.
 var now = time.Now
@@ -176,8 +187,9 @@ func RevokeKey(
 // Sign signs the build of in with the build key of this controller, keeps
 // the signature in the place of a signature of the same build, and gives it
 // with the public key of the build key and its endorsement by the
-// controller key. A controller with no key that signs is ErrNoKey, and a
-// build with the module of a disabled extension is ErrDenied.
+// controller key. A controller with no key that signs is ErrNoKey, a build
+// with the module of a disabled or denied extension is ErrDenied, and a
+// build with a module that no admin approved is ErrPending.
 func Sign(
 	ctx context.Context,
 	d Deps,
@@ -192,7 +204,10 @@ func Sign(
 		return types.BuildSignature{}, endpoint.Errorf(ErrNoKey,
 			"%s: osapi client build key create makes one", ErrNoKey)
 	}
-	if err := refuse(ctx, d, in.Body.Extensions); err != nil {
+	if err := refuse(ctx, d, in.Body); err != nil {
+		return types.BuildSignature{}, err
+	}
+	if err := approved(ctx, d, in.Body); err != nil {
 		return types.BuildSignature{}, err
 	}
 	s := buildkey.Sign(types.BuildSignature{
@@ -207,16 +222,17 @@ func Sign(
 	return buildkey.Endorse(s, k, d.Controller.Sign), nil
 }
 
-// refuse is ErrDenied when a module of a build is the module of an
+// refuse is ErrDenied when a module of the build of in is the module of an
 // extension that the deny list of the fleet disables at the version of the
 // module, with who disabled it and why. The span of the request gets
 // AttrDenied. The controller knows the module of an extension from the
-// extensions that the agents and the controllers report. Thus an entry of an
-// extension that no host reports refuses no build.
+// parts of the request, and from the extensions that the agents and the
+// controllers report. Thus an entry of an extension that neither has
+// refuses no build.
 func refuse(
 	ctx context.Context,
 	d Deps,
-	modules []types.BuildModule,
+	in SignatureRequest,
 ) error {
 	denials, err := d.Jobs.ExtensionDenials(ctx)
 	if err != nil {
@@ -234,13 +250,16 @@ func refuse(
 		return err
 	}
 	var reported []types.Extension
+	for _, p := range in.Parts {
+		reported = append(reported, types.Extension{Name: p.Name, Module: p.Module})
+	}
 	for _, a := range agents {
 		reported = append(reported, a.Extensions...)
 	}
 	for _, c := range components {
 		reported = append(reported, c.Extensions...)
 	}
-	for _, m := range modules {
+	for _, m := range in.Extensions {
 		for _, e := range reported {
 			if e.Module != m.Module {
 				continue
@@ -257,6 +276,86 @@ func refuse(
 	}
 
 	return nil
+}
+
+// approved is nil when an admin approved each module of the build of in at
+// its version with its hash. A module that the approval list does not have
+// gets a pending entry, with the parts of the request that it has and the
+// subject of the token, and the build is ErrPending with the ID of each
+// entry that waits and the command that approves it. A module that an admin
+// denied is ErrDenied, and a module with no hash is ErrNoSum. The span of
+// the request gets AttrPending or AttrDenied.
+func approved(
+	ctx context.Context,
+	d Deps,
+	in SignatureRequest,
+) error {
+	if len(in.Extensions) == 0 {
+		return nil
+	}
+	for _, m := range in.Extensions {
+		if m.Sum == "" {
+			return endpoint.Errorf(ErrNoSum, "the module %s@%s has no go.sum hash, and an "+
+				"approval covers a module at a version with its hash: build it at a version, "+
+				"or install the build with --allow-unsigned", m.Module, m.ModuleVersion)
+		}
+	}
+	list, err := d.Jobs.ExtensionApprovals(ctx)
+	if err != nil {
+		return endpoint.Internal("the approval list of the extensions does not read", err)
+	}
+	var entries, missing []types.ExtensionApproval
+	for _, m := range in.Extensions {
+		i := slices.IndexFunc(list, func(a types.ExtensionApproval) bool {
+			return a.Module == m.Module && a.ModuleVersion == m.ModuleVersion && a.Sum == m.Sum
+		})
+		if i >= 0 {
+			entries = append(entries, list[i])
+
+			continue
+		}
+		r := types.ExtensionApproval{
+			Module: m.Module, ModuleVersion: m.ModuleVersion, Sum: m.Sum,
+			Parts:       []types.ExtensionPart{},
+			RequestedBy: authtoken.SubjectFrom(ctx), RequestedAt: now().UTC(),
+		}
+		for _, p := range in.Parts {
+			if p.Module == m.Module {
+				r.Parts = append(r.Parts, p)
+			}
+		}
+		missing = append(missing, r)
+	}
+	if len(missing) > 0 {
+		made, err := d.Jobs.RequestExtensionApprovals(ctx, missing)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, made...)
+	}
+	var waiting, ids []string
+	for _, e := range entries {
+		at := e.Module + "@" + e.ModuleVersion
+		switch e.State {
+		case types.ExtensionApproved:
+		case types.ExtensionDenied:
+			trace.SpanFromContext(ctx).SetAttributes(AttrDenied.String(at))
+
+			return endpoint.Errorf(ErrDenied, "the build has the module %s, which %s denied at "+
+				"%s: %s", at, e.DecidedBy, e.DecidedAt.Format(time.RFC3339), e.Reason)
+		default:
+			waiting = append(waiting, at)
+			ids = append(ids, at+" (request "+e.ID+")")
+		}
+	}
+	if len(waiting) == 0 {
+		return nil
+	}
+	trace.SpanFromContext(ctx).SetAttributes(AttrPending.StringSlice(waiting))
+
+	return endpoint.Errorf(ErrPending, "the build waits for an approval of %s: an admin "+
+		"approves each with osapi client extension approval approve --id <request>, then "+
+		"signs the build again", strings.Join(ids, ", "))
 }
 
 // GetSignature is the signature of the build of in, with the public key of

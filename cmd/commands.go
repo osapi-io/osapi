@@ -216,9 +216,10 @@ func init() {
 	command.Provide(extensioncmd.Group, extensionDeps)
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
 		return xbuildcmd.Deps{
-			FS:  appFs,
-			Run: xbuildcmd.Run,
-			Get: download,
+			FS:      appFs,
+			Run:     xbuildcmd.Run,
+			RunBare: xbuildcmd.RunBare,
+			Get:     download,
 			Verify: func(ctx context.Context, version string, name string, data []byte) error {
 				return cluster.Verify(ctx, download, trustedRoot, version, name, data)
 			},

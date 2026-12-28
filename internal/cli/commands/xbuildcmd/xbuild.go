@@ -59,15 +59,30 @@ var Group = command.Register(command.Define(
 			"the signature beside the binary as <output>.sig. An agent installs only a\n"+
 			"release or a build that the fleet signed, and osapi install checks the\n"+
 			"file. osapi cluster apply also signs each binary that it puts on a host.\n\n"+
+			"The binary also keeps the powers that each extension declares: xbuild\n"+
+			"runs osapi extension list and get of the binary, or of a build of the\n"+
+			"same source for this computer when GOOS or GOARCH is another platform,\n"+
+			"and links the binary again with them. Thus xbuild runs the code of each\n"+
+			"extension on this computer, before an admin approved it: build only with\n"+
+			"a module that you trust. That run gets PATH, a HOME of its own and\n"+
+			"GOSUMDB=off, and no other variable of this process, such as a token of\n"+
+			"controller.client. The controller signs a build only when an admin\n"+
+			"approved each module at its version with its go.sum hash. A module with\n"+
+			"no decision gets a request with those powers, and --sign fails with the\n"+
+			"ID of the request. An admin approves it with osapi client extension\n"+
+			"approval approve --id <id>. Then run xbuild --sign again: the same source\n"+
+			"builds the same binary. A module of a directory has no hash, and no\n"+
+			"approval covers it: install such a build with --allow-unsigned.\n\n"+
 			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
 			"whether it has the UI, the build key that signed it, and the steps after\n"+
 			"it. It writes no audit entry: it changes no host and no store of osapi,\n"+
 			"and the controller audits the signature. With tracing on, the build is a\n"+
 			"span xbuild.build, with a span for each run of the go command, each\n"+
-			"download and the signature, xbuild.sign.").
+			"download, the read of the powers, xbuild.parts, and the signature,\n"+
+			"xbuild.sign.").
 		Example("--with github.com/acme/gohai-raid@v1.2.0").
 		Prints(sampleBuild).
-		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --sign --json").
+		Example("--with github.com/acme/gohai-raid@v1.2.0 -o ./dist/osapi-linux-arm64 --sign --json").
 		Example("--with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build").
 		Fails("no --with", Input{Output: "osapi"}).
 		Fails("a --with that is not a package", Input{With: []string{"-x"}, Output: "osapi"}).

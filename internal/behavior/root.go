@@ -354,7 +354,7 @@ func (a RootArg) shape() string {
 // EachRootCall are the calls of the behavior on each platform: its own,
 // the calls of each provider, and the calls of each method.
 func (b *Behavior) EachRootCall() []*RootCall {
-	return b.RootCallsOn("")
+	return b.RootCallsOn(EveryPlatform)
 }
 
 // RootCallsOn are the calls that run on platform: the behavior's own, the

@@ -53,3 +53,66 @@ func decodeEnable(
 
 	return in, "", true
 }
+
+// decodeApprovals reads the approvals method's input from the request.
+func decodeApprovals(
+	c *echo.Context,
+) (extension.ApprovalListInput, string, bool) {
+	var in extension.ApprovalListInput
+	if msg, ok := server.Query(c, "state", &in.State); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeApproval reads the approval method's input from the request.
+func decodeApproval(
+	c *echo.Context,
+) (extension.ApprovalInput, string, bool) {
+	var in extension.ApprovalInput
+	if msg, ok := server.Param(c, "id", &in.ID); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeApprove reads the approve method's input from the request.
+func decodeApprove(
+	c *echo.Context,
+) (extension.ApprovalInput, string, bool) {
+	var in extension.ApprovalInput
+	if msg, ok := server.Param(c, "id", &in.ID); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeDeny reads the deny method's input from the request.
+func decodeDeny(
+	c *echo.Context,
+) (extension.DenyInput, string, bool) {
+	var in extension.DenyInput
+	if msg, ok := server.Body(c, &in.Body); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Param(c, "id", &in.ID); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

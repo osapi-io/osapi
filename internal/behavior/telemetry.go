@@ -476,7 +476,7 @@ func ChildSpans(
 		each(x)
 	}
 	all(b, func(x *Behavior) {
-		root, runs := x.Programs("")
+		root, runs := x.Programs(EveryPlatform)
 		for _, p := range append(append(root, runs...), x.RunsIfPresent...) {
 			add("exec " + p)
 		}

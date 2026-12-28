@@ -11,7 +11,7 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { CatalogContext } from "@/lib/catalog-context";
 import { buildIndex } from "@/lib/catalog-index";
 import { testCatalog } from "@/test/catalog";
-import type { FleetExtension } from "@/sdk/gen/schemas";
+import type { ExtensionApproval, FleetExtension } from "@/sdk/gen/schemas";
 
 const backup = (e: Partial<FleetExtension>): FleetExtension => ({
   name: "acme.backup",
@@ -53,6 +53,24 @@ const items: FleetExtension[] = [
 let answer: () => Promise<{ status: number; data: unknown }>;
 let enabled: [string, unknown][] = [];
 let enableAnswer = { status: 204, data: undefined as unknown };
+// What GET /api/extension/approval answers, and each approval it sent.
+let approvals: () => Promise<{ status: number; data: unknown }>;
+let approved: string[] = [];
+
+const pendingEntry: ExtensionApproval = {
+  id: "3f2a9c1d0b7e4a56",
+  state: "pending",
+  module: "github.com/acme/osapi-backup",
+  module_version: "v0.6.0",
+  requested_by: "alice",
+  parts: [
+    {
+      name: "acme.backup",
+      kind: "behavior",
+      powers: { runs_as_root: ["mount"] },
+    },
+  ],
+};
 
 const path = "@/sdk/gen/extension-api-extension/extension-api-extension";
 const real = await import(path);
@@ -62,6 +80,14 @@ void mock.module(path, () => ({
   enableExtension: async (name: string, body: unknown) => {
     enabled.push([name, body]);
     return enableAnswer;
+  },
+  listExtensionApprovals: (params: unknown) => {
+    expect(params).toEqual({ state: "pending" });
+    return approvals();
+  },
+  approveExtension: async (id: string) => {
+    approved.push(id);
+    return { status: 204, data: undefined };
   },
 }));
 
@@ -78,7 +104,13 @@ const catalog = buildIndex({
 
 const auth = (ops: string[]) =>
   ({ canCall: (op: string) => ops.includes(op) }) as unknown as AuthState;
-const admin = ["GetExtensions", "DisableExtension", "EnableExtension"];
+const admin = [
+  "GetExtensions",
+  "DisableExtension",
+  "EnableExtension",
+  "ListExtensionApprovals",
+  "ApproveExtension",
+];
 
 function Path() {
   const l = useLocation();
@@ -117,6 +149,11 @@ beforeEach(() => {
   });
   enabled = [];
   enableAnswer = { status: 204, data: undefined };
+  approvals = async () => ({
+    status: 200,
+    data: { items: [], total_items: 0 },
+  });
+  approved = [];
 });
 
 describe("Extensions", () => {
@@ -243,6 +280,77 @@ describe("Extensions", () => {
     });
     renderPage();
     expect(await screen.findByText(/the store is down/)).toBeTruthy();
+  });
+
+  test("a module that waits for an approval is above the list, with its powers", async () => {
+    approvals = async () => ({
+      status: 200,
+      data: {
+        items: [pendingEntry],
+        total_items: 1,
+        state_counts: { pending: 1 },
+      },
+    });
+    renderPage();
+    const section = await screen.findByRole("region", {
+      name: "Waiting for approval",
+    });
+    expect(
+      within(section).getByText("github.com/acme/osapi-backup@v0.6.0"),
+    ).toBeTruthy();
+    expect(within(section).getByText("mount")).toBeTruthy();
+    expect(
+      section.compareDocumentPosition(screen.getByRole("table")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test("an approval sends the ID of the request, and reads the list again", async () => {
+    let reads = 0;
+    approvals = async () => {
+      reads++;
+      return {
+        status: 200,
+        data: { items: reads === 1 ? [pendingEntry] : [], total_items: 0 },
+      };
+    };
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(approved).toEqual(["3f2a9c1d0b7e4a56"]));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Waiting for approval" }),
+      ).toBeNull(),
+    );
+  });
+
+  test("with no pending module, the page has no section of approvals", async () => {
+    renderPage();
+    await rowOf("v0.5.0");
+    expect(
+      screen.queryByRole("region", { name: "Waiting for approval" }),
+    ).toBeNull();
+  });
+
+  test("a role that cannot list the approvals does not ask for them", async () => {
+    approvals = async () => {
+      throw new Error("not asked");
+    };
+    renderPage(["GetExtensions"]);
+    await rowOf("v0.5.0");
+    expect(screen.queryByText("not asked")).toBeNull();
+  });
+
+  test("an approval list that does not read shows the error above the list", async () => {
+    approvals = async () => ({
+      status: 500,
+      data: { error: "the approval list does not read" },
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/the approval list does not read/),
+    ).toBeTruthy();
+    await rowOf("v0.5.0");
   });
 
   test("a fleet with no extension says so", async () => {

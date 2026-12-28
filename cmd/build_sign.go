@@ -30,13 +30,14 @@ import (
 )
 
 // signBuild asks the controller of the config of the CLI to sign the build
-// with the SHA-256 sum and the modules that osapi xbuild built in: osapi
-// xbuild --sign. It reads the URL, the token and the TLS of
-// controller.client, as osapi client does.
+// with the SHA-256 sum and the modules that osapi xbuild built in, with the
+// declared powers of each extension: osapi xbuild --sign. It reads the URL,
+// the token and the TLS of controller.client, as osapi client does.
 func signBuild(
 	ctx context.Context,
 	sum string,
 	modules []types.BuildModule,
+	parts []types.ExtensionPart,
 ) (types.BuildSignature, error) {
 	if err := resolveReferences(ctx, "controller.client"); err != nil {
 		return types.BuildSignature{}, fmt.Errorf("resolve the bearer token: %w", err)
@@ -51,7 +52,9 @@ func signBuild(
 		client.WithLogger(logger),
 		client.WithHTTPTransport(cli.TraceTransport{Base: base}),
 	)
-	resp, err := c.Build.Sign(ctx, client.BuildSignInput{SHA256: sum, Extensions: modules})
+	resp, err := c.Build.Sign(ctx, client.BuildSignInput{
+		SHA256: sum, Extensions: modules, Parts: parts,
+	})
 	if err != nil {
 		return types.BuildSignature{}, err
 	}

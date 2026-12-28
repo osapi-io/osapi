@@ -58,6 +58,7 @@ let agents: AgentInfo[];
 let certs: PKICert[];
 let soonest: PKISoonestCert | undefined;
 let admissions: number | null;
+let approvals: number | null;
 let reconcilers: ReconcilerCounts | null;
 
 // bun keeps a module mock for the whole run, so each fake hook calls the
@@ -99,6 +100,11 @@ await fake(
   "@/hooks/use-pending-admissions",
   "usePendingAdmissions",
   () => admissions,
+);
+await fake(
+  "@/hooks/use-pending-approvals",
+  "usePendingApprovals",
+  () => approvals,
 );
 await fake(
   "@/hooks/use-reconciler-counts",
@@ -157,6 +163,7 @@ describe("Dashboard", () => {
     certs = [];
     soonest = undefined;
     admissions = null;
+    approvals = null;
     reconcilers = null;
     allowed = [];
   });
@@ -175,11 +182,13 @@ describe("Dashboard", () => {
 
   test.each<[string, string, string]>([
     ["Pending admission", "/admission?status=pending", "text-status-pending"],
+    ["Pending approval", "/extensions", "text-status-pending"],
     ["Failed jobs", "/jobs?status=failed", "text-status-error"],
     ["Dead letters", "/jobs?view=deadletters", "text-status-error"],
   ])("Needs you: the %s tile is one link, to %s", (label, href, color) => {
     allowed = ["GetJobs", "ListDeadLetters"];
     admissions = 1;
+    approvals = 2;
     health = { ...base, jobs: { ...base.jobs!, failed: 2, dlq: 3 } };
     show();
     expect(tile(label)?.getAttribute("href")).toBe(href);
@@ -187,9 +196,17 @@ describe("Dashboard", () => {
     expect(tile(label)!.querySelectorAll("p")[1].className).toContain(color);
   });
 
+  test("Needs you: a role that cannot list the approvals has no tile of them", () => {
+    admissions = 1;
+    show();
+    expect(tile("Pending admission")).toBeTruthy();
+    expect(tile("Pending approval")).toBeNull();
+  });
+
   test("Needs you is not drawn while each count is 0: the title line is the all-clear", () => {
     allowed = ["GetJobs", "ListDeadLetters"];
     admissions = 0;
+    approvals = 0;
     show();
     expect(screen.queryByText("Needs you")).toBeNull();
     expect(screen.queryByText("Nothing needs you")).toBeNull();

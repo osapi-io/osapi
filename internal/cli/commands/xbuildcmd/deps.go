@@ -39,6 +39,10 @@ type Deps struct {
 	// the environment of this process, and returns its standard output, as
 	// Run of this package does.
 	Run func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
+	// RunBare runs the command name with args with only the variables of
+	// env, as RunBare of this package does. xbuild runs the binary that it
+	// built with it, which has the code of each extension.
+	RunBare func(ctx context.Context, env []string, name string, args ...string) ([]byte, error)
 	// Get downloads url.
 	Get func(ctx context.Context, url string) ([]byte, error)
 	// Verify passes when the release workflow of osapi attested data, the
@@ -57,8 +61,14 @@ type Deps struct {
 	// debug/buildinfo.Read.
 	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// Sign asks the controller of the config of the CLI to sign the build
-	// with the SHA-256 sha256 and the modules that xbuild built in.
-	Sign func(ctx context.Context, sha256 string, modules []types.BuildModule) (types.BuildSignature, error)
+	// with the SHA-256 sha256 and the modules that xbuild built in, with the
+	// declared powers of each extension.
+	Sign func(
+		ctx context.Context,
+		sha256 string,
+		modules []types.BuildModule,
+		parts []types.ExtensionPart,
+	) (types.BuildSignature, error)
 	// Tracer starts the tracer of the command, and gives the function that
 	// flushes its spans.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)

@@ -47,9 +47,25 @@ func Run(
 	name string,
 	args ...string,
 ) ([]byte, error) {
+	return RunBare(ctx, append(append(os.Environ(), "GOWORK=off", "GOFLAGS="), env...),
+		name, args...)
+}
+
+// RunBare runs the command name with args with only the variables of env,
+// and returns its standard output, as Run does. xbuild runs the binary that
+// it built with it: the binary has the code of each extension, which no
+// admin approved yet, and no variable of this process, such as a token of
+// the CLI, reaches that code.
+func RunBare(
+	ctx context.Context,
+	env []string,
+	name string,
+	args ...string,
+) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(append(os.Environ(), "GOWORK=off", "GOFLAGS="), env...)
+	// Never nil: a nil Env is the environment of this process.
+	cmd.Env = append([]string{}, env...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

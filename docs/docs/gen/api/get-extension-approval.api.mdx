@@ -1,0 +1,69 @@
+---
+id: get-extension-approval
+title: "Get an entry of the approval list"
+description: "Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the settings of the sandbox that it turns off, the groups, the privileged steps, the calls and the steps that are root-equivalent, and its routes and permissions. These include the steps, the calls, the groups and the settings that a part gets from the behaviors that it requires. An approval covers the module at the version with the hash, and these powers. It does not cover the code: on a host, the policy of the agent holds the code of a part to its declarations. A relaxed sandbox or a root-equivalent call or step lets the code do more than its lists of files and programs. An endpoint or a reconciler runs in the controller, where its routes and permissions hold it."
+sidebar_label: "Get an entry of the approval list"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get an entry of the approval list"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/extension/approval/{id}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the entry of the ID: the module, its version and its go.sum hash, who asked and when, the decision, and each extension of the module with the powers that its definition declares, as the request gave them: the files that it reads and writes, the programs that it runs as the agent and as root, the capabilities, the settings of the sandbox that it turns off, the groups, the privileged steps, the calls and the steps that are root-equivalent, and its routes and permissions. These include the steps, the calls, the groups and the settings that a part gets from the behaviors that it requires. An approval covers the module at the version with the hash, and these powers. It does not cover the code: on a host, the policy of the agent holds the code of a part to its declarations. A relaxed sandbox or a root-equivalent call or step lets the code do more than its lists of files and programs. An endpoint or a reconciler runs in the controller, where its routes and permissions hold it.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-extension-approval.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-extension-approval.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-extension-approval.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

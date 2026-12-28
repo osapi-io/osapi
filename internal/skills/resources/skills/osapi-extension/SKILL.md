@@ -137,10 +137,29 @@ GOOS=linux GOARCH=amd64 go tool osapi xbuild --with <module path>@<version> \
 ```
 
 `--sign` asks the controller of the config of the CLI to sign the SHA-256 and
-the module of each extension. It needs `build:sign`, and writes the signature
-beside the binary as `<path>.sig`. An agent installs only a release or a build
-that a key of the fleet signed. The controller does not sign a build with an
-extension that a person disabled at that version.
+the module of each extension, with the powers that each extension declares. It
+needs `build:sign`, and writes the signature beside the binary as `<path>.sig`.
+An agent installs only a release or a build that a key of the fleet signed. The
+controller does not sign a build with an extension that a person disabled at
+that version.
+
+The controller signs a build only when an admin approved each module at its
+version with its `go.sum` hash. The first signature of a new version fails with
+the ID of a pending request. An admin reads the declared powers and decides:
+
+```bash
+osapi client extension approval get --id <id> --json
+osapi client extension approval approve --id <id> --json
+osapi client extension approval deny --id <id> --reason "<why>" --json
+```
+
+Then run the `xbuild --sign` again. The approval covers the module at the
+version with the hash, and the powers that it declares. It does not cover the
+code: on a host, the policy of the agent holds the code to its declarations. A
+relaxed setting or a root-equivalent call or step lets the code do more than its
+files and programs. A module of a directory, `<package>=<dir>`, has no hash, and
+no approval covers it: install such a build with `--allow-unsigned`. The
+`osapi-operations` skill, `references/fleet.md`, has the approval list.
 
 ## 5. Put the build on the hosts
 
@@ -154,8 +173,10 @@ binaries:
 ```
 
 When the controller answers, apply asks it to sign each build before the copy. A
-release does not have the extension, so apply refuses a platform with no path in
-`binaries`. Then check the fleet, and run the part:
+module that waits for an approval stops the run with the ID of its request:
+approve it, then run apply again. A release does not have the extension, so
+apply refuses a platform with no path in `binaries`. Then check the fleet, and
+run the part:
 
 ```bash
 osapi client extension list --json

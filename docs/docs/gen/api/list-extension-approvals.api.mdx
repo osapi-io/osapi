@@ -1,0 +1,69 @@
+---
+id: list-extension-approvals
+title: "List the approval list of the extensions"
+description: "Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules."
+sidebar_label: "List the approval list of the extensions"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the approval list of the extensions"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/extension/approval"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns each entry of the approval list: each module of an extension that a signature of a build asked for, at its version with its go.sum hash, pending, approved or denied, and each extension that a person disabled in the fleet. state_counts counts each state of the whole list. The controller signs a build only when an admin approved each of its modules.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./list-extension-approvals.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-extension-approvals.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-extension-approvals.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

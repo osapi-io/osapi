@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -82,17 +83,132 @@ func Get(
 			if spec.Name == it.Name {
 				out.Privileged = spec.Privilege.Needs != ""
 				out.Fields, out.Reads = spec.Fields, spec.Reads
+				out.Powers = collectorPowers(spec)
 			}
 		}
 
 		return out, nil
 	case types.ExtensionBehavior:
-		out.Privileged = behavior.Lookup(it.Name).ReachesRoot()
+		b := behavior.Lookup(it.Name)
+		out.Privileged = b.ReachesRoot()
+		out.Powers = behaviorPowers(b)
 		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
+	case types.ExtensionEndpoint:
+		out.Powers = groupPowers(endpoint.Lookup(it.Name))
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
 	return out, nil
+}
+
+// collectorPowers are what the fact of a gohai extension reads: the files
+// and the programs of each platform.
+func collectorPowers(
+	spec collectors.Spec,
+) types.ExtensionPowers {
+	var p types.ExtensionPowers
+	for _, r := range spec.Reads {
+		p.ReadsFiles = append(p.ReadsFiles, r.Files...)
+		for _, c := range r.Commands {
+			p.Runs = append(p.Runs, strings.Fields(c)[0])
+		}
+	}
+
+	return sortedPowers(p)
+}
+
+// behaviorPowers are what enabling b grants on each platform, as the policy
+// of the agent and the root broker read it: the files that b reads and
+// writes, the programs that it runs, and the groups of b and of each
+// behavior that it requires. Then, of each root call and step that b is
+// granted, its own and those of a required behavior: the files, the programs
+// as root, the capabilities, the sandbox settings that it and its owner
+// relax, as the unit of the root broker has them, and whether it is
+// root-equivalent. Then the route and the permission of each method. A step
+// of a required behavior has the name of its owner, such as
+// managedfile/write.
+func behaviorPowers(
+	b *behavior.Behavior,
+) types.ExtensionPowers {
+	root, runs := b.Programs(behavior.EveryPlatform)
+	p := types.ExtensionPowers{
+		ReadsFiles: b.ReadFiles, Writes: b.Writes, Runs: runs, RunsAsRoot: root,
+		Relaxes: relaxed(b.Relaxed), Groups: b.GrantedGroups(),
+	}
+	for _, g := range b.GrantedCalls(behavior.EveryPlatform) {
+		c := g.Call
+		p.ReadsFiles = append(p.ReadsFiles, c.ReadPaths...)
+		p.Writes = append(p.Writes, c.WritePaths...)
+		p.RunsAsRoot = append(p.RunsAsRoot, c.Program)
+		p.Capabilities = append(p.Capabilities, c.Caps...)
+		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, c.Relaxed))...)
+		if c.RootEq {
+			p.RootEquivalent = append(p.RootEquivalent, c.Program)
+		}
+	}
+	for _, g := range b.GrantedSteps(behavior.EveryPlatform) {
+		st, name := g.Step, g.Step.Name
+		if g.Owner != b.Name {
+			name = g.Owner + "/" + name
+		}
+		p.PrivilegedSteps = append(p.PrivilegedSteps, name)
+		p.Writes = append(p.Writes, st.WritePaths...)
+		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
+		p.Capabilities = append(p.Capabilities, st.Caps...)
+		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, st.Relaxed))...)
+		if st.RootEq {
+			p.RootEquivalent = append(p.RootEquivalent, name)
+		}
+	}
+	for _, m := range b.Methods {
+		p.Routes = append(p.Routes, m.HTTPMethod()+" "+b.Path(m))
+		p.Permissions = append(p.Permissions, string(b.Permission(m.PermissionVerb())))
+	}
+
+	return sortedPowers(p)
+}
+
+// relaxed are the names of settings.
+func relaxed(
+	settings []behavior.Relax,
+) []string {
+	out := make([]string, 0, len(settings))
+	for _, r := range settings {
+		out = append(out, string(r))
+	}
+
+	return out
+}
+
+// groupPowers are the route and the permission of each method of g, which
+// runs in the controller.
+func groupPowers(
+	g *endpoint.Group,
+) types.ExtensionPowers {
+	var p types.ExtensionPowers
+	for _, m := range g.Methods {
+		p.Routes = append(p.Routes, m.HTTPMethod()+" "+g.Path(m))
+		if perm := g.Permission(m); perm != "" {
+			p.Permissions = append(p.Permissions, string(perm))
+		}
+	}
+
+	return sortedPowers(p)
+}
+
+// sortedPowers is p with each list sorted, each item once.
+func sortedPowers(
+	p types.ExtensionPowers,
+) types.ExtensionPowers {
+	for _, l := range []*[]string{
+		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
+		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Routes,
+		&p.Permissions,
+	} {
+		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
+	}
+
+	return p
 }
 
 // Spec is each part of an extension, by kind.

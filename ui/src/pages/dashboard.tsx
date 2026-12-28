@@ -28,6 +28,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
 import { useHealth } from "@/hooks/use-health";
 import { usePendingAdmissions } from "@/hooks/use-pending-admissions";
+import { usePendingApprovals } from "@/hooks/use-pending-approvals";
 import { useReconcilerCounts } from "@/hooks/use-reconciler-counts";
 import { useTLS } from "@/hooks/use-tls";
 import { cn } from "@/lib/cn";
@@ -145,6 +146,7 @@ export function Dashboard() {
   const { certs, soonest } = useCerts();
   const tls = useTLS();
   const admissions = usePendingAdmissions();
+  const approvals = usePendingApprovals();
   const reconcilers = useReconcilerCounts();
   const seesReconcilers = canCall("GetReconcilers");
   const [details, setDetails] = useState(false);
@@ -198,6 +200,13 @@ export function Dashboard() {
       to: "/admission?status=pending",
       n: admissions,
       detail: "ask to join",
+      tone: "warn" as const,
+    },
+    approvals !== null && {
+      label: "Pending approval",
+      to: "/extensions",
+      n: approvals,
+      detail: "extensions to sign",
       tone: "warn" as const,
     },
     jobs &&
@@ -357,7 +366,7 @@ export function Dashboard() {
           {needs.some((t) => t.n > 0) && (
             <section className="mb-6">
               <SectionLabel>Needs you</SectionLabel>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {needs.map((t) => (
                   <StatCard
                     key={t.label}

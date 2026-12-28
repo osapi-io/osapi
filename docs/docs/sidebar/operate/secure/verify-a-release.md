@@ -71,17 +71,29 @@ osapi client build key revoke --number 1                       # a signature of 
 
 A signature covers the SHA-256 of the binary and each module that `xbuild` built
 in, with its version and its `go.sum` hash. It proves that a person with
-`build:sign` built this binary with these extension versions. It does not vouch
-for the code of an extension. `osapi cluster apply` asks the controller to sign
-each binary that it puts on a host, also a release, after its attestation
-passed.
+`build:sign` built this binary with these extension versions, and that an admin
+approved each module at its version with its hash. It does not vouch for the
+code of an extension. `osapi cluster apply` asks the controller to sign each
+binary that it puts on a host, also a release, after its attestation passed.
+
+The controller signs a build only when an admin approved each of its modules. A
+module with no decision gets a pending request, with the powers that its
+extensions declare, and the signature is a 409 that names the request.
+[`osapi client extension approval`](../../usage/cli/client/extension/approval/approval.mdx)
+lists, shows, approves and denies the requests, with `extension:approve`. Then
+run `xbuild --sign` or `cluster apply` again. An approval covers the module at
+the version with the hash, and the powers that it declares. It does not cover
+the code: on a host, the policy of the agent holds the code to those
+declarations. A relaxed setting or a root-equivalent call or step lets the code
+do more than its files and programs. A module with no hash, such as a module of
+a directory, has no approval: install such a build with `--allow-unsigned`.
 
 The controller does not sign a build with the module of an extension that a
-person disabled in the fleet, at the version of the module. The 409 names the
-module, who disabled the extension, when and why. Build the binary without the
-extension, or with a version that is not disabled. The controller gets the
-module of an extension from the extensions that the agents and the controllers
-report. Thus it signs a build with a disabled extension that no host has.
+person disabled in the fleet, or that an admin denied, at the version of the
+module. The 409 names the module, who disabled or denied it, when and why. Build
+the binary without the extension, or with a version that is not disabled. The
+controller gets the module of a disabled extension from the parts of the
+request, and from the extensions that the agents and the controllers report.
 
 A signature does not protect against a compromised controller. The controller
 keeps the build key, so a person who controls it can sign each build. That
