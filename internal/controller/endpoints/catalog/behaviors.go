@@ -249,9 +249,6 @@ func fields(
 	return out
 }
 
-// kind is how the form takes a value of f: a string, text of several
-// lines for a string tagged form:"text", a number, a flag, or a list of
-// strings.
 // field is the field f of an input, named name, in the place in of the
 // request.
 func field(
@@ -272,6 +269,9 @@ func field(
 	}
 }
 
+// kind is how the form takes a value of f: a string, text of several
+// lines for a string tagged form:"text", a number, a flag, or a list of
+// strings.
 func kind(
 	f reflect.StructField,
 ) types.FieldKind {
