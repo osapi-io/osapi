@@ -30,6 +30,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -746,6 +747,27 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				// The directory has the name of a subcommand.
 				s.Equal([]string{"-C", "/build", "build", version + "v1.4.0" + with},
 					s.build().args[:4])
+			},
+		},
+		{
+			name: "when the build has --dir, the HOME of the binary in it goes after the run",
+			with: []string{raid},
+			dir:  "/build",
+			edit: func(d *xbuildcmd.Deps) {
+				run := d.RunBare
+				d.RunBare = func(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
+					// The binary writes a file in its HOME.
+					home := strings.TrimPrefix(env[1], "HOME=")
+					s.Require().NoError(s.fs.MkdirAll(home, 0o755))
+					s.Require().NoError(s.fs.WriteFile(home+"/cache", nil, 0o644))
+
+					return run(ctx, env, name, args...)
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				_, err = s.fs.Stat("/build/.home")
+				s.ErrorIs(err, fs.ErrNotExist)
 			},
 		},
 		{
