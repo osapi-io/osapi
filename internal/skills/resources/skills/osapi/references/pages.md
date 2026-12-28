@@ -34,6 +34,7 @@ the flags of this build.
 - [`osapi dsl endpoint list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/list)
 - [`osapi dsl endpoint openapi get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/openapi/get)
 - [`osapi extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/list)
+- [`osapi extension spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/spec/get)
 - [`osapi install`](https://osapi-io.github.io/osapi/sidebar/usage/cli/install)
 - [`osapi sdk spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/spec/get)
 - [`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild)

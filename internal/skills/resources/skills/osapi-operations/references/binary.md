@@ -99,6 +99,9 @@ have the tables and the JSON.
 
 ## The code of an extension
 
+The `write-an-extension` skill has each step, from `osapi extension create` to a
+host that runs the part. These commands are the first steps:
+
 ```bash
 osapi extension create --name acme.hello --kind behavior --json  # a new module
 go tool osapi extension generate --json                # in the module of the extension
