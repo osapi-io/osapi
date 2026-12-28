@@ -8,16 +8,24 @@ import {
   ExtensionDisable,
   type DisableTarget,
 } from "@/components/domain/extension-disable";
+import { ExtensionApprovalCard } from "@/components/domain/extension-approval-card";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import { partOf } from "@/lib/extension";
-import type { FleetExtension, FleetExtensionList } from "@/sdk/gen/schemas";
+import {
+  ExtensionApprovalState,
+  type ExtensionApprovalList,
+  type FleetExtension,
+  type FleetExtensionList,
+} from "@/sdk/gen/schemas";
 import {
   enableExtension,
   getExtensions,
+  listExtensionApprovals,
 } from "@/sdk/gen/extension-api-extension/extension-api-extension";
 
 const dash = <span className="text-text-muted">-</span>;
@@ -44,7 +52,9 @@ function Links({ names, to }: { names?: string[]; to: (n: string) => string }) {
  * prints them: one row for each version of each extension, with its source,
  * its hash, the hosts and the controllers at it, and its entry on the deny
  * list. A row opens the part in the catalog. An admin disables a version or
- * each version with a reason, and enables it again.
+ * each version with a reason, and enables it again. Above the list, each
+ * module that waits for an approval has a card with the powers that its
+ * extensions declare, which an admin approves or denies.
  */
 export function Extensions() {
   const { canCall } = useAuth();
@@ -60,6 +70,16 @@ export function Extensions() {
       ),
     [],
     { enabled: canCall("GetExtensions") },
+  );
+
+  const pending = usePolling(
+    async () =>
+      unwrap<ExtensionApprovalList>(
+        await listExtensionApprovals({ state: ExtensionApprovalState.pending }),
+        "Failed to fetch the approval list",
+      ),
+    [],
+    { enabled: canCall("ListExtensionApprovals") },
   );
 
   if (!canCall("GetExtensions")) {
@@ -116,7 +136,32 @@ export function Extensions() {
         title="Extensions"
         description="The extensions of the fleet: each version of each one, with the hosts that have it."
         notice={
-          actionError && <ErrorBanner message={actionError} className="mb-4" />
+          <>
+            {actionError && (
+              <ErrorBanner message={actionError} className="mb-4" />
+            )}
+            {pending.error && (
+              <ErrorBanner message={pending.error} className="mb-4" />
+            )}
+            {(pending.data?.items.length ?? 0) > 0 && (
+              <section className="mb-6" aria-label="Waiting for approval">
+                <SectionLabel>Waiting for approval</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {pending.data!.items.map((a) => (
+                    <ExtensionApprovalCard
+                      key={a.id}
+                      entry={a}
+                      canDecide={canCall("ApproveExtension")}
+                      onRefresh={() => {
+                        void pending.refresh();
+                        void list.refresh();
+                      }}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         }
         loading={list.loading}
         error={list.error}
