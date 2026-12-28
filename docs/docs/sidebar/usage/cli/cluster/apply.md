@@ -74,7 +74,10 @@ behavior enabled, also when the cluster file gives it no privileged list. The
 privileged list of a host names what its agent can do as root beyond that. Then
 it reads the machine ID of the agent with osapi pki key get. It uploads the
 binary of each platform to the object store as
-osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
+osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and asks the controller to sign
+it with the build key of the fleet: a release with its version, after its
+attestation passed, and a build of osapi xbuild with the module of each
+extension. The admin token has build:sign. Then it writes the Cluster spec to
 the controller with the admin token. The spec has the tracing and the config of
 the file in the config of each component. The install does not set the keys of
 config: the Cluster reconciler writes them at the first reconcile of each host.
@@ -153,9 +156,9 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    installed
 
 [1;38;2;255;209;0mBinaries (2):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
-  linux/arm64  release v1.0.0        yes
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
+  linux/arm64  release v1.0.0        yes                     not signed
 ```
 
 With `--json`, the command prints:
@@ -209,8 +212,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    unchanged
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:
@@ -259,8 +262,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    leaving
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 
 [1;38;2;69;174;23mDropped hosts, which keep osapi (1):[0m
   [1m192.0.2.12[0m
@@ -321,8 +324,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    updated  the registry has no admitted agent for it
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:
@@ -371,8 +374,8 @@ $ osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
   192.0.2.11  agent                    updated    its agent is Cordoned, not Ready
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:

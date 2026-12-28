@@ -13,6 +13,11 @@ export interface SignatureRequest {
      */
   extensions: BuildModule[];
   /**
+     * The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.
+     * @maxLength 64
+     */
+  release?: string;
+  /**
      * The SHA-256 of the binary, in hex.
      * @pattern ^[0-9a-f]{64}$
      */

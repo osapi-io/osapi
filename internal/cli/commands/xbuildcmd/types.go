@@ -24,8 +24,9 @@ package xbuildcmd
 // binary.
 type Input struct {
 	With   []string `json:"with"   validate:"required,dive,xbuild_with" doc:"A package whose init registers an extension: <package>, <package>@<version> or <package>=<dir> (repeatable)"`
-	Output string   `json:"output" validate:"required"                  doc:"The path of the binary to write, which xbuild replaces when it is there"                                     short:"o" default:"osapi"`
+	Output string   `json:"output" validate:"required"                  doc:"The path of the binary to write, which xbuild replaces when it is there"                                                                   short:"o" default:"osapi"`
 	Dir    string   `json:"dir"    validate:"omitempty"                 doc:"Write the source of the binary in this directory, and keep it (default: a temporary directory)"`
+	Sign   bool     `json:"sign"   validate:"omitempty"                 doc:"Ask the controller of the config of the CLI to sign the build, with build:sign, and write the signature beside the binary as <output>.sig"`
 }
 
 // Output is the binary that xbuild wrote, and the steps after it.
@@ -39,7 +40,11 @@ type Output struct {
 	// release, or the ui/dist of a checkout.
 	UI     bool   `json:"ui"      label:"UI"`
 	UIFrom string `json:"ui_from" label:"UI from" none:"no UI"`
-	Next   []Step `json:"next"`
+	// Key is the number of the build key that signed the build, and
+	// Signature the file of the signature, with --sign.
+	Key       int    `json:"key,omitempty"       label:"Build key" none:"not signed"`
+	Signature string `json:"signature,omitempty"                   none:"not signed"`
+	Next      []Step `json:"next"`
 }
 
 // Step is a step after the build.

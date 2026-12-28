@@ -34,6 +34,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,6 +141,8 @@ type controllerAPI struct {
 	got []string
 	// refused is a token that the controller does not accept.
 	refused string
+	// signs is each request of a signature of a build.
+	signs []client.BuildSignInput
 }
 
 // newControllerAPI starts the API of a test.
@@ -162,6 +165,8 @@ func newControllerAPI() *controllerAPI {
 			kind, name = "admission", strings.TrimPrefix(r.URL.Path, "/api/admission/")
 		case r.URL.Path == "/api/agent":
 			kind = "agents"
+		case r.URL.Path == "/api/build/signature":
+			kind = "build"
 		case !strings.HasPrefix(r.URL.Path, "/api/agent/config/"):
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
@@ -193,6 +198,18 @@ func newControllerAPI() *controllerAPI {
 			w.WriteHeader(code)
 			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
+
+			return
+		}
+		if kind == "build" {
+			var in client.BuildSignInput
+			//nolint:errcheck // a request of the test is JSON
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			a.signs = append(a.signs, in)
+			//nolint:errcheck // the client of the test reads what arrives
+			_ = json.NewEncoder(w).Encode(types.BuildSignature{
+				Key: 3, SHA256: in.SHA256, Release: in.Release, Extensions: in.Extensions,
+			})
 
 			return
 		}
@@ -356,6 +373,7 @@ func (a *controllerAPI) reset() {
 	a.files = map[string]string{}
 	a.got, a.late = nil, nil
 	a.refused = ""
+	a.signs = nil
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -809,6 +827,25 @@ func (s *MethodsPublicTestSuite) deps(
 		Version:    "v1.0.0",
 		Extensions: func() []string { return nil },
 		Platform:   "linux/amd64",
+		// A binary of the test that osapi xbuild built names its module in
+		// main.with: "my arm build" is one.
+		BuildInfo: func(r io.ReaderAt) (*debug.BuildInfo, error) {
+			head := make([]byte, 8)
+			//nolint:errcheck // a binary of the test is longer than the head
+			_, _ = r.ReadAt(head, 0)
+			if string(head) != "my arm b" {
+				return &debug.BuildInfo{}, nil
+			}
+
+			return &debug.BuildInfo{
+				Deps: []*debug.Module{{
+					Path: "github.com/acme/osapi-backup", Version: "v0.4.0", Sum: "h1:backup=",
+				}},
+				Settings: []debug.BuildSetting{
+					{Key: "-ldflags", Value: "-s -w -X main.with=github.com/acme/osapi-backup"},
+				},
+			}, nil
+		},
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
 		},
@@ -1765,6 +1802,46 @@ telemetry:
 			},
 		},
 		{
+			name: "when the controller does not sign a binary, it writes no spec, and the " +
+				"error names the platform",
+			api: func(a *controllerAPI) { a.status["POST build"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "sign the binary of linux/amd64: ")
+				s.NotContains(s.api.got, "PUT cluster")
+			},
+		},
+		{
+			name: "when the build information of a binary does not read, it asks for no signature",
+			edit: func(d *cluster.Deps) {
+				d.BuildInfo = func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return nil, errors.New("not a Go binary")
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.EqualError(err, "read the build information of the binary of linux/amd64: not "+
+					"a Go binary")
+				s.Empty(s.api.signs)
+			},
+		},
+		{
+			name: "when the controller signs a binary, the span has the platform, the SHA-256 " +
+				"and the key",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				var got [][]attribute.KeyValue
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.sign" {
+						got = append(got, sp.Attributes())
+					}
+				}
+				s.Equal([][]attribute.KeyValue{{
+					attribute.String("osapi.platform", "linux/amd64"),
+					attribute.String("osapi.sha256", sha256Hex("osapi binary")),
+					attribute.Int("osapi.build.key", 3),
+				}}, got)
+			},
+		},
+		{
 			name: "when the controller refuses the spec, it fails",
 			api:  func(a *controllerAPI) { a.status["PUT cluster"] = http.StatusBadRequest },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
@@ -2706,9 +2783,13 @@ telemetry:
 				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
 				s.Equal("osapi binary", hosts["192.0.2.10"].stdin[upload])
 				s.Equal([]cluster.BinaryResult{
-					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
-					{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true},
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi", Key: 3},
+					{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true, Key: 3},
 				}, out.Binaries)
+				// The binary of the release is signed with its release, after its
+				// attestation passed.
+				s.Equal(client.BuildSignInput{SHA256: sha256Hex("arm binary"), Release: "v1.0.0"},
+					s.api.signs[1])
 			},
 		},
 		{
@@ -2723,9 +2804,18 @@ telemetry:
 				s.Equal("my arm build", hosts["192.0.2.11"].stdin[upload])
 				s.Empty(gets)
 				s.Equal([]cluster.BinaryResult{
-					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
-					{Platform: "linux/arm64", Source: "/home/alice/osapi-arm64"},
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi", Key: 3},
+					{Platform: "linux/arm64", Source: "/home/alice/osapi-arm64", Key: 3},
 				}, out.Binaries)
+				// Each binary is signed one time, after its upload: a build of
+				// osapi xbuild with the module of each extension.
+				s.Equal([]client.BuildSignInput{
+					{SHA256: sha256Hex("osapi binary"), Extensions: []types.BuildModule{}},
+					{SHA256: sha256Hex("my arm build"), Extensions: []types.BuildModule{{
+						Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+						Sum: "h1:backup=",
+					}}},
+				}, s.api.signs)
 			},
 		},
 		{

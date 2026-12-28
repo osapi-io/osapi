@@ -21,19 +21,23 @@
 package xbuildcmd
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/checkout"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -50,6 +54,11 @@ import (
 
 	"github.com/osapi-io/osapi/cmd"
 )
+
+// with is the package of each extension, which osapi xbuild sets with
+// -ldflags -X: the build information of the binary keeps it, and a
+// signature of the build names the module of each.
+var with string
 
 func main() {
 	os.Exit(cmd.Execute())
@@ -135,16 +144,33 @@ func Build(
 	if p.version != "" {
 		r.ldflags += " -X " + versionVar + "=" + p.version
 	}
+	r.ldflags += " -X " + extensions.WithVar + "=" + strings.Join(packages(o), ",")
 	if err := xbuild.Build(ctx, d.FS, r, o); err != nil {
 		return Output{}, fmt.Errorf("xbuild: %w", err)
 	}
 
-	return result(d, in, p)
+	return result(ctx, d, in, p)
+}
+
+// packages is the package of each extension of o: each --with but the
+// program.
+func packages(
+	o xbuild.Options,
+) []string {
+	var out []string
+	for _, w := range o.With {
+		if w.Package != o.Module {
+			out = append(out, w.Package)
+		}
+	}
+
+	return out
 }
 
 // result is the output of a build of in that wrote its binary, with the
-// UI of p.
+// UI of p, and with --sign the signature of the build.
 func result(
+	ctx context.Context,
 	d Deps,
 	in Input,
 	p program,
@@ -173,7 +199,7 @@ func result(
 		next = append([]Step{{Step: p.next}}, next...)
 	}
 
-	return Output{
+	out := Output{
 		Path:     path,
 		SHA256:   hex.EncodeToString(sum[:]),
 		Platform: platform,
@@ -181,5 +207,44 @@ func result(
 		UI:       p.from != "",
 		UIFrom:   p.from,
 		Next:     next,
-	}, nil
+	}
+	if !in.Sign {
+		return out, nil
+	}
+
+	return signed(ctx, d, out, data)
+}
+
+// signed is out with the signature of the build, data, by the controller of
+// the config of the CLI, which it writes beside the binary as <path>.sig:
+// the file that osapi install checks. The signature names the SHA-256 and
+// each module that xbuild built in. The request is a span xbuild.sign, and
+// the controller audits it.
+func signed(
+	ctx context.Context,
+	d Deps,
+	out Output,
+	data []byte,
+) (_ Output, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "xbuild.sign",
+		attribute.String("osapi.sha256", out.SHA256))
+	defer func() { err = opspan.End(span, err) }()
+	info, err := d.BuildInfo(bytes.NewReader(data))
+	if err != nil {
+		return out, fmt.Errorf("read the build information of the binary: %w", err)
+	}
+	sig, err := d.Sign(ctx, out.SHA256, extensions.Built(info))
+	if err != nil {
+		return out, fmt.Errorf("sign the build: %w", err)
+	}
+	//nolint:errcheck // a signature has no type that does not marshal
+	b, _ := json.MarshalIndent(sig, "", "  ")
+	file := out.Path + ".sig"
+	if err := d.FS.WriteFile(file, append(b, '\n'), 0o644); err != nil {
+		return out, fmt.Errorf("write the signature: %w", err)
+	}
+	span.SetAttributes(attribute.Int("osapi.build.key", sig.Key))
+	out.Key, out.Signature = sig.Key, file
+
+	return out, nil
 }

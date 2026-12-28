@@ -114,7 +114,10 @@ var Group = command.Register(command.Define(
 			"host names what its agent can do as root beyond that. Then it reads\n"+
 			"the machine ID of the agent with osapi pki key get. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
-			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
+			"osapi-<version>-<os>-<arch>, and asks the controller to sign it with\n"+
+			"the build key of the fleet: a release with its version, after its\n"+
+			"attestation passed, and a build of osapi xbuild with the module of each\n"+
+			"extension. The admin token has build:sign. Then it writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
 			"config of the file in the config of each component. The install does\n"+
 			"not set the keys of config: the Cluster reconciler writes them at the\n"+

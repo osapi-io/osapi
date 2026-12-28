@@ -102,12 +102,16 @@ components:
           description: The public key of the build key that signed the build.
           format: byte
           type: string
+        release:
+          description: The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release.
+          example: v1.4.0
+          type: string
         sha256:
           description: The SHA-256 of the binary, in hex.
           example: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
           type: string
         signature:
-          description: The signature of the build key over the key number, the SHA-256, each module, the signer and the time.
+          description: The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time.
           format: byte
           type: string
         signed_at:
@@ -162,6 +166,13 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: max=256,dive
+        release:
+          description: The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.
+          example: v1.4.0
+          maxLength: 64
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=64
         sha256:
           description: The SHA-256 of the binary, in hex.
           example: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809

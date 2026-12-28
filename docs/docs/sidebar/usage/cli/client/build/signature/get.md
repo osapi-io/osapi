@@ -25,6 +25,7 @@ $ osapi client build signature get --sha256 9b74c9897bac770ffc029102a200c5de3a1b
 [1;38;2;0;213;255mBuild:[0m
   [38;2;10;143;176mKey:[0m        2
   [38;2;10;143;176mSHA-256:[0m    9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
+  [38;2;10;143;176mRelease:[0m    not a release
   [38;2;10;143;176mSigned by:[0m  alice
   [38;2;10;143;176mSigned:[0m     2026-01-15 09:30:00
 

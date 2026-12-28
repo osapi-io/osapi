@@ -51,11 +51,12 @@ type SignatureCreateInput struct {
 	Body SignatureRequest `json:"body" in:"body" validate:"required"`
 }
 
-// SignatureRequest is the SHA-256 of a binary and the modules that osapi
-// xbuild built in.
+// SignatureRequest is the SHA-256 of a binary, its release, and the modules
+// that osapi xbuild built in.
 type SignatureRequest struct {
-	SHA256     string              `json:"sha256"     validate:"required,sha256_hex" doc:"The SHA-256 of the binary, in hex."                                                                                 example:"9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809"`
-	Extensions []types.BuildModule `json:"extensions" validate:"max=256,dive"        doc:"Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension."`
+	SHA256     string              `json:"sha256"            validate:"required,sha256_hex" doc:"The SHA-256 of the binary, in hex."                                                                                  example:"9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809"`
+	Release    string              `json:"release,omitempty" validate:"omitempty,max=64"    doc:"The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release." example:"v1.4.0"`
+	Extensions []types.BuildModule `json:"extensions"        validate:"max=256,dive"        doc:"Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension."`
 }
 
 // SignatureGetInput names the build whose signature to get.

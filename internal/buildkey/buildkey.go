@@ -200,17 +200,19 @@ func Sign(
 }
 
 // Statement is the bytes that a signature of a build covers: the number of
-// the key, the SHA-256 of the binary, who asked for the signature and when,
-// and each module in its order with its version and its hash, after a domain
-// string. Each text is quoted, so no text can end a line.
+// the key, the SHA-256 of the binary, its release, who asked for the
+// signature and when, and each module in its order with its version and its
+// hash, after a domain string. Each text is quoted, so no text can end a
+// line.
 func Statement(
 	s types.BuildSignature,
 ) []byte {
-	lines := make([]string, 0, 5+len(s.Extensions))
+	lines := make([]string, 0, 6+len(s.Extensions))
 	lines = append(lines,
 		signatureDomain,
 		"key="+strconv.Itoa(s.Key),
 		"sha256="+strconv.Quote(s.SHA256),
+		"release="+strconv.Quote(s.Release),
 		"signed_by="+strconv.Quote(s.SignedBy),
 		"signed_at="+s.SignedAt.UTC().Format(time.RFC3339Nano),
 	)

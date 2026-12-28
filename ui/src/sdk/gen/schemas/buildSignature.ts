@@ -15,9 +15,11 @@ export interface BuildSignature {
   key: number;
   /** The public key of the build key that signed the build. */
   public_key?: string;
+  /** The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release. */
+  release?: string;
   /** The SHA-256 of the binary, in hex. */
   sha256: string;
-  /** The signature of the build key over the key number, the SHA-256, each module, the signer and the time. */
+  /** The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time. */
   signature: string;
   /** When the controller signed the build. */
   signed_at: string;

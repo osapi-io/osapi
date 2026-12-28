@@ -87,6 +87,10 @@ type BuildSignInput struct {
 	// hash. Empty for a build with no extension.
 	Extensions []types.BuildModule `json:"extensions"`
 
+	// The release of osapi whose attestation the caller checked, such as v1.4.0.
+	// Empty for a build that is not a release.
+	Release string `json:"release,omitempty"`
+
 	// The SHA-256 of the binary, in hex.
 	SHA256 string `json:"sha256"`
 }

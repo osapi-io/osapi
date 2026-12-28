@@ -56,6 +56,7 @@ type BinaryResult struct {
 	Platform string `json:"platform"`
 	Source   string `json:"source"             doc:"The release that the binary is from, or its path on this computer."`
 	Verified bool   `json:"verified,omitempty" doc:"Whether the binary has the SHA-256 that the release gives, and the release workflow of osapi signed the release. A binary on this computer has no such check." none:"not a verified release"`
+	Key      int    `json:"key,omitempty"      doc:"The number of the build key of the fleet that signed the binary, which an agent checks before it installs it."                                                 none:"not signed"             label:"Build key"`
 }
 
 // DroppedHost is a host that keeps osapi after its line left the file, and

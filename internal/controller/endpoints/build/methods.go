@@ -181,7 +181,7 @@ func Sign(
 			"%s: osapi client build key create makes one", ErrNoKey)
 	}
 	s := buildkey.Sign(types.BuildSignature{
-		Key: k.Number, SHA256: in.Body.SHA256,
+		Key: k.Number, SHA256: in.Body.SHA256, Release: in.Body.Release,
 		Extensions: append([]types.BuildModule{}, in.Body.Extensions...),
 		SignedBy:   authtoken.SubjectFrom(ctx), SignedAt: now().UTC(),
 	}, d.Key.Sign)

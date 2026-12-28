@@ -299,10 +299,17 @@ Sigstore. When a file does not pass, or a host does not answer, the run stops.
 The error has the file and the reason. Then give the binary in `binaries` of the
 file. v0.3.0 and the releases before it have no attestations.
 
-`binaries` of the output has a row for each platform: `source`, and
-`verified: true` for a binary of a release. For a path of `binaries` and for the
-binary that runs apply there is no `verified`, and the text says
-`not a verified release`. Verify such a binary yourself:
+After it uploads the binary of a platform to the object store, apply asks the
+controller to sign it with the build key of the fleet: a binary of a release
+with its version, and a build of `osapi xbuild` with the module of each
+extension. The admin token of the run has `build:sign`. The agents check the
+signature before they install the binary.
+
+`binaries` of the output has a row for each platform: `source`, `verified: true`
+for a binary of a release, and `key`, the number of the build key that signed
+it. For a path of `binaries` and for the binary that runs apply there is no
+`verified`, and the text says `not a verified release`. Verify such a binary
+yourself:
 https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release has the
 steps.
 

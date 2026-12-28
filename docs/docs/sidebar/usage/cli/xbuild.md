@@ -25,10 +25,19 @@ get can fetch: give --with github.com/osapi-io/osapi=&lt;dir&gt; for a checkout,
 whose ui/dist the binary gets. Run just react-build there first. With no
 ui/dist, the binary has no UI, and the output says so.
 
+The build information of the binary keeps each --with, so a signature of the
+build can name the module of each. --sign asks the controller of the config of
+the CLI to sign the build, which needs build:sign, and writes the signature
+beside the binary as &lt;output&gt;.sig. An agent installs only a release or a
+build that the fleet signed, and osapi install checks the file. osapi cluster
+apply also signs each binary that it puts on a host.
+
 It prints the path of the binary, its SHA-256, its platform, each --with,
-whether it has the UI, and the steps after it. It writes no audit entry: it
-changes no host and no store of osapi. With tracing on, the build is a span
-xbuild.build, with a span for each run of the go command and each download.
+whether it has the UI, the build key that signed it, and the steps after it. It
+writes no audit entry: it changes no host and no store of osapi, and the
+controller audits the signature. With tracing on, the build is a span
+xbuild.build, with a span for each run of the go command, each download and the
+signature, xbuild.sign.
 
 ```bash
 osapi xbuild [flags]
@@ -40,6 +49,7 @@ osapi xbuild [flags]
 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
 osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json
 osapi xbuild --with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 --sign --json
 ```
 
 ## Result
@@ -49,12 +59,14 @@ The command prints:
 ```ansi
 $ osapi xbuild --with github.com/acme/gohai-raid@v1.2.0
 [1;38;2;0;213;255mBuild:[0m
-  [38;2;10;143;176mPath:[0m      /home/alice/osapi
-  [38;2;10;143;176mSHA-256:[0m   9f2b4c7e1d0a8b3c6e5f4a2d1c0b9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b
-  [38;2;10;143;176mPlatform:[0m  linux/amd64
-  [38;2;10;143;176mWith:[0m      github.com/acme/gohai-raid@v1.2.0
-  [38;2;10;143;176mUI:[0m        yes
-  [38;2;10;143;176mUI from:[0m   the release v1.4.0
+  [38;2;10;143;176mPath:[0m       /home/alice/osapi
+  [38;2;10;143;176mSHA-256:[0m    9f2b4c7e1d0a8b3c6e5f4a2d1c0b9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b
+  [38;2;10;143;176mPlatform:[0m   linux/amd64
+  [38;2;10;143;176mWith:[0m       github.com/acme/gohai-raid@v1.2.0
+  [38;2;10;143;176mUI:[0m         yes
+  [38;2;10;143;176mUI from:[0m    the release v1.4.0
+  [38;2;10;143;176mBuild key:[0m  not signed
+  [38;2;10;143;176mSignature:[0m  not signed
 
 [1;38;2;255;0;255mNext (3):[0m
   [38;2;176;48;176mSTEP[0m
@@ -93,6 +105,7 @@ With `--json`, the command prints:
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--dir`        | Write the source of the binary in this directory, and keep it (default: a temporary directory)                                                       |         |
 | `-o, --output` | The path of the binary to write, which xbuild replaces when it is there                                                                              | `osapi` |
+| `--sign`       | Ask the controller of the config of the CLI to sign the build, with build:sign, and write the signature beside the binary as &lt;output&gt;.sig      |         |
 | `--with`       | A package whose init registers an extension: &lt;package&gt;, &lt;package&gt;@&lt;version&gt; or &lt;package&gt;=&lt;dir&gt; (repeatable) (required) |         |
 
 ## Global flags

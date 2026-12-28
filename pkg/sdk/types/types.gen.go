@@ -240,6 +240,11 @@ func All() []TypeSpec {
 			Name: "SHA256",
 			Type: "string",
 		}, {
+			Doc:  "Release is the release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. It is empty for a build that is not a release.",
+			JSON: "release",
+			Name: "Release",
+			Type: "string",
+		}, {
 			Doc:  "Extensions are the modules that osapi xbuild built in, each with its version and its go.sum hash, by module.",
 			JSON: "extensions",
 			Name: "Extensions",

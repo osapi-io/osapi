@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -48,8 +49,8 @@ const enabled = "install"
 // after the install of each host of hosts: it enables install on each host
 // and reads the machine ID of its agent over SSH, uploads
 // the binary of each platform of those hosts, which the install summed in
-// st, to the object store, and writes the spec, with each host of f that
-// leaves. It gives the revision of the spec, and the hosts of the old spec
+// st, to the object store, asks the controller to sign it, and writes the
+// spec, with each host of f that leaves. It gives the revision of the spec, and the hosts of the old spec
 // that the new one does not have.
 func writeSpec(
 	ctx context.Context,
@@ -79,6 +80,9 @@ func writeSpec(
 	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
 		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
 		if err != nil {
+			return 0, nil, err
+		}
+		if _, err := st.sign(ctx, c, p); err != nil {
 			return 0, nil, err
 		}
 		spec.Binaries = append(spec.Binaries, b)
@@ -249,6 +253,43 @@ func upload(
 	}
 
 	return clusterspec.Binary{Platform: clusterspec.Platform(p), Object: name, SHA256: sum}, nil
+}
+
+// sign asks the controller of c to sign the binary of platform p, after sum
+// of it: a binary of the release with its release, whose attestation the run
+// checked, and a binary of this computer with each module that osapi xbuild
+// built in. The result of the platform gets the number of the build key. The
+// request is a span cluster.sign, and the controller audits it.
+func (s *store) sign(
+	ctx context.Context,
+	c *client.Client,
+	p string,
+) (_ types.BuildSignature, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.sign",
+		attribute.String("osapi.platform", p), attribute.String("osapi.sha256", s.sums[p]))
+	defer func() { err = opspan.End(span, err) }()
+	in := client.BuildSignInput{SHA256: s.sums[p]}
+	from := s.from[p]
+	if from.Verified {
+		in.Release = s.tag()
+	} else {
+		// sum read the binary of this computer.
+		info, err := s.d.BuildInfo(bytes.NewReader(s.data[p]))
+		if err != nil {
+			return types.BuildSignature{}, fmt.Errorf("read the build information of the binary "+
+				"of %s: %w", p, err)
+		}
+		in.Extensions = extensions.Built(info)
+	}
+	resp, err := c.Build.Sign(ctx, in)
+	if err != nil {
+		return types.BuildSignature{}, fmt.Errorf("sign the binary of %s: %w", p, err)
+	}
+	span.SetAttributes(attribute.Int("osapi.build.key", resp.Data.Key))
+	from.Key = resp.Data.Key
+	s.from[p] = from
+
+	return resp.Data, nil
 }
 
 // sameSpec reports whether data, a spec as JSON, is the spec old, as the

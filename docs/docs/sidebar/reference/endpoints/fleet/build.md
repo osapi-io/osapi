@@ -30,11 +30,11 @@ The build keys of the fleet, and the signatures of its builds.
 
 ### Types (6)
 
-| NAME      | INPUT                                     | OUTPUT                                                                                                         |
-| --------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| keys      | KeyListInput                              | KeyList &#123; items, total_items &#125;                                                                       |
-| keycreate | KeyCreateInput                            | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;  |
-| keyrotate | KeyRotateInput &#123; number\* &#125;     | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;  |
-| keyrevoke | KeyRevokeInput &#123; number\* &#125;     | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;  |
-| sign      | SignatureCreateInput &#123; body\* &#125; | BuildSignature &#123; key, sha256, extensions, signed_by, signed_at, signature, public_key, endorsement &#125; |
-| signature | SignatureGetInput &#123; sha256\* &#125;  | BuildSignature &#123; key, sha256, extensions, signed_by, signed_at, signature, public_key, endorsement &#125; |
+| NAME      | INPUT                                     | OUTPUT                                                                                                                  |
+| --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| keys      | KeyListInput                              | KeyList &#123; items, total_items &#125;                                                                                |
+| keycreate | KeyCreateInput                            | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;           |
+| keyrotate | KeyRotateInput &#123; number\* &#125;     | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;           |
+| keyrevoke | KeyRevokeInput &#123; number\* &#125;     | BuildKey &#123; number, fingerprint, controller, signs, created_at, revoked_at, revoked_by, public_key &#125;           |
+| sign      | SignatureCreateInput &#123; body\* &#125; | BuildSignature &#123; key, sha256, release, extensions, signed_by, signed_at, signature, public_key, endorsement &#125; |
+| signature | SignatureGetInput &#123; sha256\* &#125;  | BuildSignature &#123; key, sha256, release, extensions, signed_by, signed_at, signature, public_key, endorsement &#125; |

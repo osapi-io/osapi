@@ -22,7 +22,9 @@ package cluster
 
 import (
 	"context"
+	"io"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/avfs/avfs"
 	"github.com/sigstore/sigstore-go/pkg/root"
@@ -75,6 +77,10 @@ type Deps struct {
 	// the attestations of a release are checked with, over TUF from url. It
 	// keeps no copy.
 	TrustedRoot func(ctx context.Context, url string) (root.TrustedMaterial, error)
+	// BuildInfo reads the build information of a binary:
+	// debug/buildinfo.Read. A signature of the binary names each module that
+	// osapi xbuild built in.
+	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// Client is the SDK client of the controller at url, with token, over
 	// t, which trusts the certificate that the host of the controller
 	// reports.

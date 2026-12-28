@@ -69,6 +69,10 @@ type BuildSignature struct {
 	Key int `json:"key" doc:"The number of the build key that signed the build." example:"2"`
 	// SHA256 is the SHA-256 of the binary.
 	SHA256 string `json:"sha256" doc:"The SHA-256 of the binary, in hex." example:"9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809" render:"short=16" label:"SHA-256"`
+	// Release is the release of osapi whose attestation the signer checked
+	// before it asked for the signature, such as v1.4.0. It is empty for a
+	// build that is not a release.
+	Release string `json:"release,omitempty" doc:"The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release." example:"v1.4.0" none:"not a release"`
 	// Extensions are the modules that osapi xbuild built in, each with its
 	// version and its go.sum hash, by module.
 	Extensions []BuildModule `json:"extensions" doc:"Each module that osapi xbuild built in, with its version and its go.sum hash, by module. Empty for a build with no extension." empty:"The build has no extension."`
@@ -77,7 +81,7 @@ type BuildSignature struct {
 	// SignedAt is when the controller signed the build.
 	SignedAt time.Time `json:"signed_at" doc:"When the controller signed the build." label:"Signed"`
 	// Signature is the signature of the build key.
-	Signature []byte `json:"signature" doc:"The signature of the build key over the key number, the SHA-256, each module, the signer and the time." render:"-"`
+	Signature []byte `json:"signature" doc:"The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time." render:"-"`
 	// PublicKey is the public key of the build key. The fleet keeps it with
 	// the key, so a signature that the fleet keeps has none.
 	PublicKey []byte `json:"public_key,omitempty" doc:"The public key of the build key that signed the build." render:"-"`

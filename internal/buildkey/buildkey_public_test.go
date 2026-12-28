@@ -438,8 +438,8 @@ func (s *BuildKeyPublicTestSuite) TestStatement() {
 				"the time",
 			in: base,
 			validateFunc: func(got []byte) {
-				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nsigned_by=\"alice\"\n"+
-					"signed_at=2026-12-27T10:00:00Z", string(got))
+				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nrelease=\"\"\n"+
+					"signed_by=\"alice\"\nsigned_at=2026-12-27T10:00:00Z", string(got))
 			},
 		},
 		{
@@ -447,6 +447,7 @@ func (s *BuildKeyPublicTestSuite) TestStatement() {
 			in: types.BuildSignature{
 				Key:      2,
 				SHA256:   "9b74",
+				Release:  "v1.4.0",
 				SignedBy: "alice\nmodule=x",
 				SignedAt: at.In(time.FixedZone("x", 3600)),
 				Extensions: []types.BuildModule{{
@@ -454,7 +455,8 @@ func (s *BuildKeyPublicTestSuite) TestStatement() {
 				}},
 			},
 			validateFunc: func(got []byte) {
-				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nsigned_by=\"alice\\nmodule=x\"\n"+
+				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nrelease=\"v1.4.0\"\n"+
+					"signed_by=\"alice\\nmodule=x\"\n"+
 					"signed_at=2026-12-27T10:00:00Z\n"+
 					"module=\"github.com/acme/osapi-backup\" \"v0.4.0\" \"h1:abc=\"", string(got))
 			},

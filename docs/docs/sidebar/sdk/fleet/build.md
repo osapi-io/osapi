@@ -207,10 +207,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### BuildSignInput
 
-| Field        | Type            | Description                                                                                                        |
-| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `Extensions` | `[]BuildModule` | Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension. |
-| `SHA256`     | `string`        | The SHA-256 of the binary, in hex.                                                                                 |
+| Field        | Type            | Description                                                                                                         |
+| ------------ | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Extensions` | `[]BuildModule` | Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.  |
+| `Release`    | `string`        | The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release. |
+| `SHA256`     | `string`        | The SHA-256 of the binary, in hex.                                                                                  |
 
 ### BuildSignature
 
@@ -220,8 +221,9 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Extensions`  | `[]BuildModule` | Each module that osapi xbuild built in, with its version and its go.sum hash, by module. Empty for a build with no extension.                                |
 | `Key`         | `int`           | The number of the build key that signed the build.                                                                                                           |
 | `PublicKey`   | `string`        | The public key of the build key that signed the build.                                                                                                       |
+| `Release`     | `string`        | The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release.       |
 | `SHA256`      | `string`        | The SHA-256 of the binary, in hex.                                                                                                                           |
-| `Signature`   | `string`        | The signature of the build key over the key number, the SHA-256, each module, the signer and the time.                                                       |
+| `Signature`   | `string`        | The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time.                                          |
 | `SignedAt`    | `time.Time`     | When the controller signed the build.                                                                                                                        |
 | `SignedBy`    | `string`        | The subject of the token that asked for the signature.                                                                                                       |
 

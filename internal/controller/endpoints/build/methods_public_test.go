@@ -406,7 +406,7 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			name: "when the controller has a key that signs, it signs the build and keeps it, " +
 				"and the answer has the key and its endorsement",
 			in: build.SignatureRequest{
-				SHA256: "9b74", Extensions: []types.BuildModule{module, raid},
+				SHA256: "9b74", Release: "v1.4.0", Extensions: []types.BuildModule{module, raid},
 			},
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key1, key2}, nil)
@@ -421,8 +421,9 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			validateFunc: func(got types.BuildSignature, err error) {
 				s.Require().NoError(err)
 				want := types.BuildSignature{
-					Key: 2, SHA256: "9b74", Extensions: []types.BuildModule{raid, module},
-					SignedBy: "alice", SignedAt: at,
+					Key: 2, SHA256: "9b74", Release: "v1.4.0",
+					Extensions: []types.BuildModule{raid, module},
+					SignedBy:   "alice", SignedAt: at,
 				}
 				want.Signature = append([]byte("build:"), buildkey.Statement(want)...)
 				s.Equal(want, kept)

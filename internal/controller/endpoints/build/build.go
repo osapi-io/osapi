@@ -167,6 +167,9 @@ var Group = endpoint.Register(endpoint.Define(
 		Returns("The signature of the build.").
 		Fails("no SHA-256", signWith(func(r *SignatureRequest) { r.SHA256 = "" })).
 		Fails("a SHA-256 that is not one", signWith(func(r *SignatureRequest) { r.SHA256 = "9B74" })).
+		Fails("a release over 64 characters", signWith(func(r *SignatureRequest) {
+			r.Release = strings.Repeat("v", 65)
+		})).
 		Fails("more than 256 extensions", signWith(func(r *SignatureRequest) {
 			r.Extensions = make([]types.BuildModule, 257)
 			for i := range r.Extensions {
