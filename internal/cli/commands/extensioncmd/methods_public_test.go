@@ -23,7 +23,6 @@ package extensioncmd_test
 import (
 	"context"
 	"errors"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -37,10 +36,14 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // module and dir are the extension module of the tests.
@@ -386,14 +389,51 @@ var raidSpec = collectors.Spec{
 	Privilege: collectors.Privilege{Needs: "/dev/md0 needs root"},
 }
 
-// extensionDeps are the deps of the commands that read the extensions of
-// the binary: raid, with its fact, and the build of the tests.
-func extensionDeps() extensioncmd.Deps {
-	d := partsDeps(&debug.BuildInfo{Main: debug.Module{Path: "example.com/main"}})
-	d.CollectorSpecs = func() ([]collectors.Spec, error) { return []collectors.Spec{raidSpec}, nil }
-	d.CollectorProblems = func() []extensiontest.Problem { return nil }
+// The extensions of the tests: the gohai extension raid, and a part of each
+// kind, which registerParts registers.
+var (
+	raid = types.Extension{
+		Name: "acme.raid", Kind: types.ExtensionCollector,
+		Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0",
+		Sum: "h1:raid=", SumStatus: types.SumVerified,
+	}
+	items = []types.Extension{
+		raid,
+		{Name: "acme.hello", Kind: types.ExtensionBehavior, SumStatus: types.SumDevel},
+		{Name: "acme.greet", Kind: types.ExtensionEndpoint, SumStatus: types.SumDevel},
+		{Name: "acme.tick", Kind: types.ExtensionReconciler, SumStatus: types.SumDevel},
+	}
+)
 
-	return d
+// registerParts registers a part of each kind of an extension, and a
+// built-in behavior, and returns the function that removes them.
+func registerParts() func() {
+	behavior.Register(behavior.Define("acme.hello", "The greeting", behavior.Node))
+	behavior.Register(behavior.Define("plain", "A built-in", behavior.Node))
+	endpoint.Register(endpoint.Define("acme.greet", "The greetings"))
+	reconciler.Register(reconciler.Define("acme.tick", "Does nothing.",
+		func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+			return reconciler.Result{}, nil
+		}))
+
+	return func() {
+		behavior.Unregister("acme.hello")
+		behavior.Unregister("plain")
+		endpoint.Unregister("acme.greet")
+		reconciler.Unregister("acme.tick")
+	}
+}
+
+// extensionDeps are the deps of the commands that read the extensions of
+// the binary: items, and the fact of raid.
+func extensionDeps(
+	items ...types.Extension,
+) extensioncmd.Deps {
+	return extensioncmd.Deps{
+		Extensions:        func(context.Context) []types.Extension { return items },
+		CollectorSpecs:    func() ([]collectors.Spec, error) { return []collectors.Spec{raidSpec}, nil },
+		CollectorProblems: func() []extensiontest.Problem { return nil },
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
@@ -403,28 +443,25 @@ func (s *MethodsPublicTestSuite) TestList() {
 		validateFunc func(out extensioncmd.ListOutput, err error)
 	}{
 		{
-			name: "when the binary has extensions, each is an item",
-			deps: extensionDeps(),
+			name: "when the binary has extensions, each is an item with the status of its hash",
+			deps: extensionDeps(items...),
 			validateFunc: func(out extensioncmd.ListOutput, err error) {
 				s.Require().NoError(err)
-				s.Len(out.Items, 4)
-				s.Equal(raid, out.Items[0])
+				s.Equal(items, out.Items)
 			},
 		},
 		{
-			name: "when the list of the gohai extensions fails, it is the error",
-			deps: extensioncmd.Deps{
-				Collectors: func() ([]collectors.Item, error) { return nil, errors.New("no catalog") },
-			},
-			validateFunc: func(_ extensioncmd.ListOutput, err error) {
-				s.EqualError(err, "no catalog")
+			name: "when the binary has none, the list is empty",
+			deps: extensionDeps(),
+			validateFunc: func(out extensioncmd.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Empty(out.Items)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer registerParts()()
 			tc.validateFunc(
 				extensioncmd.List(context.Background(), tc.deps, extensioncmd.ListInput{}),
 			)
@@ -445,8 +482,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			validateFunc: func(out extensioncmd.GetOutput, err error) {
 				s.Require().NoError(err)
 				s.Equal(extensioncmd.GetOutput{
-					Name: "acme.raid", Kind: "collector",
+					Name: "acme.raid", Kind: types.ExtensionCollector,
 					Module: raid.Module, ModuleVersion: raid.ModuleVersion,
+					Sum: raid.Sum, SumStatus: types.SumVerified,
 					Privileged: true, Fields: raidSpec.Fields, Reads: raidSpec.Reads,
 					More: []extensioncmd.Step{},
 				}, out)
@@ -457,7 +495,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			in:   "acme.hello",
 			validateFunc: func(out extensioncmd.GetOutput, err error) {
 				s.Require().NoError(err)
-				s.Equal("behavior", out.Kind)
+				s.Equal(types.ExtensionBehavior, out.Kind)
 				s.False(out.Privileged)
 				s.Equal([]extensioncmd.Step{
 					{Step: "osapi dsl behavior get --name acme.hello"},
@@ -474,7 +512,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					[]extensioncmd.Step{{Step: "osapi dsl endpoint get --name acme.greet"}},
 					out.More,
 				)
-				out, err = extensioncmd.Get(context.Background(), extensionDeps(),
+				out, err = extensioncmd.Get(context.Background(), extensionDeps(items...),
 					extensioncmd.GetInput{Name: "acme.tick"})
 				s.Require().NoError(err)
 				s.Equal(
@@ -492,23 +530,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the list of the extensions fails, it is the error",
-			in:   "acme.raid",
-			deps: func() extensioncmd.Deps {
-				d := extensionDeps()
-				d.Collectors = func() ([]collectors.Item, error) { return nil, errors.New("no catalog") }
-
-				return d
-			},
-			validateFunc: func(_ extensioncmd.GetOutput, err error) {
-				s.EqualError(err, "no catalog")
-			},
-		},
-		{
 			name: "when the facts of the gohai extensions fail, it is the error",
 			in:   "acme.raid",
 			deps: func() extensioncmd.Deps {
-				d := extensionDeps()
+				d := extensionDeps(items...)
 				d.CollectorSpecs = func() ([]collectors.Spec, error) { return nil, errors.New("no facts") }
 
 				return d
@@ -522,7 +547,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			defer registerParts()()
-			d := extensionDeps()
+			d := extensionDeps(items...)
 			if tc.deps != nil {
 				d = tc.deps()
 			}
@@ -588,7 +613,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			name:     "when an extension of each kind breaks a rule, each is a problem, and it fails",
 			register: true,
 			deps: func() extensioncmd.Deps {
-				d := extensionDeps()
+				d := extensionDeps(items...)
 				d.CollectorProblems = func() []extensiontest.Problem {
 					return []extensiontest.Problem{
 						{
@@ -620,18 +645,6 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				}, out.Problems[0])
 			},
 		},
-		{
-			name: "when the list of the extensions fails, it is the error",
-			deps: func() extensioncmd.Deps {
-				d := extensionDeps()
-				d.Collectors = func() ([]collectors.Item, error) { return nil, errors.New("no catalog") }
-
-				return d
-			},
-			validateFunc: func(_ extensioncmd.ValidateOutput, err error) {
-				s.EqualError(err, "no catalog")
-			},
-		},
 	}
 
 	for _, tc := range tests {
@@ -639,7 +652,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			if tc.register {
 				defer registerParts()()
 			}
-			d := extensionDeps()
+			d := extensionDeps(raid)
 			if tc.deps != nil {
 				d = tc.deps()
 			}

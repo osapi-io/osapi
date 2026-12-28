@@ -49,6 +49,8 @@ import (
 //     so a registration without them has the bytes that it had before.
 //   - the loops, because a person reads in them whether the agent works: the
 //     controller shows the loops of a verified registration only
+//   - the extensions, by name, module version and hash, because the
+//     controller sends the job of an extension only to an agent that has it
 //
 // The signature itself is excluded: it is carried beside these bytes, never
 // inside them. Everything else in a registration, such as uptime, load,
@@ -103,6 +105,9 @@ func RegistrationSigningBytes(
 	for _, l := range reg.Loops {
 		fmt.Fprintf(&b, "loop:%q=%s %d %q\n",
 			l.Name, l.LastRun.UTC().Format(time.RFC3339Nano), l.Retries, l.LastErr)
+	}
+	for _, e := range reg.Extensions {
+		fmt.Fprintf(&b, "extension:%q=%q %q\n", e.Name, e.ModuleVersion, e.Sum)
 	}
 
 	return []byte(b.String())

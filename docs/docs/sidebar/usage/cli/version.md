@@ -34,8 +34,8 @@ $ osapi version
   [38;2;10;143;176mPlatform:[0m  linux/amd64
 
 [1;38;2;255;0;255mExtensions (1):[0m
-  [38;2;176;48;176mNAME       [0m[38;2;176;48;176mKIND       [0m[38;2;176;48;176mMODULE                      [0m[38;2;176;48;176mMODULE VERSION[0m
-  [1macme.raid[0m  collector  github.com/acme/gohai-raid  v1.2.0
+  [38;2;176;48;176mNAME       [0m[38;2;176;48;176mKIND       [0m[38;2;176;48;176mMODULE                      [0m[38;2;176;48;176mMODULE VERSION  [0m[38;2;176;48;176mSUM STATUS[0m
+  [1macme.raid[0m  collector  github.com/acme/gohai-raid  v1.2.0          verified
 ```
 
 With `--json`, the command prints:
@@ -56,7 +56,9 @@ With `--json`, the command prints:
       "name": "acme.raid",
       "kind": "collector",
       "module": "github.com/acme/gohai-raid",
-      "module_version": "v1.2.0"
+      "module_version": "v1.2.0",
+      "sum": "h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=",
+      "sum_status": "verified"
     }
   ]
 }

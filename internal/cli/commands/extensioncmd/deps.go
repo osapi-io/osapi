@@ -22,12 +22,12 @@ package extensioncmd
 
 import (
 	"context"
-	"runtime/debug"
 
 	"github.com/avfs/avfs"
 	"github.com/osapi-io/gohai/pkg/gohai/extensiontest"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what the commands of osapi extension use.
@@ -42,9 +42,9 @@ type Deps struct {
 	// Tracer starts the tracer of the command, and gives the function that
 	// flushes its spans.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
-	// Collectors are the gohai extensions of the binary, as items of gohai
-	// extension list.
-	Collectors func() ([]collectors.Item, error)
+	// Extensions are the extensions of the binary, each with what the Go
+	// checksum database says of its hash.
+	Extensions func(ctx context.Context) []types.Extension
 	// CollectorSpecs are the gohai extensions of the binary, each with the
 	// fields and the reads of its fact.
 	CollectorSpecs func() ([]collectors.Spec, error)
@@ -54,9 +54,6 @@ type Deps struct {
 	// CreateCollector writes the module of a gohai extension with gohai's
 	// create, in dir with module when they are not "", and gives each file.
 	CreateCollector func(name string, dir string, module string) ([]string, error)
-	// Build is the build information of the binary, which has the module of
-	// the package of each part.
-	Build func() (*debug.BuildInfo, bool)
 	// Version is the release version of this osapi, such as v1.4.0, or ""
 	// for a development build, whose version go get cannot fetch.
 	Version func() string

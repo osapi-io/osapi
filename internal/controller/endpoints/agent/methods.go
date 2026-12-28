@@ -25,12 +25,14 @@ import (
 	"encoding/base64"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -56,7 +58,8 @@ func List(
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		infos = append(infos, withController(ctx, d, buildAgentInfo(&agents[i])))
+		infos = append(infos,
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions))
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
@@ -99,17 +102,52 @@ func Get(
 		return Info{}, err
 	}
 
-	return withController(ctx, d, buildAgentInfo(info)), nil
+	return withController(ctx, d, buildAgentInfo(info), info.Extensions), nil
 }
 
 // withController is info with what the controller knows of the agent: its
-// config, and whether its keys are the admitted keys.
+// config, whether its keys are the admitted keys, and how its extensions
+// differ from the extensions of the controller.
 func withController(
 	ctx context.Context,
 	d Deps,
 	info Info,
+	agent []types.Extension,
 ) Info {
-	return withKeys(ctx, d, withConfig(ctx, d, info))
+	return withExtensions(ctx, d, withKeys(ctx, d, withConfig(ctx, d, info)), agent)
+}
+
+// withExtensions is info with agent, the extensions of the agent, each with
+// what the Go checksum database says of its hash and how it differs from the
+// extensions of the controller, then each that only the controller has, and
+// the count and the flag of the difference. The controller is the
+// reference, because it serves the catalog and sends the jobs of an
+// extension.
+func withExtensions(
+	ctx context.Context,
+	d Deps,
+	info Info,
+	agent []types.Extension,
+) Info {
+	if d.Extensions == nil {
+		return info
+	}
+	controller := d.Extensions.List()
+	info.Extensions = extensions.Differences(d.Extensions.Verify(ctx, agent), controller)
+	info.ExtensionsDiffer = slices.ContainsFunc(info.Extensions, func(e types.Extension) bool {
+		return e.Differs != ""
+	})
+	if len(info.Extensions) == 0 {
+		info.Extensions = nil
+
+		return info
+	}
+	info.ExtensionCount = strconv.Itoa(len(agent))
+	if info.ExtensionsDiffer {
+		info.ExtensionCount += " differs"
+	}
+
+	return info
 }
 
 // withKeys is info with the KeyMismatch condition and the Refused state when
@@ -247,6 +285,7 @@ func buildAgentInfo(
 		MachineID:         a.MachineID,
 		Fingerprint:       a.Fingerprint,
 		Version:           a.AgentVersion,
+		GohaiVersion:      a.GohaiVersion,
 		ConfigVersion:     a.ConfigVersion,
 		ControllerKey:     a.ControllerKey,
 		ControllerKeyNext: a.ControllerKeyNext,

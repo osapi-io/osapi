@@ -128,6 +128,20 @@ func (s *MethodsPublicTestSuite) TestReady() {
 	}
 }
 
+// backup is an extension of a controller, and verified is backup with the
+// status of its hash.
+var (
+	backup = types.Extension{
+		Name: "acme.backup", Kind: types.ExtensionEndpoint,
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:a=",
+	}
+	verified = types.Extension{
+		Name: "acme.backup", Kind: types.ExtensionEndpoint,
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:a=",
+		SumStatus: types.SumVerified,
+	}
+)
+
 func (s *MethodsPublicTestSuite) TestStatus() {
 	// registry has a component of each type, with two agents.
 	registry := health.StatusResponse{
@@ -170,14 +184,43 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 	yes, no := true, false
 
 	tests := []struct {
-		name         string
-		resp         health.StatusResponse
-		component    types.ComponentType
-		scope        []string
-		perms        map[types.Permission]bool
-		certs        func(context.Context) ([]health.Cert, error)
+		name      string
+		resp      health.StatusResponse
+		component types.ComponentType
+		scope     []string
+		perms     map[types.Permission]bool
+		certs     func(context.Context) ([]health.Cert, error)
+		// extensions, when set, checks the hash of each extension.
+		extensions   func() health.Extensions
 		validateFunc func(got health.StatusResponse)
 	}{
+		{
+			name: "when a controller has extensions, its row has them with the status of each hash",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", Extensions: []types.Extension{backup}},
+				{Type: "agent", Hostname: "web-01"},
+			}},
+			extensions: func() health.Extensions {
+				m := mocks.NewMockExtensions(s.ctrl)
+				m.EXPECT().Verify(gomock.Any(), []types.Extension{backup}).
+					Return([]types.Extension{verified})
+
+				return m
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]types.Extension{verified}, got.Registry[0].Extensions)
+				s.Empty(got.Registry[1].Extensions)
+			},
+		},
+		{
+			name: "when the controller gives no check of the hash, the extensions have no status",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", Extensions: []types.Extension{backup}},
+			}},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]types.Extension{backup}, got.Registry[0].Extensions)
+			},
+		},
 		{
 			name: "when each component is healthy, it answers the status",
 			resp: health.StatusResponse{Status: "ok", Version: "0.1.0", Uptime: "1m0s"},
@@ -471,8 +514,11 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 				authtoken.WithPermissions(context.Background(), tc.perms),
 				tc.scope,
 			)
-			got, err := health.Status(ctx, health.Deps{Health: s.reporter, Certs: tc.certs},
-				health.StatusInput{Component: tc.component})
+			d := health.Deps{Health: s.reporter, Certs: tc.certs}
+			if tc.extensions != nil {
+				d.Extensions = tc.extensions()
+			}
+			got, err := health.Status(ctx, d, health.StatusInput{Component: tc.component})
 
 			s.Require().NoError(err)
 			tc.validateFunc(got)

@@ -431,6 +431,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 				SubComponents: map[string]job.SubComponentInfo{"controller.api": {Status: "ok"}},
 				Crypto:        &cryptoreport.Report{Mode: types.FIPSOff},
 				NATS:          &natsconn.Connection{ServerName: "nats-2"},
+				Extensions:    []types.Extension{{Name: "acme.backup"}},
 			}), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "nats.bad-json").Return(s.entry("{"), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "unknown.x").Return(s.entry("{}"), nil)
@@ -473,6 +474,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal("Ready", got[2].Status)
 		s.Equal([]types.ConditionType{"HighCPU"}, got[2].Conditions)
 		s.Equal("v1.2.3-ctl", got[2].Version, "a controller's entry has its binary's version")
+		s.Equal([]types.Extension{{Name: "acme.backup"}}, got[2].Extensions)
 		s.Equal(types.FIPSOff, got[2].Crypto.Mode, "a controller's entry has its crypto")
 		s.Equal("nats-2", got[2].NATS.ServerName)
 	})

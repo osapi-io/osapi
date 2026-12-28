@@ -30,10 +30,12 @@ import (
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/osapi-io/gohai/pkg/gohai"
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
@@ -114,6 +116,8 @@ func newHeartbeat(
 		},
 		SubComponents: subs,
 		Crypto:        controllerCrypto(cfg),
+		Extensions:    extensions.List(),
+		GohaiVersion:  gohai.Version(),
 	})
 }
 

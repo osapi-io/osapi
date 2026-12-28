@@ -29,6 +29,8 @@ $ osapi extension get --name acme.hello
   [38;2;10;143;176mKind:[0m            behavior
   [38;2;10;143;176mModule:[0m          github.com/acme/osapi-hello
   [38;2;10;143;176mModule version:[0m  v0.4.0
+  [38;2;10;143;176mSum:[0m             h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+  [38;2;10;143;176mSum status:[0m      verified
   [38;2;10;143;176mPrivileged:[0m      yes
 
 [1;38;2;255;0;255mMore (2):[0m
@@ -45,6 +47,8 @@ With `--json`, the command prints:
   "kind": "behavior",
   "module": "github.com/acme/osapi-hello",
   "module_version": "v0.4.0",
+  "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
+  "sum_status": "verified",
   "privileged": true,
   "more": [
     {

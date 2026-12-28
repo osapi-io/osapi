@@ -13,6 +13,16 @@ osapi agent collector get --name <name> --json
 osapi agent collector spec get --json           # the parts of a collector
 ```
 
+`agent get --json` has `gohai_version` and `extensions`: each extension of the
+binary of the agent, as `osapi extension list --json` gives it, with
+`sum_status`. The API compares the list with the list of the controller that
+answers, because the controller sends the jobs of an extension. `differs` of a
+row says how it differs: `only on this agent`, `the controller has v0.5.0`, or
+`only on the controller` for an extension that the agent does not have, which
+has no version. `extensions_differ` is true when a row differs.
+`extension_count` is the count of the extensions of the agent, then `differs`,
+such as `3 differs`: the EXTENSIONS column of `agent list`.
+
 ## The audit log
 
 Each change is an entry with an actor: `user` for a request of the API, named by

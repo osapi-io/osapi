@@ -23,6 +23,15 @@ package extensioncmd
 import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/guide"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// The kinds of an extension, as the flag of create takes them.
+const (
+	kindBehavior   = string(types.ExtensionBehavior)
+	kindEndpoint   = string(types.ExtensionEndpoint)
+	kindReconciler = string(types.ExtensionReconciler)
+	kindCollector  = string(types.ExtensionCollector)
 )
 
 // GenerateInput is the extension module to run the generators in.
@@ -63,7 +72,7 @@ type ListInput struct{}
 // ListOutput is each extension of this binary.
 type ListOutput struct {
 	_     struct{}          `title:"Extensions"`
-	Items []collectors.Item `                   json:"items"`
+	Items []types.Extension `                   json:"items"`
 }
 
 // GetInput names the extension to show.
@@ -75,11 +84,13 @@ type GetInput struct {
 // privileges of root, the fields and the reads of the fact of a collector,
 // and the commands that show the rest of it.
 type GetOutput struct {
-	_             struct{} `title:"Extension"`
-	Name          string   `                  json:"name"`
-	Kind          string   `                  json:"kind"`
-	Module        string   `                  json:"module"`
-	ModuleVersion string   `                  json:"module_version"`
+	_             struct{}            `title:"Extension"`
+	Name          string              `                  json:"name"`
+	Kind          types.ExtensionKind `                  json:"kind"`
+	Module        string              `                  json:"module"`
+	ModuleVersion string              `                  json:"module_version"`
+	Sum           string              `                  json:"sum,omitempty"`
+	SumStatus     types.SumStatus     `                  json:"sum_status"`
 	// Privileged is whether the part needs the privileges of root: a
 	// behavior that reaches root, or a collector with a read that only root
 	// can do.

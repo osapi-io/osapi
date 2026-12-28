@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent/mocks"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -163,11 +164,48 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 	}
 }
 
+// ext is an extension of the tests, a behavior with a hash.
+func ext(
+	name string,
+	version string,
+) types.Extension {
+	return types.Extension{
+		Name: name, Kind: types.ExtensionBehavior,
+		Module: "github.com/acme/osapi-" + name, ModuleVersion: version, Sum: "h1:" + version,
+	}
+}
+
+// binary is the mock of the extensions of the controller: controller, and a
+// check of the hash that says each is verified. Nil is no mock.
+func (s *MethodsPublicTestSuite) binary(
+	controller []types.Extension,
+) agent.Extensions {
+	if controller == nil {
+		return nil
+	}
+	m := mocks.NewMockExtensions(s.ctrl)
+	m.EXPECT().List().Return(controller).AnyTimes()
+	m.EXPECT().Verify(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, items []types.Extension) []types.Extension {
+			out := append([]types.Extension(nil), items...)
+			for i := range out {
+				out[i].SumStatus = types.SumVerified
+			}
+
+			return out
+		}).AnyTimes()
+
+	return m
+}
+
 func (s *MethodsPublicTestSuite) TestList() {
 	tests := []struct {
-		name         string
-		scope        []string
-		target       string
+		name   string
+		scope  []string
+		target string
+		// extensions are the extensions of the controller, or nil when the
+		// controller gives none.
+		extensions   []types.Extension
 		setup        func()
 		validateFunc func(agent.ListAgentsResponse, error)
 	}{
@@ -254,6 +292,94 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the agent and the controller have extensions, each row says how it " +
+				"differs, with the status of its hash, and the count says differs",
+			extensions: []types.Extension{
+				ext(
+					"acme.raid",
+					"v1.2.0",
+				),
+				ext("acme.backup", "v0.5.0"),
+				ext("acme.disk", "v0.2.0"),
+			},
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{
+					Hostname: "web-01",
+					Extensions: []types.Extension{
+						ext("acme.raid", "v1.2.0"), ext("acme.backup", "v0.4.0"),
+						ext("acme.tape", "v0.1.0"),
+					},
+				}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				verified := func(e types.Extension, differs string) types.Extension {
+					e.SumStatus, e.Differs = types.SumVerified, differs
+
+					return e
+				}
+				s.Equal([]types.Extension{
+					verified(ext("acme.raid", "v1.2.0"), ""),
+					verified(ext("acme.backup", "v0.4.0"), "the controller has v0.5.0"),
+					verified(ext("acme.tape", "v0.1.0"), "only on this agent"),
+					{
+						Name:    "acme.disk",
+						Kind:    types.ExtensionBehavior,
+						Module:  "github.com/acme/osapi-acme.disk",
+						Differs: "only on the controller",
+					},
+				}, got.Items[0].Extensions)
+				s.True(got.Items[0].ExtensionsDiffer)
+				s.Equal("3 differs", got.Items[0].ExtensionCount)
+			},
+		},
+		{
+			name:       "when the agent has the extensions of the controller, none differs",
+			extensions: []types.Extension{ext("acme.raid", "v1.2.0"), ext("acme.backup", "v0.4.0")},
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{
+					Hostname: "web-01",
+					Extensions: []types.Extension{
+						ext("acme.backup", "v0.4.0"), ext("acme.raid", "v1.2.0"),
+					},
+				}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Len(got.Items[0].Extensions, 2)
+				s.False(got.Items[0].ExtensionsDiffer)
+				s.Equal("2", got.Items[0].ExtensionCount)
+			},
+		},
+		{
+			name:       "when the agent has none of the extensions of the controller, the count is 0",
+			extensions: []types.Extension{ext("acme.raid", "v1.2.0")},
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).
+					Return([]job.AgentInfo{{Hostname: "web-01"}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("0 differs", got.Items[0].ExtensionCount)
+				s.Equal(extensions.OnlyController, got.Items[0].Extensions[0].Differs)
+			},
+		},
+		{
+			name:       "when neither the agent nor the controller has an extension, there are none",
+			extensions: []types.Extension{},
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).
+					Return([]job.AgentInfo{{Hostname: "web-01"}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.Items[0].Extensions)
+				s.False(got.Items[0].ExtensionsDiffer)
+				s.Empty(got.Items[0].ExtensionCount)
+			},
+		},
+		{
 			name: "when no agents report, the list is empty, not null",
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
@@ -279,7 +405,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(s.ctx, tc.scope)
-			tc.validateFunc(agent.List(ctx, s.deps(), agent.ListInput{Target: tc.target}))
+			d := s.deps()
+			d.Extensions = s.binary(tc.extensions)
+			tc.validateFunc(agent.List(ctx, d, agent.ListInput{Target: tc.target}))
 		})
 	}
 }
@@ -297,6 +425,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 			info: job.AgentInfo{
 				Hostname: "server1", MachineID: "m-1", Fingerprint: "SHA256:x",
 				AgentVersion: "v1.4.0", Labels: map[string]string{"role": "web"},
+				GohaiVersion: "v1.33.0",
 				RegisteredAt: at, StartedAt: at.Add(-time.Hour),
 				Uptime:       26*time.Hour + 1*time.Minute,
 				OSInfo:       &host.Result{Distribution: "debian", Version: "13", Family: "debian"},
@@ -339,6 +468,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.True(*got.FIPSApproved)
 				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, got.NATS)
 				s.Equal("v1.4.0", got.Version)
+				s.Equal("v1.33.0", got.GohaiVersion)
 				s.Equal(map[string]string{"role": "web"}, got.Labels)
 				s.Equal(at, got.RegisteredAt)
 				s.Equal("1 day, 2 hours, 1 minute", got.Uptime)
@@ -505,33 +635,49 @@ func (s *MethodsPublicTestSuite) TestKeyMismatch() {
 
 func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
-		name    string
-		err     error
-		wantErr error
-		wantMsg string
+		name         string
+		info         *job.AgentInfo
+		err          error
+		validateFunc func(agent.Info, error)
 	}{
 		{
-			name:    "when the registry has no such agent, it is ErrNotFound",
-			err:     missing(),
-			wantErr: agent.ErrNotFound,
-			wantMsg: "agent server9 not found: not found",
+			name: "when the agent has an extension, it is in the answer with how it differs",
+			info: &job.AgentInfo{
+				Hostname: "server9", Extensions: []types.Extension{ext("acme.backup", "v0.4.0")},
+			},
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal("server9", got.Hostname)
+				s.Require().Len(got.Extensions, 1)
+				s.Equal("the controller has v0.5.0", got.Extensions[0].Differs)
+				s.Equal("1 differs", got.ExtensionCount)
+			},
 		},
 		{
-			name:    "when the registry cannot be read, it is that error, a 500",
-			err:     errBoom,
-			wantErr: errBoom,
-			wantMsg: "nats: timeout",
+			name: "when the registry has no such agent, it is ErrNotFound",
+			err:  missing(),
+			validateFunc: func(_ agent.Info, err error) {
+				s.ErrorIs(err, agent.ErrNotFound)
+				s.EqualError(err, "agent server9 not found: not found")
+			},
+		},
+		{
+			name: "when the registry cannot be read, it is that error, a 500",
+			err:  errBoom,
+			validateFunc: func(_ agent.Info, err error) {
+				s.ErrorIs(err, errBoom)
+				s.EqualError(err, "nats: timeout")
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.jobs.EXPECT().GetAgent(gomock.Any(), "server9").Return(nil, tc.err)
+			s.jobs.EXPECT().GetAgent(gomock.Any(), "server9").Return(tc.info, tc.err)
+			d := s.deps()
+			d.Extensions = s.binary([]types.Extension{ext("acme.backup", "v0.5.0")})
 
-			_, err := agent.Get(s.ctx, s.deps(), agent.GetInput{Hostname: "server9"})
-
-			s.ErrorIs(err, tc.wantErr)
-			s.EqualError(err, tc.wantMsg)
+			tc.validateFunc(agent.Get(s.ctx, d, agent.GetInput{Hostname: "server9"}))
 		})
 	}
 }

@@ -22,13 +22,12 @@ package version_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/commands/version"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodsPublicTestSuite struct {
@@ -36,9 +35,10 @@ type MethodsPublicTestSuite struct {
 }
 
 func (s *MethodsPublicTestSuite) TestVersion() {
-	raid := collectors.Item{
-		Name: "acme.raid", Kind: "collector",
+	raid := types.Extension{
+		Name: "acme.raid", Kind: types.ExtensionCollector,
 		Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0",
+		Sum: "h1:raid=", SumStatus: types.SumVerified,
 	}
 	tests := []struct {
 		name         string
@@ -51,23 +51,12 @@ func (s *MethodsPublicTestSuite) TestVersion() {
 
 				got, err := version.Version(context.Background(), version.Deps{
 					Build:      func() version.Info { return build },
-					Extensions: func() ([]collectors.Item, error) { return []collectors.Item{raid}, nil },
+					Extensions: func(context.Context) []types.Extension { return []types.Extension{raid} },
 				}, version.Input{})
 
 				s.Require().NoError(err)
-				build.Extensions = []collectors.Item{raid}
+				build.Extensions = []types.Extension{raid}
 				s.Equal(build, got)
-			},
-		},
-		{
-			name: "when the list of the extensions fails, it is the error",
-			validateFunc: func() {
-				_, err := version.Version(context.Background(), version.Deps{
-					Build:      func() version.Info { return version.Info{} },
-					Extensions: func() ([]collectors.Item, error) { return nil, errors.New("no catalog") },
-				}, version.Input{})
-
-				s.EqualError(err, "no catalog")
 			},
 		},
 	}

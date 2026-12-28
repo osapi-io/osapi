@@ -82,6 +82,11 @@ func Status(
 	if len(authtoken.TargetsFrom(ctx)) > 0 {
 		out.Agents = nil
 	}
+	for i := range out.Registry {
+		if d.Extensions != nil && len(out.Registry[i].Extensions) > 0 {
+			out.Registry[i].Extensions = d.Extensions.Verify(ctx, out.Registry[i].Extensions)
+		}
+	}
 	rollup(out.Registry)
 	certs := certLines(ctx, d)
 	out.Attention = attention(out, certs)

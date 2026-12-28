@@ -20,7 +20,7 @@
 
 package version
 
-import "github.com/osapi-io/osapi/internal/behavior/collectors"
+import "github.com/osapi-io/osapi/pkg/sdk/types"
 
 // The sample output of the example, which the docs page of the command
 // shows as the CLI prints it.
@@ -34,10 +34,12 @@ var sampleInfo = Info{
 	Platform:  "linux/amd64",
 	Compiler:  "gc",
 	ModuleSum: "h1:Qm3a8Zt0n2Jv5k7XqW1yR4sB6cD9eF0gH2iJ3kL5mN8=",
-	Extensions: []collectors.Item{{
+	Extensions: []types.Extension{{
 		Name:          "acme.raid",
-		Kind:          "collector",
+		Kind:          types.ExtensionCollector,
 		Module:        "github.com/acme/gohai-raid",
 		ModuleVersion: "v1.2.0",
+		Sum:           "h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=",
+		SumStatus:     types.SumVerified,
 	}},
 }

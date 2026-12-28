@@ -66,6 +66,21 @@ type AgentInfo struct {
 	// Crypto is the property crypto.
 	Crypto CryptoReport `json:"crypto,omitzero"`
 
+	// The count of the extensions of the agent, then differs when its list is
+	// different from the list of the controller that answered, such as 3 differs.
+	// Absent when the agent and the controller have no extension.
+	ExtensionCount string `json:"extension_count,omitempty"`
+
+	// The extensions of the agent binary, each kind, with what the Go checksum
+	// database says of each hash and how each differs from the extensions of the
+	// controller that answered, then each extension that only the controller has.
+	Extensions []types.Extension `json:"extensions,omitempty"`
+
+	// The list of the extensions of the agent is different from the list of the
+	// controller that answered: an extension that only one has, or one at another
+	// module version. Each row of extensions says how.
+	ExtensionsDiffer bool `json:"extensions_differ,omitempty"`
+
 	// Extended facts from additional providers.
 	Facts map[string]any `json:"facts,omitempty"`
 
@@ -88,6 +103,10 @@ type AgentInfo struct {
 
 	// Fully qualified domain name.
 	FQDN string `json:"fqdn,omitempty"`
+
+	// The version of gohai in the agent binary, which collects the facts. Absent
+	// for an agent that does not report it.
+	GohaiVersion string `json:"gohai_version,omitempty"`
 
 	// The hostname of the agent.
 	Hostname string `json:"hostname"`

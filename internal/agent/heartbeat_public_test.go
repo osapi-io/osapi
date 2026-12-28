@@ -32,6 +32,7 @@ import (
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/gohai/pkg/gohai"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -41,6 +42,7 @@ import (
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -240,6 +242,25 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
 				s.Require().Len(regs, 1)
 				s.Equal("v1.4.0", regs[0].AgentVersion)
+			},
+		},
+		{
+			name: "when the binary has an extension the registration has it, and the gohai version",
+			setup: func() {
+				behavior.Register(behavior.Define("acme.hello", "The greeting", behavior.Node))
+				s.T().Cleanup(behavior.Reset)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				names := make([]string, 0, len(regs[0].Extensions))
+				for _, e := range regs[0].Extensions {
+					names = append(names, e.Name)
+				}
+				s.Contains(names, "acme.hello")
+				s.Equal(extensions.List(), regs[0].Extensions)
+				s.Equal(gohai.Version(), regs[0].GohaiVersion)
+				s.NotEmpty(regs[0].GohaiVersion)
 			},
 		},
 		{

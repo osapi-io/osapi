@@ -20,7 +20,7 @@
 
 package extensioncmd
 
-import "github.com/osapi-io/osapi/internal/behavior/collectors"
+import "github.com/osapi-io/osapi/pkg/sdk/types"
 
 // sampleName is the name of the extension of the samples.
 const sampleName = "acme.hello"
@@ -30,34 +30,39 @@ const sampleName = "acme.hello"
 const (
 	sampleModule  = "github.com/acme/osapi-hello"
 	sampleVersion = "v0.4.0"
+	sampleSum     = "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs="
 )
 
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
-	sampleList = ListOutput{Items: []collectors.Item{
+	sampleList = ListOutput{Items: []types.Extension{
 		{
-			Name: "acme.raid", Kind: kindCollector,
+			Name: "acme.raid", Kind: types.ExtensionCollector,
 			Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0",
-		},
-		{Name: sampleName, Kind: kindBehavior, Module: sampleModule, ModuleVersion: sampleVersion},
-		{
-			Name:          "acme.greet",
-			Kind:          kindEndpoint,
-			Module:        sampleModule,
-			ModuleVersion: sampleVersion,
+			Sum: "h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=", SumStatus: types.SumVerified,
 		},
 		{
-			Name:          "acme.tick",
-			Kind:          kindReconciler,
-			Module:        sampleModule,
-			ModuleVersion: sampleVersion,
+			Name: sampleName, Kind: types.ExtensionBehavior,
+			Module: sampleModule, ModuleVersion: sampleVersion,
+			Sum: sampleSum, SumStatus: types.SumVerified,
+		},
+		{
+			Name: "acme.greet", Kind: types.ExtensionEndpoint,
+			Module: sampleModule, ModuleVersion: sampleVersion,
+			Sum: sampleSum, SumStatus: types.SumVerified,
+		},
+		{
+			Name: "acme.tick", Kind: types.ExtensionReconciler,
+			Module: sampleModule, ModuleVersion: sampleVersion,
+			Sum: sampleSum, SumStatus: types.SumVerified,
 		},
 	}}
 
 	sampleGet = GetOutput{
-		Name: sampleName, Kind: kindBehavior, Module: sampleModule, ModuleVersion: sampleVersion,
-		Privileged: true,
+		Name: sampleName, Kind: types.ExtensionBehavior,
+		Module: sampleModule, ModuleVersion: sampleVersion,
+		Sum: sampleSum, SumStatus: types.SumVerified, Privileged: true,
 		More: []Step{
 			{Step: "osapi dsl behavior get --name " + sampleName},
 			{Step: "osapi dsl behavior privileges get --name " + sampleName},

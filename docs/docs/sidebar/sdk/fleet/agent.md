@@ -252,47 +252,51 @@ A `string`, one of `inet`, `inet6`, `dual`.
 
 ### AgentInfo
 
-| Field               | Type                         | Description                                                                                                                                                                                                                   |
-| ------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Architecture`      | `string`                     | CPU architecture.                                                                                                                                                                                                             |
-| `Conditions`        | `[]NodeCondition`            | The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list.                                                                                                                            |
-| `ConfigBehind`      | `bool`                       | The agent has not applied the newest config that the controller holds for it yet: it applies it in 10 seconds, or it cannot reach the controller's config.                                                                    |
-| `ConfigVersion`     | `int`                        | The version of the controller's config of the agent that the agent applied. Absent when it applied none.                                                                                                                      |
-| `ConfigWanted`      | `int`                        | The version of the config that the controller holds for the agent. Absent when it holds none.                                                                                                                                 |
-| `ControllerKey`     | `string`                     | The fingerprint of the controller key that the agent verifies jobs with.                                                                                                                                                      |
-| `ControllerKeyNext` | `string`                     | The fingerprint of the key that the controller switches to, which the agent has: empty when no rotation of the controller's key is in progress, or the agent has not taken it yet.                                            |
-| `CPUCount`          | `int`                        | Number of logical CPUs.                                                                                                                                                                                                       |
-| `Crypto`            | `CryptoReport`               |                                                                                                                                                                                                                               |
-| `Facts`             | `map[string]any`             | Extended facts from additional providers.                                                                                                                                                                                     |
-| `Fingerprint`       | `string`                     | The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys.                                                                                                                                   |
-| `Fips`              | `string`                     | The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.                                            |
-| `FipsApproved`      | `bool`                       | Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved.                                                                               |
-| `FipsMode`          | `FIPSMode`                   | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                                                          |
-| `FQDN`              | `string`                     | Fully qualified domain name.                                                                                                                                                                                                  |
-| `Hostname`          | `string`                     | The hostname of the agent.                                                                                                                                                                                                    |
-| `Interfaces`        | `[]NetworkInterfaceResponse` |                                                                                                                                                                                                                               |
-| `KernelVersion`     | `string`                     | OS kernel version.                                                                                                                                                                                                            |
-| `KeyStored`         | `bool`                       | Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement. |
-| `Labels`            | `map[string]string`          | Key-value labels configured on the agent.                                                                                                                                                                                     |
-| `LoadAverage`       | `LoadAverageResponse`        | The system load averages for 1, 5, and 15 minutes.                                                                                                                                                                            |
-| `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                             |
-| `Memory`            | `MemoryResponse`             | Memory usage information.                                                                                                                                                                                                     |
-| `MissingPrograms`   | `[]string`                   | The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed.                                                                                                     |
-| `NATS`              | `NATSConnection`             |                                                                                                                                                                                                                               |
-| `NATSCertNext`      | `string`                     | The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.                                                                                                                        |
-| `OSInfo`            | `OSInfoResponse`             | Operating system information.                                                                                                                                                                                                 |
-| `PackageMgr`        | `string`                     | Package manager.                                                                                                                                                                                                              |
-| `PendingChanges`    | `int`                        | The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them.                                |
-| `PrimaryInterface`  | `string`                     | Name of the interface used for the default route.                                                                                                                                                                             |
-| `RegisteredAt`      | `time.Time`                  | When the agent last refreshed its heartbeat.                                                                                                                                                                                  |
-| `Routes`            | `[]RouteResponse`            | Network routing table entries.                                                                                                                                                                                                |
-| `ServiceMgr`        | `string`                     | Init system.                                                                                                                                                                                                                  |
-| `StartedAt`         | `time.Time`                  | When the agent process started.                                                                                                                                                                                               |
-| `State`             | `AgentState`                 | The scheduling state of an agent: Ready, Draining, Cordoned or Pending. A drain that the agent has not applied yet is Draining.                                                                                               |
-| `Timeline`          | `[]TimelineEvent`            | Agent state transition history.                                                                                                                                                                                               |
-| `Uptime`            | `string`                     | The system uptime.                                                                                                                                                                                                            |
-| `Verified`          | `bool`                       | Whether this agent's registration was signed by its stored key and claims the hostname it enrolled under. Only a verified registration decides where work is routed. True when the controller is not enforcing verification.  |
-| `Version`           | `string`                     | The build version of the agent binary. Absent for an agent that does not report it.                                                                                                                                           |
+| Field               | Type                         | Description                                                                                                                                                                                                                     |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Architecture`      | `string`                     | CPU architecture.                                                                                                                                                                                                               |
+| `Conditions`        | `[]NodeCondition`            | The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list.                                                                                                                              |
+| `ConfigBehind`      | `bool`                       | The agent has not applied the newest config that the controller holds for it yet: it applies it in 10 seconds, or it cannot reach the controller's config.                                                                      |
+| `ConfigVersion`     | `int`                        | The version of the controller's config of the agent that the agent applied. Absent when it applied none.                                                                                                                        |
+| `ConfigWanted`      | `int`                        | The version of the config that the controller holds for the agent. Absent when it holds none.                                                                                                                                   |
+| `ControllerKey`     | `string`                     | The fingerprint of the controller key that the agent verifies jobs with.                                                                                                                                                        |
+| `ControllerKeyNext` | `string`                     | The fingerprint of the key that the controller switches to, which the agent has: empty when no rotation of the controller's key is in progress, or the agent has not taken it yet.                                              |
+| `CPUCount`          | `int`                        | Number of logical CPUs.                                                                                                                                                                                                         |
+| `Crypto`            | `CryptoReport`               |                                                                                                                                                                                                                                 |
+| `ExtensionCount`    | `string`                     | The count of the extensions of the agent, then differs when its list is different from the list of the controller that answered, such as 3 differs. Absent when the agent and the controller have no extension.                 |
+| `Extensions`        | `[]Extension`                | The extensions of the agent binary, each kind, with what the Go checksum database says of each hash and how each differs from the extensions of the controller that answered, then each extension that only the controller has. |
+| `ExtensionsDiffer`  | `bool`                       | The list of the extensions of the agent is different from the list of the controller that answered: an extension that only one has, or one at another module version. Each row of extensions says how.                          |
+| `Facts`             | `map[string]any`             | Extended facts from additional providers.                                                                                                                                                                                       |
+| `Fingerprint`       | `string`                     | The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys.                                                                                                                                     |
+| `Fips`              | `string`                     | The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.                                              |
+| `FipsApproved`      | `bool`                       | Whether the agent's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved.                                                                                 |
+| `FipsMode`          | `FIPSMode`                   | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                                                            |
+| `FQDN`              | `string`                     | Fully qualified domain name.                                                                                                                                                                                                    |
+| `GohaiVersion`      | `string`                     | The version of gohai in the agent binary, which collects the facts. Absent for an agent that does not report it.                                                                                                                |
+| `Hostname`          | `string`                     | The hostname of the agent.                                                                                                                                                                                                      |
+| `Interfaces`        | `[]NetworkInterfaceResponse` |                                                                                                                                                                                                                                 |
+| `KernelVersion`     | `string`                     | OS kernel version.                                                                                                                                                                                                              |
+| `KeyStored`         | `bool`                       | Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement.   |
+| `Labels`            | `map[string]string`          | Key-value labels configured on the agent.                                                                                                                                                                                       |
+| `LoadAverage`       | `LoadAverageResponse`        | The system load averages for 1, 5, and 15 minutes.                                                                                                                                                                              |
+| `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                               |
+| `Memory`            | `MemoryResponse`             | Memory usage information.                                                                                                                                                                                                       |
+| `MissingPrograms`   | `[]string`                   | The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed.                                                                                                       |
+| `NATS`              | `NATSConnection`             |                                                                                                                                                                                                                                 |
+| `NATSCertNext`      | `string`                     | The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.                                                                                                                          |
+| `OSInfo`            | `OSInfoResponse`             | Operating system information.                                                                                                                                                                                                   |
+| `PackageMgr`        | `string`                     | Package manager.                                                                                                                                                                                                                |
+| `PendingChanges`    | `int`                        | The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them.                                  |
+| `PrimaryInterface`  | `string`                     | Name of the interface used for the default route.                                                                                                                                                                               |
+| `RegisteredAt`      | `time.Time`                  | When the agent last refreshed its heartbeat.                                                                                                                                                                                    |
+| `Routes`            | `[]RouteResponse`            | Network routing table entries.                                                                                                                                                                                                  |
+| `ServiceMgr`        | `string`                     | Init system.                                                                                                                                                                                                                    |
+| `StartedAt`         | `time.Time`                  | When the agent process started.                                                                                                                                                                                                 |
+| `State`             | `AgentState`                 | The scheduling state of an agent: Ready, Draining, Cordoned or Pending. A drain that the agent has not applied yet is Draining.                                                                                                 |
+| `Timeline`          | `[]TimelineEvent`            | Agent state transition history.                                                                                                                                                                                                 |
+| `Uptime`            | `string`                     | The system uptime.                                                                                                                                                                                                              |
+| `Verified`          | `bool`                       | Whether this agent's registration was signed by its stored key and claims the hostname it enrolled under. Only a verified registration decides where work is routed. True when the controller is not enforcing verification.    |
+| `Version`           | `string`                     | The build version of the agent binary. Absent for an agent that does not report it.                                                                                                                                             |
 
 ### AgentJoinInput
 
@@ -363,6 +367,36 @@ A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 | `Listeners`   | `[]CryptoListener`  | Each TLS listener of the process.                                                                                                                 |
 | `Mode`        | `FIPSMode`          | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.              |
 | `Module`      | `string`            | The version of the Go Cryptographic Module in the process.                                                                                        |
+
+### Extension
+
+| Field           | Type              | Description                                                                                                                                                                                    |
+| --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Differs`       | `string`          | How the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. Absent when it does not differ. |
+| `Disabled`      | `ExtensionDenial` |                                                                                                                                                                                                |
+| `Kind`          | `ExtensionKind`   | ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.                                                                                                              |
+| `Module`        | `string`          | The Go module of the package of the extension, from the build information of the binary.                                                                                                       |
+| `ModuleVersion` | `string`          | The version of the module. (devel) is a module that a replace directive points to a directory.                                                                                                 |
+| `Name`          | `string`          | The name of the extension, <vendor>.<name>.                                                                                                                                                    |
+| `Sum`           | `string`          | The go.sum hash of the module, h1:..., from the build information of the binary. Absent for a module with no hash.                                                                             |
+| `SumStatus`     | `SumStatus`       | SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension.                                                                                              |
+
+### ExtensionDenial
+
+| Field     | Type        | Description                                                                |
+| --------- | ----------- | -------------------------------------------------------------------------- |
+| `At`      | `time.Time` | When the extension was disabled.                                           |
+| `By`      | `string`    | The subject of the token that disabled the extension.                      |
+| `Name`    | `string`    | The name of the extension, <vendor>.<name>.                                |
+| `Reason`  | `string`    | Why a person disabled the extension.                                       |
+| `Version` | `string`    | The module version that is disabled. Absent when each version is disabled. |
+
+### ExtensionKind
+
+ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi.
+
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
 
 ### FIPSMode
 
@@ -480,6 +514,13 @@ A network routing table entry.
 | `Interface`   | `string` | Network interface name.        |
 | `Mask`        | `string` | Network mask in CIDR notation. |
 | `Metric`      | `int`    | Route metric.                  |
+
+### SumStatus
+
+SumStatus is what the Go checksum database says of the go.sum hash of the module
+of an extension.
+
+A `string`, one of `verified`, `private`, `devel`.
 
 ### TimelineActor
 

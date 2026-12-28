@@ -478,6 +478,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Extensions",
+			Does: "The extensions of the binary of this controller, each kind, and what the Go checksum database says of the hash of each, as internal/extensions gives them. handlers.go gives extensions.Binary. The tests give the mockgen mock.",
+			When: "For a group that shows the extensions of a host and compares them with the extensions of the controller, such as agent and health, or that gives the extensions of the fleet.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Hostnames",
 			Does: "The hostname of each machine ID, which handlers.go reads from the admission records and the agents of the registry at each call. The name that an agent reports wins. A test gives a func that returns fixed names, or nil for none.",
 			When: "For the audit, job and reconciler groups, whose responses give the hostname next to each machine ID, and the timeline group, whose events give it in place of the machine ID.",

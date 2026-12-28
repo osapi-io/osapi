@@ -400,6 +400,11 @@ type ComponentRegistration struct {
 	// Loops are the state of the loops of the NATS server. It is a report that
 	// nothing signs. The loops of a controller are in the reconcile bucket.
 	Loops []Loop `json:"loops,omitempty"`
+	// Extensions are the extensions of the binary of a controller, each
+	// kind, as osapi extension list gives them, with no status of the hash.
+	Extensions []types.Extension `json:"extensions,omitempty"`
+	// GohaiVersion is the version of gohai in the binary of a controller.
+	GohaiVersion string `json:"gohai_version,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.
@@ -424,6 +429,13 @@ type AgentRegistration struct {
 	MemoryStats *memory.Result `json:"memory_stats,omitempty"`
 	// AgentVersion is the version of the agent binary.
 	AgentVersion string `json:"agent_version,omitempty"`
+	// GohaiVersion is the version of gohai in the agent binary.
+	GohaiVersion string `json:"gohai_version,omitempty"`
+	// Extensions are the extensions of the agent binary, each kind, as osapi
+	// extension list gives them, with no status of the hash. The signature
+	// covers them, because the controller sends the job of an extension
+	// only to an agent that has it.
+	Extensions []types.Extension `json:"extensions,omitempty"`
 	// ConfigVersion is the version of the controller's config of the agent
 	// that the agent applied, 0 for none.
 	ConfigVersion int `json:"config_version,omitempty"`
@@ -495,6 +507,10 @@ type AgentInfo struct {
 	MemoryStats *memory.Result `json:"memory_stats,omitempty"`
 	// AgentVersion is the version of the agent binary.
 	AgentVersion string `json:"agent_version,omitempty"`
+	// GohaiVersion is the version of gohai in the agent binary.
+	GohaiVersion string `json:"gohai_version,omitempty"`
+	// Extensions are the extensions of the agent binary, each kind.
+	Extensions []types.Extension `json:"extensions,omitempty"`
 	// ConfigVersion is the version of the controller's config of the agent
 	// that the agent applied, 0 for none.
 	ConfigVersion int `json:"config_version,omitempty"`

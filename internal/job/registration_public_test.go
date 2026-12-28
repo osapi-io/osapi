@@ -29,6 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type RegistrationPublicTestSuite struct {
@@ -180,6 +181,57 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 				reg.Loops = []job.Loop{{Name: "agent-facts", LastErr: "no bucket", Retries: 2}}
 				reg = s.signed(reg)
 				reg.Loops[0].LastErr = ""
+
+				return reg, s.pub
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "accepts a registration with extensions, after the JSON of the registry",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.base()
+				reg.Extensions = []types.Extension{{
+					Name: "acme.backup", Kind: types.ExtensionBehavior,
+					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:a=",
+				}}
+				data, err := json.Marshal(s.signed(reg))
+				s.Require().NoError(err)
+				var read job.AgentRegistration
+				s.Require().NoError(json.Unmarshal(data, &read))
+
+				return read, s.pub
+			},
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+		{
+			name: "rejects an extension at a version that the agent did not sign, a routing input",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.base()
+				reg.Extensions = []types.Extension{{Name: "acme.backup", ModuleVersion: "v0.4.0"}}
+				reg = s.signed(reg)
+				reg.Extensions[0].ModuleVersion = "v0.5.0"
+
+				return reg, s.pub
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "rejects an extension with a hash that the agent did not sign",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.base()
+				reg.Extensions = []types.Extension{{Name: "acme.backup", Sum: "h1:a="}}
+				reg = s.signed(reg)
+				reg.Extensions[0].Sum = "h1:b="
+
+				return reg, s.pub
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "rejects an added extension",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				reg := s.signed(s.base())
+				reg.Extensions = []types.Extension{{Name: "acme.backup"}}
 
 				return reg, s.pub
 			},

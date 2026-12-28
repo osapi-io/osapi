@@ -139,6 +139,8 @@ type ComponentEntry struct {
 	Crypto *cryptoreport.Report
 	// NATS is the NATS server that the component's process is on.
 	NATS *natsconn.Connection
+	// Extensions are the extensions of the binary of a controller.
+	Extensions []types.Extension
 }
 
 // ClosureMetricsProvider implements MetricsProvider using function closures.

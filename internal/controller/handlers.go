@@ -54,6 +54,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
+	"github.com/osapi-io/osapi/internal/extensions"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -125,7 +126,10 @@ func handlers(
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
 			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d)},
 			jobEndpoint.Deps{Jobs: d.jobs, Hostnames: hostnames(d)},
-			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d))},
+			healthEndpoint.Deps{
+				Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d)),
+				Extensions: extensions.Binary{},
+			},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),
@@ -182,7 +186,7 @@ func traceReader(
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
-	deps := agent.Deps{Jobs: d.jobs}
+	deps := agent.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}}
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission

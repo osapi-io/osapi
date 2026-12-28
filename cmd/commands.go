@@ -25,7 +25,6 @@ import (
 	"fmt"
 	"os"
 	"runtime"
-	"runtime/debug"
 	"strings"
 	"time"
 
@@ -81,6 +80,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/exec"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -210,7 +210,7 @@ func init() {
 		}
 	})
 	command.Provide(versioncmd.Group, func() versioncmd.Deps {
-		return versioncmd.Deps{Build: buildInfo, Extensions: extensionDeps().Items}
+		return versioncmd.Deps{Build: buildInfo, Extensions: verifiedExtensions}
 	})
 	command.Provide(extensioncmd.Group, extensionDeps)
 	command.Provide(xbuildcmd.Group, func() xbuildcmd.Deps {
@@ -523,11 +523,18 @@ func extensionDeps() extensioncmd.Deps {
 		FS:                appFs,
 		Run:               xbuildcmd.Run,
 		Tracer:            startTracer,
-		Collectors:        collectors.ExtensionItems,
+		Extensions:        verifiedExtensions,
 		CollectorSpecs:    collectors.Extensions,
 		CollectorProblems: collectors.ExtensionProblems,
 		CreateCollector:   collectors.Create,
-		Build:             debug.ReadBuildInfo,
 		Version:           releaseVersion,
 	}
+}
+
+// verifiedExtensions are the extensions of this binary, each with what the
+// Go checksum database says of its hash.
+func verifiedExtensions(
+	ctx context.Context,
+) []types.Extension {
+	return extensions.Verify(ctx, extensions.List())
 }

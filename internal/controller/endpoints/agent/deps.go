@@ -26,6 +26,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what the agent group's handlers use. The controller gives it at
@@ -39,6 +40,16 @@ type Deps struct {
 	// Admissions are the admission records, which say the keys that the
 	// controller admitted for each machine. Nil checks no keys.
 	Admissions Admissions
+	// Extensions are the extensions of the binary of the controller, which
+	// the extensions of each agent are compared with. Nil compares none.
+	Extensions Extensions
+}
+
+// Extensions are the extensions of the binary of the controller, and what
+// the Go checksum database says of the hash of each extension.
+type Extensions interface {
+	List() []types.Extension
+	Verify(ctx context.Context, items []types.Extension) []types.Extension
 }
 
 // Admissions reads the admission record of a machine.

@@ -601,6 +601,16 @@ call. A test gives a func that returns fixed ones, or nil for none.
 Use: For the health group, whose status has a line of attention for each one,
 for a token with pki:read.
 
+### `Extensions`
+
+The extensions of the binary of this controller, each kind, and what the Go
+checksum database says of the hash of each, as internal/extensions gives them.
+handlers.go gives extensions.Binary. The tests give the mockgen mock.
+
+Use: For a group that shows the extensions of a host and compares them with the
+extensions of the controller, such as agent and health, or that gives the
+extensions of the fleet.
+
 ### `Hostnames`
 
 The hostname of each machine ID, which handlers.go reads from the admission
@@ -1088,6 +1098,15 @@ Use: A field that takes one of these values: types.EventKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.ExtensionKind`
+
+ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi. Values: collector, behavior, endpoint, reconciler.
+
+Use: A field that takes one of these values: types.ExtensionKind with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.FIPSMode`
 
 FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
@@ -1236,6 +1255,15 @@ Valid in the package's types.go; validate refuses oneof.
 SpanStatus is whether the work of a span failed. Values: ok, error.
 
 Use: A field that takes one of these values: types.SpanStatus with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
+### `types.SumStatus`
+
+SumStatus is what the Go checksum database says of the go.sum hash of the module
+of an extension. Values: verified, private, devel.
+
+Use: A field that takes one of these values: types.SumStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 

@@ -52,6 +52,10 @@ var (
 			Family:       "debian",
 		},
 		Version:          "v1.4.0",
+		GohaiVersion:     "v1.33.0",
+		ExtensionCount:   "3 differs",
+		ExtensionsDiffer: true,
+		Extensions:       sampleExtensions,
 		Uptime:           "2 days, 3 hours",
 		Memory:           &MemoryResponse{Total: 8589934592, Used: 3221225472, Free: 5368709120},
 		Architecture:     "amd64",
@@ -81,14 +85,45 @@ var (
 		StartedAt:    time.Date(2026, time.January, 15, 8, 30, 0, 0, time.UTC),
 		RegisteredAt: sampleSeen,
 		LoadAverage:  &LoadAverageResponse{OneMin: 1.12, FiveMin: 0.94, FifteenMin: 0.88},
-		OSInfo:       &OSInfoResponse{Distribution: "Rocky Linux", Version: "9.4", Family: "rhel"},
-		Version:      "v1.4.0",
+		OSInfo: &OSInfoResponse{
+			Distribution: "Rocky Linux",
+			Version:      "9.4",
+			Family:       "rhel",
+		},
+		Version:        "v1.4.0",
+		GohaiVersion:   "v1.33.0",
+		ExtensionCount: "3",
 		// 0: the host has none. Absent is an agent that could not read them.
 		PendingChanges: new(0),
 	}
 
 	sampleList = ListAgentsResponse{Items: []Info{sampleWeb01, sampleDB01}, TotalItems: 2}
 )
+
+// sampleExtensions are the extensions of the sample agent, as the API
+// compares them with the extensions of the controller.
+var sampleExtensions = []types.Extension{
+	{
+		Name: "acme.raid", Kind: types.ExtensionCollector,
+		Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0",
+		Sum: "h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=", SumStatus: types.SumVerified,
+	},
+	{
+		Name: "acme.backup", Kind: types.ExtensionBehavior,
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+		Sum: "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=", SumStatus: types.SumPrivate,
+		Differs: "the controller has v0.5.0",
+	},
+	{
+		Name: "acme.tape", Kind: types.ExtensionCollector,
+		Module: "github.com/acme/gohai-tape", ModuleVersion: "v0.1.0", SumStatus: types.SumDevel,
+		Differs: "only on this agent",
+	},
+	{
+		Name: "acme.disk", Kind: types.ExtensionBehavior,
+		Module: "github.com/acme/osapi-disk", Differs: "only on the controller",
+	},
+}
 
 // sampleConfig is the config of an agent, as the CLI prints it.
 var sampleConfig = ConfigResponse{

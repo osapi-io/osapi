@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // tracerName is the tracer of the heartbeat.
@@ -66,6 +67,8 @@ type Heartbeat struct {
 	subComponents   func() map[string]job.SubComponentInfo
 	loops           func() []job.Loop
 	crypto          *cryptoreport.Report
+	extensions      []types.Extension
+	gohaiVersion    string
 	// registered is true after the first registration that NATS took.
 	registered bool
 	// stateBucket gets the events of the timeline, or is "" for none.
@@ -112,6 +115,12 @@ type Options struct {
 	// StateBucket is the state bucket, which gets the events of the timeline
 	// of the component. Empty, the component writes no timeline.
 	StateBucket string
+	// Extensions are the extensions of the binary of a controller, each
+	// kind, or nil for a component that runs none, such as NATS.
+	Extensions []types.Extension
+	// GohaiVersion is the version of gohai in the binary of a controller, or
+	// "" for a component that collects no facts.
+	GohaiVersion string
 }
 
 // deregisterTimeout is the longest wait for the delete of the registration
@@ -138,6 +147,8 @@ func New(
 		loops:           opts.Loops,
 		crypto:          opts.Crypto,
 		stateBucket:     opts.StateBucket,
+		extensions:      opts.Extensions,
+		gohaiVersion:    opts.GohaiVersion,
 	}
 }
 
@@ -160,6 +171,8 @@ func (h *Heartbeat) Write(
 		SubComponents: subs,
 		Crypto:        h.crypto,
 		NATS:          natsconn.From(h.kv.Connection()),
+		Extensions:    h.extensions,
+		GohaiVersion:  h.gohaiVersion,
 	}
 	if h.loops != nil {
 		reg.Loops = h.loops()

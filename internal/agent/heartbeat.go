@@ -27,8 +27,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai"
+
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -141,6 +144,8 @@ func (a *Agent) writeRegistration(
 		SubComponents:   a.subComponents,
 		Fingerprint:     a.pkiFingerprint(),
 		AgentVersion:    a.version,
+		GohaiVersion:    gohai.Version(),
+		Extensions:      extensions.List(),
 		ConfigVersion:   version,
 		MissingPrograms: a.missingPrograms,
 		Certificates:    certs,

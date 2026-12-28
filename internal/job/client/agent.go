@@ -477,6 +477,8 @@ func agentInfoFromRegistration(
 		LoadAverages:      reg.LoadAverages,
 		MemoryStats:       reg.MemoryStats,
 		AgentVersion:      reg.AgentVersion,
+		GohaiVersion:      reg.GohaiVersion,
+		Extensions:        reg.Extensions,
 		ConfigVersion:     reg.ConfigVersion,
 		ControllerKey:     reg.ControllerKey,
 		ControllerKeyNext: reg.ControllerKeyNext,
