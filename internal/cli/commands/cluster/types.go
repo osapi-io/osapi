@@ -212,7 +212,7 @@ type Host struct {
 	Address    string            `yaml:"address"    validate:"required"`
 	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
 	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
-	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,resource_name"`
+	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,behavior_name"`
 	Remove     bool              `yaml:"remove"`
 	MachineID  string            `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
 }

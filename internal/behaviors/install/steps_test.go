@@ -61,6 +61,57 @@ func (s *StepsTestSuite) TearDownSubTest() {
 	executable = os.Executable
 }
 
+// TestSteps: the root broker checks each argument of a step against what the
+// step declares.
+func (s *StepsTestSuite) TestSteps() {
+	agent := []string{"agent"}
+	tests := []struct {
+		name         string
+		step         string
+		in           any
+		validateFunc func(error)
+	}{
+		{
+			name: "when the install names a behavior of an extension, its check passes",
+			step: stepInstall,
+			in: UpdateStepInput{
+				Components: agent, Binary: "/usr/local/bin/osapi",
+				Privileged: []string{"install", "sysctl", "acme.hello"},
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the plan names a behavior of an extension, its check passes",
+			step: stepPlan,
+			in:   PlanStepInput{Components: agent, Privileged: []string{"install", "acme.hello"}},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a name has two dots, the check refuses it",
+			step: stepInstall,
+			in: UpdateStepInput{
+				Components: agent, Binary: "/usr/local/bin/osapi",
+				Privileged: []string{"install", "acme.hello.v2"},
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "privileged: the value does not match")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(
+				internalbehavior.Lookup(Behavior.Name()).PrivilegedStep(tc.step).Check(tc.in),
+			)
+		})
+	}
+}
+
 func (s *StepsTestSuite) TestNeeds() {
 	tests := []struct {
 		name string
