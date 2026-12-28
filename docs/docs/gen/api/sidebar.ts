@@ -1587,6 +1587,24 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Extension",
+          key: "fleet-extension",
+          link: {
+            type: "doc",
+            id: "gen/api/extension-api-extension",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-extensions",
+              label: "List the extensions of the fleet",
+              className: "api-method get",
+              key: "fleet-extension-api-extension-gen-api-get-extensions",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {

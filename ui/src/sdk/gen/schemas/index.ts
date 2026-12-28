@@ -165,6 +165,8 @@ export * from './fileUpdateResult';
 export * from './fileUploadResponse';
 export * from './fIPSMode';
 export * from './fIPSStats';
+export * from './fleetExtension';
+export * from './fleetExtensionList';
 export * from './getAdmissionsParams';
 export * from './getAgentsParams';
 export * from './getAuditExportParams';

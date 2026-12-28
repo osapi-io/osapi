@@ -45,6 +45,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
@@ -130,6 +131,7 @@ func handlers(
 				Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d)),
 				Extensions: extensions.Binary{},
 			},
+			extension.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),

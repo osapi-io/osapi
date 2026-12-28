@@ -50,6 +50,11 @@ type services struct {
 	// Docker calls the API's Docker group: the Docker containers of the host.
 	Docker *DockerService
 
+	// Extension calls the API's Extension group: the extensions of the fleet: each
+	// extension of each agent and of each controller, with its source and each
+	// version that the fleet has.
+	Extension *ExtensionService
+
 	// File calls the API's File group: object Store file management operations.
 	File *FileService
 
@@ -187,6 +192,7 @@ func (s *services) wire(c *Client) {
 	s.Directory = &DirectoryService{client: c}
 	s.Disk = &DiskService{client: c}
 	s.Docker = &DockerService{client: c}
+	s.Extension = &ExtensionService{client: c}
 	s.File = &FileService{client: c}
 	s.Group = &GroupService{client: c}
 	s.Health = &HealthService{client: c}

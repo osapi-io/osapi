@@ -1,0 +1,52 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package extension
+
+import "github.com/osapi-io/osapi/pkg/sdk/types"
+
+// ListInput is the input of list, which has none.
+type ListInput struct{}
+
+// ListResponse is each extension of the fleet, one item for each version
+// of each extension.
+type ListResponse struct {
+	_ struct{} `schema:"FleetExtensionList"`
+
+	Items      []Item `json:"items"       doc:"Each extension of the fleet at one module version, by name and then by version." empty:"An extension shows when an agent or a controller with it reports."`
+	TotalItems int    `json:"total_items" doc:"The number of the items."`
+}
+
+// Item is one extension of the fleet at one module version, and the hosts
+// that have it.
+type Item struct {
+	_ struct{} `schema:"FleetExtension"`
+
+	Name          string                 `json:"name"                  doc:"The name of the extension, <vendor>.<name>."                                                                                         example:"acme.backup"`
+	Kind          types.ExtensionKind    `json:"kind"                  doc:"The kind of the extension: collector, behavior, endpoint or reconciler."                                                             example:"behavior"`
+	Vendor        string                 `json:"vendor"                doc:"The vendor of the extension: its name before the dot. With the module, it is the source of the extension."                           example:"acme"`
+	Module        string                 `json:"module"                doc:"The Go module of the package of the extension."                                                                                      example:"github.com/acme/osapi-backup"`
+	ModuleVersion string                 `json:"module_version"        doc:"The version of the module that the hosts of the item have. (devel) is a module that a replace directive points to a directory."      example:"v0.4.0"                       label:"Module version"`
+	Sum           string                 `json:"sum,omitempty"         doc:"The go.sum hash of the module at the version, h1:..., from the build information of the binaries. Absent for a module with no hash."                                                               table:"-"`
+	SumStatus     types.SumStatus        `json:"sum_status"            doc:"What the Go checksum database says of the hash: verified, private or devel."                                                         example:"verified"                     label:"Sum status"`
+	Hosts         []string               `json:"hosts"                 doc:"The hostname of each agent that has the extension at the version."`
+	Controllers   []string               `json:"controllers,omitempty" doc:"The hostname of each controller that has the extension at the version. Absent when no controller has it."`
+	Disabled      *types.ExtensionDenial `json:"disabled,omitempty"    doc:"Who disabled the extension at the version in the fleet, when and why. Absent for an extension that is not disabled."`
+}

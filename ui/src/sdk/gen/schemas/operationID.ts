@@ -47,6 +47,7 @@ export const OperationID = {
   GetAuditLogs: 'GetAuditLogs',
   GetCatalog: 'GetCatalog',
   GetCluster: 'GetCluster',
+  GetExtensions: 'GetExtensions',
   GetFileByName: 'GetFileByName',
   GetFileStale: 'GetFileStale',
   GetFiles: 'GetFiles',

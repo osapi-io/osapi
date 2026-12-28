@@ -1,0 +1,59 @@
+---
+id: get-extensions
+title: "List the extensions of the fleet"
+description: "Returns one item for each module version of each extension that an agent or a controller reports: its kind, its source as the vendor of its name and its module, the go.sum hash of the module with what the Go checksum database says of it, and the hostname of each agent and each controller that has it. osapi client agent get says how the extensions of one agent differ from those of the controller. A token with a target scope gets only the agents of its hosts, and no controller."
+sidebar_label: "List the extensions of the fleet"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the extensions of the fleet"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/extension"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns one item for each module version of each extension that an agent or a controller reports: its kind, its source as the vendor of its name and its module, the go.sum hash of the module with what the Go checksum database says of it, and the hostname of each agent and each controller that has it. osapi client agent get says how the extensions of one agent differ from those of the controller. A token with a target scope gets only the agents of its hosts, and no controller.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-extensions.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-extensions.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

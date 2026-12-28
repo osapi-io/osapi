@@ -30,6 +30,7 @@ the flags of this build.
 - [`osapi client cluster delete`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/delete)
 - [`osapi client cluster get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/get)
 - [`osapi client cluster update`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/update)
+- [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
 - [`osapi client file list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/list)
 - [`osapi client file stale list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/stale/list)
 - [`osapi client file upload`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/upload)

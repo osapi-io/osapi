@@ -223,6 +223,11 @@ tags:
     x-displayName: Cluster
     x-osapi-area: fleet
     x-osapi-group: cluster
+  - description: 'The extensions of the fleet: each extension of each agent and of each controller, with its source and each version that the fleet has.'
+    name: Extension_API_extension
+    x-displayName: Extension
+    x-osapi-area: fleet
+    x-osapi-group: extension
   - description: Health check endpoints for liveness, readiness, and detailed status.
     name: Health_Check_API_health
     x-displayName: Health
@@ -1626,6 +1631,46 @@ paths:
             file: cluster.yaml
             revision: 3
       x-osapi-method: update
+  /api/extension:
+    get:
+      description: 'Returns one item for each module version of each extension that an agent or a controller reports: its kind, its source as the vendor of its name and its module, the go.sum hash of the module with what the Go checksum database says of it, and the hostname of each agent and each controller that has it. osapi client agent get says how the extensions of one agent differ from those of the controller. A token with a target scope gets only the agents of its hosts, and no controller.'
+      operationId: GetExtensions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FleetExtensionList'
+          description: The extensions of the fleet.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:read
+      summary: List the extensions of the fleet
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the extensions of the fleet
+          input: {}
+      x-osapi-method: list
   /api/file:
     get:
       description: List all files stored in the Object Store.
@@ -14975,6 +15020,7 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
+        - GetExtensions
         - GetFileByName
         - GetFileStale
         - GetFiles
@@ -15166,6 +15212,7 @@ components:
         - catalog:read
         - cluster:read
         - cluster:write
+        - extension:read
         - job:read
         - job:write
         - pki:read
@@ -15355,6 +15402,66 @@ components:
         - linux/amd64
         - linux/arm64
       type: string
+    FleetExtension:
+      properties:
+        controllers:
+          description: The hostname of each controller that has the extension at the version. Absent when no controller has it.
+          items:
+            type: string
+          type: array
+        disabled:
+          $ref: '#/components/schemas/ExtensionDenial'
+        hosts:
+          description: The hostname of each agent that has the extension at the version.
+          items:
+            type: string
+          type: array
+        kind:
+          $ref: '#/components/schemas/ExtensionKind'
+        module:
+          description: The Go module of the package of the extension.
+          example: github.com/acme/osapi-backup
+          type: string
+        module_version:
+          description: The version of the module that the hosts of the item have. (devel) is a module that a replace directive points to a directory.
+          example: v0.4.0
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        sum:
+          description: The go.sum hash of the module at the version, h1:..., from the build information of the binaries. Absent for a module with no hash.
+          type: string
+        sum_status:
+          $ref: '#/components/schemas/SumStatus'
+        vendor:
+          description: 'The vendor of the extension: its name before the dot. With the module, it is the source of the extension.'
+          example: acme
+          type: string
+      required:
+        - name
+        - kind
+        - vendor
+        - module
+        - module_version
+        - sum_status
+        - hosts
+      type: object
+    FleetExtensionList:
+      properties:
+        items:
+          description: Each extension of the fleet at one module version, by name and then by version.
+          items:
+            $ref: '#/components/schemas/FleetExtension'
+          type: array
+        total_items:
+          description: The number of the items.
+          type: integer
+      required:
+        - items
+        - total_items
+      type: object
     ContentType:
       description: 'ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent''s facts.'
       enum:
@@ -22093,6 +22200,7 @@ x-tagGroups:
       - Agent_Management_API_agent_operations
       - Catalog_API_catalog
       - Cluster_API_cluster
+      - Extension_API_extension
       - Health_Check_API_health
       - Job_Management_API_job_operations
       - PKI_API_pki_operations

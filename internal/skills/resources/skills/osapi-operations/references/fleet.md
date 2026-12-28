@@ -23,6 +23,20 @@ has no version. `extensions_differ` is true when a row differs.
 `extension_count` is the count of the extensions of the agent, then `differs`,
 such as `3 differs`: the EXTENSIONS column of `agent list`.
 
+## The extensions of the fleet
+
+```sh
+osapi client extension list --json   # each extension of the fleet, an item for each version, with its hosts
+```
+
+An item has `name`, `kind`, `vendor`, `module`, `module_version`, `sum` and
+`sum_status`, then `hosts`, the agents that have the extension at the version,
+and `controllers`. Two versions of one extension are two items. A token with
+`--targets` gets only the agents of its hosts, and no controller. The command
+needs `extension:read`.
+[`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
+has the table and the JSON.
+
 ## The audit log
 
 Each change is an entry with an actor: `user` for a request of the API, named by

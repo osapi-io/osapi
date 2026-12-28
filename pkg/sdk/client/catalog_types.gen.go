@@ -322,6 +322,7 @@ const (
 	OperationIDGetAuditLogs             OperationID = "GetAuditLogs"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
+	OperationIDGetExtensions            OperationID = "GetExtensions"
 	OperationIDGetFileByName            OperationID = "GetFileByName"
 	OperationIDGetFileStale             OperationID = "GetFileStale"
 	OperationIDGetFiles                 OperationID = "GetFiles"

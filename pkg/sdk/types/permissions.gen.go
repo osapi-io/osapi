@@ -71,6 +71,7 @@ const (
 	PermCatalogRead         Permission = "catalog:read"
 	PermClusterRead         Permission = "cluster:read"
 	PermClusterWrite        Permission = "cluster:write"
+	PermExtensionRead       Permission = "extension:read"
 	PermJobRead             Permission = "job:read"
 	PermJobWrite            Permission = "job:write"
 	PermPkiRead             Permission = "pki:read"
@@ -149,6 +150,7 @@ func (Permission) Values() []Permission {
 		PermCatalogRead,
 		PermClusterRead,
 		PermClusterWrite,
+		PermExtensionRead,
 		PermJobRead,
 		PermJobWrite,
 		PermPkiRead,
