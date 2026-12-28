@@ -202,7 +202,9 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 			body:   `{}`,
 			token:  token("extension:write"),
 			setup: func() {
-				s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme-corp.raid_health", "").Return(nil)
+				s.jobs.EXPECT().
+					EnableExtension(gomock.Any(), "acme-corp.raid_health", "").
+					Return(nil)
 			},
 			validateFunc: func(rec *httptest.ResponseRecorder) {
 				s.Equal(http.StatusNoContent, rec.Code)
