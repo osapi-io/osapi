@@ -21,11 +21,14 @@
 package collectors_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"testing"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
 	"github.com/osapi-io/gohai/pkg/gohai/extensiontest"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/suite"
 
@@ -42,6 +45,7 @@ func (s *CollectorsPublicTestSuite) TearDownSubTest() {
 	collectors.ResetListFn()
 	collectors.ResetNewCommandFn()
 	collectors.ResetNewExtensionCommandFn()
+	collectors.ResetExtensionsFn()
 }
 
 func (s *CollectorsPublicTestSuite) TestList() {
@@ -225,6 +229,7 @@ func (s *CollectorsPublicTestSuite) TestExtensionItems() {
 func (s *CollectorsPublicTestSuite) TestExtensionProblems() {
 	tests := []struct {
 		name         string
+		extensions   []collector.Extension
 		validateFunc func(problems []extensiontest.Problem)
 	}{
 		{
@@ -233,10 +238,28 @@ func (s *CollectorsPublicTestSuite) TestExtensionProblems() {
 				s.Empty(problems)
 			},
 		},
+		{
+			name: "when a gohai extension breaks a rule, the problem names the extension and the rule",
+			extensions: []collector.Extension{collector.New(
+				"raid",
+				collector.CategoryHardware,
+				func(context.Context, source.Sources, collector.FactReader) (*struct{}, error) {
+					return nil, nil
+				},
+			)},
+			validateFunc: func(problems []extensiontest.Problem) {
+				s.Require().NotEmpty(problems)
+				s.Equal("raid", problems[0].Extension)
+				s.Equal(extensiontest.RuleName, problems[0].Rule)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.extensions != nil {
+				collectors.SetExtensionsFn(func() []collector.Extension { return tc.extensions })
+			}
 			tc.validateFunc(collectors.ExtensionProblems())
 		})
 	}

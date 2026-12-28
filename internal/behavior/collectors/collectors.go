@@ -108,10 +108,13 @@ func ExtensionItems() ([]Item, error) {
 	return list.Items, nil
 }
 
+// extensionsFn is gohai.Extensions, which a test replaces.
+var extensionsFn = gohai.Extensions
+
 // ExtensionProblems are the rules that the gohai extensions of the binary
 // break, as gohai extension validate checks them.
 func ExtensionProblems() []extensiontest.Problem {
-	return extensiontest.Problems(gohai.Extensions()...)
+	return extensiontest.Problems(extensionsFn()...)
 }
 
 // Create writes the module of the gohai extension name in dir, with the

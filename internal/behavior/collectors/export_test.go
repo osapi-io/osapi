@@ -20,7 +20,11 @@
 
 package collectors
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
+	"github.com/spf13/cobra"
+)
 
 // SetListFn replaces List, for a test of a list that fails.
 func SetListFn(
@@ -57,4 +61,17 @@ func SetNewExtensionCommandFn(
 // ResetNewExtensionCommandFn puts gohai's extension command back.
 func ResetNewExtensionCommandFn() {
 	newExtensionCommandFn = NewExtensionCommand
+}
+
+// SetExtensionsFn replaces the gohai extensions that ExtensionProblems
+// checks.
+func SetExtensionsFn(
+	fn func() []collector.Extension,
+) {
+	extensionsFn = fn
+}
+
+// ResetExtensionsFn puts gohai.Extensions back.
+func ResetExtensionsFn() {
+	extensionsFn = gohai.Extensions
 }
