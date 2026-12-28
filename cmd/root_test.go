@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -548,6 +549,44 @@ func (s *RootTestSuite) TestSkillsTeachTheSDK() {
 				svc.Name,
 			)
 		}
+	}
+}
+
+// TestSkillsTeachTheExtensions: each command that writes, builds, signs or
+// stops an extension is named with --json on one line of a skill that a user
+// installs, so a person with only the binary learns each one
+// (osapi-io/osapi#2345).
+func (s *RootTestSuite) TestSkillsTeachTheExtensions() {
+	lines := strings.Split(userSkillsText(s.T()), "\n")
+	tests := []struct {
+		name    string
+		command string
+	}{
+		{name: "the extensions of the binary", command: "extension"},
+		{name: "the extensions of the fleet", command: "client extension"},
+		{name: "the build keys and the signatures", command: "client build"},
+		{name: "the build with an extension", command: "xbuild"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			found, _, err := rootCmd.Find(strings.Fields(tc.command))
+			s.Require().NoError(err)
+			all := map[string]bool{tc.command: true}
+			commandPaths(found, all)
+			var unnamed []string
+			for c := range all {
+				sub, _, err := rootCmd.Find(strings.Fields(c))
+				s.Require().NoError(err)
+				named := slices.ContainsFunc(lines, func(l string) bool {
+					return strings.Contains(l, "osapi "+c+" ") && strings.Contains(l, "--json")
+				})
+				if !sub.HasSubCommands() && !named {
+					unnamed = append(unnamed, c)
+				}
+			}
+			s.Empty(unnamed)
+		})
 	}
 }
 

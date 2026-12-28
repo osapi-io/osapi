@@ -25,6 +25,7 @@ import (
 	"path"
 	"regexp"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/suite"
 
@@ -77,6 +78,53 @@ func (s *ResourcesPublicTestSuite) checkFrontmatter(
 			m := frontmatter.FindSubmatch(data)
 			s.Require().NotNil(m, "SKILL.md must open with name and description frontmatter")
 			s.Equal(d.Name(), string(m[1]), "the skill's name is its directory's")
+		})
+	}
+}
+
+// TestNamesStartWithOsapi checks that the name of each skill that osapi skill
+// install writes starts with osapi. gohai skill install writes its skills to
+// the same directory, and a skill with the same name replaces the other.
+func (s *ResourcesPublicTestSuite) TestNamesStartWithOsapi() {
+	tests := []struct {
+		name         string
+		fsys         fs.FS
+		validateFunc func(unprefixed []string)
+	}{
+		{
+			name: "each skill that a user installs starts with osapi",
+			fsys: skills.Installed(),
+			validateFunc: func(unprefixed []string) {
+				s.Empty(unprefixed)
+			},
+		},
+		{
+			name: "a skill with the name of a gohai skill or osapix fails",
+			fsys: fstest.MapFS{
+				"osapi/SKILL.md":           {},
+				"osapi-extension/SKILL.md": {},
+				"gohai-extension/SKILL.md": {},
+				"osapix/SKILL.md":          {},
+			},
+			validateFunc: func(unprefixed []string) {
+				s.Equal([]string{"gohai-extension", "osapix"}, unprefixed)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			dirs, err := fs.ReadDir(tc.fsys, ".")
+			s.Require().NoError(err)
+
+			prefixed := regexp.MustCompile(`^osapi(-|$)`)
+			var unprefixed []string
+			for _, d := range dirs {
+				if !prefixed.MatchString(d.Name()) {
+					unprefixed = append(unprefixed, d.Name())
+				}
+			}
+			tc.validateFunc(unprefixed)
 		})
 	}
 }

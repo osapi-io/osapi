@@ -53,4 +53,5 @@ skill.
 | Agents, timeline, jobs, audit, files, secrets, traces                             | [references/fleet.md](references/fleet.md)               |
 | Connecting an MCP client to the controller                                        | [references/mcp.md](references/mcp.md)                   |
 | The build of the binary, the code of an extension, and its skills in a repository | [references/binary.md](references/binary.md)             |
+| Writing an extension, from its module to the hosts                                | the `osapi-extension` skill                              |
 | The flags, the examples and the JSON of a command                                 | [references/pages.md](references/pages.md)               |

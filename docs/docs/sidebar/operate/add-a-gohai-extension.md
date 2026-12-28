@@ -10,6 +10,8 @@ An osapi binary that has the extension collects its fact on each agent, as it
 collects a built-in fact. This page tells how to build osapi with an extension,
 check the build, put it on the hosts and read the fact. The gohai docs tell how
 to write and test the extension.
+[Add an osapi behavior extension](add-a-behavior-extension.md) tells the same
+for a behavior of a module outside osapi.
 
 ## Write the extension
 
