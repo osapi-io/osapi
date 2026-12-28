@@ -150,11 +150,15 @@ The routes are in `ui/src/App.tsx`. The side bar has the pages in groups:
 | Group       | Pages                             |
 | ----------- | --------------------------------- |
 | Overview    | Dashboard                         |
-| Fleet       | Agents, Admission                 |
+| Fleet       | Agents, Extensions, Admission     |
 | Work        | Jobs, Plans, Reconcilers          |
-| Catalog     | Behaviors                         |
+| Catalog     | Behaviors, each extension group   |
 | Security    | Audit Log, Roles, Crypto, Secrets |
 | Diagnostics | Traces                            |
+
+The Catalog group has a link for each endpoint group of an extension, from
+`endpoints` of the catalog, with the title of the group. Thus a group that an
+extension adds has a link with no change to the UI.
 
 A link shows only when the role can call the operation of its page, and a group
 with no link does not show. Admission, Jobs and Reconcilers show a count when
@@ -213,7 +217,9 @@ The Dashboard tells whether something is wrong, and where:
   certificate that expires in 30 days or less. Each line opens the page of its
   thing. The color of the Controller and Reconcilers rows is the color of the
   worst line of their things, and the Controller and NATS rows show the `parts`
-  of the component, such as `2/3 parts`.
+  of the component, such as `2/3 parts`. The Controller row has the `build` of
+  its entry after its version, such as `release v1.4.0`, and the names of its
+  extensions last.
 - the health of the controller and the NATS server, with hostnames and resource
   use. The controller card and each agent card have a NATS line: the name and
   the address of the NATS server that the process is on. Its tooltip has the
@@ -236,7 +242,56 @@ state, with its count, sets `?status=`, and a label sets `?label=`. A row opens
 listeners, the network and the facts), **Timeline**, **Conditions** and **Raw**.
 The fields are the ones that `osapi client agent get` prints, with the OS
 family, the time the agent was last seen, the controller key and the next one,
-and the next NATS certificate. Drain and Undrain are in the header of the page.
+and the next NATS certificate. The version has `build` beside it, and the gohai
+version follows it. Drain and Undrain are in the header of the page.
+
+The table has a Version column: the short version, then `build` of the API, such
+as `v1.4.0 · built by this fleet, key 2`. Its Extensions column is
+`extension_count` of the API, such as `3 differs`, in amber when
+`extensions_differ` is true. Thus the UI flags a host whose extensions are not
+the extensions of the controller, and it calculates no difference itself.
+
+The Overview of an agent has two tables of its extensions:
+
+- **Extensions** has the gohai collectors and the osapi parts of the binary. A
+  row has the name, the kind, the module, the module version and the sum status.
+  It also has `differs` of the API in amber, and the entry on the deny list. The
+  heading has `extension_count`.
+- **Facts** has the fact of each gohai extension, from `facts` of the agent.
+  When `collectors` of the catalog has the fields of the extension, each field
+  is one row with its Go type, and a nested value has one row for each dotted
+  key in it. A key that the fields do not name, and a fact with no fields in the
+  catalog, show each value as its text, with one row for each dotted key. The
+  page shows each fact, also a fact that it cannot type. The text of
+  `osapi client agent get` has the same lines.
+
+### Extensions (`/extensions`)
+
+The extensions of the fleet, from `GET /api/extension`, as
+[`osapi client extension list`](../usage/cli/client/extension/list.md) prints
+them. The page has one row for each version of each extension:
+
+| Column      | Value                                                               |
+| ----------- | ------------------------------------------------------------------- |
+| Status      | `disabled` when the row has an entry on the deny list, or `enabled` |
+| Name        | `name`, then `kind`                                                 |
+| Source      | `vendor` and `module`                                               |
+| Version     | `module_version`                                                    |
+| Sum         | `sum_status`, with `sum` as its tooltip                             |
+| Hosts       | each agent at the version, a link to its page                       |
+| Controllers | each controller at the version, a link to its page                  |
+| Disabled    | the version of the entry, or each version, who, when and why        |
+
+A row opens the part in the catalog: the page of its behavior, of its endpoint
+group or of its reconciler. A behavior or a group that the catalog does not have
+has no page. A gohai collector has no page, so its row does not look clickable.
+
+The page needs `extension:read`. For a role with `extension:write`, the menu of
+a row has `Disable <version>` and `Disable each version`, or `Enable` when the
+row is disabled. Disable asks for the reason, as
+[`osapi client extension disable`](../usage/cli/client/extension/disable.md)
+takes it, and is off until the reason has text. Enable asks nothing, because it
+undoes a disable.
 
 ### Certificates (`/certificates`)
 
@@ -297,10 +352,11 @@ The catalog of what osapi manages on a host, by area:
 
 - a section for each area, such as Networking or Security, in the order of the
   SDK and the docs site
-- a row for each behavior: its title, its name, what it manages, the behaviors
-  that it calls, and a mark for each method: `R` for a read, `W` for a write and
-  `A` for an action. A legend at the top tells the three, and the tooltip of a
-  mark tells what the method does to a host.
+- a row for each behavior: its title, its name, the tag of its source for a
+  behavior of an extension, what it manages, the behaviors that it calls, and a
+  mark for each method: `R` for a read, `W` for a write and `A` for an action. A
+  legend at the top tells the three, and the tooltip of a mark tells what the
+  method does to a host.
 - a faint mark for a method that your role cannot run, and a lock on a behavior
   whose methods your role cannot run
 - a filter, which takes the name of a behavior or a method, such as `dns update`
@@ -310,8 +366,8 @@ The catalog of what osapi manages on a host, by area:
 ### A behavior (`/behaviors/<name>`)
 
 One behavior, as `osapi dsl behavior get` and `osapi dsl chain get` print it:
-its area, its platforms, and the behaviors that it calls and that call it. Each
-method has:
+the tag of its source, its area, its platforms, and the behaviors that it calls
+and that call it. Each method has:
 
 - its input and output types, with each required field marked `*`, and its
   route. These show only when you select **Developer details**.
@@ -323,6 +379,18 @@ method has:
 - **Add to plan**, which adds the method to the plan as a step
 
 A link such as `/behaviors/dns#update` opens the page at the method.
+
+The tag of a source is the vendor, then the `module@version` in monospace, such
+as `acme github.com/acme/osapi-backup@v0.4.0`. A built-in has no tag.
+
+### An endpoint group (`/endpoints/<name>`)
+
+The one page of each endpoint group of an extension. It reads only `endpoints`
+of the catalog. It shows the title, the doc, the name, the area and the tag of
+the source. **Methods** has a card for each method: the HTTP method and the
+path, the doc, the operationId, and the permission with whether the role of the
+viewer has it. A card also has the fields of the input, with the place, the kind
+and the options of each, and the fields of the output. **Raw** has the spec.
 
 ### Plans (`/plans`)
 
@@ -462,13 +530,15 @@ reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.
 
 - The rows are in groups by the process that runs them. The status of a row is
-  the `status` of the API: `paused`, `error` when a key failed, or `healthy`.
-  The chips count them from `status_counts`, and **Runs on** is `runs_on`.
+  the `status` of the API: `paused`, `error` when a key failed, or `healthy`. A
+  reconciler of an extension has the tag of its `source` after its name. The
+  chips count them from `status_counts`, and **Runs on** is `runs_on`.
 - A click on a row opens `/reconcilers/<name>`, the page of the reconciler.
-  Under the name, the page tells what the reconciler does. A summary line tells
-  where it runs, its ready keys of its keys, such as `Ready 6/6`, its queue, its
-  last sync and its errors. The list has the same Ready column. In mode `each`,
-  the summary also tells how many of its hosts have no error.
+  Under the name, the page tells what the reconciler does, and has the tag of
+  the source of a reconciler of an extension. A summary line tells where it
+  runs, its ready keys of its keys, such as `Ready 6/6`, its queue, its last
+  sync and its errors. The list has the same Ready column. In mode `each`, the
+  summary also tells how many of its hosts have no error.
 - **Timeline** has the timeline of the reconciler, newest first, from
   `GET /api/timeline?reconciler=<name>`: each reconcile of a key, with the host
   that ran it, the outcome, the key and the error. With `audit:read`, the
