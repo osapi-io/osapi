@@ -191,42 +191,42 @@ func All() []TypeSpec {
 	}, {
 		Doc: "Extension is an extension of a binary: the item of osapi extension list, of the extensions of an agent and of a controller, and of the extensions of the fleet.",
 		Fields: []FieldSpec{{
-			Doc:  "",
+			Doc:  "Name is the name of the extension, <vendor>.<name>.",
 			JSON: "name",
 			Name: "Name",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint or reconciler.",
 			JSON: "kind",
 			Name: "Kind",
 			Type: "ExtensionKind",
 		}, {
-			Doc:  "",
+			Doc:  "Module is the Go module of the package of the extension, from the build information of the binary.",
 			JSON: "module",
 			Name: "Module",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "ModuleVersion is the version of the module. (devel) is a module that a replace directive points to a directory.",
 			JSON: "module_version",
 			Name: "ModuleVersion",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "Sum is the go.sum hash of the module, h1:..., from the build information of the binary. It is empty for a module with no hash.",
 			JSON: "sum",
 			Name: "Sum",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "SumStatus is what the Go checksum database says of the hash: verified, private or devel. The API computes it.",
 			JSON: "sum_status",
 			Name: "SumStatus",
 			Type: "SumStatus",
 		}, {
-			Doc:  "",
+			Doc:  "Differs is how the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. It is empty when it does not differ.",
 			JSON: "differs",
 			Name: "Differs",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "Disabled is who disabled the extension in the fleet, when and why. It is nil for an extension that is not disabled.",
 			JSON: "disabled",
 			Name: "Disabled",
 			Type: "*ExtensionDenial",
@@ -235,27 +235,27 @@ func All() []TypeSpec {
 	}, {
 		Doc: "ExtensionDenial is an extension that a person disabled in the fleet: an entry of the deny list of the controller.",
 		Fields: []FieldSpec{{
-			Doc:  "",
+			Doc:  "Name is the name of the extension, <vendor>.<name>.",
 			JSON: "name",
 			Name: "Name",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "Version is the module version that is disabled. It is empty when each version is disabled.",
 			JSON: "version",
 			Name: "Version",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "By is the subject of the token that disabled the extension.",
 			JSON: "by",
 			Name: "By",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "At is when the extension was disabled.",
 			JSON: "at",
 			Name: "At",
 			Type: "time.Time",
 		}, {
-			Doc:  "",
+			Doc:  "Reason is why a person disabled the extension.",
 			JSON: "reason",
 			Name: "Reason",
 			Type: "string",
