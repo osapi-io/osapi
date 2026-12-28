@@ -79,6 +79,8 @@ type hostOf struct {
 	files      map[string][]byte
 	info       *debug.BuildInfo
 	releaseErr error
+	// readErr is the error of a read of each path that it has.
+	readErr map[string]error
 }
 
 // thisBinary is the content of this binary in the tests.
@@ -107,6 +109,9 @@ func deps(
 		UI:    func() string { return "https://hub:8080" },
 		Audit: f.audit,
 		ReadFile: func(path string) ([]byte, error) {
+			if err := f.readErr[path]; err != nil {
+				return nil, err
+			}
 			files := f.files
 			if files == nil {
 				files = map[string][]byte{bin: []byte(thisBinary)}
@@ -366,6 +371,19 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			setup: agentOnly,
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
 				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the sums of the install of the host do not read, it installs nothing",
+			host: hostOf{
+				agentConf: true,
+				files:     upgrade(nil),
+				readErr:   map[string]error{install.BinarySum: fs.ErrPermission},
+			},
+			in: installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, fs.ErrPermission)
+				s.ErrorContains(err, "read "+install.BinarySum+": ")
 			},
 		},
 		{

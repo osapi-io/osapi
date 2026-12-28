@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -173,8 +174,11 @@ func checkBinary(
 	}
 	sum := sha256.Sum256(data)
 	have := hex.EncodeToString(sum[:])
-	//nolint:errcheck // a host with no sums has no install, which takes the binary
-	last, _ := d.ReadFile(install.BinarySum)
+	// A host with no sums has no install, which takes the binary.
+	last, err := d.ReadFile(install.BinarySum)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", install.BinarySum, err)
+	}
 	sums := install.Sums(last)
 	if !slices.ContainsFunc(components, func(c install.Part) bool {
 		s, ok := sums[c]
