@@ -146,9 +146,8 @@ func (a *Agent) follow(
 
 // followConfig applies what a person asks of the agent, one time: its drain
 // state, the keys in its files, the config that the controller signed and
-// the deny list of the extensions. A
-// part that fails does not hold the other ones. A change registers the agent
-// again at once.
+// the deny list of the extensions. A part that fails does not hold the other
+// ones. A change registers the agent again at once.
 func (a *Agent) followConfig(
 	ctx context.Context,
 ) error {

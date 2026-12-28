@@ -488,7 +488,8 @@ func (s *AgentPublicTestSuite) TestFollowConfig() {
 			validateFunc: func(a *agent.Agent, err error) {
 				s.EqualError(err, "read the deny list of the extensions: timeout")
 				s.Equal(2, agent.ExportMaxJobs(a))
-				s.Empty(agent.ExportRefused(a, "acme.raid"))
+				s.Equal("the agent has not read the deny list of the extensions",
+					agent.ExportRefused(a, "acme.raid"))
 			},
 		},
 	}

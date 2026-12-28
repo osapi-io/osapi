@@ -41,9 +41,9 @@ func (s *ExtensionsPublicTestSuite) TestEnabledFacts() {
 		validateFunc func(names []string)
 	}{
 		{
-			name: "when the agent read no deny list, each collector is enabled",
+			name: "when the agent read no deny list, it skips each gohai extension",
 			validateFunc: func(names []string) {
-				s.Contains(names, collectorstest.Name)
+				s.NotContains(names, collectorstest.Name)
 				s.Contains(names, "kernel")
 			},
 		},

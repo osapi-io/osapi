@@ -47,13 +47,17 @@ func (a *Agent) followDenied(
 // refused is why the agent does not run the extension name, a behavior or
 // a gohai collector, at the module version of its binary: the entry of the
 // deny list that disables it, in words, or "". A built-in has no dot, and
-// no entry.
+// no entry. Until the agent reads the list, it runs no extension, because
+// the list can disable one that makes the agent fail.
 func (a *Agent) refused(
 	name string,
 ) string {
-	list := a.denied.Load()
-	if list == nil || !strings.Contains(name, ".") {
+	if !strings.Contains(name, ".") {
 		return ""
+	}
+	list := a.denied.Load()
+	if list == nil {
+		return "the agent has not read the deny list of the extensions"
 	}
 
 	return extensions.Refusal(*list, name, extensions.VersionOf(name))

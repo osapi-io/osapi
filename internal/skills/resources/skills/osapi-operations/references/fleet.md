@@ -43,7 +43,8 @@ has the table and the JSON.
 `disable` is the kill switch of an extension in the fleet. The controller keeps
 the deny list. It refuses the routes of the extension with a 409, refuses its
 jobs, and stops its reconcilers. The agents do not run its behaviors and skip
-its gohai collector at their next read of the list, within 10 seconds.
+its gohai collector at their next read of the list, within 10 seconds. An agent
+also reads the list at its start, and runs no extension until it reads it.
 `--version` disables only one module version. `disabled` of an item of
 `extension list`, of a row of `agent get` and of an extension of the controller
 in `health status` has `by`, `at` and `reason`. `enable` takes the entry off the

@@ -83,6 +83,8 @@ func (s *FactsPublicTestSuite) SetupTest() {
 		config.AgentFacts{Disabled: []string{"init"}},
 		slog.New(slog.NewTextHandler(&s.logs, nil)),
 	)
+	// The agent read the deny list of the extensions, and it is empty.
+	agent.SetDenied(s.testAgent, nil)
 }
 
 func (s *FactsPublicTestSuite) SetupSubTest() {
