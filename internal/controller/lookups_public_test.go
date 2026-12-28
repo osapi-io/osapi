@@ -83,6 +83,7 @@ func (s *LookupsPublicTestSuite) TearDownSubTest() {
 	validation.RegisterLookup(validation.RuleHasExtension, nil)
 	validation.RegisterHostnameValidator(nil)
 	controller.ResetReadBuildInfo()
+	controller.ResetListExtensions()
 }
 
 // digestOf is the digest of the object content, as the Object Store gives it.
@@ -432,7 +433,6 @@ func (s *LookupsPublicTestSuite) TestHasExtension() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer controller.ResetListExtensions()
 			controller.SetListExtensions(tc.controller)
 			s.jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr).AnyTimes()
 
@@ -507,7 +507,6 @@ func (s *LookupsPublicTestSuite) TestExtensionRefusal() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer controller.ResetListExtensions()
 			controller.SetListExtensions(tc.controller)
 			s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(tc.denials, tc.err)
 

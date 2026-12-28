@@ -66,6 +66,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	extension.ResetNow()
 }
 
 func (s *MethodsPublicTestSuite) deps() extension.Deps {
@@ -264,7 +265,6 @@ func (s *MethodsPublicTestSuite) TestDisable() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer extension.ResetNow()
 			extension.SetNow(time.Date(2026, 12, 27, 10, 0, 0, 0, time.FixedZone("x", 3600)))
 			var got types.ExtensionDenial
 			s.jobs.EXPECT().DisableExtension(gomock.Any(), gomock.Any()).

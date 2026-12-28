@@ -35,6 +35,10 @@ type DeniedPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *DeniedPublicTestSuite) TearDownSubTest() {
+	extensions.ResetBuildInfo()
+}
+
 // at is the time of the entries of the tests.
 var at = time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 
@@ -185,7 +189,6 @@ func (s *DeniedPublicTestSuite) TestVersionOf() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			defer registerParts()()
-			defer extensions.ResetBuildInfo()
 			extensions.SetBuildInfo(&debug.BuildInfo{
 				Main: debug.Module{Path: osapiModule, Version: "v0.1.0"},
 			})

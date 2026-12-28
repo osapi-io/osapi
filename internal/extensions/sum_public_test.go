@@ -56,7 +56,7 @@ type SumPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *SumPublicTestSuite) TearDownTest() {
+func (s *SumPublicTestSuite) TearDownSubTest() {
 	extensions.ResetSumDB()
 	extensions.ResetNow()
 }

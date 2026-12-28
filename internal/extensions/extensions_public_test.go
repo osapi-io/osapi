@@ -62,7 +62,7 @@ type ExtensionsPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *ExtensionsPublicTestSuite) TearDownTest() {
+func (s *ExtensionsPublicTestSuite) TearDownSubTest() {
 	extensions.ResetBuildInfo()
 }
 
