@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Development | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Development | OSAPI"><meta data-rh="true" name="description" content="CONTRIBUTING.md, at the root of the repository, gives the"><meta data-rh="true" property="og:description" content="CONTRIBUTING.md, at the root of the repository, gives the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.5a702cb9.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.fc92e544.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.51266c90.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.139b8e7c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -38,6 +38,51 @@ It requires and calls a behavior of the kit with its types, from
 <code>pkg/sdk/extension/behaviors</code>. <code>osapi extension generate</code> writes its generated
 code, and <code>osapi xbuild</code> builds a binary with it. A command group is not a part
 of an extension. <a href="https://github.com/osapi-io/osapi/issues/1064" target="_blank" rel="noopener noreferrer" class="">osapi#1064</a> has the design of extensions.</p>
+<p>The name of a part of an extension is <code>&lt;vendor&gt;.&lt;name&gt;</code>, such as <code>acme.hello</code>. A
+built-in name has no dot, so the two cannot clash, and the vendor is not the
+name of a built-in. The dot stays in each name that can hold it:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Name</th><th>For <code>acme.hello</code></th></tr></thead><tbody><tr><td>Route</td><td><code>/api/node/{hostname}/acme.hello</code>, and <code>/api/acme.hello</code> of a group</td></tr><tr><td>Permission</td><td><code>acme.hello:read</code></td></tr><tr><td>Command</td><td><code>osapi client node acme.hello get</code></td></tr><tr><td>Setting</td><td><code>behaviors.acme.hello.&lt;key&gt;</code>, <code>OSAPI_BEHAVIORS_ACME_HELLO_&lt;KEY&gt;</code></td></tr><tr><td>Run of a plan</td><td><code>acme.hello.get</code></td></tr><tr><td>Go name</td><td><code>AcmeHello</code></td></tr><tr><td>Key of a store</td><td><code>status.acme_tick</code> of the reconciler <code>acme.tick</code></td></tr></tbody></table>
+<p>A Go name has no dot. A key of the reconcile bucket of NATS cuts at a dot, so
+the dot of a name there is <code>_</code>, which no name has. Thus the map has an inverse.
+A behavior of an extension is on the API, as a built-in is:
+<code>osapi xbuild --with</code> is the choice to have it.</p>
 <p>You build a built-in in an osapi checkout: a clone of <code>osapi-io/osapi</code>, whose
 <code>go.mod</code> is the module <code>github.com/osapi-io/osapi</code>. <code>osapi dsl behavior create</code>
 and the other <code>create</code> commands write only there, and refuse a different

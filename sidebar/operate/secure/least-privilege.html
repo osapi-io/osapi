@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.5a702cb9.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.fc92e544.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.51266c90.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.139b8e7c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -404,8 +404,8 @@ agent. The list comes from what the code declares:</p>
 
 
 <table><thead><tr><th>Declaration</th><th>Rules</th></tr></thead><tbody><tr><td>The files and the commands that gohai reads, also each gohai extension of the binary</td><td>read, run</td></tr><tr><td>The programs that each behavior runs</td><td>run</td></tr><tr><td>What each of those programs needs, such as rpm its database</td><td>each kind</td></tr><tr><td>The files that each behavior writes, which it reads again</td><td>read</td></tr><tr><td>What the code of a behavior reads, such as <code>/etc/sysctl.conf</code></td><td>read</td></tr><tr><td>The config and the state of the agent</td><td>read, write</td></tr><tr><td>The enabled list, the rescues and the output of a check</td><td>read</td></tr><tr><td>The name service and the certificates that TLS trusts</td><td>read</td></tr><tr><td>The socket of the broker</td><td>connect</td></tr><tr><td>The NATS server, the interfaces of the host and ping</td><td>tcp, udp, netlink, icmp</td></tr><tr><td>The metrics server of the agent</td><td>listen</td></tr><tr><td>The CPU limit of its unit, which the Go runtime reads</td><td>read</td></tr><tr><td>The process group of each program that the agent runs</td><td>process</td></tr></tbody></table>
-<p>The reads of a gohai extension are what <code>osapi agent extension get</code> shows: the
-reads of the extension on an empty host of each platform, and the reads that it
+<p>The reads of a gohai extension are what <code>osapi extension get</code> shows: the reads
+of the extension on an empty host of each platform, and the reads that it
 declares for a host with content with <code>collector.ContentReads</code>. A read of a path
 in a home, such as <code>~/.config/acme</code>, is a read in the home of each user, below a
 directory that the policy labels: <code>.ssh</code> or <code>.config</code>. On SELinux it is a read
