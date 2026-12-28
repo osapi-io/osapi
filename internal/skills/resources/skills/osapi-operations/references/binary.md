@@ -68,6 +68,15 @@ stays in its route, its permission, its command and its setting:
 `behaviors.acme.hello.<key>`. A behavior of an extension is on the API, as a
 built-in is.
 
+Each part of an extension has `source`: its vendor and its `module@version`,
+such as `acme github.com/acme/osapi-backup@v0.4.0`. Each behavior and each group
+of `endpoints` of `osapi client catalog get --json` has it, and so does each
+reconciler of `osapi client reconciler list --json` and
+`osapi client reconciler get --json`. The SOURCE column of
+`osapi dsl behavior list`, `osapi dsl reconciler list` and
+`osapi client reconciler list` shows it, or `built-in` for a part of osapi. A
+built-in has no `source` in `--json`.
+
 These commands read the extensions of the binary that runs them. An item of
 `list` has `name`, `kind`, `module`, `module_version`, `sum` and `sum_status`.
 `kind` is `behavior`, `endpoint`, `reconciler` or `collector`. `sum` is the
