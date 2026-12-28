@@ -306,10 +306,13 @@ extension. The admin token of the run has `build:sign`. The agents check the
 signature before they install the binary. When the controller of the config of
 the CLI answers at the start of a run, apply asks it for the signature before it
 copies a binary, and copies the signature beside the binary as
-`/usr/local/bin/osapi.sig`. `osapi install` on a host that has osapi takes a
-different binary only with that file, which a controller key of the host
-endorsed, or when the binary is a release whose attestation verifies. The first
-run has no controller: the first install trusts the binary.
+`/usr/local/bin/osapi.sig`, also on a host that has the binary. `osapi install`
+on a host that has osapi takes a different binary only with that file, which a
+controller key of the host endorsed, or when the binary is a release whose
+attestation verifies. When that controller does not answer, apply refuses a
+build for a host that has osapi, before the copy: start the controller, or give
+`--allow-unsigned`. The first run has no controller: the first install trusts
+the binary.
 
 ```sh
 osapi cluster apply --file osapi-cluster.yaml --allow-unsigned --json  # a development build

@@ -532,6 +532,13 @@ func runInstall(
 // or CPU the binary of binaries in the file, or of the release of this
 // binary. The SHA-256, not the version, tells them apart: two builds of one
 // commit with changes have the same version. It gives whether it copied.
+//
+// The install of a host that has osapi takes another binary only as a
+// release whose attestation verifies, or with its signature beside it. A
+// controller that answers signs the binary, and put copies the signature
+// also to a host that has the binary, whose install refused it before. With
+// no controller, put refuses the copy of a build to a host that has osapi,
+// unless the run allows an unsigned build.
 func put(
 	ctx context.Context,
 	st *store,
@@ -551,15 +558,11 @@ func put(
 	if err != nil {
 		return false, err
 	}
-	if have, _, _ := strings.Cut(string(res.Stdout), " "); res.Code == 0 && have == want {
-		return false, nil
+	have, _, _ := strings.Cut(string(res.Stdout), " ")
+	same := res.Code == 0 && have == want
+	if res.Code == 0 && !same && st.pre == nil && !st.unsigned && !st.from[p].Verified {
+		return false, fmt.Errorf("the host %s, %s: %w", host, p, errUnsigned)
 	}
-	data, err := st.binary(ctx, p)
-	if err != nil {
-		return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
-	}
-	// A controller that runs signs the binary before the copy, so the install
-	// of a host that has osapi takes it.
 	var sig []byte
 	if st.pre != nil {
 		s, err := st.sign(ctx, st.pre, p)
@@ -569,20 +572,30 @@ func put(
 		//nolint:errcheck // a signature has no type that does not marshal
 		sig, _ = json.Marshal(s)
 	}
-	if _, err = run(ctx, sh, host, []string{
-		sudoProgram, "-n", "sh", "-c",
-		"umask 022 && cat > " + binary + ".new && chmod 0755 " + binary + ".new && " +
-			"mv -f " + binary + ".new " + binary,
-	}, data); err != nil || sig == nil {
-		return err == nil, err
+	if !same {
+		data, err := st.binary(ctx, p)
+		if err != nil {
+			return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
+		}
+		if _, err = run(ctx, sh, host, []string{
+			sudoProgram, "-n", "sh", "-c",
+			"umask 022 && cat > " + binary + ".new && chmod 0755 " + binary + ".new && " +
+				"mv -f " + binary + ".new " + binary,
+		}, data); err != nil {
+			return false, err
+		}
 	}
-	_, err = run(ctx, sh, host, []string{
-		sudoProgram, "-n", "sh", "-c",
-		"umask 022 && cat > " + binary + ".sig.new && mv -f " + binary + ".sig.new " + binary +
-			".sig",
-	}, sig)
+	if sig != nil {
+		if _, err = run(ctx, sh, host, []string{
+			sudoProgram, "-n", "sh", "-c",
+			"umask 022 && cat > " + binary + ".sig.new && mv -f " + binary + ".sig.new " +
+				binary + ".sig",
+		}, sig); err != nil {
+			return false, err
+		}
+	}
 
-	return err == nil, err
+	return !same, nil
 }
 
 // unsignedArgs are the flags of osapi install for a run that installs a
@@ -907,6 +920,12 @@ func joinToken(
 // errOutput is the output of a command that the command cannot read.
 var errOutput = errors.New("the output of osapi is not what this binary reads: " +
 	"run osapi cluster apply with the same version as the host")
+
+// errUnsigned is a build that the run would copy to a host that has osapi,
+// with no signature: the install of the host refuses it after the copy.
+var errUnsigned = errors.New("the host has osapi, and the controller of the config of the " +
+	"CLI did not answer, so this build has no signature of the fleet: start the controller, " +
+	"or give --allow-unsigned for a development build")
 
 // run runs the words of a command on host through sh, and fails on a code
 // that is not zero, with its standard error.

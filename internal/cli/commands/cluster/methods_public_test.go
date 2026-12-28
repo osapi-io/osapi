@@ -1883,6 +1883,18 @@ telemetry:
 			},
 		},
 		{
+			name: "when the binary does not copy, it copies no signature, and it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, fail: map[string]error{"osapi.new": errBoom}},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains(hosts["192.0.2.10"].got, copySig)
+			},
+		},
+		{
 			name: "when the signature does not copy, it is the error",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true, fail: map[string]error{"osapi.sig.new": errBoom}},
@@ -2195,7 +2207,8 @@ telemetry:
 			},
 		},
 		{
-			name: "when a host with an agent has an older build, it gets this build and the install",
+			name: "when a host with an agent has an older build, it gets this build, its " +
+				"signature and the install",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true, sum: thisSum},
 				"192.0.2.11": {
@@ -2203,13 +2216,77 @@ telemetry:
 					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
 				},
 			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
 				install := "sudo -n /usr/local/bin/osapi install --json --agent --labels group=web"
 				s.Contains(agent.got, install)
-				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, install))
+				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, copySig))
+				s.Less(slices.Index(agent.got, copySig), slices.Index(agent.got, install))
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI does not answer, a host with " +
+				"osapi gets no build, before the copy",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {
+					agent: true,
+					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10, linux/amd64: the host has osapi")
+				s.ErrorContains(err, "give --allow-unsigned")
+				s.NotContains(hosts["192.0.2.10"].got, upload)
+				s.Empty(s.api.signs)
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI does not answer, a host with " +
+				"osapi gets a release whose attestation verifies",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent:   true,
+					sum:     sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+					answers: map[string]sshexec.Result{"uname -sm": arm},
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
+				s.NotContains(hosts["192.0.2.11"].got, copySig)
+			},
+		},
+		{
+			name: "when a host has this build, the run that signs copies the signature and not " +
+				"the binary, and the host is unchanged",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, same: true},
+				"192.0.2.11": {agent: true, sum: thisSum, same: true},
+			},
+			edit: stored,
+			api: func(a *controllerAPI) {
+				storedSpec("192.0.2.10", "192.0.2.10")(a)
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"group": "web"},
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.signs, 1)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					s.NotContains(hosts[addr].got, upload)
+					var got types.BuildSignature
+					s.Require().NoError(json.Unmarshal([]byte(hosts[addr].stdin[copySig]), &got))
+					s.Equal(sha256Hex("osapi binary"), got.SHA256)
+				}
+				for _, h := range out.Hosts {
+					s.Equal(cluster.HostUnchanged, h.State)
+				}
 			},
 		},
 		{
@@ -2741,6 +2818,9 @@ telemetry:
 		{
 			// Two builds of one commit with changes have the same version.
 			name: "when the binary of a host has another SHA-256, it gets the copy, also of the same version",
+			// A run with no controller copies a build to a host that has osapi
+			// only with --allow-unsigned.
+			unsigned: true,
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {
 					sum: sha256Hex("an older build of v1.0.0") + "  /usr/local/bin/osapi\n",

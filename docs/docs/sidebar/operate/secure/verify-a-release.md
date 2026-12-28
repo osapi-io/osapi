@@ -85,7 +85,8 @@ Each place that puts a binary on a host checks it:
   `<binary>.sig`, and a controller key of the host endorsed its build key. The
   first install trusts the binary that you give it.
 - `osapi cluster apply` signs each binary before it copies it to a host, and
-  copies the signature beside it.
+  copies the signature beside it. When the controller of the config of the CLI
+  does not answer, it refuses a build for a host that has osapi.
 
 `--allow-unsigned` of each of them installs a development build with no
 signature. `osapi client agent get` shows who built the binary of a host, beside

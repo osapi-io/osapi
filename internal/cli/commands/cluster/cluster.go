@@ -55,9 +55,11 @@ var Group = command.Register(command.Define(
 			"not verify this binary or a path of binaries. When the controller of\n"+
 			"the config of the CLI answers, the run asks it to sign each binary\n"+
 			"before the copy, and copies the signature beside it as\n"+
-			"/usr/local/bin/osapi.sig, which osapi install on a host that has osapi\n"+
-			"checks. The first run has no controller: the first install trusts the\n"+
-			"binary, and the run signs it after the controller starts.\n"+
+			"/usr/local/bin/osapi.sig, also on a host that has the binary, which\n"+
+			"osapi install on a host that has osapi checks. When that controller\n"+
+			"does not answer, the run refuses a build for a host that has osapi,\n"+
+			"before the copy. The first run has no controller: the first install\n"+
+			"trusts the binary, and the run signs it after the controller starts.\n"+
 			"--allow-unsigned installs a development build: the run signs nothing,\n"+
 			"each install gets --allow-unsigned, and the spec lets the agents take\n"+
 			"the binary with no signature. The output has the source\n"+
