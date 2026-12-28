@@ -55,7 +55,7 @@ var (
 // refuses each late host, and when the reconciler is paused. Each late host of
 // out then has its reason in Error. A read that fails does not end the wait: the
 // controller restarts when its own config changes. An ended ctx is the error of
-// the wait, whatever the hosts showed.
+// the wait, unless the last read showed each host done.
 func waitHosts(
 	ctx context.Context,
 	c *client.Client,
@@ -163,11 +163,11 @@ func (w *hostWait) read(
 // until the agent of each host of the spec that stays is Ready. The wait ends
 // with command.Fail after timeout, and each host whose agent is not Ready then
 // has the reason in Error. A read that fails does not end the wait, and an
-// ended ctx is the error of the wait, whatever the agents showed. Ready is
-// that of the new process of an agent that the run restarted: the install
-// over SSH restarts it before the run goes on, and the Cluster reconciler is
-// done with a host whose agent its update restarts only when the registry has
-// the new process.
+// ended ctx is the error of the wait, unless the last read showed each agent
+// Ready. Ready is that of the new process of an agent that the run restarted:
+// the install over SSH restarts it before the run goes on, and the Cluster
+// reconciler is done with a host whose agent its update restarts only when the
+// registry has the new process.
 func waitReady(
 	ctx context.Context,
 	c *client.Client,
