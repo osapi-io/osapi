@@ -27,6 +27,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
@@ -396,6 +399,7 @@ func (s *MethodsPublicTestSuite) TestRevokeKey() {
 func (s *MethodsPublicTestSuite) TestSign() {
 	raid := types.BuildModule{Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0"}
 	var kept types.BuildSignature
+	var attrs []attribute.KeyValue
 	tests := []struct {
 		name         string
 		in           build.SignatureRequest
@@ -411,6 +415,7 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key1, key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, sig types.BuildSignature) error {
 						kept = sig
@@ -420,6 +425,7 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			},
 			validateFunc: func(got types.BuildSignature, err error) {
 				s.Require().NoError(err)
+				s.Empty(attrs)
 				want := types.BuildSignature{
 					Key: 2, SHA256: "9b74", Release: "v1.4.0",
 					Extensions: []types.BuildModule{raid, module},
@@ -438,6 +444,7 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
 			},
 			validateFunc: func(got types.BuildSignature, err error) {
@@ -475,11 +482,149 @@ func (s *MethodsPublicTestSuite) TestSign() {
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(errBoom)
 			},
 			validateFunc: func(got types.BuildSignature, err error) {
 				s.ErrorIs(err, errBoom)
 				s.Zero(got)
+			},
+		},
+		{
+			name: "when the deny list disables the extension of a module at its version, it is " +
+				"ErrDenied with the module and the reason, it keeps nothing, and the span has " +
+				"the module and no key",
+			in: build.SignatureRequest{
+				SHA256:     "9b74",
+				Extensions: []types.BuildModule{raid, module},
+			},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("v0.4.0")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Extensions: []types.Extension{reported("v0.3.0")}},
+				}, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(got types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrDenied)
+				s.EqualError(err, "the build has the module github.com/acme/osapi-backup@v0.4.0: "+
+					"the extension acme.backup@v0.4.0 is disabled in the fleet, by bob at "+
+					"2026-12-27T10:00:00Z: it deletes the wrong backups; osapi client extension "+
+					"enable --name acme.backup --version v0.4.0 turns it on")
+				s.Zero(got)
+				s.Zero(kept)
+				s.Equal([]attribute.KeyValue{
+					build.AttrDenied.String("github.com/acme/osapi-backup@v0.4.0"),
+				}, attrs)
+			},
+		},
+		{
+			name: "when the deny list disables a different version of the module, it signs",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("v0.3.0")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Extensions: []types.Extension{reported("v0.3.0")}},
+				}, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(got types.BuildSignature, err error) {
+				s.Require().NoError(err)
+				s.Equal([]types.BuildModule{module}, got.Extensions)
+				s.Empty(attrs)
+			},
+		},
+		{
+			name: "when an entry with no version disables the extension that a controller " +
+				"reports, it refuses each version of its module",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return([]job.ComponentRegistration{
+					{Hostname: "ops-01", Extensions: []types.Extension{reported("v0.3.0")}},
+				}, nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, build.ErrDenied)
+				s.EqualError(err, "the build has the module github.com/acme/osapi-backup@v0.4.0: "+
+					"the extension acme.backup is disabled in the fleet, by bob at "+
+					"2026-12-27T10:00:00Z: it deletes the wrong backups; osapi client extension "+
+					"enable --name acme.backup turns it on")
+			},
+		},
+		{
+			name: "when no host reports the extension of the entry in the module of the build, " +
+				"it signs",
+			in: build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				other := reported("v0.4.0")
+				other.Module = "github.com/acme/osapi-other"
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Extensions: []types.Extension{other}},
+				}, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.Require().NoError(err)
+				s.Empty(attrs)
+			},
+		},
+		{
+			name: "when the deny list does not read, it signs nothing",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+				s.EqualError(err, "the deny list of the extensions does not read")
+			},
+		},
+		{
+			name: "when the agents do not read, it signs nothing",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the controllers do not read, it signs nothing",
+			in:   build.SignatureRequest{SHA256: "9b74", Extensions: []types.BuildModule{module}},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 	}
@@ -488,10 +633,36 @@ func (s *MethodsPublicTestSuite) TestSign() {
 		s.Run(tc.name, func() {
 			kept = types.BuildSignature{}
 			tc.setup()
+			// The span of the request: refuse puts AttrDenied on it.
+			recorder := tracetest.NewSpanRecorder()
+			ctx, span := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).
+				Tracer("test").Start(s.ctx, "request")
+			got, err := build.Sign(ctx, s.deps(), build.SignatureCreateInput{Body: tc.in})
+			span.End()
+			attrs = recorder.Ended()[0].Attributes()
 
-			tc.validateFunc(build.Sign(s.ctx, s.deps(), build.SignatureCreateInput{Body: tc.in}))
+			tc.validateFunc(got, err)
 		})
 	}
+}
+
+// denial is the entry of the tests that disables acme.backup at version, or
+// at each version when version is empty.
+func denial(
+	version string,
+) types.ExtensionDenial {
+	return types.ExtensionDenial{
+		Name: "acme.backup", Version: version, By: "bob", At: at,
+		Reason: "it deletes the wrong backups",
+	}
+}
+
+// reported is acme.backup, of the module of the tests, at version, as a host
+// reports it.
+func reported(
+	version string,
+) types.Extension {
+	return types.Extension{Name: "acme.backup", Module: module.Module, ModuleVersion: version}
 }
 
 func (s *MethodsPublicTestSuite) TestGetSignature() {

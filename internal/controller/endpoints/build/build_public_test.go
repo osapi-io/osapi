@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/build"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/build/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/build/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -112,6 +113,7 @@ func (s *BuildPublicTestSuite) TestRoutes() {
 			setup: func() {
 				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
 				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 				s.key.EXPECT().Sign(gomock.Any()).Return([]byte{1})
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
 				s.controller.EXPECT().Sign(gomock.Any()).Return([]byte{2})
@@ -159,6 +161,48 @@ func (s *BuildPublicTestSuite) TestRoutes() {
 			validateFunc: func(rec *httptest.ResponseRecorder) {
 				s.Equal(http.StatusConflict, rec.Code)
 				s.Contains(rec.Body.String(), "osapi client build key create makes one")
+			},
+		},
+		{
+			name: "when a build has the module of an extension that the fleet disabled, it is a " +
+				"409 that names the module and the reason",
+			method: http.MethodPost,
+			path:   "/api/build/signature",
+			body:   `{"sha256":"` + sum + `","extensions":[{"module":"github.com/acme/osapi-backup","module_version":"v0.4.0"}]}`,
+			token:  token("build:sign"),
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{denial("")}, nil)
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "web-01", Extensions: []types.Extension{reported("v0.4.0")}},
+				}, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusConflict, rec.Code)
+				s.Contains(
+					rec.Body.String(),
+					"the build has the module github.com/acme/osapi-backup@v0.4.0",
+				)
+				s.Contains(rec.Body.String(), "it deletes the wrong backups")
+			},
+		},
+		{
+			name:   "when the deny list does not read, it is a 500 that says so",
+			method: http.MethodPost,
+			path:   "/api/build/signature",
+			body:   `{"sha256":"` + sum + `"}`,
+			token:  token("build:sign"),
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusInternalServerError, rec.Code)
+				s.Contains(rec.Body.String(), "the deny list of the extensions does not read")
 			},
 		},
 		{

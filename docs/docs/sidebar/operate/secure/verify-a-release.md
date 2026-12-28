@@ -76,6 +76,17 @@ for the code of an extension. `osapi cluster apply` asks the controller to sign
 each binary that it puts on a host, also a release, after its attestation
 passed.
 
+The controller does not sign a build with the module of an extension that a
+person disabled in the fleet, at the version of the module. The 409 names the
+module, who disabled the extension, when and why. Build the binary without the
+extension, or with a version that is not disabled. The controller gets the
+module of an extension from the extensions that the agents and the controllers
+report. Thus it signs a build with a disabled extension that no host has.
+
+A signature does not protect against a compromised controller. The controller
+keeps the build key, so a person who controls it can sign each build. That
+person can also already run each job as root on each agent.
+
 Each place that puts a binary on a host checks it:
 
 - An agent installs a binary from the object store only when a build key of the

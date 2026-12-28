@@ -5,8 +5,10 @@
 #   boot     start the VM, and wait until cloud-init installed its packages
 #   install  install NATS, the controller and the agent with osapi install, and
 #            write the client config of the suite
-#   security print the denials of SELinux or AppArmor, and fail when it is off
+#   security print the denials of SELinux or AppArmor, and fail when one names
+#            osapi or when the host does not enforce
 #   journal  print the journal of osapi
+#   selftest check which denials ours finds, on a sample of each kind
 #
 # On Fedora and openSUSE, NATS, the controller and the agent run on the VM. On
 # Ubuntu and Debian only the agent does, and the runner is the hub, as in the
@@ -160,21 +162,59 @@ EOF
     )
 }
 
+# ours prints each denial of its input that names a type of the SELinux module
+# of osapi, such as osapi_agent_t, or its AppArmor profile, osapi-agent. Such a
+# denial is an access that a declaration of osapi does not have. A denial of a
+# different program is not.
+ours() { grep -E ':osapi_[a-z0-9_]+_t:|="osapi-agent(//[^"]*)?"'; }
+
 security() {
     # With no --input-logs, ausearch reads its standard input here, not the
     # log. It exits with 1 when it finds nothing. An equal denial shows one
     # time, with its count.
-    local log="sudo ausearch --input-logs -m AVC,USER_AVC,SELINUX_ERR -i"
+    local log="sudo ausearch --input-logs -m AVC,USER_AVC,SELINUX_ERR -i" denials
     if debian; then log="sudo journalctl _TRANSPORT=kernel -o cat --no-pager"; fi
-    { vm "$log" || true; } |
-        sed -nE '/^type=(AVC|USER_AVC|SELINUX_ERR) |apparmor="DENIED"/{s/(msg=)?audit\([^)]*\) ?: ?//;s/ (pid|ino)=[0-9]+//g;p;}' |
-        sort | uniq -c | sort -rn
+    denials=$({ vm "$log" || true; } |
+        sed -nE '/^type=(AVC|USER_AVC|SELINUX_ERR) |apparmor="DENIED"/{s/(msg=)?audit\([^)]*\) ?: ?//;s/ (pid|ino)=[0-9]+//g;p;}')
+    if [ -n "$denials" ]; then sort <<<"$denials" | uniq -c | sort -rn; fi
     enforces
+    if ours <<<"$denials" >/dev/null; then
+        echo "::error::the policy of osapi denies an access of osapi above: add it to the declaration that needs it"
+        return 1
+    fi
 }
 
 journal() {
     if debian; then sudo journalctl --no-pager -u osapi-nats -u osapi-controller; fi
     vm "sudo journalctl --no-pager -u osapi-nats -u osapi-controller -u osapi-agent -u 'osapi-privileged@*'"
+}
+
+# selftest gives ours a denial of each kind, after the sed of security: y when
+# ours must find it, and n when it must not.
+selftest() {
+    local want line got fail=0
+    while read -r want line; do
+        got=n
+        if ours <<<"$line" >/dev/null; then got=y; fi
+        if [ "$got" != "$want" ]; then
+            echo "ours: want $want, got $got: $line" >&2
+            fail=1
+        fi
+    done <<'EOF'
+y type=AVC avc:  denied  { getattr } for  comm=df path=/proc/mtrr dev="proc" scontext=system_u:system_r:osapi_agent_t:s0 tcontext=system_u:object_r:mtrr_device_t:s0 tclass=file permissive=0
+y type=AVC avc:  denied  { sigchld } for  comm=sshd scontext=system_u:system_r:sshd_t:s0 tcontext=system_u:system_r:osapi_agent_t:s0 tclass=process permissive=0
+y type=USER_AVC uid=dbus auid=unset ses=unset subj=system_u:system_r:system_dbusd_t:s0 msg='avc:  denied  { send_msg } for  scontext=system_u:system_r:osapi_agent_t:s0 tcontext=system_u:system_r:systemd_logind_t:s0 tclass=dbus permissive=0 exe=/usr/bin/dbus-broker'
+y type=SELINUX_ERR op=security_compute_sid invalid_context=system_u:system_r:osapi_agent_t:s0 scontext=system_u:system_r:init_t:s0 tcontext=system_u:object_r:bin_t:s0 tclass=process
+y audit: type=1400 apparmor="DENIED" operation="open" class="file" profile="osapi-agent" name="/etc/shadow" comm="osapi" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+y audit: type=1400 apparmor="DENIED" operation="signal" class="signal" profile="osapi-agent//&unconfined" comm="osapi" requested_mask="send" denied_mask="send" signal=kill peer="unconfined"
+y audit: type=1400 apparmor="DENIED" operation="signal" class="signal" profile="docker-default" comm="sh" requested_mask="send" denied_mask="send" signal=term peer="osapi-agent"
+n type=AVC avc:  denied  { rmdir } for  comm=(sd-rmrf) name=zypp.tmp dev="vda3" scontext=system_u:system_r:init_t:s0 tcontext=system_u:object_r:rpm_var_cache_t:s0 tclass=dir permissive=0
+n type=AVC avc:  denied  { read } for  comm=cat name=osapi_agent.yaml scontext=unconfined_u:unconfined_r:unconfined_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0
+n type=AVC avc:  denied  { read } for  comm=cat scontext=system_u:system_r:osapi_agent_tool_tx:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0
+n audit: type=1400 apparmor="DENIED" operation="open" class="file" profile="rsyslogd" name="/var/log/osapi-agent" comm="rsyslogd" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+n audit: type=1400 apparmor="DENIED" operation="open" class="file" profile="osapi-agentd" name="/etc/shadow" comm="x" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+EOF
+    return "$fail"
 }
 
 "$@"

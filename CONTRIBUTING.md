@@ -650,6 +650,14 @@ label. It tests the systems that the lab has:
   and openSUSE Leap 16.0, from pinned cloud images. AppArmor is on in the first
   two, and SELinux enforces in the other two.
 
+After the suite, each `vm` job prints the denials of SELinux or AppArmor. The
+job fails on a denial that names a type of the SELinux module of osapi, such as
+`osapi_agent_t`, or the AppArmor profile `osapi-agent`. Such a denial is an
+access that a declaration does not have. Add the access to the declaration that
+needs it, so that the two policies get it. A denial of a different program does
+not fail the job. `.github/scripts/int-vm.sh selftest` checks the filter on a
+sample of each kind.
+
 On the Ubuntu and Debian VMs, only the agent is on the VM. NATS and the
 controller are on the runner, as the hub of the lab has them. Thus the scenario
 of a netplan change that cuts the agent off from NATS runs there. These two jobs

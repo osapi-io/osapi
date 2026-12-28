@@ -45,6 +45,11 @@ func signWith(
 	return SignatureCreateInput{Body: r}
 }
 
+// signConflict is the doc of the 409 of a signature.
+const signConflict = "The controller has no build key that signs: make one with osapi client " +
+	"build key create. Or the build has the module of an extension that a person disabled in " +
+	"the fleet at the version of the module."
+
 // Group is the build group's definition. The routes, the spec, the CLI
 // commands and their pages come from it.
 var Group = endpoint.Register(endpoint.Define(
@@ -163,7 +168,9 @@ var Group = endpoint.Register(endpoint.Define(
 			"the controller key can check the signature with no request. It needs "+
 			"build:sign. The private key does not leave the controller. A signature proves "+
 			"that a person with build:sign built the binary with these extension versions. "+
-			"It does not vouch for the code of an extension.").
+			"It does not vouch for the code of an extension. The controller refuses a build "+
+			"with the module of an extension that a person disabled in the fleet, at the "+
+			"version of the module, and names the module and the reason.").
 		Returns("The signature of the build.").
 		Fails("no SHA-256", signWith(func(r *SignatureRequest) { r.SHA256 = "" })).
 		Fails("a SHA-256 that is not one", signWith(func(r *SignatureRequest) { r.SHA256 = "9B74" })).
@@ -191,8 +198,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("a hash over 128 characters", signWith(func(r *SignatureRequest) {
 			r.Extensions[0].Sum = strings.Repeat("h", 129)
 		})).
-		Errors(endpoint.Conflict(ErrNoKey, "The controller has no build key that signs: "+
-			"make one with osapi client build key create.")),
+		Errors(
+			endpoint.Conflict(ErrNoKey, signConflict),
+			endpoint.Conflict(ErrDenied, signConflict),
+		),
 	endpoint.Get[SignatureGetInput, types.BuildSignature]("signature").
 		Handle(GetSignature).
 		Sub("signature").

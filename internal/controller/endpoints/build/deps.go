@@ -23,6 +23,7 @@ package build
 import (
 	"context"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -33,7 +34,8 @@ type Deps struct {
 	// Key is the build key of this controller.
 	Key Key
 	// Jobs reads and writes the build keys of the fleet, and the signature
-	// of each build.
+	// of each build. It reads the deny list of the extensions, and the
+	// extensions that the agents and the controllers report.
 	Jobs Jobs
 	// Controller signs with the controller key: the endorsement of a build
 	// key.
@@ -53,7 +55,9 @@ type Key interface {
 }
 
 // Jobs is the part of the job client that the group uses: the build keys
-// of the fleet, and the signature of each build.
+// of the fleet, the signature of each build, the deny list of the
+// extensions, and the registry, whose extensions give the module of each
+// extension.
 type Jobs interface {
 	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
 	ChangeBuildKeys(
@@ -62,6 +66,9 @@ type Jobs interface {
 	) error
 	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
 	PutBuildSignature(ctx context.Context, s types.BuildSignature) error
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
+	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 }
 
 // Signer signs with the controller key.

@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	job "github.com/osapi-io/osapi/internal/job"
 	pki "github.com/osapi-io/osapi/internal/pki"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
@@ -150,6 +151,51 @@ func (m *MockJobs) ChangeBuildKeys(ctx context.Context, change func([]types.Buil
 func (mr *MockJobsMockRecorder) ChangeBuildKeys(ctx, change any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeBuildKeys", reflect.TypeOf((*MockJobs)(nil).ChangeBuildKeys), ctx, change)
+}
+
+// ExtensionDenials mocks base method.
+func (m *MockJobs) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockJobsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobs)(nil).ExtensionDenials), ctx)
+}
+
+// ListAgents mocks base method.
+func (m *MockJobs) ListAgents(ctx context.Context) ([]job.AgentInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAgents", ctx)
+	ret0, _ := ret[0].([]job.AgentInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAgents indicates an expected call of ListAgents.
+func (mr *MockJobsMockRecorder) ListAgents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgents", reflect.TypeOf((*MockJobs)(nil).ListAgents), ctx)
+}
+
+// ListComponents mocks base method.
+func (m *MockJobs) ListComponents(ctx context.Context) ([]job.ComponentRegistration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListComponents", ctx)
+	ret0, _ := ret[0].([]job.ComponentRegistration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListComponents indicates an expected call of ListComponents.
+func (mr *MockJobsMockRecorder) ListComponents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListComponents", reflect.TypeOf((*MockJobs)(nil).ListComponents), ctx)
 }
 
 // PutBuildSignature mocks base method.

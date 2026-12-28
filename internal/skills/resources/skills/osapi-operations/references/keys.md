@@ -83,6 +83,14 @@ the signature of the controller key over the build key, so a host that trusts
 the controller key can check the signature with no request. A signature of a
 revoked key is a 409.
 
+The controller does not sign a build with the module of an extension that a
+person disabled in the fleet, at the version of the module: `xbuild --sign` and
+`cluster apply` get a 409 that names the module, who disabled the extension,
+when and why. The controller gets the module from the extensions that the hosts
+report, so a disabled extension that no host has does not stop a signature. A
+signature does not protect against a compromised controller. The controller
+keeps the build key, and it can already run each job as root on each agent.
+
 The pages:
 [`osapi client build key list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/list),
 [`create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/create),
