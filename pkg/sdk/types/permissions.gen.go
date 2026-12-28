@@ -11,6 +11,7 @@ const (
 	PermTraceRead           Permission = "trace:read"
 	PermSecretUse           Permission = "secret:use"
 	PermSecretReveal        Permission = "secret:reveal"
+	PermBuildSign           Permission = "build:sign"
 	PermCertificateRead     Permission = "certificate:read"
 	PermCertificateWrite    Permission = "certificate:write"
 	PermCommandExecute      Permission = "command:execute"
@@ -68,6 +69,8 @@ const (
 	PermAgentRead           Permission = "agent:read"
 	PermAgentWrite          Permission = "agent:write"
 	PermAuditRead           Permission = "audit:read"
+	PermBuildRead           Permission = "build:read"
+	PermBuildWrite          Permission = "build:write"
 	PermCatalogRead         Permission = "catalog:read"
 	PermClusterRead         Permission = "cluster:read"
 	PermClusterWrite        Permission = "cluster:write"
@@ -91,6 +94,7 @@ func (Permission) Values() []Permission {
 		PermTraceRead,
 		PermSecretUse,
 		PermSecretReveal,
+		PermBuildSign,
 		PermCertificateRead,
 		PermCertificateWrite,
 		PermCommandExecute,
@@ -148,6 +152,8 @@ func (Permission) Values() []Permission {
 		PermAgentRead,
 		PermAgentWrite,
 		PermAuditRead,
+		PermBuildRead,
+		PermBuildWrite,
 		PermCatalogRead,
 		PermClusterRead,
 		PermClusterWrite,

@@ -46,7 +46,7 @@ skill.
 | What a setting does, its value, a bad config                                      | [references/config.md](references/config.md)             |
 | Creating or checking a token, a refused request                                   | [references/tokens.md](references/tokens.md)             |
 | A certificate, its expiry or algorithm, a rotation                                | [references/certificates.md](references/certificates.md) |
-| A key, its fingerprint or ID, making or rotating one                              | [references/keys.md](references/keys.md)                 |
+| A key, its fingerprint or ID, making or rotating one, a build key or a signature  | [references/keys.md](references/keys.md)                 |
 | Is it healthy, why a host is missing, a stuck job                                 | [references/health.md](references/health.md)             |
 | Joining a host, its service, removing a host                                      | [references/join.md](references/join.md)                 |
 | Setting up NATS, the controller, a config                                         | [references/setup.md](references/setup.md)               |

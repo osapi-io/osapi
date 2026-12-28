@@ -44,6 +44,7 @@ import (
 	// Registers the routes of every endpoint group that is served.
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/build"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
@@ -91,6 +92,10 @@ type handlerDeps struct {
 	// cluster keeps the Cluster spec, or is nil when the config names no
 	// bucket for it.
 	cluster *clusterspec.Store
+	// buildKey is the build key of this controller, and controllerKey the
+	// controller key, which endorses a build key.
+	buildKey      build.Key
+	controllerKey build.Signer
 }
 
 // handlers returns each REST API handler. The UI handler is only there
@@ -141,6 +146,7 @@ func handlers(
 			reconcilerDeps(d),
 			timelineDeps(d),
 			clusterDeps(d),
+			buildDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
 			dispatch.Deps{JobClient: d.jobs},

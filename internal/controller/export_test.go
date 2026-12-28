@@ -36,11 +36,13 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	buildEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/build"
 	clusterEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
@@ -503,4 +505,25 @@ func ExportExtensionRefusal(
 	jobs jobclient.JobClient,
 ) func(ctx context.Context, name string) (string, error) {
 	return extensionRefusal(jobs)
+}
+
+// ExportStartBuildKey calls startBuildKey.
+func ExportStartBuildKey(
+	ctx context.Context,
+	cfg config.Config,
+	jobs jobclient.JobClient,
+	hostname string,
+	auditLog audit.Writer,
+) (*buildkey.Key, error) {
+	return startBuildKey(ctx, slog.New(slog.DiscardHandler), cfg, jobs, hostname, auditLog)
+}
+
+// ExportBuildDeps calls buildDeps with the job client jobs, the build key
+// key and the controller key controllerKey.
+func ExportBuildDeps(
+	jobs jobclient.JobClient,
+	key buildEndpoint.Key,
+	controllerKey buildEndpoint.Signer,
+) buildEndpoint.Deps {
+	return buildDeps(handlerDeps{jobs: jobs, buildKey: key, controllerKey: controllerKey})
 }

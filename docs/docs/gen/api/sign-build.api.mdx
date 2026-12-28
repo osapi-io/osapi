@@ -1,0 +1,67 @@
+---
+id: sign-build
+title: "Sign a build"
+description: "Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension."
+sidebar_label: "Sign a build"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Sign a build"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/build/signature"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./sign-build.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./sign-build.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

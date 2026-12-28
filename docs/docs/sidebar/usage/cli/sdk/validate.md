@@ -39,8 +39,8 @@ The command prints:
 ```ansi
 $ osapi sdk validate
 [1;38;2;0;213;255mValidation:[0m
-  [38;2;10;143;176mTypes:[0m     36
-  [38;2;10;143;176mServices:[0m  48
+  [38;2;10;143;176mTypes:[0m     39
+  [38;2;10;143;176mServices:[0m  49
   [38;2;10;143;176mPackages:[0m  7
   [38;2;10;143;176mValid:[0m     yes
 ```
@@ -49,8 +49,8 @@ With `--json`, the command prints:
 
 ```json
 {
-  "types": 36,
-  "services": 48,
+  "types": 39,
+  "services": 49,
   "packages": 7,
   "valid": true
 }

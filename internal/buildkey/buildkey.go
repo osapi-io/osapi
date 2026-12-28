@@ -1,0 +1,247 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+// Package buildkey is the key that signs the builds of the fleet: the key of
+// a controller in its key directory, the list of the keys of the fleet, and
+// the bytes that a signature of a build covers.
+package buildkey
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// Prefix names the files of the build key in the key directory of the
+// controller: build.skey and build.pub.
+const Prefix = "build"
+
+// The domain strings that keep the bytes of a signature of a build, and of
+// an endorsement of a build key, apart from each other message that a key
+// of osapi signs.
+const (
+	signatureDomain = "osapi-build-v1"
+	keyDomain       = "osapi-build-key-v1"
+)
+
+// Key is the build key of a controller. Its files are in the key directory
+// of the controller, as the files of the controller key are, and the private
+// key never leaves it.
+type Key struct {
+	mu   sync.RWMutex
+	fs   avfs.VFS
+	dir  string
+	opts []pki.Option
+	keys *pki.Manager
+}
+
+// Load loads the build key of the key directory dir, or makes it when the
+// directory has none. opts are the options of the pki manager, such as
+// pki.WithMaker, through which the make writes the audit entry key.create.
+func Load(
+	ctx context.Context,
+	vfs avfs.VFS,
+	dir string,
+	opts ...pki.Option,
+) (*Key, error) {
+	k := &Key{fs: vfs, dir: dir, opts: opts}
+	m := pki.New(vfs, dir, Prefix, opts...)
+	if err := m.LoadOrGenerate(ctx); err != nil {
+		return nil, err
+	}
+	k.keys = m
+
+	return k, nil
+}
+
+// PublicKey is the public key of the build key.
+func (k *Key) PublicKey() pki.PublicKey {
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+
+	return k.keys.PublicKey()
+}
+
+// Sign signs data with the build key.
+func (k *Key) Sign(
+	data []byte,
+) []byte {
+	k.mu.RLock()
+	defer k.mu.RUnlock()
+
+	return k.keys.Sign(data)
+}
+
+// Make makes a new build key in place of the key of the files. A make that
+// fails keeps the key that signs now.
+func (k *Key) Make(
+	ctx context.Context,
+) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, name := range []string{Prefix + ".skey", Prefix + ".pub"} {
+		err := atomicfile.Remove(ctx, k.fs, filepath.Join(k.dir, name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	m := pki.New(k.fs, k.dir, Prefix, k.opts...)
+	if err := m.LoadOrGenerate(ctx); err != nil {
+		return err
+	}
+	k.keys = m
+
+	return nil
+}
+
+// Enter is list with pub as a key of the controller hostname, made at now,
+// when the list does not have pub, and the entry of pub. A new key has the
+// number after the largest number of the list.
+func Enter(
+	list []types.BuildKey,
+	pub pki.PublicKey,
+	hostname string,
+	now time.Time,
+) ([]types.BuildKey, types.BuildKey) {
+	number := 0
+	for _, k := range list {
+		if slices.Equal(k.PublicKey, pub) {
+			return list, k
+		}
+		number = max(number, k.Number)
+	}
+	k := types.BuildKey{
+		Number: number + 1, Fingerprint: pki.FingerprintOf(pub), Controller: hostname,
+		CreatedAt: now.UTC(), PublicKey: pub,
+	}
+
+	return append(list, k), k
+}
+
+// Signing is the entry of pub in list, when pub signs: the list has it, and
+// it is not revoked.
+func Signing(
+	list []types.BuildKey,
+	pub pki.PublicKey,
+) (types.BuildKey, bool) {
+	for _, k := range list {
+		if slices.Equal(k.PublicKey, pub) && k.RevokedAt.IsZero() {
+			return k, true
+		}
+	}
+
+	return types.BuildKey{}, false
+}
+
+// Marked is list by number, with Signs true on the newest key of each
+// controller that is not revoked.
+func Marked(
+	list []types.BuildKey,
+) []types.BuildKey {
+	out := slices.Clone(list)
+	slices.SortFunc(out, func(a, b types.BuildKey) int { return cmp.Compare(a.Number, b.Number) })
+	newest := map[string]int{}
+	for i, k := range out {
+		out[i].Signs = false
+		if k.RevokedAt.IsZero() {
+			newest[k.Controller] = i
+		}
+	}
+	for _, i := range newest {
+		out[i].Signs = true
+	}
+
+	return out
+}
+
+// Sign is s with its extensions by module, signed with sign, the Sign of a
+// build key: the signature covers Statement of s.
+func Sign(
+	s types.BuildSignature,
+	sign func(data []byte) []byte,
+) types.BuildSignature {
+	s.Extensions = slices.Clone(s.Extensions)
+	slices.SortFunc(s.Extensions, func(a, b types.BuildModule) int {
+		return cmp.Compare(a.Module, b.Module)
+	})
+	s.Signature = sign(Statement(s))
+
+	return s
+}
+
+// Statement is the bytes that a signature of a build covers: the number of
+// the key, the SHA-256 of the binary, who asked for the signature and when,
+// and each module in its order with its version and its hash, after a domain
+// string. Each text is quoted, so no text can end a line.
+func Statement(
+	s types.BuildSignature,
+) []byte {
+	lines := make([]string, 0, 5+len(s.Extensions))
+	lines = append(lines,
+		signatureDomain,
+		"key="+strconv.Itoa(s.Key),
+		"sha256="+strconv.Quote(s.SHA256),
+		"signed_by="+strconv.Quote(s.SignedBy),
+		"signed_at="+s.SignedAt.UTC().Format(time.RFC3339Nano),
+	)
+	for _, m := range s.Extensions {
+		lines = append(lines, "module="+strconv.Quote(m.Module)+" "+
+			strconv.Quote(m.ModuleVersion)+" "+strconv.Quote(m.Sum))
+	}
+
+	return []byte(strings.Join(lines, "\n"))
+}
+
+// Endorse is s with the public key of k, and the endorsement of k by sign,
+// the Sign of the controller key: a host that trusts the controller key
+// trusts k with it.
+func Endorse(
+	s types.BuildSignature,
+	k types.BuildKey,
+	sign func(data []byte) []byte,
+) types.BuildSignature {
+	s.PublicKey = k.PublicKey
+	s.Endorsement = sign(KeyStatement(k.Number, k.PublicKey))
+
+	return s
+}
+
+// KeyStatement is the bytes that an endorsement of a build key covers: its
+// number and its public key, after a domain string.
+func KeyStatement(
+	number int,
+	pub pki.PublicKey,
+) []byte {
+	return []byte(keyDomain + "\nnumber=" + strconv.Itoa(number) +
+		"\nkey=" + pki.FingerprintOf(pub))
+}

@@ -2189,20 +2189,21 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 Permission represents a fine-grained resource:verb permission. Permissions use
 the format "resource:verb" (e.g., "status:read", "command:execute"). Values:
-health:read, trace:read, secret:use, secret:reveal, certificate:read,
-certificate:write, command:execute, command:shell, connectivity:execute,
-directory:read, directory:write, disk:read, dns:read, dns:write, docker:read,
-docker:write, docker:execute, docker:exec, file:read, file:write, group:read,
-group:write, hostname:read, hostname:write, image:read, image:execute,
-image:write, install:read, install:write, interface:read, interface:write,
-load:read, log:read, memory:read, ntp:read, ntp:write, os:read, package:read,
-package:write, pending:read, power:execute, process:read, process:execute,
-schedule:read, schedule:write, service:read, service:write, service:execute,
-status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
-uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
-agent:write, audit:read, catalog:read, cluster:read, cluster:write,
-extension:read, extension:write, job:read, job:write, pki:read, pki:write,
-reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
+health:read, trace:read, secret:use, secret:reveal, build:sign,
+certificate:read, certificate:write, command:execute, command:shell,
+connectivity:execute, directory:read, directory:write, disk:read, dns:read,
+dns:write, docker:read, docker:write, docker:execute, docker:exec, file:read,
+file:write, group:read, group:write, hostname:read, hostname:write, image:read,
+image:execute, image:write, install:read, install:write, interface:read,
+interface:write, load:read, log:read, memory:read, ntp:read, ntp:write, os:read,
+package:read, package:write, pending:read, power:execute, process:read,
+process:execute, schedule:read, schedule:write, service:read, service:write,
+service:execute, status:read, sysctl:read, sysctl:write, timezone:read,
+timezone:write, uptime:read, user:read, user:write, admission:read,
+admission:write, agent:read, agent:write, audit:read, build:read, build:write,
+catalog:read, cluster:read, cluster:write, extension:read, extension:write,
+job:read, job:write, pki:read, pki:write, reconciler:read, reconciler:write,
+secret:read, secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

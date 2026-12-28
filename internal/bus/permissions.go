@@ -416,6 +416,14 @@ const (
 // Only the controller writes it, and the agent role reads it.
 const ExtensionsDeniedKey = "extensions-denied"
 
+// BuildKeysKey is the key of the build keys of the fleet in the reconcile
+// bucket, and BuildSignaturePrefix is the start of the key of the signature
+// of a build, before its SHA-256. Only the controller writes them.
+const (
+	BuildKeysKey         = "build-keys"
+	BuildSignaturePrefix = "build-signature."
+)
+
 // readKeys lets the role read the keys of bucket under prefix, such as
 // agent-config.>, by a direct get, and nothing else of it.
 func (p perms) readKeys(

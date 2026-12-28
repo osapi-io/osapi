@@ -1537,6 +1537,59 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Build",
+          key: "fleet-build",
+          link: {
+            type: "doc",
+            id: "gen/api/build-api-build",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/list-build-keys",
+              label: "List the build keys of the fleet",
+              className: "api-method get",
+              key: "fleet-build-api-build-gen-api-list-build-keys",
+            },
+            {
+              type: "doc",
+              id: "gen/api/create-build-key",
+              label: "Make a build key on the controller",
+              className: "api-method post",
+              key: "fleet-build-api-build-gen-api-create-build-key",
+            },
+            {
+              type: "doc",
+              id: "gen/api/revoke-build-key",
+              label: "Revoke a build key of the fleet",
+              className: "api-method post",
+              key: "fleet-build-api-build-gen-api-revoke-build-key",
+            },
+            {
+              type: "doc",
+              id: "gen/api/rotate-build-key",
+              label: "Rotate the build key of the controller",
+              className: "api-method post",
+              key: "fleet-build-api-build-gen-api-rotate-build-key",
+            },
+            {
+              type: "doc",
+              id: "gen/api/sign-build",
+              label: "Sign a build",
+              className: "api-method post",
+              key: "fleet-build-api-build-gen-api-sign-build",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-build-signature",
+              label: "Get the signature of a build",
+              className: "api-method get",
+              key: "fleet-build-api-build-gen-api-get-build-signature",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Catalog",
           key: "fleet-catalog",
           link: {

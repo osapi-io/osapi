@@ -277,6 +277,16 @@ type JobClient interface {
 	DisableExtension(ctx context.Context, d types.ExtensionDenial) error
 	EnableExtension(ctx context.Context, name string, version string) error
 
+	// The build keys of the fleet, and the signature of each build that a
+	// build key signed. Only the controller writes them.
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+	ChangeBuildKeys(
+		ctx context.Context,
+		change func([]types.BuildKey) ([]types.BuildKey, error),
+	) error
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
+	PutBuildSignature(ctx context.Context, s types.BuildSignature) error
+
 	// ControllerKey is the record of the rotation of the controller's key,
 	// which each agent follows.
 	ControllerKey(ctx context.Context) (pki.ControllerKeyRecord, bool, error)

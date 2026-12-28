@@ -1,0 +1,70 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package build
+
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// Deps is what the build group's handlers use. The controller gives it at
+// startup; a test gives the mocks.
+type Deps struct {
+	// Key is the build key of this controller.
+	Key Key
+	// Jobs reads and writes the build keys of the fleet, and the signature
+	// of each build.
+	Jobs Jobs
+	// Controller signs with the controller key: the endorsement of a build
+	// key.
+	Controller Signer
+	// Hostname is the hostname of this controller.
+	Hostname string
+}
+
+// Key is the build key of this controller, in its key directory.
+type Key interface {
+	// PublicKey is the public key of the build key.
+	PublicKey() pki.PublicKey
+	// Sign signs data with the build key.
+	Sign(data []byte) []byte
+	// Make makes a new build key in place of the key that signs now.
+	Make(ctx context.Context) error
+}
+
+// Jobs is the part of the job client that the group uses: the build keys
+// of the fleet, and the signature of each build.
+type Jobs interface {
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+	ChangeBuildKeys(
+		ctx context.Context,
+		change func([]types.BuildKey) ([]types.BuildKey, error),
+	) error
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
+	PutBuildSignature(ctx context.Context, s types.BuildSignature) error
+}
+
+// Signer signs with the controller key.
+type Signer interface {
+	Sign(data []byte) []byte
+}

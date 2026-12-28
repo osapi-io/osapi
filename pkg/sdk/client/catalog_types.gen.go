@@ -288,6 +288,7 @@ type OperationID string
 // The values of OperationID.
 const (
 	OperationIDAdmitMachine             OperationID = "AdmitMachine"
+	OperationIDCreateBuildKey           OperationID = "CreateBuildKey"
 	OperationIDDeleteCluster            OperationID = "DeleteCluster"
 	OperationIDDeleteFileByName         OperationID = "DeleteFileByName"
 	OperationIDDeleteJobByID            OperationID = "DeleteJobByID"
@@ -322,6 +323,7 @@ const (
 	OperationIDGetAuditExport           OperationID = "GetAuditExport"
 	OperationIDGetAuditLogByID          OperationID = "GetAuditLogByID"
 	OperationIDGetAuditLogs             OperationID = "GetAuditLogs"
+	OperationIDGetBuildSignature        OperationID = "GetBuildSignature"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
 	OperationIDGetExtensions            OperationID = "GetExtensions"
@@ -386,6 +388,7 @@ const (
 	OperationIDGetSecrets               OperationID = "GetSecrets"
 	OperationIDGetTimeline              OperationID = "GetTimeline"
 	OperationIDGetTrace                 OperationID = "GetTrace"
+	OperationIDListBuildKeys            OperationID = "ListBuildKeys"
 	OperationIDListDeadLetters          OperationID = "ListDeadLetters"
 	OperationIDListPKICerts             OperationID = "ListPKICerts"
 	OperationIDListPKITLS               OperationID = "ListPKITLS"
@@ -443,9 +446,12 @@ const (
 	OperationIDRejectMachine            OperationID = "RejectMachine"
 	OperationIDResumeReconciler         OperationID = "ResumeReconciler"
 	OperationIDRetryJobByID             OperationID = "RetryJobByID"
+	OperationIDRevokeBuildKey           OperationID = "RevokeBuildKey"
 	OperationIDRevokeMachine            OperationID = "RevokeMachine"
+	OperationIDRotateBuildKey           OperationID = "RotateBuildKey"
 	OperationIDRotatePKIKey             OperationID = "RotatePKIKey"
 	OperationIDRotatePKINATSCert        OperationID = "RotatePKINATSCert"
 	OperationIDRunReconciler            OperationID = "RunReconciler"
+	OperationIDSignBuild                OperationID = "SignBuild"
 	OperationIDUndrainAgent             OperationID = "UndrainAgent"
 )

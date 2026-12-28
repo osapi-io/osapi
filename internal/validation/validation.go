@@ -132,6 +132,9 @@ var dirModePattern = pattern.New(`^[02]?[0-7]{3}$`)
 // envNamePattern is the name of an environment variable.
 var envNamePattern = pattern.New(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// sha256Pattern is a SHA-256 in hex, as sha256sum prints it.
+var sha256Pattern = pattern.New(`^[0-9a-f]{64}$`)
+
 // natsNamePattern matches a name NATS accepts for a KV or Object Store
 // bucket: letters, digits, underscores, and hyphens. It is the rule nats.go
 // enforces when a bucket is made, so a bad name in the config fails when
@@ -402,6 +405,12 @@ func init() {
 		return extensionNamePattern.MatchString(fl.Field().String())
 	}))
 
+	// sha256_hex validates a SHA-256 in hex, as sha256sum prints it: the
+	// binary of an install, and a build that the fleet signs.
+	register(instance.RegisterValidation("sha256_hex", func(fl validator.FieldLevel) bool {
+		return sha256Pattern.MatchString(fl.Field().String())
+	}))
+
 	// nats_name validates a NATS bucket name or the namespace that prefixes
 	// one.
 	register(instance.RegisterValidation("nats_name", func(fl validator.FieldLevel) bool {
@@ -536,6 +545,7 @@ func init() {
 	rule.Register("resource_name", rule.Pattern(resourceNamePattern.String()))
 	rule.Register("extension_name", rule.Pattern(extensionNamePattern.String()))
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
+	rule.Register("sha256_hex", rule.Pattern(sha256Pattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))
 	rule.Register("image_ref", rule.Pattern(imageRefPattern.String()))
 	rule.Register("dns_name", rule.All(
@@ -786,6 +796,10 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"%q is not the name of an extension, <vendor>.<name>, such as acme.hello",
 			fe.Value(),
 		)
+	},
+	"sha256_hex": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a SHA-256: 64 digits and lowercase letters from a to f",
+			fe.Value())
 	},
 	"nats_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

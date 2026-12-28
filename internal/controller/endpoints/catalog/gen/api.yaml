@@ -465,6 +465,7 @@ components:
       description: An operationId of an operation that needs a permission.
       enum:
         - AdmitMachine
+        - CreateBuildKey
         - DeleteCluster
         - DeleteFileByName
         - DeleteJobByID
@@ -499,6 +500,7 @@ components:
         - GetAuditExport
         - GetAuditLogByID
         - GetAuditLogs
+        - GetBuildSignature
         - GetCatalog
         - GetCluster
         - GetExtensions
@@ -563,6 +565,7 @@ components:
         - GetSecrets
         - GetTimeline
         - GetTrace
+        - ListBuildKeys
         - ListDeadLetters
         - ListPKICerts
         - ListPKITLS
@@ -620,10 +623,13 @@ components:
         - RejectMachine
         - ResumeReconciler
         - RetryJobByID
+        - RevokeBuildKey
         - RevokeMachine
+        - RotateBuildKey
         - RotatePKIKey
         - RotatePKINATSCert
         - RunReconciler
+        - SignBuild
         - UndrainAgent
       type: string
     Permission:
@@ -633,6 +639,7 @@ components:
         - trace:read
         - secret:use
         - secret:reveal
+        - build:sign
         - certificate:read
         - certificate:write
         - command:execute
@@ -690,6 +697,8 @@ components:
         - agent:read
         - agent:write
         - audit:read
+        - build:read
+        - build:write
         - catalog:read
         - cluster:read
         - cluster:write

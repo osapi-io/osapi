@@ -1305,6 +1305,23 @@ func (s *ValidationPublicTestSuite) TestInputRules() {
 				s.Contains(msg, `"1X" is not an environment variable name`)
 			},
 		},
+		{
+			name:  "when a SHA-256 is 64 lowercase hex digits, sha256_hex takes it",
+			tag:   "sha256_hex",
+			field: strings.Repeat("9b", 32),
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a SHA-256 is in capitals, sha256_hex refuses it, and says why",
+			tag:   "sha256_hex",
+			field: strings.Repeat("9B", 32),
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is not a SHA-256: 64 digits and lowercase letters from a to f")
+			},
+		},
 	}
 
 	for _, tt := range tests {

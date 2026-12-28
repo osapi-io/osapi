@@ -32,7 +32,6 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
-	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -67,10 +66,6 @@ var installHost = append(slices.Clone(exampleHost),
 	behavior.Exists("/etc/passwd",
 		"root:x:0:0:root:/root:/bin/sh\nosapi:x:999:999::/nonexistent:/usr/sbin/nologin\n"),
 )
-
-// sumPattern is a SHA-256 in hex, as sha256sum prints it, and as the step
-// install takes it.
-const sumPattern = `^[0-9a-f]{64}$`
 
 // sixLabels are more labels than the config of an agent takes.
 var sixLabels = map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6"}
@@ -119,9 +114,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(types.AreaSoftware),
 	behavior.CLI,
-	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
-		func(t behavior.Target) { t.Pattern(sumPattern) },
-		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
 	// nats_files is the rule of --nats-auth of osapi install, which has no
 	// field of a request.
 	behavior.Validator("nats_files", validRemoteFiles,

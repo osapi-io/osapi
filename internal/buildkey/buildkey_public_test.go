@@ -1,0 +1,540 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package buildkey_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+type BuildKeyPublicTestSuite struct {
+	suite.Suite
+}
+
+// at is the time of the keys and the signatures of the tests.
+var at = time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+
+// errBoom is an error of a maker.
+var errBoom = errors.New("boom")
+
+// maker is a pki.Maker that writes the key, and records each name that it
+// makes in made.
+func maker(
+	made *[]string,
+) pki.Maker {
+	return func(
+		ctx context.Context,
+		_ string,
+		_ string,
+		_ string,
+		target string,
+		_ string,
+		write func(ctx context.Context) error,
+	) error {
+		*made = append(*made, target)
+
+		return write(ctx)
+	}
+}
+
+// loaded is a build key in /keys of a new memfs.
+func (s *BuildKeyPublicTestSuite) loaded(
+	opts ...pki.Option,
+) (*buildkey.Key, avfs.VFS) {
+	fs := memfs.New()
+	k, err := buildkey.Load(context.Background(), fs, "/keys", opts...)
+	s.Require().NoError(err)
+
+	return k, fs
+}
+
+func (s *BuildKeyPublicTestSuite) TestLoad() {
+	tests := []struct {
+		name         string
+		setup        func(fs avfs.VFS)
+		validateFunc func(k *buildkey.Key, fs avfs.VFS, made []string, err error)
+	}{
+		{
+			name:  "when the directory has no key, it makes build.skey and build.pub through the maker",
+			setup: func(avfs.VFS) {},
+			validateFunc: func(k *buildkey.Key, fs avfs.VFS, made []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"build"}, made)
+				pub, err := fs.ReadFile("/keys/build.pub")
+				s.Require().NoError(err)
+				got, err := pki.ParsePublicKeyPEM(pub)
+				s.Require().NoError(err)
+				s.Equal(k.PublicKey(), got)
+				_, err = fs.Stat("/keys/build.skey")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the directory has the key, it loads it, and makes none",
+			setup: func(fs avfs.VFS) {
+				_, err := buildkey.Load(context.Background(), fs, "/keys")
+				s.Require().NoError(err)
+			},
+			validateFunc: func(k *buildkey.Key, fs avfs.VFS, made []string, err error) {
+				s.Require().NoError(err)
+				s.Empty(made)
+				pub, err := fs.ReadFile("/keys/build.pub")
+				s.Require().NoError(err)
+				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
+			},
+		},
+		{
+			name: "when the directory has only the private key, it is an error",
+			setup: func(fs avfs.VFS) {
+				s.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				s.Require().NoError(fs.WriteFile("/keys/build.skey", []byte{1, 2}, 0o600))
+			},
+			validateFunc: func(k *buildkey.Key, _ avfs.VFS, _ []string, err error) {
+				s.Error(err)
+				s.Nil(k)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			tc.setup(fs)
+			var made []string
+
+			k, err := buildkey.Load(context.Background(), fs, "/keys", pki.WithMaker(maker(&made)))
+
+			tc.validateFunc(k, fs, made, err)
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestPublicKey() {
+	tests := []struct {
+		name         string
+		validateFunc func(k *buildkey.Key, fs avfs.VFS)
+	}{
+		{
+			name: "when the key is loaded, it is the key of build.pub",
+			validateFunc: func(k *buildkey.Key, fs avfs.VFS) {
+				pub, err := fs.ReadFile("/keys/build.pub")
+				s.Require().NoError(err)
+				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			k, fs := s.loaded()
+
+			tc.validateFunc(k, fs)
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestKeySign() {
+	tests := []struct {
+		name         string
+		data         []byte
+		validateFunc func(k *buildkey.Key, sig []byte)
+	}{
+		{
+			name: "when it signs, the public key verifies the signature of the data",
+			data: []byte("data"),
+			validateFunc: func(k *buildkey.Key, sig []byte) {
+				s.True(pki.Verified(k.PublicKey(), []byte("data"), sig))
+				s.False(pki.Verified(k.PublicKey(), []byte("other"), sig))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			k, _ := s.loaded()
+
+			tc.validateFunc(k, k.Sign(tc.data))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestMake() {
+	tests := []struct {
+		name         string
+		failMaker    bool
+		setup        func(fs avfs.VFS)
+		validateFunc func(k *buildkey.Key, old pki.PublicKey, fs avfs.VFS, made []string, err error)
+	}{
+		{
+			name:  "when it makes a key, the files and the key that signs are the new key",
+			setup: func(avfs.VFS) {},
+			validateFunc: func(k *buildkey.Key, old pki.PublicKey, fs avfs.VFS, made []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"build", "build"}, made)
+				s.NotEqual(old, k.PublicKey())
+				pub, err := fs.ReadFile("/keys/build.pub")
+				s.Require().NoError(err)
+				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
+				s.True(pki.Verified(k.PublicKey(), []byte("data"), k.Sign([]byte("data"))))
+			},
+		},
+		{
+			name: "when the files are gone, it makes a key",
+			setup: func(fs avfs.VFS) {
+				s.Require().NoError(fs.Remove("/keys/build.skey"))
+				s.Require().NoError(fs.Remove("/keys/build.pub"))
+			},
+			validateFunc: func(k *buildkey.Key, old pki.PublicKey, _ avfs.VFS, _ []string, err error) {
+				s.Require().NoError(err)
+				s.NotEqual(old, k.PublicKey())
+			},
+		},
+		{
+			name: "when a file does not go, it keeps the key that signs, and it is the error",
+			setup: func(fs avfs.VFS) {
+				s.Require().NoError(fs.Remove("/keys/build.pub"))
+				s.Require().NoError(fs.MkdirAll("/keys/build.pub/x", 0o700))
+			},
+			validateFunc: func(k *buildkey.Key, old pki.PublicKey, _ avfs.VFS, _ []string, err error) {
+				s.Error(err)
+				s.Equal(old, k.PublicKey())
+			},
+		},
+		{
+			name:      "when the new key is not made, it keeps the key that signs, and it is the error",
+			failMaker: true,
+			setup:     func(avfs.VFS) {},
+			validateFunc: func(k *buildkey.Key, old pki.PublicKey, _ avfs.VFS, _ []string, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Equal(old, k.PublicKey())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var made []string
+			write := maker(&made)
+			// The maker of the row that fails writes the first key only.
+			fail := func(
+				ctx context.Context, name, path, action, target, summary string,
+				w func(ctx context.Context) error,
+			) error {
+				if tc.failMaker && len(made) > 0 {
+					return errBoom
+				}
+
+				return write(ctx, name, path, action, target, summary, w)
+			}
+			k, fs := s.loaded(pki.WithMaker(fail))
+			old := k.PublicKey()
+			tc.setup(fs)
+
+			err := k.Make(context.Background())
+
+			tc.validateFunc(k, old, fs, made, err)
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestEnter() {
+	pub := pki.PublicKey{1, 9, 9}
+	key1 := types.BuildKey{Number: 1, Controller: "ops-01", PublicKey: []byte{1, 1}}
+	key3 := types.BuildKey{Number: 3, Controller: "ops-02", PublicKey: []byte{1, 3}}
+	tests := []struct {
+		name         string
+		list         []types.BuildKey
+		validateFunc func(list []types.BuildKey, k types.BuildKey)
+	}{
+		{
+			name: "when the fleet has no key, the key is number 1",
+			validateFunc: func(list []types.BuildKey, k types.BuildKey) {
+				want := types.BuildKey{
+					Number: 1, Fingerprint: pki.FingerprintOf(pub), Controller: "ops-09",
+					CreatedAt: at, PublicKey: pub,
+				}
+				s.Equal(want, k)
+				s.Equal([]types.BuildKey{want}, list)
+			},
+		},
+		{
+			name: "when the fleet has keys, the key has the number after the largest",
+			list: []types.BuildKey{key3, key1},
+			validateFunc: func(list []types.BuildKey, k types.BuildKey) {
+				s.Equal(4, k.Number)
+				s.Equal([]types.BuildKey{key3, key1, k}, list)
+			},
+		},
+		{
+			name: "when the list has the key, it is the same list and its entry",
+			list: []types.BuildKey{key1, {Number: 2, PublicKey: pub}},
+			validateFunc: func(list []types.BuildKey, k types.BuildKey) {
+				s.Equal(types.BuildKey{Number: 2, PublicKey: pub}, k)
+				s.Len(list, 2)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(
+				buildkey.Enter(tc.list, pub, "ops-09", at.In(time.FixedZone("x", 3600))),
+			)
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestSigning() {
+	pub := pki.PublicKey{1, 9, 9}
+	tests := []struct {
+		name         string
+		list         []types.BuildKey
+		validateFunc func(k types.BuildKey, ok bool)
+	}{
+		{
+			name: "when the list has the key, and it is not revoked, it signs",
+			list: []types.BuildKey{{Number: 1, PublicKey: []byte{1}}, {Number: 2, PublicKey: pub}},
+			validateFunc: func(k types.BuildKey, ok bool) {
+				s.True(ok)
+				s.Equal(2, k.Number)
+			},
+		},
+		{
+			name: "when the key is revoked, it does not sign",
+			list: []types.BuildKey{{Number: 2, PublicKey: pub, RevokedAt: at}},
+			validateFunc: func(_ types.BuildKey, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name: "when the list does not have the key, it does not sign",
+			list: []types.BuildKey{{Number: 1, PublicKey: []byte{1}}},
+			validateFunc: func(_ types.BuildKey, ok bool) {
+				s.False(ok)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(buildkey.Signing(tc.list, pub))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestMarked() {
+	tests := []struct {
+		name         string
+		list         []types.BuildKey
+		validateFunc func(got []types.BuildKey)
+	}{
+		{
+			name: "when each controller has keys, its newest key that is not revoked signs, " +
+				"by number",
+			list: []types.BuildKey{
+				{Number: 3, Controller: "ops-01", RevokedAt: at},
+				{Number: 2, Controller: "ops-01", Signs: true},
+				{Number: 1, Controller: "ops-01"},
+				{Number: 4, Controller: "ops-02"},
+			},
+			validateFunc: func(got []types.BuildKey) {
+				s.Equal([]types.BuildKey{
+					{Number: 1, Controller: "ops-01"},
+					{Number: 2, Controller: "ops-01", Signs: true},
+					{Number: 3, Controller: "ops-01", RevokedAt: at},
+					{Number: 4, Controller: "ops-02", Signs: true},
+				}, got)
+			},
+		},
+		{
+			name: "when each key of a controller is revoked, none of its keys signs",
+			list: []types.BuildKey{{Number: 1, Controller: "ops-01", RevokedAt: at, Signs: true}},
+			validateFunc: func(got []types.BuildKey) {
+				s.False(got[0].Signs)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(buildkey.Marked(tc.list))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestSign() {
+	raid := types.BuildModule{Module: "github.com/acme/gohai-raid", ModuleVersion: "v1.2.0"}
+	backup := types.BuildModule{
+		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:abc=",
+	}
+	tests := []struct {
+		name         string
+		in           types.BuildSignature
+		validateFunc func(in types.BuildSignature, got types.BuildSignature, pub pki.PublicKey)
+	}{
+		{
+			name: "when it signs, the extensions are by module, and the key verifies the statement",
+			in: types.BuildSignature{
+				Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at,
+				Extensions: []types.BuildModule{backup, raid},
+			},
+			validateFunc: func(in types.BuildSignature, got types.BuildSignature, pub pki.PublicKey) {
+				s.Equal([]types.BuildModule{raid, backup}, got.Extensions)
+				s.Equal([]types.BuildModule{backup, raid}, in.Extensions)
+				s.True(pki.Verified(pub, buildkey.Statement(got), got.Signature))
+				other := got
+				other.SHA256 = "0000"
+				s.False(pki.Verified(pub, buildkey.Statement(other), got.Signature))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			k, _ := s.loaded()
+
+			tc.validateFunc(tc.in, buildkey.Sign(tc.in, k.Sign), k.PublicKey())
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestStatement() {
+	base := types.BuildSignature{Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at}
+	tests := []struct {
+		name         string
+		in           types.BuildSignature
+		validateFunc func(got []byte)
+	}{
+		{
+			name: "when the build has no extension, it is the key, the SHA-256, the signer and " +
+				"the time",
+			in: base,
+			validateFunc: func(got []byte) {
+				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nsigned_by=\"alice\"\n"+
+					"signed_at=2026-12-27T10:00:00Z", string(got))
+			},
+		},
+		{
+			name: "when the build has extensions, each is a line, and a text cannot end a line",
+			in: types.BuildSignature{
+				Key:      2,
+				SHA256:   "9b74",
+				SignedBy: "alice\nmodule=x",
+				SignedAt: at.In(time.FixedZone("x", 3600)),
+				Extensions: []types.BuildModule{{
+					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:abc=",
+				}},
+			},
+			validateFunc: func(got []byte) {
+				s.Equal("osapi-build-v1\nkey=2\nsha256=\"9b74\"\nsigned_by=\"alice\\nmodule=x\"\n"+
+					"signed_at=2026-12-27T10:00:00Z\n"+
+					"module=\"github.com/acme/osapi-backup\" \"v0.4.0\" \"h1:abc=\"", string(got))
+			},
+		},
+		{
+			name: "when the signature has a public key and an endorsement, they are not in it",
+			in: types.BuildSignature{
+				Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at,
+				PublicKey: []byte{1}, Endorsement: []byte{2}, Signature: []byte{3},
+			},
+			validateFunc: func(got []byte) {
+				s.Equal(string(buildkey.Statement(base)), string(got))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(buildkey.Statement(tc.in))
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestEndorse() {
+	tests := []struct {
+		name         string
+		validateFunc func(got types.BuildSignature, k types.BuildKey, controller *buildkey.Key)
+	}{
+		{
+			name: "when the controller key endorses the build key, it verifies the number and " +
+				"the public key",
+			validateFunc: func(got types.BuildSignature, k types.BuildKey, controller *buildkey.Key) {
+				s.Equal(k.PublicKey, got.PublicKey)
+				s.Equal("9b74", got.SHA256)
+				s.True(pki.Verified(controller.PublicKey(),
+					buildkey.KeyStatement(2, k.PublicKey), got.Endorsement))
+				s.False(pki.Verified(controller.PublicKey(),
+					buildkey.KeyStatement(3, k.PublicKey), got.Endorsement))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			controller, _ := s.loaded()
+			build, _ := s.loaded()
+			k := types.BuildKey{Number: 2, PublicKey: build.PublicKey()}
+
+			got := buildkey.Endorse(
+				types.BuildSignature{Key: 2, SHA256: "9b74"},
+				k,
+				controller.Sign,
+			)
+
+			tc.validateFunc(got, k, controller)
+		})
+	}
+}
+
+func (s *BuildKeyPublicTestSuite) TestKeyStatement() {
+	pub := pki.PublicKey{1, 2, 3}
+	tests := []struct {
+		name         string
+		number       int
+		validateFunc func(got []byte)
+	}{
+		{
+			name:   "when it is a key, it is the number and the fingerprint of the key",
+			number: 2,
+			validateFunc: func(got []byte) {
+				s.Equal("osapi-build-key-v1\nnumber=2\nkey="+pki.FingerprintOf(pub), string(got))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(buildkey.KeyStatement(tc.number, pub))
+		})
+	}
+}
+
+func TestBuildKeyPublicTestSuite(t *testing.T) { suite.Run(t, new(BuildKeyPublicTestSuite)) }
