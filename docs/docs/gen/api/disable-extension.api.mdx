@@ -1,0 +1,69 @@
+---
+id: disable-extension
+title: "Disable an extension in the fleet"
+description: "Puts the extension on the deny list of the fleet, with the subject of the token, the time and the reason. The controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its gohai collector. A version disables only that module version. The code is still in each binary, and its init runs at the start: the switch stops osapi from calling the extension, and it is not a defence against a malicious one."
+sidebar_label: "Disable an extension in the fleet"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Disable an extension in the fleet"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/extension/{name}/disable"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Puts the extension on the deny list of the fleet, with the subject of the token, the time and the reason. The controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its gohai collector. A version disables only that module version. The code is still in each binary, and its init runs at the start: the switch stops osapi from calling the extension, and it is not a defence against a malicious one.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./disable-extension.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./disable-extension.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./disable-extension.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

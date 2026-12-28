@@ -1067,6 +1067,31 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 		},
 		{
+			name: "when the agent reports its extensions and gohai, the info has them",
+			setupClient: func() *client.Client {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.server1"}, nil)
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte(`{"machine_id":"abc123",` +
+					`"hostname":"server1","gohai_version":"v1.33.0","extensions":[{` +
+					`"name":"acme.backup","kind":"behavior","module":"github.com/acme/osapi-backup",` +
+					`"module_version":"v0.4.0","sum":"h1:a="}]}`))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.server1").
+					Return(entry, nil)
+				return s.newClientWithAllKVs("registry", "", "")
+			},
+			validateFunc: func(agents []job.AgentInfo) {
+				s.Require().Len(agents, 1)
+				s.Equal("v1.33.0", agents[0].GohaiVersion)
+				s.Equal([]types.Extension{{
+					Name: "acme.backup", Kind: types.ExtensionBehavior,
+					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:a=",
+				}}, agents[0].Extensions)
+			},
+		},
+		{
 			name: "when Get fails for a key continues to next",
 			setupClient: func() *client.Client {
 				s.mockNATSClient.EXPECT().

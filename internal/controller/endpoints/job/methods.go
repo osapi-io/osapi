@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -216,6 +217,9 @@ func Retry(
 	if _, err := Sendable(ctx, qj); err != nil {
 		return CreateJobResponse{}, err
 	}
+	if err := enabled(ctx, d, qj); err != nil {
+		return CreateJobResponse{}, err
+	}
 
 	result, err := d.Jobs.RetryJob(ctx, in.ID, in.Body.TargetHostname)
 	if apierr.IsMissing(err) {
@@ -253,6 +257,30 @@ func visible(
 	}
 
 	return qj, nil
+}
+
+// enabled refuses qj when it runs a behavior of an extension that a person
+// disabled in the fleet, at the module version of this controller, as the
+// route of the behavior refuses it.
+func enabled(
+	ctx context.Context,
+	d Deps,
+	qj *job.QueuedJob,
+) error {
+	op, _ := qj.Operation["type"].(string)
+	name, _, _ := behavior.SplitOperation(strings.TrimPrefix(op, job.CategoryBehavior+"."))
+	if !strings.Contains(name, ".") {
+		return nil
+	}
+	denials, err := d.Jobs.ExtensionDenials(ctx)
+	if err != nil {
+		return endpoint.Internal("the deny list of the extensions does not read", err)
+	}
+	if why := extensions.Refusal(denials, name, extensions.VersionOf(name)); why != "" {
+		return endpoint.Errorf(ErrDisabled, "job %s: %s", qj.ID, why)
+	}
+
+	return nil
 }
 
 // Sendable is the method of the operation of qj, when the token of ctx may

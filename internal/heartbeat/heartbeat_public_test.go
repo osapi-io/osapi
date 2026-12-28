@@ -148,6 +148,32 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			},
 		},
 		{
+			name: "when the component has extensions, the registration has them and gohai",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "controller", Process: s.mockProcess, SubComponents: none,
+				Extensions: []types.Extension{{
+					Name: "acme.backup", Kind: types.ExtensionEndpoint,
+					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+				}},
+				GohaiVersion: "v1.33.0",
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "controller.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Equal([]types.Extension{{
+					Name: "acme.backup", Kind: types.ExtensionEndpoint,
+					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+				}}, reg.Extensions)
+				s.Equal("v1.33.0", reg.GohaiVersion)
+			},
+		},
+		{
 			name: "when the process has loops and a machine ID, the registration has them",
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",

@@ -306,7 +306,8 @@ func buildRegistry(
 	// Each builds its own provider for this platform from what it declares.
 	h := newBehaviorHost(e, facts)
 	behaviorProviders := BuildBehaviorProviders(h, e.log)
-	r.Register(job.CategoryBehavior, NewBehaviorProcessor(behaviorProviders, e.log))
+	r.Register(job.CategoryBehavior,
+		NewBehaviorProcessor(behaviorProviders, e.log, facts.refused))
 
 	return r
 }

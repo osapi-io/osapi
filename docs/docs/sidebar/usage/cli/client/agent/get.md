@@ -29,6 +29,9 @@ $ osapi client agent get --hostname web-01
   [38;2;176;48;176mLabels:[0m             group:web
   [38;2;176;48;176mAge:[0m                2d 3h
   [38;2;176;48;176mVersion:[0m            v1.4.0
+  [38;2;176;48;176mExtensions:[0m         3 differs
+  [38;2;176;48;176mExtensions differ:[0m  yes
+  [38;2;176;48;176mGohai version:[0m      v1.33.0
   [38;2;176;48;176mFIPS:[0m               off
   [38;2;176;48;176mFIPS mode:[0m          off
   [38;2;176;48;176mFIPS approved:[0m      no
@@ -49,39 +52,46 @@ $ osapi client agent get --hostname web-01
   [38;2;176;143;0m15 min:[0m  0.25
 
 [1;38;2;255;209;0mOS:[0m
-  [38;2;58;143;20mDistribution:[0m  Ubuntu
-  [38;2;58;143;20mVersion:[0m       24.04
-  [38;2;58;143;20mFamily:[0m        debian
+  [38;2;176;143;0mDistribution:[0m  Ubuntu
+  [38;2;176;143;0mVersion:[0m       24.04
+  [38;2;176;143;0mFamily:[0m        debian
 
-[1;38;2;69;174;23mCrypto:[0m
-  [38;2;58;143;20mGo:[0m         go1.27.3
-  [38;2;58;143;20mModule:[0m     v1.0.0
-  [38;2;58;143;20mMode:[0m       off
-  [38;2;58;143;20mOnly mode:[0m  no
-  [38;2;58;143;20mGaps:[0m       FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it, metrics: crypto/tls may negotiate a suite or group that is not approved
+[1;38;2;69;174;23mExtension list (4):[0m
+  [38;2;58;143;20mNAME         [0m[38;2;58;143;20mKIND       [0m[38;2;58;143;20mMODULE                        [0m[38;2;58;143;20mMODULE VERSION  [0m[38;2;58;143;20mSUM STATUS  [0m[38;2;58;143;20mDIFFERS                    [0m[38;2;58;143;20mDISABLED[0m
+  [1macme.raid[0m    collector  github.com/acme/gohai-raid    v1.2.0          verified
+  [1macme.backup[0m  behavior   github.com/acme/osapi-backup  v0.4.0          private     the controller has v0.5.0  v0.4.0 alice 2026-01-15 09:00:00 it deletes the wrong backups
+  [1macme.tape[0m    collector  github.com/acme/gohai-tape    v0.1.0          devel       only on this agent
+  [1macme.disk[0m    behavior   github.com/acme/osapi-disk                                only on the controller
 
-[1;38;2;107;92;255mListeners (1):[0m
-  [38;2;89;76;216mNAME     [0m[38;2;89;76;216mTLS  [0m[38;2;89;76;216mMIN VERSION  [0m[38;2;89;76;216mSUITES                                                [0m[38;2;89;76;216mGROUPS              [0m[38;2;89;76;216mAPPROVED[0m
+[1;38;2;107;92;255mCrypto:[0m
+  [38;2;89;76;216mGo:[0m         go1.27.3
+  [38;2;89;76;216mModule:[0m     v1.0.0
+  [38;2;89;76;216mMode:[0m       off
+  [38;2;89;76;216mOnly mode:[0m  no
+  [38;2;89;76;216mGaps:[0m       FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it, metrics: crypto/tls may negotiate a suite or group that is not approved
+
+[1;38;2;0;213;255mListeners (1):[0m
+  [38;2;10;143;176mNAME     [0m[38;2;10;143;176mTLS  [0m[38;2;10;143;176mMIN VERSION  [0m[38;2;10;143;176mSUITES                                                [0m[38;2;10;143;176mGROUPS              [0m[38;2;10;143;176mAPPROVED[0m
   [1mmetrics[0m  yes  TLS 1.2      TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256  crypto/tls default  no
 
-[1;38;2;0;213;255mAlgorithms (3):[0m
-  [38;2;10;143;176mNAME                                  [0m[38;2;10;143;176mALGORITHM                             [0m[38;2;10;143;176mSTANDARD                                      [0m[38;2;10;143;176mVERDICT[0m
+[1;38;2;255;0;255mAlgorithms (3):[0m
+  [38;2;176;48;176mNAME                                  [0m[38;2;176;48;176mALGORITHM                             [0m[38;2;176;48;176mSTANDARD                                      [0m[38;2;176;48;176mVERDICT[0m
   [1mjob, join and admission signatures[0m    Ed25519 and ML-DSA-65                 FIPS 186-5, FIPS 204                          [38;2;103;234;147mapproved in FIPS mode[0m
   [1msecrets sealed to agents[0m              HPKE MLKEM768-P256, then AES-256-GCM  FIPS 203, SP 800-56A, SP 800-56C, SP 800-38D  [38;2;103;234;147mapproved in FIPS mode[0m
   [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       FIPS 186-5                                    [38;2;103;234;147mapproved in FIPS mode[0m
 
-[1;38;2;255;0;255mNATS:[0m
-  [38;2;176;143;0mConfigured:[0m  tls://nats.example.com:4222
-  [38;2;176;143;0mURL:[0m         tls://nats.example.com:4222
-  [38;2;176;143;0mServer:[0m      nats-1
-  [38;2;176;143;0mServer ID:[0m   NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267
-  [38;2;176;143;0mAddr:[0m        192.0.2.11:4222
-  [38;2;176;143;0mVersion:[0m     2.15.3
+[1;38;2;255;209;0mNATS:[0m
+  [38;2;58;143;20mConfigured:[0m  tls://nats.example.com:4222
+  [38;2;58;143;20mURL:[0m         tls://nats.example.com:4222
+  [38;2;58;143;20mServer:[0m      nats-1
+  [38;2;58;143;20mServer ID:[0m   NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267
+  [38;2;58;143;20mAddr:[0m        192.0.2.11:4222
+  [38;2;58;143;20mVersion:[0m     2.15.3
 
-[1;38;2;255;209;0mMemory:[0m
-  [38;2;176;143;0mTotal:[0m  8.0 GB
-  [38;2;176;143;0mFree:[0m   5.0 GB
-  [38;2;176;143;0mUsed:[0m   3.0 GB
+[1;38;2;69;174;23mMemory:[0m
+  [38;2;58;143;20mTotal:[0m  8.0 GB
+  [38;2;58;143;20mFree:[0m   5.0 GB
+  [38;2;58;143;20mUsed:[0m   3.0 GB
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -108,6 +118,50 @@ With `--json`, the API's response:
     "family": "debian"
   },
   "version": "v1.4.0",
+  "extension_count": "3 differs",
+  "extensions_differ": true,
+  "gohai_version": "v1.33.0",
+  "extensions": [
+    {
+      "name": "acme.raid",
+      "kind": "collector",
+      "module": "github.com/acme/gohai-raid",
+      "module_version": "v1.2.0",
+      "sum": "h1:Hq0e0ftbNvd7vCMBkD3jWl0HhD1a7rfiVnKmNDb3jHQ=",
+      "sum_status": "verified"
+    },
+    {
+      "name": "acme.backup",
+      "kind": "behavior",
+      "module": "github.com/acme/osapi-backup",
+      "module_version": "v0.4.0",
+      "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
+      "sum_status": "private",
+      "differs": "the controller has v0.5.0",
+      "disabled": {
+        "name": "acme.backup",
+        "version": "v0.4.0",
+        "by": "alice",
+        "at": "2026-01-15T09:00:00Z",
+        "reason": "it deletes the wrong backups"
+      }
+    },
+    {
+      "name": "acme.tape",
+      "kind": "collector",
+      "module": "github.com/acme/gohai-tape",
+      "module_version": "v0.1.0",
+      "sum_status": "devel",
+      "differs": "only on this agent"
+    },
+    {
+      "name": "acme.disk",
+      "kind": "behavior",
+      "module": "github.com/acme/osapi-disk",
+      "module_version": "",
+      "differs": "only on the controller"
+    }
+  ],
   "fips": "off",
   "fips_mode": "off",
   "fips_approved": false,

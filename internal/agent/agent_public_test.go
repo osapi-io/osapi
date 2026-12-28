@@ -150,11 +150,13 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 }
 
 // loopReads allows the reads of the loops of an agent that Start runs: its
-// drain flag, its config and the key of the controller, which are not there.
+// drain flag, its config, the deny list of the extensions and the key of the
+// controller, which are not there.
 func loopReads(
 	jobs *mocks.MockJobClient,
 ) {
 	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil).AnyTimes()
 	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
 	jobs.EXPECT().ControllerKey(gomock.Any()).
@@ -787,31 +789,6 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
-			name: "when the loops cannot start, it is the error, and the agent is not ready",
-			setupFunc: func() *agent.Agent {
-				s.mockJobClient.EXPECT().
-					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
-					Return(nil).
-					Times(6)
-				s.mockJobClient.EXPECT().
-					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(context.Canceled).
-					Times(6)
-				agent.SetNewManagerFn(func(
-					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
-				) (*reconciler.Manager, error) {
-					return nil, errors.New("no handler")
-				})
-
-				return s.buildAgent()
-			},
-			wantErr: "make the loops of the agent: no handler",
-			stopFunc: func(a *agent.Agent) {
-				s.Error(a.IsReady(context.Background()))
-				a.Stop(context.Background())
-			},
-		},
-		{
 			name: "stop times out when agents are slow to finish",
 			setupFunc: func() *agent.Agent {
 				// Start and Stop write started and stopped to the timeline.
@@ -850,6 +827,68 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// The agent ends before TearDownSubTest puts back what its loops
 				// read.
 				close(blockCh)
+				a.Stop(context.Background())
+			},
+		},
+		{
+			name: "when the loops cannot start, it is the error, and the agent is not ready, " +
+				"but it read the deny list before them",
+			setupFunc: func() *agent.Agent {
+				// New mocks: the rows above allow each read of the deny list.
+				s.SetupTest()
+				s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).
+					Return([]types.ExtensionDenial{{Name: "acme.raid", Reason: "a bug", By: "alice"}}, nil)
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(6)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+				agent.SetNewManagerFn(func(
+					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
+				) (*reconciler.Manager, error) {
+					return nil, errors.New("no handler")
+				})
+
+				return s.buildAgent()
+			},
+			wantErr: "make the loops of the agent: no handler",
+			stopFunc: func(a *agent.Agent) {
+				s.Error(a.IsReady(context.Background()))
+				s.Contains(agent.ExportRefused(a, "acme.raid"), "disabled in the fleet, by alice")
+				a.Stop(context.Background())
+			},
+		},
+		{
+			name: "when the deny list does not read at the start, the agent runs no extension",
+			setupFunc: func() *agent.Agent {
+				// New mocks: the rows above allow each read of the deny list.
+				s.SetupTest()
+				s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).
+					Return(nil, errors.New("timeout"))
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(6)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+				agent.SetNewManagerFn(func(
+					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
+				) (*reconciler.Manager, error) {
+					return nil, errors.New("no handler")
+				})
+
+				return s.buildAgent()
+			},
+			wantErr: "make the loops of the agent: no handler",
+			stopFunc: func(a *agent.Agent) {
+				s.Error(a.IsReady(context.Background()))
+				s.Equal("the agent has not read the deny list of the extensions",
+					agent.ExportRefused(a, "acme.raid"))
 				a.Stop(context.Background())
 			},
 		},

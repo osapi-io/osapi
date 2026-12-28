@@ -34,12 +34,12 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrNotFound is a name that no extension of the binary has.
@@ -47,26 +47,21 @@ var ErrNotFound = errors.New("no such extension")
 
 // List is each extension of this binary.
 func List(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	_ ListInput,
 ) (ListOutput, error) {
-	items, err := d.Items()
-
-	return ListOutput{Items: items}, err
+	return ListOutput{Items: d.Extensions(ctx)}, nil
 }
 
 // Get is the extension of this binary with the name of in.
 func Get(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in GetInput,
 ) (GetOutput, error) {
-	items, err := d.Items()
-	if err != nil {
-		return GetOutput{}, err
-	}
-	i := slices.IndexFunc(items, func(it collectors.Item) bool { return it.Name == in.Name })
+	items := d.Extensions(ctx)
+	i := slices.IndexFunc(items, func(it types.Extension) bool { return it.Name == in.Name })
 	if i < 0 {
 		return GetOutput{}, fmt.Errorf(
 			"%w: %s; osapi extension list has each one", ErrNotFound, in.Name)
@@ -74,11 +69,11 @@ func Get(
 	it := items[i]
 	out := GetOutput{
 		Name: it.Name, Kind: it.Kind, Module: it.Module, ModuleVersion: it.ModuleVersion,
-		More: []Step{},
+		Sum: it.Sum, SumStatus: it.SumStatus, More: []Step{},
 	}
-	dsl := "osapi dsl " + it.Kind
+	dsl := "osapi dsl " + string(it.Kind)
 	switch it.Kind {
-	case kindCollector:
+	case types.ExtensionCollector:
 		specs, err := d.CollectorSpecs()
 		if err != nil {
 			return GetOutput{}, err
@@ -91,7 +86,7 @@ func Get(
 		}
 
 		return out, nil
-	case kindBehavior:
+	case types.ExtensionBehavior:
 		out.Privileged = behavior.Lookup(it.Name).ReachesRoot()
 		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
 	}
@@ -112,14 +107,11 @@ func Spec(
 // Validate is each problem of each extension of this binary, by the rules
 // of its kind. It fails when one breaks a rule.
 func Validate(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	_ ValidateInput,
 ) (ValidateOutput, error) {
-	items, err := d.Items()
-	if err != nil {
-		return ValidateOutput{}, err
-	}
+	items := d.Extensions(ctx)
 	var problems []Problem
 	for _, p := range d.CollectorProblems() {
 		problems = append(problems, Problem{
@@ -130,26 +122,31 @@ func Validate(
 			Fix:       p.Fix,
 		})
 	}
-	for _, p := range parts() {
-		switch p.kind {
-		case kindBehavior:
-			for _, b := range behavior.ValidateBehavior(behavior.Lookup(p.name)) {
+	for _, p := range items {
+		switch p.Kind {
+		case types.ExtensionCollector:
+		case types.ExtensionBehavior:
+			for _, b := range behavior.ValidateBehavior(behavior.Lookup(p.Name)) {
 				problems = append(problems, Problem{
-					Extension: p.name, Kind: p.kind, Method: b.Method,
+					Extension: p.Name, Kind: string(p.Kind), Method: b.Method,
 					Rule: b.Rule, Message: b.Message, Fix: b.Fix,
 				})
 			}
-		case kindEndpoint:
-			for _, g := range endpoint.Validate(endpoint.Lookup(p.name)) {
+		case types.ExtensionEndpoint:
+			for _, g := range endpoint.Validate(endpoint.Lookup(p.Name)) {
 				problems = append(problems, Problem{
-					Extension: p.name, Kind: p.kind, Method: g.Method,
+					Extension: p.Name, Kind: string(p.Kind), Method: g.Method,
 					Rule: g.Rule, Message: g.Message, Fix: g.Fix,
 				})
 			}
 		default:
-			for _, r := range reconciler.Validate(reconciler.Lookup(p.name)) {
+			for _, r := range reconciler.Validate(reconciler.Lookup(p.Name)) {
 				problems = append(problems, Problem{
-					Extension: p.name, Kind: p.kind, Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+					Extension: p.Name,
+					Kind:      string(p.Kind),
+					Rule:      r.Rule,
+					Message:   r.Message,
+					Fix:       r.Fix,
 				})
 			}
 		}

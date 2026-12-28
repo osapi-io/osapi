@@ -9,8 +9,9 @@ osapi version --json
 The output has the build of this binary: `version`, `commit`, `tree_state`,
 `build_date`, `go_version` and `platform`. It also has `extensions`, with an
 item for each extension that the binary has. An item has `name`, `kind`,
-`module` and `module_version`, as in `osapi extension list --json`. A release
-has no extension, so `extensions` is `[]`.
+`module`, `module_version`, `sum` and `sum_status`, as in
+`osapi extension list --json`. A release has no extension, so `extensions` is
+`[]`.
 
 [`osapi version`](https://osapi-io.github.io/osapi/sidebar/usage/cli/version)
 has the table and the JSON.
@@ -47,7 +48,7 @@ the flags and the JSON.
 ## The extensions of a binary
 
 ```bash
-osapi extension list --json                   # each extension: name, kind, module, version
+osapi extension list --json                   # each extension: name, kind, module, version, sum, status
 osapi extension get --name acme.hello --json  # one extension: privileged, the fact of a collector
 osapi extension spec get --json               # the parts of an extension, and what is not built
 osapi extension validate --json               # each problem of each extension, with its fix
@@ -62,12 +63,17 @@ stays in its route, its permission, its command and its setting:
 built-in is.
 
 These commands read the extensions of the binary that runs them. An item of
-`list` has `name`, `kind`, `module` and `module_version`. `kind` is `behavior`,
-`endpoint`, `reconciler` or `collector`. `get` adds `privileged`, which is
-`true` when the extension needs the privileges of root, the `fields` and the
-`reads` of the fact of a collector, and `more`, the commands that show the rest
-of a part of osapi. `validate` checks each part with the rules of its kind, and
-exits 1 when one breaks a rule.
+`list` has `name`, `kind`, `module`, `module_version`, `sum` and `sum_status`.
+`kind` is `behavior`, `endpoint`, `reconciler` or `collector`. `sum` is the
+`go.sum` hash of the module, `h1:...`, from the build information of the binary.
+`sum_status` is `verified` when the public log of the Go checksum database has
+the hash, `private` when it does not or cannot be reached, and `devel` for a
+module with no hash, such as one that a `replace` points to a directory. A
+module of `GONOSUMDB` or `GOPRIVATE` is `private` with no lookup. `get` adds
+`privileged`, which is `true` when the extension needs the privileges of root,
+the `fields` and the `reads` of the fact of a collector, and `more`, the
+commands that show the rest of a part of osapi. `validate` checks each part with
+the rules of its kind, and exits 1 when one breaks a rule.
 
 [`osapi extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/list),
 [`osapi extension get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/get),

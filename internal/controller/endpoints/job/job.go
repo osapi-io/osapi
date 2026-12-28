@@ -36,12 +36,19 @@ var (
 	// ErrSealed is a job whose secrets are sealed to its own ID, which a
 	// new job cannot carry.
 	ErrSealed = errors.New("job holds sealed secrets")
+	// ErrDisabled is a job of an extension that a person disabled in the
+	// fleet.
+	ErrDisabled = errors.New("the extension of the job is disabled")
 	// ErrOutOfScope is a retry to a target outside the token's target scope.
 	ErrOutOfScope = errors.New("target is outside the token's target scope")
 	// ErrNotPermitted is a retry of an operation that the token does not have
 	// the permission of, or that no token can send.
 	ErrNotPermitted = errors.New("the token does not have the permission of the operation")
 )
+
+// retryConflict is the doc of the 409 of a retry.
+const retryConflict = "The job holds secrets sealed to its own ID: send the request again " +
+	"instead. Or the job runs an extension that a person disabled in the fleet."
 
 // Group is the job group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -176,7 +183,7 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Forbidden(ErrNotPermitted,
 				"The token does not have job:write or the permission of the job's operation, "+
 					"or the target is outside its target scope."),
-			endpoint.Conflict(ErrSealed,
-				"The job holds secrets sealed to its own ID. Send the request again instead."),
+			endpoint.Conflict(ErrSealed, retryConflict),
+			endpoint.Conflict(ErrDisabled, retryConflict),
 		),
 ))

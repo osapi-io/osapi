@@ -30,6 +30,10 @@ has `fips` in words, such as `off · 1 TLS listener not approved`, with
 on or only and each TLS listener and each algorithm is approved. `fips_approved`
 is absent for a process that reports no crypto.
 
+A controller of `.registry` has `extensions`: each extension of its binary, as
+`osapi extension list --json` gives it, with `sum_status`. Its row of
+`health status` names them.
+
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.
 

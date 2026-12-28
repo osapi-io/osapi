@@ -109,6 +109,13 @@ func (a *Agent) Start() error {
 		a.logger.Info("preflight checks done")
 	}
 
+	// The first job and the first facts obey the deny list of the
+	// extensions, so the agent reads it before the consumers and the loops.
+	if err := a.followDenied(a.ctx); err != nil {
+		a.logger.Warn("the agent runs no extension until it reads the deny list",
+			slog.String("error", err.Error()))
+	}
+
 	// Start consuming messages only when not pending enrollment, and
 	// before the first heartbeat: the consumers deliver only the jobs sent
 	// after they exist, so an agent that shows Ready must have them

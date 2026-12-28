@@ -606,7 +606,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The job holds secrets sealed to its own ID. Send the request again instead.
+          description: 'The job holds secrets sealed to its own ID: send the request again instead. Or the job runs an extension that a person disabled in the fleet.'
         "500":
           content:
             application/json:

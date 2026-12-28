@@ -45,6 +45,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
@@ -54,6 +55,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
+	"github.com/osapi-io/osapi/internal/extensions"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -125,7 +127,13 @@ func handlers(
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
 			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d)},
 			jobEndpoint.Deps{Jobs: d.jobs, Hostnames: hostnames(d)},
-			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d))},
+			healthEndpoint.Deps{
+				Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d)),
+				Extensions: extensions.Binary{}, Denials: d.jobs,
+			},
+			// The routes of an extension that a person disabled are refused.
+			endpointserver.Gate{Refusal: extensionRefusal(d.jobs)},
+			extension.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),
@@ -182,7 +190,7 @@ func traceReader(
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
-	deps := agent.Deps{Jobs: d.jobs}
+	deps := agent.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}}
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission

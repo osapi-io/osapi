@@ -38,6 +38,7 @@ import (
 	"unicode"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/osapi-io/gohai/pkg/gohai/collector"
 
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
@@ -116,6 +117,13 @@ const accountNameMaxLength = 32
 // and dots are rejected, so the name cannot escape the directory it is
 // written into.
 var resourceNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
+
+// extensionNamePattern is the name of an extension, <vendor>.<name>, of
+// each kind: the form of a gohai collector, which has the form of a behavior
+// and of an endpoint in it, or of a reconciler, whose name has a hyphen at
+// any place.
+var extensionNamePattern = pattern.New(`^(?:` +
+	strings.Trim(collector.ExtensionPattern, "^$") + `|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$`)
 
 // dirModePattern is the mode of a directory: three or four octal digits,
 // with no setuid or sticky bit, so the first of four is 0 or 2.
@@ -274,6 +282,9 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleTemplate, lookedUp))
 	register(instance.RegisterValidationCtx(RuleJetStreamNewKey, lookedUp))
 
+	// has_extension has the lookup that the controller gives at its start.
+	register(instance.RegisterValidationCtx(RuleHasExtension, lookedUp))
+
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
 
@@ -384,6 +395,11 @@ func init() {
 	// wrong rather than told the host failed.
 	register(instance.RegisterValidation("resource_name", func(fl validator.FieldLevel) bool {
 		return resourceNamePattern.MatchString(fl.Field().String())
+	}))
+
+	// extension_name is the name of an extension, <vendor>.<name>.
+	register(instance.RegisterValidation("extension_name", func(fl validator.FieldLevel) bool {
+		return extensionNamePattern.MatchString(fl.Field().String())
 	}))
 
 	// nats_name validates a NATS bucket name or the namespace that prefixes
@@ -518,6 +534,7 @@ func init() {
 	rule.Register("base64", rule.Format("byte"))
 	rule.Register("http_url", rule.Format("uri"))
 	rule.Register("resource_name", rule.Pattern(resourceNamePattern.String()))
+	rule.Register("extension_name", rule.Pattern(extensionNamePattern.String()))
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))
 	rule.Register("image_ref", rule.Pattern(imageRefPattern.String()))
@@ -531,6 +548,9 @@ func init() {
 			"offline, and the target is one host."))
 	rule.RegisterLookup(tagOneHost, rule.Describe(
 		"It needs a target of one host, not _all or a label of more hosts."))
+	rule.RegisterLookup(RuleHasExtension, rule.Describe(
+		"Each host of the target has the extension at the module version of the controller, "+
+			"which sends the job of an extension only to an agent that has it."))
 	rule.Register(tagNotOsapiPath, rule.Describe(
 		"It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, "+
 			"/var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, "+
@@ -761,6 +781,12 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			resourceNamePattern.String(),
 		)
 	},
+	"extension_name": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q is not the name of an extension, <vendor>.<name>, such as acme.hello",
+			fe.Value(),
+		)
+	},
 	"nats_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is not a valid NATS bucket name (expected: %s)",
@@ -810,6 +836,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleClusterServers:  refusalHint,
 	RuleClusterSpec:     refusalHint,
 	RuleTemplate:        refusalHint,
+	RuleHasExtension:    refusalHint,
 	RuleJetStreamNewKey: refusalHint,
 	"alphanum_or_fact":  factRefHint,
 	"interface_name":    factRefHint,

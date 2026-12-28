@@ -145,9 +145,9 @@ func (a *Agent) follow(
 }
 
 // followConfig applies what a person asks of the agent, one time: its drain
-// state, the keys in its files and the config that the controller signed. A
-// part that fails does not hold the other ones. A change registers the agent
-// again at once.
+// state, the keys in its files, the config that the controller signed and
+// the deny list of the extensions. A part that fails does not hold the other
+// ones. A change registers the agent again at once.
 func (a *Agent) followConfig(
 	ctx context.Context,
 ) error {
@@ -156,12 +156,13 @@ func (a *Agent) followConfig(
 	drainErr := a.handleDrainDetection(ctx, a.machineID, a.currentHostname())
 	a.reloadKeys()
 	configErr := a.applyConfig(ctx)
+	deniedErr := a.followDenied(ctx)
 	_, applied := a.settings()
 	if a.State() != state || a.pkiFingerprint() != fingerprint || applied != version {
 		a.wake(ctx, agentheartbeat.Reconciler.Name())
 	}
 
-	return errors.Join(drainErr, configErr)
+	return errors.Join(drainErr, configErr, deniedErr)
 }
 
 // enroll asks the controller to admit the agent, while it is pending. answer

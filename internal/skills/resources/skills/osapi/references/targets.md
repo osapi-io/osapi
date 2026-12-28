@@ -25,5 +25,12 @@ the target reaches, by the same rule: `group:web` lists the hosts of `group=web`
 and of `group=web.dev`. A drained or a cordoned host is in the list: it gets the
 job after its undrain. Run it before a change to more than one host.
 
+A behavior of an extension, such as `acme.backup`, runs only on the hosts that
+have the extension at the module version of the controller. A target with a host
+that does not have it is a 400 on `--target` that names each such host and the
+version that it has. `osapi client extension list --json` gives the hosts of
+each version, and `osapi client agent get --hostname <host> --json` says how the
+extensions of one host differ.
+
 Start with one host. Run the change against `_all` only after it has done what
 you expected on one.

@@ -24,6 +24,7 @@ import (
 	"context"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what the health group's handlers use.
@@ -38,6 +39,23 @@ type Deps struct {
 	// host that the token of the request sees: the pki group's list. Nil,
 	// as in a test, gives none.
 	Certs func(ctx context.Context) ([]Cert, error)
+	// Extensions say what the Go checksum database says of the hash of each
+	// extension of a controller. Nil leaves the status out.
+	Extensions Extensions
+	// Denials read the deny list of the extensions, which marks each
+	// extension of a controller that a person disabled. Nil marks none.
+	Denials Denials
+}
+
+// Denials read the deny list of the extensions.
+type Denials interface {
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+}
+
+// Extensions say what the Go checksum database says of the hash of each
+// extension.
+type Extensions interface {
+	Verify(ctx context.Context, items []types.Extension) []types.Extension
 }
 
 // Cert is a certificate that expires soon or that expired, for its line in

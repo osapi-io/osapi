@@ -149,7 +149,7 @@ func (a *Agent) collectFacts(
 func (a *Agent) writeFacts(
 	ctx context.Context,
 ) error {
-	f, err := collectFactsFn(ctx, a.factNames)
+	f, err := collectFactsFn(ctx, a.enabledFacts())
 	if err != nil {
 		return fmt.Errorf("collect the facts, the last ones stay: %w", err)
 	}
@@ -320,6 +320,18 @@ func (a *Agent) GetFacts() *types.Facts {
 // set.
 type agentFacts struct {
 	agent *Agent
+}
+
+// refused is why the agent does not run the extension name, or "" when the
+// agent is not set: a job comes only after the start.
+func (f *agentFacts) refused(
+	name string,
+) string {
+	if f.agent == nil {
+		return ""
+	}
+
+	return f.agent.refused(name)
 }
 
 // get returns the facts of the agent, or nil when the agent is not set.

@@ -93,6 +93,43 @@ func New(
 	return s
 }
 
+// Gate refuses the routes of an extension that a person disabled in the
+// fleet. The controller gives it with the deps of the groups. Refusal says
+// why the extension name does not run, or nothing when it runs.
+type Gate struct {
+	Refusal func(ctx context.Context, name string) (string, error)
+}
+
+// unreadGate is the error of a route of an extension when the deny list
+// does not read: the route does not run an extension that was not checked.
+const unreadGate = "the controller could not read the deny list of the extensions: try again"
+
+// gate is the answer of a route of the group g when the gate of s refuses
+// it, or false. Only the name of an extension has a dot.
+func (s *Server) gate(
+	c *echo.Context,
+	g *endpoint.Group,
+) (bool, error) {
+	gate, ok := s.deps[reflect.TypeFor[Gate]()].(Gate)
+	if !ok || gate.Refusal == nil || !strings.Contains(g.Name, ".") {
+		return false, nil
+	}
+	why, err := gate.Refusal(c.Request().Context(), g.Name)
+	switch {
+	case err != nil:
+		s.logger.Error("the deny list of the extensions does not read",
+			slog.String("group", g.Name), slog.String("error", err.Error()))
+
+		return true, c.JSON(http.StatusServiceUnavailable,
+			endpoint.ErrorResponse{Error: unreadGate, Reason: types.ReasonUnavailable})
+	case why != "":
+		return true, c.JSON(http.StatusConflict,
+			endpoint.ErrorResponse{Error: why, Reason: types.ReasonConflict})
+	}
+
+	return false, nil
+}
+
 // Deps is the value of type D that the server was given. A group whose
 // dependencies the controller did not give is a mistake in the wiring:
 // Deps reports it to wiring when the routes are made, and the controller
@@ -233,6 +270,9 @@ func Serve[D, In, Out any](
 	}
 
 	return func(c *echo.Context) error {
+		if refused, err := s.gate(c, g); refused {
+			return err
+		}
 		in, msg, ok := decode(c)
 		if !ok {
 			return c.JSON(http.StatusBadRequest,

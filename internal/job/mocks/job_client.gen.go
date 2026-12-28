@@ -165,6 +165,49 @@ func (mr *MockJobClientMockRecorder) DeleteJob(ctx, jobID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJob", reflect.TypeOf((*MockJobClient)(nil).DeleteJob), ctx, jobID)
 }
 
+// DisableExtension mocks base method.
+func (m *MockJobClient) DisableExtension(ctx context.Context, d types.ExtensionDenial) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DisableExtension", ctx, d)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DisableExtension indicates an expected call of DisableExtension.
+func (mr *MockJobClientMockRecorder) DisableExtension(ctx, d any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DisableExtension", reflect.TypeOf((*MockJobClient)(nil).DisableExtension), ctx, d)
+}
+
+// EnableExtension mocks base method.
+func (m *MockJobClient) EnableExtension(ctx context.Context, name, version string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnableExtension", ctx, name, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// EnableExtension indicates an expected call of EnableExtension.
+func (mr *MockJobClientMockRecorder) EnableExtension(ctx, name, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnableExtension", reflect.TypeOf((*MockJobClient)(nil).EnableExtension), ctx, name, version)
+}
+
+// ExtensionDenials mocks base method.
+func (m *MockJobClient) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockJobClientMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobClient)(nil).ExtensionDenials), ctx)
+}
+
 // GetAgent mocks base method.
 func (m *MockJobClient) GetAgent(ctx context.Context, hostname string) (*job.AgentInfo, error) {
 	m.ctrl.T.Helper()

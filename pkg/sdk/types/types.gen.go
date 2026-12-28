@@ -57,6 +57,11 @@ func (EventKind) Doc() string {
 	return "EventKind is the record of an event of a timeline. It is one of Values."
 }
 
+// Doc is what ExtensionKind is, from its doc comment.
+func (ExtensionKind) Doc() string {
+	return "ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi."
+}
+
 // Doc is what FIPSMode is, from its doc comment.
 func (FIPSMode) Doc() string {
 	return "FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140."
@@ -132,6 +137,11 @@ func (SpanStatus) Doc() string {
 	return "SpanStatus is whether the work of a span failed."
 }
 
+// Doc is what SumStatus is, from its doc comment.
+func (SumStatus) Doc() string {
+	return "SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension."
+}
+
 // All is each closed set and each struct of the SDK, by name: what it is, and its values or its fields.
 func All() []TypeSpec {
 	return []TypeSpec{{
@@ -178,6 +188,83 @@ func All() []TypeSpec {
 		Doc:    EventKind("").Doc(),
 		Name:   "EventKind",
 		Values: names(EventKind("").Values()),
+	}, {
+		Doc: "Extension is an extension of a binary: the item of osapi extension list, of the extensions of an agent and of a controller, and of the extensions of the fleet.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the name of the extension, <vendor>.<name>.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint or reconciler.",
+			JSON: "kind",
+			Name: "Kind",
+			Type: "ExtensionKind",
+		}, {
+			Doc:  "Module is the Go module of the package of the extension, from the build information of the binary.",
+			JSON: "module",
+			Name: "Module",
+			Type: "string",
+		}, {
+			Doc:  "ModuleVersion is the version of the module. (devel) is a module that a replace directive points to a directory.",
+			JSON: "module_version",
+			Name: "ModuleVersion",
+			Type: "string",
+		}, {
+			Doc:  "Sum is the go.sum hash of the module, h1:..., from the build information of the binary. It is empty for a module with no hash.",
+			JSON: "sum",
+			Name: "Sum",
+			Type: "string",
+		}, {
+			Doc:  "SumStatus is what the Go checksum database says of the hash: verified, private or devel. The API computes it.",
+			JSON: "sum_status",
+			Name: "SumStatus",
+			Type: "SumStatus",
+		}, {
+			Doc:  "Differs is how the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. It is empty when it does not differ.",
+			JSON: "differs",
+			Name: "Differs",
+			Type: "string",
+		}, {
+			Doc:  "Disabled is who disabled the extension in the fleet, when and why. It is nil for an extension that is not disabled.",
+			JSON: "disabled",
+			Name: "Disabled",
+			Type: "*ExtensionDenial",
+		}},
+		Name: "Extension",
+	}, {
+		Doc: "ExtensionDenial is an extension that a person disabled in the fleet: an entry of the deny list of the controller.",
+		Fields: []FieldSpec{{
+			Doc:  "Name is the name of the extension, <vendor>.<name>.",
+			JSON: "name",
+			Name: "Name",
+			Type: "string",
+		}, {
+			Doc:  "Version is the module version that is disabled. It is empty when each version is disabled.",
+			JSON: "version",
+			Name: "Version",
+			Type: "string",
+		}, {
+			Doc:  "By is the subject of the token that disabled the extension.",
+			JSON: "by",
+			Name: "By",
+			Type: "string",
+		}, {
+			Doc:  "At is when the extension was disabled.",
+			JSON: "at",
+			Name: "At",
+			Type: "time.Time",
+		}, {
+			Doc:  "Reason is why a person disabled the extension.",
+			JSON: "reason",
+			Name: "Reason",
+			Type: "string",
+		}},
+		Name: "ExtensionDenial",
+	}, {
+		Doc:    ExtensionKind("").Doc(),
+		Name:   "ExtensionKind",
+		Values: names(ExtensionKind("").Values()),
 	}, {
 		Doc:    FIPSMode("").Doc(),
 		Name:   "FIPSMode",
@@ -428,6 +515,10 @@ func All() []TypeSpec {
 			Type: "string",
 		}},
 		Name: "Step",
+	}, {
+		Doc:    SumStatus("").Doc(),
+		Name:   "SumStatus",
+		Values: names(SumStatus("").Values()),
 	}, {
 		Doc: "TypeSpec is one type of the SDK: its name, what it is, and its values for a closed set, or its fields for a struct, such as Facts. All lists them, so a program or an agent reads what the SDK has from the SDK itself.",
 		Fields: []FieldSpec{{

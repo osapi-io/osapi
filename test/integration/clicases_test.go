@@ -159,6 +159,9 @@ const (
 		"netplan scenario runs it"
 	skipCluster = "connects over SSH to the hosts of a cluster file, which the integration run " +
 		"does not have"
+	skipDenyList = "changes the deny list of the extensions of the fleet, which the controller " +
+		"and each agent of each other test read, and an enable of an entry that no disable " +
+		"wrote is a 404"
 	skipPrivileged = "writes the enabled list of the root broker, which only root writes: the " +
 		"install of the host sets the list, and a change to it changes what each other " +
 		"test can do"
@@ -182,6 +185,10 @@ const (
 	// clusterTests run cluster apply and reset against fake hosts, and the
 	// connection of sshexec against an SSH server in the process.
 	clusterTests = "the unit tests of internal/cli/commands/cluster and internal/sshexec"
+	// denyListTests run the disable and the enable through the routes, and
+	// the deny list on a mock of NATS.
+	denyListTests = "TestRoutes of internal/controller/endpoints/extension, and the tests of " +
+		"the deny list in internal/job/client"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
 		"and reconciler-scaffold-check"
@@ -217,6 +224,8 @@ var cliPolicies = map[string]cliPolicy{
 		skip:      "writes the docs of a checkout: a copy of the checkout runs it",
 		elsewhere: "just docs-gen-check and cli-docs-gen-check",
 	},
+	"client extension disable": {skip: skipDenyList, elsewhere: denyListTests},
+	"client extension enable":  {skip: skipDenyList, elsewhere: denyListTests},
 	"extension generate": {
 		skip: "runs the generators in an extension module, with the go command, and the " +
 			"suite runs in a temporary directory that is no module",

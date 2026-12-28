@@ -20,7 +20,11 @@
 
 package version
 
-import "github.com/osapi-io/osapi/internal/behavior/collectors"
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // Deps is what the version group's method uses.
 type Deps struct {
@@ -29,5 +33,5 @@ type Deps struct {
 	Build func() Info
 	// Extensions are the extensions of the binary, as osapi extension list
 	// gives them.
-	Extensions func() ([]collectors.Item, error)
+	Extensions func(ctx context.Context) []types.Extension
 }

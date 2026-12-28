@@ -98,6 +98,18 @@ var (
 				FIPSMode:     types.FIPSOff,
 				FIPSApproved: &sampleNotApproved,
 				NATS:         &sampleNATS,
+				Extensions: []types.Extension{
+					{
+						Name: "acme.backup", Kind: types.ExtensionEndpoint,
+						Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.5.0",
+						SumStatus: types.SumPrivate,
+					},
+					{
+						Name: "acme.disk", Kind: types.ExtensionBehavior,
+						Module: "github.com/acme/osapi-disk", ModuleVersion: "v0.2.0",
+						SumStatus: types.SumVerified,
+					},
+				},
 			},
 			{
 				Type:         "nats",

@@ -48,6 +48,10 @@ var (
 	// ErrPending is a fix that an agent confirms later. The key runs again
 	// until the pending confirm finishes.
 	ErrPending = errors.New("the fix is pending")
+	// ErrDisabled is a run of the reconciler of an extension that a person
+	// disabled in the fleet: the handler does not run, and the key runs
+	// again at the wait of a pending fix, so an enable resumes it.
+	ErrDisabled = errors.New("the reconciler does not run")
 	// ErrDeadline is a run of a handler that took longer than the Deadline
 	// of its reconciler.
 	ErrDeadline = errors.New("the run passed its deadline")

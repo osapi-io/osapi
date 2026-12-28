@@ -8,6 +8,7 @@ import type { AgentInfoFacts } from './agentInfoFacts';
 import type { AgentInfoLabels } from './agentInfoLabels';
 import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
+import type { Extension } from './extension';
 import type { FIPSMode } from './fIPSMode';
 import type { LoadAverageResponse } from './loadAverageResponse';
 import type { MemoryResponse } from './memoryResponse';
@@ -36,6 +37,12 @@ export interface AgentInfo {
   /** Number of logical CPUs. */
   cpu_count?: number;
   crypto?: CryptoReport;
+  /** The count of the extensions of the agent, then differs when its list is different from the list of the controller that answered, such as 3 differs. Absent when the agent and the controller have no extension. */
+  extension_count?: string;
+  /** The extensions of the agent binary, each kind, with what the Go checksum database says of each hash and how each differs from the extensions of the controller that answered, then each extension that only the controller has. */
+  extensions?: Extension[];
+  /** The list of the extensions of the agent is different from the list of the controller that answered: an extension that only one has, or one at another module version. Each row of extensions says how. */
+  extensions_differ?: boolean;
   /** Extended facts from additional providers. */
   facts?: AgentInfoFacts;
   /** The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys. */
@@ -47,6 +54,8 @@ export interface AgentInfo {
   fips_mode?: FIPSMode;
   /** Fully qualified domain name. */
   fqdn?: string;
+  /** The version of gohai in the agent binary, which collects the facts. Absent for an agent that does not report it. */
+  gohai_version?: string;
   /** The hostname of the agent. */
   hostname: string;
   interfaces?: NetworkInterfaceResponse[];

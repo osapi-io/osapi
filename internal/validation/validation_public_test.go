@@ -1083,6 +1083,101 @@ func (s *ValidationPublicTestSuite) TestResourceName() {
 	})
 }
 
+// TestExtensionName checks the rule extension_name: <vendor>.<name>.
+func (s *ValidationPublicTestSuite) TestExtensionName() {
+	type nameReq struct {
+		Name string `validate:"required,extension_name"`
+	}
+	tests := []struct {
+		name         string
+		field        string
+		validateFunc func(msg string, ok bool)
+	}{
+		{
+			name:  "when the name is two words with a dot, it is valid",
+			field: "acme.backup2",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the name has no dot, it is the name of a built-in, and it is refused",
+			field: "sysctl",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"sysctl" is not the name of an extension, <vendor>.<name>`)
+			},
+		},
+		{
+			name:  "when the name has two dots, it is refused",
+			field: "acme.backup.v2",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when the name has a capital letter, it is refused",
+			field: "Acme.backup",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when the vendor has a hyphen, it is a gohai collector, and it is valid",
+			field: "acme-corp.raid",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the name has an underscore, it is a gohai collector, and it is valid",
+			field: "acme.raid_health",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when a word starts with a digit, it is a gohai collector, and it is valid",
+			field: "acme.2backup",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the name ends in a hyphen, it is a reconciler, and it is valid",
+			field: "acme.backup-",
+			validateFunc: func(msg string, ok bool) {
+				s.True(ok)
+				s.Empty(msg)
+			},
+		},
+		{
+			name:  "when the vendor has an underscore, it is refused",
+			field: "acme_corp.raid",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when a word starts with a hyphen, it is refused",
+			field: "acme.-backup",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(validation.Struct(context.Background(), nameReq{Name: tc.field}))
+		})
+	}
+}
+
 // TestInputRules runs the rules that a behavior's input takes so that the
 // API, not the host, refuses a value that needs no host to refuse:
 // no_option, dir_mode, clean_path and env_name.

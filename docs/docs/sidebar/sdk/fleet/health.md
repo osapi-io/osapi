@@ -190,6 +190,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `CPUPercent`   | `float64`          | Process CPU usage percentage.                                                                                                                                                          |
 | `Crypto`       | `CryptoReport`     |                                                                                                                                                                                        |
 | `Error`        | `string`           | Why a sub-component has the status error, such as the loop of the controller that failed.                                                                                              |
+| `Extensions`   | `[]Extension`      | The extensions of the binary of a controller, each kind, with what the Go checksum database says of each hash. Absent for another component, and for a controller with no extension.   |
 | `Fips`         | `string`           | The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. |
 | `FipsApproved` | `bool`             | Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved.                                    |
 | `FipsMode`     | `FIPSMode`         | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                   |
@@ -268,6 +269,36 @@ A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 | `Listeners`   | `[]CryptoListener`  | Each TLS listener of the process.                                                                                                                 |
 | `Mode`        | `FIPSMode`          | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.              |
 | `Module`      | `string`            | The version of the Go Cryptographic Module in the process.                                                                                        |
+
+### Extension
+
+| Field           | Type              | Description                                                                                                                                                                                    |
+| --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Differs`       | `string`          | How the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. Absent when it does not differ. |
+| `Disabled`      | `ExtensionDenial` |                                                                                                                                                                                                |
+| `Kind`          | `ExtensionKind`   | ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.                                                                                                              |
+| `Module`        | `string`          | The Go module of the package of the extension, from the build information of the binary.                                                                                                       |
+| `ModuleVersion` | `string`          | The version of the module. (devel) is a module that a replace directive points to a directory.                                                                                                 |
+| `Name`          | `string`          | The name of the extension, <vendor>.<name>.                                                                                                                                                    |
+| `Sum`           | `string`          | The go.sum hash of the module, h1:..., from the build information of the binary. Absent for a module with no hash.                                                                             |
+| `SumStatus`     | `SumStatus`       | SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension.                                                                                              |
+
+### ExtensionDenial
+
+| Field     | Type        | Description                                                                |
+| --------- | ----------- | -------------------------------------------------------------------------- |
+| `At`      | `time.Time` | When the extension was disabled.                                           |
+| `By`      | `string`    | The subject of the token that disabled the extension.                      |
+| `Name`    | `string`    | The name of the extension, <vendor>.<name>.                                |
+| `Reason`  | `string`    | Why a person disabled the extension.                                       |
+| `Version` | `string`    | The module version that is disabled. Absent when each version is disabled. |
+
+### ExtensionKind
+
+ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi.
+
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
 
 ### FIPSMode
 
@@ -366,6 +397,13 @@ A `string`, one of `off`, `on`, `only`.
 | `Consumers` | `int`    | Number of consumers on the stream. |
 | `Messages`  | `int`    | Number of messages in the stream.  |
 | `Name`      | `string` | Stream name.                       |
+
+### SumStatus
+
+SumStatus is what the Go checksum database says of the go.sum hash of the module
+of an extension.
+
+A `string`, one of `verified`, `private`, `devel`.
 
 ## Example
 

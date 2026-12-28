@@ -270,6 +270,13 @@ type JobClient interface {
 		set job.AgentConfig,
 	) (job.AgentConfig, error)
 
+	// The deny list of the extensions: each extension that a person
+	// disabled in the fleet. Only the controller writes it, and the agents
+	// read it.
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+	DisableExtension(ctx context.Context, d types.ExtensionDenial) error
+	EnableExtension(ctx context.Context, name string, version string) error
+
 	// ControllerKey is the record of the rotation of the controller's key,
 	// which each agent follows.
 	ControllerKey(ctx context.Context) (pki.ControllerKeyRecord, bool, error)

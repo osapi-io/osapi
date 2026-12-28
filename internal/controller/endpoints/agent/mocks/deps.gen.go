@@ -16,8 +16,61 @@ import (
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	job "github.com/osapi-io/osapi/internal/job"
 	pki "github.com/osapi-io/osapi/internal/pki"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockExtensions is a mock of Extensions interface.
+type MockExtensions struct {
+	ctrl     *gomock.Controller
+	recorder *MockExtensionsMockRecorder
+	isgomock struct{}
+}
+
+// MockExtensionsMockRecorder is the mock recorder for MockExtensions.
+type MockExtensionsMockRecorder struct {
+	mock *MockExtensions
+}
+
+// NewMockExtensions creates a new mock instance.
+func NewMockExtensions(ctrl *gomock.Controller) *MockExtensions {
+	mock := &MockExtensions{ctrl: ctrl}
+	mock.recorder = &MockExtensionsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockExtensions) EXPECT() *MockExtensionsMockRecorder {
+	return m.recorder
+}
+
+// List mocks base method.
+func (m *MockExtensions) List() []types.Extension {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List")
+	ret0, _ := ret[0].([]types.Extension)
+	return ret0
+}
+
+// List indicates an expected call of List.
+func (mr *MockExtensionsMockRecorder) List() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockExtensions)(nil).List))
+}
+
+// Verify mocks base method.
+func (m *MockExtensions) Verify(ctx context.Context, items []types.Extension) []types.Extension {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Verify", ctx, items)
+	ret0, _ := ret[0].([]types.Extension)
+	return ret0
+}
+
+// Verify indicates an expected call of Verify.
+func (mr *MockExtensionsMockRecorder) Verify(ctx, items any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Verify", reflect.TypeOf((*MockExtensions)(nil).Verify), ctx, items)
+}
 
 // MockAdmissions is a mock of Admissions interface.
 type MockAdmissions struct {
@@ -133,6 +186,21 @@ func (m *MockJobs) DeleteDrainFlag(ctx context.Context, hostname string) error {
 func (mr *MockJobsMockRecorder) DeleteDrainFlag(ctx, hostname any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDrainFlag", reflect.TypeOf((*MockJobs)(nil).DeleteDrainFlag), ctx, hostname)
+}
+
+// ExtensionDenials mocks base method.
+func (m *MockJobs) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockJobsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobs)(nil).ExtensionDenials), ctx)
 }
 
 // GetAgent mocks base method.

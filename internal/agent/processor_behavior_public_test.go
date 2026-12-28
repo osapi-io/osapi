@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -181,6 +182,12 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 			want:      `{"text":"hello web"}`,
 		},
 		{
+			name:      "when a person disabled the extension of the behavior, it does not run",
+			operation: "acme.hello.get",
+			data:      `{"name":"refused"}`,
+			wantErr:   "the extension acme.hello is disabled in the fleet",
+		},
+		{
 			name:      "when the operation has no method",
 			operation: "greeting",
 			wantErr:   "invalid behavior operation",
@@ -229,13 +236,24 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 		},
 	}
 
+	// The refusal of the extensions refuses acme.hello in the row that
+	// asks for the name refused.
+	refusing := false
 	process := agent.NewBehaviorProcessor(
 		agent.BuildBehaviorProviders(host.Host{Platform: "test"}, slog.Default()),
 		slog.Default(),
+		func(name string) string {
+			if refusing && name == "acme.hello" {
+				return "the extension acme.hello is disabled in the fleet, by alice"
+			}
+
+			return ""
+		},
 	)
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			refusing = strings.Contains(tc.data, "refused")
 			out, err := process(context.Background(), job.Request{
 				Operation: tc.operation,
 				Data:      json.RawMessage(tc.data),
@@ -306,6 +324,7 @@ func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {
 	process := agent.NewBehaviorProcessor(
 		agent.BuildBehaviorProviders(host.Host{Platform: "test"}, slog.Default()),
 		slog.Default(),
+		nil,
 	)
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

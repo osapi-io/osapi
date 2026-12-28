@@ -57,6 +57,21 @@ func (mr *MockJobsMockRecorder) DeleteJob(ctx, jobID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJob", reflect.TypeOf((*MockJobs)(nil).DeleteJob), ctx, jobID)
 }
 
+// ExtensionDenials mocks base method.
+func (m *MockJobs) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockJobsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobs)(nil).ExtensionDenials), ctx)
+}
+
 // GetJobStatus mocks base method.
 func (m *MockJobs) GetJobStatus(ctx context.Context, jobID string) (*job.QueuedJob, error) {
 	m.ctrl.T.Helper()

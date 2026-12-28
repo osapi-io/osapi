@@ -15,8 +15,86 @@ import (
 
 	health "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	job "github.com/osapi-io/osapi/internal/job"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockDenials is a mock of Denials interface.
+type MockDenials struct {
+	ctrl     *gomock.Controller
+	recorder *MockDenialsMockRecorder
+	isgomock struct{}
+}
+
+// MockDenialsMockRecorder is the mock recorder for MockDenials.
+type MockDenialsMockRecorder struct {
+	mock *MockDenials
+}
+
+// NewMockDenials creates a new mock instance.
+func NewMockDenials(ctrl *gomock.Controller) *MockDenials {
+	mock := &MockDenials{ctrl: ctrl}
+	mock.recorder = &MockDenialsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockDenials) EXPECT() *MockDenialsMockRecorder {
+	return m.recorder
+}
+
+// ExtensionDenials mocks base method.
+func (m *MockDenials) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockDenialsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockDenials)(nil).ExtensionDenials), ctx)
+}
+
+// MockExtensions is a mock of Extensions interface.
+type MockExtensions struct {
+	ctrl     *gomock.Controller
+	recorder *MockExtensionsMockRecorder
+	isgomock struct{}
+}
+
+// MockExtensionsMockRecorder is the mock recorder for MockExtensions.
+type MockExtensionsMockRecorder struct {
+	mock *MockExtensions
+}
+
+// NewMockExtensions creates a new mock instance.
+func NewMockExtensions(ctrl *gomock.Controller) *MockExtensions {
+	mock := &MockExtensions{ctrl: ctrl}
+	mock.recorder = &MockExtensionsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockExtensions) EXPECT() *MockExtensionsMockRecorder {
+	return m.recorder
+}
+
+// Verify mocks base method.
+func (m *MockExtensions) Verify(ctx context.Context, items []types.Extension) []types.Extension {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Verify", ctx, items)
+	ret0, _ := ret[0].([]types.Extension)
+	return ret0
+}
+
+// Verify indicates an expected call of Verify.
+func (mr *MockExtensionsMockRecorder) Verify(ctx, items any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Verify", reflect.TypeOf((*MockExtensions)(nil).Verify), ctx, items)
+}
 
 // MockTimelineReader is a mock of TimelineReader interface.
 type MockTimelineReader struct {

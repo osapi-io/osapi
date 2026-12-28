@@ -336,6 +336,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 							MemBytes:   134217728,
 							Crypto:     &cryptoreport.Report{Mode: types.FIPSOn},
 							NATS:       &natsconn.Connection{ServerName: "nats-1"},
+							Extensions: []types.Extension{{Name: "acme.backup"}},
 						},
 						{
 							Type:       "agent",
@@ -376,6 +377,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Require().NotNil(first.FIPSApproved)
 				s.True(*first.FIPSApproved)
 				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, first.NATS)
+				s.Equal([]types.Extension{{Name: "acme.backup"}}, first.Extensions)
 
 				second := r.Registry[1]
 				s.Empty(second.FIPS, "a component that reports no crypto has no verdict")

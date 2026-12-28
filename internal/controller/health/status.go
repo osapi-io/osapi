@@ -483,6 +483,7 @@ func (h *Health) populateMetrics(
 				Version:    e.Version,
 				Crypto:     e.Crypto,
 				NATS:       e.NATS,
+				Extensions: e.Extensions,
 			}
 			if e.Crypto != nil {
 				entry.FIPS = e.Crypto.Verdict()

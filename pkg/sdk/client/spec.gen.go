@@ -388,6 +388,33 @@ func Services() []ServiceSpec {
 		Name: "Docker",
 		Node: true,
 	}, {
+		Area: "fleet",
+		Doc:  "The extensions of the fleet: each extension of each agent and of each controller, with its source and each version that the fleet has.",
+		Methods: []MethodSpec{{
+			Doc:        "List the extensions of the fleet",
+			Examples:   1,
+			HTTP:       "GET /api/extension",
+			Name:       "List",
+			Permission: "extension:read",
+			Result:     "FleetExtensionList",
+		}, {
+			Doc:        "Disable an extension in the fleet",
+			Examples:   2,
+			HTTP:       "POST /api/extension/{name}/disable",
+			Input:      "ExtensionDisableInput",
+			Name:       "Disable",
+			Permission: "extension:write",
+		}, {
+			Doc:        "Enable an extension in the fleet again",
+			Examples:   2,
+			HTTP:       "POST /api/extension/{name}/enable",
+			Input:      "ExtensionEnableInput",
+			Name:       "Enable",
+			Permission: "extension:write",
+		}},
+		Name: "Extension",
+		Node: false,
+	}, {
 		Area: "objectstore",
 		Doc:  "Object Store file management operations.",
 		Methods: []MethodSpec{{

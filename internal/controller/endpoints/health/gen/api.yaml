@@ -128,6 +128,11 @@ components:
         error:
           description: Why a sub-component has the status error, such as the loop of the controller that failed.
           type: string
+        extensions:
+          description: The extensions of the binary of a controller, each kind, with what the Go checksum database says of each hash. Absent for another component, and for a controller with no extension.
+          items:
+            $ref: '#/components/schemas/Extension'
+          type: array
         fips:
           description: The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.
           example: "off"
@@ -357,6 +362,75 @@ components:
           example: not_found
           type: string
       type: object
+    Extension:
+      properties:
+        differs:
+          description: How the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. Absent when it does not differ.
+          type: string
+        disabled:
+          $ref: '#/components/schemas/ExtensionDenial'
+        kind:
+          $ref: '#/components/schemas/ExtensionKind'
+        module:
+          description: The Go module of the package of the extension, from the build information of the binary.
+          example: github.com/acme/osapi-backup
+          type: string
+        module_version:
+          description: The version of the module. (devel) is a module that a replace directive points to a directory.
+          example: v0.4.0
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        sum:
+          description: The go.sum hash of the module, h1:..., from the build information of the binary. Absent for a module with no hash.
+          example: h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+          type: string
+        sum_status:
+          $ref: '#/components/schemas/SumStatus'
+      required:
+        - name
+        - kind
+        - module
+        - module_version
+      type: object
+    ExtensionDenial:
+      properties:
+        at:
+          description: When the extension was disabled.
+          format: date-time
+          type: string
+        by:
+          description: The subject of the token that disabled the extension.
+          example: alice
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        reason:
+          description: Why a person disabled the extension.
+          example: it deletes the wrong backups
+          type: string
+        version:
+          description: The module version that is disabled. Absent when each version is disabled.
+          example: v0.4.0
+          type: string
+      required:
+        - name
+        - by
+        - at
+        - reason
+      type: object
+    ExtensionKind:
+      description: 'ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.'
+      enum:
+        - collector
+        - behavior
+        - endpoint
+        - reconciler
+      type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.
       enum:
@@ -601,6 +675,13 @@ components:
         - bytes
         - consumers
       type: object
+    SumStatus:
+      description: SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension.
+      enum:
+        - verified
+        - private
+        - devel
+      type: string
   securitySchemes:
     BearerAuth:
       bearerFormat: JWT

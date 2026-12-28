@@ -223,6 +223,11 @@ tags:
     x-displayName: Cluster
     x-osapi-area: fleet
     x-osapi-group: cluster
+  - description: 'The extensions of the fleet: each extension of each agent and of each controller, with its source and each version that the fleet has.'
+    name: Extension_API_extension
+    x-displayName: Extension
+    x-osapi-area: fleet
+    x-osapi-group: extension
   - description: Health check endpoints for liveness, readiness, and detailed status.
     name: Health_Check_API_health
     x-displayName: Health
@@ -1626,6 +1631,184 @@ paths:
             file: cluster.yaml
             revision: 3
       x-osapi-method: update
+  /api/extension:
+    get:
+      description: 'Returns one item for each module version of each extension that an agent or a controller reports: its kind, its source as the vendor of its name and its module, the go.sum hash of the module with what the Go checksum database says of it, and the hostname of each agent and each controller that has it. osapi client agent get says how the extensions of one agent differ from those of the controller. A token with a target scope gets only the agents of its hosts, and no controller.'
+      operationId: GetExtensions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FleetExtensionList'
+          description: The extensions of the fleet.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:read
+      summary: List the extensions of the fleet
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the extensions of the fleet
+          input: {}
+      x-osapi-method: list
+  /api/extension/{name}/disable:
+    post:
+      description: 'Puts the extension on the deny list of the fleet, with the subject of the token, the time and the reason. The controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its gohai collector. A version disables only that module version. The code is still in each binary, and its init runs at the start: the switch stops osapi from calling the extension, and it is not a defence against a malicious one.'
+      operationId: DisableExtension
+      parameters:
+        - description: The extension, <vendor>.<name>, as osapi client extension list names it.
+          in: path
+          name: name
+          required: true
+          schema:
+            example: acme.backup
+            maxLength: 129
+            pattern: ^(?:[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+([_-][a-z0-9]+)*|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=129,extension_name
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisableRequest'
+        required: true
+      responses:
+        "204":
+          description: The extension is disabled.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:write
+      summary: Disable an extension in the fleet
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Disable an extension in the fleet
+          input:
+            name: acme.backup
+            reason: it deletes the wrong backups
+        - doc: Disable an extension in the fleet, with --name acme.backup --version v0.4.0 --reason "it deletes the wrong backups"
+          input:
+            name: acme.backup
+            reason: it deletes the wrong backups
+            version: v0.4.0
+      x-osapi-method: disable
+  /api/extension/{name}/enable:
+    post:
+      description: Takes the entry of the extension, and of the version when it is given, off the deny list of the fleet.
+      operationId: EnableExtension
+      parameters:
+        - description: The extension, <vendor>.<name>, as osapi client extension list names it.
+          in: path
+          name: name
+          required: true
+          schema:
+            example: acme.backup
+            maxLength: 129
+            pattern: ^(?:[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+([_-][a-z0-9]+)*|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=129,extension_name
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnableRequest'
+        required: true
+      responses:
+        "204":
+          description: The extension is enabled.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The deny list has no entry of the extension at the version.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:write
+      summary: Enable an extension in the fleet again
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Enable an extension in the fleet again
+          input:
+            name: acme.backup
+        - doc: Enable an extension in the fleet again, with --name acme.backup --version v0.4.0
+          input:
+            name: acme.backup
+            version: v0.4.0
+      x-osapi-method: enable
   /api/file:
     get:
       description: List all files stored in the Object Store.
@@ -2513,7 +2696,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The job holds secrets sealed to its own ID. Send the request again instead.
+          description: 'The job holds secrets sealed to its own ID: send the request again instead. Or the job runs an extension that a person disabled in the fleet.'
         "500":
           content:
             application/json:
@@ -13668,6 +13851,17 @@ components:
           type: integer
         crypto:
           $ref: '#/components/schemas/CryptoReport'
+        extension_count:
+          description: The count of the extensions of the agent, then differs when its list is different from the list of the controller that answered, such as 3 differs. Absent when the agent and the controller have no extension.
+          type: string
+        extensions:
+          description: The extensions of the agent binary, each kind, with what the Go checksum database says of each hash and how each differs from the extensions of the controller that answered, then each extension that only the controller has.
+          items:
+            $ref: '#/components/schemas/Extension'
+          type: array
+        extensions_differ:
+          description: 'The list of the extensions of the agent is different from the list of the controller that answered: an extension that only one has, or one at another module version. Each row of extensions says how.'
+          type: boolean
         facts:
           additionalProperties: true
           description: Extended facts from additional providers.
@@ -13686,6 +13880,10 @@ components:
         fqdn:
           description: Fully qualified domain name.
           example: web-01.example.com
+          type: string
+        gohai_version:
+          description: The version of gohai in the agent binary, which collects the facts. Absent for an agent that does not report it.
+          example: v1.33.0
           type: string
         hostname:
           description: The hostname of the agent.
@@ -13896,6 +14094,75 @@ components:
         - mode
         - enforceable
       type: object
+    Extension:
+      properties:
+        differs:
+          description: How the extension of an agent differs from the extensions of the controller, such as only on this agent, only on the controller, or the controller has v0.5.0. Absent when it does not differ.
+          type: string
+        disabled:
+          $ref: '#/components/schemas/ExtensionDenial'
+        kind:
+          $ref: '#/components/schemas/ExtensionKind'
+        module:
+          description: The Go module of the package of the extension, from the build information of the binary.
+          example: github.com/acme/osapi-backup
+          type: string
+        module_version:
+          description: The version of the module. (devel) is a module that a replace directive points to a directory.
+          example: v0.4.0
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        sum:
+          description: The go.sum hash of the module, h1:..., from the build information of the binary. Absent for a module with no hash.
+          example: h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+          type: string
+        sum_status:
+          $ref: '#/components/schemas/SumStatus'
+      required:
+        - name
+        - kind
+        - module
+        - module_version
+      type: object
+    ExtensionDenial:
+      properties:
+        at:
+          description: When the extension was disabled.
+          format: date-time
+          type: string
+        by:
+          description: The subject of the token that disabled the extension.
+          example: alice
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        reason:
+          description: Why a person disabled the extension.
+          example: it deletes the wrong backups
+          type: string
+        version:
+          description: The module version that is disabled. Absent when each version is disabled.
+          example: v0.4.0
+          type: string
+      required:
+        - name
+        - by
+        - at
+        - reason
+      type: object
+    ExtensionKind:
+      description: 'ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.'
+      enum:
+        - collector
+        - behavior
+        - endpoint
+        - reconciler
+      type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.
       enum:
@@ -14173,6 +14440,13 @@ components:
         - gateway
         - interface
       type: object
+    SumStatus:
+      description: SumStatus is what the Go checksum database says of the go.sum hash of the module of an extension.
+      enum:
+        - verified
+        - private
+        - devel
+      type: string
     TimelineActor:
       properties:
         kind:
@@ -14872,7 +15146,9 @@ components:
         - DeleteNodeUser
         - DeleteNodeUserSshkey
         - DeleteSecret
+        - DisableExtension
         - DrainAgent
+        - EnableExtension
         - GetAdmission
         - GetAdmissions
         - GetAgentConfig
@@ -14884,6 +15160,7 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
+        - GetExtensions
         - GetFileByName
         - GetFileStale
         - GetFiles
@@ -15075,6 +15352,8 @@ components:
         - catalog:read
         - cluster:read
         - cluster:write
+        - extension:read
+        - extension:write
         - job:read
         - job:write
         - pki:read
@@ -15264,6 +15543,96 @@ components:
         - linux/amd64
         - linux/arm64
       type: string
+    DisableRequest:
+      properties:
+        reason:
+          description: Why the extension is disabled, which osapi client agent get, extension list and health status show.
+          example: it deletes the wrong backups
+          maxLength: 1024
+          minLength: 1
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=1024
+        version:
+          description: Only this module version, such as v0.4.0. Empty disables each version.
+          example: v0.4.0
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=128
+      required:
+        - reason
+      type: object
+    EnableRequest:
+      properties:
+        version:
+          description: The module version of the entry to remove, as it was disabled. Empty is the entry of each version.
+          example: v0.4.0
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=128
+      type: object
+    FleetExtension:
+      properties:
+        controllers:
+          description: The hostname of each controller that has the extension at the version. Absent when no controller has it.
+          items:
+            type: string
+          type: array
+        disabled:
+          $ref: '#/components/schemas/ExtensionDenial'
+        hosts:
+          description: The hostname of each agent that has the extension at the version.
+          items:
+            type: string
+          type: array
+        kind:
+          $ref: '#/components/schemas/ExtensionKind'
+        module:
+          description: The Go module of the package of the extension.
+          example: github.com/acme/osapi-backup
+          type: string
+        module_version:
+          description: The version of the module that the hosts of the item have. (devel) is a module that a replace directive points to a directory.
+          example: v0.4.0
+          type: string
+        name:
+          description: The name of the extension, <vendor>.<name>.
+          example: acme.backup
+          type: string
+        sum:
+          description: The go.sum hash of the module at the version, h1:..., from the build information of the binaries. Absent for a module with no hash.
+          type: string
+        sum_status:
+          $ref: '#/components/schemas/SumStatus'
+        vendor:
+          description: 'The vendor of the extension: its name before the dot. With the module, it is the source of the extension.'
+          example: acme
+          type: string
+      required:
+        - name
+        - kind
+        - vendor
+        - module
+        - module_version
+        - sum_status
+        - hosts
+      type: object
+    FleetExtensionList:
+      properties:
+        items:
+          description: Each extension of the fleet at one module version, by name and then by version.
+          items:
+            $ref: '#/components/schemas/FleetExtension'
+          type: array
+        total_items:
+          description: The number of the items.
+          type: integer
+      required:
+        - items
+        - total_items
+      type: object
     ContentType:
       description: 'ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent''s facts.'
       enum:
@@ -15541,6 +15910,11 @@ components:
         error:
           description: Why a sub-component has the status error, such as the loop of the controller that failed.
           type: string
+        extensions:
+          description: The extensions of the binary of a controller, each kind, with what the Go checksum database says of each hash. Absent for another component, and for a controller with no extension.
+          items:
+            $ref: '#/components/schemas/Extension'
+          type: array
         fips:
           description: The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.
           example: "off"
@@ -21997,6 +22371,7 @@ x-tagGroups:
       - Agent_Management_API_agent_operations
       - Catalog_API_catalog
       - Cluster_API_cluster
+      - Extension_API_extension
       - Health_Check_API_health
       - Job_Management_API_job_operations
       - PKI_API_pki_operations

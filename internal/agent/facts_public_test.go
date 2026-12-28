@@ -83,6 +83,8 @@ func (s *FactsPublicTestSuite) SetupTest() {
 		config.AgentFacts{Disabled: []string{"init"}},
 		slog.New(slog.NewTextHandler(&s.logs, nil)),
 	)
+	// The agent read the deny list of the extensions, and it is empty.
+	agent.SetDenied(s.testAgent, nil)
 }
 
 func (s *FactsPublicTestSuite) SetupSubTest() {
@@ -738,6 +740,35 @@ func (s *FactsPublicTestSuite) TestAgentFactsMachineID() {
 			agent.SetAgentMachineID(s.testAgent, "3b8e1f0a6c2d4e5f9a7b1c3d5e7f9a0b")
 
 			tt.validateFunc(machineID())
+		})
+	}
+}
+
+func (s *FactsPublicTestSuite) TestAgentFactsRefused() {
+	tests := []struct {
+		name         string
+		agent        *agent.Agent
+		validateFunc func(refused func(string) string)
+	}{
+		{
+			name: "when the agent is not made yet, it refuses nothing",
+			validateFunc: func(refused func(string) string) {
+				s.Empty(refused(collectorstest.Name))
+			},
+		},
+		{
+			name:  "when a person disabled an extension, the agent refuses it",
+			agent: s.testAgent,
+			validateFunc: func(refused func(string) string) {
+				s.Contains(refused(collectorstest.Name), "the extension test.raid is disabled")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			agent.SetDenied(s.testAgent, []types.ExtensionDenial{{Name: collectorstest.Name}})
+			tt.validateFunc(agent.ExportAgentRefused(tt.agent))
 		})
 	}
 }

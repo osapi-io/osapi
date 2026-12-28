@@ -20,7 +20,7 @@
 
 package version
 
-import "github.com/osapi-io/osapi/internal/behavior/collectors"
+import "github.com/osapi-io/osapi/pkg/sdk/types"
 
 // Input is the input of version, which has none.
 type Input struct{}
@@ -40,5 +40,5 @@ type Info struct {
 	// Extensions are the extensions that the binary has, as osapi extension
 	// list gives them: the gohai extensions and the parts of osapi that osapi
 	// xbuild compiled in.
-	Extensions []collectors.Item `json:"extensions"`
+	Extensions []types.Extension `json:"extensions"`
 }

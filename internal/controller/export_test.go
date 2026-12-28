@@ -49,6 +49,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/telemetry"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/notify"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/natscallout"
@@ -483,3 +484,23 @@ var (
 	origCalloutConnect    = calloutConnect
 	origRevocationConnect = revocationConnect
 )
+
+// SetListExtensions replaces the extensions of the binary of the
+// controller.
+func SetListExtensions(
+	items []types.Extension,
+) {
+	listExtensions = func() []types.Extension { return items }
+}
+
+// ResetListExtensions puts extensions.List back.
+func ResetListExtensions() {
+	listExtensions = extensions.List
+}
+
+// ExportExtensionRefusal calls extensionRefusal.
+func ExportExtensionRefusal(
+	jobs jobclient.JobClient,
+) func(ctx context.Context, name string) (string, error) {
+	return extensionRefusal(jobs)
+}

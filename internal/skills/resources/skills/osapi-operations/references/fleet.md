@@ -13,6 +13,51 @@ osapi agent collector get --name <name> --json
 osapi agent collector spec get --json           # the parts of a collector
 ```
 
+`agent get --json` has `gohai_version` and `extensions`: each extension of the
+binary of the agent, as `osapi extension list --json` gives it, with
+`sum_status`. The API compares the list with the list of the controller that
+answers, because the controller sends the jobs of an extension. `differs` of a
+row says how it differs: `only on this agent`, `the controller has v0.5.0`, or
+`only on the controller` for an extension that the agent does not have, which
+has no version. `extensions_differ` is true when a row differs.
+`extension_count` is the count of the extensions of the agent, then `differs`,
+such as `3 differs`: the EXTENSIONS column of `agent list`.
+
+## The extensions of the fleet
+
+```sh
+osapi client extension list --json   # each extension of the fleet, an item for each version, with its hosts
+osapi client extension disable --name acme.backup --reason "it deletes the wrong backups" --json
+osapi client extension disable --name acme.backup --version v0.4.0 --reason "a bug" --json
+osapi client extension enable --name acme.backup --json   # --version for the entry of one version
+```
+
+An item has `name`, `kind`, `vendor`, `module`, `module_version`, `sum` and
+`sum_status`, then `hosts`, the agents that have the extension at the version,
+and `controllers`. Two versions of one extension are two items. A token with
+`--targets` gets only the agents of its hosts, and no controller. The command
+needs `extension:read`.
+[`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
+has the table and the JSON.
+
+`disable` is the kill switch of an extension in the fleet. The controller keeps
+the deny list. It refuses the routes of the extension with a 409, refuses its
+jobs, and stops its reconcilers. The agents do not run its behaviors and skip
+its gohai collector at their next read of the list, within 10 seconds. An agent
+also reads the list at its start, and runs no extension until it reads it.
+`--version` disables only one module version. `disabled` of an item of
+`extension list`, of a row of `agent get` and of an extension of the controller
+in `health status` has `by`, `at` and `reason`. `enable` takes the entry off the
+list: `--version` names the entry of one version, and an entry that the list
+does not have is a 404. The two need `extension:write`, which only the admin
+role has. The code of a disabled extension is still in the binary and its `init`
+runs at the start: the switch is not a defence against a malicious extension.
+Build a binary without it.
+[`osapi client extension disable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/disable)
+and
+[`osapi client extension enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/enable)
+have the flags.
+
 ## The audit log
 
 Each change is an entry with an actor: `user` for a request of the API, named by

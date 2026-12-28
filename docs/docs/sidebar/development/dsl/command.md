@@ -801,6 +801,15 @@ Use: A field that takes one of these values: types.EventKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.ExtensionKind`
+
+ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi. Values: collector, behavior, endpoint, reconciler.
+
+Use: A field that takes one of these values: types.ExtensionKind with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.FIPSMode`
 
 FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
@@ -889,9 +898,9 @@ package:write, pending:read, power:execute, process:read, process:execute,
 schedule:read, schedule:write, service:read, service:write, service:execute,
 status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
 uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
-agent:write, audit:read, catalog:read, cluster:read, cluster:write, job:read,
-job:write, pki:read, pki:write, reconciler:read, reconciler:write, secret:read,
-secret:write, timeline:read.
+agent:write, audit:read, catalog:read, cluster:read, cluster:write,
+extension:read, extension:write, job:read, job:write, pki:read, pki:write,
+reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -949,6 +958,15 @@ Valid in the package's types.go; validate refuses oneof.
 SpanStatus is whether the work of a span failed. Values: ok, error.
 
 Use: A field that takes one of these values: types.SpanStatus with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
+### `types.SumStatus`
+
+SumStatus is what the Go checksum database says of the go.sum hash of the module
+of an extension. Values: verified, private, devel.
+
+Use: A field that takes one of these values: types.SumStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 

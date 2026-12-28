@@ -457,18 +457,40 @@ func (s *AgentPublicTestSuite) TestFollow() {
 	}
 }
 
-// TestFollowConfig: a part that fails does not hold the other one.
+// TestFollowConfig: a part that fails does not hold the other ones.
 func (s *AgentPublicTestSuite) TestFollowConfig() {
+	denied := []types.ExtensionDenial{{Name: "acme.raid", Reason: "a bug", By: "alice"}}
 	tests := []struct {
-		name     string
-		drainErr error
-		wantErr  string
+		name         string
+		drainErr     error
+		deniedErr    error
+		validateFunc func(a *agent.Agent, err error)
 	}{
-		{name: "when each part works, the config applies"},
+		{
+			name: "when each part works, the config applies, and the agent has the deny list",
+			validateFunc: func(a *agent.Agent, err error) {
+				s.NoError(err)
+				s.Equal(2, agent.ExportMaxJobs(a))
+				s.Contains(agent.ExportRefused(a, "acme.raid"), "disabled in the fleet, by alice")
+			},
+		},
 		{
 			name:     "when the drain flag does not read, the config still applies",
 			drainErr: errors.New("timeout"),
-			wantErr:  "read the drain flag, the state stays: timeout",
+			validateFunc: func(a *agent.Agent, err error) {
+				s.EqualError(err, "read the drain flag, the state stays: timeout")
+				s.Equal(2, agent.ExportMaxJobs(a))
+			},
+		},
+		{
+			name:      "when the deny list does not read, the config still applies",
+			deniedErr: errors.New("timeout"),
+			validateFunc: func(a *agent.Agent, err error) {
+				s.EqualError(err, "read the deny list of the extensions: timeout")
+				s.Equal(2, agent.ExportMaxJobs(a))
+				s.Equal("the agent has not read the deny list of the extensions",
+					agent.ExportRefused(a, "acme.raid"))
+			},
 		},
 	}
 
@@ -481,17 +503,13 @@ func (s *AgentPublicTestSuite) TestFollowConfig() {
 			s.mockJobClient.EXPECT().CheckDrainFlag(gomock.Any(), "m-1").Return(false, tc.drainErr)
 			s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 				Return(job.AgentConfig{Version: 1, MaxJobs: 2}, nil)
+			s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).Return(denied, tc.deniedErr)
 			s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
 				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 			err := agent.ExportFollowConfig(context.Background(), a)
 
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-			} else {
-				s.NoError(err)
-			}
-			s.Equal(2, agent.ExportMaxJobs(a))
+			tc.validateFunc(a, err)
 		})
 	}
 }

@@ -145,10 +145,11 @@ func RolePermissions(
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
-		// The agent reads its signed config from the reconcile bucket, and
-		// no other key of it: a lease that it could read or write is the
-		// controller's.
+		// The agent reads its signed config and the deny list of the
+		// extensions from the reconcile bucket, and no other key of it: a
+		// lease that it could read or write is the controller's.
 		p.readKeys(n.reconcile, AgentConfigPrefix+">")
+		p.readKeys(n.reconcile, ExtensionsDeniedKey)
 		p.consume(n.stream)
 		p.pub[subject(namespace, pki.EnrollRequestSuffix)] = true
 		p.pub[subject(namespace, pki.RenewRequestSuffix)] = true
@@ -409,6 +410,11 @@ const (
 	AgentConfigPrefix        = "agent-config."
 	AgentConfigVersionPrefix = "agent-config-version."
 )
+
+// ExtensionsDeniedKey is the key of the deny list of the extensions in the
+// reconcile bucket: each extension that a person disabled in the fleet.
+// Only the controller writes it, and the agent role reads it.
+const ExtensionsDeniedKey = "extensions-denied"
 
 // readKeys lets the role read the keys of bucket under prefix, such as
 // agent-config.>, by a direct get, and nothing else of it.

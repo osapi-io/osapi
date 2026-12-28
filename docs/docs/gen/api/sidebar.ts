@@ -1587,6 +1587,38 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Extension",
+          key: "fleet-extension",
+          link: {
+            type: "doc",
+            id: "gen/api/extension-api-extension",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-extensions",
+              label: "List the extensions of the fleet",
+              className: "api-method get",
+              key: "fleet-extension-api-extension-gen-api-get-extensions",
+            },
+            {
+              type: "doc",
+              id: "gen/api/disable-extension",
+              label: "Disable an extension in the fleet",
+              className: "api-method post",
+              key: "fleet-extension-api-extension-gen-api-disable-extension",
+            },
+            {
+              type: "doc",
+              id: "gen/api/enable-extension",
+              label: "Enable an extension in the fleet again",
+              className: "api-method post",
+              key: "fleet-extension-api-extension-gen-api-enable-extension",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {

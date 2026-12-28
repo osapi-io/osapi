@@ -24,16 +24,12 @@ import "context"
 
 // Version is the build of the binary, with its extensions.
 func Version(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	_ Input,
 ) (Info, error) {
 	info := d.Build()
-	exts, err := d.Extensions()
-	if err != nil {
-		return Info{}, err
-	}
-	info.Extensions = exts
+	info.Extensions = d.Extensions(ctx)
 
 	return info, nil
 }
