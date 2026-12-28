@@ -39,8 +39,8 @@ import { ExtensionTable } from "@/components/domain/extension-table";
  * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
  * osapi client agent get prints it, in tabs: its fields with its
  * extensions, its network and the fact of each gohai extension, each field
- * with its type when the catalog has it; its timeline, from GET /api/timeline; its
- * conditions; and the JSON of the answer.
+ * with its type when the catalog has it; its timeline, from
+ * GET /api/timeline; its conditions; and the JSON of the answer.
  * Drain and Undrain are labeled buttons, for a role that may call them.
  */
 export function AgentPage() {
