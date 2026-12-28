@@ -26,8 +26,12 @@ import (
 	"slices"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -46,7 +50,14 @@ var (
 	ErrNotSigning = errors.New("the controller does not sign with the build key")
 	// ErrRevoked is a signature of a build key that a person revoked.
 	ErrRevoked = errors.New("the build key that signed the build is revoked")
+	// ErrDenied is a build with the module of an extension that a person
+	// disabled in the fleet.
+	ErrDenied = errors.New("the build has an extension that is disabled in the fleet")
 )
+
+// AttrDenied is the attribute of the span of a request that the controller
+// does not sign: the module of the disabled extension, with its version.
+const AttrDenied = attribute.Key("osapi.build.denied")
 
 // now is time.Now, which a test replaces.
 var now = time.Now
@@ -165,7 +176,8 @@ func RevokeKey(
 // Sign signs the build of in with the build key of this controller, keeps
 // the signature in the place of a signature of the same build, and gives it
 // with the public key of the build key and its endorsement by the
-// controller key. A controller with no key that signs is ErrNoKey.
+// controller key. A controller with no key that signs is ErrNoKey, and a
+// build with the module of a disabled extension is ErrDenied.
 func Sign(
 	ctx context.Context,
 	d Deps,
@@ -180,6 +192,9 @@ func Sign(
 		return types.BuildSignature{}, endpoint.Errorf(ErrNoKey,
 			"%s: osapi client build key create makes one", ErrNoKey)
 	}
+	if err := refuse(ctx, d, in.Body.Extensions); err != nil {
+		return types.BuildSignature{}, err
+	}
 	s := buildkey.Sign(types.BuildSignature{
 		Key: k.Number, SHA256: in.Body.SHA256, Release: in.Body.Release,
 		Extensions: append([]types.BuildModule{}, in.Body.Extensions...),
@@ -190,6 +205,58 @@ func Sign(
 	}
 
 	return buildkey.Endorse(s, k, d.Controller.Sign), nil
+}
+
+// refuse is ErrDenied when a module of a build is the module of an
+// extension that the deny list of the fleet disables at the version of the
+// module, with who disabled it and why. The span of the request gets
+// AttrDenied. The controller knows the module of an extension from the
+// extensions that the agents and the controllers report. Thus an entry of an
+// extension that no host reports refuses no build.
+func refuse(
+	ctx context.Context,
+	d Deps,
+	modules []types.BuildModule,
+) error {
+	denials, err := d.Jobs.ExtensionDenials(ctx)
+	if err != nil {
+		return endpoint.Internal("the deny list of the extensions does not read", err)
+	}
+	if len(denials) == 0 {
+		return nil
+	}
+	agents, err := d.Jobs.ListAgents(ctx)
+	if err != nil {
+		return err
+	}
+	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return err
+	}
+	var reported []types.Extension
+	for _, a := range agents {
+		reported = append(reported, a.Extensions...)
+	}
+	for _, c := range components {
+		reported = append(reported, c.Extensions...)
+	}
+	for _, m := range modules {
+		for _, e := range reported {
+			if e.Module != m.Module {
+				continue
+			}
+			if why := extensions.Refusal(denials, e.Name, m.ModuleVersion); why != "" {
+				trace.SpanFromContext(ctx).SetAttributes(
+					AttrDenied.String(m.Module + "@" + m.ModuleVersion),
+				)
+
+				return endpoint.Errorf(ErrDenied, "the build has the module %s@%s: %s",
+					m.Module, m.ModuleVersion, why)
+			}
+		}
+	}
+
+	return nil
 }
 
 // GetSignature is the signature of the build of in, with the public key of

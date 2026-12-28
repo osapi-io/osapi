@@ -106,7 +106,10 @@ type BuildSignInput struct {
 // the controller key can check the signature with no request. It needs
 // build:sign. The private key does not leave the controller. A signature
 // proves that a person with build:sign built the binary with these extension
-// versions. It does not vouch for the code of an extension.
+// versions. It does not vouch for the code of an extension. The controller
+// refuses a build with the module of an extension that a person disabled in
+// the fleet, at the version of the module, and names the module and the
+// reason.
 //
 // It sends POST /api/build/signature, and needs the permission build:sign.
 func (s *BuildService) Sign(

@@ -1623,7 +1623,7 @@ paths:
       x-osapi-method: keyrotate
   /api/build/signature:
     post:
-      description: Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension.
+      description: Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension. The controller refuses a build with the module of an extension that a person disabled in the fleet, at the version of the module, and names the module and the reason.
       operationId: SignBuild
       requestBody:
         content:
@@ -1661,7 +1661,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The controller has no build key that signs: make one with osapi client build key create.'
+          description: 'The controller has no build key that signs: make one with osapi client build key create. Or the build has the module of an extension that a person disabled in the fleet at the version of the module.'
         "500":
           content:
             application/json:
