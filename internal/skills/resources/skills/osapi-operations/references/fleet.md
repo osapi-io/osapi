@@ -92,8 +92,10 @@ and `decided_by`, `decided_at` and `reason` after a decision. Each part has
 `runs_as_root`, `capabilities`, `relaxes`, `groups`, `privileged_steps`,
 `root_equivalent`, `routes` and `permissions`. `relaxes` are the settings of the
 sandbox that the part turns off, and `root_equivalent` are its calls and steps
-that can do all that root can do. Read the powers with `get` before an approval.
-The list and `get` need `extension:read`.
+that can do all that root can do. The steps, the calls and the groups include
+those that the part gets from the behaviors that it requires. Such a step has
+the name of its owner, such as `managedfile/write`. Read the powers with `get`
+before an approval. The list and `get` need `extension:read`.
 
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code: the policy of the agent and the root

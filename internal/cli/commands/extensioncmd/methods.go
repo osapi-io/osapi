@@ -117,36 +117,46 @@ func collectorPowers(
 	return sortedPowers(p)
 }
 
-// behaviorPowers are what b declares on each platform, as the policy of the
-// agent and the root broker read it: the files that it reads and writes,
-// the programs that it runs as the agent and as root, the capabilities and
-// the relaxed sandbox settings of b, its root calls and its steps, its
-// groups, its privileged steps, those of its calls and steps that are
-// root-equivalent, and the route and the permission of each method.
+// behaviorPowers are what enabling b grants on each platform, as the policy
+// of the agent and the root broker read it: the files that b reads and
+// writes, the programs that it runs, and the groups of b and of each
+// behavior that it requires. Then, of each root call and step that b is
+// granted, its own and those of a required behavior: the files, the programs
+// as root, the capabilities, the relaxed sandbox settings, and whether it is
+// root-equivalent. Then the route and the permission of each method. A step
+// of a required behavior has the name of its owner, such as
+// managedfile/write.
 func behaviorPowers(
 	b *behavior.Behavior,
 ) types.ExtensionPowers {
 	root, runs := b.Programs(behavior.EveryPlatform)
 	p := types.ExtensionPowers{
 		ReadsFiles: b.ReadFiles, Writes: b.Writes, Runs: runs, RunsAsRoot: root,
-		Relaxes: relaxed(b.Relaxed), Groups: b.GroupNames,
+		Relaxes: relaxed(b.Relaxed), Groups: b.GrantedGroups(),
 	}
-	for _, c := range b.EachRootCall() {
+	for _, g := range b.GrantedCalls(behavior.EveryPlatform) {
+		c := g.Call
+		p.ReadsFiles = append(p.ReadsFiles, c.ReadPaths...)
 		p.Writes = append(p.Writes, c.WritePaths...)
+		p.RunsAsRoot = append(p.RunsAsRoot, c.Program)
 		p.Capabilities = append(p.Capabilities, c.Caps...)
 		p.Relaxes = append(p.Relaxes, relaxed(c.Relaxed)...)
 		if c.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, c.Program)
 		}
 	}
-	for _, st := range b.Steps {
-		p.PrivilegedSteps = append(p.PrivilegedSteps, st.Name)
+	for _, g := range b.GrantedSteps(behavior.EveryPlatform) {
+		st, name := g.Step, g.Step.Name
+		if g.Owner != b.Name {
+			name = g.Owner + "/" + name
+		}
+		p.PrivilegedSteps = append(p.PrivilegedSteps, name)
 		p.Writes = append(p.Writes, st.WritePaths...)
 		p.RunsAsRoot = append(p.RunsAsRoot, st.RunsPrograms...)
 		p.Capabilities = append(p.Capabilities, st.Caps...)
 		p.Relaxes = append(p.Relaxes, relaxed(st.Relaxed)...)
 		if st.RootEq {
-			p.RootEquivalent = append(p.RootEquivalent, st.Name)
+			p.RootEquivalent = append(p.RootEquivalent, name)
 		}
 	}
 	for _, m := range b.Methods {

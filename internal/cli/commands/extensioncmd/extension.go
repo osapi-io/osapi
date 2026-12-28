@@ -59,9 +59,11 @@ var Group = command.Register(command.Define(
 			"capabilities, the settings of the sandbox that it turns off, the groups\n"+
 			"that the agent joins for it, the privileged steps, the calls and the steps\n"+
 			"that are root-equivalent, and the route and the permission of each\n"+
-			"method. osapi xbuild reads them, and the request for the approval of\n"+
-			"the module shows them to an admin. More are the commands that show the\n"+
-			"rest of a part of osapi.").
+			"method. The steps, the calls and the groups include those that a\n"+
+			"behavior gets from the behaviors that it requires. Such a step has the\n"+
+			"name of its owner, such as managedfile/write. osapi xbuild reads the\n"+
+			"powers, and the request for the approval of the module shows them to an\n"+
+			"admin. More are the commands that show the rest of a part of osapi.").
 		Example("--name acme.hello").
 		Prints(sampleGet).
 		Example("--name acme.raid --json").
