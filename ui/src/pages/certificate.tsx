@@ -12,6 +12,7 @@ import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useTimeline } from "@/hooks/use-timeline";
 import { certSource, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
+import { processPage } from "@/lib/reconciler";
 import { getPKICert } from "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
 import type { PKICert } from "@/sdk/gen/schemas";
 
@@ -42,14 +43,13 @@ export function CertificatePage() {
 
   const events = timeline.items;
   const hostPage = `/agents/${encodeURIComponent(host)}`;
-  const componentLink: ReactNode =
-    c?.component === "agent" ? (
-      <TextLink to={hostPage}>agent</TextLink>
-    ) : c ? (
-      <TextLink to={`/#${c.component === "nats" ? "nats" : "controller"}`}>
-        {c.component}
-      </TextLink>
-    ) : null;
+  // The process that holds the certificate links to its own page.
+  const processTo = c && processPage(c.component, c.hostname);
+  const componentLink: ReactNode = processTo ? (
+    <TextLink to={processTo}>{c.component}</TextLink>
+  ) : (
+    c?.component
+  );
 
   return (
     <DetailPage

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
@@ -7,10 +7,11 @@ import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TextLink } from "@/components/ui/text-link";
 import { useAuth } from "@/hooks/use-auth";
 import { useStatus } from "@/hooks/use-status";
 import { useTLS } from "@/hooks/use-tls";
-import { processLabel } from "@/lib/reconciler";
+import { processLabel, processPage } from "@/lib/reconciler";
 import type { CryptoAlgorithm, PKITLSSection } from "@/sdk/gen/schemas";
 
 /** A process of the fleet: its section of pki tls. */
@@ -50,15 +51,28 @@ function usesOf(
   return [...uses.values()].sort((a, b) => of(a) - of(b));
 }
 
-/** Where a use runs, short: the controller and NATS by name, the agents counted. */
-function whereOf(where: Process[]): string {
+/**
+ * Where a use runs, short: the controller and NATS by name, each a link to
+ * its page, the agents counted.
+ */
+function whereOf(where: Process[]): ReactNode {
   const agents = where.filter((p) => p.component === "agent").length;
-  return [
+  const parts: ReactNode[] = [
     ...where
       .filter((p) => p.component !== "agent")
-      .map((p) => `${processLabel(p.component)} on ${p.hostname}`),
+      .map((p) => {
+        const words = `${processLabel(p.component)} on ${p.hostname}`;
+        const to = processPage(p.component, p.hostname);
+        return to ? <TextLink to={to}>{words}</TextLink> : words;
+      }),
     ...(agents ? [`${agents} ${agents === 1 ? "agent" : "agents"}`] : []),
-  ].join(", ");
+  ];
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ", "}
+      {part}
+    </Fragment>
+  ));
 }
 
 /**
@@ -208,11 +222,7 @@ export function Crypto() {
       statusLabel={(p) => `FIPS ${p.fips_mode}`}
       nameHeader="Host"
       name={(p) => p.hostname}
-      to={(p) =>
-        p.component === "agent"
-          ? `/agents/${encodeURIComponent(p.hostname)}`
-          : undefined
-      }
+      to={(p) => processPage(p.component, p.hostname)}
       group={(p) => `${processLabel(p.component)} · ${inGroup(p.component)}`}
       empty="No process sent a crypto report."
       columns={[

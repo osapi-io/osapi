@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { ResultCard } from "@/components/domain/result-card";
 import type { StaleDeploymentsResponse } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
 const show = (run: string, result: unknown) =>
   render(
-    <WithCatalog>
-      <ResultCard run={run} result={result} />
-    </WithCatalog>,
+    <MemoryRouter>
+      <WithCatalog>
+        <ResultCard run={run} result={result} />
+      </WithCatalog>
+    </MemoryRouter>,
   ).container.textContent ?? "";
 
 describe("ResultCard", () => {
@@ -33,5 +36,8 @@ describe("ResultCard", () => {
     expect(text).toContain("app.conf");
     expect(text).toContain("/etc/app/app.conf");
     expect(text).toContain("sha:bbbbbbbbbbbb");
+    expect(
+      screen.getByRole("link", { name: "web-01" }).getAttribute("href"),
+    ).toBe("/agents/web-01");
   });
 });

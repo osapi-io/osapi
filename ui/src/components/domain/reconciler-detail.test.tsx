@@ -1,11 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import {
   ReconcilerHosts,
   ReconcilerKeys,
 } from "@/components/domain/reconciler-detail";
 import type { ReconcilerDetail as Detail } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
+
+// A host links to the page of its process: the tables need a router.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <MemoryRouter>
+    <WithCatalog>{children}</WithCatalog>
+  </MemoryRouter>
+);
 
 const leader: Detail = {
   name: "hostname",
@@ -56,7 +65,7 @@ const each: Detail = {
 
 describe("ReconcilerKeys and ReconcilerHosts", () => {
   test("shows the result of each key with the host that ran it", () => {
-    render(<ReconcilerKeys detail={leader} />, { wrapper: WithCatalog });
+    render(<ReconcilerKeys detail={leader} />, { wrapper });
     expect(screen.getByText("agents.web-01")).toBeTruthy();
     expect(screen.getAllByText("controller-01")).toHaveLength(2);
     expect(screen.getByText("ended")).toBeTruthy();
@@ -68,7 +77,7 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
     const [first] = leader.results ?? [];
     const results = [{ ...first, outcome: "requeue", note: "pending removal" }];
     render(<ReconcilerKeys detail={{ ...leader, results }} />, {
-      wrapper: WithCatalog,
+      wrapper,
     });
     expect(screen.getByText("pending removal")).toBeTruthy();
   });
@@ -77,14 +86,19 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
     const [first] = leader.results ?? [];
     const results = [{ ...first, revision: 47 }];
     render(<ReconcilerKeys detail={{ ...leader, results }} />, {
-      wrapper: WithCatalog,
+      wrapper,
     });
     expect(screen.getByText("47")).toBeTruthy();
   });
 
   test("shows the table of the hosts of a reconciler in mode each", () => {
-    render(<ReconcilerHosts hosts={each.hosts!} />, { wrapper: WithCatalog });
-    expect(screen.getByText("controller-02")).toBeTruthy();
+    render(<ReconcilerHosts hosts={each.hosts!} process="controller" />, {
+      wrapper,
+    });
+    // Each host links to the page of the process that runs the reconciler.
+    expect(
+      screen.getByRole("link", { name: "controller-02" }).getAttribute("href"),
+    ).toBe("/controller/controller-02");
     // The keys ready of the keys on each host; the API leaves out a 0.
     const ready = screen
       .getAllByRole("row")
@@ -98,13 +112,13 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
 
   test("says when no key was reconciled yet", () => {
     render(<ReconcilerKeys detail={{ ...leader, results: [] }} />, {
-      wrapper: WithCatalog,
+      wrapper,
     });
     expect(screen.getByText("No key was reconciled yet.")).toBeTruthy();
   });
 
   test("has no Run without its handler", () => {
-    render(<ReconcilerKeys detail={leader} />, { wrapper: WithCatalog });
+    render(<ReconcilerKeys detail={leader} />, { wrapper });
     expect(
       screen.queryByRole("button", { name: "Actions for agents.web-01" }),
     ).toBeNull();
@@ -114,7 +128,7 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
     const ran: string[] = [];
     render(
       <ReconcilerKeys detail={leader} onRun={(key) => void ran.push(key)} />,
-      { wrapper: WithCatalog },
+      { wrapper },
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Actions for agents.web-02" }),
@@ -135,7 +149,7 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
         onRun={() => {}}
         queued={new Set(["agents.web-01"])}
       />,
-      { wrapper: WithCatalog },
+      { wrapper },
     );
     expect(screen.getByText("queued")).toBeTruthy();
     expect(
@@ -156,7 +170,7 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
           results: [{ ...first, key: id, key_name: "web-01" }],
         }}
       />,
-      { wrapper: WithCatalog },
+      { wrapper },
     );
     expect(screen.getByText("web-01").getAttribute("title")).toBe(id);
   });

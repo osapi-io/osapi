@@ -154,6 +154,38 @@ describe("Crypto", () => {
     ]);
   });
 
+  test("each process row opens the page of its process, with → at its end", async () => {
+    show();
+    await screen.findByText(/3 of 5 processes/);
+    const [processes] = screen.getAllByRole("table");
+    const rows = within(processes)
+      .getAllByRole("row")
+      .filter((r) => within(r).queryByRole("link"));
+    expect(
+      rows.map((r) => within(r).getByRole("link").getAttribute("href")),
+    ).toEqual([
+      "/controller/hub",
+      "/nats/hub",
+      "/agents/web-01",
+      "/agents/web-04",
+      "/agents/web-02",
+    ]);
+    for (const r of rows) {
+      expect(r.tabIndex).toBe(0);
+      expect(r.querySelector(".lucide-arrow-right")).toBeTruthy();
+    }
+  });
+
+  test("Where links the controller and NATS to their pages", async () => {
+    show();
+    await screen.findByText(/3 of 5 processes/);
+    const [, uses] = screen.getAllByRole("table");
+    const hrefs = within(uses)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(new Set(hrefs)).toEqual(new Set(["/controller/hub", "/nats/hub"]));
+  });
+
   test("a chip filters the processes that fips_approved says are approved, or not", async () => {
     show();
     await screen.findByText(/3 of 5 processes/);

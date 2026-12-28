@@ -108,7 +108,15 @@ export function JobPage() {
             </span>
             {j.target && (
               <>
-                · <Host id={j.target} name={j.target_host} />
+                ·{" "}
+                <Host
+                  id={j.target}
+                  name={j.target_host}
+                  to={
+                    j.target_host &&
+                    `/agents/${encodeURIComponent(j.target_host)}`
+                  }
+                />
               </>
             )}
             {j.created && (

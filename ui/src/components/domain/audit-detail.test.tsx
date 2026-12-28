@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { AuditDetail } from "@/components/domain/audit-detail";
 import type { AuditEntry } from "@/sdk/gen/schemas";
 
@@ -34,8 +35,24 @@ describe("AuditDetail", () => {
       ["Method:", "Path:"],
     ],
   ])("%s", (_, e, shown, hidden) => {
-    render(<AuditDetail entry={entry(e)} />);
+    render(<AuditDetail entry={entry(e)} />, { wrapper: MemoryRouter });
     for (const k of shown) expect(screen.getByText(k)).toBeTruthy();
     for (const k of hidden) expect(screen.queryByText(k)).toBeNull();
+  });
+
+  test("an agent is its hostname, a link to the page of the agent", () => {
+    render(
+      <AuditDetail
+        entry={entry({
+          actor: "agent",
+          user: "238f027c5e1a4c0f9d3b6a7e8c1d2f30",
+          hostname: "web-01",
+        })}
+      />,
+      { wrapper: MemoryRouter },
+    );
+    expect(
+      screen.getByRole("link", { name: "web-01" }).getAttribute("href"),
+    ).toBe("/agents/web-01");
   });
 });

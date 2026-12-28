@@ -88,6 +88,26 @@ describe("Certificates", () => {
     ]);
   });
 
+  test("the component links to the page of its process", async () => {
+    list = {
+      ...base,
+      items: [
+        cert("api", 89, "ok"),
+        { ...cert("nats", 5, "soon"), component: "nats" },
+        { ...cert("agent", 9, "ok"), component: "agent", hostname: "web-01" },
+      ],
+    };
+    show();
+    await screen.findByText("api");
+    expect(
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[3])
+        .map((c) => within(c).getByRole("link").getAttribute("href")),
+    ).toEqual(["/controller/hub", "/nats/hub", "/agents/web-01"]);
+  });
+
   test("the rows keep the order of the API: the page does not sort", async () => {
     list = { ...base, items: [...base.items].reverse() };
     show();

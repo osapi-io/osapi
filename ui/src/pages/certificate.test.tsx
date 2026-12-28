@@ -127,7 +127,7 @@ describe("CertificatePage", () => {
     );
     expect(
       screen.getByRole("link", { name: "controller" }).getAttribute("href"),
-    ).toBe("/#controller");
+    ).toBe("/controller/hub");
   });
 
   test("Timeline is the timeline of this certificate from the API", async () => {

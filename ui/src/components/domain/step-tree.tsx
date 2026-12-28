@@ -1,6 +1,7 @@
 import { CornerDownRight } from "lucide-react";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
 import { formatDurationMs } from "@/lib/format";
 import { stepLabel, stepRows, type HostSteps } from "@/lib/steps";
 import type { Step } from "@/sdk/gen/schemas";
@@ -70,9 +71,14 @@ export function ChainSection({
         <div className="space-y-2">
           {hosts.map((c) => (
             <div key={c.hostname}>
-              <Text variant="mono-muted" as="p" className="mb-0.5">
-                {c.hostname}
-              </Text>
+              <p className="mb-0.5">
+                <TextLink
+                  to={`/agents/${encodeURIComponent(c.hostname)}`}
+                  className="font-mono"
+                >
+                  {c.hostname}
+                </TextLink>
+              </p>
               <StepTree steps={c.steps} />
             </div>
           ))}

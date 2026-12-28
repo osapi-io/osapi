@@ -137,6 +137,15 @@ describe("JobPage", () => {
     show();
     const hosts = await screen.findAllByText("web-01", { selector: "[title]" });
     expect(hosts.map((h) => h.getAttribute("title"))).toContain(machine);
+    // Each place that names the agent links to its page.
+    expect(
+      screen
+        .getAllByRole("link", { name: "web-01" })
+        .every((a) => a.getAttribute("href") === "/agents/web-01"),
+    ).toBe(true);
+    expect(
+      screen.getAllByRole("link", { name: "web-01" }).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   test("the breadcrumb, the operation as the title, and its status", async () => {

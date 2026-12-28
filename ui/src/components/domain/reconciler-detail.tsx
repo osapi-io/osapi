@@ -3,6 +3,8 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Time } from "@/components/ui/time";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
+import { processPage } from "@/lib/reconciler";
 import { useStatus } from "@/hooks/use-status";
 import { Host } from "@/components/domain/host";
 import type {
@@ -19,14 +21,35 @@ interface ReconcilerKeysProps {
   queued?: ReadonlySet<string>;
 }
 
-/** ReconcilerHosts is the status on each host of a reconciler in mode each. */
-export function ReconcilerHosts({ hosts }: { hosts: ReconcilerHost[] }) {
+/**
+ * ProcessHost is the host of a process of a reconciler, a link to the page of
+ * the process.
+ */
+function ProcessHost({ process, host }: { process: string; host: string }) {
+  const to = processPage(process, host);
+  return to ? <TextLink to={to}>{host}</TextLink> : host;
+}
+
+/**
+ * ReconcilerHosts is the status on each host of a reconciler in mode each,
+ * in the process that runs it.
+ */
+export function ReconcilerHosts({
+  hosts,
+  process,
+}: {
+  hosts: ReconcilerHost[];
+  process: string;
+}) {
   return (
     <DataTable
       rows={hosts}
       getRowKey={(h: ReconcilerHost) => h.host}
       columns={[
-        { header: "Host", cell: (h) => h.host },
+        {
+          header: "Host",
+          cell: (h) => <ProcessHost process={process} host={h.host} />,
+        },
         { header: "Queue", cell: (h) => h.queue },
         { header: "Ready", cell: (h) => `${h.ready ?? 0}/${h.keys}` },
         {
@@ -62,7 +85,15 @@ export function ReconcilerKeys({ detail, onRun, queued }: ReconcilerKeysProps) {
               header: "Key",
               cell: (r) => <Host id={r.key} name={r.key_name} />,
             },
-            { header: "Host", cell: (r) => r.host || "-" },
+            {
+              header: "Host",
+              cell: (r) =>
+                r.host ? (
+                  <ProcessHost process={detail.process} host={r.host} />
+                ) : (
+                  "-"
+                ),
+            },
             {
               header: "Outcome",
               cell: (r) => (

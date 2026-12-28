@@ -5,6 +5,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
 import { certPath, certSource, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
+import { processPage } from "@/lib/reconciler";
+import { TextLink } from "@/components/ui/text-link";
 import { Expiry, type PKICert } from "@/sdk/gen/schemas";
 
 /**
@@ -45,7 +47,20 @@ export function Certificates() {
       to={certPath}
       columns={[
         { header: "Host", cell: (c) => c.hostname },
-        { header: "Component", cell: (c) => c.component },
+        {
+          header: "Component",
+          cell: (c) => {
+            const to = processPage(c.component, c.hostname);
+            return to ? (
+              // The link opens the process, not the certificate of the row.
+              <span onClick={(e) => e.stopPropagation()}>
+                <TextLink to={to}>{c.component}</TextLink>
+              </span>
+            ) : (
+              c.component
+            );
+          },
+        },
         {
           header: "Expires",
           cell: (c) =>

@@ -1,6 +1,7 @@
 import { Text } from "@/components/ui/text";
 import { KVList } from "@/components/ui/kv-list";
 import { CodeBlock } from "@/components/ui/code-block";
+import { Host } from "@/components/domain/host";
 import { RunLinks } from "@/components/domain/run-links";
 import { ChainSection } from "@/components/domain/step-tree";
 import type { AuditEntry } from "@/sdk/gen/schemas";
@@ -14,7 +15,18 @@ export function AuditDetail({ entry }: { entry: AuditEntry }) {
     <div className="space-y-3 px-2 py-2">
       <KVList
         pairs={[
-          ["User", entry.user],
+          [
+            "User",
+            entry.actor === "agent" && entry.hostname ? (
+              <Host
+                id={entry.user}
+                name={entry.hostname}
+                to={`/agents/${encodeURIComponent(entry.hostname)}`}
+              />
+            ) : (
+              entry.user
+            ),
+          ],
           ["Roles", entry.roles.join(", ") || "-"],
           ["Targets", entry.targets?.join(", ") || "each host"],
           ["Source IP", entry.source_ip],
