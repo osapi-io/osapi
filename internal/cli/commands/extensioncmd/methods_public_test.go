@@ -30,7 +30,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
-	gohaitest "github.com/osapi-io/gohai/pkg/gohai/extensiontest"
+	"github.com/osapi-io/gohai/pkg/gohai/extensiontest"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -391,7 +391,7 @@ var raidSpec = collectors.Spec{
 func extensionDeps() extensioncmd.Deps {
 	d := partsDeps(&debug.BuildInfo{Main: debug.Module{Path: "example.com/main"}})
 	d.CollectorSpecs = func() ([]collectors.Spec, error) { return []collectors.Spec{raidSpec}, nil }
-	d.CollectorProblems = func() []gohaitest.Problem { return nil }
+	d.CollectorProblems = func() []extensiontest.Problem { return nil }
 
 	return d
 }
@@ -589,8 +589,8 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			register: true,
 			deps: func() extensioncmd.Deps {
 				d := extensionDeps()
-				d.CollectorProblems = func() []gohaitest.Problem {
-					return []gohaitest.Problem{
+				d.CollectorProblems = func() []extensiontest.Problem {
+					return []extensiontest.Problem{
 						{
 							Extension: "acme.raid",
 							Rule:      "fact",
