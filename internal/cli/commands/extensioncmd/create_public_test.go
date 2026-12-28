@@ -135,7 +135,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 						{Step: "cd acme-hello && go tool osapi extension generate"},
 						{Step: "go test ./..."},
 						{Step: "git add each file, and commit"},
-						{Step: "osapi xbuild --with example.com/acme/osapi-hello=acme-hello"},
+						{Step: "osapi xbuild --with example.com/acme/osapi-hello=/work/acme-hello"},
 					},
 				}, out)
 				s.Equal("module example.com/acme/osapi-hello\n\ngo 1.27.5\n\n"+
@@ -180,7 +180,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 				s.Contains(s.file("/work/acme-greet/go.mod"),
 					"replace github.com/osapi-io/osapi => /work/osapi\n")
 				s.Equal("osapi xbuild --with github.com/osapi-io/osapi=/work/osapi "+
-					"--with example.com/acme/osapi-greet=acme-greet", out.Next[3].Step)
+					"--with example.com/acme/osapi-greet=/work/acme-greet", out.Next[3].Step)
 			},
 		},
 		{
@@ -188,6 +188,23 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			in: extensioncmd.CreateInput{
 				Name: "acme.greet", Kind: "endpoint", OSAPIPath: "./osapi",
 			},
+			setup: func(d *extensioncmd.Deps) {
+				ffs := failfs.New(s.fs)
+				s.Require().NoError(ffs.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
+						if fn == avfs.FnAbs && p.Path == "./osapi" {
+							return errors.New("no working directory")
+						}
+
+						return nil
+					}))
+				d.FS = ffs
+			},
+			wantErr: "--osapi-path: no working directory",
+		},
+		{
+			name: "when the directory has no absolute path, it is the error",
+			in:   extensioncmd.CreateInput{Name: "acme.greet", Kind: "endpoint"},
 			setup: func(d *extensioncmd.Deps) {
 				ffs := failfs.New(s.fs)
 				s.Require().NoError(ffs.SetFailFunc(
@@ -200,7 +217,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 					}))
 				d.FS = ffs
 			},
-			wantErr: "--osapi-path: no working directory",
+			wantErr: "the directory acme-greet: no working directory",
 		},
 		{
 			name: "when the kind is reconciler, the package imports it, for it has no gen package",
@@ -230,7 +247,7 @@ func (s *CreatePublicTestSuite) TestCreate() {
 				s.Equal([]string{"go.mod", "raid.go"}, out.Files)
 				s.Equal([]extensioncmd.Step{
 					{Step: "cd acme-raid && go test ./..."},
-					{Step: "osapi xbuild --with example.com/acme/gohai-raid=acme-raid"},
+					{Step: "osapi xbuild --with example.com/acme/gohai-raid=/work/acme-raid"},
 				}, out.Next)
 				s.Empty(s.runs)
 				s.Equal([]string{"extension.create"}, s.spans())

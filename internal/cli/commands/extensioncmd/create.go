@@ -137,9 +137,14 @@ func Create(
 		attribute.String("osapi.kind", in.Kind), attribute.String("osapi.name", in.Name))
 	defer func() { err = opspan.End(span, err) }()
 
+	// xbuild runs after the cd of the first step, so its paths are absolute.
 	// A module that uses a checkout of osapi needs the same checkout for
-	// xbuild, which cannot fetch a development build. The path is absolute,
-	// for go.mod reads a replace from the module, and xbuild from here.
+	// xbuild, which cannot fetch a development build, and go.mod reads the
+	// replace from the module.
+	dir, err := d.FS.Abs(out.Dir)
+	if err != nil {
+		return CreateOutput{}, fmt.Errorf("the directory %s: %w", out.Dir, err)
+	}
 	with := ""
 	if in.OSAPIPath != "" {
 		if in.OSAPIPath, err = d.FS.Abs(in.OSAPIPath); err != nil {
@@ -147,7 +152,7 @@ func Create(
 		}
 		with = "--with github.com/osapi-io/osapi=" + in.OSAPIPath + " "
 	}
-	xbuildStep := Step{Step: "osapi xbuild " + with + "--with " + out.Module + "=" + out.Dir}
+	xbuildStep := Step{Step: "osapi xbuild " + with + "--with " + out.Module + "=" + dir}
 	if in.Kind == kindCollector {
 		if out.Files, err = d.CreateCollector(in.Name, out.Dir, out.Module); err != nil {
 			return CreateOutput{}, err

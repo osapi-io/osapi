@@ -45,7 +45,7 @@ $ osapi extension create --name acme.hello --kind behavior
   cd acme-hello && go tool osapi extension generate
   go test ./...
   git add each file, and commit
-  osapi xbuild --with example.com/acme/osapi-hello=acme-hello
+  osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello
 ```
 
 With `--json`, the command prints:
@@ -74,7 +74,7 @@ With `--json`, the command prints:
       "step": "git add each file, and commit"
     },
     {
-      "step": "osapi xbuild --with example.com/acme/osapi-hello=acme-hello"
+      "step": "osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello"
     }
   ]
 }

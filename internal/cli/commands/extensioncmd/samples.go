@@ -83,7 +83,7 @@ var (
 			{Step: "cd acme-hello && go tool osapi extension generate"},
 			{Step: goTest},
 			{Step: "git add each file, and commit"},
-			{Step: "osapi xbuild --with example.com/acme/osapi-hello=acme-hello"},
+			{Step: "osapi xbuild --with example.com/acme/osapi-hello=/home/alice/acme-hello"},
 		},
 	}
 )
