@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Add a behavior extension | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Add a behavior extension | OSAPI"><meta data-rh="true" name="description" content="A behavior extension is a behavior of a module outside osapi, such as"><meta data-rh="true" property="og:description" content="A behavior extension is a behavior of a module outside osapi, such as"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Add a behavior extension","item":"https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0b86f4d0.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -65,6 +65,36 @@ module of each extension. It needs <code>build:sign</code>, and writes the signa
 the binary as <code>&lt;path&gt;.sig</code>. An agent installs only a release or a build that a
 key of the fleet signed
 (<a class="" href="/osapi/sidebar/operate/secure/verify-a-release#the-builds-of-the-fleet">The builds of the fleet</a>).</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="approve-the-extension">Approve the extension<a href="#approve-the-extension" class="hash-link" aria-label="Direct link to Approve the extension" title="Direct link to Approve the extension" translate="no">​</a></h2>
+<p>The controller signs a build only when an admin approved each of its modules at
+its version with its <code>go.sum</code> hash. The first <code>--sign</code> of <code>v0.1.0</code> fails with a
+409, which names the ID of a pending request. The request has the powers that
+the extension declares, which <code>xbuild</code> reads from the binary: the files that it
+reads and writes, the programs that it runs as the agent and as root, the
+capabilities, the settings of the sandbox that it turns off, the groups, the
+privileged steps, the calls and the steps that are root-equivalent, and its
+routes and permissions. The steps, the calls and the groups include those that
+the extension gets from the behaviors that it requires, such as
+<code>managedfile/write</code>, the root-equivalent <code>write</code> step of <code>managedfile</code>. The
+settings include those that a required behavior turns off for the steps and the
+calls that it grants. To read them, <code>xbuild</code> runs the code of the extension on
+this computer, before an admin approved it. That run gets <code>PATH</code>, a <code>HOME</code> of
+its own and <code>GOSUMDB=off</code>, and no other variable of your shell, such as a token
+of the CLI. Thus build only with a module that you trust. An admin reads the
+powers, then approves or denies the request:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client extension approval list </span><span class="token parameter variable" style="color:#6b5cff">--state</span><span class="token plain"> pending</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client extension approval get </span><span class="token parameter variable" style="color:#6b5cff">--id</span><span class="token plain"> 3f2a9c1d0b7e4a56</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client extension approval approve </span><span class="token parameter variable" style="color:#6b5cff">--id</span><span class="token plain"> 3f2a9c1d0b7e4a56</span><br></div></code></pre></div></div>
+<p>Then run the two <code>xbuild --sign</code> commands again. The same source builds the same
+binaries, and the controller signs them. Fleet &gt; Extensions of the UI has the
+same requests, with Approve and Deny, and the dashboard counts them.</p>
+<p>An approval covers the module at the version with the hash, and the powers that
+it declares. It does not cover the code itself: the policy of the agent and the
+root broker hold the code to its declarations on each host. A relaxed setting or
+a root-equivalent call or step lets the code do more than its files and
+programs, so read those rows first. A new version, or a new hash of the same
+version, is a new request. A module of a directory has no hash, and no approval
+covers it: install such a build with <code>--allow-unsigned</code>. <code>deny</code> takes a reason,
+and the fleet disables the extensions of a denied module at the version, as the
+kill switch does.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="check-the-build">Check the build<a href="#check-the-build" class="hash-link" aria-label="Direct link to Check the build" title="Direct link to Check the build" translate="no">​</a></h2>
 <p>Build the binary for this computer too, with no <code>GOOS</code> and <code>GOARCH</code>. Then run
 the commands of the extension with it:</p>
@@ -100,6 +130,7 @@ runs a program as root runs it only on a host where
 <p><a class="" href="/osapi/sidebar/usage/cli/client/extension/disable"><code>osapi client extension disable</code></a> is
 the kill switch of the extension in the fleet. The controller refuses its routes
 and its jobs. The code stays in the binary. To remove the extension, build a
-binary without it, and put that binary on the hosts.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/verify-a-release"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Verify a Release</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/distributed-tracing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Distributed tracing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#start-the-module" class="table-of-contents__link toc-highlight">Start the module</a></li><li><a href="#write-the-behavior" class="table-of-contents__link toc-highlight">Write the behavior</a></li><li><a href="#generate-the-code-and-test-it" class="table-of-contents__link toc-highlight">Generate the code and test it</a></li><li><a href="#build-osapi-with-the-extension" class="table-of-contents__link toc-highlight">Build osapi with the extension</a></li><li><a href="#check-the-build" class="table-of-contents__link toc-highlight">Check the build</a></li><li><a href="#put-the-build-on-the-hosts" class="table-of-contents__link toc-highlight">Put the build on the hosts</a></li><li><a href="#run-the-behavior" class="table-of-contents__link toc-highlight">Run the behavior</a></li></ul></div></div></div></div></main></div></div></div></div>
+binary without it, and put that binary on the hosts. The deny list of the switch
+is the denied side of the approval list.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/verify-a-release"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Verify a Release</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/distributed-tracing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Distributed tracing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#start-the-module" class="table-of-contents__link toc-highlight">Start the module</a></li><li><a href="#write-the-behavior" class="table-of-contents__link toc-highlight">Write the behavior</a></li><li><a href="#generate-the-code-and-test-it" class="table-of-contents__link toc-highlight">Generate the code and test it</a></li><li><a href="#build-osapi-with-the-extension" class="table-of-contents__link toc-highlight">Build osapi with the extension</a></li><li><a href="#approve-the-extension" class="table-of-contents__link toc-highlight">Approve the extension</a></li><li><a href="#check-the-build" class="table-of-contents__link toc-highlight">Check the build</a></li><li><a href="#put-the-build-on-the-hosts" class="table-of-contents__link toc-highlight">Put the build on the hosts</a></li><li><a href="#run-the-behavior" class="table-of-contents__link toc-highlight">Run the behavior</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

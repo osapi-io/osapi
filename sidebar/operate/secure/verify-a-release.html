@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Verify a release | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Verify a release | OSAPI"><meta data-rh="true" name="description" content="The release workflow of osapi signs a build provenance attestation for each"><meta data-rh="true" property="og:description" content="The release workflow of osapi signs a build provenance attestation for each"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Verify a Release","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0b86f4d0.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -63,16 +63,27 @@ The private key does not leave the controller.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi xbuild </span><span class="token parameter variable" style="color:#6b5cff">--with</span><span class="token plain"> github.com/acme/gohai-raid@v1.2.0 </span><span class="token parameter variable" style="color:#6b5cff">--sign</span><span class="token plain">   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># writes osapi.sig beside the binary</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client build key list                                    </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># each build key, and the key that signs</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client build key rotate </span><span class="token parameter variable" style="color:#6b5cff">--number</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">2</span><span class="token plain">                       </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># a new key in place of key 2</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client build key revoke </span><span class="token parameter variable" style="color:#6b5cff">--number</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">1</span><span class="token plain">                       </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># a signature of key 1 is not valid</span><br></div></code></pre></div></div>
 <p>A signature covers the SHA-256 of the binary and each module that <code>xbuild</code> built
 in, with its version and its <code>go.sum</code> hash. It proves that a person with
-<code>build:sign</code> built this binary with these extension versions. It does not vouch
-for the code of an extension. <code>osapi cluster apply</code> asks the controller to sign
-each binary that it puts on a host, also a release, after its attestation
-passed.</p>
+<code>build:sign</code> built this binary with these extension versions, and that an admin
+approved each module at its version with its hash. It does not vouch for the
+code of an extension. <code>osapi cluster apply</code> asks the controller to sign each
+binary that it puts on a host, also a release, after its attestation passed.</p>
+<p>The controller signs a build only when an admin approved each of its modules. A
+module with no decision gets a pending request, with the powers that its
+extensions declare, and the signature is a 409 that names the request.
+<a class="" href="/osapi/sidebar/usage/cli/client/extension/approval"><code>osapi client extension approval</code></a>
+lists, shows, approves and denies the requests, with <code>extension:approve</code>. Then
+run <code>xbuild --sign</code> or <code>cluster apply</code> again. An approval covers the module at
+the version with the hash, and the powers that it declares. It does not cover
+the code: on a host, the policy of the agent holds the code to those
+declarations. A relaxed setting or a root-equivalent call or step lets the code
+do more than its files and programs. A module with no hash, such as a module of
+a directory, has no approval: install such a build with <code>--allow-unsigned</code>.</p>
 <p>The controller does not sign a build with the module of an extension that a
-person disabled in the fleet, at the version of the module. The 409 names the
-module, who disabled the extension, when and why. Build the binary without the
-extension, or with a version that is not disabled. The controller gets the
-module of an extension from the extensions that the agents and the controllers
-report. Thus it signs a build with a disabled extension that no host has.</p>
+person disabled in the fleet, or that an admin denied, at the version of the
+module. The 409 names the module, who disabled or denied it, when and why. Build
+the binary without the extension, or with a version that is not disabled. The
+controller gets the module of a disabled extension from the parts of the
+request, and from the extensions that the agents and the controllers report.</p>
 <p>A signature does not protect against a compromised controller. The controller
 keeps the build key, so a person who controls it can sign each build. That
 person can also already run each job as root on each agent.</p>

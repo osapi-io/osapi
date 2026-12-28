@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Extension | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/extension"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Extension | OSAPI"><meta data-rh="true" name="description" content="c.Extension calls the API&#x27;s Extension group. The extensions of the fleet: each"><meta data-rh="true" property="og:description" content="c.Extension calls the API&#x27;s Extension group. The extensions of the fleet: each"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/extension"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/extension" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/extension" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Extension","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/extension"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0b86f4d0.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -45,7 +45,31 @@ that the fleet has.</p>
 
 
 
-<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx)</code></a></td><td><code>*Response[FleetExtensionList]</code></td><td><code>extension:read</code></td><td>List the extensions of the fleet.</td></tr><tr><td><a href="#disable" class=""><code>Disable(ctx, input)</code></a></td><td><code>error</code></td><td><code>extension:write</code></td><td>Disable an extension in the fleet.</td></tr><tr><td><a href="#enable" class=""><code>Enable(ctx, input)</code></a></td><td><code>error</code></td><td><code>extension:write</code></td><td>Enable an extension in the fleet again.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#list" class=""><code>List(ctx)</code></a></td><td><code>*Response[FleetExtensionList]</code></td><td><code>extension:read</code></td><td>List the extensions of the fleet.</td></tr><tr><td><a href="#approvals" class=""><code>Approvals(ctx, params)</code></a></td><td><code>*Response[ExtensionApprovalList]</code></td><td><code>extension:read</code></td><td>List the approval list of the extensions.</td></tr><tr><td><a href="#approval" class=""><code>Approval(ctx, id)</code></a></td><td><code>*Response[types.ExtensionApproval]</code></td><td><code>extension:read</code></td><td>Get an entry of the approval list.</td></tr><tr><td><a href="#approve" class=""><code>Approve(ctx, id)</code></a></td><td><code>error</code></td><td><code>extension:approve</code></td><td>Approve a module of an extension.</td></tr><tr><td><a href="#deny" class=""><code>Deny(ctx, input)</code></a></td><td><code>error</code></td><td><code>extension:approve</code></td><td>Deny a module of an extension.</td></tr><tr><td><a href="#disable" class=""><code>Disable(ctx, input)</code></a></td><td><code>error</code></td><td><code>extension:write</code></td><td>Disable an extension in the fleet.</td></tr><tr><td><a href="#enable" class=""><code>Enable(ctx, input)</code></a></td><td><code>error</code></td><td><code>extension:write</code></td><td>Enable an extension in the fleet again.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="list">List<a href="#list" class="hash-link" aria-label="Direct link to List" title="Direct link to List" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">List</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">FleetExtensionList</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>List the extensions of the fleet.</p>
@@ -60,6 +84,68 @@ no controller.</p>
 <p>The examples of the method&#x27;s definition:</p>
 <p>List the extensions of the fleet, <code>go run extension.go list</code>:</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">List</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="approvals">Approvals<a href="#approvals" class="hash-link" aria-label="Direct link to Approvals" title="Direct link to Approvals" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Approvals</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	params ExtensionApprovalsParams</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">ExtensionApprovalList</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the approval list of the extensions.</p>
+<p>Returns each entry of the approval list: each module of an extension that a
+signature of a build asked for, at its version with its go.sum hash, pending,
+approved or denied, and each extension that a person disabled in the fleet.
+state_counts counts each state of the whole list. The controller signs a build
+only when an admin approved each of its modules.</p>
+<p>It sends <code>GET /api/extension/approval</code>, and needs the permission
+<code>extension:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>List the approval list of the extensions, <code>go run extension.go approvals</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Approvals</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ExtensionApprovalsParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>List the approval list of the extensions, with --state pending --json,
+<code>go run extension.go approvals-2</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Approvals</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ExtensionApprovalsParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain">State</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> types</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">ExtensionApprovalState</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token string" style="color:#ffd100">&quot;pending&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="approval">Approval<a href="#approval" class="hash-link" aria-label="Direct link to Approval" title="Direct link to Approval" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Approval</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	id </span><span class="token builtin" style="color:#ff00ff">string</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">types</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ExtensionApproval</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>Get an entry of the approval list.</p>
+<p>Returns the entry of the ID: the module, its version and its go.sum hash, who
+asked and when, the decision, and each extension of the module with the powers
+that its definition declares, as the request gave them: the files that it reads
+and writes, the programs that it runs as the agent and as root, the
+capabilities, the settings of the sandbox that it turns off, the groups, the
+privileged steps, the calls and the steps that are root-equivalent, and its
+routes and permissions. These include the steps, the calls, the groups and the
+settings that a part gets from the behaviors that it requires. An approval
+covers the module at the version with the hash, and these powers. It does not
+cover the code: on a host, the policy of the agent holds the code of a part to
+its declarations. A relaxed sandbox or a root-equivalent call or step lets the
+code do more than its lists of files and programs. An endpoint or a reconciler
+runs in the controller, where its routes and permissions hold it.</p>
+<p>It sends <code>GET /api/extension/approval/{id}</code>, and needs the permission
+<code>extension:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Get an entry of the approval list, <code>go run extension.go approval</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Approval</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;3f2a9c1d0b7e4a56&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="approve">Approve<a href="#approve" class="hash-link" aria-label="Direct link to Approve" title="Direct link to Approve" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Approve</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	id </span><span class="token builtin" style="color:#ff00ff">string</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
+<p>Approve a module of an extension.</p>
+<p>Approves the pending entry: the controller signs a build with the module at its
+version with its go.sum hash from then on. It needs extension:approve, which
+only the admin role has. Sign the build again after the approval: run osapi
+xbuild --sign or osapi cluster apply again.</p>
+<p>It sends <code>POST /api/extension/approval/{id}/approve</code>, and needs the permission
+<code>extension:approve</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Approve a module of an extension, <code>go run extension.go approve</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Approve</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;3f2a9c1d0b7e4a56&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="deny">Deny<a href="#deny" class="hash-link" aria-label="Direct link to Deny" title="Direct link to Deny" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Deny</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	input ExtensionDenyInput</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
+<p>Deny a module of an extension.</p>
+<p>Denies the pending entry, with the reason: the controller refuses a build with
+the module at the version, and the routes, the jobs, the reconcilers and the
+agents disable its extensions at the version, as osapi client extension disable
+does. osapi client extension enable takes the denial off. It needs
+extension:approve, which only the admin role has.</p>
+<p>It sends <code>POST /api/extension/approval/{id}/deny</code>, and needs the permission
+<code>extension:approve</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Deny a module of an extension, <code>go run extension.go deny</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Deny</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ExtensionDenyInput</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ID</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">     </span><span class="token string" style="color:#ffd100">&quot;3f2a9c1d0b7e4a56&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	Reason</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;it reads the keys of the agent&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="disable">Disable<a href="#disable" class="hash-link" aria-label="Direct link to Disable" title="Direct link to Disable" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ExtensionService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Disable</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	input ExtensionDisableInput</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
 <p>Disable an extension in the fleet.</p>
@@ -92,6 +178,104 @@ v0.4.0, <code>go run extension.go enable-2</code>:</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Extension</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Enable</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ExtensionEnableInput</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	Name</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">    </span><span class="token string" style="color:#ffd100">&quot;acme.backup&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	Version</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;v0.4.0&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="types">Types<a href="#types" class="hash-link" aria-label="Direct link to Types" title="Direct link to Types" translate="no">​</a></h2>
 <p>The fields of each type are the properties of its schema in the API&#x27;s spec.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionapproval">ExtensionApproval<a href="#extensionapproval" class="hash-link" aria-label="Direct link to ExtensionApproval" title="Direct link to ExtensionApproval" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>DecidedAt</code></td><td><code>time.Time</code></td><td>When the entry was approved, denied or disabled.</td></tr><tr><td><code>DecidedBy</code></td><td><code>string</code></td><td>The subject of the token that approved, denied or disabled. Absent on a pending entry.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The ID of the entry, which approve, deny and get take.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The Go module of the extension. Absent on an entry that osapi client extension disable wrote.</td></tr><tr><td><code>ModuleVersion</code></td><td><code>string</code></td><td>The version of the module. Absent on an entry of the kill switch that disables each version.</td></tr><tr><td><code>Parts</code></td><td><code>[]ExtensionPart</code></td><td>Each extension of the module, with the powers that its definition declares, as the request gave them.</td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why the module was denied or the extension disabled.</td></tr><tr><td><code>RequestedAt</code></td><td><code>time.Time</code></td><td>When the signature of a build asked for the approval.</td></tr><tr><td><code>RequestedBy</code></td><td><code>string</code></td><td>The subject of the token that asked for the signature of the build. Absent on an entry of the kill switch.</td></tr><tr><td><code>State</code></td><td><code>ExtensionApprovalState</code></td><td>The state of an entry of the approval list of the extensions: pending, approved or denied.</td></tr><tr><td><code>Sum</code></td><td><code>string</code></td><td>The go.sum hash of the module, h1:..., which the approval covers.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionapprovallist">ExtensionApprovalList<a href="#extensionapprovallist" class="hash-link" aria-label="Direct link to ExtensionApprovalList" title="Direct link to ExtensionApprovalList" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Items</code></td><td><code>[]ExtensionApproval</code></td><td>The entries, pending first, then approved, then denied, each by module and version.</td></tr><tr><td><code>StateCounts</code></td><td><code>map[string]int</code></td><td>The count of the entries in each state, of all states: the state filter does not change it.</td></tr><tr><td><code>TotalItems</code></td><td><code>int</code></td><td>The number of the entries.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionapprovalstate">ExtensionApprovalState<a href="#extensionapprovalstate" class="hash-link" aria-label="Direct link to ExtensionApprovalState" title="Direct link to ExtensionApprovalState" translate="no">​</a></h3>
+<p>The state of an entry of the approval list of the extensions: pending, approved
+or denied.</p>
+<p>A <code>string</code>, one of <code>pending</code>, <code>approved</code>, <code>denied</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensiondenial">ExtensionDenial<a href="#extensiondenial" class="hash-link" aria-label="Direct link to ExtensionDenial" title="Direct link to ExtensionDenial" translate="no">​</a></h3>
 
 
@@ -129,6 +313,28 @@ v0.4.0, <code>go run extension.go enable-2</code>:</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>At</code></td><td><code>time.Time</code></td><td>When the extension was disabled.</td></tr><tr><td><code>By</code></td><td><code>string</code></td><td>The subject of the token that disabled the extension.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the extension, <vendor>.<name>.</name></vendor></td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why a person disabled the extension.</td></tr><tr><td><code>Version</code></td><td><code>string</code></td><td>The module version that is disabled. Absent when each version is disabled.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensiondenyinput">ExtensionDenyInput<a href="#extensiondenyinput" class="hash-link" aria-label="Direct link to ExtensionDenyInput" title="Direct link to ExtensionDenyInput" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>ID</code></td><td><code>string</code></td><td>The id of the path. The ID of the entry, as osapi client extension approval list and the answer of a signature give it.</td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why the module is denied, which the entry, the refusal of a signature and the deny list of the agents show.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensiondisableinput">ExtensionDisableInput<a href="#extensiondisableinput" class="hash-link" aria-label="Direct link to ExtensionDisableInput" title="Direct link to ExtensionDisableInput" translate="no">​</a></h3>
 
 
@@ -182,6 +388,105 @@ v0.4.0, <code>go run extension.go enable-2</code>:</p>
 <p>ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.</p>
 <p>A <code>string</code>, one of <code>collector</code>, <code>behavior</code>, <code>endpoint</code>, <code>reconciler</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionpart">ExtensionPart<a href="#extensionpart" class="hash-link" aria-label="Direct link to ExtensionPart" title="Direct link to ExtensionPart" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Kind</code></td><td><code>ExtensionKind</code></td><td>ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The Go module of the extension.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the extension, <vendor>.<name>.</name></vendor></td></tr><tr><td><code>Powers</code></td><td><code>ExtensionPowers</code></td><td></td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionpowers">ExtensionPowers<a href="#extensionpowers" class="hash-link" aria-label="Direct link to ExtensionPowers" title="Direct link to ExtensionPowers" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Capabilities</code></td><td><code>[]string</code></td><td>The capabilities that its programs need as root, such as CAP_KILL.</td></tr><tr><td><code>Groups</code></td><td><code>[]string</code></td><td>The groups that the agent joins for it, such as systemd-journal.</td></tr><tr><td><code>Permissions</code></td><td><code>[]string</code></td><td>The permissions of its routes, such as acme.backup:write.</td></tr><tr><td><code>PrivilegedSteps</code></td><td><code>[]string</code></td><td>Its privileged steps, which the root broker runs as root.</td></tr><tr><td><code>ReadsFiles</code></td><td><code>[]string</code></td><td>The files that it reads as the agent.</td></tr><tr><td><code>Relaxes</code></td><td><code>[]string</code></td><td>The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host.</td></tr><tr><td><code>RootEquivalent</code></td><td><code>[]string</code></td><td>Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.</td></tr><tr><td><code>Routes</code></td><td><code>[]string</code></td><td>The routes that it serves, such as POST /api/node/{hostname}/acme/backup.</td></tr><tr><td><code>Runs</code></td><td><code>[]string</code></td><td>The programs that it runs as the agent.</td></tr><tr><td><code>RunsAsRoot</code></td><td><code>[]string</code></td><td>The programs that it runs as root, through the root broker.</td></tr><tr><td><code>Writes</code></td><td><code>[]string</code></td><td>The paths that it writes, as path.Match patterns.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="fleetextension">FleetExtension<a href="#fleetextension" class="hash-link" aria-label="Direct link to FleetExtension" title="Direct link to FleetExtension" translate="no">​</a></h3>
 
 
@@ -272,6 +577,6 @@ of an extension.</p>
 <p>A <code>string</code>, one of <code>verified</code>, <code>private</code>, <code>devel</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/extension.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/extension.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/cluster"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Cluster</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/health"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Health</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#disable" class="table-of-contents__link toc-highlight">Disable</a></li><li><a href="#enable" class="table-of-contents__link toc-highlight">Enable</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#extensiondenial" class="table-of-contents__link toc-highlight">ExtensionDenial</a></li><li><a href="#extensiondisableinput" class="table-of-contents__link toc-highlight">ExtensionDisableInput</a></li><li><a href="#extensionenableinput" class="table-of-contents__link toc-highlight">ExtensionEnableInput</a></li><li><a href="#extensionkind" class="table-of-contents__link toc-highlight">ExtensionKind</a></li><li><a href="#fleetextension" class="table-of-contents__link toc-highlight">FleetExtension</a></li><li><a href="#fleetextensionlist" class="table-of-contents__link toc-highlight">FleetExtensionList</a></li><li><a href="#sumstatus" class="table-of-contents__link toc-highlight">SumStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/cluster"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Cluster</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/health"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Health</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#approvals" class="table-of-contents__link toc-highlight">Approvals</a></li><li><a href="#approval" class="table-of-contents__link toc-highlight">Approval</a></li><li><a href="#approve" class="table-of-contents__link toc-highlight">Approve</a></li><li><a href="#deny" class="table-of-contents__link toc-highlight">Deny</a></li><li><a href="#disable" class="table-of-contents__link toc-highlight">Disable</a></li><li><a href="#enable" class="table-of-contents__link toc-highlight">Enable</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#extensionapproval" class="table-of-contents__link toc-highlight">ExtensionApproval</a></li><li><a href="#extensionapprovallist" class="table-of-contents__link toc-highlight">ExtensionApprovalList</a></li><li><a href="#extensionapprovalstate" class="table-of-contents__link toc-highlight">ExtensionApprovalState</a></li><li><a href="#extensiondenial" class="table-of-contents__link toc-highlight">ExtensionDenial</a></li><li><a href="#extensiondenyinput" class="table-of-contents__link toc-highlight">ExtensionDenyInput</a></li><li><a href="#extensiondisableinput" class="table-of-contents__link toc-highlight">ExtensionDisableInput</a></li><li><a href="#extensionenableinput" class="table-of-contents__link toc-highlight">ExtensionEnableInput</a></li><li><a href="#extensionkind" class="table-of-contents__link toc-highlight">ExtensionKind</a></li><li><a href="#extensionpart" class="table-of-contents__link toc-highlight">ExtensionPart</a></li><li><a href="#extensionpowers" class="table-of-contents__link toc-highlight">ExtensionPowers</a></li><li><a href="#fleetextension" class="table-of-contents__link toc-highlight">FleetExtension</a></li><li><a href="#fleetextensionlist" class="table-of-contents__link toc-highlight">FleetExtensionList</a></li><li><a href="#sumstatus" class="table-of-contents__link toc-highlight">SumStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

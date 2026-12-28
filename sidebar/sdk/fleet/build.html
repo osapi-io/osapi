@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Build | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/build"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Build | OSAPI"><meta data-rh="true" name="description" content="c.Build calls the API&#x27;s Build group. The build keys of the fleet, and the"><meta data-rh="true" property="og:description" content="c.Build calls the API&#x27;s Build group. The build keys of the fleet, and the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/build"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/build" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/build" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Build","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/build"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.0b86f4d0.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -120,9 +120,13 @@ signature of the controller key over it, so a host that trusts the controller
 key can check the signature with no request. It needs build:sign. The private
 key does not leave the controller. A signature proves that a person with
 build:sign built the binary with these extension versions. It does not vouch for
-the code of an extension. The controller refuses a build with the module of an
-extension that a person disabled in the fleet, at the version of the module, and
-names the module and the reason.</p>
+the code of an extension. The controller signs a build only when an admin
+approved each of its modules at its version with its go.sum hash: a module with
+no decision gets a pending request, with the powers that parts declares, and the
+answer is a 409 that names the request and the command that approves it. Sign
+the build again after the approval. The controller refuses a build with the
+module of an extension that a person disabled in the fleet, at the version of
+the module, or that an admin denied, and names the module and the reason.</p>
 <p>It sends <code>POST /api/build/signature</code>, and needs the permission <code>build:sign</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="signature">Signature<a href="#signature" class="hash-link" aria-label="Direct link to Signature" title="Direct link to Signature" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">BuildService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Signature</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	shA256 </span><span class="token builtin" style="color:#ff00ff">string</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">types</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">BuildSignature</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
@@ -264,7 +268,12 @@ the file that osapi install checks next to the binary.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Extensions</code></td><td><code>[]BuildModule</code></td><td>Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.</td></tr><tr><td><code>Release</code></td><td><code>string</code></td><td>The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.</td></tr><tr><td><code>SHA256</code></td><td><code>string</code></td><td>The SHA-256 of the binary, in hex.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Extensions</code></td><td><code>[]BuildModule</code></td><td>Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.</td></tr><tr><td><code>Parts</code></td><td><code>[]ExtensionPart</code></td><td>Each extension of the modules, with its module and the powers that its definition declares, as osapi xbuild put them in the build information of the binary. A module that waits for an approval shows them to the admin.</td></tr><tr><td><code>Release</code></td><td><code>string</code></td><td>The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.</td></tr><tr><td><code>SHA256</code></td><td><code>string</code></td><td>The SHA-256 of the binary, in hex.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="buildsignature">BuildSignature<a href="#buildsignature" class="hash-link" aria-label="Direct link to BuildSignature" title="Direct link to BuildSignature" translate="no">​</a></h3>
 
 
@@ -322,8 +331,111 @@ the file that osapi install checks next to the binary.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Endorsement</code></td><td><code>string</code></td><td>The signature of the controller key over the number and the public key of the build key, so that a host that trusts the controller key trusts the build key.</td></tr><tr><td><code>Extensions</code></td><td><code>[]BuildModule</code></td><td>Each module that osapi xbuild built in, with its version and its go.sum hash, by module. Empty for a build with no extension.</td></tr><tr><td><code>Key</code></td><td><code>int</code></td><td>The number of the build key that signed the build.</td></tr><tr><td><code>PublicKey</code></td><td><code>string</code></td><td>The public key of the build key that signed the build.</td></tr><tr><td><code>Release</code></td><td><code>string</code></td><td>The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release.</td></tr><tr><td><code>SHA256</code></td><td><code>string</code></td><td>The SHA-256 of the binary, in hex.</td></tr><tr><td><code>Signature</code></td><td><code>string</code></td><td>The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time.</td></tr><tr><td><code>SignedAt</code></td><td><code>time.Time</code></td><td>When the controller signed the build.</td></tr><tr><td><code>SignedBy</code></td><td><code>string</code></td><td>The subject of the token that asked for the signature.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionkind">ExtensionKind<a href="#extensionkind" class="hash-link" aria-label="Direct link to ExtensionKind" title="Direct link to ExtensionKind" translate="no">​</a></h3>
+<p>ExtensionKind is the kind of an extension: a gohai collector, or a part of
+osapi.</p>
+<p>A <code>string</code>, one of <code>collector</code>, <code>behavior</code>, <code>endpoint</code>, <code>reconciler</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionpart">ExtensionPart<a href="#extensionpart" class="hash-link" aria-label="Direct link to ExtensionPart" title="Direct link to ExtensionPart" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Kind</code></td><td><code>ExtensionKind</code></td><td>ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.</td></tr><tr><td><code>Module</code></td><td><code>string</code></td><td>The Go module of the extension.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the extension, <vendor>.<name>.</name></vendor></td></tr><tr><td><code>Powers</code></td><td><code>ExtensionPowers</code></td><td></td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="extensionpowers">ExtensionPowers<a href="#extensionpowers" class="hash-link" aria-label="Direct link to ExtensionPowers" title="Direct link to ExtensionPowers" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Capabilities</code></td><td><code>[]string</code></td><td>The capabilities that its programs need as root, such as CAP_KILL.</td></tr><tr><td><code>Groups</code></td><td><code>[]string</code></td><td>The groups that the agent joins for it, such as systemd-journal.</td></tr><tr><td><code>Permissions</code></td><td><code>[]string</code></td><td>The permissions of its routes, such as acme.backup:write.</td></tr><tr><td><code>PrivilegedSteps</code></td><td><code>[]string</code></td><td>Its privileged steps, which the root broker runs as root.</td></tr><tr><td><code>ReadsFiles</code></td><td><code>[]string</code></td><td>The files that it reads as the agent.</td></tr><tr><td><code>Relaxes</code></td><td><code>[]string</code></td><td>The settings of the sandbox of the agent that it turns off, such as ProtectSystem, which lets a program that it runs as root write each file of the host.</td></tr><tr><td><code>RootEquivalent</code></td><td><code>[]string</code></td><td>Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do.</td></tr><tr><td><code>Routes</code></td><td><code>[]string</code></td><td>The routes that it serves, such as POST /api/node/{hostname}/acme/backup.</td></tr><tr><td><code>Runs</code></td><td><code>[]string</code></td><td>The programs that it runs as the agent.</td></tr><tr><td><code>RunsAsRoot</code></td><td><code>[]string</code></td><td>The programs that it runs as root, through the root broker.</td></tr><tr><td><code>Writes</code></td><td><code>[]string</code></td><td>The paths that it writes, as path.Match patterns.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/build.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/build.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/agent"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/catalog"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Catalog</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#keys" class="table-of-contents__link toc-highlight">Keys</a></li><li><a href="#keycreate" class="table-of-contents__link toc-highlight">Keycreate</a></li><li><a href="#keyrevoke" class="table-of-contents__link toc-highlight">Keyrevoke</a></li><li><a href="#keyrotate" class="table-of-contents__link toc-highlight">Keyrotate</a></li><li><a href="#sign" class="table-of-contents__link toc-highlight">Sign</a></li><li><a href="#signature" class="table-of-contents__link toc-highlight">Signature</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#buildkey" class="table-of-contents__link toc-highlight">BuildKey</a></li><li><a href="#buildkeylist" class="table-of-contents__link toc-highlight">BuildKeyList</a></li><li><a href="#buildmodule" class="table-of-contents__link toc-highlight">BuildModule</a></li><li><a href="#buildsigninput" class="table-of-contents__link toc-highlight">BuildSignInput</a></li><li><a href="#buildsignature" class="table-of-contents__link toc-highlight">BuildSignature</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/agent"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Agent</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/catalog"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Catalog</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#keys" class="table-of-contents__link toc-highlight">Keys</a></li><li><a href="#keycreate" class="table-of-contents__link toc-highlight">Keycreate</a></li><li><a href="#keyrevoke" class="table-of-contents__link toc-highlight">Keyrevoke</a></li><li><a href="#keyrotate" class="table-of-contents__link toc-highlight">Keyrotate</a></li><li><a href="#sign" class="table-of-contents__link toc-highlight">Sign</a></li><li><a href="#signature" class="table-of-contents__link toc-highlight">Signature</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#buildkey" class="table-of-contents__link toc-highlight">BuildKey</a></li><li><a href="#buildkeylist" class="table-of-contents__link toc-highlight">BuildKeyList</a></li><li><a href="#buildmodule" class="table-of-contents__link toc-highlight">BuildModule</a></li><li><a href="#buildsigninput" class="table-of-contents__link toc-highlight">BuildSignInput</a></li><li><a href="#buildsignature" class="table-of-contents__link toc-highlight">BuildSignature</a></li><li><a href="#extensionkind" class="table-of-contents__link toc-highlight">ExtensionKind</a></li><li><a href="#extensionpart" class="table-of-contents__link toc-highlight">ExtensionPart</a></li><li><a href="#extensionpowers" class="table-of-contents__link toc-highlight">ExtensionPowers</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
