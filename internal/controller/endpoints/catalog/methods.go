@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -38,6 +39,11 @@ import (
 
 // chains runs the examples of a behavior, for the call tree of the catalog.
 var chains Runs = behaviortest.Chains
+
+// collectorSpecs are the gohai extensions of the binary with the fields of
+// each fact, as gohai extension get gives them. The binary has the same
+// ones for its life, so the controller asks gohai one time.
+var collectorSpecs = sync.OnceValues(collectors.Extensions)
 
 var (
 	builtMu  sync.Mutex
@@ -108,6 +114,12 @@ func Get(
 		{Value: types.TargetAny, Label: "Any agent", Doc: "One agent, any that is free, answers."},
 	}
 	out.Controller = controllerMethods(endpoint.All(), ops)
+	out.Endpoints = Endpoints(endpoint.All())
+	specs, err := collectorSpecs()
+	if err != nil {
+		return Response{}, err
+	}
+	out.Collectors = Collectors(specs)
 	out.RenderTags = clicommand.RenderTags()
 	out.Outcomes = []string{
 		string(types.RowStatusOK),

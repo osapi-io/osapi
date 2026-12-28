@@ -6,7 +6,9 @@
  */
 import type { CatalogArea } from './catalogArea';
 import type { CatalogBehavior } from './catalogBehavior';
+import type { CatalogCollector } from './catalogCollector';
 import type { CatalogControllerMethod } from './catalogControllerMethod';
+import type { CatalogEndpoint } from './catalogEndpoint';
 import type { CatalogOperation } from './catalogOperation';
 import type { CatalogResponseCountTones } from './catalogResponseCountTones';
 import type { CatalogResponseStatusTones } from './catalogResponseStatusTones';
@@ -19,10 +21,14 @@ export interface CatalogResponse {
   areas: CatalogArea[];
   /** Each behavior that the API serves, and each internal behavior, in the order of the registry. */
   behaviors: CatalogBehavior[];
+  /** Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them. */
+  collectors: CatalogCollector[];
   /** Each method of an endpoint group of the Object Store area: a call of the controller that takes no target. */
   controller: CatalogControllerMethod[];
   /** The tone of a count above zero, by what it counts: ok, warn or err. */
   count_tones: CatalogResponseCountTones;
+  /** Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields. */
+  endpoints: CatalogEndpoint[];
   /** The host platforms that gohai names. A method's runs_on has * for any other Linux. */
   host_families: string[];
   /** The permission of each operation that needs one, in the order of the operationIds. */

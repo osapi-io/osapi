@@ -61,6 +61,15 @@ type CatalogCall struct {
 	Method string `json:"method"`
 }
 
+// CatalogCollector is the CatalogCollector of the spec.
+type CatalogCollector struct {
+	// The fields of its fact, as gohai extension get gives them.
+	Fields []CatalogFactField `json:"fields"`
+
+	// The name of the extension, <vendor>.<name>, which is the name of its fact.
+	Name string `json:"name"`
+}
+
 // CatalogColumn is the CatalogColumn of the spec.
 type CatalogColumn struct {
 	// The columns of an object, or of a list of objects.
@@ -109,6 +118,54 @@ type CatalogControllerMethod struct {
 	Permission types.Permission `json:"permission"`
 }
 
+// CatalogEndpoint is the CatalogEndpoint of the spec.
+type CatalogEndpoint struct {
+	// The area of the group.
+	Area string `json:"area"`
+
+	// What the group is, in one line.
+	Doc string `json:"doc"`
+
+	// The methods of the group, in its order.
+	Methods []CatalogEndpointMethod `json:"methods"`
+
+	// The name of the group, <vendor>.<name>.
+	Name string `json:"name"`
+
+	// The title of the group, which is its name when it sets none.
+	Title string `json:"title"`
+}
+
+// CatalogEndpointMethod is the CatalogEndpointMethod of the spec.
+type CatalogEndpointMethod struct {
+	// The fields of its output, as the CLI's output reads them.
+	Columns []CatalogColumn `json:"columns"`
+
+	// What the method does, in one line.
+	Doc string `json:"doc"`
+
+	// The fields of its input: each one in the path, in the query or in the body.
+	Fields []CatalogField `json:"fields"`
+
+	// The HTTP method of its route.
+	HttpMethod string `json:"http_method"`
+
+	// The rest of its help.
+	Long string `json:"long,omitempty"`
+
+	// The method.
+	Name string `json:"name"`
+
+	// An operationId of an operation that needs a permission.
+	Operation OperationID `json:"operation"`
+
+	// The path of its route.
+	Path string `json:"path"`
+
+	// A permission that osapi knows, as resource:verb.
+	Permission types.Permission `json:"permission,omitzero"`
+}
+
 // CatalogExample is the CatalogExample of the spec.
 type CatalogExample struct {
 	// What the example does.
@@ -119,6 +176,18 @@ type CatalogExample struct {
 
 	// The output of the example.
 	Output any `json:"output,omitempty"`
+}
+
+// CatalogFactField is the CatalogFactField of the spec.
+type CatalogFactField struct {
+	// What it holds, from its doc tag.
+	Doc string `json:"doc,omitempty"`
+
+	// Its JSON name.
+	Name string `json:"name"`
+
+	// Its Go type.
+	Type string `json:"type"`
 }
 
 // CatalogField is the CatalogField of the spec.
@@ -222,12 +291,21 @@ type CatalogResponse struct {
 	// of the registry.
 	Behaviors []CatalogBehavior `json:"behaviors"`
 
+	// Each gohai extension of the binary, in the order of gohai, with the fields
+	// of its fact as gohai extension get gives them.
+	Collectors []CatalogCollector `json:"collectors"`
+
 	// Each method of an endpoint group of the Object Store area: a call of the
 	// controller that takes no target.
 	Controller []CatalogControllerMethod `json:"controller"`
 
 	// The tone of a count above zero, by what it counts: ok, warn or err.
 	CountTones map[string]string `json:"count_tones"`
+
+	// Each endpoint group of an extension, in the order of the registry, with the
+	// spec of each method: its route, its permission, its input fields and its
+	// output fields.
+	Endpoints []CatalogEndpoint `json:"endpoints"`
 
 	// The host platforms that gohai names. A method's runs_on has * for any other
 	// Linux.

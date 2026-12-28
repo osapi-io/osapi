@@ -226,17 +226,7 @@ func fields(
 		case m.Verb == types.VerbRead:
 			in = types.FieldInQuery
 		}
-		rules := f.Tag.Get("validate")
-		field := Field{
-			Name:     name,
-			In:       in,
-			Kind:     kind(f),
-			Required: strings.Contains(","+rules+",", ",required,"),
-			Doc:      f.Tag.Get("doc"),
-			Secret:   behavior.Secret(f),
-			Options:  rule.Options(rules, f.Type),
-		}
-		out = append(out, field)
+		out = append(out, field(f, name, in))
 	}
 	// The form of a list asks for its match and its limit, which its
 	// request has beside the input.
@@ -259,6 +249,26 @@ func fields(
 // kind is how the form takes a value of f: a string, text of several
 // lines for a string tagged form:"text", a number, a flag, or a list of
 // strings.
+// field is the field f of an input, named name, in the place in of the
+// request.
+func field(
+	f reflect.StructField,
+	name string,
+	in types.FieldIn,
+) Field {
+	rules := f.Tag.Get("validate")
+
+	return Field{
+		Name:     name,
+		In:       in,
+		Kind:     kind(f),
+		Required: strings.Contains(","+rules+",", ",required,"),
+		Doc:      f.Tag.Get("doc"),
+		Secret:   behavior.Secret(f),
+		Options:  rule.Options(rules, f.Type),
+	}
+}
+
 func kind(
 	f reflect.StructField,
 ) types.FieldKind {

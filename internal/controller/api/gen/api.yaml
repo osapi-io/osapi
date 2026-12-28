@@ -15292,6 +15292,21 @@ components:
         - behavior
         - method
       type: object
+    CatalogCollector:
+      properties:
+        fields:
+          description: The fields of its fact, as gohai extension get gives them.
+          items:
+            $ref: '#/components/schemas/CatalogFactField'
+          type: array
+        name:
+          description: The name of the extension, <vendor>.<name>, which is the name of its fact.
+          example: acme.raid
+          type: string
+      required:
+        - name
+        - fields
+      type: object
     CatalogColumn:
       properties:
         columns:
@@ -15358,6 +15373,79 @@ components:
         - operation
         - permission
       type: object
+    CatalogEndpoint:
+      properties:
+        area:
+          description: The area of the group.
+          example: node
+          type: string
+        doc:
+          description: What the group is, in one line.
+          example: The greetings.
+          type: string
+        methods:
+          description: The methods of the group, in its order.
+          items:
+            $ref: '#/components/schemas/CatalogEndpointMethod'
+          type: array
+        name:
+          description: The name of the group, <vendor>.<name>.
+          example: acme.greet
+          type: string
+        title:
+          description: The title of the group, which is its name when it sets none.
+          example: Greet API
+          type: string
+      required:
+        - name
+        - title
+        - doc
+        - area
+        - methods
+      type: object
+    CatalogEndpointMethod:
+      properties:
+        columns:
+          description: The fields of its output, as the CLI's output reads them.
+          items:
+            $ref: '#/components/schemas/CatalogColumn'
+          type: array
+        doc:
+          description: What the method does, in one line.
+          type: string
+        fields:
+          description: 'The fields of its input: each one in the path, in the query or in the body.'
+          items:
+            $ref: '#/components/schemas/CatalogField'
+          type: array
+        http_method:
+          description: The HTTP method of its route.
+          example: GET
+          type: string
+        long:
+          description: The rest of its help.
+          type: string
+        name:
+          description: The method.
+          example: list
+          type: string
+        operation:
+          $ref: '#/components/schemas/OperationID'
+        path:
+          description: The path of its route.
+          example: /api/acme.greet
+          type: string
+        permission:
+          $ref: '#/components/schemas/Permission'
+      required:
+        - name
+        - doc
+        - http_method
+        - path
+        - operation
+        - fields
+        - columns
+      type: object
     CatalogExample:
       properties:
         doc:
@@ -15370,6 +15458,23 @@ components:
       required:
         - doc
         - input
+      type: object
+    CatalogFactField:
+      properties:
+        doc:
+          description: What it holds, from its doc tag.
+          type: string
+        name:
+          description: Its JSON name.
+          example: disks
+          type: string
+        type:
+          description: Its Go type.
+          example: int
+          type: string
+      required:
+        - name
+        - type
       type: object
     CatalogField:
       properties:
@@ -15502,6 +15607,11 @@ components:
           items:
             $ref: '#/components/schemas/CatalogBehavior'
           type: array
+        collectors:
+          description: Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them.
+          items:
+            $ref: '#/components/schemas/CatalogCollector'
+          type: array
         controller:
           description: 'Each method of an endpoint group of the Object Store area: a call of the controller that takes no target.'
           items:
@@ -15512,6 +15622,11 @@ components:
             type: string
           description: 'The tone of a count above zero, by what it counts: ok, warn or err.'
           type: object
+        endpoints:
+          description: 'Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields.'
+          items:
+            $ref: '#/components/schemas/CatalogEndpoint'
+          type: array
         host_families:
           description: The host platforms that gohai names. A method's runs_on has * for any other Linux.
           items:
@@ -15563,6 +15678,8 @@ components:
         - host_families
         - targets
         - controller
+        - endpoints
+        - collectors
         - render_tags
         - outcomes
       type: object

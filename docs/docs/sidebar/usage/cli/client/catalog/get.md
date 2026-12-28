@@ -51,6 +51,12 @@ $ osapi client catalog get
 [1;38;2;255;0;255mController (0):[0m
   [38;2;138;138;138mNone.[0m
 
+[1;38;2;255;209;0mEndpoints (0):[0m
+  [38;2;138;138;138mNone.[0m
+
+[1;38;2;69;174;23mCollectors (0):[0m
+  [38;2;138;138;138mNone.[0m
+
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
 
@@ -126,6 +132,8 @@ With `--json`, the API's response:
   "host_families": ["debian", "rhel"],
   "targets": null,
   "controller": null,
+  "endpoints": null,
+  "collectors": null,
   "render_tags": null,
   "outcomes": null
 }

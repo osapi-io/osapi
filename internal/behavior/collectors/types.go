@@ -54,6 +54,8 @@ type Field struct {
 	Name string `json:"name"`
 	// Type is its Go type, such as []string.
 	Type string `json:"type"`
+	// Doc is what it holds, from its doc tag.
+	Doc string `json:"doc,omitempty"`
 }
 
 // Reads is what a collector reads on an empty host of one platform.
