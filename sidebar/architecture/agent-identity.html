@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.b54956eb.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
 </head>
 <body>
@@ -270,8 +270,11 @@ job or sends it again, and checks that the signed ID is the ID of that job.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="registration-signing">Registration signing<a href="#registration-signing" class="hash-link" aria-label="Direct link to Registration signing" title="Direct link to Registration signing" translate="no">​</a></h2>
 <p>An agent sends more than job responses. At each heartbeat, it writes its own
 entry in the agent registry again. Targeting reads that entry. It reads the
-hostname that a job names and the labels that a label target selects. It also
-reads the scheduling state, which decides if the agent can get work.</p>
+hostname that a job names, and the scheduling state, which decides if the agent
+can get work. The labels that a label target selects do not come from the entry.
+They are the labels of the join token of the agent, then the labels of the
+controller&#x27;s config of the agent over them, and only for an entry that the
+admitted key of the agent signed.</p>
 <p>The agent signs the routing fields of its registration with its own key pair.
 The signature includes:</p>
 
@@ -303,7 +306,7 @@ The signature includes:</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Why the agent signs it</th></tr></thead><tbody><tr><td><code>machine_id</code></td><td>It selects the stored key that checks the signature</td></tr><tr><td><code>hostname</code></td><td>A job names it. A false one sends the work of that host elsewhere</td></tr><tr><td><code>fingerprint</code></td><td>The fleet view shows it as the key of this agent</td></tr><tr><td><code>state</code></td><td>osapi refuses work to a <code>Pending</code> agent. A false <code>Ready</code> stops that</td></tr><tr><td><code>labels</code></td><td>A label target uses them. A false label gets jobs</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Why the agent signs it</th></tr></thead><tbody><tr><td><code>machine_id</code></td><td>It selects the stored key that checks the signature</td></tr><tr><td><code>hostname</code></td><td>A job names it. A false one sends the work of that host elsewhere</td></tr><tr><td><code>fingerprint</code></td><td>The fleet view shows it as the key of this agent</td></tr><tr><td><code>state</code></td><td>osapi refuses work to a <code>Pending</code> agent. A false <code>Ready</code> stops that</td></tr><tr><td><code>labels</code></td><td>The fleet view shows the labels that the agent reports</td></tr></tbody></table>
 <p>The other fields of a registration, for example uptime, load, memory and
 conditions, only report data. They do not route work, and the agent does not
 sign them. The signature is next to these fields, not in the signed bytes.</p>
@@ -402,7 +405,9 @@ machine-ID targets do not see it. Work for that hostname continues to go to the
 agent that enrolled with it. A registration that fails only the last check has
 the signature of its machine, so the target of its machine ID reaches it. A job
 to <code>_all</code>, <code>_any</code> or a label can still reach the agent of a registration that
-fails a check, because each agent reads the jobs of those targets itself.</p>
+fails a check, because each agent reads the jobs of those targets itself. The
+controller seals the job key of a secret to an agent by a label only when the
+admitted key of the agent signed its registration.</p>
 <p>When more than one agent claims a target, the result is always the same. A
 verified registration wins, then a machine ID before a hostname, then an agent
 that is not pending, then the lowest machine ID. The order of the registry list

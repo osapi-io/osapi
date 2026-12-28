@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">4. Join hosts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/join"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="4. Join hosts | OSAPI"><meta data-rh="true" name="description" content="Each managed host runs an agent. An agent gets no job until the controller"><meta data-rh="true" property="og:description" content="Each managed host runs an agent. An agent gets no job until the controller"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/join"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"4. Join hosts","item":"https://osapi-io.github.io/osapi/sidebar/operate/join"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.b54956eb.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.649ed7fa.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bb5a48e2.js" defer="defer"></script>
 </head>
 <body>
@@ -40,7 +40,11 @@ TLS.</p>
 <p>On the host, <code>/etc/osapi/osapi.yaml</code> needs only the join string:</p>
 <div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token key atrule" style="color:#ff00ff">agent</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token key atrule" style="color:#ff00ff">join</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> tls</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">//nats.example.com</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">4222</span><span class="token punctuation" style="color:#8a8a8a">?</span><span class="token plain">creds=</span><span class="token punctuation" style="color:#8a8a8a">...</span><span class="token important" style="color:#ff00ff">&amp;fp=SHA256%3A...&amp;ns=osapi&amp;token=osapi_jt_...</span><br></div></code></pre></div></div>
 <p><code>agent.labels</code> in this file adds labels to the labels of the token. A label of
-the file has priority over a label of the token with the same key.</p>
+the token has priority over a label of the file with the same key. The
+controller counts only the labels of the token, and the labels of its config of
+the agent over them. A label that only the file has is a reported label, and it
+selects no secret and no scope. Refer to
+<a class="" href="/osapi/sidebar/operate/fleet#change-the-labels-and-the-settings-of-an-agent">Change the labels and the settings of an agent</a>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="3-start-the-agent">3. Start the agent<a href="#3-start-the-agent" class="hash-link" aria-label="Direct link to 3. Start the agent" title="Direct link to 3. Start the agent" translate="no">​</a></h3>
 <p>Install the agent as a service, as in
 <a href="#run-the-agent-as-a-service" class="">Run the agent as a service</a>. The agent runs as the
@@ -221,9 +225,9 @@ user data with no login</li>
 <li class="">each person whose cloud account can read the settings of the machine</li>
 </ul>
 <p>Each of them can join a machine with the string while the token has a use left.
-That machine gets the labels of the token and the jobs for those labels. Thus
-give the token a short life and only the uses that you need. Revoke a token that
-has uses left when all the machines joined:
+That machine gets the labels of the token, the jobs for those labels and the
+secrets of those jobs. Thus give the token a short life and only the uses that
+you need. Revoke a token that has uses left when all the machines joined:
 <code>osapi controller join token revoke --id &lt;id&gt;</code>. Put no other secret in the user
 data.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrade-such-a-machine">Upgrade such a machine<a href="#upgrade-such-a-machine" class="hash-link" aria-label="Direct link to Upgrade such a machine" title="Direct link to Upgrade such a machine" translate="no">​</a></h3>
