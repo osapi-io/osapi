@@ -200,6 +200,13 @@ func Apply(
 			out.Hosts[i].State = HostUpdated
 		}
 	}
+	keep := m.binaries
+	for p := range st.sums {
+		keep = append(keep, objectName(d.Version, p))
+	}
+	if out.Removed, err = prune(ctx, c, keep); err != nil {
+		return out, err
+	}
 	if out.Revision, out.Dropped, err = writeSpec(ctx, d, c, f, st, hosts, m); err != nil {
 		return out, err
 	}

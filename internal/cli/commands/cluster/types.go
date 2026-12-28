@@ -49,6 +49,8 @@ type ApplyOutput struct {
 	// Dropped are the hosts that the spec had and that the file does not
 	// have.
 	Dropped []DroppedHost `json:"dropped,omitempty" doc:"The hosts that the Cluster spec had, that the file does not have, and that the controller still admits. Each one keeps osapi. Its line, in the hosts of the file, removes it." label:"Dropped hosts, which keep osapi" table:"blocks"`
+	// Removed are the binaries that the run removed from the object store.
+	Removed []string `json:"removed,omitempty" doc:"The binaries of osapi, osapi-<version>-<os>-<arch>, that the run removed from the object store before its uploads: the Cluster spec on the controller did not name them, so no host moves to them, and the run did not upload them. A file with another name stays." label:"Removed binaries"`
 }
 
 // BinaryResult is the binary of osapi for one platform of the run, and

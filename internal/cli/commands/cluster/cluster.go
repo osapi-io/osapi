@@ -123,7 +123,11 @@ var Group = command.Register(command.Define(
 			"host of a cluster has one root-equivalent behavior enabled, also when\n"+
 			"the cluster file gives it no privileged list. The privileged list of a\n"+
 			"host names what its agent can do as root beyond that. Then it reads\n"+
-			"the machine ID of the agent with osapi pki key get. It uploads\n"+
+			"the machine ID of the agent with osapi pki key get. It removes from\n"+
+			"the object store each binary of the name osapi-<version>-<os>-<arch>\n"+
+			"that the Cluster spec on the controller does not name and that the run\n"+
+			"does not upload, because no host moves to it. A file with another name\n"+
+			"stays. The output names each binary that it removed. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
 			"osapi-<version>-<os>-<arch>, and asks the controller to sign it with\n"+
 			"the build key of the fleet: a release with its version, after its\n"+
@@ -189,6 +193,9 @@ var Group = command.Register(command.Define(
 		Example("--file osapi-cluster.yaml --wait --wait-timeout 10m", "It returns when each "+
 			"agent is Ready, or exits 1 with each agent that is not").
 		Prints(sampleNotReady).
+		Example("--file osapi-cluster.yaml", "A run of a new build removes each binary that the "+
+			"Cluster spec does not name").
+		Prints(sampleUpgrade).
 		Example("--file osapi-cluster.yaml --allow-unsigned", "A development build, which no "+
 			"key of the fleet signs").
 		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon"}).
@@ -196,7 +203,7 @@ var Group = command.Register(command.Define(
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+
-			"each write; the config of the CLI that it writes is a file of the user on this "+
+			"each write and each delete; the config of the CLI that it writes is a file of the user on this "+
 			"computer").
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").

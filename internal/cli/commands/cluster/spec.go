@@ -230,7 +230,7 @@ func upload(
 	p string,
 	sum string,
 ) (clusterspec.Binary, error) {
-	name := "osapi-" + version + "-" + strings.ReplaceAll(p, "/", "-")
+	name := objectName(version, p)
 	err := wait(ctx, func() error {
 		got, err := c.File.Get(ctx, name)
 		notFound := new(client.NotFoundError)
@@ -257,6 +257,83 @@ func upload(
 	}
 
 	return clusterspec.Binary{Platform: clusterspec.Platform(p), Object: name, SHA256: sum}, nil
+}
+
+// objectName is the name that upload gives the binary of platform p in the
+// object store: osapi-<version>-<os>-<arch>.
+func objectName(
+	version string,
+	p string,
+) string {
+	return "osapi-" + version + "-" + strings.ReplaceAll(p, "/", "-")
+}
+
+// uploaded is whether name is a name that upload gives a binary, of any
+// version.
+func uploaded(
+	name string,
+) bool {
+	return slices.ContainsFunc(platforms, func(p string) bool {
+		version, osapi := strings.CutPrefix(name, "osapi-")
+		version, platform := strings.CutSuffix(version, "-"+strings.ReplaceAll(p, "/", "-"))
+
+		return osapi && platform && version != ""
+	})
+}
+
+// prune removes from the object store each binary with a name that upload
+// gives, and that keep does not name: keep has the binaries of the Cluster
+// spec that the run read, which the hosts move to, and those of the run. A
+// file with another name stays, as a file that a person uploaded. It runs
+// before the uploads, so that a full store has the room for them, and gives
+// the names that it removed. Each removal is a span cluster.binary.delete,
+// and the route audits it.
+func prune(
+	ctx context.Context,
+	c *client.Client,
+	keep []string,
+) ([]string, error) {
+	var files []client.FileInfo
+	err := wait(ctx, func() error {
+		r, err := c.File.List(ctx)
+		if err == nil {
+			files = r.Data.Items
+		}
+
+		return answered(err)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list the files of the object store: %w", err)
+	}
+	var removed []string
+	for _, f := range files {
+		if !uploaded(f.Name) || slices.Contains(keep, f.Name) {
+			continue
+		}
+		if err := removeBinary(ctx, c, f.Name); err != nil {
+			return removed, err
+		}
+		removed = append(removed, f.Name)
+	}
+
+	return removed, nil
+}
+
+// removeBinary deletes the binary name from the object store, in a span
+// cluster.binary.delete.
+func removeBinary(
+	ctx context.Context,
+	c *client.Client,
+	name string,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.binary.delete",
+		attribute.String("osapi.object", name))
+	defer func() { err = opspan.End(span, err) }()
+	if err := wait(ctx, func() error { return answered(c.File.Delete(ctx, name)) }); err != nil {
+		return fmt.Errorf("remove %s from the object store: %w", name, err)
+	}
+
+	return nil
 }
 
 // sign asks the controller of c to sign the binary of platform p, after sum

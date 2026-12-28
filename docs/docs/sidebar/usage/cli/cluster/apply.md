@@ -81,8 +81,12 @@ binaries of the services that root starts. It also loads the SELinux module and
 the AppArmor profile. Thus each host of a cluster has one root-equivalent
 behavior enabled, also when the cluster file gives it no privileged list. The
 privileged list of a host names what its agent can do as root beyond that. Then
-it reads the machine ID of the agent with osapi pki key get. It uploads the
-binary of each platform to the object store as
+it reads the machine ID of the agent with osapi pki key get. It removes from the
+object store each binary of the name
+osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt; that the Cluster spec on the
+controller does not name and that the run does not upload, because no host moves
+to it. A file with another name stays. The output names each binary that it
+removed. It uploads the binary of each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and asks the controller to sign
 it with the build key of the fleet: a release with its version, after its
 attestation passed, and a build of osapi xbuild with the module of each
@@ -148,6 +152,9 @@ osapi cluster apply --file osapi-cluster.yaml
 
 # It returns when each agent is Ready, or exits 1 with each agent that is not
 osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
+
+# A run of a new build removes each binary that the Cluster spec does not name
+osapi cluster apply --file osapi-cluster.yaml
 
 # A development build, which no key of the fleet signs
 osapi cluster apply --file osapi-cluster.yaml --allow-unsigned
@@ -421,6 +428,57 @@ With `--json`, the command prints:
       "source": "/usr/local/bin/osapi"
     }
   ]
+}
+```
+
+A run of a new build removes each binary that the Cluster spec does not name:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m               https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m       eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+  [38;2;10;143;176mRevision:[0m          5
+  [38;2;10;143;176mConfig:[0m            osapi.yaml
+  [38;2;10;143;176mRemoved binaries:[0m  osapi-v0.9.0-linux-amd64
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
+  192.0.2.10  nats, controller, agent  updated
+  192.0.2.11  agent                    updated
+
+[1;38;2;255;209;0mBinaries (1):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "revision": 5,
+  "config": "osapi.yaml",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "updated"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "updated"
+    }
+  ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
+    }
+  ],
+  "removed": ["osapi-v0.9.0-linux-amd64"]
 }
 ```
 
