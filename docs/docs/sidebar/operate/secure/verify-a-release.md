@@ -82,10 +82,11 @@ extensions declare, and the signature is a 409 that names the request.
 [`osapi client extension approval`](../../usage/cli/client/extension/approval/approval.mdx)
 lists, shows, approves and denies the requests, with `extension:approve`. Then
 run `xbuild --sign` or `cluster apply` again. An approval covers the module at
-the version with the hash, and the powers that it declares. The policy of the
-agent then holds the code to those declarations. A module with no hash, such as
-a module of a directory, has no approval: install such a build with
-`--allow-unsigned`.
+the version with the hash, and the powers that it declares. It does not cover
+the code: on a host, the policy of the agent holds the code to those
+declarations. A relaxed setting or a root-equivalent call or step lets the code
+do more than its files and programs. A module with no hash, such as a module of
+a directory, has no approval: install such a build with `--allow-unsigned`.
 
 The controller does not sign a build with the module of an extension that a
 person disabled in the fleet, or that an admin denied, at the version of the
