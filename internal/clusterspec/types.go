@@ -36,11 +36,14 @@ import (
 type Spec struct {
 	_ struct{} `schema:"ClusterSpec"`
 
-	URL      string   `json:"url"                validate:"required,url"                                 doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
-	Version  string   `json:"version"            validate:"required,min=1,max=128"                       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"v0.3.0"`
-	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"                         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
-	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
-	Config   Config   `json:"config,omitzero"`
+	URL      string   `json:"url"                validate:"required,url"           doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
+	Version  string   `json:"version"            validate:"required,min=1,max=128" doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"v0.3.0"`
+	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"   doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
+	// AllowUnsigned is true when a person installs a development build: the
+	// agents install the binaries with no signature of the fleet.
+	AllowUnsigned bool   `json:"allow_unsigned,omitempty" validate:"omitempty"                                    doc:"The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed."`
+	Hosts         []Host `json:"hosts"                    validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
+	Config        Config `json:"config,omitzero"`
 
 	// Written is when the spec was written to its bucket, which Store.Get
 	// gives. It is not a part of the spec.

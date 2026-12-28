@@ -144,6 +144,7 @@ func (a *Agent) writeRegistration(
 		SubComponents:   a.subComponents,
 		Fingerprint:     a.pkiFingerprint(),
 		AgentVersion:    a.version,
+		BinarySHA256:    a.binarySum,
 		GohaiVersion:    gohai.Version(),
 		Extensions:      extensions.List(),
 		ConfigVersion:   version,

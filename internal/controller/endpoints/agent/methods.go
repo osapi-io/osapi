@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
@@ -106,15 +108,47 @@ func Get(
 }
 
 // withController is info with what the controller knows of the agent: its
-// config, whether its keys are the admitted keys, and how its extensions
-// differ from the extensions of the controller.
+// config, whether its keys are the admitted keys, how its extensions differ
+// from the extensions of the controller, and who built its binary.
 func withController(
 	ctx context.Context,
 	d Deps,
 	info Info,
 	agent []types.Extension,
 ) Info {
-	return withExtensions(ctx, d, withKeys(ctx, d, withConfig(ctx, d, info)), agent)
+	return withBuild(ctx, d,
+		withExtensions(ctx, d, withKeys(ctx, d, withConfig(ctx, d, info)), agent))
+}
+
+// withBuild is info with who built the binary of the agent, from the
+// signature of the fleet of its SHA-256: a release, a build of the fleet with
+// its key, or not signed. The API gives the words, so the CLI and the UI show
+// the same. A store that cannot be read leaves them out: the agent itself is
+// what was asked for.
+func withBuild(
+	ctx context.Context,
+	d Deps,
+	info Info,
+) Info {
+	if info.BinarySHA256 == "" {
+		return info
+	}
+	sig, err := d.Jobs.BuildSignature(ctx, info.BinarySHA256)
+	switch {
+	case errors.Is(err, job.ErrNotFound):
+		info.Build = "not signed"
+
+		return info
+	case err != nil:
+		return info
+	}
+	keys, err := d.Jobs.BuildKeys(ctx)
+	if err != nil {
+		return info
+	}
+	info.Build = buildkey.Words(sig, keys)
+
+	return info
 }
 
 // withExtensions is info with agent, the extensions of the agent, each with
@@ -291,6 +325,7 @@ func buildAgentInfo(
 		MachineID:         a.MachineID,
 		Fingerprint:       a.Fingerprint,
 		Version:           a.AgentVersion,
+		BinarySHA256:      a.BinarySHA256,
 		GohaiVersion:      a.GohaiVersion,
 		ConfigVersion:     a.ConfigVersion,
 		ControllerKey:     a.ControllerKey,

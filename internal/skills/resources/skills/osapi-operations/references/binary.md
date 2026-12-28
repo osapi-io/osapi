@@ -24,6 +24,7 @@ GOOS=linux GOARCH=arm64 osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 \
   -o ./dist/osapi-linux-arm64 --json
 osapi xbuild --with github.com/acme/gohai-raid=../gohai-raid \
   --with github.com/osapi-io/osapi=. --json   # in a checkout of osapi
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 --sign --json  # and the controller signs it
 ```
 
 `osapi xbuild` builds an osapi binary with each extension of `--with` compiled
@@ -37,10 +38,15 @@ check fails. A development build of osapi refuses: give
 `ui/dist` of the checkout, and no UI when it has none.
 
 The output has `path`, `sha256`, `platform`, `with`, `ui`, `ui_from` and `next`,
-the steps after the build. `ui` is false for a binary with no UI. Run
-`<path> version --json` to see `extensions`. Give the `path` of each platform of
-the hosts in `binaries` of the cluster file: `osapi cluster apply` refuses a
-platform with no path when the binary that runs it has extensions.
+the steps after the build. `ui` is false for a binary with no UI. The build
+information of the binary keeps each `--with`. `--sign` asks the controller of
+the config of the CLI to sign the SHA-256 and the module of each extension,
+which needs `build:sign`, and writes the signature beside the binary as
+`<path>.sig`. The output then has `key`, the number of the build key, and
+`signature`, the file. Run `<path> version --json` to see `extensions`. Give the
+`path` of each platform of the hosts in `binaries` of the cluster file:
+`osapi cluster apply` refuses a platform with no path when the binary that runs
+it has extensions.
 
 [`osapi xbuild`](https://osapi-io.github.io/osapi/sidebar/usage/cli/xbuild) has
 the flags and the JSON.

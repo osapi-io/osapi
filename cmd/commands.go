@@ -22,6 +22,7 @@ package cmd
 
 import (
 	"context"
+	"debug/buildinfo"
 	"fmt"
 	"os"
 	"runtime"
@@ -221,10 +222,12 @@ func init() {
 			Verify: func(ctx context.Context, version string, name string, data []byte) error {
 				return cluster.Verify(ctx, download, trustedRoot, version, name, data)
 			},
-			Getenv:  os.Getenv,
-			Version: releaseVersion(),
-			FIPS:    buildFIPS(),
-			Tracer:  startTracer,
+			Getenv:    os.Getenv,
+			Version:   releaseVersion(),
+			FIPS:      buildFIPS(),
+			BuildInfo: buildinfo.Read,
+			Sign:      signBuild,
+			Tracer:    startTracer,
 		}
 	})
 

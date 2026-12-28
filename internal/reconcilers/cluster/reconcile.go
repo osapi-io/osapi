@@ -304,13 +304,14 @@ func Input(
 	// The input has the binary also when the agent reports the version of the
 	// spec: a job of an earlier spec, which the host did not run yet, can still
 	// put an older one there. The agent gets the object only when its host has
-	// another binary. A platform with no binary gets no upgrade.
+	// another binary, and checks its signature unless the spec allows a
+	// development build. A platform with no binary gets no upgrade.
 	if alone(h) {
 		return in
 	}
 	for _, b := range s.Binaries {
 		if b.Platform == platform(a.Architecture) {
-			in.Object, in.SHA256 = b.Object, b.SHA256
+			in.Object, in.SHA256, in.AllowUnsigned = b.Object, b.SHA256, s.AllowUnsigned
 		}
 	}
 

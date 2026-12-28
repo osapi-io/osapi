@@ -7,6 +7,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/admission/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/agent/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/audit/gen"
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/build/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/catalog/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/cluster/gen"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/extension/gen"

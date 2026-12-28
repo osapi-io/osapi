@@ -370,6 +370,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
+			Name: "h.Builds behavior.Builds",
+			Does: "Reads the build keys of the fleet and the signature of a build by its SHA-256, which only the controller writes. nil when the agent has no store of them, as in the tests.",
+			When: "Only through the install, which checks the signature of a new binary before it puts the binary on the host.",
+		},
+		{
+			Kind: KindHost,
 			Name: "h.Settings any, h.Required map[string]any",
 			Does: "The decoded settings of the behavior, which Settings[T](h) reads, and the providers of the behaviors that it requires, which Require reads. The tests give the defaults of Config and the real providers of the required behaviors, on the same fake host.",
 			When: "Through Settings[T](h) and Require[P](h, b), not the fields.",

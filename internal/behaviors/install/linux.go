@@ -353,12 +353,21 @@ func checkTrust(
 }
 
 // sums are the sums of the binary of each component from the last install,
-// from the lines "<component> <sum>" of BinarySum. A host with no install
-// has none.
+// in BinarySum. A host with no install has none.
 func (l *linux) sums() map[Part]string {
-	out := map[Part]string{}
 	//nolint:errcheck // with no sums that read, each binary is new, and the install writes them again
 	data, _ := l.fs.ReadFile(BinarySum)
+
+	return Sums(data)
+}
+
+// Sums are the sums of the binary of each component from the last install,
+// from data, the lines "<component> <sum>" of BinarySum. A host with no
+// install has none.
+func Sums(
+	data []byte,
+) map[Part]string {
+	out := map[Part]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		if c, sum, ok := strings.Cut(line, " "); ok {
 			out[Part(c)] = sum

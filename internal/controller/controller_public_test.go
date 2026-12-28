@@ -642,6 +642,19 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			},
 			wantErr: "load or generate controller keypair: ",
 		},
+		{
+			name: "when the build key does not load returns the error",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				dir := filepath.Join(s.T().TempDir(), "pki")
+				s.Require().NoError(os.MkdirAll(dir, 0o700))
+				s.Require().
+					NoError(os.WriteFile(filepath.Join(dir, "build.skey"), []byte{1}, 0o600))
+				cfg.Controller.PKI.KeyDir = dir
+				return cfg
+			},
+			wantErr: "load or make the build key: ",
+		},
 	}
 
 	for _, tc := range tests {

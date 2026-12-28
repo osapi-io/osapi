@@ -62,14 +62,17 @@ const verbRead = "read"
 // builtinPermissions are the permissions that no method declares:
 // health:read and trace:read, which endpoint groups name with Permission,
 // secret:use, which a request needs for each secret://<vault>/<key>
-// reference that it gives, and secret:reveal, which secret reveal names
-// and marks AdminOnly: the one method that gives the value of a secret. An endpoint group's own permissions and a
-// behavior's come from their definitions.
+// reference that it gives, secret:reveal, which secret reveal names
+// and marks AdminOnly: the one method that gives the value of a secret, and
+// build:sign, which the signature of a build names and marks AdminOnly. An
+// endpoint group's own permissions and a behavior's come from their
+// definitions.
 var builtinPermissions = []Permission{
 	healthRead,
 	"trace:read",
 	"secret:use",
 	"secret:reveal",
+	"build:sign",
 }
 
 // declared is a permission that something needs: a built-in permission, a

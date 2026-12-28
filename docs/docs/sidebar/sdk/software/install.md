@@ -92,29 +92,33 @@ restart. It runs the chain as root, in the privileged step install of the root
 broker, which is root equivalent: a host runs it only when its admin ran sudo
 osapi agent privileged enable --name install. Thus a list of privileged that is
 not empty has install: without it, the host takes no later update. With object
-and sha256, it first copies a new binary from the object store to binary: the
-agent writes the object in its state directory, and the step checks its SHA-256
-as root, and that it is osapi for the CPU of the host, and copies the bytes that
-it checked. The controller refuses an object that is not osapi for each host of
-the target before it sends the job. When the agent of the host runs the update,
-the step restarts the agent five seconds later, so the agent writes the result
-of its job first.
+and sha256, it first copies a new binary from the object store to binary. The
+agent checks that a build key of the fleet that is not revoked signed the
+SHA-256 and each extension of the object, as osapi cluster apply and osapi
+xbuild --sign ask the controller to: allow_unsigned installs a development build
+with no signature. The agent writes the object in its state directory, and the
+step checks its SHA-256 as root, and that it is osapi for the CPU of the host,
+and copies the bytes that it checked. The controller refuses an object that is
+not osapi for each host of the target before it sends the job. When the agent of
+the host runs the update, the step restarts the agent five seconds later, so the
+agent writes the result of its job first.
 
 It sends `PUT /api/node/{hostname}/install`, and needs the permission
 `install:write`.
 
 The examples of the method's definition:
 
-Upgrade the agent to a binary from the object store, on a host that has its
-config, `go run install.go update`:
+Upgrade the agent to a development build from the object store, which no key of
+the fleet signed, on a host that has its config, `go run install.go update`:
 
 ```go
 resp, err := c.Install.Update(ctx, target, client.InstallUpdateInput{
-	Binary:     "/usr/local/bin/osapi",
-	Components: []client.Part{client.Part("agent")},
-	Labels:     map[string]string{"group": "web"},
-	Object:     "osapi-1.1.0",
-	SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
+	AllowUnsigned: true,
+	Binary:        "/usr/local/bin/osapi",
+	Components:    []client.Part{client.Part("agent")},
+	Labels:        map[string]string{"group": "web"},
+	Object:        "osapi-1.1.0",
+	SHA256:        "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 }, client.InstallUpdateParams{})
 ```
 
@@ -195,6 +199,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field               | Type                | Description                                                                                                                                                                                                                             |
 | ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AgentKeys`         | `map[string]string` | With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text.                                                                                                                         |
+| `AllowUnsigned`     | `bool`              | Install the binary of object with no signature of the fleet: a development build. Without it, the agent installs only a binary that a build key of the fleet signed, which osapi cluster apply and osapi xbuild --sign ask for.         |
 | `Binary`            | `string`            | The absolute path of the osapi binary that each unit runs.                                                                                                                                                                              |
 | `Components`        | `[]Part`            | The components to install: nats, controller and agent.                                                                                                                                                                                  |
 | `ControllerKeys`    | `map[string]string` | With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text.                                                                                                                    |

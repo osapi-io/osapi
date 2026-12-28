@@ -242,6 +242,13 @@ func newController(
 	// The health answer has one check for all the reconcilers.
 	metricsProvider.ReconcilersFn = reconcilers.List
 
+	// The reconcile bucket keeps the build keys of the fleet, so the build
+	// key starts after the reconcilers made it.
+	buildKey, err := startBuildKey(ctx, log, cfg, conn.Jobs, host, auditLog)
+	if err != nil {
+		return nil, err
+	}
+
 	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
 	registerLookups(log, conn.Jobs, conn.NATS, objBucket)
 
@@ -266,6 +273,8 @@ func newController(
 		health:          reporter,
 		reconcilers:     reconcilers,
 		cluster:         clusterStore,
+		buildKey:        buildKey,
+		controllerKey:   enrolled.keys,
 	}))
 	// A route whose deps the controller did not give is reported when the
 	// routes are made. The controller stops before it serves.

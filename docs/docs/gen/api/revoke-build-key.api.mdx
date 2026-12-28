@@ -1,0 +1,69 @@
+---
+id: revoke-build-key
+title: "Revoke a build key of the fleet"
+description: "Revokes the build key, with the subject of the token and the time. A signature of the key is not valid from then on, so an agent does not install a build that only it signed. A controller whose key is revoked signs no build until a person makes a new key. A key that is revoked keeps its first revocation."
+sidebar_label: "Revoke a build key of the fleet"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWluT27YV/isYPNkz1G0vcaxMHzbTuNk2ST32Zvzg9ewckociLBKgAVC7qkb/vXMOQIrSyqmb9pFPywtwbvjwfdDy7GSOLrOq8cpouZTvcGPW6IQvUaStqnKxxm0iHpUv+Zlr08+YeWEKvvVmjVqAzsOdqnEqboRTKw2+tdgNW+NWKCe08WIDlcpFYU1Nb7QwOhHOCNACVqi9yA2GgUo7D1UlIMbhS/DC6GorlGcPmJOvzGhvTVWhFY+lcb0vy4nkPJIMRiut9opsNmid0aIGShaExkeaSAZpPvsaGFkjNk4o70ShrPP8PAMq2VQm0jRo+eY27yv4I3n7B25lIhuwUKNH6+Ty4+6k3nclCt3WKdquVoOqgxPGQaNEVimqTf9KVMp5sVIbpKgoBkXGGvClTKSGGuVSBrMykRa/tMpiLpfetphIl5VYg1zuJD5B3VQolxeJrJVWdVvL5SKRftuQBaU9rtDKfSKfJgYaNclMjivUE3zyFiYeVo7M8JqCpymdr6RW+i8Lud9/Iv+uMdohj72Yz+kPLRtqT5fQNJUK1Zx9dlSV3SDExlJ5vQqzD6tNd89LWRrnKf2umAN08JqWEKDdWLUBz2Ch6vV1kKZxk/lC9iVw3iq9ogpkFsFj/gD+uesPhOQTfzXk2IGffBTG1jRXUqUmtFXOeSmUXqFtrNJn3FCG73++mVxcf9cl2LRppbK4SUuVlcJ5sN4dduztX2ksYde1yuNxupfFa5hni/waX6UXcJV9h98Xc1ikl9l1/gpfFwu4SK+y7/LvcV5cwGV6nb3KX+OiuITr9FX2Oj+XQsTd2eiPoc5bNRSuqBD9UixEYWx4wBstbAOdC6NR1MYiv0fISp4MhUcbd8AQy8/xG+r0sMbt+cD+VB37JU23/uxqRv74OmZ6IuqYpgPMKYvCgIuOuXQqblJH7ECVgSP6ojFx2rcjsIs5/UqlzioAe3yewzcGdsAjVCo7GxXT+JmAbIs9ZA4evBvuxCABtJBLfqXxETtshbV+HlIMIDWmQtByvx/S6McDtw73azKkpy7kI+I4wuGn3ovhipJX5bkMvXrsyfHzNegq3QvClGp09V9S66n3Y6pFa40dDItrcRrOjRjcd6DguVGxs6y19nSd34CqCClGWPRW4QZpv/nWcSI5elCV+wbnea7oEioR5whITesPQZx1m7eEW6HRPxq75mOLaf00oB9inf7Y84dyy04IFASmgi2zZIN4NDaeV0A01qws1CIDLVILOiuF0VNBq/jz3d3bmDYhkPWjAud6brcmrbD+ITqiwPpx0DpM+oNXqHd8V6NzsMK47QK/dECnKLIS9ApFiv4RkZinQnDopkJpJpSHmNPyKMHUIqwpOdtWmAjXZmVItlbOKb0ShcIqFy+u5vOXU9FqaH1prPoX5ks6fTFNJIJDGlDG0aHwxdV88XJKcacqz1EvBwTTHwtL2ARZbdCya6Np4uXLKb1+KEyr8zCRzgLkMByhjg08kvNhenRocGToKhqqQcMKoynlsY7ltZiItPWdVZWz0RybytDJlA+zJx5jwZUn+6+j/Xi8xWGwxzEesOOfRYuYu85aZnRRqSyuF+GpP/5w3GllsrUbzh8uX2AnmkASy57wSTnfm281bEBVkFa4pJjA+rizQ5bYoM6dCNjMzaM+WP/t5u69eHHNi/PZpA/OG4sPRVtVIdbPJhX8jKZG3q7h6YHk1DG46bymjSiUVq7EnGcwadRmg51ph3aD9oE3wfL0GBY25g9suzKr/gTIO4gszF8yR2g6+n6UJ3tAJnII5SCiAZ100O4AF68jZuJdv8JBGHiNgr2unjKRx2Uh1RgkQxJxIK+DNxKFTip+ooHv4gn763oRcHN0bgiSsRglY5SMUTJGyRglY5SMyFS/D+IXE3Hz9pZ/W/U/gFg4LkfhGIVjFI5ROEbhGIUjMtWbLmAxEbfatUWhMv5ycdhALqjH1ageo3qM6jGqx6geo3oM/lPF3wG7Yh6+d/df4cKHFybA6/Fzxygio4iMIjKKyCgiB47UkR7MaUfOlA05zFqr/JZ7sX5EsGhvWl9SMVhulo9WeZSfqHEp9Dd9DJ/jH27e3j7wEIrzacJ4mIBFkEvJsiUPj2MasePLZH1fWN/ORqoWYdtNVrppWce6DpoFt091Nmv0paEOszVuQwMAk71HHX5XkSvubzkOLqH2rBb7IPfJ6bA+2H7o/xr0cx8x+EMwhyQoxz63xjAKuZNtKWfQqBm7nq1xO9sFH/tZn363mu9J5YOQD9d0J1O+e9N1vvz9w52MDXDc3sFvD+0epfcNo0TpwrAqRthxEs9U8W7bkAhabBA8IVz0rYCO9egXpdsnJjs3FX9TGxRb09p7HVodIRQxYQ4E4Uqsqum9vteBair0xAri5ja2Rob9NjQqfGlNuyoFxZ/f64P7YLR7DcQFSk/FT9Q51Y9iHhIplrBRxCWBEpVe3WtDvUnkIxE5FkpjaMGis0PsBgVRqCfMBQMg9Gi1vmn9tOtZLDFbu3vNzVq9rGLB/OfFlxbb0L1IrU6YGZ0L23ZyzbpAkYSQ73UnKtSTmRmbYz69J07aoHVhMRbT+XQee3AgY0i2toqL6paz2Ur5sk2nmalnAZPKhAs6CFHfETEKATm0T/56eyd+iU+TE1OmQe1MazOcGruaxclu9uvtHcOHUFyDHlj7zxvpCFqDY+3YkvsnWnLjfvb45GdNBUrTGvMa7iK3fJRhRwdGT5iuErkcNM0yxXxKJO0CGr/bpeDwd1vt9/T4S4uWVOQTcZpVLHBMnMrRdS6XBVQO/2BhX7yLH1Reiv9XG/DZvOND0NsB/8aU+zZhIm1ZIuTE4b2S3GQZNn4w7dlPrCP2fvvP98SvEMm3a6LrWDZekPmzMe12YcQdQXi/70NkSFOE+/2/Aa+LQO0=
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Revoke a build key of the fleet"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/build/key/{number}/revoke"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Revokes the build key, with the subject of the token and the time. A signature of the key is not valid from then on, so an agent does not install a build that only it signed. A controller whose key is revoked signs no build until a person makes a new key. A key that is revoked keeps its first revocation.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./revoke-build-key.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./revoke-build-key.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./revoke-build-key.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

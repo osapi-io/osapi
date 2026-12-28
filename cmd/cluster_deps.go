@@ -22,6 +22,7 @@ package cmd
 
 import (
 	"context"
+	"debug/buildinfo"
 	"fmt"
 	"io"
 	"net/http"
@@ -134,6 +135,7 @@ func clusterDeps() cluster.Deps {
 		Version:     appVersion(),
 		Extensions:  collectors.ExtensionNames,
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
+		BuildInfo:   buildinfo.Read,
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
 			return client.New(url, token, client.WithHTTPTransport(t))
 		},

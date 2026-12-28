@@ -174,6 +174,36 @@ func (m *MockJobs) EXPECT() *MockJobsMockRecorder {
 	return m.recorder
 }
 
+// BuildKeys mocks base method.
+func (m *MockJobs) BuildKeys(ctx context.Context) ([]types.BuildKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BuildKeys", ctx)
+	ret0, _ := ret[0].([]types.BuildKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BuildKeys indicates an expected call of BuildKeys.
+func (mr *MockJobsMockRecorder) BuildKeys(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildKeys", reflect.TypeOf((*MockJobs)(nil).BuildKeys), ctx)
+}
+
+// BuildSignature mocks base method.
+func (m *MockJobs) BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BuildSignature", ctx, sha256)
+	ret0, _ := ret[0].(types.BuildSignature)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BuildSignature indicates an expected call of BuildSignature.
+func (mr *MockJobsMockRecorder) BuildSignature(ctx, sha256 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildSignature", reflect.TypeOf((*MockJobs)(nil).BuildSignature), ctx, sha256)
+}
+
 // DeleteDrainFlag mocks base method.
 func (m *MockJobs) DeleteDrainFlag(ctx context.Context, hostname string) error {
 	m.ctrl.T.Helper()

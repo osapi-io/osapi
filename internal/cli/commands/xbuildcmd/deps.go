@@ -22,8 +22,12 @@ package xbuildcmd
 
 import (
 	"context"
+	"io"
+	"runtime/debug"
 
 	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what osapi xbuild uses.
@@ -49,6 +53,12 @@ type Deps struct {
 	// FIPS is the GOFIPS140 of the build of this osapi, from its build info,
 	// or "" when it has none.
 	FIPS string
+	// BuildInfo reads the build information of a binary:
+	// debug/buildinfo.Read.
+	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
+	// Sign asks the controller of the config of the CLI to sign the build
+	// with the SHA-256 sha256 and the modules that xbuild built in.
+	Sign func(ctx context.Context, sha256 string, modules []types.BuildModule) (types.BuildSignature, error)
 	// Tracer starts the tracer of the command, and gives the function that
 	// flushes its spans.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)

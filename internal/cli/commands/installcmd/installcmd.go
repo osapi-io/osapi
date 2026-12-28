@@ -72,7 +72,13 @@ var Group = command.Register(command.Define(
 			"It sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
-			"and run it again. --tracing is the OTLP endpoint, host:port, that NATS,\n"+
+			"and run it again. The first install trusts this binary. When the host\n"+
+			"has an install of a different binary, this binary must be a release\n"+
+			"whose attestation verifies, as osapi cluster apply checks a release, or\n"+
+			"have the signature of the fleet beside it as <binary>.sig, which a\n"+
+			"controller key of the host endorsed: osapi xbuild --sign writes it, and\n"+
+			"osapi cluster apply copies it. --allow-unsigned installs a development\n"+
+			"build with neither. --tracing is the OTLP endpoint, host:port, that NATS,\n"+
 			"the controller and the agent send their traces to, and --tracing-tls,\n"+
 			"--tracing-server-name and --tracing-ca-file are the TLS of that\n"+
 			"connection, as telemetry.tracing.tls of the config of each component\n"+
@@ -85,6 +91,7 @@ var Group = command.Register(command.Define(
 		Example("--controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 "+
 			"--nats-auth -").
 		Example("--url https://ops.example.com --dry-run").
+		Example("--url https://ops.example.com --allow-unsigned").
 		Fails("no --url, no --agent and no --nats", InstallInput{}).
 		Fails("a --url that is not of HTTP", InstallInput{URL: "ops.example.com"}).
 		Fails("a --url with --agent", InstallInput{

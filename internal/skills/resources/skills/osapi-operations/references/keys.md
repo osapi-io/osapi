@@ -58,3 +58,35 @@ An agent that is away for the whole period needs a new admission.
 `pki key rotate` have `next`, the steps after the command. On the controller's
 host, `pki key rotate --name controller --json` also has `next_key`, the
 fingerprint of the key that the controller switches to.
+
+## Build keys
+
+A build key signs the builds of the fleet. Each controller keeps its build key
+in its key directory, beside the controller key, and makes it at its first
+start. The private key does not leave the controller.
+
+```sh
+osapi client build key list --json                # each build key: its number, its controller, signs, revoked_at
+osapi client build key create --json              # a key, when the controller has none that signs
+osapi client build key rotate --number 2 --json   # a new key in place of key 2, which the controller signs with
+osapi client build key revoke --number 1 --json   # a signature of key 1 is not valid after it
+osapi client build signature get --sha256 <sha256> --json > osapi.sig  # the signature that osapi install checks
+```
+
+`signs` is true for the key that its controller signs with. `rotate` keeps the
+old key in the list, and its signatures stay valid until a person revokes it.
+`revoke` keeps the first revocation of a key, with `revoked_by` and
+`revoked_at`. `create` refuses a controller that has a key that signs: rotate
+it. A signature needs `build:sign`, which only the admin role has.
+`osapi client build signature get --json` has `public_key` and `endorsement`,
+the signature of the controller key over the build key, so a host that trusts
+the controller key can check the signature with no request. A signature of a
+revoked key is a 409.
+
+The pages:
+[`osapi client build key list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/list),
+[`create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/create),
+[`rotate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/rotate),
+[`revoke`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/revoke)
+and
+[`osapi client build signature get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/signature/get).

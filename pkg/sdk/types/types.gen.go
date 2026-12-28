@@ -165,6 +165,118 @@ func All() []TypeSpec {
 		Name:   "Area",
 		Values: names(Area("").Values()),
 	}, {
+		Doc: "BuildKey is a key that signs the builds of the fleet. A controller keeps the private key in its key directory, as it keeps the controller key, and the fleet keeps the public key with its number.",
+		Fields: []FieldSpec{{
+			Doc:  "Number is the number of the key in the fleet: 1 for the first key, and one more for each key after it.",
+			JSON: "number",
+			Name: "Number",
+			Type: "int",
+		}, {
+			Doc:  "Fingerprint is the SHA-256 of the public key, which starts with the ID of its suite.",
+			JSON: "fingerprint",
+			Name: "Fingerprint",
+			Type: "string",
+		}, {
+			Doc:  "Controller is the hostname of the controller that has the private key.",
+			JSON: "controller",
+			Name: "Controller",
+			Type: "string",
+		}, {
+			Doc:  "Signs is true for the key that its controller signs with: its newest key, which is not revoked.",
+			JSON: "signs",
+			Name: "Signs",
+			Type: "bool",
+		}, {
+			Doc:  "CreatedAt is when the controller made the key.",
+			JSON: "created_at",
+			Name: "CreatedAt",
+			Type: "time.Time",
+		}, {
+			Doc:  "RevokedAt is when a person revoked the key. It is zero for a key that is not revoked.",
+			JSON: "revoked_at",
+			Name: "RevokedAt",
+			Type: "time.Time",
+		}, {
+			Doc:  "RevokedBy is the subject of the token that revoked the key.",
+			JSON: "revoked_by",
+			Name: "RevokedBy",
+			Type: "string",
+		}, {
+			Doc:  "PublicKey is the public key, which starts with the ID of its suite.",
+			JSON: "public_key",
+			Name: "PublicKey",
+			Type: "[]byte",
+		}},
+		Name: "BuildKey",
+	}, {
+		Doc: "BuildModule is a module that a build has in it, with its version and its go.sum hash: an item of the extension list of a signature of the build.",
+		Fields: []FieldSpec{{
+			Doc:  "Module is the Go module.",
+			JSON: "module",
+			Name: "Module",
+			Type: "string",
+		}, {
+			Doc:  "ModuleVersion is the version of the module. (devel) is a module that a replace directive points to a directory.",
+			JSON: "module_version",
+			Name: "ModuleVersion",
+			Type: "string",
+		}, {
+			Doc:  "Sum is the go.sum hash of the module, h1:..., from the build information of the binary. It is empty for a module with no hash.",
+			JSON: "sum",
+			Name: "Sum",
+			Type: "string",
+		}},
+		Name: "BuildModule",
+	}, {
+		Doc: "BuildSignature is the signature of a build by a build key of the fleet: the proof that a person with build:sign built this binary, with these extension versions.",
+		Fields: []FieldSpec{{
+			Doc:  "Key is the number of the build key that signed the build.",
+			JSON: "key",
+			Name: "Key",
+			Type: "int",
+		}, {
+			Doc:  "SHA256 is the SHA-256 of the binary.",
+			JSON: "sha256",
+			Name: "SHA256",
+			Type: "string",
+		}, {
+			Doc:  "Release is the release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. It is empty for a build that is not a release.",
+			JSON: "release",
+			Name: "Release",
+			Type: "string",
+		}, {
+			Doc:  "Extensions are the modules that osapi xbuild built in, each with its version and its go.sum hash, by module.",
+			JSON: "extensions",
+			Name: "Extensions",
+			Type: "[]BuildModule",
+		}, {
+			Doc:  "SignedBy is the subject of the token that asked for the signature.",
+			JSON: "signed_by",
+			Name: "SignedBy",
+			Type: "string",
+		}, {
+			Doc:  "SignedAt is when the controller signed the build.",
+			JSON: "signed_at",
+			Name: "SignedAt",
+			Type: "time.Time",
+		}, {
+			Doc:  "Signature is the signature of the build key.",
+			JSON: "signature",
+			Name: "Signature",
+			Type: "[]byte",
+		}, {
+			Doc:  "PublicKey is the public key of the build key. The fleet keeps it with the key, so a signature that the fleet keeps has none.",
+			JSON: "public_key",
+			Name: "PublicKey",
+			Type: "[]byte",
+		}, {
+			Doc:  "Endorsement is the signature of the controller key over the number and the public key of the build key: a host that trusts the controller key trusts the build key with it.",
+			JSON: "endorsement",
+			Name: "Endorsement",
+			Type: "[]byte",
+		}},
+		Name: "BuildSignature",
+	}, {
 		Doc:    ColumnKind("").Doc(),
 		Name:   "ColumnKind",
 		Values: names(ColumnKind("").Values()),

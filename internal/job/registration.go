@@ -51,6 +51,8 @@ import (
 //     controller shows the loops of a verified registration only
 //   - the extensions, by name, module version and hash, because the
 //     controller sends the job of an extension only to an agent that has it
+//   - the SHA-256 of the binary, because the controller shows whether a
+//     release or a build key of the fleet signed it
 //
 // The signature itself is excluded: it is carried beside these bytes, never
 // inside them. Everything else in a registration, such as uptime, load,
@@ -108,6 +110,9 @@ func RegistrationSigningBytes(
 	}
 	for _, e := range reg.Extensions {
 		fmt.Fprintf(&b, "extension:%q=%q %q\n", e.Name, e.ModuleVersion, e.Sum)
+	}
+	if reg.BinarySHA256 != "" {
+		b.WriteString("binary_sha256=" + reg.BinarySHA256 + "\n")
 	}
 
 	return []byte(b.String())

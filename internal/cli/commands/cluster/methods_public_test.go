@@ -34,6 +34,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,6 +141,8 @@ type controllerAPI struct {
 	got []string
 	// refused is a token that the controller does not accept.
 	refused string
+	// signs is each request of a signature of a build.
+	signs []client.BuildSignInput
 }
 
 // newControllerAPI starts the API of a test.
@@ -162,6 +165,8 @@ func newControllerAPI() *controllerAPI {
 			kind, name = "admission", strings.TrimPrefix(r.URL.Path, "/api/admission/")
 		case r.URL.Path == "/api/agent":
 			kind = "agents"
+		case r.URL.Path == "/api/build/signature":
+			kind = "build"
 		case !strings.HasPrefix(r.URL.Path, "/api/agent/config/"):
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
@@ -193,6 +198,18 @@ func newControllerAPI() *controllerAPI {
 			w.WriteHeader(code)
 			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
+
+			return
+		}
+		if kind == "build" {
+			var in client.BuildSignInput
+			//nolint:errcheck // a request of the test is JSON
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			a.signs = append(a.signs, in)
+			//nolint:errcheck // the client of the test reads what arrives
+			_ = json.NewEncoder(w).Encode(types.BuildSignature{
+				Key: 3, SHA256: in.SHA256, Release: in.Release, Extensions: in.Extensions,
+			})
 
 			return
 		}
@@ -356,6 +373,7 @@ func (a *controllerAPI) reset() {
 	a.files = map[string]string{}
 	a.got, a.late = nil, nil
 	a.refused = ""
+	a.signs = nil
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -614,6 +632,10 @@ func sha256Hex(
 	return hex.EncodeToString(sum[:])
 }
 
+// copySig is the command that copies the signature of a binary to a host.
+const copySig = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.sig.new && " +
+	"mv -f /usr/local/bin/osapi.sig.new /usr/local/bin/osapi.sig'"
+
 // upload is the command that copies a binary to a host.
 const upload = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " +
 	"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
@@ -809,6 +831,25 @@ func (s *MethodsPublicTestSuite) deps(
 		Version:    "v1.0.0",
 		Extensions: func() []string { return nil },
 		Platform:   "linux/amd64",
+		// A binary of the test that osapi xbuild built names its module in
+		// main.with: "my arm build" is one.
+		BuildInfo: func(r io.ReaderAt) (*debug.BuildInfo, error) {
+			head := make([]byte, 8)
+			//nolint:errcheck // a binary of the test is longer than the head
+			_, _ = r.ReadAt(head, 0)
+			if string(head) != "my arm b" {
+				return &debug.BuildInfo{}, nil
+			}
+
+			return &debug.BuildInfo{
+				Deps: []*debug.Module{{
+					Path: "github.com/acme/osapi-backup", Version: "v0.4.0", Sum: "h1:backup=",
+				}},
+				Settings: []debug.BuildSetting{
+					{Key: "-ldflags", Value: "-s -w -X main.with=github.com/acme/osapi-backup"},
+				},
+			}, nil
+		},
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
 		},
@@ -943,7 +984,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		noFlag bool
 		// wait, when set, is the --wait-timeout of a run with --wait.
 		wait string
-		edit func(d *cluster.Deps)
+		// unsigned is a run with --allow-unsigned.
+		unsigned bool
+		edit     func(d *cluster.Deps)
 		// api, when set, sets the configs and the answers of the API.
 		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
@@ -1765,6 +1808,132 @@ telemetry:
 			},
 		},
 		{
+			name: "when the controller does not sign a binary, it writes no spec, and the " +
+				"error names the platform",
+			api: func(a *controllerAPI) { a.status["POST build"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "sign the binary of linux/amd64: ")
+				s.NotContains(s.api.got, "PUT cluster")
+			},
+		},
+		{
+			name: "when the build information of a binary does not read, it asks for no signature",
+			edit: func(d *cluster.Deps) {
+				d.BuildInfo = func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return nil, errors.New("not a Go binary")
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.EqualError(err, "read the build information of the binary of linux/amd64: not "+
+					"a Go binary")
+				s.Empty(s.api.signs)
+			},
+		},
+		{
+			name: "when the controller signs a binary, the span has the platform, the SHA-256 " +
+				"and the key",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				var got [][]attribute.KeyValue
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.sign" {
+						got = append(got, sp.Attributes())
+					}
+				}
+				s.Equal([][]attribute.KeyValue{{
+					attribute.String("osapi.platform", "linux/amd64"),
+					attribute.String("osapi.sha256", sha256Hex("osapi binary")),
+					attribute.Int("osapi.build.key", 3),
+				}}, got)
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI answers, it signs each binary " +
+				"before the copy, one time, and copies the signature beside the binary",
+			hosts: map[string]*fakeHost{"192.0.2.10": {agent: true}, "192.0.2.11": {agent: true}},
+			edit:  stored,
+			api:   storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.signs, 1)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					var got types.BuildSignature
+					s.Require().NoError(json.Unmarshal([]byte(hosts[addr].stdin[copySig]), &got))
+					s.Equal(3, got.Key)
+					s.Equal(sha256Hex("osapi binary"), got.SHA256)
+					// The signature goes after the binary.
+					s.Less(slices.Index(hosts[addr].got, upload),
+						slices.Index(hosts[addr].got, copySig))
+				}
+				s.Equal(3, out.Binaries[0].Key)
+				s.False(s.api.spec.AllowUnsigned)
+			},
+		},
+		{
+			name:  "when the controller of the config of the CLI does not sign, it copies no binary",
+			hosts: map[string]*fakeHost{"192.0.2.10": {agent: true}, "192.0.2.11": {agent: true}},
+			edit:  stored,
+			api: func(a *controllerAPI) {
+				storedSpec("192.0.2.10", "192.0.2.10")(a)
+				a.status["POST build"] = http.StatusForbidden
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10: sign the binary of linux/amd64: ")
+				s.NotContains(hosts["192.0.2.10"].got, upload)
+			},
+		},
+		{
+			name: "when the binary does not copy, it copies no signature, and it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, fail: map[string]error{"osapi.new": errBoom}},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains(hosts["192.0.2.10"].got, copySig)
+			},
+		},
+		{
+			name: "when the signature does not copy, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, fail: map[string]error{"osapi.sig.new": errBoom}},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the run installs a development build, it signs nothing, each install " +
+				"allows it, and so does the spec",
+			unsigned: true,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true},
+				"192.0.2.11": {agent: true},
+			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.signs)
+				s.True(s.api.spec.AllowUnsigned)
+				s.Zero(out.Binaries[0].Key)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					s.NotContains(hosts[addr].got, copySig)
+					installs := 0
+					for _, cmd := range hosts[addr].got {
+						if strings.Contains(cmd, "osapi install --json") {
+							s.Contains(cmd, " --allow-unsigned")
+							installs++
+						}
+					}
+					s.Equal(1, installs)
+				}
+			},
+		},
+		{
 			name: "when the controller refuses the spec, it fails",
 			api:  func(a *controllerAPI) { a.status["PUT cluster"] = http.StatusBadRequest },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
@@ -2038,7 +2207,8 @@ telemetry:
 			},
 		},
 		{
-			name: "when a host with an agent has an older build, it gets this build and the install",
+			name: "when a host with an agent has an older build, it gets this build, its " +
+				"signature and the install",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true, sum: thisSum},
 				"192.0.2.11": {
@@ -2046,13 +2216,77 @@ telemetry:
 					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
 				},
 			},
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.10"),
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
 				install := "sudo -n /usr/local/bin/osapi install --json --agent --labels group=web"
 				s.Contains(agent.got, install)
-				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, install))
+				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, copySig))
+				s.Less(slices.Index(agent.got, copySig), slices.Index(agent.got, install))
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI does not answer, a host with " +
+				"osapi gets no build, before the copy",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {
+					agent: true,
+					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.10, linux/amd64: the host has osapi")
+				s.ErrorContains(err, "give --allow-unsigned")
+				s.NotContains(hosts["192.0.2.10"].got, upload)
+				s.Empty(s.api.signs)
+			},
+		},
+		{
+			name: "when the controller of the config of the CLI does not answer, a host with " +
+				"osapi gets a release whose attestation verifies",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent:   true,
+					sum:     sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+					answers: map[string]sshexec.Result{"uname -sm": arm},
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
+				s.NotContains(hosts["192.0.2.11"].got, copySig)
+			},
+		},
+		{
+			name: "when a host has this build, the run that signs copies the signature and not " +
+				"the binary, and the host is unchanged",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, same: true},
+				"192.0.2.11": {agent: true, sum: thisSum, same: true},
+			},
+			edit: stored,
+			api: func(a *controllerAPI) {
+				storedSpec("192.0.2.10", "192.0.2.10")(a)
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"group": "web"},
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.signs, 1)
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					s.NotContains(hosts[addr].got, upload)
+					var got types.BuildSignature
+					s.Require().NoError(json.Unmarshal([]byte(hosts[addr].stdin[copySig]), &got))
+					s.Equal(sha256Hex("osapi binary"), got.SHA256)
+				}
+				for _, h := range out.Hosts {
+					s.Equal(cluster.HostUnchanged, h.State)
+				}
 			},
 		},
 		{
@@ -2584,6 +2818,9 @@ telemetry:
 		{
 			// Two builds of one commit with changes have the same version.
 			name: "when the binary of a host has another SHA-256, it gets the copy, also of the same version",
+			// A run with no controller copies a build to a host that has osapi
+			// only with --allow-unsigned.
+			unsigned: true,
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {
 					sum: sha256Hex("an older build of v1.0.0") + "  /usr/local/bin/osapi\n",
@@ -2706,9 +2943,13 @@ telemetry:
 				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
 				s.Equal("osapi binary", hosts["192.0.2.10"].stdin[upload])
 				s.Equal([]cluster.BinaryResult{
-					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
-					{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true},
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi", Key: 3},
+					{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true, Key: 3},
 				}, out.Binaries)
+				// The binary of the release is signed with its release, after its
+				// attestation passed.
+				s.Equal(client.BuildSignInput{SHA256: sha256Hex("arm binary"), Release: "v1.0.0"},
+					s.api.signs[1])
 			},
 		},
 		{
@@ -2723,9 +2964,18 @@ telemetry:
 				s.Equal("my arm build", hosts["192.0.2.11"].stdin[upload])
 				s.Empty(gets)
 				s.Equal([]cluster.BinaryResult{
-					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
-					{Platform: "linux/arm64", Source: "/home/alice/osapi-arm64"},
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi", Key: 3},
+					{Platform: "linux/arm64", Source: "/home/alice/osapi-arm64", Key: 3},
 				}, out.Binaries)
+				// Each binary is signed one time, after its upload: a build of
+				// osapi xbuild with the module of each extension.
+				s.Equal([]client.BuildSignInput{
+					{SHA256: sha256Hex("osapi binary"), Extensions: []types.BuildModule{}},
+					{SHA256: sha256Hex("my arm build"), Extensions: []types.BuildModule{{
+						Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
+						Sum: "h1:backup=",
+					}}},
+				}, s.api.signs)
 			},
 		},
 		{
@@ -3372,6 +3622,25 @@ telemetry:
 			},
 		},
 		{
+			name:     "when NATS is on a host of its own, its install allows a development build too",
+			file:     splitFile,
+			unsigned: true,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(map[string]string{natsTrusts: "controller.pub\n"})
+				for _, h := range hosts {
+					h.agent, h.sum = true, thisSum
+				}
+
+				return hosts
+			}(),
+			edit: stored,
+			api:  storedSpec("192.0.2.10", "192.0.2.11"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.10"].got, installNATS+" --allow-unsigned")
+			},
+		},
+		{
 			name: "when only the install of NATS on a host of its own changed it, that host is updated",
 			file: splitFile,
 			hosts: func() map[string]*fakeHost {
@@ -3732,6 +4001,7 @@ telemetry:
 				in.File = ""
 			}
 			in.Wait, in.WaitTimeout = tc.wait != "", tc.wait
+			in.AllowUnsigned = tc.unsigned
 			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
 		})

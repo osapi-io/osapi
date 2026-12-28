@@ -167,6 +167,7 @@ the spec.
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | [Admission](../fleet/admission.md)   | Admit, reject and revoke the nodes that ask to join.                                                                                   |
 | [Agent](../fleet/agent.md)           | Operations related to agent discovery and details.                                                                                     |
+| [Build](../fleet/build.md)           | The build keys of the fleet, and the signature of each build that a build key signed.                                                  |
 | [Catalog](../fleet/catalog.md)       | The behaviors, the permissions and the roles that the controller serves, for the UI.                                                   |
 | [Cluster](../fleet/cluster.md)       | Read and write the Cluster spec, which the Cluster reconciler makes true on each host.                                                 |
 | [Extension](../fleet/extension.md)   | The extensions of the fleet: each extension of each agent and of each controller, with its source and each version that the fleet has. |

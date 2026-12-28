@@ -22,10 +22,20 @@ package installcmd_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"runtime/debug"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -35,7 +45,10 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/behaviors/install/mocks"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 const bin = "/usr/local/bin/osapi"
@@ -60,7 +73,18 @@ type hostOf struct {
 	joinErr     error
 	// audit writes the entries of the audit log.
 	audit func(ctx context.Context, e audit.Entry) error
+	// files are the files of the host, by path; nil is a host with only
+	// this binary. info is the build information of this binary, and
+	// releaseErr the error of the check of a release.
+	files      map[string][]byte
+	info       *debug.BuildInfo
+	releaseErr error
+	// readErr is the error of a read of each path that it has.
+	readErr map[string]error
 }
+
+// thisBinary is the content of this binary in the tests.
+const thisBinary = "osapi binary"
 
 // deps are the Deps of f with the provider p, and the join strings that
 // Join gave.
@@ -84,6 +108,28 @@ func deps(
 		},
 		UI:    func() string { return "https://hub:8080" },
 		Audit: f.audit,
+		ReadFile: func(path string) ([]byte, error) {
+			if err := f.readErr[path]; err != nil {
+				return nil, err
+			}
+			files := f.files
+			if files == nil {
+				files = map[string][]byte{bin: []byte(thisBinary)}
+			}
+			if data, ok := files[path]; ok {
+				return data, nil
+			}
+
+			return nil, fs.ErrNotExist
+		},
+		BuildInfo: func(io.ReaderAt) (*debug.BuildInfo, error) {
+			if f.info == nil {
+				return nil, errors.New("no build information")
+			}
+
+			return f.info, nil
+		},
+		Release: func(context.Context, []byte) error { return f.releaseErr },
 	}
 }
 
@@ -98,6 +144,43 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	servers := install.UpdateInput{
 		Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
 	}
+	// A host that has the agent of another binary, and the controller key
+	// that admitted it: an upgrade needs a signature of the fleet that this
+	// key endorsed, or a release.
+	sum := sha256.Sum256([]byte(thisBinary))
+	thisSum := hex.EncodeToString(sum[:])
+	controller, err := buildkey.Load(context.Background(), memfs.New(), "/controller")
+	s.Require().NoError(err)
+	build, err := buildkey.Load(context.Background(), memfs.New(), "/build")
+	s.Require().NoError(err)
+	sig := buildkey.Endorse(buildkey.Sign(types.BuildSignature{
+		Key: 2, SHA256: thisSum, SignedBy: "alice", SignedAt: time.Now().UTC(),
+		Extensions: []types.BuildModule{},
+	}, build.Sign), types.BuildKey{Number: 2, PublicKey: build.PublicKey()}, controller.Sign)
+	signature, err := json.Marshal(sig)
+	s.Require().NoError(err)
+	// upgrade is the files of a host with an install of another binary, with
+	// more.
+	upgrade := func(more map[string][]byte) map[string][]byte {
+		files := map[string][]byte{
+			bin:               []byte(thisBinary),
+			install.BinarySum: []byte("agent " + strings.Repeat("0", 64) + "\n"),
+			"/var/lib/osapi/agent/pki/enrolled-controller.pub": pki.PublicKeyPEM(
+				controller.PublicKey(),
+			),
+		}
+		maps.Copy(files, more)
+
+		return files
+	}
+	// agentOnly installs the agent of a host that has its config.
+	agentOnly := func(p *mocks.MockProvider) {
+		p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{}, nil)
+	}
+	other := sig
+	other.SHA256 = strings.Repeat("1", 64)
+	otherSignature, err := json.Marshal(other)
+	s.Require().NoError(err)
 	// remote is the input of a controller with NATS on another host, and copied
 	// what its install gives.
 	remote := installcmd.InstallInput{
@@ -157,6 +240,159 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				s.Equal([]string{"osapi-agent"}, out.Restarted)
 				s.Equal("https://hub:8080", out.UI)
 				s.Contains(out.Next, "controller token generate")
+			},
+		},
+		{
+			name: "when the host has another binary, and the signature of the fleet is beside " +
+				"this one, it installs it",
+			host: hostOf{
+				agentConf: true, files: upgrade(map[string][]byte{bin + ".sig": signature}),
+				releaseErr: errBoom,
+			},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name:  "when the host has another binary, and this one is a release, it installs it",
+			host:  hostOf{agentConf: true, files: upgrade(nil)},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the host has another binary, and this one has no signature and is not a " +
+				"release, it installs nothing, and says why",
+			host: hostOf{agentConf: true, files: upgrade(nil), releaseErr: errBoom},
+			in:   installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, installcmd.ErrUnsigned)
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "no signature: ")
+			},
+		},
+		{
+			name:  "when the host has another binary, and allows a development build, it installs it",
+			host:  hostOf{agentConf: true, files: upgrade(nil), releaseErr: errBoom},
+			in:    installcmd.InstallInput{Agent: true, AllowUnsigned: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the signature beside this binary is not JSON, it installs nothing",
+			host: hostOf{
+				agentConf: true, files: upgrade(map[string][]byte{bin + ".sig": []byte("{")}),
+				releaseErr: errBoom,
+			},
+			in: installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, installcmd.ErrUnsigned)
+				s.ErrorContains(err, bin+".sig is not a signature: ")
+			},
+		},
+		{
+			name: "when no controller key of the host endorsed the build key, it installs nothing",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{
+					bin + ".sig": signature,
+					"/var/lib/osapi/agent/pki/enrolled-controller.pub": pki.PublicKeyPEM(
+						build.PublicKey(),
+					),
+					"/var/lib/osapi/controller/pki/controller.pub": []byte("not a key"),
+				}),
+			},
+			in: installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, installcmd.ErrUnsigned)
+				s.ErrorContains(err, "no controller key of this host endorsed build key 2")
+			},
+		},
+		{
+			name: "when the key of the controller of the host endorsed it, it installs it",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{
+					bin + ".sig": signature,
+					"/var/lib/osapi/agent/pki/enrolled-controller.pub": nil,
+					"/var/lib/osapi/controller/pki/controller.pub": pki.PublicKeyPEM(
+						controller.PublicKey(),
+					),
+				}),
+			},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the signature is of another binary, it installs nothing",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{bin + ".sig": otherSignature}),
+			},
+			in: installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, installcmd.ErrUnsigned)
+				s.ErrorContains(err, "the signature is of the SHA-256 "+other.SHA256)
+			},
+		},
+		{
+			name: "when the host has an install of this binary, it needs no signature",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{
+					install.BinarySum: []byte("agent " + thisSum + "\n"),
+				}),
+			},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the host has another binary of a component that this run does not " +
+				"install, it needs no signature",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{
+					install.BinarySum: []byte("nats " + strings.Repeat("0", 64) + "\n"),
+				}),
+			},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the sums of the install of the host do not read, it installs nothing",
+			host: hostOf{
+				agentConf: true,
+				files:     upgrade(nil),
+				readErr:   map[string]error{install.BinarySum: fs.ErrPermission},
+			},
+			in: installcmd.InstallInput{Agent: true},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, fs.ErrPermission)
+				s.ErrorContains(err, "read "+install.BinarySum+": ")
+			},
+		},
+		{
+			name: "when this binary does not read, it installs nothing",
+			host: hostOf{files: map[string][]byte{}},
+			in:   installcmd.InstallInput{URL: "https://ops.example.com"},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, fs.ErrNotExist)
+				s.ErrorContains(err, "read this binary: ")
 			},
 		},
 		{

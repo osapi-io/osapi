@@ -635,11 +635,15 @@ func (s *ReconcilePublicTestSuite) TestBuildOf() {
 }
 
 func (s *ReconcilePublicTestSuite) TestInput() {
+	// unsigned is the spec of a development build.
+	unsigned := spec
+	unsigned.AllowUnsigned = true
 	tests := []struct {
-		name  string
-		host  clusterspec.Host
-		agent job.AgentInfo
-		want  install.UpdateInput
+		name         string
+		spec         *clusterspec.Spec
+		host         clusterspec.Host
+		agent        job.AgentInfo
+		validateFunc func(got install.UpdateInput)
 	}{
 		{
 			// The agent reports the version of the spec, but an earlier job can
@@ -647,82 +651,118 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 			name:  "when the host has the controller, the input has each component, the URL and the binary",
 			host:  spec.Hosts[0],
 			agent: job.AgentInfo{AgentVersion: "0.3.0", Architecture: "aarch64"},
-			want: install.UpdateInput{
-				Components:     []install.Part{install.NATS, install.Controller, install.Agent},
-				Binary:         install.Binary,
-				URL:            "https://ops.example.com",
-				Privileged:     []string{"install"},
-				Managed:        true,
-				NATSKeys:       map[string]string{"nats.server.port": "4222"},
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
-				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
-				Object:         "osapi-0.3.0-linux-arm64",
-				SHA256:         "b2",
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(install.UpdateInput{
+					Components:     []install.Part{install.NATS, install.Controller, install.Agent},
+					Binary:         install.Binary,
+					URL:            "https://ops.example.com",
+					Privileged:     []string{"install"},
+					Managed:        true,
+					NATSKeys:       map[string]string{"nats.server.port": "4222"},
+					ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+					AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+					Object:         "osapi-0.3.0-linux-arm64",
+					SHA256:         "b2",
+				}, got)
 			},
 		},
 		{
 			name:  "when the agent is arm64 as uname names it, the binary is linux/arm64",
 			host:  spec.Hosts[1],
 			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "aarch64"},
-			want: install.UpdateInput{
-				Components: []install.Part{install.Agent},
-				Binary:     install.Binary,
-				Labels:     map[string]string{"group": "web"},
-				Privileged: []string{"package", "install"},
-				Managed:    true,
-				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
-				Object:     "osapi-0.3.0-linux-arm64",
-				SHA256:     "b2",
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(install.UpdateInput{
+					Components: []install.Part{install.Agent},
+					Binary:     install.Binary,
+					Labels:     map[string]string{"group": "web"},
+					Privileged: []string{"package", "install"},
+					Managed:    true,
+					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					Object:     "osapi-0.3.0-linux-arm64",
+					SHA256:     "b2",
+				}, got)
 			},
 		},
 		{
 			name:  "when the agent is arm64 by its Go name, the binary is linux/arm64",
 			host:  spec.Hosts[1],
 			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "arm64"},
-			want: install.UpdateInput{
-				Components: []install.Part{install.Agent},
-				Binary:     install.Binary,
-				Labels:     map[string]string{"group": "web"},
-				Privileged: []string{"package", "install"},
-				Managed:    true,
-				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
-				Object:     "osapi-0.3.0-linux-arm64",
-				SHA256:     "b2",
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(install.UpdateInput{
+					Components: []install.Part{install.Agent},
+					Binary:     install.Binary,
+					Labels:     map[string]string{"group": "web"},
+					Privileged: []string{"package", "install"},
+					Managed:    true,
+					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					Object:     "osapi-0.3.0-linux-arm64",
+					SHA256:     "b2",
+				}, got)
 			},
 		},
 		{
 			name:  "when the platform of the agent has no binary, the input has no upgrade",
 			host:  spec.Hosts[1],
 			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "riscv64"},
-			want: install.UpdateInput{
-				Components: []install.Part{install.Agent},
-				Binary:     install.Binary,
-				Labels:     map[string]string{"group": "web"},
-				Privileged: []string{"package", "install"},
-				Managed:    true,
-				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(install.UpdateInput{
+					Components: []install.Part{install.Agent},
+					Binary:     install.Binary,
+					Labels:     map[string]string{"group": "web"},
+					Privileged: []string{"package", "install"},
+					Managed:    true,
+					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+				}, got)
 			},
 		},
 		{
 			name:  "when the agent is amd64 by its Go name, the binary is linux/amd64",
 			host:  spec.Hosts[1],
 			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "amd64"},
-			want: install.UpdateInput{
-				Components: []install.Part{install.Agent},
-				Binary:     install.Binary,
-				Labels:     map[string]string{"group": "web"},
-				Privileged: []string{"package", "install"},
-				Managed:    true,
-				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
-				Object:     "osapi-0.3.0-linux-amd64",
-				SHA256:     "a1",
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(install.UpdateInput{
+					Components: []install.Part{install.Agent},
+					Binary:     install.Binary,
+					Labels:     map[string]string{"group": "web"},
+					Privileged: []string{"package", "install"},
+					Managed:    true,
+					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					Object:     "osapi-0.3.0-linux-amd64",
+					SHA256:     "a1",
+				}, got)
+			},
+		},
+		{
+			name:  "when the spec allows a development build, the binary has allow_unsigned",
+			spec:  &unsigned,
+			host:  spec.Hosts[1],
+			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "amd64"},
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal("osapi-0.3.0-linux-amd64", got.Object)
+				s.True(got.AllowUnsigned)
+			},
+		},
+		{
+			name: "when the spec allows a development build and the platform has no binary, " +
+				"the input has no upgrade",
+			spec:  &unsigned,
+			host:  spec.Hosts[1],
+			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "riscv64"},
+			validateFunc: func(got install.UpdateInput) {
+				s.Empty(got.Object)
+				s.False(got.AllowUnsigned)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, cluster.Input(spec, tc.host, tc.agent))
+			sp := spec
+			if tc.spec != nil {
+				sp = *tc.spec
+			}
+
+			tc.validateFunc(cluster.Input(sp, tc.host, tc.agent))
 		})
 	}
 }

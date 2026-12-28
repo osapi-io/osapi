@@ -52,8 +52,19 @@ var Group = command.Register(command.Define(
 			"one does not pass, the run stops before it copies the binary, and the\n"+
 			"error has the file and the reason. A download needs GitHub, and\n"+
 			"tuf-repo-cdn.sigstore.dev for the public keys of Sigstore. The run does\n"+
-			"not verify this binary or a path of binaries. The output has the source\n"+
-			"of the binary of each platform, and whether the run verified it. A host\n"+
+			"not verify this binary or a path of binaries. When the controller of\n"+
+			"the config of the CLI answers, the run asks it to sign each binary\n"+
+			"before the copy, and copies the signature beside it as\n"+
+			"/usr/local/bin/osapi.sig, also on a host that has the binary, which\n"+
+			"osapi install on a host that has osapi checks. When that controller\n"+
+			"does not answer, the run refuses a build for a host that has osapi,\n"+
+			"before the copy. The first run has no controller: the first install\n"+
+			"trusts the binary, and the run signs it after the controller starts.\n"+
+			"--allow-unsigned installs a development build: the run signs nothing,\n"+
+			"each install gets --allow-unsigned, and the spec lets the agents take\n"+
+			"the binary with no signature. The output has the source\n"+
+			"of the binary of each platform, whether the run verified it, and the\n"+
+			"build key that signed it. A host\n"+
 			"whose binary has the SHA-256 of checksums.txt needs no download of it,\n"+
 			"and a run downloads the binary of each platform once. Then it runs osapi\n"+
 			"install --url on the host of NATS and the controller, and makes an admin\n"+
@@ -114,7 +125,10 @@ var Group = command.Register(command.Define(
 			"host names what its agent can do as root beyond that. Then it reads\n"+
 			"the machine ID of the agent with osapi pki key get. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
-			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
+			"osapi-<version>-<os>-<arch>, and asks the controller to sign it with\n"+
+			"the build key of the fleet: a release with its version, after its\n"+
+			"attestation passed, and a build of osapi xbuild with the module of each\n"+
+			"extension. The admin token has build:sign. Then it writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
 			"config of the file in the config of each component. The install does\n"+
 			"not set the keys of config: the Cluster reconciler writes them at the\n"+
@@ -171,6 +185,8 @@ var Group = command.Register(command.Define(
 		Example("--file osapi-cluster.yaml --wait --wait-timeout 10m", "It returns when each "+
 			"agent is Ready, or exits 1 with each agent that is not").
 		Prints(sampleNotReady).
+		Example("--file osapi-cluster.yaml --allow-unsigned", "A development build, which no "+
+			"key of the fleet signs").
 		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon"}).
 		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s"}).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+

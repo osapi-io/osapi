@@ -1,0 +1,69 @@
+---
+id: rotate-build-key
+title: "Rotate the build key of the controller"
+description: "Makes a new build key on the controller that answers, in place of the key that it signs with, which the number names. The new key signs from now on, with the next number of the fleet. The private key stays in the key directory of the controller. The signatures of the old key stay valid until a person revokes it."
+sidebar_label: "Rotate the build key of the controller"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Rotate the build key of the controller"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/build/key/{number}/rotate"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Makes a new build key on the controller that answers, in place of the key that it signs with, which the number names. The new key signs from now on, with the next number of the fleet. The private key stays in the key directory of the controller. The signatures of the old key stay valid until a person revokes it.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./rotate-build-key.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./rotate-build-key.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./rotate-build-key.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

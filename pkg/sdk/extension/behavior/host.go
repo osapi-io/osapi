@@ -87,6 +87,10 @@ type Host struct {
 	// osapi client file upload stored. It is nil when the agent has no
 	// object store.
 	Objects Objects
+	// Builds reads the build keys of the fleet and the signature of each
+	// build, which the install checks before it puts a new binary on the
+	// host. It is nil when the agent has no store of them.
+	Builds Builds
 	// FileState keeps the record of each file that osapi deployed, in the
 	// KV bucket FileStateBucket. It is nil when the agent has no store.
 	FileState FileState
@@ -134,6 +138,16 @@ type Objects interface {
 		ctx context.Context,
 		name string,
 	) (content []byte, contentType types.ContentType, err error)
+}
+
+// Builds reads the build keys of the fleet and the signature of each build,
+// which only the controller writes.
+type Builds interface {
+	// BuildKeys are the build keys of the fleet.
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+	// BuildSignature is the signature of the build with the SHA-256
+	// sha256. A build with no signature is an error.
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
 }
 
 // FileState reads and writes the record of a file that osapi deployed, in
@@ -264,6 +278,7 @@ func hostOf(
 		Escalator: h.Escalator,
 		Root:      h.Root,
 		Objects:   h.Objects,
+		Builds:    h.Builds,
 		FileState: h.FileState,
 
 		FileStateBucket: h.FileStateBucket,
@@ -362,6 +377,7 @@ func (h Host) internal() host.Host {
 		Escalator: h.Escalator,
 		Root:      h.Root,
 		Objects:   h.Objects,
+		Builds:    h.Builds,
 		FileState: h.FileState,
 
 		FileStateBucket: h.FileStateBucket,

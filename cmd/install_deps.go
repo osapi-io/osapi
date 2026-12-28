@@ -22,11 +22,14 @@ package cmd
 
 import (
 	"context"
+	"debug/buildinfo"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
@@ -35,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/installcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/join"
 	"github.com/osapi-io/osapi/internal/config"
@@ -60,10 +64,30 @@ func installDeps() installcmd.Deps {
 
 			return err == nil
 		},
-		Join:  installJoin,
-		UI:    installUI,
-		Audit: installAudit,
+		Join:      installJoin,
+		UI:        installUI,
+		Audit:     installAudit,
+		ReadFile:  appFs.ReadFile,
+		BuildInfo: buildinfo.Read,
+		Release:   verifyThisRelease,
 	}
+}
+
+// verifyThisRelease is nil when data is the binary of the release of this
+// osapi for this platform, whose attestation the release workflow of osapi
+// signed: the check of osapi cluster apply. A development build has no
+// release.
+func verifyThisRelease(
+	ctx context.Context,
+	data []byte,
+) error {
+	version := releaseVersion()
+	if version == "" {
+		return errors.New("a development build is not a release")
+	}
+	name := "osapi_" + strings.TrimPrefix(version, "v") + "_" + runtime.GOOS + "_" + runtime.GOARCH
+
+	return cluster.Verify(ctx, download, trustedRoot, version, name, data)
 }
 
 // installProvider is the provider of the install behavior on this host.

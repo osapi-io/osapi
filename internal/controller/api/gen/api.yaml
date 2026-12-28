@@ -213,6 +213,11 @@ tags:
     x-displayName: Agent
     x-osapi-area: fleet
     x-osapi-group: agent
+  - description: The build keys of the fleet, and the signature of each build that a build key signed.
+    name: Build_API_build
+    x-displayName: Build
+    x-osapi-area: fleet
+    x-osapi-group: build
   - description: The behaviors, the permissions and the roles that the controller serves, for the UI.
     name: Catalog_API_catalog
     x-displayName: Catalog
@@ -1397,6 +1402,351 @@ paths:
           input:
             limit: 100
       x-osapi-method: export
+  /api/build/key:
+    get:
+      description: 'Returns each build key of the fleet by number: the controller that has its private key, when the controller made it, whether that controller signs with it, and who revoked it and when. A controller makes its key at its first start, so the first install makes the first key.'
+      operationId: ListBuildKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildKeyList'
+          description: The build keys of the fleet.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:read
+      summary: List the build keys of the fleet
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: List the build keys of the fleet
+          input: {}
+      x-osapi-method: keys
+    post:
+      description: 'Makes a build key on the controller that answers, when it has no key that signs: a person revoked it. The private key stays in the key directory of the controller. The key gets the next number of the fleet.'
+      operationId: CreateBuildKey
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildKey'
+          description: The build key.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The controller has a build key that signs: rotate it to make a new one.'
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:write
+      summary: Make a build key on the controller
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Make a build key on the controller
+          input: {}
+      x-osapi-method: keycreate
+  /api/build/key/{number}/revoke:
+    post:
+      description: Revokes the build key, with the subject of the token and the time. A signature of the key is not valid from then on, so an agent does not install a build that only it signed. A controller whose key is revoked signs no build until a person makes a new key. A key that is revoked keeps its first revocation.
+      operationId: RevokeBuildKey
+      parameters:
+        - description: The number of the build key, as osapi client build key list gives it.
+          in: path
+          name: number
+          required: true
+          schema:
+            example: 2
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildKey'
+          description: The revoked build key.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The fleet has no build key with the number.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:write
+      summary: Revoke a build key of the fleet
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Revoke a build key of the fleet
+          input:
+            number: 1
+      x-osapi-method: keyrevoke
+  /api/build/key/{number}/rotate:
+    post:
+      description: Makes a new build key on the controller that answers, in place of the key that it signs with, which the number names. The new key signs from now on, with the next number of the fleet. The private key stays in the key directory of the controller. The signatures of the old key stay valid until a person revokes it.
+      operationId: RotateBuildKey
+      parameters:
+        - description: The number of the build key that the controller signs with, as osapi client build key list gives it.
+          in: path
+          name: number
+          required: true
+          schema:
+            example: 2
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildKey'
+          description: The new build key.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The fleet has no build key with the number.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The controller does not sign with the build key.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:write
+      summary: Rotate the build key of the controller
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Rotate the build key of the controller
+          input:
+            number: 1
+      x-osapi-method: keyrotate
+  /api/build/signature:
+    post:
+      description: Signs the SHA-256 of a binary and each module that osapi xbuild built in, with its version and its go.sum hash, with the build key of the controller that answers. osapi xbuild --sign and osapi cluster apply call it for each binary. The controller keeps the signature for the agents, which check it before they install the binary. The answer has the public key of the build key, and the signature of the controller key over it, so a host that trusts the controller key can check the signature with no request. It needs build:sign. The private key does not leave the controller. A signature proves that a person with build:sign built the binary with these extension versions. It does not vouch for the code of an extension.
+      operationId: SignBuild
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignatureRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildSignature'
+          description: The signature of the build.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The controller has no build key that signs: make one with osapi client build key create.'
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:sign
+      summary: Sign a build
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-method: sign
+      x-osapi-program: true
+  /api/build/signature/{sha256}:
+    get:
+      description: Returns the signature of the binary with the SHA-256, with the public key of the build key and the signature of the controller key over it. Its --json output is the file that osapi install checks next to the binary.
+      operationId: GetBuildSignature
+      parameters:
+        - description: The SHA-256 of the binary, in hex.
+          in: path
+          name: sha256
+          required: true
+          schema:
+            example: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
+            pattern: ^[0-9a-f]{64}$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,sha256_hex
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildSignature'
+          description: The signature of the build.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No build with the SHA-256 has a signature of the fleet.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The build key that signed the build is revoked.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - build:read
+      summary: Get the signature of a build
+      tags:
+        - Build_API_build
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Get the signature of a build
+          input:
+            sha256: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
+      x-osapi-method: signature
   /api/catalog:
     get:
       description: Returns each behavior with its methods, the areas, the permissions, the built-in roles, the permission of each operation, the tones of the statuses and the counts, and the host families. The UI reads it after sign-in. Each built-in role has catalog:read.
@@ -7718,7 +8068,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     put:
-      description: 'Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, starts NATS again when its binary is new, and copies the credentials that the controller uses. The request takes no credential of NATS. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of NATS and of the controller only when the host does not have it. In the config of the agent that the host has, it sets the labels, removes each other label, and keeps each other key, such as the join string. With managed, for a host of the Cluster spec, it writes the config of each component from the keys of the input. It keeps the NATS settings that its file has, and each key that can cut the host from the cluster, such as a port, a key directory or a certificate of NATS: the input cannot have such a key. Each other edit of the file goes away, and goes in the spec. With NATS and the controller on two hosts, only osapi cluster apply writes the first config, so it refuses a host with none. It refuses a config that breaks a rule of osapi config validate, and the host keeps its file. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, the controller when its credentials changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. Thus a list of privileged that is not empty has install: without it, the host takes no later update. With object and sha256, it first copies a new binary from the object store to binary: the agent writes the object in its state directory, and the step checks its SHA-256 as root, and that it is osapi for the CPU of the host, and copies the bytes that it checked. The controller refuses an object that is not osapi for each host of the target before it sends the job. When the agent of the host runs the update, the step restarts the agent five seconds later, so the agent writes the result of its job first.'
+      description: 'Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, starts NATS again when its binary is new, and copies the credentials that the controller uses. The request takes no credential of NATS. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of NATS and of the controller only when the host does not have it. In the config of the agent that the host has, it sets the labels, removes each other label, and keeps each other key, such as the join string. With managed, for a host of the Cluster spec, it writes the config of each component from the keys of the input. It keeps the NATS settings that its file has, and each key that can cut the host from the cluster, such as a port, a key directory or a certificate of NATS: the input cannot have such a key. Each other edit of the file goes away, and goes in the spec. With NATS and the controller on two hosts, only osapi cluster apply writes the first config, so it refuses a host with none. It refuses a config that breaks a rule of osapi config validate, and the host keeps its file. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, the controller when its credentials changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. Thus a list of privileged that is not empty has install: without it, the host takes no later update. With object and sha256, it first copies a new binary from the object store to binary. The agent checks that a build key of the fleet that is not revoked signed the SHA-256 and each extension of the object, as osapi cluster apply and osapi xbuild --sign ask the controller to: allow_unsigned installs a development build with no signature. The agent writes the object in its state directory, and the step checks its SHA-256 as root, and that it is osapi for the CPU of the host, and copies the bytes that it checked. The controller refuses an object that is not osapi for each host of the target before it sends the job. When the agent of the host runs the update, the step restarts the agent five seconds later, so the agent writes the result of its job first.'
       operationId: PutNodeInstall
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -7798,8 +8148,9 @@ paths:
         - Install_API_install_operations
       x-osapi-area: software
       x-osapi-examples:
-        - doc: Upgrade the agent to a binary from the object store, on a host that has its config
+        - doc: Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config
           input:
+            allow_unsigned: true
             binary: /usr/local/bin/osapi
             components:
               - agent
@@ -13823,6 +14174,13 @@ components:
           description: CPU architecture.
           example: amd64
           type: string
+        binary_sha256:
+          description: The SHA-256 of the binary of the agent. Absent for an agent that does not report it.
+          type: string
+        build:
+          description: 'Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures.'
+          example: built by this fleet, key 2
+          type: string
         conditions:
           description: The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list.
           items:
@@ -14686,6 +15044,163 @@ components:
         - method
         - duration_ms
       type: object
+    BuildKey:
+      properties:
+        controller:
+          description: The hostname of the controller that has the private key.
+          example: ops-01
+          type: string
+        created_at:
+          description: When the controller made the key.
+          format: date-time
+          type: string
+        fingerprint:
+          description: The SHA-256 of the public key, which starts with the ID of its suite.
+          example: 3f9a0c1d5e7b2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b7c9d
+          type: string
+        number:
+          description: 'The number of the key in the fleet: 1 for the first key, and one more for each key after it.'
+          example: 2
+          type: integer
+        public_key:
+          description: The public key, which starts with the ID of its suite.
+          format: byte
+          type: string
+        revoked_at:
+          description: When a person revoked the key. A signature of a revoked key is not valid. Absent for a key that is not revoked.
+          format: date-time
+          type: string
+        revoked_by:
+          description: The subject of the token that revoked the key. Absent for a key that is not revoked.
+          example: alice
+          type: string
+        signs:
+          description: 'True for the key that its controller signs with: its newest key, which is not revoked.'
+          type: boolean
+      required:
+        - number
+        - fingerprint
+        - controller
+        - signs
+        - created_at
+        - public_key
+      type: object
+    BuildKeyList:
+      properties:
+        items:
+          description: Each build key of the fleet, by number.
+          items:
+            $ref: '#/components/schemas/BuildKey'
+          type: array
+        total_items:
+          description: The number of the keys.
+          type: integer
+      required:
+        - items
+        - total_items
+      type: object
+    BuildModule:
+      properties:
+        module:
+          description: The Go module.
+          example: github.com/acme/osapi-backup
+          maxLength: 255
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=255
+        module_version:
+          description: The version of the module. (devel) is a module that a replace directive points to a directory.
+          example: v0.4.0
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=128
+        sum:
+          description: The go.sum hash of the module, h1:..., from the build information of the binary. Absent for a module with no hash.
+          example: h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=128
+      required:
+        - module
+        - module_version
+      type: object
+    BuildSignature:
+      properties:
+        endorsement:
+          description: The signature of the controller key over the number and the public key of the build key, so that a host that trusts the controller key trusts the build key.
+          format: byte
+          type: string
+        extensions:
+          description: Each module that osapi xbuild built in, with its version and its go.sum hash, by module. Empty for a build with no extension.
+          items:
+            $ref: '#/components/schemas/BuildModule'
+          type: array
+        key:
+          description: The number of the build key that signed the build.
+          example: 2
+          type: integer
+        public_key:
+          description: The public key of the build key that signed the build.
+          format: byte
+          type: string
+        release:
+          description: The release of osapi whose attestation the signer checked before it asked for the signature, such as v1.4.0. Absent for a build that is not a release.
+          example: v1.4.0
+          type: string
+        sha256:
+          description: The SHA-256 of the binary, in hex.
+          example: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
+          type: string
+        signature:
+          description: The signature of the build key over the key number, the SHA-256, the release, each module, the signer and the time.
+          format: byte
+          type: string
+        signed_at:
+          description: When the controller signed the build.
+          format: date-time
+          type: string
+        signed_by:
+          description: The subject of the token that asked for the signature.
+          example: alice
+          type: string
+      required:
+        - key
+        - sha256
+        - extensions
+        - signed_by
+        - signed_at
+        - signature
+      type: object
+    SignatureRequest:
+      properties:
+        extensions:
+          description: Each module that osapi xbuild built in, with its version and its go.sum hash. Empty for a build with no extension.
+          items:
+            $ref: '#/components/schemas/BuildModule'
+          maxItems: 256
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=256,dive
+        release:
+          description: The release of osapi whose attestation the caller checked, such as v1.4.0. Empty for a build that is not a release.
+          example: v1.4.0
+          maxLength: 64
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=64
+        sha256:
+          description: The SHA-256 of the binary, in hex.
+          example: 9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809
+          pattern: ^[0-9a-f]{64}$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,sha256_hex
+      required:
+        - sha256
+        - extensions
+      type: object
     CatalogArea:
       properties:
         label:
@@ -15124,6 +15639,7 @@ components:
       description: An operationId of an operation that needs a permission.
       enum:
         - AdmitMachine
+        - CreateBuildKey
         - DeleteCluster
         - DeleteFileByName
         - DeleteJobByID
@@ -15158,6 +15674,7 @@ components:
         - GetAuditExport
         - GetAuditLogByID
         - GetAuditLogs
+        - GetBuildSignature
         - GetCatalog
         - GetCluster
         - GetExtensions
@@ -15222,6 +15739,7 @@ components:
         - GetSecrets
         - GetTimeline
         - GetTrace
+        - ListBuildKeys
         - ListDeadLetters
         - ListPKICerts
         - ListPKITLS
@@ -15279,10 +15797,13 @@ components:
         - RejectMachine
         - ResumeReconciler
         - RetryJobByID
+        - RevokeBuildKey
         - RevokeMachine
+        - RotateBuildKey
         - RotatePKIKey
         - RotatePKINATSCert
         - RunReconciler
+        - SignBuild
         - UndrainAgent
       type: string
     Permission:
@@ -15292,6 +15813,7 @@ components:
         - trace:read
         - secret:use
         - secret:reveal
+        - build:sign
         - certificate:read
         - certificate:write
         - command:execute
@@ -15349,6 +15871,8 @@ components:
         - agent:read
         - agent:write
         - audit:read
+        - build:read
+        - build:write
         - catalog:read
         - cluster:read
         - cluster:write
@@ -15484,6 +16008,11 @@ components:
       type: object
     ClusterSpec:
       properties:
+        allow_unsigned:
+          description: 'The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed.'
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
         binaries:
           description: The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.
           items:
@@ -19161,6 +19690,11 @@ components:
           type: object
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=256,dive,keys,agent_config_key,endkeys
+        allow_unsigned:
+          description: 'Install the binary of object with no signature of the fleet: a development build. Without it, the agent installs only a binary that a build key of the fleet signed, which osapi cluster apply and osapi xbuild --sign ask for'
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
         binary:
           description: The absolute path of the osapi binary that each unit runs
           pattern: ^/
@@ -22369,6 +22903,7 @@ x-tagGroups:
     tags:
       - Admission_API_admission
       - Agent_Management_API_agent_operations
+      - Build_API_build
       - Catalog_API_catalog
       - Cluster_API_cluster
       - Extension_API_extension

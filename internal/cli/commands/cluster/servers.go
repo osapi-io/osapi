@@ -66,22 +66,23 @@ const storedWait = 10 * time.Second
 // checkStored refuses f when the spec of the controller that path, the config
 // of the CLI, reaches has NATS or the controller at another address. A spec
 // that it cannot read, such as at the first run, refuses nothing: checkKeys
-// then finds a role that moves.
+// then finds a role that moves. It gives the client of that controller when
+// it answered, which signs each binary before the run copies it to a host.
 func checkStored(
 	ctx context.Context,
 	d Deps,
 	f File,
 	path string,
-) error {
+) (*client.Client, error) {
 	c, ok := storedClient(d, path)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, storedWait)
 	defer cancel()
 	got, err := c.Cluster.Get(ctx)
 	if err != nil {
-		return nil //nolint:nilerr // checkKeys looks on the hosts
+		return nil, nil //nolint:nilerr // checkKeys looks on the hosts
 	}
 	for _, r := range []Role{RoleController, RoleNATS} {
 		want := f.Hosts.with(r)
@@ -100,11 +101,11 @@ func checkStored(
 				)
 			}
 
-			return err
+			return nil, err
 		}
 	}
 
-	return nil
+	return c, nil
 }
 
 // storedClient is the client of the controller that the config of the CLI at
@@ -253,7 +254,7 @@ func startNATS(
 		return nil, false, err
 	}
 	args = slices.Concat(args, []string{"--nats", "--nats-url", f.natsURL()},
-		tracingArgs(f.Tracing))
+		tracingArgs(f.Tracing), st.unsignedArgs())
 	installed, err := runInstall(ctx, sh, h.Address, args, nil, again)
 	if err != nil {
 		return nil, false, err

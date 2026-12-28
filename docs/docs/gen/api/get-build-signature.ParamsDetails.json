@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The SHA-256 of the binary, in hex.","in":"path","name":"sha256","required":true,"schema":{"example":"9b74c9897bac770ffc029102a200c5de3a1b2c4d5e6f708192a3b4c5d6e7f809","pattern":"^[0-9a-f]{64}$","type":"string"},"x-oapi-codegen-extra-tags":{"validate":"required,sha256_hex"}}]}

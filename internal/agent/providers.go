@@ -49,6 +49,9 @@ type hostEnv struct {
 	// objects are the objects of the object store, for behaviors; nil
 	// without an object store.
 	objects host.Objects
+	// builds are the build keys and the signatures of the fleet, which the
+	// install checks.
+	builds host.Builds
 }
 
 // host is the provider of the host's name, OS and uptime.

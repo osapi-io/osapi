@@ -87,7 +87,14 @@ the result of the job:
 ```sh
 osapi client file upload --name osapi-1.1.0 --file ./osapi --json
 osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --object osapi-1.1.0 --sha256 "$(sha256sum ./osapi | cut -d' ' -f1)" --json
+osapi client node install update --target web-01 --components agent --binary /usr/local/bin/osapi --object osapi-dev --sha256 "$(sha256sum ./osapi | cut -d' ' -f1)" --allow-unsigned --json
 ```
+
+The agent installs the object only when a build key of the fleet that is not
+revoked signed its SHA-256 and its extensions: `osapi xbuild --sign` and
+`osapi cluster apply` ask the controller for the signature. Else the job fails
+with the reason. `--allow-unsigned` installs a development build with no
+signature.
 
 It cannot put the first agent on a host: a host with no agent gets one from
 `sudo osapi install --agent`, or from `osapi cluster apply` over SSH.

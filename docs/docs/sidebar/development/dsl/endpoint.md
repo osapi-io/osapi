@@ -703,6 +703,24 @@ vault.Set that the controller opens at startup.
 Use: For the secret group. A handler reads the metadata of a key from List, so
 that no method reads a value that it does not give.
 
+### `Key`
+
+The build key of this controller, the \*buildkey.Key that startBuildKey loads or
+makes at the start: its public key, a signature with it, and a new key in its
+place. The private key stays in the key directory. A test gives a mockgen mock.
+
+Use: For the build group, which signs a build and rotates the build key of the
+controller.
+
+### `Controller`
+
+Signs with the controller key, the pki.Manager of enrollment: the endorsement of
+a build key, so a host that trusts the controller key trusts the build key. A
+test gives a mockgen mock.
+
+Use: For the build group, whose signature of a build has the endorsement of its
+build key.
+
 ## Tags on input and output fields
 
 ### `param:"Name"`
@@ -1194,20 +1212,21 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 Permission represents a fine-grained resource:verb permission. Permissions use
 the format "resource:verb" (e.g., "status:read", "command:execute"). Values:
-health:read, trace:read, secret:use, secret:reveal, certificate:read,
-certificate:write, command:execute, command:shell, connectivity:execute,
-directory:read, directory:write, disk:read, dns:read, dns:write, docker:read,
-docker:write, docker:execute, docker:exec, file:read, file:write, group:read,
-group:write, hostname:read, hostname:write, image:read, image:execute,
-image:write, install:read, install:write, interface:read, interface:write,
-load:read, log:read, memory:read, ntp:read, ntp:write, os:read, package:read,
-package:write, pending:read, power:execute, process:read, process:execute,
-schedule:read, schedule:write, service:read, service:write, service:execute,
-status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
-uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
-agent:write, audit:read, catalog:read, cluster:read, cluster:write,
-extension:read, extension:write, job:read, job:write, pki:read, pki:write,
-reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
+health:read, trace:read, secret:use, secret:reveal, build:sign,
+certificate:read, certificate:write, command:execute, command:shell,
+connectivity:execute, directory:read, directory:write, disk:read, dns:read,
+dns:write, docker:read, docker:write, docker:execute, docker:exec, file:read,
+file:write, group:read, group:write, hostname:read, hostname:write, image:read,
+image:execute, image:write, install:read, install:write, interface:read,
+interface:write, load:read, log:read, memory:read, ntp:read, ntp:write, os:read,
+package:read, package:write, pending:read, power:execute, process:read,
+process:execute, schedule:read, schedule:write, service:read, service:write,
+service:execute, status:read, sysctl:read, sysctl:write, timezone:read,
+timezone:write, uptime:read, user:read, user:write, admission:read,
+admission:write, agent:read, agent:write, audit:read, build:read, build:write,
+catalog:read, cluster:read, cluster:write, extension:read, extension:write,
+job:read, job:write, pki:read, pki:write, reconciler:read, reconciler:write,
+secret:read, secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

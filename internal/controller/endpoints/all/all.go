@@ -26,6 +26,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/admission"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/agent"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/build"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/catalog"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/extension"

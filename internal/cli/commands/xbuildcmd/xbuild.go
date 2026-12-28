@@ -53,14 +53,21 @@ var Group = command.Register(command.Define(
 			"can fetch: give --with github.com/osapi-io/osapi=<dir> for a checkout,\n"+
 			"whose ui/dist the binary gets. Run just react-build there first. With no\n"+
 			"ui/dist, the binary has no UI, and the output says so.\n\n"+
+			"The build information of the binary keeps each --with, so a signature of\n"+
+			"the build can name the module of each. --sign asks the controller of the\n"+
+			"config of the CLI to sign the build, which needs build:sign, and writes\n"+
+			"the signature beside the binary as <output>.sig. An agent installs only a\n"+
+			"release or a build that the fleet signed, and osapi install checks the\n"+
+			"file. osapi cluster apply also signs each binary that it puts on a host.\n\n"+
 			"It prints the path of the binary, its SHA-256, its platform, each --with,\n"+
-			"whether it has the UI, and the steps after it. It writes no audit entry:\n"+
-			"it changes no host and no store of osapi. With tracing on, the build is a\n"+
-			"span xbuild.build, with a span for each run of the go command and each\n"+
-			"download.").
+			"whether it has the UI, the build key that signed it, and the steps after\n"+
+			"it. It writes no audit entry: it changes no host and no store of osapi,\n"+
+			"and the controller audits the signature. With tracing on, the build is a\n"+
+			"span xbuild.build, with a span for each run of the go command, each\n"+
+			"download and the signature, xbuild.sign.").
 		Example("--with github.com/acme/gohai-raid@v1.2.0").
 		Prints(sampleBuild).
-		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --json").
+		Example("--with github.com/acme/gohai-raid=../gohai-raid -o ./dist/osapi-linux-arm64 --sign --json").
 		Example("--with github.com/acme/gohai-raid --with github.com/osapi-io/osapi=. --dir ./build").
 		Fails("no --with", Input{Output: "osapi"}).
 		Fails("a --with that is not a package", Input{With: []string{"-x"}, Output: "osapi"}).

@@ -63,6 +63,50 @@ func (mr *MockJobClientMockRecorder) AgentsLastSeen(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AgentsLastSeen", reflect.TypeOf((*MockJobClient)(nil).AgentsLastSeen), ctx)
 }
 
+// BuildKeys mocks base method.
+func (m *MockJobClient) BuildKeys(ctx context.Context) ([]types.BuildKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BuildKeys", ctx)
+	ret0, _ := ret[0].([]types.BuildKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BuildKeys indicates an expected call of BuildKeys.
+func (mr *MockJobClientMockRecorder) BuildKeys(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildKeys", reflect.TypeOf((*MockJobClient)(nil).BuildKeys), ctx)
+}
+
+// BuildSignature mocks base method.
+func (m *MockJobClient) BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BuildSignature", ctx, sha256)
+	ret0, _ := ret[0].(types.BuildSignature)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BuildSignature indicates an expected call of BuildSignature.
+func (mr *MockJobClientMockRecorder) BuildSignature(ctx, sha256 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildSignature", reflect.TypeOf((*MockJobClient)(nil).BuildSignature), ctx, sha256)
+}
+
+// ChangeBuildKeys mocks base method.
+func (m *MockJobClient) ChangeBuildKeys(ctx context.Context, change func([]types.BuildKey) ([]types.BuildKey, error)) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ChangeBuildKeys", ctx, change)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ChangeBuildKeys indicates an expected call of ChangeBuildKeys.
+func (mr *MockJobClientMockRecorder) ChangeBuildKeys(ctx, change any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeBuildKeys", reflect.TypeOf((*MockJobClient)(nil).ChangeBuildKeys), ctx, change)
+}
+
 // CheckDrainFlag mocks base method.
 func (m *MockJobClient) CheckDrainFlag(ctx context.Context, hostname string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -435,6 +479,20 @@ func (m *MockJobClient) Publish(ctx context.Context, jobType types.JobType, targ
 func (mr *MockJobClientMockRecorder) Publish(ctx, jobType, target, category, operation, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Publish", reflect.TypeOf((*MockJobClient)(nil).Publish), ctx, jobType, target, category, operation, data)
+}
+
+// PutBuildSignature mocks base method.
+func (m *MockJobClient) PutBuildSignature(ctx context.Context, s types.BuildSignature) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutBuildSignature", ctx, s)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutBuildSignature indicates an expected call of PutBuildSignature.
+func (mr *MockJobClientMockRecorder) PutBuildSignature(ctx, s any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutBuildSignature", reflect.TypeOf((*MockJobClient)(nil).PutBuildSignature), ctx, s)
 }
 
 // Query mocks base method.

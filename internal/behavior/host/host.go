@@ -92,6 +92,10 @@ type Host struct {
 	// with osapi client file upload. It is nil when the agent has no object
 	// store.
 	Objects Objects
+	// Builds reads the build keys of the fleet and the signature of each
+	// build, which the install checks before it puts a new binary on the
+	// host. It is nil when the agent has no store of them.
+	Builds Builds
 	// Settings is the behavior's decoded settings, as declared with
 	// behavior.Config, or its defaults before the config is read.
 	Settings any
@@ -430,6 +434,16 @@ type Objects interface {
 		ctx context.Context,
 		name string,
 	) (content []byte, contentType types.ContentType, err error)
+}
+
+// Builds reads the build keys of the fleet and the signature of each build,
+// which only the controller writes.
+type Builds interface {
+	// BuildKeys are the build keys of the fleet.
+	BuildKeys(ctx context.Context) ([]types.BuildKey, error)
+	// BuildSignature is the signature of the build with the SHA-256
+	// sha256. A build with no signature is an error.
+	BuildSignature(ctx context.Context, sha256 string) (types.BuildSignature, error)
 }
 
 // RootExec is exec with each command that runs as root sent to root,

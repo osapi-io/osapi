@@ -30,7 +30,7 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"get", "What the install of the agent would change on a new host", runGet},
-	{"update", "Upgrade the agent to a binary from the object store, on a host that has its config", runUpdate},
+	{"update", "Upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config", runUpdate},
 	{"delete", "Remove a NATS server that the host does not have", runDelete},
 }
 
@@ -48,18 +48,19 @@ func runGet(
 	return show(resp.Data)
 }
 
-// runUpdate runs the example update: upgrade the agent to a binary from the object store, on a host that has its config.
+// runUpdate runs the example update: upgrade the agent to a development build from the object store, which no key of the fleet signed, on a host that has its config.
 func runUpdate(
 	ctx context.Context,
 	c *client.Client,
 	target string,
 ) error {
 	resp, err := c.Install.Update(ctx, target, client.InstallUpdateInput{
-		Binary:     "/usr/local/bin/osapi",
-		Components: []client.Part{client.Part("agent")},
-		Labels:     map[string]string{"group": "web"},
-		Object:     "osapi-1.1.0",
-		SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
+		AllowUnsigned: true,
+		Binary:        "/usr/local/bin/osapi",
+		Components:    []client.Part{client.Part("agent")},
+		Labels:        map[string]string{"group": "web"},
+		Object:        "osapi-1.1.0",
+		SHA256:        "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 	}, client.InstallUpdateParams{})
 	if err != nil {
 		return err

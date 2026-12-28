@@ -299,10 +299,35 @@ Sigstore. When a file does not pass, or a host does not answer, the run stops.
 The error has the file and the reason. Then give the binary in `binaries` of the
 file. v0.3.0 and the releases before it have no attestations.
 
-`binaries` of the output has a row for each platform: `source`, and
-`verified: true` for a binary of a release. For a path of `binaries` and for the
-binary that runs apply there is no `verified`, and the text says
-`not a verified release`. Verify such a binary yourself:
+After it uploads the binary of a platform to the object store, apply asks the
+controller to sign it with the build key of the fleet: a binary of a release
+with its version, and a build of `osapi xbuild` with the module of each
+extension. The admin token of the run has `build:sign`. The agents check the
+signature before they install the binary. When the controller of the config of
+the CLI answers at the start of a run, apply asks it for the signature before it
+copies a binary, and copies the signature beside the binary as
+`/usr/local/bin/osapi.sig`, also on a host that has the binary. `osapi install`
+on a host that has osapi takes a different binary only with that file, which a
+controller key of the host endorsed, or when the binary is a release whose
+attestation verifies. When that controller does not answer, apply refuses a
+build for a host that has osapi, before the copy: start the controller, or give
+`--allow-unsigned`. The first run has no controller: the first install trusts
+the binary.
+
+```sh
+osapi cluster apply --file osapi-cluster.yaml --allow-unsigned --json  # a development build
+sudo osapi install --url https://ops.example.com --allow-unsigned --json
+```
+
+`--allow-unsigned` installs a development build: apply signs nothing, each
+install gets `--allow-unsigned`, and the spec has `allow_unsigned`, so the
+agents install the binary with no signature.
+
+`binaries` of the output has a row for each platform: `source`, `verified: true`
+for a binary of a release, and `key`, the number of the build key that signed
+it. For a path of `binaries` and for the binary that runs apply there is no
+`verified`, and the text says `not a verified release`. Verify such a binary
+yourself:
 https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release has the
 steps.
 
@@ -328,18 +353,21 @@ revision is a 409. To take osapi off a host, use `remove: true` instead.
 The Cluster reconciler runs `install update` on the agent of each host of the
 spec: its roles, its labels, its enabled list, and the binary of its platform.
 The agent downloads and installs that binary only when the SHA-256 of the binary
-on its host differs, also for a different build of the same version. An agent
-that ran a newer install of the spec refuses an older install or delete that
-comes late. A controller that was installed after the spec was written, with a
-binary that the spec does not name, sends no binary: `osapi cluster apply`
-installs the controller first and writes the spec at its end. Until then, the
-note of a host is `no upgrade: the controller is newer than the spec`. A host
-runs the install only after `sudo osapi agent privileged enable --name install`.
-A host whose agent is not admitted waits one minute and runs again. The
-reconciler writes the config of each component of such a host from the keys of
-`config` in the spec. The NATS settings that the join wrote stay, and so does
-each key that `config` refuses. Another edit of the file goes at the next
-reconcile, so put the key in the spec.
+on its host differs, also for a different build of the same version, and only
+when a build key of the fleet that is not revoked signed it, or the spec allows
+a development build: `osapi cluster apply --allow-unsigned` writes
+`allow_unsigned` in the spec. An agent that ran a newer install of the spec
+refuses an older install or delete that comes late. A controller that was
+installed after the spec was written, with a binary that the spec does not name,
+sends no binary: `osapi cluster apply` installs the controller first and writes
+the spec at its end. Until then, the note of a host is
+`no upgrade: the controller is newer than the spec`. A host runs the install
+only after `sudo osapi agent privileged enable --name install`. A host whose
+agent is not admitted waits one minute and runs again. The reconciler writes the
+config of each component of such a host from the keys of `config` in the spec.
+The NATS settings that the join wrote stay, and so does each key that `config`
+refuses. Another edit of the file goes at the next reconcile, so put the key in
+the spec.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:

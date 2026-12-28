@@ -1067,6 +1067,25 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 		},
 		{
+			name: "when the agent reports the SHA-256 of its binary, the info has it",
+			setupClient: func() *client.Client {
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "registry").
+					Return([]string{"agents.server1"}, nil)
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte(`{"machine_id":"abc123",` +
+					`"hostname":"server1","binary_sha256":"9b74"}`))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.server1").
+					Return(entry, nil)
+				return s.newClientWithAllKVs("registry", "", "")
+			},
+			validateFunc: func(agents []job.AgentInfo) {
+				s.Require().Len(agents, 1)
+				s.Equal("9b74", agents[0].BinarySHA256)
+			},
+		},
+		{
 			name: "when the agent reports its extensions and gohai, the info has them",
 			setupClient: func() *client.Client {
 				s.mockNATSClient.EXPECT().

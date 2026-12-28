@@ -429,6 +429,9 @@ type AgentRegistration struct {
 	MemoryStats *memory.Result `json:"memory_stats,omitempty"`
 	// AgentVersion is the version of the agent binary.
 	AgentVersion string `json:"agent_version,omitempty"`
+	// BinarySHA256 is the SHA-256 of the agent binary, which the controller
+	// looks up in the signatures of the fleet. The signature covers it.
+	BinarySHA256 string `json:"binary_sha256,omitempty"`
 	// GohaiVersion is the version of gohai in the agent binary.
 	GohaiVersion string `json:"gohai_version,omitempty"`
 	// Extensions are the extensions of the agent binary, each kind, as osapi
@@ -507,6 +510,9 @@ type AgentInfo struct {
 	MemoryStats *memory.Result `json:"memory_stats,omitempty"`
 	// AgentVersion is the version of the agent binary.
 	AgentVersion string `json:"agent_version,omitempty"`
+	// BinarySHA256 is the SHA-256 of the agent binary, from its
+	// registration.
+	BinarySHA256 string `json:"binary_sha256,omitempty"`
 	// GohaiVersion is the version of gohai in the agent binary.
 	GohaiVersion string `json:"gohai_version,omitempty"`
 	// Extensions are the extensions of the agent binary, each kind.

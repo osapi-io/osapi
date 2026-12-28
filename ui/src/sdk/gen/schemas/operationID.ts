@@ -13,6 +13,7 @@ export type OperationID = typeof OperationID[keyof typeof OperationID];
 
 export const OperationID = {
   AdmitMachine: 'AdmitMachine',
+  CreateBuildKey: 'CreateBuildKey',
   DeleteCluster: 'DeleteCluster',
   DeleteFileByName: 'DeleteFileByName',
   DeleteJobByID: 'DeleteJobByID',
@@ -47,6 +48,7 @@ export const OperationID = {
   GetAuditExport: 'GetAuditExport',
   GetAuditLogByID: 'GetAuditLogByID',
   GetAuditLogs: 'GetAuditLogs',
+  GetBuildSignature: 'GetBuildSignature',
   GetCatalog: 'GetCatalog',
   GetCluster: 'GetCluster',
   GetExtensions: 'GetExtensions',
@@ -111,6 +113,7 @@ export const OperationID = {
   GetSecrets: 'GetSecrets',
   GetTimeline: 'GetTimeline',
   GetTrace: 'GetTrace',
+  ListBuildKeys: 'ListBuildKeys',
   ListDeadLetters: 'ListDeadLetters',
   ListPKICerts: 'ListPKICerts',
   ListPKITLS: 'ListPKITLS',
@@ -168,9 +171,12 @@ export const OperationID = {
   RejectMachine: 'RejectMachine',
   ResumeReconciler: 'ResumeReconciler',
   RetryJobByID: 'RetryJobByID',
+  RevokeBuildKey: 'RevokeBuildKey',
   RevokeMachine: 'RevokeMachine',
+  RotateBuildKey: 'RotateBuildKey',
   RotatePKIKey: 'RotatePKIKey',
   RotatePKINATSCert: 'RotatePKINATSCert',
   RunReconciler: 'RunReconciler',
+  SignBuild: 'SignBuild',
   UndrainAgent: 'UndrainAgent',
 } as const;

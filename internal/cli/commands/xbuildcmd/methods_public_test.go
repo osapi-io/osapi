@@ -29,6 +29,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,6 +45,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // releases is where the test serves the files of each release.
@@ -84,6 +87,10 @@ type MethodsPublicTestSuite struct {
 	// verifyErr the error of the check.
 	verified  []string
 	verifyErr error
+	// signed is the SHA-256 of each build that the controller signed, and
+	// signErr the error of a signature.
+	signed  []string
+	signErr error
 	// previous is the tracer provider before the sub-test, and recorder has
 	// the spans of the sub-test.
 	previous trace.TracerProvider
@@ -100,6 +107,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.files = map[string][]byte{}
 	s.copied, s.index, s.noBinary = "", "", false
 	s.verified, s.verifyErr, s.gets = nil, nil, nil
+	s.signed, s.signErr = nil, nil
 	for _, v := range []string{"v1.3.0", "v1.4.0", "v1.5.0"} {
 		dir := "/mod/osapi@" + v
 		s.Require().NoError(s.fs.MkdirAll(dir+"/ui", 0o755))
@@ -233,7 +241,26 @@ func (s *MethodsPublicTestSuite) deps() xbuildcmd.Deps {
 
 			return s.verifyErr
 		},
-		Getenv:  func(key string) string { return s.env[key] },
+		Getenv: func(key string) string { return s.env[key] },
+		BuildInfo: func(io.ReaderAt) (*debug.BuildInfo, error) {
+			return &debug.BuildInfo{
+				Deps: []*debug.Module{
+					{Path: "github.com/acme/gohai-raid", Version: "v1.2.0", Sum: "h1:raid="},
+				},
+				Settings: []debug.BuildSetting{
+					{Key: "-ldflags", Value: "-s -w -X main.with=github.com/acme/gohai-raid"},
+				},
+			}, nil
+		},
+		Sign: func(
+			_ context.Context,
+			sha256 string,
+			modules []types.BuildModule,
+		) (types.BuildSignature, error) {
+			s.signed = append(s.signed, sha256)
+
+			return types.BuildSignature{Key: 2, SHA256: sha256, Extensions: modules}, s.signErr
+		},
 		Version: "v1.4.0",
 		FIPS:    "v1.26.0",
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
@@ -285,10 +312,13 @@ func (s *MethodsPublicTestSuite) checkout(
 func (s *MethodsPublicTestSuite) TestBuild() {
 	const raid = "github.com/acme/gohai-raid@v1.2.0"
 	const version = "-ldflags=-s -w -X github.com/osapi-io/osapi/cmd.version="
+	// with is the record of the package of each extension, after the version.
+	const with = " -X main.with=github.com/acme/gohai-raid"
 	tests := []struct {
 		name         string
 		with         []string
 		dir          string
+		sign         bool
 		edit         func(d *xbuildcmd.Deps)
 		validateFunc func(out xbuildcmd.Output, err error)
 	}{
@@ -326,6 +356,82 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 		},
 		{
+			name: "when it builds with --sign, the controller signs the SHA-256 and the module " +
+				"of each extension, and the signature is beside the binary",
+			with: []string{raid},
+			sign: true,
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{out.SHA256}, s.signed)
+				s.Equal(2, out.Key)
+				s.Equal("/tmp/osapi.sig", out.Signature)
+				data, err := s.fs.ReadFile("/tmp/osapi.sig")
+				s.Require().NoError(err)
+				var got types.BuildSignature
+				s.Require().NoError(json.Unmarshal(data, &got))
+				s.Equal(types.BuildSignature{
+					Key: 2, SHA256: out.SHA256, Extensions: []types.BuildModule{
+						{
+							Module:        "github.com/acme/gohai-raid",
+							ModuleVersion: "v1.2.0",
+							Sum:           "h1:raid=",
+						},
+					},
+				}, got)
+				s.Contains(s.spans(), "xbuild.sign osapi.sha256="+out.SHA256+" osapi.build.key=2")
+			},
+		},
+		{
+			name: "when it builds with no --sign, it asks for no signature",
+			with: []string{raid},
+			validateFunc: func(out xbuildcmd.Output, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.signed)
+				s.Zero(out.Key)
+				s.Empty(out.Signature)
+				_, err = s.fs.Stat("/tmp/osapi.sig")
+				s.Error(err)
+			},
+		},
+		{
+			name: "when the build information does not read, it asks for no signature",
+			with: []string{raid},
+			sign: true,
+			edit: func(d *xbuildcmd.Deps) {
+				d.BuildInfo = func(io.ReaderAt) (*debug.BuildInfo, error) {
+					return nil, errors.New("not a Go binary")
+				}
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "read the build information of the binary: not a Go binary")
+				s.Empty(s.signed)
+			},
+		},
+		{
+			name: "when the controller does not sign, it is the error, and it writes no signature",
+			with: []string{raid},
+			sign: true,
+			edit: func(*xbuildcmd.Deps) {
+				s.signErr = errors.New("403 Forbidden: build:sign")
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.EqualError(err, "sign the build: 403 Forbidden: build:sign")
+				_, err = s.fs.Stat("/tmp/osapi.sig")
+				s.Error(err)
+			},
+		},
+		{
+			name: "when the signature does not write, it is the error",
+			with: []string{raid},
+			sign: true,
+			edit: func(*xbuildcmd.Deps) {
+				s.Require().NoError(s.fs.MkdirAll("/tmp/osapi.sig/x", 0o755))
+			},
+			validateFunc: func(_ xbuildcmd.Output, err error) {
+				s.ErrorContains(err, "write the signature: ")
+			},
+		},
+		{
 			name: "when it builds, go build has the flags and the version of a release",
 			with: []string{raid},
 			validateFunc: func(_ xbuildcmd.Output, err error) {
@@ -333,7 +439,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				b := s.build()
 				s.Equal([]string{"CGO_ENABLED=0", "GOFIPS140=v1.26.0"}, b.env)
 				s.Equal("build", b.args[2])
-				s.Equal(version+"v1.4.0", b.args[3])
+				s.Equal(version+"v1.4.0"+with, b.args[3])
 			},
 		},
 		{
@@ -391,7 +497,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{raid, "github.com/osapi-io/osapi@v1.3.0"},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal(version+"v1.3.0", s.build().args[3])
+				s.Equal(version+"v1.3.0"+with, s.build().args[3])
 				s.Equal("<html>v1.3.0</html>", s.index)
 				s.Equal("the release v1.3.0", out.UIFrom)
 			},
@@ -401,7 +507,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{raid, "github.com/osapi-io/osapi"},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal(version+"v1.5.0", s.build().args[3])
+				s.Equal(version+"v1.5.0"+with, s.build().args[3])
 				s.Equal("the release v1.5.0", out.UIFrom)
 			},
 		},
@@ -410,7 +516,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			with: []string{raid, "github.com/osapi-io/osapi@main"},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal("-ldflags=-s -w", s.build().args[3])
+				s.Equal("-ldflags=-s -w"+with, s.build().args[3])
 				s.False(out.UI)
 				s.Empty(out.UIFrom)
 			},
@@ -424,7 +530,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			},
 			validateFunc: func(out xbuildcmd.Output, err error) {
 				s.Require().NoError(err)
-				s.Equal("-ldflags=-s -w", s.build().args[3])
+				s.Equal("-ldflags=-s -w"+with, s.build().args[3])
 				s.True(out.UI)
 				s.Equal("the checkout /src/osapi", out.UIFrom)
 				s.Equal("/tmp/osapi version", out.Next[0].Step)
@@ -451,7 +557,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 				_, err = s.fs.Stat("/build/osapi/ui/dist/index.html")
 				s.NoError(err)
 				// The directory has the name of a subcommand.
-				s.Equal([]string{"-C", "/build", "build", version + "v1.4.0"},
+				s.Equal([]string{"-C", "/build", "build", version + "v1.4.0" + with},
 					s.build().args[:4])
 			},
 		},
@@ -820,7 +926,7 @@ func (s *MethodsPublicTestSuite) TestBuild() {
 			}
 
 			out, err := xbuildcmd.Build(context.Background(), d, xbuildcmd.Input{
-				With: tc.with, Output: "/tmp/osapi", Dir: tc.dir,
+				With: tc.with, Output: "/tmp/osapi", Dir: tc.dir, Sign: tc.sign,
 			})
 
 			tc.validateFunc(out, err)

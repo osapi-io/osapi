@@ -67,6 +67,9 @@ const defaultControllerKeyGrace = 24 * time.Hour
 // admission handlers list, accept and reject agents with, and the rotation of
 // the controller's key, which the pki handlers start and show.
 type enrollment struct {
+	// keys is the controller key, which signs each job and endorses a
+	// build key.
+	keys     *pki.Manager
 	watcher  *admission.Watcher
 	rotation *keyrotation.Rotation
 	certs    *certrotation.Rotation
@@ -345,7 +348,12 @@ func startEnrollment(
 	})
 
 	return enrollment{
-		watcher: watcher, rotation: rotation, certs: certs, revoker: revoker, requests: requests,
+		keys:     keys,
+		watcher:  watcher,
+		rotation: rotation,
+		certs:    certs,
+		revoker:  revoker,
+		requests: requests,
 	}, nil
 }
 

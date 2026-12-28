@@ -55,6 +55,43 @@ The check needs GitHub and `tuf-repo-cdn.sigstore.dev`, as the check of `apply`
 does. A build from a checkout, with `--with github.com/osapi-io/osapi=<dir>`,
 uses the UI of the checkout and checks no attestation.
 
+## The builds of the fleet
+
+A build of [`osapi xbuild`](../../usage/cli/xbuild.md) has no release, so it has
+no attestation. The fleet signs it instead. Each controller keeps a build key in
+its key directory, beside the controller key, and makes it at its first start.
+The private key does not leave the controller.
+
+```bash
+osapi xbuild --with github.com/acme/gohai-raid@v1.2.0 --sign   # writes osapi.sig beside the binary
+osapi client build key list                                    # each build key, and the key that signs
+osapi client build key rotate --number 2                       # a new key in place of key 2
+osapi client build key revoke --number 1                       # a signature of key 1 is not valid
+```
+
+A signature covers the SHA-256 of the binary and each module that `xbuild` built
+in, with its version and its `go.sum` hash. It proves that a person with
+`build:sign` built this binary with these extension versions. It does not vouch
+for the code of an extension. `osapi cluster apply` asks the controller to sign
+each binary that it puts on a host, also a release, after its attestation
+passed.
+
+Each place that puts a binary on a host checks it:
+
+- An agent installs a binary from the object store only when a build key of the
+  fleet that is not revoked signed it.
+- `osapi install` on a host that has osapi takes a different binary only when it
+  is a release whose attestation verifies, or when the signature is beside it as
+  `<binary>.sig`, and a controller key of the host endorsed its build key. The
+  first install trusts the binary that you give it.
+- `osapi cluster apply` signs each binary before it copies it to a host, and
+  copies the signature beside it. When the controller of the config of the CLI
+  does not answer, it refuses a build for a host that has osapi.
+
+`--allow-unsigned` of each of them installs a development build with no
+signature. `osapi client agent get` shows who built the binary of a host, beside
+its version: `release v1.4.0`, `built by this fleet, key 2`, or `not signed`.
+
 ## Verify a binary
 
 Use the [GitHub CLI](https://cli.github.com), with your account signed in.

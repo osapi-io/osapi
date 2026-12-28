@@ -153,6 +153,7 @@ func Setup(
 		exec:      execManager,
 		platform:  plat,
 		container: containerFn(ctx),
+		builds:    conn.Jobs,
 	}
 	e.fileStateBucket, e.objects = fileStores(conn.NATS, namespace, cfg.NATS)
 	if e.fileStateBucket != "" {
@@ -338,6 +339,7 @@ func newBehaviorHost(
 		FileState:       e.fileState,
 		FileStateBucket: e.fileStateBucket,
 		Objects:         e.objects,
+		Builds:          e.builds,
 		Facts:           facts.get,
 		Now:             time.Now,
 		ListenICMP:      host.ListenICMP,

@@ -21,18 +21,27 @@ that it downloads, with attestations.jsonl of the release: the release workflow
 of osapi signed them for the tag of this build. When one does not pass, the run
 stops before it copies the binary, and the error has the file and the reason. A
 download needs GitHub, and tuf-repo-cdn.sigstore.dev for the public keys of
-Sigstore. The run does not verify this binary or a path of binaries. The output
-has the source of the binary of each platform, and whether the run verified it.
-A host whose binary has the SHA-256 of checksums.txt needs no download of it,
-and a run downloads the binary of each platform once. Then it runs osapi install
---url on the host of NATS and the controller, and makes an admin token. A second
-run keeps the token of osapi.yaml in the directory of the cluster file, when it
-is an admin token for the URL that lives for 30 days more, and the controller
-accepts it. A new build restarts NATS, which signs the permissions of its roles
-again, so a new subject or bucket is not refused. The two roles can also be on
-two hosts. It then runs osapi install --nats on the one, copies the credentials
-and the certificate that NATS made to the other on the standard input of the
-session, runs osapi install --controller there, and copies the public key of the
+Sigstore. The run does not verify this binary or a path of binaries. When the
+controller of the config of the CLI answers, the run asks it to sign each binary
+before the copy, and copies the signature beside it as /usr/local/bin/osapi.sig,
+also on a host that has the binary, which osapi install on a host that has osapi
+checks. When that controller does not answer, the run refuses a build for a host
+that has osapi, before the copy. The first run has no controller: the first
+install trusts the binary, and the run signs it after the controller starts.
+--allow-unsigned installs a development build: the run signs nothing, each
+install gets --allow-unsigned, and the spec lets the agents take the binary with
+no signature. The output has the source of the binary of each platform, whether
+the run verified it, and the build key that signed it. A host whose binary has
+the SHA-256 of checksums.txt needs no download of it, and a run downloads the
+binary of each platform once. Then it runs osapi install --url on the host of
+NATS and the controller, and makes an admin token. A second run keeps the token
+of osapi.yaml in the directory of the cluster file, when it is an admin token
+for the URL that lives for 30 days more, and the controller accepts it. A new
+build restarts NATS, which signs the permissions of its roles again, so a new
+subject or bucket is not refused. The two roles can also be on two hosts. It
+then runs osapi install --nats on the one, copies the credentials and the
+certificate that NATS made to the other on the standard input of the session,
+runs osapi install --controller there, and copies the public key of the
 controller to the host of NATS. Each host must reach port 4222 of the host of
 NATS, at its address in the file. Neither role moves to a different host later:
 the run refuses it before it changes a host, and so it refuses a new address of
@@ -74,7 +83,10 @@ behavior enabled, also when the cluster file gives it no privileged list. The
 privileged list of a host names what its agent can do as root beyond that. Then
 it reads the machine ID of the agent with osapi pki key get. It uploads the
 binary of each platform to the object store as
-osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
+osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and asks the controller to sign
+it with the build key of the fleet: a release with its version, after its
+attestation passed, and a build of osapi xbuild with the module of each
+extension. The admin token has build:sign. Then it writes the Cluster spec to
 the controller with the admin token. The spec has the tracing and the config of
 the file in the config of each component. The install does not set the keys of
 config: the Cluster reconciler writes them at the first reconcile of each host.
@@ -132,6 +144,9 @@ osapi cluster apply --file osapi-cluster.yaml
 
 # It returns when each agent is Ready, or exits 1 with each agent that is not
 osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
+
+# A development build, which no key of the fleet signs
+osapi cluster apply --file osapi-cluster.yaml --allow-unsigned
 ```
 
 ## Result
@@ -153,9 +168,9 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    installed
 
 [1;38;2;255;209;0mBinaries (2):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
-  linux/arm64  release v1.0.0        yes
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
+  linux/arm64  release v1.0.0        yes                     not signed
 ```
 
 With `--json`, the command prints:
@@ -209,8 +224,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    unchanged
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:
@@ -259,8 +274,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    leaving
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 
 [1;38;2;69;174;23mDropped hosts, which keep osapi (1):[0m
   [1m192.0.2.12[0m
@@ -321,8 +336,8 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.11  agent                    updated  the registry has no admitted agent for it
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:
@@ -371,8 +386,8 @@ $ osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
   192.0.2.11  agent                    updated    its agent is Cordoned, not Ready
 
 [1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
-  linux/amd64  /usr/local/bin/osapi  not a verified release
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
 With `--json`, the command prints:
@@ -407,11 +422,12 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Default |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file`         | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU |         |
-| `--wait`         | After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |         |
-| `--wait-timeout` | How long --wait waits for the agents to be Ready, as a Go duration such as 5m                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `5m`    |
+| Flag               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Default |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--allow-unsigned` | Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |         |
+| `--file`           | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU |         |
+| `--wait`           | After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |         |
+| `--wait-timeout`   | How long --wait waits for the agents to be Ready, as a Go duration such as 5m                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `5m`    |
 
 ## Global flags
 

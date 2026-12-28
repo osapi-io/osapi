@@ -270,6 +270,8 @@ Upgrade each one in one of two ways:
 
 - On the machine, run the script with no `--join`. Then run
   `sudo osapi install --agent`, which restarts the agent with the new binary.
+  The install checks the attestation of the release, so the machine needs GitHub
+  and `tuf-repo-cdn.sigstore.dev`.
 
 - Through the controller. First, let the machine take an install from the
   controller. Run this on it one time, or add it to `runcmd` with no `sudo`:
@@ -280,12 +282,18 @@ Upgrade each one in one of two ways:
 
   A controller that can install a binary has root on the machine. Then upload
   the new binary, and upgrade the machines of its CPU. The SHA-256 of the binary
-  is in `checksums.txt` of its release:
+  is in `checksums.txt` of its release. An agent installs only a binary that a
+  build key of the fleet signed, and it cannot check the attestation of a
+  release. `osapi cluster apply` signs each binary that it uploads. For a
+  release that you upload yourself,
+  [verify the release](secure/verify-a-release.md), then give
+  `--allow-unsigned`:
 
   ```bash
   osapi client file upload --name osapi-0.5.0 --file osapi_0.5.0_linux_amd64
   osapi client node install update --target group:web --components agent \
-      --binary /usr/local/bin/osapi --object osapi-0.5.0 --sha256 <sha256>
+      --binary /usr/local/bin/osapi --object osapi-0.5.0 --sha256 <sha256> \
+      --allow-unsigned
   ```
 
 ## Admit each host by hand

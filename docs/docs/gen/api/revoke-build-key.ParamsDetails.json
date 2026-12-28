@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The number of the build key, as osapi client build key list gives it.","in":"path","name":"number","required":true,"schema":{"example":2,"minimum":1,"type":"integer"},"x-oapi-codegen-extra-tags":{"validate":"required,min=1"}}]}
