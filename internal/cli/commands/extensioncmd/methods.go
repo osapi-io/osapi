@@ -125,7 +125,7 @@ func collectorPowers(
 func behaviorPowers(
 	b *behavior.Behavior,
 ) types.ExtensionPowers {
-	root, runs := b.Programs("")
+	root, runs := b.Programs(behavior.EveryPlatform)
 	p := types.ExtensionPowers{
 		ReadsFiles: b.ReadFiles, Writes: b.Writes, Runs: runs, RunsAsRoot: root,
 	}

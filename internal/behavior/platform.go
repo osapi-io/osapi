@@ -303,9 +303,14 @@ func (b *Behavior) resolve(
 	return pp
 }
 
+// EveryPlatform is the platform of Programs and RootCallsOn that holds
+// each platform: what a behavior declares on all of them together. A
+// behavior cannot name it.
+const EveryPlatform PlatformName = ""
+
 // Programs are the programs b runs on platform, as root and as the agent: the
-// behavior's own, and each method's that runs there, once each. An empty
-// platform is every platform. A behavior that declares providers and has
+// behavior's own, and each method's that runs there, once each.
+// EveryPlatform is every platform. A behavior that declares providers and has
 // none for platform runs nothing there, so it needs no program there: an
 // agent on Fedora does not ask for the apt-get of a Debian-only behavior.
 func (b *Behavior) Programs(
