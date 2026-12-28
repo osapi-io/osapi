@@ -51,7 +51,7 @@ agent:
 ```
 
 `agent.labels` in this file adds labels to the labels of the token. A label of
-the file has priority over a label of the token with the same key.
+the token has priority over a label of the file with the same key.
 
 ### 3. Start the agent
 

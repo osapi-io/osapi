@@ -624,19 +624,16 @@ func applyJoin(
 			n.TLS.CAFile = ca
 		}
 	}
-	// The labels of the token are the agent's, except a label that the
-	// agent's own config sets. The map is a copy, so the caller's config
-	// keeps its own.
-	cfg.Agent.Labels = maps.Clone(cfg.Agent.Labels)
-	for k, v := range s.Labels {
-		if _, ok := cfg.Agent.Labels[k]; ok {
-			continue
-		}
-		if cfg.Agent.Labels == nil {
-			cfg.Agent.Labels = map[string]string{}
-		}
-		cfg.Agent.Labels[k] = v
+	// The labels of the token win over the agent's own config for each key
+	// that the token sets, as the controller counts them, so the agent takes
+	// the jobs of the labels that select it. The map is a copy, so the
+	// caller's config keeps its own.
+	labels := maps.Clone(cfg.Agent.Labels)
+	if labels == nil && len(s.Labels) > 0 {
+		labels = map[string]string{}
 	}
+	maps.Copy(labels, s.Labels)
+	cfg.Agent.Labels = labels
 	cfg.Agent.Join = ""
 
 	return cfg, nil
