@@ -246,11 +246,6 @@ func All() []TypeSpec {
 			Type: "string",
 		}, {
 			Doc:  "",
-			JSON: "reason",
-			Name: "Reason",
-			Type: "string",
-		}, {
-			Doc:  "",
 			JSON: "by",
 			Name: "By",
 			Type: "string",
@@ -259,6 +254,11 @@ func All() []TypeSpec {
 			JSON: "at",
 			Name: "At",
 			Type: "time.Time",
+		}, {
+			Doc:  "",
+			JSON: "reason",
+			Name: "Reason",
+			Type: "string",
 		}},
 		Name: "ExtensionDenial",
 	}, {

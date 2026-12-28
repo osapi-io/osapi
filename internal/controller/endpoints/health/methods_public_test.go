@@ -191,7 +191,9 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		perms     map[types.Permission]bool
 		certs     func(context.Context) ([]health.Cert, error)
 		// extensions, when set, checks the hash of each extension.
-		extensions   func() health.Extensions
+		extensions func() health.Extensions
+		// denials, when set, reads the deny list.
+		denials      func() health.Denials
 		validateFunc func(got health.StatusResponse)
 	}{
 		{
@@ -210,6 +212,39 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			validateFunc: func(got health.StatusResponse) {
 				s.Equal([]types.Extension{verified}, got.Registry[0].Extensions)
 				s.Empty(got.Registry[1].Extensions)
+			},
+		},
+		{
+			name: "when a person disabled an extension of a controller, its row has who, when and why",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", Extensions: []types.Extension{backup}},
+			}},
+			denials: func() health.Denials {
+				m := mocks.NewMockDenials(s.ctrl)
+				m.EXPECT().ExtensionDenials(gomock.Any()).Return([]types.ExtensionDenial{{
+					Name: "acme.backup", Reason: "a bug", By: "alice",
+				}}, nil)
+
+				return m
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&types.ExtensionDenial{Name: "acme.backup", Reason: "a bug", By: "alice"},
+					got.Registry[0].Extensions[0].Disabled)
+			},
+		},
+		{
+			name: "when the deny list cannot be read, the status has no mark",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", Extensions: []types.Extension{backup}},
+			}},
+			denials: func() health.Denials {
+				m := mocks.NewMockDenials(s.ctrl)
+				m.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, errors.New("nats: timeout"))
+
+				return m
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Nil(got.Registry[0].Extensions[0].Disabled)
 			},
 		},
 		{
@@ -517,6 +552,9 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			d := health.Deps{Health: s.reporter, Certs: tc.certs}
 			if tc.extensions != nil {
 				d.Extensions = tc.extensions()
+			}
+			if tc.denials != nil {
+				d.Denials = tc.denials()
 			}
 			got, err := health.Status(ctx, d, health.StatusInput{Component: tc.component})
 

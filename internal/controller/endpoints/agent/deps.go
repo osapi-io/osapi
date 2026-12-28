@@ -75,6 +75,7 @@ type Jobs interface {
 		actor job.Actor,
 	) error
 	GetAgentConfig(ctx context.Context, machineID, hostname string) (job.AgentConfig, error)
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
 	SetAgentConfig(
 		ctx context.Context,
 		machineID string,

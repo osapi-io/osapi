@@ -23,7 +23,9 @@ package extension_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -83,6 +85,12 @@ func ext(
 
 var errBoom = errors.New("nats: timeout")
 
+// denied is the entry that disables acme.backup at v0.4.0.
+var denied = types.ExtensionDenial{
+	Name: "acme.backup", Version: "v0.4.0", Reason: "a bug", By: "alice",
+	At: time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC),
+}
+
 func (s *MethodsPublicTestSuite) TestList() {
 	fleet := func() {
 		s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
@@ -107,6 +115,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				Extensions: []types.Extension{ext("acme.nats", "v1")},
 			},
 		}, nil)
+		s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return([]types.ExtensionDenial{denied}, nil)
 	}
 	tests := []struct {
 		name         string
@@ -125,6 +134,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					Name: "acme.backup", Kind: types.ExtensionBehavior, Vendor: "acme",
 					Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 					Sum: "h1:v0.4.0", SumStatus: types.SumVerified, Hosts: []string{"web-01"},
+					Disabled: &denied,
 				}, got.Items[0])
 				s.Equal(extension.Item{
 					Name: "acme.backup", Kind: types.ExtensionBehavior, Vendor: "acme",
@@ -158,6 +168,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					{Hostname: "web-02", Extensions: []types.Extension{other}},
 				}, nil)
 				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 			},
 			validateFunc: func(got extension.ListResponse, err error) {
 				s.Require().NoError(err)
@@ -169,6 +180,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
 				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 			},
 			validateFunc: func(got extension.ListResponse, err error) {
 				s.Require().NoError(err)
@@ -180,6 +192,17 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the agents cannot be read, it is the error",
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ extension.ListResponse, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the deny list cannot be read, it is the error",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, errBoom)
 			},
 			validateFunc: func(_ extension.ListResponse, err error) {
 				s.ErrorIs(err, errBoom)
@@ -202,6 +225,105 @@ func (s *MethodsPublicTestSuite) TestList() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
 			tc.validateFunc(extension.List(ctx, s.deps(), extension.ListInput{}))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestDisable() {
+	tests := []struct {
+		name         string
+		in           extension.DisableInput
+		err          error
+		validateFunc func(got types.ExtensionDenial, err error)
+	}{
+		{
+			name: "when a person disables a version, the entry has who, when in UTC and why",
+			in: extension.DisableInput{
+				Name: "acme.backup",
+				Body: extension.DisableRequest{Version: "v0.4.0", Reason: "a bug"},
+			},
+			validateFunc: func(got types.ExtensionDenial, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionDenial{
+					Name: "acme.backup", Version: "v0.4.0", Reason: "a bug", By: "alice",
+					At: time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC),
+				}, got)
+			},
+		},
+		{
+			name: "when the deny list cannot be written, it is the error",
+			in: extension.DisableInput{
+				Name: "acme.backup", Body: extension.DisableRequest{Reason: "a bug"},
+			},
+			err: errBoom,
+			validateFunc: func(_ types.ExtensionDenial, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer extension.ResetNow()
+			extension.SetNow(time.Date(2026, 12, 27, 10, 0, 0, 0, time.FixedZone("x", 3600)))
+			var got types.ExtensionDenial
+			s.jobs.EXPECT().DisableExtension(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, d types.ExtensionDenial) error {
+					got = d
+
+					return tc.err
+				})
+			ctx := authtoken.WithSubject(context.Background(), "alice")
+
+			_, err := extension.Disable(ctx, s.deps(), tc.in)
+
+			tc.validateFunc(got, err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestEnable() {
+	tests := []struct {
+		name         string
+		err          error
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the deny list has the entry, it takes it off",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the deny list has no entry, it is ErrNotFound with the words of the list",
+			err: fmt.Errorf(
+				"%w: the deny list has no entry of acme.backup@v0.4.0",
+				job.ErrNotFound,
+			),
+			validateFunc: func(err error) {
+				s.ErrorIs(err, extension.ErrNotFound)
+				s.ErrorContains(err, "no entry of acme.backup@v0.4.0")
+			},
+		},
+		{
+			name: "when the deny list cannot be written, it is the error",
+			err:  errBoom,
+			validateFunc: func(err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotErrorIs(err, extension.ErrNotFound)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme.backup", "v0.4.0").Return(tc.err)
+
+			_, err := extension.Enable(context.Background(), s.deps(), extension.EnableInput{
+				Name: "acme.backup", Body: extension.EnableRequest{Version: "v0.4.0"},
+			})
+
+			tc.validateFunc(err)
 		})
 	}
 }

@@ -113,6 +113,10 @@ type Config struct {
 	// Event writes an event of the timeline of the process, such as a lease
 	// that the controller takes or loses, or is nil.
 	Event func(ctx context.Context, event string, message string)
+	// Refusal says why the reconciler of an extension does not run, such
+	// as an extension that a person disabled in the fleet, or nothing. Nil
+	// refuses none.
+	Refusal func(ctx context.Context, name string) (string, error)
 }
 
 // Manager runs the reconcilers of one process. In the controller it also
@@ -812,7 +816,7 @@ func (r *runner) reconcile(
 	case errors.Is(err, ErrEnded):
 		q.forget(key)
 		out.Outcome, out.Error = OutcomeEnded, err.Error()
-	case errors.Is(err, ErrPending):
+	case errors.Is(err, ErrPending), errors.Is(err, ErrDisabled):
 		q.addAfter(key, r.m.pending)
 		out.Outcome, out.Error = OutcomeRequeue, err.Error()
 	case err != nil:
@@ -928,6 +932,15 @@ func (r *runner) handle(
 	key string,
 ) (Result, error) {
 	req := Request{Key: key, def: r.def, env: r.m.env}
+	if refusal := r.m.cfg.Refusal; refusal != nil && strings.Contains(r.def.Name, ".") {
+		why, err := refusal(ctx, r.def.Name)
+		switch {
+		case err != nil:
+			return Result{}, fmt.Errorf("%w: the deny list of the extensions: %w", ErrDisabled, err)
+		case why != "":
+			return Result{}, fmt.Errorf("%w: %s", ErrDisabled, why)
+		}
+	}
 	if r.def.Deadline <= 0 {
 		return r.def.handle(ctx, r.deps, req)
 	}

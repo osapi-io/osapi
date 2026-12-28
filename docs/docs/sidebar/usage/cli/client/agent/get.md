@@ -57,9 +57,9 @@ $ osapi client agent get --hostname web-01
   [38;2;176;143;0mFamily:[0m        debian
 
 [1;38;2;69;174;23mExtension list (4):[0m
-  [38;2;58;143;20mNAME         [0m[38;2;58;143;20mKIND       [0m[38;2;58;143;20mMODULE                        [0m[38;2;58;143;20mMODULE VERSION  [0m[38;2;58;143;20mSUM STATUS  [0m[38;2;58;143;20mDIFFERS[0m
+  [38;2;58;143;20mNAME         [0m[38;2;58;143;20mKIND       [0m[38;2;58;143;20mMODULE                        [0m[38;2;58;143;20mMODULE VERSION  [0m[38;2;58;143;20mSUM STATUS  [0m[38;2;58;143;20mDIFFERS                    [0m[38;2;58;143;20mDISABLED[0m
   [1macme.raid[0m    collector  github.com/acme/gohai-raid    v1.2.0          verified
-  [1macme.backup[0m  behavior   github.com/acme/osapi-backup  v0.4.0          private     the controller has v0.5.0
+  [1macme.backup[0m  behavior   github.com/acme/osapi-backup  v0.4.0          private     the controller has v0.5.0  v0.4.0 alice 2026-01-15 09:00:00 it deletes the wrong backups
   [1macme.tape[0m    collector  github.com/acme/gohai-tape    v0.1.0          devel       only on this agent
   [1macme.disk[0m    behavior   github.com/acme/osapi-disk                                only on the controller
 
@@ -137,7 +137,14 @@ With `--json`, the API's response:
       "module_version": "v0.4.0",
       "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
       "sum_status": "private",
-      "differs": "the controller has v0.5.0"
+      "differs": "the controller has v0.5.0",
+      "disabled": {
+        "name": "acme.backup",
+        "version": "v0.4.0",
+        "by": "alice",
+        "at": "2026-01-15T09:00:00Z",
+        "reason": "it deletes the wrong backups"
+      }
     },
     {
       "name": "acme.tape",

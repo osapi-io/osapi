@@ -264,6 +264,25 @@ func outcomes(
 	return out
 }
 
+// errorOf is the error of the result of key of the reconciler name, or "".
+func errorOf(
+	m *reconciler.Manager,
+	name string,
+	key string,
+) string {
+	got, err := m.Get(context.Background(), name)
+	if err != nil {
+		return ""
+	}
+	for _, r := range got.Results {
+		if r.Key == key {
+			return r.Error
+		}
+	}
+
+	return ""
+}
+
 // statusOf is the status of the reconciler name.
 func statusOf(
 	m *reconciler.Manager,
@@ -981,6 +1000,97 @@ func (s *ManagerPublicTestSuite) TestStart() {
 
 					return !ok && statusOf(m, "web").Keys == 2
 				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a person disabled the extension of a reconciler, its handler does not " +
+				"run and its key says why, and an enable resumes it",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				var refusal atomic.Value
+				refusal.Store("the extension acme.tick is disabled in the fleet, by alice")
+				asked := atomic.Int32{}
+				m, err := reconciler.New(reconciler.Config{
+					KV:     nc,
+					Bucket: reconcileBucket,
+					Host:   "controller-01",
+					Definitions: []*reconciler.Definition{
+						define(&s.Suite, "acme.tick", c,
+							reconciler.Watch(reconciler.BucketRegistry, "agents.>")),
+						define(&s.Suite, "web", c,
+							reconciler.Watch(reconciler.BucketRegistry, "agents.>")),
+					},
+					Buckets: map[reconciler.Bucket]string{
+						reconciler.BucketRegistry: registryBucket,
+					},
+					Log: slog.New(slog.DiscardHandler),
+					Refusal: func(_ context.Context, name string) (string, error) {
+						s.Equal("acme.tick", name)
+						asked.Add(1)
+
+						return refusal.Load().(string), nil
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				s.T().Cleanup(cancel)
+				m.Start(ctx)
+				_, err = nc.KVPut(context.Background(), registryBucket, "agents.ok", []byte("{}"))
+				s.Require().NoError(err)
+
+				// The built-in runs, and the gate does not ask of it.
+				s.Eventually(func() bool {
+					return outcomes(m, "web")["agents.ok"] == reconciler.OutcomeDone
+				}, wait, 10*time.Millisecond)
+				s.Eventually(func() bool {
+					return outcomes(m, "acme.tick")["agents.ok"] == reconciler.OutcomeRequeue &&
+						strings.Contains(
+							errorOf(m, "acme.tick", "agents.ok"),
+							"disabled in the fleet",
+						)
+				}, wait, 10*time.Millisecond)
+				s.Equal(1, c.count("agents.ok"))
+				s.Eventually(func() bool { return asked.Load() >= 2 }, wait, 10*time.Millisecond)
+				refusal.Store("")
+
+				s.Eventually(func() bool {
+					return outcomes(m, "acme.tick")["agents.ok"] == reconciler.OutcomeDone
+				}, wait, 10*time.Millisecond)
+				s.Equal(2, c.count("agents.ok"))
+			},
+		},
+		{
+			name: "when the deny list does not read, the reconciler of an extension does not run",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				m, err := reconciler.New(reconciler.Config{
+					KV:     nc,
+					Bucket: reconcileBucket,
+					Host:   "controller-01",
+					Definitions: []*reconciler.Definition{
+						define(&s.Suite, "acme.tick", c,
+							reconciler.Watch(reconciler.BucketRegistry, "agents.>")),
+					},
+					Buckets: map[reconciler.Bucket]string{
+						reconciler.BucketRegistry: registryBucket,
+					},
+					Log: slog.New(slog.DiscardHandler),
+					Refusal: func(context.Context, string) (string, error) {
+						return "", errors.New("nats: timeout")
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				s.T().Cleanup(cancel)
+				m.Start(ctx)
+				_, err = nc.KVPut(context.Background(), registryBucket, "agents.ok", []byte("{}"))
+				s.Require().NoError(err)
+
+				s.Eventually(func() bool {
+					return strings.Contains(errorOf(m, "acme.tick", "agents.ok"),
+						"the deny list of the extensions: nats: timeout")
+				}, wait, 10*time.Millisecond)
+				s.Zero(c.count("agents.ok"))
 			},
 		},
 		{

@@ -59,4 +59,5 @@ type Jobs interface {
 		jobID string,
 		targetHostname string,
 	) (*client.CreateJobResult, error)
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
 }

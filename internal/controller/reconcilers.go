@@ -224,5 +224,6 @@ func newReconcilers(
 		Host:        host,
 		Loops:       conn.Jobs.ListLoops,
 		Event:       event,
+		Refusal:     extensionRefusal(conn.Jobs),
 	})
 }

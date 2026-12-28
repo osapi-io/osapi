@@ -6,6 +6,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"
 )
 
 // decodeList reads the list method's input from the request.
@@ -13,6 +14,42 @@ func decodeList(
 	c *echo.Context,
 ) (extension.ListInput, string, bool) {
 	var in extension.ListInput
+
+	return in, "", true
+}
+
+// decodeDisable reads the disable method's input from the request.
+func decodeDisable(
+	c *echo.Context,
+) (extension.DisableInput, string, bool) {
+	var in extension.DisableInput
+	if msg, ok := server.Body(c, &in.Body); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Param(c, "name", &in.Name); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeEnable reads the enable method's input from the request.
+func decodeEnable(
+	c *echo.Context,
+) (extension.EnableInput, string, bool) {
+	var in extension.EnableInput
+	if msg, ok := server.Body(c, &in.Body); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Param(c, "name", &in.Name); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
 
 	return in, "", true
 }

@@ -140,6 +140,13 @@ var group = endpoint.Define("thing", "Things",
 		Answers(http.StatusAccepted, "Sent."),
 )
 
+// extGroup is the group of an extension, which the gate of the server
+// checks.
+var extGroup = endpoint.Define("acme.thing", "The things of acme",
+	endpoint.Uses[deps](),
+	endpoint.Get[getInput, thing]("get").Handle(get).Public(),
+)
+
 func token(
 	perms ...string,
 ) string {
@@ -152,6 +159,9 @@ func token(
 
 type ServerPublicTestSuite struct {
 	suite.Suite
+
+	// gate is the gate of the extensions that serve gives the server.
+	gate server.Gate
 }
 
 func (s *ServerPublicTestSuite) TearDownSubTest() {
@@ -166,9 +176,13 @@ func (s *ServerPublicTestSuite) serve(
 	path string,
 	tok string,
 ) *httptest.ResponseRecorder {
-	srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, d)
+	srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, d, s.gate)
 	e := echo.New()
-	routes := make([]server.Route, 0, len(group.Methods))
+	routes := make([]server.Route, 0, len(group.Methods)+1)
+	routes = append(routes, server.Route{
+		Method: http.MethodGet, Path: server.Path(extGroup, extGroup.Methods[0]),
+		Handler: server.Serve(srv, extGroup, "get", get, decodeGet),
+	})
 	for _, m := range group.Methods {
 		r := server.Route{
 			Method:     m.HTTPMethod(),
@@ -215,7 +229,59 @@ func (s *ServerPublicTestSuite) TestServe() {
 		wantWiring string
 		// unregistered makes the route of a group that nothing registered.
 		unregistered bool
+		// refusal is the refusal of the gate of the extensions, and
+		// refusalErr its error. Nil is no gate.
+		refusal    *string
+		refusalErr error
 	}{
+		{
+			name: "when a person disabled the extension of the route, it is a 409 that says " +
+				"who and why, and the handler does not run",
+			deps:     deps{err: errors.New("the handler ran")},
+			method:   http.MethodGet,
+			path:     "/api/acme.thing/web",
+			refusal:  new("the extension acme.thing is disabled in the fleet, by alice"),
+			wantCode: http.StatusConflict,
+			wantBody: `{"error":"the extension acme.thing is disabled in the fleet, by alice",` +
+				`"reason":"conflict"}`,
+		},
+		{
+			name:       "when the deny list does not read, the route of the extension is a 503",
+			method:     http.MethodGet,
+			path:       "/api/acme.thing/web",
+			refusal:    new(""),
+			refusalErr: errors.New("nats: timeout"),
+			wantCode:   http.StatusServiceUnavailable,
+			wantBody: `{"error":"the controller could not read the deny list of the extensions: ` +
+				`try again","reason":"unavailable"}`,
+		},
+		{
+			name:     "when the gate does not refuse the extension, its route runs",
+			deps:     deps{result: "!"},
+			method:   http.MethodGet,
+			path:     "/api/acme.thing/web",
+			refusal:  new(""),
+			wantCode: http.StatusOK,
+			wantBody: `{"name":"web!"}`,
+		},
+		{
+			name:     "when the server has no gate, the route of an extension runs",
+			deps:     deps{result: "!"},
+			method:   http.MethodGet,
+			path:     "/api/acme.thing/web",
+			wantCode: http.StatusOK,
+			wantBody: `{"name":"web!"}`,
+		},
+		{
+			name:     "when a built-in has a gate that refuses, the gate does not ask, and it runs",
+			deps:     deps{result: "!"},
+			method:   http.MethodGet,
+			path:     "/api/thing/web",
+			token:    token("thing:read"),
+			refusal:  new("refused"),
+			wantCode: http.StatusOK,
+			wantBody: `{"name":"web!"}`,
+		},
 		{
 			name:       "when a pattern of the input does not compile, making the route reports it",
 			wantWiring: "endpoint thing get: the pattern of server_test.badPattern.ID",
@@ -373,6 +439,14 @@ func (s *ServerPublicTestSuite) TestServe() {
 				}
 
 				return
+			}
+			s.gate = server.Gate{}
+			if tc.refusal != nil {
+				s.gate.Refusal = func(_ context.Context, name string) (string, error) {
+					s.Equal("acme.thing", name)
+
+					return *tc.refusal, tc.refusalErr
+				}
 			}
 			rec := s.serve(tc.deps, tc.method, tc.path, tc.token)
 

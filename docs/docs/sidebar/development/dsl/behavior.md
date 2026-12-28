@@ -2201,8 +2201,8 @@ schedule:read, schedule:write, service:read, service:write, service:execute,
 status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
 uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
 agent:write, audit:read, catalog:read, cluster:read, cluster:write,
-extension:read, job:read, job:write, pki:read, pki:write, reconciler:read,
-reconciler:write, secret:read, secret:write, timeline:read.
+extension:read, extension:write, job:read, job:write, pki:read, pki:write,
+reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

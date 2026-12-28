@@ -417,9 +417,9 @@ components:
           type: string
       required:
         - name
-        - reason
         - by
         - at
+        - reason
       type: object
     ExtensionKind:
       description: 'ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.'

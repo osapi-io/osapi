@@ -20,7 +20,11 @@
 
 package extension
 
-import "github.com/osapi-io/osapi/pkg/sdk/types"
+import (
+	"time"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // sampleVendor is the vendor of the extensions of the sample.
 const sampleVendor = "acme"
@@ -30,13 +34,17 @@ const sampleVendor = "acme"
 var sampleList = ListResponse{
 	Items: []Item{
 		{
-			Name: "acme.backup", Kind: types.ExtensionBehavior, Vendor: sampleVendor,
+			Name: sampleName, Kind: types.ExtensionBehavior, Vendor: sampleVendor,
 			Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 			Sum:       "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
 			SumStatus: types.SumVerified, Hosts: []string{"web-01"},
+			Disabled: &types.ExtensionDenial{
+				Name: sampleName, Version: "v0.4.0", Reason: sampleReason, By: "alice",
+				At: time.Date(2026, time.January, 15, 9, 0, 0, 0, time.UTC),
+			},
 		},
 		{
-			Name: "acme.backup", Kind: types.ExtensionBehavior, Vendor: sampleVendor,
+			Name: sampleName, Kind: types.ExtensionBehavior, Vendor: sampleVendor,
 			Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.5.0",
 			Sum:       "h1:Lr5Eq0M7Yf4rT3m6bQ2s8uV1wX9yZ0aB4cD6eF8gH1i=",
 			SumStatus: types.SumVerified, Hosts: []string{"web-02", "web-03"},

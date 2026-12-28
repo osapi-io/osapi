@@ -5,11 +5,39 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DisableRequest,
+  EnableRequest,
   ErrorResponse,
   FleetExtensionList
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
 
 export type getExtensionsResponse200 = {
   data: FleetExtensionList
@@ -60,6 +88,125 @@ export const getExtensions = async ( options?: Parameters<typeof apiFetch>[1]): 
     method: 'GET'
 
 
+  }
+);}
+
+
+export type disableExtensionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type disableExtensionResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type disableExtensionResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type disableExtensionResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type disableExtensionResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type disableExtensionResponseSuccess = (disableExtensionResponse204) & {
+  headers: Headers;
+};
+export type disableExtensionResponseError = (disableExtensionResponse400 | disableExtensionResponse401 | disableExtensionResponse403 | disableExtensionResponse500) & {
+  headers: Headers;
+};
+
+export type disableExtensionResponse = (disableExtensionResponseSuccess | disableExtensionResponseError)
+
+export const getDisableExtensionUrl = (name: string,) => {
+
+
+
+
+  return `/api/extension/${name}/disable`
+}
+
+/**
+ * Puts the extension on the deny list of the fleet, with the subject of the token, the time and the reason. The controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its gohai collector. A version disables only that module version. The code is still in each binary, and its init runs at the start: the switch stops osapi from calling the extension, and it is not a defence against a malicious one.
+ * @summary Disable an extension in the fleet
+ */
+export const disableExtension = async (name: string,
+    disableRequest: DisableRequest, options?: Parameters<typeof apiFetch>[1]): Promise<disableExtensionResponse> => {
+
+  return apiFetch<disableExtensionResponse>(getDisableExtensionUrl(name),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', disableRequest, options?.headers)
+  }
+);}
+
+
+export type enableExtensionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type enableExtensionResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type enableExtensionResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type enableExtensionResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type enableExtensionResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type enableExtensionResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type enableExtensionResponseSuccess = (enableExtensionResponse204) & {
+  headers: Headers;
+};
+export type enableExtensionResponseError = (enableExtensionResponse400 | enableExtensionResponse401 | enableExtensionResponse403 | enableExtensionResponse404 | enableExtensionResponse500) & {
+  headers: Headers;
+};
+
+export type enableExtensionResponse = (enableExtensionResponseSuccess | enableExtensionResponseError)
+
+export const getEnableExtensionUrl = (name: string,) => {
+
+
+
+
+  return `/api/extension/${name}/enable`
+}
+
+/**
+ * Takes the entry of the extension, and of the version when it is given, off the deny list of the fleet.
+ * @summary Enable an extension in the fleet again
+ */
+export const enableExtension = async (name: string,
+    enableRequest: EnableRequest, options?: Parameters<typeof apiFetch>[1]): Promise<enableExtensionResponse> => {
+
+  return apiFetch<enableExtensionResponse>(getEnableExtensionUrl(name),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', enableRequest, options?.headers)
   }
 );}
 

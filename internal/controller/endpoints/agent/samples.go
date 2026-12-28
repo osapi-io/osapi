@@ -113,6 +113,10 @@ var sampleExtensions = []types.Extension{
 		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0",
 		Sum: "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=", SumStatus: types.SumPrivate,
 		Differs: "the controller has v0.5.0",
+		Disabled: &types.ExtensionDenial{
+			Name: "acme.backup", Version: "v0.4.0", Reason: "it deletes the wrong backups",
+			By: "alice", At: time.Date(2026, time.January, 15, 9, 0, 0, 0, time.UTC),
+		},
 	},
 	{
 		Name: "acme.tape", Kind: types.ExtensionCollector,

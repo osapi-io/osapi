@@ -59,6 +59,9 @@ type MethodsPublicTestSuite struct {
 	ctrl *gomock.Controller
 	jobs *mocks.MockJobs
 	ctx  context.Context
+	// denials and denialsErr are the deny list that the job client reads.
+	denials    []types.ExtensionDenial
+	denialsErr error
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
@@ -67,6 +70,11 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	// List and Get read the controller's config of each agent.
 	s.jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
+	s.denials, s.denialsErr = nil, nil
+	s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
+		DoAndReturn(func(context.Context) ([]types.ExtensionDenial, error) {
+			return s.denials, s.denialsErr
+		}).AnyTimes()
 	s.ctx = context.Background()
 }
 
@@ -332,6 +340,42 @@ func (s *MethodsPublicTestSuite) TestList() {
 				}, got.Items[0].Extensions)
 				s.True(got.Items[0].ExtensionsDiffer)
 				s.Equal("3 differs", got.Items[0].ExtensionCount)
+			},
+		},
+		{
+			name: "when a person disabled an extension of the agent at its version, its row " +
+				"has who, when and why",
+			extensions: []types.Extension{ext("acme.backup", "v0.4.0"), ext("acme.disk", "v0.2.0")},
+			setup: func() {
+				s.denials = []types.ExtensionDenial{
+					{Name: "acme.backup", Version: "v0.4.0", Reason: "a bug", By: "alice"},
+					{Name: "acme.disk", Reason: "no disks", By: "bob"},
+				}
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{
+					Hostname: "web-01", Extensions: []types.Extension{ext("acme.backup", "v0.4.0")},
+				}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				rows := got.Items[0].Extensions
+				s.Require().Len(rows, 2)
+				s.Equal(&s.denials[0], rows[0].Disabled)
+				s.Equal(&s.denials[1], rows[1].Disabled)
+			},
+		},
+		{
+			name:       "when the deny list cannot be read, the rows have no mark",
+			extensions: []types.Extension{ext("acme.backup", "v0.4.0")},
+			setup: func() {
+				s.denialsErr = errBoom
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{
+					Hostname: "web-01", Extensions: []types.Extension{ext("acme.backup", "v0.4.0")},
+				}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items[0].Extensions, 1)
+				s.Nil(got.Items[0].Extensions[0].Disabled)
 			},
 		},
 		{

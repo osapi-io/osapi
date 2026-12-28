@@ -484,6 +484,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Denials",
+			Does: "Reads the deny list of the extensions: each extension that a person disabled in the fleet, with who, when and why. It is the job client. The tests give the mockgen mock.",
+			When: "For a group that shows whether an extension is disabled, such as health. A group whose Jobs is the job client adds ExtensionDenials to its Jobs instead, as agent, job and extension do.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Hostnames",
 			Does: "The hostname of each machine ID, which handlers.go reads from the admission records and the agents of the registry at each call. The name that an agent reports wins. A test gives a func that returns fixed names, or nil for none.",
 			When: "For the audit, job and reconciler groups, whose responses give the hostname next to each machine ID, and the timeline group, whose events give it in place of the machine ID.",

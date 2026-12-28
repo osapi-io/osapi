@@ -150,11 +150,13 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 }
 
 // loopReads allows the reads of the loops of an agent that Start runs: its
-// drain flag, its config and the key of the controller, which are not there.
+// drain flag, its config, the deny list of the extensions and the key of the
+// controller, which are not there.
 func loopReads(
 	jobs *mocks.MockJobClient,
 ) {
 	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil).AnyTimes()
 	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(job.AgentConfig{}, nil).AnyTimes()
 	jobs.EXPECT().ControllerKey(gomock.Any()).

@@ -497,3 +497,10 @@ func SetListExtensions(
 func ResetListExtensions() {
 	listExtensions = extensions.List
 }
+
+// ExportExtensionRefusal calls extensionRefusal.
+func ExportExtensionRefusal(
+	jobs jobclient.JobClient,
+) func(ctx context.Context, name string) (string, error) {
+	return extensionRefusal(jobs)
+}

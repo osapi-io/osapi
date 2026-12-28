@@ -98,9 +98,9 @@ type Extension struct {
 // ExtensionDenial is an extension that a person disabled in the fleet: an entry
 // of the deny list of the controller.
 type ExtensionDenial struct {
-	Name    string    `json:"name"              doc:"The name of the extension, <vendor>.<name>."                                example:"acme.backup"`
+	Name    string    `json:"name"              doc:"The name of the extension, <vendor>.<name>."                                example:"acme.backup"                  table:"-"`
 	Version string    `json:"version,omitempty" doc:"The module version that is disabled. Absent when each version is disabled." example:"v0.4.0"`
-	Reason  string    `json:"reason"            doc:"Why a person disabled the extension."                                       example:"it deletes the wrong backups"`
 	By      string    `json:"by"                doc:"The subject of the token that disabled the extension."                      example:"alice"`
 	At      time.Time `json:"at"                doc:"When the extension was disabled."`
+	Reason  string    `json:"reason"            doc:"Why a person disabled the extension."                                       example:"it deletes the wrong backups"`
 }

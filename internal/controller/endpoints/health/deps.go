@@ -42,6 +42,14 @@ type Deps struct {
 	// Extensions say what the Go checksum database says of the hash of each
 	// extension of a controller. Nil leaves the status out.
 	Extensions Extensions
+	// Denials read the deny list of the extensions, which marks each
+	// extension of a controller that a person disabled. Nil marks none.
+	Denials Denials
+}
+
+// Denials read the deny list of the extensions.
+type Denials interface {
+	ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
 }
 
 // Extensions say what the Go checksum database says of the hash of each

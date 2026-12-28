@@ -118,11 +118,12 @@ func withController(
 }
 
 // withExtensions is info with agent, the extensions of the agent, each with
-// what the Go checksum database says of its hash and how it differs from the
-// extensions of the controller, then each that only the controller has, and
-// the count and the flag of the difference. The controller is the
-// reference, because it serves the catalog and sends the jobs of an
-// extension.
+// what the Go checksum database says of its hash, how it differs from the
+// extensions of the controller and who disabled it, then each that only the
+// controller has, and the count and the flag of the difference. The
+// controller is the reference, because it serves the catalog and sends the
+// jobs of an extension. A deny list that cannot be read leaves the mark
+// out: the agent itself is what was asked for.
 func withExtensions(
 	ctx context.Context,
 	d Deps,
@@ -134,6 +135,11 @@ func withExtensions(
 	}
 	controller := d.Extensions.List()
 	info.Extensions = extensions.Differences(d.Extensions.Verify(ctx, agent), controller)
+	if len(info.Extensions) > 0 {
+		if denials, err := d.Jobs.ExtensionDenials(ctx); err == nil {
+			info.Extensions = extensions.Mark(info.Extensions, denials)
+		}
+	}
 	info.ExtensionsDiffer = slices.ContainsFunc(info.Extensions, func(e types.Extension) bool {
 		return e.Differs != ""
 	})

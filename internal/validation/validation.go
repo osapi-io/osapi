@@ -117,6 +117,10 @@ const accountNameMaxLength = 32
 // written into.
 var resourceNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
 
+// extensionNamePattern is the name of an extension: <vendor>.<name>, two
+// words of lowercase letters and digits that start with a letter.
+var extensionNamePattern = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
+
 // dirModePattern is the mode of a directory: three or four octal digits,
 // with no setuid or sticky bit, so the first of four is 0 or 2.
 var dirModePattern = pattern.New(`^[02]?[0-7]{3}$`)
@@ -389,6 +393,11 @@ func init() {
 		return resourceNamePattern.MatchString(fl.Field().String())
 	}))
 
+	// extension_name is the name of an extension, <vendor>.<name>.
+	register(instance.RegisterValidation("extension_name", func(fl validator.FieldLevel) bool {
+		return extensionNamePattern.MatchString(fl.Field().String())
+	}))
+
 	// nats_name validates a NATS bucket name or the namespace that prefixes
 	// one.
 	register(instance.RegisterValidation("nats_name", func(fl validator.FieldLevel) bool {
@@ -521,6 +530,7 @@ func init() {
 	rule.Register("base64", rule.Format("byte"))
 	rule.Register("http_url", rule.Format("uri"))
 	rule.Register("resource_name", rule.Pattern(resourceNamePattern.String()))
+	rule.Register("extension_name", rule.Pattern(extensionNamePattern.String()))
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))
 	rule.Register("image_ref", rule.Pattern(imageRefPattern.String()))
@@ -765,6 +775,12 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"%q is not a valid name (expected: %s)",
 			fe.Value(),
 			resourceNamePattern.String(),
+		)
+	},
+	"extension_name": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q is not the name of an extension, <vendor>.<name>, such as acme.hello",
+			fe.Value(),
 		)
 	},
 	"nats_name": func(_ context.Context, fe validator.FieldError) string {

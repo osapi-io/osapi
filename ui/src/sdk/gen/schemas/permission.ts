@@ -77,6 +77,7 @@ export const Permission = {
   'cluster:read': 'cluster:read',
   'cluster:write': 'cluster:write',
   'extension:read': 'extension:read',
+  'extension:write': 'extension:write',
   'job:read': 'job:read',
   'job:write': 'job:write',
   'pki:read': 'pki:read',

@@ -74,7 +74,14 @@ With `--json`, the API's response:
           "module_version": "v0.4.0",
           "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
           "sum_status": "private",
-          "differs": "the controller has v0.5.0"
+          "differs": "the controller has v0.5.0",
+          "disabled": {
+            "name": "acme.backup",
+            "version": "v0.4.0",
+            "by": "alice",
+            "at": "2026-01-15T09:00:00Z",
+            "reason": "it deletes the wrong backups"
+          }
         },
         {
           "name": "acme.tape",

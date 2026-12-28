@@ -487,7 +487,9 @@ components:
         - DeleteNodeUser
         - DeleteNodeUserSshkey
         - DeleteSecret
+        - DisableExtension
         - DrainAgent
+        - EnableExtension
         - GetAdmission
         - GetAdmissions
         - GetAgentConfig
@@ -692,6 +694,7 @@ components:
         - cluster:read
         - cluster:write
         - extension:read
+        - extension:write
         - job:read
         - job:write
         - pki:read

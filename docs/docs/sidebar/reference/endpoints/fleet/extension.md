@@ -17,14 +17,18 @@ same.
 | Description | The extensions of the fleet |
 | Area        | fleet                       |
 
-### Methods (1)
+### Methods (3)
 
-| NAME | VERB | PATH           | PERMISSION     | OPERATION ID  |
-| ---- | ---- | -------------- | -------------- | ------------- |
-| list | GET  | /api/extension | extension:read | GetExtensions |
+| NAME    | VERB | PATH                                    | PERMISSION      | OPERATION ID     |
+| ------- | ---- | --------------------------------------- | --------------- | ---------------- |
+| list    | GET  | /api/extension                          | extension:read  | GetExtensions    |
+| disable | POST | /api/extension/&#123;name&#125;/disable | extension:write | DisableExtension |
+| enable  | POST | /api/extension/&#123;name&#125;/enable  | extension:write | EnableExtension  |
 
-### Types (1)
+### Types (3)
 
-| NAME | INPUT     | OUTPUT                                        |
-| ---- | --------- | --------------------------------------------- |
-| list | ListInput | ListResponse &#123; items, total_items &#125; |
+| NAME    | INPUT                                     | OUTPUT                                        |
+| ------- | ----------------------------------------- | --------------------------------------------- |
+| list    | ListInput                                 | ListResponse &#123; items, total_items &#125; |
+| disable | DisableInput &#123; name\*, body\* &#125; |                                               |
+| enable  | EnableInput &#123; name\*, body\* &#125;  |                                               |

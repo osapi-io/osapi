@@ -1671,6 +1671,144 @@ paths:
         - doc: List the extensions of the fleet
           input: {}
       x-osapi-method: list
+  /api/extension/{name}/disable:
+    post:
+      description: 'Puts the extension on the deny list of the fleet, with the subject of the token, the time and the reason. The controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its gohai collector. A version disables only that module version. The code is still in each binary, and its init runs at the start: the switch stops osapi from calling the extension, and it is not a defence against a malicious one.'
+      operationId: DisableExtension
+      parameters:
+        - description: The extension, <vendor>.<name>, as osapi client extension list names it.
+          in: path
+          name: name
+          required: true
+          schema:
+            example: acme.backup
+            maxLength: 129
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=129,extension_name
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisableRequest'
+        required: true
+      responses:
+        "204":
+          description: The extension is disabled.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:write
+      summary: Disable an extension in the fleet
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Disable an extension in the fleet
+          input:
+            name: acme.backup
+            reason: it deletes the wrong backups
+        - doc: Disable an extension in the fleet, with --name acme.backup --version v0.4.0 --reason "it deletes the wrong backups"
+          input:
+            name: acme.backup
+            reason: it deletes the wrong backups
+            version: v0.4.0
+      x-osapi-method: disable
+  /api/extension/{name}/enable:
+    post:
+      description: Takes the entry of the extension, and of the version when it is given, off the deny list of the fleet.
+      operationId: EnableExtension
+      parameters:
+        - description: The extension, <vendor>.<name>, as osapi client extension list names it.
+          in: path
+          name: name
+          required: true
+          schema:
+            example: acme.backup
+            maxLength: 129
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=129,extension_name
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnableRequest'
+        required: true
+      responses:
+        "204":
+          description: The extension is enabled.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The deny list has no entry of the extension at the version.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - extension:write
+      summary: Enable an extension in the fleet again
+      tags:
+        - Extension_API_extension
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Enable an extension in the fleet again
+          input:
+            name: acme.backup
+        - doc: Enable an extension in the fleet again, with --name acme.backup --version v0.4.0
+          input:
+            name: acme.backup
+            version: v0.4.0
+      x-osapi-method: enable
   /api/file:
     get:
       description: List all files stored in the Object Store.
@@ -2558,7 +2696,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The job holds secrets sealed to its own ID. Send the request again instead.
+          description: 'The job holds secrets sealed to its own ID: send the request again instead. Or the job runs an extension that a person disabled in the fleet.'
         "500":
           content:
             application/json:
@@ -14013,9 +14151,9 @@ components:
           type: string
       required:
         - name
-        - reason
         - by
         - at
+        - reason
       type: object
     ExtensionKind:
       description: 'ExtensionKind is the kind of an extension: a gohai collector, or a part of osapi.'
@@ -15008,7 +15146,9 @@ components:
         - DeleteNodeUser
         - DeleteNodeUserSshkey
         - DeleteSecret
+        - DisableExtension
         - DrainAgent
+        - EnableExtension
         - GetAdmission
         - GetAdmissions
         - GetAgentConfig
@@ -15213,6 +15353,7 @@ components:
         - cluster:read
         - cluster:write
         - extension:read
+        - extension:write
         - job:read
         - job:write
         - pki:read
@@ -15402,6 +15543,36 @@ components:
         - linux/amd64
         - linux/arm64
       type: string
+    DisableRequest:
+      properties:
+        reason:
+          description: Why the extension is disabled, which osapi client agent get, extension list and health status show.
+          example: it deletes the wrong backups
+          maxLength: 1024
+          minLength: 1
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=1024
+        version:
+          description: Only this module version, such as v0.4.0. Empty disables each version.
+          example: v0.4.0
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=128
+      required:
+        - reason
+      type: object
+    EnableRequest:
+      properties:
+        version:
+          description: The module version of the entry to remove, as it was disabled. Empty is the entry of each version.
+          example: v0.4.0
+          maxLength: 128
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=128
+      type: object
     FleetExtension:
       properties:
         controllers:

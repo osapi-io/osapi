@@ -30,6 +30,10 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client) error
 }{
 	{"list", "List the extensions of the fleet", runList},
+	{"disable", "Disable an extension in the fleet", runDisable},
+	{"disable-2", "Disable an extension in the fleet, with --name acme.backup --version v0.4.0 --reason \"it deletes the wrong backups\"", runDisable2},
+	{"enable", "Enable an extension in the fleet again", runEnable},
+	{"enable-2", "Enable an extension in the fleet again, with --name acme.backup --version v0.4.0", runEnable2},
 }
 
 // runList runs the example list: list the extensions of the fleet.
@@ -43,6 +47,68 @@ func runList(
 	}
 
 	return show(resp.Data)
+}
+
+// runDisable runs the example disable: disable an extension in the fleet.
+func runDisable(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Disable(ctx, client.ExtensionDisableInput{
+		Name:   "acme.backup",
+		Reason: "it deletes the wrong backups",
+	}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runDisable2 runs the example disable-2: disable an extension in the fleet, with --name acme.backup --version v0.4.0 --reason "it deletes the wrong backups".
+func runDisable2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Disable(ctx, client.ExtensionDisableInput{
+		Name:    "acme.backup",
+		Reason:  "it deletes the wrong backups",
+		Version: "v0.4.0",
+	}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runEnable runs the example enable: enable an extension in the fleet again.
+func runEnable(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Enable(ctx, client.ExtensionEnableInput{Name: "acme.backup"}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runEnable2 runs the example enable-2: enable an extension in the fleet again, with --name acme.backup --version v0.4.0.
+func runEnable2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Extension.Enable(ctx, client.ExtensionEnableInput{
+		Name:    "acme.backup",
+		Version: "v0.4.0",
+	}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
 }
 
 func main() {

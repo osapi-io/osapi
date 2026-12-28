@@ -23,14 +23,56 @@ package extension
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/semver"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/extensions"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
+
+// ErrNotFound is an extension that the deny list does not have.
+var ErrNotFound = errors.New("not on the deny list")
+
+// Disable puts the extension of in on the deny list of the fleet, with the
+// subject of the token and the time. The controller then refuses the routes
+// and the jobs of the extension and stops its reconcilers, and the agents do
+// not run its behaviors and skip its gohai collector. The API audits the
+// request. The code of the extension is still in each binary.
+func Disable(
+	ctx context.Context,
+	d Deps,
+	in DisableInput,
+) (struct{}, error) {
+	return struct{}{}, d.Jobs.DisableExtension(ctx, types.ExtensionDenial{
+		Name: in.Name, Version: in.Body.Version, Reason: in.Body.Reason,
+		By: authtoken.SubjectFrom(ctx), At: now().UTC(),
+	})
+}
+
+// Enable takes the entry of the extension of in off the deny list. An entry
+// that the list does not have is ErrNotFound.
+func Enable(
+	ctx context.Context,
+	d Deps,
+	in EnableInput,
+) (struct{}, error) {
+	err := d.Jobs.EnableExtension(ctx, in.Name, in.Body.Version)
+	if errors.Is(err, job.ErrNotFound) {
+		return struct{}{}, endpoint.Errorf(ErrNotFound, "%s", err.Error())
+	}
+
+	return struct{}{}, err
+}
+
+// now is time.Now, which a test replaces.
+var now = time.Now
 
 // List is each extension of the fleet: one item for each version of each
 // extension that an agent or a controller reports, with the hosts that have
@@ -46,6 +88,10 @@ func List(
 		return ListResponse{}, err
 	}
 	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return ListResponse{}, err
+	}
+	denials, err := d.Jobs.ExtensionDenials(ctx)
 	if err != nil {
 		return ListResponse{}, err
 	}
@@ -87,9 +133,10 @@ func List(
 			}
 		}
 	}
-	verified := d.Extensions.Verify(ctx, asExtensions(items))
+	verified := extensions.Mark(d.Extensions.Verify(ctx, asExtensions(items)), denials)
 	for i := range items {
 		items[i].SumStatus = verified[i].SumStatus
+		items[i].Disabled = verified[i].Disabled
 		slices.Sort(items[i].Hosts)
 		slices.Sort(items[i].Controllers)
 	}

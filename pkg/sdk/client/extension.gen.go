@@ -5,6 +5,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"net/url"
 )
 
 // ExtensionService calls the API's Extension group: the extensions of the
@@ -29,4 +30,66 @@ func (s *ExtensionService) List(
 	ctx context.Context,
 ) (*Response[FleetExtensionList], error) {
 	return send[FleetExtensionList](ctx, s.client, http.MethodGet, "/api/extension", nil, nil)
+}
+
+// ExtensionDisableInput is the input of ExtensionService.Disable. A field of
+// the path goes in the path, and each other field in the body.
+type ExtensionDisableInput struct {
+	// The name of the path: the extension, <vendor>.<name>, as osapi client
+	// extension list names it.
+	Name string `json:"-"`
+
+	// Why the extension is disabled, which osapi client agent get, extension list
+	// and health status show.
+	Reason string `json:"reason"`
+
+	// Only this module version, such as v0.4.0. Empty disables each version.
+	Version string `json:"version,omitempty"`
+}
+
+// Disable is the operation DisableExtension: disable an extension in the
+// fleet.
+//
+// Puts the extension on the deny list of the fleet, with the subject of the
+// token, the time and the reason. The controller refuses the routes and the
+// jobs of the extension and stops its reconcilers, and the agents do not run
+// its behaviors and skip its gohai collector. A version disables only that
+// module version. The code is still in each binary, and its init runs at the
+// start: the switch stops osapi from calling the extension, and it is not a
+// defence against a malicious one.
+//
+// It sends POST /api/extension/{name}/disable, and needs the permission
+// extension:write.
+func (s *ExtensionService) Disable(
+	ctx context.Context,
+	input ExtensionDisableInput,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/extension/"+url.PathEscape(input.Name)+"/disable", nil, input)
+}
+
+// ExtensionEnableInput is the input of ExtensionService.Enable. A field of the
+// path goes in the path, and each other field in the body.
+type ExtensionEnableInput struct {
+	// The name of the path: the extension, <vendor>.<name>, as osapi client
+	// extension list names it.
+	Name string `json:"-"`
+
+	// The module version of the entry to remove, as it was disabled. Empty is the
+	// entry of each version.
+	Version string `json:"version,omitempty"`
+}
+
+// Enable is the operation EnableExtension: enable an extension in the fleet
+// again.
+//
+// Takes the entry of the extension, and of the version when it is given, off
+// the deny list of the fleet.
+//
+// It sends POST /api/extension/{name}/enable, and needs the permission
+// extension:write.
+func (s *ExtensionService) Enable(
+	ctx context.Context,
+	input ExtensionEnableInput,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/extension/"+url.PathEscape(input.Name)+"/enable", nil, input)
 }

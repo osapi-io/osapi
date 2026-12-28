@@ -91,6 +91,22 @@ func execJob(
 	}
 }
 
+// helloJob registers the behavior acme.hello of an extension for the row,
+// and gives its job, and the deny list denials, or err when it does not
+// read.
+func (s *MethodsPublicTestSuite) helloJob(
+	err error,
+	denials []types.ExtensionDenial,
+) {
+	behavior.Register(behavior.Define("acme.hello", "An extension's behavior",
+		behavior.Node, behavior.Read("get", readHello)))
+	s.T().Cleanup(func() { behavior.Unregister("acme.hello") })
+	qj := execJob("web-01")
+	qj.Operation["type"] = "behavior.acme.hello.get"
+	s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+	s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(denials, err)
+}
+
 // readHello is the read of the behavior of an extension in a test.
 func readHello(
 	_ context.Context,
@@ -643,13 +659,56 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 
 func (s *MethodsPublicTestSuite) TestRetry() {
 	tests := []struct {
-		name         string
-		target       string
-		scope        []string
-		role         types.Role
+		name   string
+		target string
+		scope  []string
+		role   types.Role
+		// extra are permissions that the token has past its role.
+		extra        []authtoken.Permission
 		setup        func()
 		validateFunc func(jobgroup.CreateJobResponse, error)
 	}{
+		{
+			name: "when a person disabled the extension of the job, it is ErrDisabled with who " +
+				"and why",
+			target: "web-01",
+			extra:  []authtoken.Permission{"acme.hello:read"},
+			setup: func() {
+				s.helloJob(nil, []types.ExtensionDenial{{
+					Name: "acme.hello", Reason: "a bug", By: "alice",
+					At: time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC),
+				}})
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrDisabled)
+				s.ErrorContains(err, "job "+jobID+": the extension acme.hello is disabled in the "+
+					"fleet, by alice at 2026-12-27T10:00:00Z: a bug")
+			},
+		},
+		{
+			name:   "when the deny list does not read, the job of an extension is not sent",
+			target: "web-01",
+			extra:  []authtoken.Permission{"acme.hello:read"},
+			setup:  func() { s.helloJob(errors.New("nats: timeout"), nil) },
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				var internal *endpoint.InternalError
+				s.ErrorAs(err, &internal)
+			},
+		},
+		{
+			name:   "when the extension of the job is not disabled, the job is sent",
+			target: "web-01",
+			extra:  []authtoken.Permission{"acme.hello:read"},
+			setup: func() {
+				s.helloJob(nil, nil)
+				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "web-01").
+					Return(&client.CreateJobResult{JobID: newJobID}, nil)
+			},
+			validateFunc: func(got jobgroup.CreateJobResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(newJobID, got.JobID)
+			},
+		},
 		{
 			name:  "when a scoped token retries without a target, it is ErrOutOfScope",
 			scope: []string{"group:web"},
@@ -875,7 +934,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			tc.setup()
 			perms, _ := authtoken.RolePermissions(cmp.Or(tc.role, types.RoleAdmin))
 			granted := map[authtoken.Permission]bool{}
-			for _, p := range perms {
+			for _, p := range append(perms, tc.extra...) {
 				granted[p] = true
 			}
 			ctx := authtoken.WithPermissions(

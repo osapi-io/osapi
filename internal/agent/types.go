@@ -155,6 +155,10 @@ type Agent struct {
 	// which the agent trusts during a rotation of it, as its registration
 	// reports it. It is nil before the first run of agent-follow.
 	natsCertNext atomic.Pointer[string]
+	// denied is the deny list of the extensions that the agent read last,
+	// or nil before its first read: each extension that a person disabled
+	// in the fleet. A read that fails keeps the last list.
+	denied atomic.Pointer[[]types.ExtensionDenial]
 
 	// prevConditions tracks condition state between heartbeats.
 	prevConditions []job.Condition

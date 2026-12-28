@@ -21,6 +21,18 @@ func Routes(
 			Permission: "extension:read",
 			Handler:    server.Serve(s, endpoint.Lookup("extension"), "list", extension.List, decodeList),
 		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/extension/:name/disable",
+			Permission: "extension:write",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "disable", extension.Disable, decodeDisable),
+		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/extension/:name/enable",
+			Permission: "extension:write",
+			Handler:    server.Serve(s, endpoint.Lookup("extension"), "enable", extension.Enable, decodeEnable),
+		},
 	}
 }
 

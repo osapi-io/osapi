@@ -25,8 +25,8 @@ The command prints:
 ```ansi
 $ osapi client extension list
 [1;38;2;0;213;255mExtensions (3):[0m
-  [38;2;10;143;176mNAME         [0m[38;2;10;143;176mKIND       [0m[38;2;10;143;176mVENDOR  [0m[38;2;10;143;176mMODULE                        [0m[38;2;10;143;176mMODULE VERSION  [0m[38;2;10;143;176mSUM STATUS  [0m[38;2;10;143;176mHOSTS                   [0m[38;2;10;143;176mCONTROLLERS[0m
-  [1macme.backup[0m  behavior   acme    github.com/acme/osapi-backup  v0.4.0          verified    web-01
+  [38;2;10;143;176mNAME         [0m[38;2;10;143;176mKIND       [0m[38;2;10;143;176mVENDOR  [0m[38;2;10;143;176mMODULE                        [0m[38;2;10;143;176mMODULE VERSION  [0m[38;2;10;143;176mSUM STATUS  [0m[38;2;10;143;176mHOSTS                   [0m[38;2;10;143;176mCONTROLLERS   [0m[38;2;10;143;176mDISABLED[0m
+  [1macme.backup[0m  behavior   acme    github.com/acme/osapi-backup  v0.4.0          verified    web-01                                v0.4.0 alice 2026-01-15 09:00:00 it deletes the wrong backups
   [1macme.backup[0m  behavior   acme    github.com/acme/osapi-backup  v0.5.0          verified    web-02, web-03          controller-1
   [1macme.raid[0m    collector  acme    github.com/acme/gohai-raid    v1.2.0          private     web-01, web-02, web-03  controller-1
 
@@ -46,7 +46,14 @@ With `--json`, the API's response:
       "module_version": "v0.4.0",
       "sum": "h1:2Fm3W0E0IlqmEbmNHhv5k6sMFqlpdT6rH4uW+wgRyMs=",
       "sum_status": "verified",
-      "hosts": ["web-01"]
+      "hosts": ["web-01"],
+      "disabled": {
+        "name": "acme.backup",
+        "version": "v0.4.0",
+        "by": "alice",
+        "at": "2026-01-15T09:00:00Z",
+        "reason": "it deletes the wrong backups"
+      }
     },
     {
       "name": "acme.backup",

@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -82,10 +83,22 @@ func Status(
 	if len(authtoken.TargetsFrom(ctx)) > 0 {
 		out.Agents = nil
 	}
+	var denials []types.ExtensionDenial
+	if d.Denials != nil {
+		// A list that cannot be read leaves the marks out: the status is a
+		// report.
+		if list, err := d.Denials.ExtensionDenials(ctx); err == nil {
+			denials = list
+		}
+	}
 	for i := range out.Registry {
-		if d.Extensions != nil && len(out.Registry[i].Extensions) > 0 {
+		if len(out.Registry[i].Extensions) == 0 {
+			continue
+		}
+		if d.Extensions != nil {
 			out.Registry[i].Extensions = d.Extensions.Verify(ctx, out.Registry[i].Extensions)
 		}
+		out.Registry[i].Extensions = extensions.Mark(out.Registry[i].Extensions, denials)
 	}
 	rollup(out.Registry)
 	certs := certLines(ctx, d)

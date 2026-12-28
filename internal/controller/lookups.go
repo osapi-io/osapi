@@ -118,6 +118,33 @@ func registerLookup(
 // test replaces it.
 var listExtensions = extensions.List
 
+// extensionRefusal says why the extension name does not run in this
+// controller: the entry of the deny list of jobs that disables it at the
+// module version of this binary. The routes of the extension and its
+// reconcilers ask it before each run.
+func extensionRefusal(
+	jobs interface {
+		ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error)
+	},
+) func(ctx context.Context, name string) (string, error) {
+	return func(ctx context.Context, name string) (string, error) {
+		denials, err := jobs.ExtensionDenials(ctx)
+		if err != nil {
+			return "", err
+		}
+		version := ""
+		mine := listExtensions()
+		if i := slices.IndexFunc(
+			mine,
+			func(e types.Extension) bool { return e.Name == name },
+		); i >= 0 {
+			version = mine[i].ModuleVersion
+		}
+
+		return extensions.Refusal(denials, name, version), nil
+	}
+}
+
 // hasExtension says which hosts that target names do not have the extension
 // that fl names, has_extension=<name>, at the module version of this
 // controller. The controller sends the job of an extension only to an agent

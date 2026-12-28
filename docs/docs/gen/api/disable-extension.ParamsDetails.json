@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The extension, <vendor>.<name>, as osapi client extension list names it.","in":"path","name":"name","required":true,"schema":{"example":"acme.backup","maxLength":129,"pattern":"^[a-z][a-z0-9]*\\.[a-z][a-z0-9]*$","type":"string"},"x-oapi-codegen-extra-tags":{"validate":"required,max=129,extension_name"}}]}

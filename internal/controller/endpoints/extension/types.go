@@ -50,3 +50,26 @@ type Item struct {
 	Controllers   []string               `json:"controllers,omitempty" doc:"The hostname of each controller that has the extension at the version. Absent when no controller has it."`
 	Disabled      *types.ExtensionDenial `json:"disabled,omitempty"    doc:"Who disabled the extension at the version in the fleet, when and why. Absent for an extension that is not disabled."`
 }
+
+// DisableInput names the extension to disable in the fleet, and why.
+type DisableInput struct {
+	Name string         `json:"name" in:"path" validate:"required,max=129,extension_name" doc:"The extension, <vendor>.<name>, as osapi client extension list names it." example:"acme.backup"`
+	Body DisableRequest `json:"body" in:"body" validate:"required"`
+}
+
+// DisableRequest is the version to disable, and why.
+type DisableRequest struct {
+	Version string `json:"version,omitempty" validate:"omitempty,max=128"       doc:"Only this module version, such as v0.4.0. Empty disables each version."                              example:"v0.4.0"`
+	Reason  string `json:"reason"            validate:"required,min=1,max=1024" doc:"Why the extension is disabled, which osapi client agent get, extension list and health status show." example:"it deletes the wrong backups"`
+}
+
+// EnableInput names the extension to enable in the fleet again.
+type EnableInput struct {
+	Name string        `json:"name" in:"path" validate:"required,max=129,extension_name" doc:"The extension, <vendor>.<name>, as osapi client extension list names it." example:"acme.backup"`
+	Body EnableRequest `json:"body" in:"body" validate:"required"`
+}
+
+// EnableRequest is the version to enable again.
+type EnableRequest struct {
+	Version string `json:"version,omitempty" validate:"omitempty,max=128" doc:"The module version of the entry to remove, as it was disabled. Empty is the entry of each version." example:"v0.4.0"`
+}

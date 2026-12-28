@@ -87,10 +87,13 @@ func BuildBehaviorProviders(
 
 // NewBehaviorProcessor returns a ProcessorFunc that runs any registered
 // behavior's method with the provider built for it, so a behavior needs no
-// wiring in the agent.
+// wiring in the agent. It does not run a behavior that refused says why it
+// does not run, such as an extension that a person disabled in the fleet;
+// nil refuses none.
 func NewBehaviorProcessor(
 	providers *BehaviorProviders,
 	logger *slog.Logger,
+	refused func(name string) string,
 ) ProcessorFunc {
 	logger = logger.With(slog.String("subsystem", "agent.processor.behavior"))
 
@@ -108,6 +111,11 @@ func NewBehaviorProcessor(
 		m := b.Method(method)
 		if m == nil {
 			return nil, fmt.Errorf("unknown method %s on behavior %s", method, name)
+		}
+		if refused != nil {
+			if why := refused(name); why != "" {
+				return nil, errors.New(why)
+			}
 		}
 
 		if err := providers.failed[name]; err != nil {

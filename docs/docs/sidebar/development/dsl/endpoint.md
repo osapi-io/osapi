@@ -611,6 +611,16 @@ Use: For a group that shows the extensions of a host and compares them with the
 extensions of the controller, such as agent and health, or that gives the
 extensions of the fleet.
 
+### `Denials`
+
+Reads the deny list of the extensions: each extension that a person disabled in
+the fleet, with who, when and why. It is the job client. The tests give the
+mockgen mock.
+
+Use: For a group that shows whether an extension is disabled, such as health. A
+group whose Jobs is the job client adds ExtensionDenials to its Jobs instead, as
+agent, job and extension do.
+
 ### `Hostnames`
 
 The hostname of each machine ID, which handlers.go reads from the admission
@@ -1196,8 +1206,8 @@ schedule:read, schedule:write, service:read, service:write, service:execute,
 status:read, sysctl:read, sysctl:write, timezone:read, timezone:write,
 uptime:read, user:read, user:write, admission:read, admission:write, agent:read,
 agent:write, audit:read, catalog:read, cluster:read, cluster:write,
-extension:read, job:read, job:write, pki:read, pki:write, reconciler:read,
-reconciler:write, secret:read, secret:write, timeline:read.
+extension:read, extension:write, job:read, job:write, pki:read, pki:write,
+reconciler:read, reconciler:write, secret:read, secret:write, timeline:read.
 
 Use: A field that takes one of these values: types.Permission with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

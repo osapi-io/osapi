@@ -31,6 +31,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -447,6 +448,71 @@ func (s *LookupsPublicTestSuite) TestHasExtension() {
 			}
 			s.Equal(tc.want, got)
 			s.Equal(tc.want == "", ok)
+		})
+	}
+}
+
+func (s *LookupsPublicTestSuite) TestExtensionRefusal() {
+	at := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name         string
+		denials      []types.ExtensionDenial
+		err          error
+		controller   []types.Extension
+		validateFunc func(why string, err error)
+	}{
+		{
+			name: "when an entry disables the extension at the version of the controller, it " +
+				"says who and why",
+			denials: []types.ExtensionDenial{
+				{Name: "acme.backup", Version: "v0.5.0", Reason: "a bug", By: "alice", At: at},
+			},
+			controller: []types.Extension{{Name: "acme.backup", ModuleVersion: "v0.5.0"}},
+			validateFunc: func(why string, err error) {
+				s.Require().NoError(err)
+				s.Contains(
+					why,
+					"the extension acme.backup@v0.5.0 is disabled in the fleet, by alice",
+				)
+			},
+		},
+		{
+			name: "when the entry is of another version, the extension runs",
+			denials: []types.ExtensionDenial{
+				{Name: "acme.backup", Version: "v0.4.0", Reason: "a bug", By: "alice", At: at},
+			},
+			controller: []types.Extension{{Name: "acme.backup", ModuleVersion: "v0.5.0"}},
+			validateFunc: func(why string, err error) {
+				s.Require().NoError(err)
+				s.Empty(why)
+			},
+		},
+		{
+			name: "when the controller does not have the extension, an entry of each version " +
+				"refuses it",
+			denials: []types.ExtensionDenial{{Name: "acme.backup", Reason: "a bug", At: at}},
+			validateFunc: func(why string, err error) {
+				s.Require().NoError(err)
+				s.Contains(why, "the extension acme.backup is disabled")
+			},
+		},
+		{
+			name: "when the deny list does not read, it is the error",
+			err:  errBoom,
+			validateFunc: func(_ string, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer controller.ResetListExtensions()
+			controller.SetListExtensions(tc.controller)
+			s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(tc.denials, tc.err)
+
+			tc.validateFunc(controller.ExportExtensionRefusal(s.jobs)(context.Background(),
+				"acme.backup"))
 		})
 	}
 }

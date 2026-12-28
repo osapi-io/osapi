@@ -1,0 +1,1 @@
+{"title":"Body","body":{"content":{"application/json":{"schema":{"properties":{"version":{"description":"The module version of the entry to remove, as it was disabled. Empty is the entry of each version.","example":"v0.4.0","maxLength":128,"type":"string","x-oapi-codegen-extra-tags":{"validate":"omitempty,max=128"}}},"type":"object","title":"EnableRequest"}}},"required":true}}

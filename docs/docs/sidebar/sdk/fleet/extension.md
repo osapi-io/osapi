@@ -12,9 +12,11 @@ that the fleet has.
 
 ## Methods
 
-| Method               | Returns                         | Permission       | Description                       |
-| -------------------- | ------------------------------- | ---------------- | --------------------------------- |
-| [`List(ctx)`](#list) | `*Response[FleetExtensionList]` | `extension:read` | List the extensions of the fleet. |
+| Method                            | Returns                         | Permission        | Description                             |
+| --------------------------------- | ------------------------------- | ----------------- | --------------------------------------- |
+| [`List(ctx)`](#list)              | `*Response[FleetExtensionList]` | `extension:read`  | List the extensions of the fleet.       |
+| [`Disable(ctx, input)`](#disable) | `error`                         | `extension:write` | Disable an extension in the fleet.      |
+| [`Enable(ctx, input)`](#enable)   | `error`                         | `extension:write` | Enable an extension in the fleet again. |
 
 ### List
 
@@ -44,6 +46,84 @@ List the extensions of the fleet, `go run extension.go list`:
 resp, err := c.Extension.List(ctx)
 ```
 
+### Disable
+
+```go
+func (s *ExtensionService) Disable(
+	ctx context.Context,
+	input ExtensionDisableInput,
+) error
+```
+
+Disable an extension in the fleet.
+
+Puts the extension on the deny list of the fleet, with the subject of the token,
+the time and the reason. The controller refuses the routes and the jobs of the
+extension and stops its reconcilers, and the agents do not run its behaviors and
+skip its gohai collector. A version disables only that module version. The code
+is still in each binary, and its init runs at the start: the switch stops osapi
+from calling the extension, and it is not a defence against a malicious one.
+
+It sends `POST /api/extension/{name}/disable`, and needs the permission
+`extension:write`.
+
+The examples of the method's definition:
+
+Disable an extension in the fleet, `go run extension.go disable`:
+
+```go
+err := c.Extension.Disable(ctx, client.ExtensionDisableInput{
+	Name:   "acme.backup",
+	Reason: "it deletes the wrong backups",
+})
+```
+
+Disable an extension in the fleet, with --name acme.backup --version v0.4.0
+--reason "it deletes the wrong backups", `go run extension.go disable-2`:
+
+```go
+err := c.Extension.Disable(ctx, client.ExtensionDisableInput{
+	Name:    "acme.backup",
+	Reason:  "it deletes the wrong backups",
+	Version: "v0.4.0",
+})
+```
+
+### Enable
+
+```go
+func (s *ExtensionService) Enable(
+	ctx context.Context,
+	input ExtensionEnableInput,
+) error
+```
+
+Enable an extension in the fleet again.
+
+Takes the entry of the extension, and of the version when it is given, off the
+deny list of the fleet.
+
+It sends `POST /api/extension/{name}/enable`, and needs the permission
+`extension:write`.
+
+The examples of the method's definition:
+
+Enable an extension in the fleet again, `go run extension.go enable`:
+
+```go
+err := c.Extension.Enable(ctx, client.ExtensionEnableInput{Name: "acme.backup"})
+```
+
+Enable an extension in the fleet again, with --name acme.backup --version
+v0.4.0, `go run extension.go enable-2`:
+
+```go
+err := c.Extension.Enable(ctx, client.ExtensionEnableInput{
+	Name:    "acme.backup",
+	Version: "v0.4.0",
+})
+```
+
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
@@ -57,6 +137,21 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Name`    | `string`    | The name of the extension, <vendor>.<name>.                                |
 | `Reason`  | `string`    | Why a person disabled the extension.                                       |
 | `Version` | `string`    | The module version that is disabled. Absent when each version is disabled. |
+
+### ExtensionDisableInput
+
+| Field     | Type     | Description                                                                                         |
+| --------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `Name`    | `string` | The name of the path. The extension, <vendor>.<name>, as osapi client extension list names it.      |
+| `Reason`  | `string` | Why the extension is disabled, which osapi client agent get, extension list and health status show. |
+| `Version` | `string` | Only this module version, such as v0.4.0. Empty disables each version.                              |
+
+### ExtensionEnableInput
+
+| Field     | Type     | Description                                                                                        |
+| --------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `Name`    | `string` | The name of the path. The extension, <vendor>.<name>, as osapi client extension list names it.     |
+| `Version` | `string` | The module version of the entry to remove, as it was disabled. Empty is the entry of each version. |
 
 ### ExtensionKind
 

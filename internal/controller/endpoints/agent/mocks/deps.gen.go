@@ -188,6 +188,21 @@ func (mr *MockJobsMockRecorder) DeleteDrainFlag(ctx, hostname any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDrainFlag", reflect.TypeOf((*MockJobs)(nil).DeleteDrainFlag), ctx, hostname)
 }
 
+// ExtensionDenials mocks base method.
+func (m *MockJobs) ExtensionDenials(ctx context.Context) ([]types.ExtensionDenial, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExtensionDenials", ctx)
+	ret0, _ := ret[0].([]types.ExtensionDenial)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExtensionDenials indicates an expected call of ExtensionDenials.
+func (mr *MockJobsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobs)(nil).ExtensionDenials), ctx)
+}
+
 // GetAgent mocks base method.
 func (m *MockJobs) GetAgent(ctx context.Context, hostname string) (*job.AgentInfo, error) {
 	m.ctrl.T.Helper()

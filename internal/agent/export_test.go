@@ -1492,3 +1492,35 @@ func SetIncompleteFacts(
 ) {
 	a.incompleteFacts.Store(&reason)
 }
+
+// ExportRefused calls a.refused.
+func ExportRefused(
+	a *Agent,
+	name string,
+) string {
+	return a.refused(name)
+}
+
+// ExportAgentRefused returns the refusal of the extensions that a
+// behavior's processor reads, for the agent a. A nil a is an agent that is
+// not made yet.
+func ExportAgentRefused(
+	a *Agent,
+) func(name string) string {
+	return (&agentFacts{agent: a}).refused
+}
+
+// SetDenied sets the deny list of the extensions that the agent read.
+func SetDenied(
+	a *Agent,
+	list []types.ExtensionDenial,
+) {
+	a.denied.Store(&list)
+}
+
+// ExportEnabledFacts calls a.enabledFacts.
+func ExportEnabledFacts(
+	a *Agent,
+) []string {
+	return a.enabledFacts()
+}

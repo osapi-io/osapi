@@ -21,9 +21,13 @@
 package extension_test
 
 import (
+	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -78,6 +82,7 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 		name         string
 		method       string
 		path         string
+		body         string
 		token        string
 		setup        func()
 		validateFunc func(rec *httptest.ResponseRecorder)
@@ -92,6 +97,7 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 					Hostname: "web-01", Extensions: []types.Extension{{Name: "acme.backup"}},
 				}}, nil)
 				s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
 				s.extensions.EXPECT().Verify(gomock.Any(), gomock.Any()).
 					Return([]types.Extension{{Name: "acme.backup", SumStatus: types.SumDevel}})
 			},
@@ -100,6 +106,91 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 				s.Contains(rec.Body.String(), `"name":"acme.backup"`)
 				s.Contains(rec.Body.String(), `"hosts":["web-01"]`)
 				s.Contains(rec.Body.String(), `"total_items":1`)
+			},
+		},
+		{
+			name:   "when an admin disables an extension at a version, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup/disable",
+			body:   `{"version":"v0.4.0","reason":"a bug"}`,
+			token:  token("extension:write"),
+			setup: func() {
+				s.jobs.EXPECT().DisableExtension(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, d types.ExtensionDenial) error {
+						s.Equal("acme.backup", d.Name)
+						s.Equal("v0.4.0", d.Version)
+						s.Equal("a bug", d.Reason)
+						s.Equal("test", d.By)
+
+						return nil
+					})
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
+			name:   "when a disable has no reason, it is a 400",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup/disable",
+			body:   `{}`,
+			token:  token("extension:write"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusBadRequest, rec.Code)
+				s.Contains(rec.Body.String(), "reason")
+			},
+		},
+		{
+			name:   "when a disable names a built-in, it is a 400",
+			method: http.MethodPost,
+			path:   "/api/extension/sysctl/disable",
+			body:   `{"reason":"a bug"}`,
+			token:  token("extension:write"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusBadRequest, rec.Code)
+				s.Contains(rec.Body.String(), "not the name of an extension")
+			},
+		},
+		{
+			name:   "when a token with no extension:write disables an extension, it is a 403",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup/disable",
+			body:   `{"reason":"a bug"}`,
+			token:  token("extension:read"),
+			setup:  func() {},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusForbidden, rec.Code)
+			},
+		},
+		{
+			name:   "when an admin enables an extension, it is a 204",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup/enable",
+			body:   `{}`,
+			token:  token("extension:write"),
+			setup: func() {
+				s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme.backup", "").Return(nil)
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNoContent, rec.Code)
+			},
+		},
+		{
+			name:   "when the deny list has no entry to enable, it is a 404",
+			method: http.MethodPost,
+			path:   "/api/extension/acme.backup/enable",
+			body:   `{"version":"v0.4.0"}`,
+			token:  token("extension:write"),
+			setup: func() {
+				s.jobs.EXPECT().EnableExtension(gomock.Any(), "acme.backup", "v0.4.0").
+					Return(fmt.Errorf("%w: the deny list has no entry of acme.backup@v0.4.0",
+						job.ErrNotFound))
+			},
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusNotFound, rec.Code)
+				s.Contains(rec.Body.String(), "no entry of acme.backup@v0.4.0")
 			},
 		},
 		{
@@ -118,12 +209,17 @@ func (s *ExtensionPublicTestSuite) TestRoutes() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
+			var body io.Reader
+			if tc.body != "" {
+				body = strings.NewReader(tc.body)
+			}
 			srv := server.New(slog.New(slog.DiscardHandler), authtoken.Keys{signingKey}, nil,
 				extension.Deps{Jobs: s.jobs, Extensions: s.extensions})
 			e := echo.New()
 			srv.Mount(e, gen.Routes(srv))
-			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req := httptest.NewRequest(tc.method, tc.path, body)
 			req.Header.Set("Authorization", "Bearer "+tc.token)
+			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
 

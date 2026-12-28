@@ -27,6 +27,9 @@ such as `3 differs`: the EXTENSIONS column of `agent list`.
 
 ```sh
 osapi client extension list --json   # each extension of the fleet, an item for each version, with its hosts
+osapi client extension disable --name acme.backup --reason "it deletes the wrong backups" --json
+osapi client extension disable --name acme.backup --version v0.4.0 --reason "a bug" --json
+osapi client extension enable --name acme.backup --json   # --version for the entry of one version
 ```
 
 An item has `name`, `kind`, `vendor`, `module`, `module_version`, `sum` and
@@ -36,6 +39,23 @@ and `controllers`. Two versions of one extension are two items. A token with
 needs `extension:read`.
 [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
 has the table and the JSON.
+
+`disable` is the kill switch of an extension in the fleet. The controller keeps
+the deny list. It refuses the routes of the extension with a 409, refuses its
+jobs, and stops its reconcilers. The agents do not run its behaviors and skip
+its gohai collector at their next read of the list, within 10 seconds.
+`--version` disables only one module version. `disabled` of an item of
+`extension list`, of a row of `agent get` and of an extension of the controller
+in `health status` has `by`, `at` and `reason`. `enable` takes the entry off the
+list: `--version` names the entry of one version, and an entry that the list
+does not have is a 404. The two need `extension:write`, which only the admin
+role has. The code of a disabled extension is still in the binary and its `init`
+runs at the start: the switch is not a defence against a malicious extension.
+Build a binary without it.
+[`osapi client extension disable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/disable)
+and
+[`osapi client extension enable`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/enable)
+have the flags.
 
 ## The audit log
 
