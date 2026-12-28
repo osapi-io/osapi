@@ -22,6 +22,7 @@ package catalog
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -117,7 +118,7 @@ func Get(
 	out.Endpoints = Endpoints(endpoint.All())
 	specs, err := collectorSpecs()
 	if err != nil {
-		return Response{}, err
+		return Response{}, fmt.Errorf("describe the gohai extensions: %w", err)
 	}
 	out.Collectors = Collectors(specs)
 	out.RenderTags = clicommand.RenderTags()

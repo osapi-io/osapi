@@ -156,7 +156,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		})
 
 		_, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-		s.EqualError(err, "describe acme.raid")
+		s.EqualError(err, "describe the gohai extensions: describe acme.raid")
 	})
 
 	// A behavior registered after a Get is in the
