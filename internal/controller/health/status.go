@@ -474,16 +474,17 @@ func (h *Health) populateMetrics(
 		resp.Registry = make([]api.ComponentEntry, 0, len(componentEntries))
 		for _, e := range componentEntries {
 			entry := api.ComponentEntry{
-				Type:       e.Type,
-				Hostname:   e.Hostname,
-				Status:     e.Status,
-				Age:        e.Age,
-				CPUPercent: float32(e.CPUPercent),
-				MemBytes:   e.MemBytes,
-				Version:    e.Version,
-				Crypto:     e.Crypto,
-				NATS:       e.NATS,
-				Extensions: e.Extensions,
+				Type:         e.Type,
+				Hostname:     e.Hostname,
+				Status:       e.Status,
+				Age:          e.Age,
+				CPUPercent:   float32(e.CPUPercent),
+				MemBytes:     e.MemBytes,
+				Version:      e.Version,
+				Crypto:       e.Crypto,
+				NATS:         e.NATS,
+				Extensions:   e.Extensions,
+				BinarySHA256: e.BinarySHA256,
 			}
 			if e.Crypto != nil {
 				entry.FIPS = e.Crypto.Verdict()

@@ -140,7 +140,13 @@ func (s *CollectorsPublicTestSuite) TestExtensions() {
 				s.Require().NoError(err)
 				s.Require().Len(specs, 1)
 				s.Equal(collectorstest.Name, specs[0].Name)
-				s.Equal([]collectors.Field{{Name: "disks", Type: "[]string"}}, specs[0].Fields)
+				s.Equal([]collectors.Field{
+					{
+						Name: "disks",
+						Type: "[]string",
+						Doc:  "The words of the file, one for each disk.",
+					},
+				}, specs[0].Fields)
 				s.Equal("collector.Of[collectorstest.Raid].NewWith(src)", specs[0].Constructor)
 				s.Contains(specs[0].Reads, collectors.Reads{
 					Platform: "debian",

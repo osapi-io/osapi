@@ -23,7 +23,6 @@ package agent
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -130,23 +129,7 @@ func withBuild(
 	d Deps,
 	info Info,
 ) Info {
-	if info.BinarySHA256 == "" {
-		return info
-	}
-	sig, err := d.Jobs.BuildSignature(ctx, info.BinarySHA256)
-	switch {
-	case errors.Is(err, job.ErrNotFound):
-		info.Build = "not signed"
-
-		return info
-	case err != nil:
-		return info
-	}
-	keys, err := d.Jobs.BuildKeys(ctx)
-	if err != nil {
-		return info
-	}
-	info.Build = buildkey.Words(sig, keys)
+	info.Build = buildkey.Of(ctx, d.Jobs, info.BinarySHA256)
 
 	return info
 }

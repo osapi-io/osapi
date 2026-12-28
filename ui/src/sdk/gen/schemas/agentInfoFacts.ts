@@ -6,6 +6,6 @@
  */
 
 /**
- * Extended facts from additional providers.
+ * The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat gives them.
  */
 export type AgentInfoFacts = { [key: string]: unknown };

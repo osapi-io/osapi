@@ -62,14 +62,16 @@ type Response struct {
 	_            struct{}           `title:"Catalog" schema:"CatalogResponse"`
 	Behaviors    []Behavior         `                                         json:"behaviors"     doc:"Each behavior that the API serves, and each internal behavior, in the order of the registry."`
 	Areas        []Area             `                                         json:"areas"         doc:"Each area, in order, with its label."`
-	Permissions  []types.Permission `                                         json:"permissions"   doc:"Each permission that osapi knows."                                                                         render:"-"`
+	Permissions  []types.Permission `                                         json:"permissions"   doc:"Each permission that osapi knows."                                                                                                                                   render:"-"`
 	Roles        []Role             `                                         json:"roles"         doc:"The built-in roles, in order, with the permissions of each."`
 	Operations   []Operation        `                                         json:"operations"    doc:"The permission of each operation that needs one, in the order of the operationIds."`
-	StatusTones  map[string]string  `                                         json:"status_tones"  doc:"The tone of each status word, as the CLI colors it: ok, warn or err."                                      render:"-"`
-	CountTones   map[string]string  `                                         json:"count_tones"   doc:"The tone of a count above zero, by what it counts: ok, warn or err."                                       render:"-"`
+	StatusTones  map[string]string  `                                         json:"status_tones"  doc:"The tone of each status word, as the CLI colors it: ok, warn or err."                                                                                                render:"-"`
+	CountTones   map[string]string  `                                         json:"count_tones"   doc:"The tone of a count above zero, by what it counts: ok, warn or err."                                                                                                 render:"-"`
 	HostFamilies []string           `                                         json:"host_families" doc:"The host platforms that gohai names. A method's runs_on has * for any other Linux."`
 	Targets      []Target           `                                         json:"targets"       doc:"The targets that name no host: each agent, or any one agent."`
 	Controller   []ControllerMethod `                                         json:"controller"    doc:"Each method of an endpoint group of the Object Store area: a call of the controller that takes no target."`
+	Endpoints    []Endpoint         `                                         json:"endpoints"     doc:"Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields."`
+	Collectors   []Collector        `                                         json:"collectors"    doc:"Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them."`
 	RenderTags   []string           `                                         json:"render_tags"   doc:"The render tags of an output field, as the CLI reads them. short= takes a number, such as short=12."`
 	Outcomes     []string           `                                         json:"outcomes"      doc:"The outcomes of a host, from the best to the worst, as the CLI's summary orders them."`
 }
@@ -83,6 +85,54 @@ type ControllerMethod struct {
 	Doc        string           `json:"doc"        doc:"What the method does, in one line."`
 	Operation  OperationID      `json:"operation"  doc:"The operationId that the method calls."`
 	Permission types.Permission `json:"permission" doc:"The permission that it needs."`
+}
+
+// Endpoint is an endpoint group of an extension, which the UI shows on one
+// generic page from this spec.
+type Endpoint struct {
+	_ struct{} `schema:"CatalogEndpoint"`
+
+	Name    string           `json:"name"             doc:"The name of the group, <vendor>.<name>."                        example:"acme.greet"`
+	Title   string           `json:"title"            doc:"The title of the group, which is its name when it sets none."   example:"Greet API"`
+	Doc     string           `json:"doc"              doc:"What the group is, in one line."                                example:"The greetings."`
+	Area    string           `json:"area"             doc:"The area of the group."                                         example:"node"`
+	Source  string           `json:"source,omitempty" doc:"Where the group comes from: its vendor and its module@version." example:"acme github.com/acme/osapi-backup@v0.4.0"`
+	Methods []EndpointMethod `json:"methods"          doc:"The methods of the group, in its order."`
+}
+
+// EndpointMethod is a method of an endpoint group of an extension: its
+// route, its permission, the fields of its input and the fields of its
+// output.
+type EndpointMethod struct {
+	_ struct{} `schema:"CatalogEndpointMethod"`
+
+	Name       string           `json:"name"                 doc:"The method."                                                                 example:"list"`
+	Doc        string           `json:"doc"                  doc:"What the method does, in one line."`
+	Long       string           `json:"long,omitempty"       doc:"The rest of its help."`
+	HTTPMethod string           `json:"http_method"          doc:"The HTTP method of its route."                                               example:"GET"`
+	Path       string           `json:"path"                 doc:"The path of its route."                                                      example:"/api/acme.greet"`
+	Operation  OperationID      `json:"operation"            doc:"The operationId of the route."`
+	Permission types.Permission `json:"permission,omitempty" doc:"The permission that it needs. Absent for a public method."`
+	Fields     []Field          `json:"fields"               doc:"The fields of its input: each one in the path, in the query or in the body."`
+	Columns    []Column         `json:"columns"              doc:"The fields of its output, as the CLI's output reads them."`
+}
+
+// Collector is a gohai extension: a collector whose fact the agent keeps
+// next to its built-in facts.
+type Collector struct {
+	_ struct{} `schema:"CatalogCollector"`
+
+	Name   string      `json:"name"   doc:"The name of the extension, <vendor>.<name>, which is the name of its fact." example:"acme.raid"`
+	Fields []FactField `json:"fields" doc:"The fields of its fact, as gohai extension get gives them."`
+}
+
+// FactField is a field of the fact of a gohai extension.
+type FactField struct {
+	_ struct{} `schema:"CatalogFactField"`
+
+	Name string `json:"name"          doc:"Its JSON name."                   example:"disks"`
+	Type string `json:"type"          doc:"Its Go type."                     example:"int"`
+	Doc  string `json:"doc,omitempty" doc:"What it holds, from its doc tag."`
 }
 
 // Target is a target that names no host.
@@ -125,10 +175,10 @@ type Operation struct {
 type Behavior struct {
 	_ struct{} `schema:"CatalogBehavior"`
 
-	Name      string   `json:"name"             doc:"The name of the behavior."                                         example:"dns"`
-	Title     string   `json:"title"            doc:"The title of the behavior."                                        example:"DNS"`
-	Area      string   `json:"area"             doc:"The area of the behavior, or empty for an internal behavior."      example:"networking"`
-	Doc       string   `json:"doc"              doc:"What the behavior manages."                                                             table:"-"`
+	Name      string   `json:"name"             doc:"The name of the behavior."                                                                                                                   example:"dns"`
+	Title     string   `json:"title"            doc:"The title of the behavior."                                                                                                                  example:"DNS"`
+	Area      string   `json:"area"             doc:"The area of the behavior, or empty for an internal behavior."                                                                                example:"networking"`
+	Doc       string   `json:"doc"              doc:"What the behavior manages."                                                                                                                                                                     table:"-"`
 	Internal  bool     `json:"internal"         doc:"Only other behaviors call it: it has no route."`
 	Parent    string   `json:"parent,omitempty" doc:"The behavior that the behavior is under, such as user for sshkey."`
 	Platforms []string `json:"platforms"        doc:"The platforms of the providers of the behavior."`
@@ -136,6 +186,7 @@ type Behavior struct {
 	UsedBy    []string `json:"used_by"          doc:"The behaviors that call the behavior."`
 	Chain     string   `json:"chain"            doc:"The chain of the behavior, as osapi dsl chain list prints it."`
 	Methods   []Method `json:"methods"          doc:"The methods of the behavior."`
+	Source    string   `json:"source,omitempty" doc:"Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in." example:"acme github.com/acme/osapi-backup@v0.4.0"`
 }
 
 // Method is one method of a behavior, as the UI shows and runs it.

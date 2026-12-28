@@ -621,6 +621,16 @@ Use: For a group that shows whether an extension is disabled, such as health. A
 group whose Jobs is the job client adds ExtensionDenials to its Jobs instead, as
 agent, job and extension do.
 
+### `Builds`
+
+Reads the signatures and the build keys of the fleet, from which buildkey.Of
+makes the words that say who built a binary. It is the job client. The tests
+give the mockgen mock.
+
+Use: For a group that shows who built the binary of a host, such as health for
+each controller. A group whose Jobs is the job client reads them from its Jobs
+instead, as agent does.
+
 ### `Hostnames`
 
 The hostname of each machine ID, which handlers.go reads from the admission

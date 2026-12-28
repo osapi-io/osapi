@@ -44,6 +44,7 @@ type Summary struct {
 	Methods  []string   `json:"methods"`
 	Doc      string     `json:"doc"                label:"Description"`
 	Internal bool       `json:"internal,omitempty"`
+	Source   string     `json:"source,omitempty"                       none:"built-in"`
 }
 
 // GetInput names the behavior.

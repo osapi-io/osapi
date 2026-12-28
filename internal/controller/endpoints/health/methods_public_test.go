@@ -34,6 +34,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/buildkey"
+	buildkeymocks "github.com/osapi-io/osapi/internal/buildkey/mocks"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/health"
@@ -193,9 +195,39 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		// extensions, when set, checks the hash of each extension.
 		extensions func() health.Extensions
 		// denials, when set, reads the deny list.
-		denials      func() health.Denials
+		denials func() health.Denials
+		// builds, when set, reads the signatures of the fleet.
+		builds       func() buildkey.Signatures
 		validateFunc func(got health.StatusResponse)
 	}{
+		{
+			name: "when a key of the fleet signed the binary of a controller, its row says who built it",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", BinarySHA256: "9b74c989"},
+				{Type: "agent", Hostname: "web-01"},
+			}},
+			builds: func() buildkey.Signatures {
+				m := buildkeymocks.NewMockSignatures(s.ctrl)
+				m.EXPECT().BuildSignature(gomock.Any(), "9b74c989").
+					Return(types.BuildSignature{Key: 2}, nil)
+				m.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{{Number: 2}}, nil)
+
+				return m
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal("built by this fleet, key 2", got.Registry[0].Build)
+				s.Empty(got.Registry[1].Build)
+			},
+		},
+		{
+			name: "when the controller gives no signatures, the rows have no words of the build",
+			resp: health.StatusResponse{Registry: []health.ComponentEntry{
+				{Type: "controller", Hostname: "hub", BinarySHA256: "9b74c989"},
+			}},
+			validateFunc: func(got health.StatusResponse) {
+				s.Empty(got.Registry[0].Build)
+			},
+		},
 		{
 			name: "when a controller has extensions, its row has them with the status of each hash",
 			resp: health.StatusResponse{Registry: []health.ComponentEntry{
@@ -555,6 +587,9 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			}
 			if tc.denials != nil {
 				d.Denials = tc.denials()
+			}
+			if tc.builds != nil {
+				d.Builds = tc.builds()
 			}
 			got, err := health.Status(ctx, d, health.StatusInput{Component: tc.component})
 

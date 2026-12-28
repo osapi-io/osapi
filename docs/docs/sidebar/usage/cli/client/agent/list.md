@@ -175,7 +175,14 @@ With `--json`, the API's response:
       "fqdn": "web-01.example.com",
       "service_mgr": "systemd",
       "package_mgr": "apt",
-      "primary_interface": "eth0"
+      "primary_interface": "eth0",
+      "facts": {
+        "acme.raid": {
+          "disks": 2,
+          "level": "raid1",
+          "members": ["sda", "sdb"]
+        }
+      }
     },
     {
       "hostname": "db-01",

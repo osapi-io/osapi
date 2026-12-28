@@ -26,9 +26,10 @@ such as `3 differs`: the EXTENSIONS column of `agent list`.
 `agent get --json` and `agent list --json` also have `binary_sha256`, the
 SHA-256 of the binary of the agent, and `build`, who built it, from the
 signature of the fleet: `release v1.4.0`, `built by this fleet, key 2`,
-`signed by key 1, which is revoked`, or `not signed`. The BUILD column of
-`agent list` is beside VERSION. `osapi client build key list --json` has the
-keys.
+`signed by key 1, which is revoked`,
+`signed by key 3, which the fleet does not have`, or `not signed`. The BUILD
+column of `agent list` is beside VERSION. `osapi client build key list --json`
+has the keys.
 
 ## The extensions of the fleet
 

@@ -14178,7 +14178,7 @@ components:
           description: The SHA-256 of the binary of the agent. Absent for an agent that does not report it.
           type: string
         build:
-          description: 'Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures.'
+          description: 'Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures.'
           example: built by this fleet, key 2
           type: string
         conditions:
@@ -14222,7 +14222,7 @@ components:
           type: boolean
         facts:
           additionalProperties: true
-          description: Extended facts from additional providers.
+          description: 'The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai''s Facts.Flat gives them.'
           type: object
         fingerprint:
           description: The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys.
@@ -15247,6 +15247,10 @@ components:
           items:
             type: string
           type: array
+        source:
+          description: 'Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
+          type: string
         title:
           description: The title of the behavior.
           example: DNS
@@ -15291,6 +15295,21 @@ components:
       required:
         - behavior
         - method
+      type: object
+    CatalogCollector:
+      properties:
+        fields:
+          description: The fields of its fact, as gohai extension get gives them.
+          items:
+            $ref: '#/components/schemas/CatalogFactField'
+          type: array
+        name:
+          description: The name of the extension, <vendor>.<name>, which is the name of its fact.
+          example: acme.raid
+          type: string
+      required:
+        - name
+        - fields
       type: object
     CatalogColumn:
       properties:
@@ -15358,6 +15377,83 @@ components:
         - operation
         - permission
       type: object
+    CatalogEndpoint:
+      properties:
+        area:
+          description: The area of the group.
+          example: node
+          type: string
+        doc:
+          description: What the group is, in one line.
+          example: The greetings.
+          type: string
+        methods:
+          description: The methods of the group, in its order.
+          items:
+            $ref: '#/components/schemas/CatalogEndpointMethod'
+          type: array
+        name:
+          description: The name of the group, <vendor>.<name>.
+          example: acme.greet
+          type: string
+        source:
+          description: 'Where the group comes from: its vendor and its module@version.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
+          type: string
+        title:
+          description: The title of the group, which is its name when it sets none.
+          example: Greet API
+          type: string
+      required:
+        - name
+        - title
+        - doc
+        - area
+        - methods
+      type: object
+    CatalogEndpointMethod:
+      properties:
+        columns:
+          description: The fields of its output, as the CLI's output reads them.
+          items:
+            $ref: '#/components/schemas/CatalogColumn'
+          type: array
+        doc:
+          description: What the method does, in one line.
+          type: string
+        fields:
+          description: 'The fields of its input: each one in the path, in the query or in the body.'
+          items:
+            $ref: '#/components/schemas/CatalogField'
+          type: array
+        http_method:
+          description: The HTTP method of its route.
+          example: GET
+          type: string
+        long:
+          description: The rest of its help.
+          type: string
+        name:
+          description: The method.
+          example: list
+          type: string
+        operation:
+          $ref: '#/components/schemas/OperationID'
+        path:
+          description: The path of its route.
+          example: /api/acme.greet
+          type: string
+        permission:
+          $ref: '#/components/schemas/Permission'
+      required:
+        - name
+        - doc
+        - http_method
+        - path
+        - operation
+        - fields
+        - columns
+      type: object
     CatalogExample:
       properties:
         doc:
@@ -15370,6 +15466,23 @@ components:
       required:
         - doc
         - input
+      type: object
+    CatalogFactField:
+      properties:
+        doc:
+          description: What it holds, from its doc tag.
+          type: string
+        name:
+          description: Its JSON name.
+          example: disks
+          type: string
+        type:
+          description: Its Go type.
+          example: int
+          type: string
+      required:
+        - name
+        - type
       type: object
     CatalogField:
       properties:
@@ -15502,6 +15615,11 @@ components:
           items:
             $ref: '#/components/schemas/CatalogBehavior'
           type: array
+        collectors:
+          description: Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them.
+          items:
+            $ref: '#/components/schemas/CatalogCollector'
+          type: array
         controller:
           description: 'Each method of an endpoint group of the Object Store area: a call of the controller that takes no target.'
           items:
@@ -15512,6 +15630,11 @@ components:
             type: string
           description: 'The tone of a count above zero, by what it counts: ok, warn or err.'
           type: object
+        endpoints:
+          description: 'Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields.'
+          items:
+            $ref: '#/components/schemas/CatalogEndpoint'
+          type: array
         host_families:
           description: The host platforms that gohai names. A method's runs_on has * for any other Linux.
           items:
@@ -15563,6 +15686,8 @@ components:
         - host_families
         - targets
         - controller
+        - endpoints
+        - collectors
         - render_tags
         - outcomes
       type: object
@@ -16419,6 +16544,13 @@ components:
         age:
           description: Time since component started.
           example: 7h 6m
+          type: string
+        binary_sha256:
+          description: The SHA-256 of the binary of a controller. Absent for another component.
+          type: string
+        build:
+          description: 'Who built the binary of a controller, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for another component, and when the controller cannot read the signatures.'
+          example: built by this fleet, key 2
           type: string
         components:
           description: The sub-components of the component, such as its api and its metrics server, sorted by name.
@@ -17425,6 +17557,10 @@ components:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
           type: string
+        source:
+          description: 'Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
+          type: string
         status:
           $ref: '#/components/schemas/ReconcilerState'
       required:
@@ -17610,6 +17746,10 @@ components:
         runs_on:
           description: 'Where it runs, in words: the controller that holds its lease, or each controller, each agent or each NATS server, with the first three hosts by name.'
           example: 'the controller that holds the lease: controller-01'
+          type: string
+        source:
+          description: 'Where a reconciler of an extension comes from: its vendor and its module@version, as osapi dsl reconciler list shows it. Absent for a built-in.'
+          example: acme github.com/acme/osapi-backup@v0.4.0
           type: string
         status:
           $ref: '#/components/schemas/ReconcilerState'

@@ -41,8 +41,9 @@ type AgentInfo struct {
 
 	// Who built the binary of the agent, from the signature of the fleet of its
 	// SHA-256: release vX, built by this fleet, key N, signed by a key that is
-	// revoked, or not signed. Absent for an agent that does not report the SHA-256
-	// of its binary, or when the controller cannot read the signatures.
+	// revoked or that the fleet does not have, or not signed. Absent for an agent
+	// that does not report the SHA-256 of its binary, or when the controller
+	// cannot read the signatures.
 	Build string `json:"build,omitempty"`
 
 	// The conditions that hold now, such as HighLoad. A condition that does not
@@ -91,7 +92,9 @@ type AgentInfo struct {
 	// module version. Each row of extensions says how.
 	ExtensionsDiffer bool `json:"extensions_differ,omitempty"`
 
-	// Extended facts from additional providers.
+	// The fact of each gohai extension, as JSON under its name. The text has one
+	// line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat
+	// gives them.
 	Facts map[string]any `json:"facts,omitempty"`
 
 	// The SHA256 fingerprint of the agent's PKI public key. Empty until the agent

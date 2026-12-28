@@ -20,6 +20,8 @@
 
 package catalog
 
+import "github.com/osapi-io/osapi/internal/behavior/collectors"
+
 // SetChains replaces the runs of the examples, and builds the behaviors of
 // the catalog again on the next Get.
 func SetChains(
@@ -35,8 +37,21 @@ func ResetChains() {
 	built = nil
 }
 
+// SetCollectorSpecs replaces the gohai extensions of the binary.
+func SetCollectorSpecs(
+	fn func() ([]collectors.Spec, error),
+) {
+	collectorSpecs = fn
+}
+
+// ResetCollectorSpecs puts back what SetCollectorSpecs replaced.
+func ResetCollectorSpecs() {
+	collectorSpecs = origCollectorSpecs
+}
+
 // The values that the setters replace, as the package has them, which
 // each reset puts back.
 var (
-	origChains = chains
+	origChains         = chains
+	origCollectorSpecs = collectorSpecs
 )

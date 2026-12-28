@@ -33,6 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 )
 
@@ -43,6 +44,7 @@ func List(
 	_ ListInput,
 ) (ListOutput, error) {
 	out := ListOutput{Items: []Summary{}}
+	sources := extensions.Sources()
 	for _, b := range d.Behaviors() {
 		names := make([]string, 0, len(b.Methods))
 		for _, m := range b.Methods {
@@ -50,7 +52,7 @@ func List(
 		}
 		out.Items = append(out.Items, Summary{
 			Name: b.Name, Under: underName(b), Of: parentName(b), Area: b.Area, Methods: names,
-			Doc: b.Doc, Internal: b.Internal,
+			Doc: b.Doc, Internal: b.Internal, Source: sources[b.Name],
 		})
 	}
 

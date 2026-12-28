@@ -30,6 +30,7 @@ import (
 	"strconv"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -92,6 +93,9 @@ func Status(
 		}
 	}
 	for i := range out.Registry {
+		if d.Builds != nil {
+			out.Registry[i].Build = buildkey.Of(ctx, d.Builds, out.Registry[i].BinarySHA256)
+		}
 		if len(out.Registry[i].Extensions) == 0 {
 			continue
 		}

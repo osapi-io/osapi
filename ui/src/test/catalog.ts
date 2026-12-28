@@ -259,6 +259,8 @@ export const testCatalog: CatalogResponse = {
       permission: "file:read",
     },
   ],
+  endpoints: [],
+  collectors: [],
   render_tags: [
     "-",
     "bytes",

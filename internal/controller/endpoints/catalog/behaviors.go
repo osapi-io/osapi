@@ -28,6 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -44,11 +45,13 @@ func Behaviors(
 	runs Runs,
 ) []Behavior {
 	out := []Behavior{}
+	sources := extensions.Sources()
 	for _, b := range all {
 		if !b.API && !b.Internal {
 			continue
 		}
 		cb := Behavior{
+			Source:    sources[b.Name],
 			Name:      b.Name,
 			Title:     b.Title,
 			Area:      string(b.Area),
@@ -226,17 +229,7 @@ func fields(
 		case m.Verb == types.VerbRead:
 			in = types.FieldInQuery
 		}
-		rules := f.Tag.Get("validate")
-		field := Field{
-			Name:     name,
-			In:       in,
-			Kind:     kind(f),
-			Required: strings.Contains(","+rules+",", ",required,"),
-			Doc:      f.Tag.Get("doc"),
-			Secret:   behavior.Secret(f),
-			Options:  rule.Options(rules, f.Type),
-		}
-		out = append(out, field)
+		out = append(out, field(f, name, in))
 	}
 	// The form of a list asks for its match and its limit, which its
 	// request has beside the input.
@@ -254,6 +247,26 @@ func fields(
 	}
 
 	return out
+}
+
+// field is the field f of an input, named name, in the place in of the
+// request.
+func field(
+	f reflect.StructField,
+	name string,
+	in types.FieldIn,
+) Field {
+	rules := f.Tag.Get("validate")
+
+	return Field{
+		Name:     name,
+		In:       in,
+		Kind:     kind(f),
+		Required: strings.Contains(","+rules+",", ",required,"),
+		Doc:      f.Tag.Get("doc"),
+		Secret:   behavior.Secret(f),
+		Options:  rule.Options(rules, f.Type),
+	}
 }
 
 // kind is how the form takes a value of f: a string, text of several

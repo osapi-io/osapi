@@ -95,6 +95,9 @@ func (s *MethodsPublicTestSuite) deps() behaviordsl.Deps {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
+	behavior.Register(behavior.Define("acme.backup", "Backups", behavior.Node, behavior.API))
+	defer behavior.Unregister("acme.backup")
+
 	got, err := behaviordsl.List(context.Background(), s.deps(), behaviordsl.ListInput{})
 	s.Require().NoError(err)
 	byName := map[string]behaviordsl.Summary{}
@@ -104,6 +107,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 	s.Contains(byName["sysctl"].Methods, "update")
 	s.Equal(types.AreaConfig, byName["sysctl"].Area)
 	s.True(byName["managedfile"].Internal)
+	// A behavior of an extension has its vendor and module@version, and a
+	// built-in has none.
+	s.Equal("acme github.com/osapi-io/osapi@(devel)", byName["acme.backup"].Source)
+	s.Empty(byName["sysctl"].Source)
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {

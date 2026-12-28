@@ -10,7 +10,7 @@ import (
 )
 
 var reconcilerListCmd = &cobra.Command{
-	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi dsl reconciler list\n\x1b[1;38;2;0;213;255mReconcilers (1):\x1b[0m\n  \x1b[38;2;10;143;176mNAME      \x1b[0m\x1b[38;2;10;143;176mKIND           \x1b[0m\x1b[38;2;10;143;176mPROCESS     \x1b[0m\x1b[38;2;10;143;176mMODE    \x1b[0m\x1b[38;2;10;143;176mSOURCES\x1b[0m\n  \x1b[1mhostname\x1b[0m  AgentHostname  controller  leader  watch registry agents.>\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"kind\": \"AgentHostname\",\n      \"process\": \"controller\",\n      \"mode\": \"leader\",\n      \"sources\": [\n        \"watch registry agents.\\u003e\"\n      ]\n    }\n  ]\n}\n```"},
+	Annotations: map[string]string{command.Result: "The command prints:\n\n```ansi\n$ osapi dsl reconciler list\n\x1b[1;38;2;0;213;255mReconcilers (1):\x1b[0m\n  \x1b[38;2;10;143;176mNAME      \x1b[0m\x1b[38;2;10;143;176mKIND           \x1b[0m\x1b[38;2;10;143;176mPROCESS     \x1b[0m\x1b[38;2;10;143;176mMODE    \x1b[0m\x1b[38;2;10;143;176mSOURCES                  \x1b[0m\x1b[38;2;10;143;176mSOURCE\x1b[0m\n  \x1b[1mhostname\x1b[0m  AgentHostname  controller  leader  watch registry agents.>  built-in\n```\n\nWith `--json`, the command prints:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"hostname\",\n      \"kind\": \"AgentHostname\",\n      \"process\": \"controller\",\n      \"mode\": \"leader\",\n      \"sources\": [\n        \"watch registry agents.\\u003e\"\n      ]\n    }\n  ]\n}\n```"},
 	Args:        cobra.NoArgs,
 	Example:     "  osapi dsl reconciler list\n  osapi dsl reconciler list --json",
 	RunE: func(cmd *cobra.Command, _ []string) error {

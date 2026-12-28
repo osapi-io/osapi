@@ -23,6 +23,7 @@ package health
 import (
 	"context"
 
+	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -45,6 +46,9 @@ type Deps struct {
 	// Denials read the deny list of the extensions, which marks each
 	// extension of a controller that a person disabled. Nil marks none.
 	Denials Denials
+	// Builds read the signatures of the fleet, which say who built the
+	// binary of each controller. Nil leaves the words out.
+	Builds buildkey.Signatures
 }
 
 // Denials read the deny list of the extensions.

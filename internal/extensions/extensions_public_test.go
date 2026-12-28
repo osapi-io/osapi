@@ -180,4 +180,48 @@ func (s *ExtensionsPublicTestSuite) TestList() {
 	}
 }
 
+func (s *ExtensionsPublicTestSuite) TestSources() {
+	tests := []struct {
+		name         string
+		info         *debug.BuildInfo
+		validateFunc func(got map[string]string)
+	}{
+		{
+			name: "when the binary has a part of each kind, each has its vendor and module@version",
+			info: &debug.BuildInfo{
+				Main: debug.Module{Path: "example.com/main"},
+				Deps: []*debug.Module{{Path: osapiModule, Version: "v0.4.0", Sum: "h1:ext="}},
+			},
+			validateFunc: func(got map[string]string) {
+				src := "acme " + osapiModule + "@v0.4.0"
+				s.Equal(src, got["acme.hello"])
+				s.Equal(src, got["acme.greet"])
+				s.Equal(src, got["acme.tick"])
+			},
+		},
+		{
+			name: "when a built-in is registered, it has no source",
+			info: &debug.BuildInfo{Main: debug.Module{Path: osapiModule, Version: "v0.1.0"}},
+			validateFunc: func(got map[string]string) {
+				s.NotContains(got, "plain")
+			},
+		},
+		{
+			name: "when no module has the package, the source is the vendor",
+			info: &debug.BuildInfo{Main: debug.Module{Path: "example.com/main"}},
+			validateFunc: func(got map[string]string) {
+				s.Equal("acme", got["acme.greet"])
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer registerParts()()
+			extensions.SetBuildInfo(tc.info)
+			tc.validateFunc(extensions.Sources())
+		})
+	}
+}
+
 func TestExtensionsPublicTestSuite(t *testing.T) { suite.Run(t, new(ExtensionsPublicTestSuite)) }

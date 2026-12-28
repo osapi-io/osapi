@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -77,6 +78,7 @@ func TestHeartbeatPublicTestSuite(t *testing.T) {
 
 func (s *HeartbeatPublicTestSuite) TearDownSubTest() {
 	controller.ResetHostnameFn()
+	controller.ResetExecutableFn()
 	controller.ResetIdentityFn()
 	controller.ResetReconcilerFns()
 }
@@ -189,6 +191,46 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 			// No late heartbeat writes the registration again.
 			_, err = nc.KVGet(context.Background(), bucket, tc.wantKey)
 			s.ErrorIs(err, jetstream.ErrKeyNotFound)
+		})
+	}
+}
+
+// TestBinarySHA256: the registration of the controller has the SHA-256 of
+// its binary, which the API looks up in the signatures of the fleet.
+func (s *HeartbeatPublicTestSuite) TestBinarySHA256() {
+	tests := []struct {
+		name         string
+		executable   func() (string, error)
+		validateFunc func(got string)
+	}{
+		{
+			name:       "when the binary reads, it is the SHA-256 of the binary in hex",
+			executable: os.Executable,
+			validateFunc: func(got string) {
+				s.Regexp("^[0-9a-f]{64}$", got)
+			},
+		},
+		{
+			name:       "when the path is not known, it is empty",
+			executable: func() (string, error) { return "", errors.New("no path") },
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name:       "when the binary does not read, it is empty",
+			executable: func() (string, error) { return "/nonexistent/osapi", nil },
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			controller.SetExecutableFn(tc.executable)
+
+			tc.validateFunc(controller.ExportBinarySHA256())
 		})
 	}
 }

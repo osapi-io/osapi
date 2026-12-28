@@ -23,6 +23,9 @@ void mock.module(sdk, () => ({
           hostname: "web-02",
           state: "Draining",
           labels: { distro: "debian" },
+          version: "v1.4.0",
+          build: "release v1.4.0",
+          extension_count: "2",
         },
         {
           hostname: "web-01",
@@ -31,6 +34,10 @@ void mock.module(sdk, () => ({
           os_info: { distribution: "Ubuntu", version: "24.04" },
           load_average: { "1min": 0.5, "5min": 0, "15min": 0 },
           memory: { total: 100, used: 27, free: 73 },
+          version: "v1.4.0-0.20261221025352-abcdef123456",
+          build: "built by this fleet, key 2",
+          extension_count: "3 differs",
+          extensions_differ: true,
         },
         { hostname: "new-01", state: "Pending" },
       ],
@@ -81,6 +88,26 @@ describe("Agents", () => {
     expect(screen.getByTitle("73 B free, 27% in use")).toBeTruthy();
     expect(screen.getAllByText("Ready").length).toBeGreaterThan(0);
     expect(screen.getByText("Ubuntu 24.04")).toBeTruthy();
+  });
+
+  test("the version has who built the binary beside it, from the API", async () => {
+    allowed = ["GetAgents"];
+    show();
+    const r = (await screen.findByText("web-01")).closest("tr")!;
+    const v = within(r).getByTitle("v1.4.0-0.20261221025352-abcdef123456");
+    expect(v.textContent).toBe("v1.4.0 · built by this fleet, key 2");
+    const other = screen.getByText("web-02").closest("tr")!;
+    expect(other.textContent).toContain("v1.4.0 · release v1.4.0");
+  });
+
+  test("a host whose extensions differ from the fleet is flagged in amber", async () => {
+    allowed = ["GetAgents"];
+    show();
+    const flagged = await screen.findByText("3 differs");
+    expect(flagged.className).toContain("text-status-pending");
+    const other = screen.getByText("web-02").closest("tr")!;
+    const same = within(other).getByText("2");
+    expect(same.className).not.toContain("text-status-pending");
   });
 
   test("a state chip filters, in the URL", async () => {

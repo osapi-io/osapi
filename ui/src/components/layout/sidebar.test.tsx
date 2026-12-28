@@ -3,6 +3,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
+import { CatalogContext } from "@/lib/catalog-context";
+import { buildIndex, type CatalogIndex } from "@/lib/catalog-index";
+import { testCatalog, testIndex } from "@/test/catalog";
+import type { CatalogEndpoint } from "@/sdk/gen/schemas";
 
 const admissionPath =
   "@/sdk/gen/admission-api-admission/admission-api-admission";
@@ -30,6 +34,15 @@ void mock.module(healthPath, () => ({
 
 const { Sidebar } = await import("@/components/layout/sidebar");
 
+// An endpoint group of an extension, as the catalog describes it.
+const greet: CatalogEndpoint = {
+  name: "acme.greet",
+  title: "Greet API",
+  doc: "The greetings.",
+  area: "node",
+  methods: [],
+};
+
 let allowed: string[] = [];
 let permissions: string[] = [];
 const auth = () =>
@@ -38,12 +51,16 @@ const auth = () =>
     canCall: (operation: string) => allowed.includes(operation),
   }) as unknown as AuthState;
 
-function renderAt(path: string) {
+function renderAt(path: string, catalog: CatalogIndex = testIndex) {
   const a = auth();
   return render(<Sidebar />, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={[path]}>
-        <AuthContext.Provider value={a}>{children}</AuthContext.Provider>
+        <AuthContext.Provider value={a}>
+          <CatalogContext.Provider value={catalog}>
+            {children}
+          </CatalogContext.Provider>
+        </AuthContext.Provider>
       </MemoryRouter>
     ),
   });
@@ -74,6 +91,16 @@ describe("Sidebar", () => {
     // A group with no page goes, with its heading.
     expect(screen.queryByText("Fleet")).toBeNull();
     expect(screen.queryByText("Diagnostics")).toBeNull();
+  });
+
+  test("each endpoint group of an extension in the catalog has a link under Catalog", () => {
+    allowed = [];
+    permissions = [];
+    renderAt("/", buildIndex({ ...testCatalog, endpoints: [greet] }));
+    expect(links()).toEqual(["Dashboard", "Behaviors", "Greet API", "Roles"]);
+    expect(
+      screen.getByRole("link", { name: "Greet API" }).getAttribute("href"),
+    ).toBe("/endpoints/acme.greet");
   });
 
   test("Crypto shows with the pki read of its page, not with health", () => {

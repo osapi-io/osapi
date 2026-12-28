@@ -327,16 +327,17 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				ComponentRegistryFn: func(_ context.Context) ([]health.ComponentEntry, error) {
 					return []health.ComponentEntry{
 						{
-							Type:       "api",
-							Hostname:   "api-server-01",
-							Status:     "Ready",
-							Conditions: nil,
-							Age:        "7h 6m",
-							CPUPercent: 2.1,
-							MemBytes:   134217728,
-							Crypto:     &cryptoreport.Report{Mode: types.FIPSOn},
-							NATS:       &natsconn.Connection{ServerName: "nats-1"},
-							Extensions: []types.Extension{{Name: "acme.backup"}},
+							Type:         "api",
+							Hostname:     "api-server-01",
+							Status:       "Ready",
+							Conditions:   nil,
+							Age:          "7h 6m",
+							CPUPercent:   2.1,
+							MemBytes:     134217728,
+							Crypto:       &cryptoreport.Report{Mode: types.FIPSOn},
+							NATS:         &natsconn.Connection{ServerName: "nats-1"},
+							Extensions:   []types.Extension{{Name: "acme.backup"}},
+							BinarySHA256: "9b74c989",
 						},
 						{
 							Type:       "agent",
@@ -378,6 +379,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.True(*first.FIPSApproved)
 				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, first.NATS)
 				s.Equal([]types.Extension{{Name: "acme.backup"}}, first.Extensions)
+				s.Equal("9b74c989", first.BinarySHA256)
 
 				second := r.Registry[1]
 				s.Empty(second.FIPS, "a component that reports no crypto has no verdict")

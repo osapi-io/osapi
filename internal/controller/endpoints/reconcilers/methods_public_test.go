@@ -79,6 +79,31 @@ func (s *MethodsPublicTestSuite) TestList() {
 		wantErr bool
 	}{
 		{
+			name: "when a reconciler is of an extension, its item has its vendor and module@version",
+			setup: func() {
+				tick := reconciler.Define("acme.tick", "Does nothing.",
+					func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					})
+				reconciler.Register(tick)
+				s.T().Cleanup(func() { reconciler.Unregister("acme.tick") })
+				s.recs.EXPECT().List(gomock.Any()).Return([]reconciler.Status{{
+					Name: "acme.tick", Process: reconciler.ProcessController,
+					Mode: reconciler.ModeLeader,
+				}}, nil)
+			},
+			want: reconcilers.ListResponse{
+				TotalItems:   1,
+				StatusCounts: map[types.ReconcilerState]int{types.ReconcilerHealthy: 1},
+				Items: []reconcilers.Reconciler{{
+					Name: "acme.tick", Process: "controller", Mode: "leader",
+					Status: types.ReconcilerHealthy,
+					RunsOn: "the controller that holds the lease: none",
+					Source: "acme github.com/osapi-io/osapi@(devel)",
+				}},
+			},
+		},
+		{
 			name: "when the manager has reconcilers, each is an item, with each for a reconciler in each",
 			setup: func() {
 				s.recs.EXPECT().List(gomock.Any()).Return([]reconciler.Status{
@@ -179,6 +204,30 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		wantErr error
 		wantAny bool
 	}{
+		{
+			name: "when the reconciler is of an extension, it has its vendor and module@version",
+			setup: func() {
+				tick := reconciler.Define("acme.tick", "Does nothing.",
+					func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					})
+				reconciler.Register(tick)
+				s.T().Cleanup(func() { reconciler.Unregister("acme.tick") })
+				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
+					Status: reconciler.Status{
+						Name: "acme.tick", Process: reconciler.ProcessController,
+						Mode: reconciler.ModeLeader,
+					},
+				}, nil)
+			},
+			want: reconcilers.Detail{
+				Name: "acme.tick", Process: "controller", Mode: "leader",
+				Status:  types.ReconcilerHealthy,
+				RunsOn:  "the controller that holds the lease: none",
+				Source:  "acme github.com/osapi-io/osapi@(devel)",
+				Results: []reconcilers.KeyResult{},
+			},
+		},
 		{
 			name: "when a key ends in a machine ID, its name has the hostname",
 			setup: func() {

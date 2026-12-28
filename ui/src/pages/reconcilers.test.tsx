@@ -32,6 +32,7 @@ const items = [
   }),
   row({
     name: "hostname",
+    source: "acme github.com/acme/osapi-backup@v0.4.0",
     ready: 1,
     status: "error",
     last_error: "web-02: the hostname is held",
@@ -125,6 +126,18 @@ describe("Reconcilers", () => {
     renderList();
     const r = (await screen.findByText(name)).closest("tr")!;
     expect(within(r).getAllByRole("cell")[0].textContent).toBe(status);
+  });
+
+  test("a reconciler of an extension has the tag of its source, and a built-in none", async () => {
+    renderList();
+    const r = (await screen.findByText("hostname")).closest("tr")!;
+    expect(
+      within(r).getByTitle(
+        "From the extension acme github.com/acme/osapi-backup@v0.4.0",
+      ),
+    ).toBeTruthy();
+    const plain = screen.getByText("agent-config").closest("tr")!;
+    expect(within(plain).queryByTitle(/^From the extension/)).toBeNull();
   });
 
   test("a row has the kind with the name, the runs_on of the API and its keys ready", async () => {

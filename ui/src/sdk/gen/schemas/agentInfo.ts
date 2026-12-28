@@ -24,7 +24,7 @@ export interface AgentInfo {
   architecture?: string;
   /** The SHA-256 of the binary of the agent. Absent for an agent that does not report it. */
   binary_sha256?: string;
-  /** Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures. */
+  /** Who built the binary of the agent, from the signature of the fleet of its SHA-256: release vX, built by this fleet, key N, signed by a key that is revoked or that the fleet does not have, or not signed. Absent for an agent that does not report the SHA-256 of its binary, or when the controller cannot read the signatures. */
   build?: string;
   /** The conditions that hold now, such as HighLoad. A condition that does not hold is not in the list. */
   conditions?: NodeCondition[];
@@ -47,7 +47,7 @@ export interface AgentInfo {
   extensions?: Extension[];
   /** The list of the extensions of the agent is different from the list of the controller that answered: an extension that only one has, or one at another module version. Each row of extensions says how. */
   extensions_differ?: boolean;
-  /** Extended facts from additional providers. */
+  /** The fact of each gohai extension, as JSON under its name. The text has one line for each dotted key, such as acme.raid.disks: 2, as gohai's Facts.Flat gives them. */
   facts?: AgentInfoFacts;
   /** The SHA256 fingerprint of the agent's PKI public key. Empty until the agent loads its keys. */
   fingerprint?: string;

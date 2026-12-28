@@ -20,6 +20,7 @@ import {
   resumeReconciler,
   runReconciler,
 } from "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
+import { SourceTag } from "@/components/domain/source-tag";
 
 /** A run that the API took, shown as queued until the read after it. */
 interface Queued {
@@ -156,6 +157,7 @@ export function ReconcilerPage() {
         d && (
           <>
             {d.description && <p className="text-text">{d.description}</p>}
+            <SourceTag source={d.source} />
             <p className="mt-1 flex flex-wrap gap-x-4">
               <span
                 title={

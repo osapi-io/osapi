@@ -53,19 +53,20 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CatalogBehavior
 
-| Field       | Type              | Description                                                       |
-| ----------- | ----------------- | ----------------------------------------------------------------- |
-| `Area`      | `string`          | The area of the behavior, or empty for an internal behavior.      |
-| `Chain`     | `string`          | The chain of the behavior, as osapi dsl chain list prints it.     |
-| `Doc`       | `string`          | What the behavior manages.                                        |
-| `Internal`  | `bool`            | Only other behaviors call it: it has no route.                    |
-| `Methods`   | `[]CatalogMethod` | The methods of the behavior.                                      |
-| `Name`      | `string`          | The name of the behavior.                                         |
-| `Parent`    | `string`          | The behavior that the behavior is under, such as user for sshkey. |
-| `Platforms` | `[]string`        | The platforms of the providers of the behavior.                   |
-| `Title`     | `string`          | The title of the behavior.                                        |
-| `UsedBy`    | `[]string`        | The behaviors that call the behavior.                             |
-| `Uses`      | `[]string`        | The behaviors that the behavior calls.                            |
+| Field       | Type              | Description                                                                                                                                 |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Area`      | `string`          | The area of the behavior, or empty for an internal behavior.                                                                                |
+| `Chain`     | `string`          | The chain of the behavior, as osapi dsl chain list prints it.                                                                               |
+| `Doc`       | `string`          | What the behavior manages.                                                                                                                  |
+| `Internal`  | `bool`            | Only other behaviors call it: it has no route.                                                                                              |
+| `Methods`   | `[]CatalogMethod` | The methods of the behavior.                                                                                                                |
+| `Name`      | `string`          | The name of the behavior.                                                                                                                   |
+| `Parent`    | `string`          | The behavior that the behavior is under, such as user for sshkey.                                                                           |
+| `Platforms` | `[]string`        | The platforms of the providers of the behavior.                                                                                             |
+| `Source`    | `string`          | Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in. |
+| `Title`     | `string`          | The title of the behavior.                                                                                                                  |
+| `UsedBy`    | `[]string`        | The behaviors that call the behavior.                                                                                                       |
+| `Uses`      | `[]string`        | The behaviors that the behavior calls.                                                                                                      |
 
 ### CatalogCall
 
@@ -74,6 +75,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Behavior` | `string`        | The behavior that is called.   |
 | `Calls`    | `[]CatalogCall` | The calls that the call makes. |
 | `Method`   | `string`        | The method that is called.     |
+
+### CatalogCollector
+
+| Field    | Type                 | Description                                                                |
+| -------- | -------------------- | -------------------------------------------------------------------------- |
+| `Fields` | `[]CatalogFactField` | The fields of its fact, as gohai extension get gives them.                 |
+| `Name`   | `string`             | The name of the extension, <vendor>.<name>, which is the name of its fact. |
 
 ### CatalogColumn
 
@@ -99,6 +107,31 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Operation`  | `OperationID` | An operationId of an operation that needs a permission. |
 | `Permission` | `Permission`  | A permission that osapi knows, as resource:verb.        |
 
+### CatalogEndpoint
+
+| Field     | Type                      | Description                                                    |
+| --------- | ------------------------- | -------------------------------------------------------------- |
+| `Area`    | `string`                  | The area of the group.                                         |
+| `Doc`     | `string`                  | What the group is, in one line.                                |
+| `Methods` | `[]CatalogEndpointMethod` | The methods of the group, in its order.                        |
+| `Name`    | `string`                  | The name of the group, <vendor>.<name>.                        |
+| `Source`  | `string`                  | Where the group comes from: its vendor and its module@version. |
+| `Title`   | `string`                  | The title of the group, which is its name when it sets none.   |
+
+### CatalogEndpointMethod
+
+| Field        | Type              | Description                                                                 |
+| ------------ | ----------------- | --------------------------------------------------------------------------- |
+| `Columns`    | `[]CatalogColumn` | The fields of its output, as the CLI's output reads them.                   |
+| `Doc`        | `string`          | What the method does, in one line.                                          |
+| `Fields`     | `[]CatalogField`  | The fields of its input: each one in the path, in the query or in the body. |
+| `HttpMethod` | `string`          | The HTTP method of its route.                                               |
+| `Long`       | `string`          | The rest of its help.                                                       |
+| `Name`       | `string`          | The method.                                                                 |
+| `Operation`  | `OperationID`     | An operationId of an operation that needs a permission.                     |
+| `Path`       | `string`          | The path of its route.                                                      |
+| `Permission` | `Permission`      | A permission that osapi knows, as resource:verb.                            |
+
 ### CatalogExample
 
 | Field    | Type     | Description                |
@@ -106,6 +139,14 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Doc`    | `string` | What the example does.     |
 | `Input`  | `any`    | The input of the example.  |
 | `Output` | `any`    | The output of the example. |
+
+### CatalogFactField
+
+| Field  | Type     | Description                      |
+| ------ | -------- | -------------------------------- |
+| `Doc`  | `string` | What it holds, from its doc tag. |
+| `Name` | `string` | Its JSON name.                   |
+| `Type` | `string` | Its Go type.                     |
 
 ### CatalogField
 
@@ -150,20 +191,22 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CatalogResponse
 
-| Field          | Type                        | Description                                                                                               |
-| -------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `Areas`        | `[]CatalogArea`             | Each area, in order, with its label.                                                                      |
-| `Behaviors`    | `[]CatalogBehavior`         | Each behavior that the API serves, and each internal behavior, in the order of the registry.              |
-| `Controller`   | `[]CatalogControllerMethod` | Each method of an endpoint group of the Object Store area: a call of the controller that takes no target. |
-| `CountTones`   | `map[string]string`         | The tone of a count above zero, by what it counts: ok, warn or err.                                       |
-| `HostFamilies` | `[]string`                  | The host platforms that gohai names. A method's runs_on has * for any other Linux.                        |
-| `Operations`   | `[]CatalogOperation`        | The permission of each operation that needs one, in the order of the operationIds.                        |
-| `Outcomes`     | `[]string`                  | The outcomes of a host, from the best to the worst, as the CLI's summary orders them.                     |
-| `Permissions`  | `[]Permission`              | Each permission that osapi knows.                                                                         |
-| `RenderTags`   | `[]string`                  | The render tags of an output field, as the CLI reads them. short= takes a number, such as short=12.       |
-| `Roles`        | `[]CatalogRole`             | The built-in roles, in order, with the permissions of each.                                               |
-| `StatusTones`  | `map[string]string`         | The tone of each status word, as the CLI colors it: ok, warn or err.                                      |
-| `Targets`      | `[]CatalogTarget`           | The targets that name no host: each agent, or any one agent.                                              |
+| Field          | Type                        | Description                                                                                                                                                         |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Areas`        | `[]CatalogArea`             | Each area, in order, with its label.                                                                                                                                |
+| `Behaviors`    | `[]CatalogBehavior`         | Each behavior that the API serves, and each internal behavior, in the order of the registry.                                                                        |
+| `Collectors`   | `[]CatalogCollector`        | Each gohai extension of the binary, in the order of gohai, with the fields of its fact as gohai extension get gives them.                                           |
+| `Controller`   | `[]CatalogControllerMethod` | Each method of an endpoint group of the Object Store area: a call of the controller that takes no target.                                                           |
+| `CountTones`   | `map[string]string`         | The tone of a count above zero, by what it counts: ok, warn or err.                                                                                                 |
+| `Endpoints`    | `[]CatalogEndpoint`         | Each endpoint group of an extension, in the order of the registry, with the spec of each method: its route, its permission, its input fields and its output fields. |
+| `HostFamilies` | `[]string`                  | The host platforms that gohai names. A method's runs_on has * for any other Linux.                                                                                  |
+| `Operations`   | `[]CatalogOperation`        | The permission of each operation that needs one, in the order of the operationIds.                                                                                  |
+| `Outcomes`     | `[]string`                  | The outcomes of a host, from the best to the worst, as the CLI's summary orders them.                                                                               |
+| `Permissions`  | `[]Permission`              | Each permission that osapi knows.                                                                                                                                   |
+| `RenderTags`   | `[]string`                  | The render tags of an output field, as the CLI reads them. short= takes a number, such as short=12.                                                                 |
+| `Roles`        | `[]CatalogRole`             | The built-in roles, in order, with the permissions of each.                                                                                                         |
+| `StatusTones`  | `map[string]string`         | The tone of each status word, as the CLI colors it: ok, warn or err.                                                                                                |
+| `Targets`      | `[]CatalogTarget`           | The targets that name no host: each agent, or any one agent.                                                                                                        |
 
 ### CatalogRole
 

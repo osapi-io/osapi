@@ -23,6 +23,8 @@ export interface CatalogBehavior {
   parent?: string;
   /** The platforms of the providers of the behavior. */
   platforms: string[];
+  /** Where a behavior of an extension comes from: its vendor and its module@version, as osapi dsl behavior list shows it. Absent for a built-in. */
+  source?: string;
   /** The title of the behavior. */
   title: string;
   /** The behaviors that call the behavior. */

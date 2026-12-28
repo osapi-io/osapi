@@ -69,6 +69,7 @@ type Heartbeat struct {
 	crypto          *cryptoreport.Report
 	extensions      []types.Extension
 	gohaiVersion    string
+	binarySHA256    string
 	// registered is true after the first registration that NATS took.
 	registered bool
 	// stateBucket gets the events of the timeline, or is "" for none.
@@ -121,6 +122,10 @@ type Options struct {
 	// GohaiVersion is the version of gohai in the binary of a controller, or
 	// "" for a component that collects no facts.
 	GohaiVersion string
+	// BinarySHA256 is the SHA-256 of the binary of a controller, which the
+	// API looks up in the signatures of the fleet, or "" when it does not
+	// read.
+	BinarySHA256 string
 }
 
 // deregisterTimeout is the longest wait for the delete of the registration
@@ -149,6 +154,7 @@ func New(
 		stateBucket:     opts.StateBucket,
 		extensions:      opts.Extensions,
 		gohaiVersion:    opts.GohaiVersion,
+		binarySHA256:    opts.BinarySHA256,
 	}
 }
 
@@ -173,6 +179,7 @@ func (h *Heartbeat) Write(
 		NATS:          natsconn.From(h.kv.Connection()),
 		Extensions:    h.extensions,
 		GohaiVersion:  h.gohaiVersion,
+		BinarySHA256:  h.binarySHA256,
 	}
 	if h.loops != nil {
 		reg.Loops = h.loops()

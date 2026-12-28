@@ -90,6 +90,15 @@ type ComponentEntry struct {
 	// Time since component started.
 	Age string `json:"age,omitempty"`
 
+	// The SHA-256 of the binary of a controller. Absent for another component.
+	BinarySHA256 string `json:"binary_sha256,omitempty"`
+
+	// Who built the binary of a controller, from the signature of the fleet of its
+	// SHA-256: release vX, built by this fleet, key N, signed by a key that is
+	// revoked or that the fleet does not have, or not signed. Absent for another
+	// component, and when the controller cannot read the signatures.
+	Build string `json:"build,omitempty"`
+
 	// The sub-components of the component, such as its api and its metrics server,
 	// sorted by name.
 	Components []ComponentEntry `json:"components,omitempty"`

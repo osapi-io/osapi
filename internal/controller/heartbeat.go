@@ -41,6 +41,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
@@ -118,7 +119,24 @@ func newHeartbeat(
 		Crypto:        controllerCrypto(cfg),
 		Extensions:    extensions.List(),
 		GohaiVersion:  gohai.Version(),
+		BinarySHA256:  binarySHA256(),
 	})
+}
+
+// binarySHA256 is the SHA-256 of the binary of the controller, which the API
+// looks up in the signatures of the fleet, or "" when the binary does not
+// read: the registration then leaves it out.
+func binarySHA256() string {
+	path, err := executableFn()
+	if err != nil {
+		return ""
+	}
+	build, err := cluster.BuildOf(hostFS, path)
+	if err != nil {
+		return ""
+	}
+
+	return build.SHA256
 }
 
 // pkiLoops are the loops that controller.pki is the state of: the request

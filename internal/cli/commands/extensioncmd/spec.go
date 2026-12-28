@@ -138,11 +138,5 @@ var extensionSpec = guide.Spec{
 			Does: "The kill switch: the controller refuses the routes and the jobs of the extension and stops its reconcilers, and the agents do not run its behaviors and skip its collector. The code is still in the binary, and its init runs at the start: it is not a defence against a malicious extension.",
 			When: "When an extension does harm in the fleet, before a build without it is on the hosts. osapi client extension enable turns it on.",
 		},
-		{
-			Kind: guide.KindNotYet,
-			Name: "The extensions of a fleet in the UI",
-			Does: "Fleet > Extensions, the extensions on the page of an agent and on the row of the controller, the tag of each part of an extension, and the toggle of the kill switch.",
-			When: guide.StopWhen,
-		},
 	},
 }

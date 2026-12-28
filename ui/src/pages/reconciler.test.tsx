@@ -175,6 +175,21 @@ describe("ReconcilerPage", () => {
     await waitFor(() => expect(send).toHaveBeenCalled());
   });
 
+  test.each<[string, string | undefined, boolean]>([
+    [
+      "a reconciler of an extension has the tag of its source",
+      "acme github.com/acme/osapi-backup@v0.4.0",
+      true,
+    ],
+    ["a built-in has no tag", undefined, false],
+  ])("%s", async (_, source, tagged) => {
+    detail = { ...base, source };
+    allowed = ["GetReconciler"];
+    renderPage();
+    await screen.findByText("Renames each machine.");
+    expect(screen.queryByTitle(/^From the extension/) !== null).toBe(tagged);
+  });
+
   test("the header says what it does, and the summary of its status", async () => {
     detail = {
       ...base,

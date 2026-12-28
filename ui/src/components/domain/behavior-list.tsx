@@ -7,6 +7,7 @@ import { Text } from "@/components/ui/text";
 import { KindMark } from "@/components/domain/method-kind";
 import { runName } from "@/lib/catalog-index";
 import type { CatalogBehavior } from "@/lib/catalog";
+import { SourceTag } from "@/components/domain/source-tag";
 
 interface BehaviorListProps {
   /** The heading of the list, such as an area's label. */
@@ -78,6 +79,7 @@ function BehaviorRow({
           <span className="truncate font-mono text-xs text-text-muted">
             {b.name}
           </span>
+          <SourceTag source={b.source} />
         </div>
         <Text
           variant="muted"

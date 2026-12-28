@@ -9,6 +9,7 @@ import {
 } from "@/lib/catalog-index";
 import type { CatalogBehavior } from "@/lib/catalog";
 import { testCatalog, testIndex as catalogIndex } from "@/test/catalog";
+import { greetGroup } from "@/test/endpoint";
 
 const behavior = (
   name: string,
@@ -66,6 +67,23 @@ describe("the catalog", () => {
   test("a behavior is found by its name", () => {
     expect(catalogIndex.behavior("dns")?.title).toBe("DNS");
     expect(catalogIndex.behavior("no-such")).toBeUndefined();
+  });
+
+  test("an endpoint group of an extension is found by its name", () => {
+    const index = buildIndex({ ...testCatalog, endpoints: [greetGroup] });
+    expect(index.endpoints).toEqual([greetGroup]);
+    expect(index.endpoint("acme.greet")).toBe(greetGroup);
+    expect(index.endpoint("acme.tape")).toBeUndefined();
+  });
+
+  test("a gohai extension is found by the name of its fact", () => {
+    const raid = {
+      name: "acme.raid",
+      fields: [{ name: "disks", type: "int" }],
+    };
+    const index = buildIndex({ ...testCatalog, collectors: [raid] });
+    expect(index.collector("acme.raid")).toBe(raid);
+    expect(index.collector("acme.tape")).toBeUndefined();
   });
 
   test("each method's kind is the verb of its permission", () => {

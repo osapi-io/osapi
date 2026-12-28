@@ -22,6 +22,7 @@ package catalog_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -131,6 +133,32 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		s.Equal(first.Behaviors, second.Behaviors)
 	})
 
+	s.Run("when the binary has a gohai extension it lists the fields of its fact", func() {
+		catalog.SetCollectorSpecs(func() ([]collectors.Spec, error) {
+			return []collectors.Spec{{
+				Name:   "acme.raid",
+				Fields: []collectors.Field{{Name: "disks", Type: "int", Doc: "The disks."}},
+			}}, nil
+		})
+
+		got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		s.Equal([]catalog.Collector{{
+			Name:   "acme.raid",
+			Fields: []catalog.FactField{{Name: "disks", Type: "int", Doc: "The disks."}},
+		}}, got.Collectors)
+		s.Equal([]catalog.Endpoint{}, got.Endpoints)
+	})
+
+	s.Run("when gohai cannot describe an extension it returns the error", func() {
+		catalog.SetCollectorSpecs(func() ([]collectors.Spec, error) {
+			return nil, errors.New("describe acme.raid")
+		})
+
+		_, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.EqualError(err, "describe the gohai extensions: describe acme.raid")
+	})
+
 	// A behavior registered after a Get is in the
 	// next catalog.
 	s.Run("when a behavior is registered later it lists it", func() {
@@ -194,4 +222,5 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	catalog.ResetChains()
+	catalog.ResetCollectorSpecs()
 }

@@ -41,6 +41,7 @@ type Summary struct {
 	Process string   `json:"process"`
 	Mode    string   `json:"mode"`
 	Sources []string `json:"sources"`
+	Source  string   `json:"source,omitempty" none:"built-in"`
 }
 
 // GetInput names a reconciler.

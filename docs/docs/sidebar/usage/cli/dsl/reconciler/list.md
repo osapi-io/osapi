@@ -20,8 +20,8 @@ The command prints:
 ```ansi
 $ osapi dsl reconciler list
 [1;38;2;0;213;255mReconcilers (1):[0m
-  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mPROCESS     [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mSOURCES[0m
-  [1mhostname[0m  AgentHostname  controller  leader  watch registry agents.>
+  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mPROCESS     [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mSOURCES                  [0m[38;2;10;143;176mSOURCE[0m
+  [1mhostname[0m  AgentHostname  controller  leader  watch registry agents.>  built-in
 ```
 
 With `--json`, the command prints:

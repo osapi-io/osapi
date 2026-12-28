@@ -490,6 +490,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Builds",
+			Does: "Reads the signatures and the build keys of the fleet, from which buildkey.Of makes the words that say who built a binary. It is the job client. The tests give the mockgen mock.",
+			When: "For a group that shows who built the binary of a host, such as health for each controller. A group whose Jobs is the job client reads them from its Jobs instead, as agent does.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Hostnames",
 			Does: "The hostname of each machine ID, which handlers.go reads from the admission records and the agents of the registry at each call. The name that an agent reports wins. A test gives a func that returns fixed names, or nil for none.",
 			When: "For the audit, job and reconciler groups, whose responses give the hostname next to each machine ID, and the timeline group, whose events give it in place of the machine ID.",

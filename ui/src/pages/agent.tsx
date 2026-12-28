@@ -11,6 +11,7 @@ import {
 } from "@/sdk/gen/schemas";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
+import { useCatalog } from "@/hooks/use-catalog";
 import { useCerts } from "@/hooks/use-certs";
 import { useDrain } from "@/hooks/use-drain";
 import { useTimeline } from "@/hooks/use-timeline";
@@ -20,6 +21,7 @@ import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Chip } from "@/components/ui/chip";
 import { Time } from "@/components/ui/time";
 import { formatAgeSince } from "@/lib/format";
+import { factRows, type FactRow } from "@/lib/facts";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyField } from "@/components/ui/copy-field";
 import { DataTable } from "@/components/ui/data-table";
@@ -31,12 +33,14 @@ import { FIPSBadge } from "@/components/domain/fips-badge";
 import { TLSListeners } from "@/components/domain/tls-section";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
+import { ExtensionTable } from "@/components/domain/extension-table";
 
 /**
  * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
- * osapi client agent get prints it, in tabs: its fields with its network
- * and its facts; its timeline, from GET /api/timeline; its
- * conditions; and the JSON of the answer.
+ * osapi client agent get prints it, in tabs: its fields with its
+ * extensions, its network and the fact of each gohai extension, each field
+ * with its type when the catalog has it; its timeline, from
+ * GET /api/timeline; its conditions; and the JSON of the answer.
  * Drain and Undrain are labeled buttons, for a role that may call them.
  */
 export function AgentPage() {
@@ -205,6 +209,7 @@ function SoonestCert({ hostname }: { hostname: string }) {
 
 /** The fields of the agent, in the order of osapi client agent get. */
 function Overview({ agent }: { agent: AgentInfo }) {
+  const { collector } = useCatalog();
   const pairs: [string, ReactNode][] = [
     [
       "Machine ID",
@@ -214,7 +219,18 @@ function Overview({ agent }: { agent: AgentInfo }) {
       "Fingerprint",
       agent.fingerprint && <CopyField label="" value={agent.fingerprint} />,
     ],
-    ["Version", agent.version],
+    [
+      "Version",
+      agent.version && (
+        <span>
+          {agent.version}
+          {agent.build && (
+            <span className="text-text-muted"> · {agent.build}</span>
+          )}
+        </span>
+      ),
+    ],
+    ["Gohai version", agent.gohai_version],
     [
       "Labels",
       agent.labels && Object.keys(agent.labels).length > 0 && (
@@ -283,6 +299,22 @@ function Overview({ agent }: { agent: AgentInfo }) {
         </CardContent>
       </Card>
 
+      {agent.extensions?.length ? (
+        <section>
+          <SectionLabel>
+            Extensions{" "}
+            <span
+              className={
+                agent.extensions_differ ? "text-status-pending" : undefined
+              }
+            >
+              {agent.extension_count}
+            </span>
+          </SectionLabel>
+          <ExtensionTable rows={agent.extensions} />
+        </section>
+      ) : null}
+
       {agent.crypto?.listeners?.length ? (
         <section>
           <SectionLabel>TLS listeners</SectionLabel>
@@ -322,16 +354,33 @@ function Overview({ agent }: { agent: AgentInfo }) {
       {agent.facts && Object.keys(agent.facts).length > 0 && (
         <section>
           <SectionLabel>Facts</SectionLabel>
-          <Card>
-            <CardContent>
-              <KVList
-                pairs={Object.entries(agent.facts).map(([k, v]) => [
-                  k,
-                  typeof v === "string" ? v : JSON.stringify(v),
-                ])}
-              />
-            </CardContent>
-          </Card>
+          <DataTable<FactRow>
+            rows={Object.entries(agent.facts).flatMap(([name, v]) =>
+              factRows(name, v, collector(name)?.fields),
+            )}
+            getRowKey={(r) => r.key}
+            columns={[
+              {
+                header: "Key",
+                cell: (r) => <span className="font-mono">{r.key}</span>,
+              },
+              {
+                header: "Type",
+                cell: (r) =>
+                  r.type ? (
+                    <span className="font-mono">{r.type}</span>
+                  ) : (
+                    <span className="text-text-muted">-</span>
+                  ),
+              },
+              {
+                header: "Value",
+                cell: (r) => (
+                  <span className="whitespace-pre-line">{r.value}</span>
+                ),
+              },
+            ]}
+          />
         </section>
       )}
     </div>

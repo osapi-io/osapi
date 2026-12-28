@@ -3,7 +3,9 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
-import { WithCatalog } from "@/test/with-catalog";
+import { CatalogContext } from "@/lib/catalog-context";
+import { buildIndex, type CatalogIndex } from "@/lib/catalog-index";
+import { testCatalog, testIndex } from "@/test/catalog";
 
 const sdk =
   "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
@@ -99,19 +101,25 @@ const auth = {
   canCall: (operation: string) => allowed.includes(operation),
 } as unknown as AuthState;
 
-function show() {
+function show(catalog: CatalogIndex = testIndex) {
   return render(
     <MemoryRouter initialEntries={["/agents/web-01"]}>
       <AuthContext.Provider value={auth}>
-        <WithCatalog>
+        <CatalogContext.Provider value={catalog}>
           <Routes>
             <Route path="/agents/:hostname" element={<AgentPage />} />
           </Routes>
-        </WithCatalog>
+        </CatalogContext.Provider>
       </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
+
+// factRow is the key, the type and the value of the row of the fact key.
+const factRow = (key: string) =>
+  within(screen.getByText(key).closest("tr")!)
+    .getAllByRole("cell")
+    .map((c) => c.textContent);
 
 const base: AgentInfo = {
   hostname: "web-01",
@@ -276,6 +284,106 @@ describe("AgentPage", () => {
     expect(screen.getByText("1 day, 2 hours, 5 minutes")).toBeTruthy();
     expect(screen.queryByText("Up:")).toBeNull();
   });
+  test("the version has who built the binary beside it, and gohai has its version", async () => {
+    agent = {
+      ...base,
+      version: "v1.4.0",
+      build: "built by this fleet, key 2",
+      gohai_version: "v1.33.0",
+    };
+    show();
+    await loaded();
+    expect(screen.getByText("v1.4.0", { exact: false }).textContent).toBe(
+      "v1.4.0 · built by this fleet, key 2",
+    );
+    expect(screen.getByText("v1.33.0")).toBeTruthy();
+  });
+
+  test("the extensions of the host are one table, with the count and the flag of the API", async () => {
+    agent = {
+      ...base,
+      extension_count: "2 differs",
+      extensions_differ: true,
+      extensions: [
+        {
+          name: "acme.raid",
+          kind: "collector",
+          module: "github.com/acme/gohai-raid",
+          module_version: "v1.2.0",
+          sum_status: "verified",
+        },
+        {
+          name: "acme.backup",
+          kind: "behavior",
+          module: "github.com/acme/osapi-backup",
+          module_version: "v0.4.0",
+          sum_status: "private",
+          differs: "the controller has v0.5.0",
+        },
+      ],
+    };
+    show();
+    await loaded();
+    expect(screen.getByText("2 differs").className).toContain(
+      "text-status-pending",
+    );
+    expect(screen.getByText("acme.raid").closest("tr")!.textContent).toContain(
+      "collector",
+    );
+    expect(screen.getByText("the controller has v0.5.0")).toBeTruthy();
+  });
+
+  test("the fact of a gohai extension with fields in the catalog has each field with its type", async () => {
+    agent = {
+      ...base,
+      facts: { "acme.raid": { disks: 2, members: ["sda", "sdb"], spare: 1 } },
+    };
+    show(
+      buildIndex({
+        ...testCatalog,
+        collectors: [
+          {
+            name: "acme.raid",
+            fields: [
+              { name: "disks", type: "int" },
+              { name: "members", type: "[]string" },
+            ],
+          },
+        ],
+      }),
+    );
+    await loaded();
+    expect(factRow("acme.raid.disks")).toEqual(["acme.raid.disks", "int", "2"]);
+    expect(factRow("acme.raid.members")).toEqual([
+      "acme.raid.members",
+      "[]string",
+      "0: sda\n1: sdb",
+    ]);
+    // A key that the catalog does not name still shows, as its text.
+    expect(factRow("acme.raid.spare")).toEqual(["acme.raid.spare", "-", "1"]);
+  });
+
+  test("the fact of a gohai extension with no fields in the catalog is one line for each dotted key", async () => {
+    agent = {
+      ...base,
+      facts: { "acme.raid": { disks: 2, members: ["sda"] } },
+    };
+    show();
+    await loaded();
+    expect(factRow("acme.raid.disks")).toEqual(["acme.raid.disks", "-", "2"]);
+    expect(factRow("acme.raid.members.0")).toEqual([
+      "acme.raid.members.0",
+      "-",
+      "sda",
+    ]);
+  });
+
+  test("a host with no extension has no table of them", async () => {
+    show();
+    await loaded();
+    expect(screen.queryByText("Extensions")).toBeNull();
+  });
+
   test("the overview has the FIPS mode and the first certificate to expire", async () => {
     agent = {
       ...base,

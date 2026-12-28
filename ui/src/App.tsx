@@ -28,6 +28,8 @@ import { ProcessPage } from "./pages/process";
 import { Secrets } from "./pages/secrets";
 import { SecretPage } from "./pages/secret";
 import { Reconcilers } from "./pages/reconcilers";
+import { Extensions } from "./pages/extensions";
+import { EndpointPage } from "./pages/endpoint";
 import { ReconcilerPage } from "./pages/reconciler";
 import { SignIn } from "./pages/sign-in";
 
@@ -70,6 +72,8 @@ function AuthenticatedPages() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/agents" element={<Agents />} />
             <Route path="/agents/:hostname" element={<AgentPage />} />
+            <Route path="/extensions" element={<Extensions />} />
+            <Route path="/endpoints/:name" element={<EndpointPage />} />
             <Route path="/certificates" element={<Certificates />} />
             <Route
               path="/certificates/:host/:name"
