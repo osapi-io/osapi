@@ -149,7 +149,10 @@ func (s *CreatePublicTestSuite) TestCreate() {
 				s.Contains(s.file("/work/acme-hello/hello/hello_public_test.go"),
 					"func TestHelloPublicTestSuite(t *testing.T)")
 				s.Equal([][]string{{"go", "-C", "acme-hello", "mod", "tidy", "-e"}}, s.runs)
-				s.Equal([]string{"extension.go", "extension.create"}, s.spans())
+				s.Equal([]string{
+					"file.write", "file.write", "file.write", "file.write", "file.write",
+					"extension.go", "extension.create",
+				}, s.spans())
 			},
 		},
 		{

@@ -39,6 +39,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -165,7 +166,7 @@ func Create(
 		p := filepath.Join(out.Dir, f.path)
 		err := d.FS.MkdirAll(filepath.Dir(p), 0o755)
 		if err == nil {
-			err = d.FS.WriteFile(p, f.data, 0o644)
+			err = atomicfile.Write(ctx, d.FS, p, f.data, 0o644)
 		}
 		if err != nil {
 			return CreateOutput{}, fmt.Errorf("write %s: %w", p, err)
