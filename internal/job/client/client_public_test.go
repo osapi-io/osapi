@@ -2565,6 +2565,35 @@ func (s *ClientPublicTestSuite) store(
 	return st
 }
 
+// joinedStore gives each machine ID its encryption key, the admitted key
+// testAgentPub and the labels of its join token in joins.
+func (s *ClientPublicTestSuite) joinedStore(
+	keys map[string]string,
+	joins map[string]map[string]string,
+) *jobmocks.MockAgentKeyStore {
+	st := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
+	st.EXPECT().LookupAgentKey(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, id string) (*client.AgentKey, error) {
+			return &client.AgentKey{
+				MachineID: id, Hostname: strings.TrimPrefix(id, "m-") + "-01",
+				PublicKey: testAgentPub, EncryptionKey: keys[id], JoinLabels: joins[id],
+			}, nil
+		}).AnyTimes()
+
+	return st
+}
+
+// signedReg is reg, signed with the key testAgentPriv.
+func signedReg(
+	reg job.AgentRegistration,
+) job.AgentRegistration {
+	reg.Signature = pki.Sign(testAgentPriv, job.RegistrationSigningBytes(&reg))
+
+	return reg
+}
+
+// newClientSeal is a job client with store, whose config bucket holds no
+// config.
 func (s *ClientPublicTestSuite) newClientSeal(
 	store client.AgentKeyStore,
 ) *client.Client {
@@ -2572,9 +2601,13 @@ func (s *ClientPublicTestSuite) newClientSeal(
 		Timeout:        30 * time.Second,
 		JobsBucket:     "jobs",
 		RegistryBucket: "registry",
+		ConfigBucket:   "config",
 		StreamName:     "JOBS",
 	})
 	s.Require().NoError(err)
+	c.SetPKISigner(testSigner{})
+	s.mockNC.EXPECT().KVGet(gomock.Any(), "config", gomock.Any()).
+		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	if store != nil {
 		c.SetAgentKeyStore(store)
 	}
@@ -2614,6 +2647,10 @@ func (s *ClientPublicTestSuite) TestRequest() {
 	}
 	db := job.AgentRegistration{MachineID: "m-db", Hostname: "db-01"}
 	old := job.AgentRegistration{MachineID: "m-old", Hostname: "old-01"}
+	// A signed registration of m-db that reports the label group=db.
+	dbLabeled := signedReg(job.AgentRegistration{
+		MachineID: "m-db", Hostname: "db-01", Labels: map[string]string{"group": "db"},
+	})
 	input := createInput{Name: "app", Env: map[string]secret.Value{"TOKEN": "hunter2"}}
 
 	tests := []struct {
@@ -2736,6 +2773,37 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			validateFunc: func(req *job.Request) {
 				s.Equal([]string{"m-web"}, keysOf(req.SealedKeys))
 				s.Equal(map[string]secret.Value{"TOKEN": "hunter2"}, s.opened(req, "m-web", s.web))
+			},
+		},
+		{
+			name: "when a signed registration reports a label that its join does not give, no job key is sealed to it",
+			store: func() client.AgentKeyStore {
+				return s.joinedStore(
+					map[string]string{"m-db": s.pub(s.db)},
+					map[string]map[string]string{"m-db": {"group": "web"}},
+				)
+			},
+			setup:  func() { s.registry(dbLabeled) },
+			target: "group:db",
+			data:   input,
+			validateFunc: func(req *job.Request) {
+				s.Empty(req.SealedKeys)
+			},
+		},
+		{
+			name: "when the join gives the label, the job key is sealed to the signed registration",
+			store: func() client.AgentKeyStore {
+				return s.joinedStore(
+					map[string]string{"m-db": s.pub(s.db)},
+					map[string]map[string]string{"m-db": {"group": "db"}},
+				)
+			},
+			setup:  func() { s.registry(dbLabeled) },
+			target: "group:db",
+			data:   input,
+			validateFunc: func(req *job.Request) {
+				s.Equal([]string{"m-db"}, keysOf(req.SealedKeys))
+				s.Equal(map[string]secret.Value{"TOKEN": "hunter2"}, s.opened(req, "m-db", s.db))
 			},
 		},
 		{

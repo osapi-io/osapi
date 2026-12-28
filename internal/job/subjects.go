@@ -269,9 +269,11 @@ func ExpectedAgentHostnames(
 }
 
 // Recipients are the agents that a job to target can reach: each agent
-// that takes jobs for _all, _any or a label, and for one host the agent whose
-// machine ID is resolved, or whose verified hostname is a target that did not
-// resolve. The controller seals the secrets of the job to each of them.
+// that takes jobs for _all or _any, for a label each agent that takes jobs
+// and whose signed registration has it in Labels, and for one host the agent
+// whose machine ID is resolved, or whose verified hostname is a target that
+// did not resolve. The controller seals the secrets of the job to each of
+// them.
 func Recipients(
 	agents []AgentInfo,
 	target string,
@@ -287,7 +289,7 @@ func Recipients(
 				out = append(out, a)
 			}
 		case routeLabel:
-			if v, ok := a.Labels[key]; ok && agentCanReceiveJobs(a.State) &&
+			if v, ok := a.Labels[key]; ok && a.Signed && agentCanReceiveJobs(a.State) &&
 				(v == value || strings.HasPrefix(v, value+".")) {
 				out = append(out, a)
 			}

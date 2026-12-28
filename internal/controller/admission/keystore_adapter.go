@@ -85,5 +85,6 @@ func (s clientKeyStore) LookupAgentKey(
 		SupersededKey:   record.SupersededKey,
 		SupersededUntil: record.SupersededUntil,
 		EncryptionKey:   record.EncryptionKey,
+		JoinLabels:      record.JoinLabels,
 	}, nil
 }

@@ -225,22 +225,27 @@ func (s *MethodsPublicTestSuite) TestList() {
 					{
 						MachineID: "m1",
 						Hostname:  "web-01",
+						Signed:    true,
 						Labels:    map[string]string{"group": "web.dev"},
 					},
 					{
 						MachineID: "m2", Hostname: "web-02", State: types.AgentDraining,
-						Labels: map[string]string{"group": "web"},
+						Signed: true, Labels: map[string]string{"group": "web"},
 					},
 					{
 						MachineID: "m3",
 						Hostname:  "web-03",
+						Signed:    true,
 						Labels:    map[string]string{"group": "webapp"},
 					},
 					{
 						MachineID: "m4", Hostname: "web-04", State: types.AgentPending,
-						Labels: map[string]string{"group": "web"},
+						Signed: true, Labels: map[string]string{"group": "web"},
 					},
-					{MachineID: "m5", Hostname: "db-01", Labels: map[string]string{"group": "db"}},
+					{
+						MachineID: "m5", Hostname: "db-01", Signed: true,
+						Labels: map[string]string{"group": "db"},
+					},
 				}, nil)
 			},
 			validateFunc: func(got agent.ListAgentsResponse, err error) {

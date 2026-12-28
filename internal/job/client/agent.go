@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -283,7 +284,7 @@ func (c *Client) listAgents(
 		}
 
 		info := agentInfoFromRegistration(&reg)
-		c.applyRegistrationTrust(ctx, &reg, &info)
+		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, &reg, &info))
 		c.mergeFacts(ctx, &info)
 		c.overlayDrainState(ctx, &info)
 
@@ -320,7 +321,7 @@ func (c *Client) getAgent(
 		}
 
 		info := agentInfoFromRegistration(&reg)
-		c.applyRegistrationTrust(ctx, &reg, &info)
+		c.withLabels(ctx, &info, c.applyRegistrationTrust(ctx, &reg, &info))
 		if c.refuseClaim(ctx, &info, target) == nil {
 			c.mergeFacts(ctx, &info)
 			c.overlayDrainState(ctx, &info)
@@ -462,14 +463,16 @@ func (c *Client) mergeFacts(
 	info.Facts = facts.Facts
 }
 
-// agentInfoFromRegistration maps an AgentRegistration to an AgentInfo.
+// agentInfoFromRegistration maps an AgentRegistration to an AgentInfo. The
+// labels of the registration are only reported: withLabels sets the labels
+// that count.
 func agentInfoFromRegistration(
 	reg *job.AgentRegistration,
 ) job.AgentInfo {
 	return job.AgentInfo{
 		MachineID:         reg.MachineID,
 		Hostname:          reg.Hostname,
-		Labels:            reg.Labels,
+		ReportedLabels:    maps.Clone(reg.Labels),
 		RegisteredAt:      reg.RegisteredAt,
 		StartedAt:         reg.StartedAt,
 		OSInfo:            reg.OSInfo,
@@ -515,16 +518,19 @@ func agentInfoFromRegistration(
 //
 // A job client with no store, which is not the controller's, trusts no
 // registration: PKI is always on.
+//
+// It returns the stored record of the machine when its key signed reg, and
+// nil when it did not.
 func (c *Client) applyRegistrationTrust(
 	ctx context.Context,
 	reg *job.AgentRegistration,
 	info *job.AgentInfo,
-) {
+) *AgentKey {
 	if c.agentKeyStore == nil {
 		info.Verified = false
 		info.KeyStored = false
 
-		return
+		return nil
 	}
 
 	record, err := c.agentKeyStore.LookupAgentKey(ctx, reg.MachineID)
@@ -534,7 +540,7 @@ func (c *Client) applyRegistrationTrust(
 		info.Verified = false
 		info.KeyStored = false
 
-		return
+		return nil
 	}
 
 	info.KeyStored = true
@@ -552,13 +558,13 @@ func (c *Client) applyRegistrationTrust(
 	if !signedByStoredKey {
 		info.Verified = false
 
-		return
+		return nil
 	}
 
 	info.Signed = true
 	info.Verified = reg.Hostname == record.Hostname
 	if info.Verified {
-		return
+		return record
 	}
 	var held *job.HostnameHeldError
 	if errors.As(
@@ -566,6 +572,58 @@ func (c *Client) applyRegistrationTrust(
 	) {
 		info.HostnameHeldBy = held.MachineID
 	}
+
+	return record
+}
+
+// withLabels gives info the labels that count, from record, the stored
+// record of a machine whose key signed the registration. The labels select
+// the recipients of a secret and the hosts of a scope, so the join and the
+// controller decide them, and a label that only the agent reports selects
+// nothing. ReportedLabels keeps each label of the report that does not
+// count. With no record, no label counts.
+func (c *Client) withLabels(
+	ctx context.Context,
+	info *job.AgentInfo,
+	record *AgentKey,
+) {
+	if record != nil {
+		info.Labels = c.labelsOf(ctx, record)
+	}
+	maps.DeleteFunc(info.ReportedLabels, func(k, v string) bool {
+		counted, ok := info.Labels[k]
+
+		return ok && counted == v
+	})
+	if len(info.ReportedLabels) == 0 {
+		info.ReportedLabels = nil
+	}
+}
+
+// labelsOf are the labels of the machine of record that count: the labels
+// of its join token, then the labels of the controller's signed config over
+// them. A config that does not read gives none, so a label that the config
+// changed does not come back from the join.
+func (c *Client) labelsOf(
+	ctx context.Context,
+	record *AgentKey,
+) map[string]string {
+	cfg, err := c.agentConfig(ctx, record.MachineID)
+	if err != nil {
+		c.logger.WarnContext(ctx, "no label of the agent counts: its config does not read",
+			slog.String("machine_id", record.MachineID),
+			slog.String("error", err.Error()))
+
+		return nil
+	}
+	labels := map[string]string{}
+	maps.Copy(labels, record.JoinLabels)
+	maps.Copy(labels, cfg.Labels)
+	if len(labels) == 0 {
+		return nil
+	}
+
+	return labels
 }
 
 // FollowHostname renames the record of the machine whose registration is
