@@ -1029,15 +1029,15 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			validateFunc: func(got jobgroup.DeadLetterList, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(got.Items, 2)
-				s.Equal("_any", got.Items[0].Target, "the record, not the job")
+				s.Equal("_any", got.Items[0].Target)
 				s.Equal(&jobgroup.Operation{
 					Type: "behavior.hostname.update", Words: "hostname · update",
 				}, got.Items[0].Operation)
 				s.Equal("boom", got.Items[0].Error)
 				s.Equal(types.JobStatusSubmitted, got.Items[0].JobStatus)
 				s.Equal("job-db", got.Items[1].JobID)
-				s.Nil(got.Items[1].Operation, "a record of a job that was gone has no operation")
-				s.Empty(got.Items[1].JobStatus, "the job is gone")
+				s.Nil(got.Items[1].Operation)
+				s.Empty(got.Items[1].JobStatus)
 			},
 		},
 		{

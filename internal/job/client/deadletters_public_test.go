@@ -479,6 +479,21 @@ func (s *DeadLettersPublicTestSuite) TestRecordDeadLetters() {
 			count: "0",
 		},
 		{
+			name: "a second run reads only the dead letters after the first, and lists the " +
+				"records only when the first sequence moved",
+			setup: func() *client.Client {
+				s.state(1, 1, 1)
+				noRecords()
+				s.record(1, `{"job_id":"job-1"}`)
+				s.Require().NoError(s.recorded.RecordDeadLetters(context.Background()))
+				s.state(1, 2, 2)
+				s.record(2, `{"job_id":"job-2"}`)
+
+				return s.recorded
+			},
+			count: "0",
+		},
+		{
 			name: "with no reconcile bucket it reads nothing",
 			setup: func() *client.Client {
 				return s.jobs
@@ -625,34 +640,5 @@ func (s *DeadLettersPublicTestSuite) TestRecordDeadLetters() {
 			s.Require().NotNil(span)
 			s.Contains(attrMap(span), "osapi.count="+tc.count)
 		})
-	}
-}
-
-// TestRecordDeadLettersAgain runs RecordDeadLetters two times on one client:
-// the second run reads only the dead letters after the last one that the first
-// read, and lists the records again only when the first sequence moved.
-func (s *DeadLettersPublicTestSuite) TestRecordDeadLettersAgain() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "the second run reads only the new dead letter",
-			validateFunc: func() {
-				s.state(1, 1, 1)
-				s.nats.EXPECT().KVKeys(gomock.Any(), "reconcile", "deadletters.>").
-					Return(nil, jetstream.ErrNoKeysFound)
-				s.record(1, `{"job_id":"job-1"}`)
-				s.Require().NoError(s.recorded.RecordDeadLetters(context.Background()))
-
-				s.state(1, 2, 2)
-				s.record(2, `{"job_id":"job-2"}`)
-				s.NoError(s.recorded.RecordDeadLetters(context.Background()))
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
 	}
 }
