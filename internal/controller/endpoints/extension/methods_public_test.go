@@ -31,6 +31,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension/mocks"
 	"github.com/osapi-io/osapi/internal/job"
@@ -381,6 +383,15 @@ func (s *MethodsPublicTestSuite) TestListApprovals() {
 						pendingAudit, pendingBackup, approvedBackup, disabledDisk, disabledRaid,
 					},
 				}, got)
+			},
+		},
+		{
+			name: "when the CLI prints the list, its heading is the approvals",
+			validateFunc: func(got extension.ApprovalList, err error) {
+				s.Require().NoError(err)
+				m := &cli.Markdown{}
+				s.Require().NoError(command.Render(m, "extension", got))
+				s.Contains(m.String(), "Approvals (5)")
 			},
 		},
 		{

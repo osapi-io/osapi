@@ -24,7 +24,7 @@ The command prints:
 
 ```ansi
 $ osapi client extension approval list
-[1;38;2;0;213;255mExtensions (3):[0m
+[1;38;2;0;213;255mApprovals (3):[0m
   [38;2;10;143;176mID                [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mMODULE                        [0m[38;2;10;143;176mMODULE VERSION  [0m[38;2;10;143;176mEXTENSIONS   [0m[38;2;10;143;176mREQUESTED BY  [0m[38;2;10;143;176mREQUESTED  [0m[38;2;10;143;176mDECIDED BY  [0m[38;2;10;143;176mDECIDED[0m
   [38;2;138;138;138m3f2a9c1d0b7e4a56[0m  pending   github.com/acme/osapi-backup  v0.5.0          acme.backup  alice         2h 0m
   [38;2;138;138;138ma81c0f3e9d2b4c67[0m  approved  github.com/acme/gohai-raid    v1.2.0          acme.raid    alice         5d 1h      bob         5d 0h

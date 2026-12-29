@@ -82,7 +82,7 @@ type ApprovalListInput struct {
 // ApprovalList is the approval list of the extensions, with the count of
 // each state.
 type ApprovalList struct {
-	_ struct{} `schema:"ExtensionApprovalList"`
+	_ struct{} `schema:"ExtensionApprovalList" title:"Approvals"`
 
 	TotalItems  int                                  `json:"total_items"            doc:"The number of the entries."                                                                  example:"3"`
 	StateCounts map[types.ExtensionApprovalState]int `json:"state_counts,omitempty" doc:"The count of the entries in each state, of all states: the state filter does not change it."`
