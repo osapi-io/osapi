@@ -74,7 +74,7 @@ func New(
 // Start listens on 127.0.0.1 at the port, then serves without blocking. A
 // listen that fails, such as on a port in use, is the error.
 func (s *Server) Start() error {
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", s.srv.Addr)
+	ln, err := listenFn(context.Background(), "tcp", s.srv.Addr)
 	if err != nil {
 		return fmt.Errorf("pprof: listen on %s: %w", s.srv.Addr, err)
 	}
@@ -86,6 +86,15 @@ func (s *Server) Start() error {
 	}()
 
 	return nil
+}
+
+// listenFn opens the listener of the server. A test replaces it.
+var listenFn = func(
+	ctx context.Context,
+	network string,
+	addr string,
+) (net.Listener, error) {
+	return (&net.ListenConfig{}).Listen(ctx, network, addr)
 }
 
 // Stop stops the server, in the time that ctx gives.
