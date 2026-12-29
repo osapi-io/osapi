@@ -79,15 +79,21 @@ func ResetSigningMarshalFn() {
 	signingMarshalFn = json.Marshal
 }
 
+// defaultIndexIdle is indexIdle before a test changes it.
+var defaultIndexIdle = indexIdle
+
 // SetIndexIdle sets how long a watch of the index waits for its first
-// entry, and returns what puts back the default.
+// entry.
 func SetIndexIdle(
 	d time.Duration,
-) func() {
-	old := indexIdle
+) {
 	indexIdle = d
+}
 
-	return func() { indexIdle = old }
+// ResetIndexIdle puts back how long a watch of the index waits for its
+// first entry.
+func ResetIndexIdle() {
+	indexIdle = defaultIndexIdle
 }
 
 // IndexRunning tells that the watches of the index of c run.

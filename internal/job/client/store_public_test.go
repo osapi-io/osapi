@@ -43,7 +43,6 @@ type StorePublicTestSuite struct {
 	mockCtrl *gomock.Controller
 	nc       *jobmocks.MockNATSClient
 	purger   *jobmocks.MockStorePurger
-	idle     func()
 }
 
 func TestStorePublicTestSuite(t *testing.T) {
@@ -51,14 +50,14 @@ func TestStorePublicTestSuite(t *testing.T) {
 }
 
 func (s *StorePublicTestSuite) SetupTest() {
-	s.idle = client.SetIndexIdle(10 * time.Millisecond)
+	client.SetIndexIdle(10 * time.Millisecond)
 	s.mockCtrl = gomock.NewController(s.T())
 	s.nc = jobmocks.NewMockNATSClient(s.mockCtrl)
 	s.purger = jobmocks.NewMockStorePurger(s.mockCtrl)
 }
 
 func (s *StorePublicTestSuite) TearDownTest() {
-	s.idle()
+	client.ResetIndexIdle()
 	s.mockCtrl.Finish()
 }
 

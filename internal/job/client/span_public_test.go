@@ -64,10 +64,12 @@ func (s *SpanPublicTestSuite) SetupSubTest() {
 	s.recorder = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+	client.SetIndexIdle(10 * time.Millisecond)
 }
 
 func (s *SpanPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
+	client.ResetIndexIdle()
 }
 
 // spans are the ended spans by name.
@@ -417,7 +419,6 @@ func (s *SpanPublicTestSuite) TestReads() {
 					return make(chan jetstream.KeyValueEntry), nil
 				}).
 				AnyTimes()
-			defer client.SetIndexIdle(10 * time.Millisecond)()
 
 			ctx, request := otel.Tracer("test").Start(context.Background(), "GET /api/job")
 			//nolint:errcheck // the rows check the spans, and some calls fail on purpose

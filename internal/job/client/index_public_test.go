@@ -108,7 +108,6 @@ type IndexPublicTestSuite struct {
 	mockCtrl *gomock.Controller
 	nc       *jobmocks.MockNATSClient
 	ctx      context.Context
-	idle     func()
 	// staleRecords and staleEvents are the watches of the records and of
 	// the events that a start of the index left open after the other watch
 	// of the start ended.
@@ -139,14 +138,20 @@ func (s *IndexPublicTestSuite) SetupTest() {
 	s.mockCtrl = gomock.NewController(s.T())
 	s.nc = jobmocks.NewMockNATSClient(s.mockCtrl)
 	s.ctx = context.Background()
-	s.idle = client.SetIndexIdle(10 * time.Millisecond)
 	s.staleRecords = make(chan jetstream.KeyValueEntry)
 	s.staleEvents = make(chan jetstream.KeyValueEntry)
 }
 
 func (s *IndexPublicTestSuite) TearDownTest() {
-	s.idle()
 	s.mockCtrl.Finish()
+}
+
+func (s *IndexPublicTestSuite) SetupSubTest() {
+	client.SetIndexIdle(10 * time.Millisecond)
+}
+
+func (s *IndexPublicTestSuite) TearDownSubTest() {
+	client.ResetIndexIdle()
 }
 
 func (s *IndexPublicTestSuite) newClient() *client.Client {
@@ -234,7 +239,7 @@ func (s *IndexPublicTestSuite) TestFollowJobs() {
 		{
 			name: "when the ctx of a read ends before the watches give each key, the read fails",
 			setupMocks: func() {
-				s.idle = client.SetIndexIdle(time.Hour)
+				client.SetIndexIdle(time.Hour)
 				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
 					Return(&jetstream.StreamInfo{}, nil)
 				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).

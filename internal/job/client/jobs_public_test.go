@@ -76,6 +76,7 @@ func (s *JobsPublicTestSuite) SetupTest() {
 }
 
 func (s *JobsPublicTestSuite) TearDownTest() {
+	client.ResetIndexIdle()
 	s.mockCtrl.Finish()
 }
 
@@ -1499,7 +1500,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 }
 
 func (s *JobsPublicTestSuite) TestListJobs() {
-	defer client.SetIndexIdle(10 * time.Millisecond)()
+	client.SetIndexIdle(10 * time.Millisecond)
 	now := time.Now()
 	at := func(d time.Duration) string { return strconv.FormatInt(now.Add(d).UnixNano(), 10) }
 	rec := func(id string, fields string) stored {
@@ -2779,7 +2780,7 @@ func (s *JobsPublicTestSuite) TestRetryJob() {
 // copies read the keys of the jobs bucket one at a time, so the reads do
 // not pass what the connection to NATS holds.
 func (s *JobsPublicTestSuite) TestGetQueueSummary() {
-	defer client.SetIndexIdle(10 * time.Millisecond)()
+	client.SetIndexIdle(10 * time.Millisecond)
 	at := strconv.FormatInt(time.Now().UnixNano(), 10)
 	tests := []struct {
 		name         string
@@ -2866,6 +2867,7 @@ func (s *JobsPublicTestSuite) TestGetQueueSummary() {
 }
 
 func (s *JobsPublicTestSuite) TestJobStatusOf() {
+	client.SetIndexIdle(10 * time.Millisecond)
 	tests := []struct {
 		name         string
 		hosts        map[string]types.AgentJobStatus
@@ -3010,7 +3012,6 @@ func (s *JobsPublicTestSuite) TestJobStatusOf() {
 			}
 
 			// The list takes the status from the index of the jobs.
-			defer client.SetIndexIdle(10 * time.Millisecond)()
 			watchStore(s.mockCtrl, s.mockNATSClient, 0,
 				[]stored{{key: "jobs.job-s", value: `{"id":"job-s"}`}}, events)
 			readRecord(s.mockCtrl, s.mockNATSClient, "job-s", `{"id":"job-s"}`)
