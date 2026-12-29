@@ -15,11 +15,29 @@ host's agent runs, checked against a schema before it is queued, safe to run
 twice, and recorded. Work through the `osapi` CLI, never by logging in to a
 host.
 
+## Common tasks
+
+For a task in this table, run its command with the host and the values of the
+request. Do not run `dsl behavior list`, `dsl behavior get` or `help` before it.
+The binary that wrote this skill has these flags.
+
+| Task                      | Command                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Read a kernel parameter   | `osapi client node sysctl get --target web-01 --key vm.swappiness --json`               |
+| Change a kernel parameter | `osapi client node sysctl update --target web-01 --key vm.swappiness --value 10 --json` |
+| Read a service            | `osapi client node service get --target web-01 --name nginx --json`                     |
+| Restart a service         | `osapi client node service restart --target web-01 --name nginx --json`                 |
+| Read a package            | `osapi client node package get --target web-01 --name curl --json`                      |
+| Read the status of a host | `osapi client node status get --target web-01 --json`                                   |
+
+Before a change, read the item first (rule 3). For each other task, ask the
+binary first (rule 1).
+
 ## Rules
 
-1. **Ask the binary, not memory.** Before running a command, run
-   `osapi help <command...> --json` for its exact flags. Before building a
-   request, run
+1. **Ask the binary, not memory, for a task that is not in the table.** Before
+   running a command, run `osapi help <command...> --json` for its exact flags.
+   Before building a request, run
    `osapi dsl behavior method get --name <behavior> --method <method> --json`
    for its input and output schema. For an operation on osapi itself, such as
    the agents or the jobs, run `osapi dsl endpoint get --name <group> --json`.

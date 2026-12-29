@@ -108,8 +108,9 @@ Ask for the outcome, not the commands:
 
 ## How the agent knows what to run
 
-It does not guess. Before it runs an operation it reads its contract from the
-binary:
+It does not guess. For a common task, such as a read of a kernel parameter, the
+skill gives the command with the flags of the build, and the agent runs it. For
+each other task, it reads the contract of the operation from the binary first:
 
 ```bash
 osapi dsl behavior list --json                                      # every behavior and its methods

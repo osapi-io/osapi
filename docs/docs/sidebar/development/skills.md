@@ -67,8 +67,11 @@ in `cmd/` fails a skill that names a command in code and does not link its page.
 
 1. Edit the files under `internal/skills/resources/`. Do not edit the pointer in
    `.claude/skills/`, except when the frontmatter of the skill changes.
-2. Keep `SKILL.md` a router. Put the details in `references/`. The agent loads a
-   reference only when a step sends it there.
+2. Keep `SKILL.md` a router. Its common tasks come first: a table of each task
+   and its command with `--json`, which the agent runs with no discovery. The
+   cost check measures the paths of `internal/skills/eval/budget.yaml`. Put the
+   details in `references/`. The agent loads a reference only when a step sends
+   it there.
 3. Write in Simplified Technical English, as each page of osapi-io is written.
 4. Run the tests of the package:
 

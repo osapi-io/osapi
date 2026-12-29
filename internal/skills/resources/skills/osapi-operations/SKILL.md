@@ -19,11 +19,29 @@ osapi has three components in one binary:
 This skill runs these components. To change a host through them, use the osapi
 skill.
 
+## Common tasks
+
+For a task in this table, run its command. Do not run `help` before it. The
+binary that wrote this skill has these flags.
+
+| Task                                      | Command                                                |
+| ----------------------------------------- | ------------------------------------------------------ |
+| Is osapi healthy                          | `osapi client health status --json`                    |
+| The agents that checked in                | `osapi client agent list --json`                       |
+| One agent, its conditions and its build   | `osapi client agent get --hostname web-01 --json`      |
+| One job, and the result of each host      | `osapi client job get --id <job_id> --json`            |
+| Check the config before a start           | `osapi config validate --json`                         |
+| A setting, and where its value comes from | `osapi config get --key controller.api.port --json`    |
+| What a token carries                      | `osapi controller token validate --token <jwt> --json` |
+
+For each other task, ask the binary first (rule 1).
+
 ## Rules
 
-1. **Ask the binary, not memory.** `osapi help <command> --json` gives every
-   command's flags. `osapi config list --json` gives every setting with its
-   value, source, type, default, environment variable and description.
+1. **Ask the binary, not memory, for a task that is not in the table.**
+   `osapi help <command> --json` gives every command's flags.
+   `osapi config list --json` gives every setting with its value, source, type,
+   default, environment variable and description.
    `osapi dsl endpoint get --name <group> --json` gives the routes and
    permissions of the controller's own operations, such as the agent group. They
    all change between releases.
