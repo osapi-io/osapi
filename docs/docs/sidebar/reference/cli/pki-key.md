@@ -39,11 +39,11 @@ List, make and rotate the keys of osapi on this host.
 
 ## [osapi pki key create](../../usage/cli/pki/key/create.md)
 
-|             |                                            |
-| ----------- | ------------------------------------------ |
-| Method      | create                                     |
-| Description | Make a key that is not on this host        |
-| Refuses     | no name, a name of more than 64 characters |
+|             |                                                  |
+| ----------- | ------------------------------------------------ |
+| Method      | create                                           |
+| Description | Make a key of the agent that is not on this host |
+| Refuses     | no name, a name of more than 64 characters       |
 
 ### Flags (1)
 
@@ -53,11 +53,11 @@ List, make and rotate the keys of osapi on this host.
 
 ## [osapi pki key rotate](../../usage/cli/pki/key/rotate.md)
 
-|             |                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------- |
-| Method      | rotate                                                                                 |
-| Description | Rotate the agent's keys, the controller's key, the key of a vault or the JetStream key |
-| Refuses     | no name, a name of more than 64 characters                                             |
+|             |                                                                  |
+| ----------- | ---------------------------------------------------------------- |
+| Method      | rotate                                                           |
+| Description | Rotate the agent's keys, the key of a vault or the JetStream key |
+| Refuses     | no name, a name of more than 64 characters                       |
 
 ### Flags (2)
 

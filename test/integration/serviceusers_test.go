@@ -23,16 +23,22 @@
 package integration_test
 
 import (
+	"context"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/signer"
 )
 
 // ServiceUsersSuite checks, as root, that each component of the suite's own
 // server runs as its own user under its real unit: osapi-nats,
-// osapi-controller and osapi.
+// osapi-controller, osapi-signer and osapi.
 type ServiceUsersSuite struct {
 	suite.Suite
 }
@@ -61,6 +67,10 @@ func (s *ServiceUsersSuite) TestUnitUser() {
 			unit: "osapi-controller", want: serviceUnits["osapi-controller"],
 		},
 		{
+			name: "when the signer runs, its process is osapi-signer",
+			unit: "osapi-signer", want: serviceUnits["osapi-signer"],
+		},
+		{
 			name: "when the agent runs, its process is osapi",
 			unit: "osapi-agent",
 			want: serviceUnits["osapi-agent"],
@@ -77,5 +87,67 @@ func (s *ServiceUsersSuite) TestUnitUser() {
 			s.Require().NoError(err)
 			s.Equal(tc.want, strings.TrimSpace(string(user)))
 		})
+	}
+}
+
+// TestSignerKeys: the signer holds the controller key, the build key and the
+// vault key, which the controller cannot read, and answers no process but the
+// controller (ADR 0044).
+func (s *ServiceUsersSuite) TestSignerKeys() {
+	if !serviceServer() {
+		s.T().
+			Skip("the signer runs under its real unit only as root, against the suite's own server, with osapi's NATS")
+	}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the controller started, its keys are in the key directory of the signer",
+			validateFunc: func() {
+				for _, f := range []string{"controller.skey", "build.skey", "vault-default.key"} {
+					s.FileExists(filepath.Join(install.SignerDir, f))
+				}
+				s.NoFileExists(filepath.Join(install.ControllerKeyDir, "controller.skey"))
+				s.NoFileExists(filepath.Join(install.ControllerKeyDir, "build.skey"))
+				s.NoFileExists(filepath.Join(install.ControllerDir, "secrets.key"))
+			},
+		},
+		{
+			name: "when the user of the controller reads a key of the signer, it is refused",
+			validateFunc: func() {
+				out, err := exec.Command("sudo", "-u", "osapi-controller", "cat",
+					filepath.Join(install.SignerDir, "controller.skey")).CombinedOutput()
+				s.Error(err)
+				s.Contains(string(out), "Permission denied")
+			},
+		},
+		{
+			name: "when a process that is not the controller asks the signer, it is refused",
+			validateFunc: func() {
+				c := &signer.Client{
+					Socket:  "/run/osapi-signer/signer.sock",
+					Timeout: 10 * time.Second,
+				}
+
+				_, err := c.Load(context.Background(), signer.ControllerKey, false)
+
+				s.ErrorIs(err, signer.ErrRefused)
+				s.ErrorContains(err, "is the user ID 0, not the controller")
+			},
+		},
+		{
+			name: "when the signer answered a request, its journal has the record",
+			validateFunc: func() {
+				out, err := exec.Command("journalctl", "-u", "osapi-signer", "--no-pager",
+					"-o", "cat").CombinedOutput()
+				s.Require().NoError(err)
+				s.Contains(string(out), "signer request")
+				s.Contains(string(out), "code=ok")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
 }

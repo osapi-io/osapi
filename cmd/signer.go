@@ -23,13 +23,20 @@ package cmd
 import (
 	"fmt"
 	"os/user"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/signer"
 )
 
 // signerDeps is what controller signer start uses.
@@ -60,7 +67,44 @@ func lookupUID(
 	return uint32(uid), nil
 }
 
+// controllerSignerAdoptCmd moves the keys that the controller kept in its
+// own state to the key directory of the signer, and gives them to the user
+// of the signer. The unit of the signer runs it as root before each start,
+// so an upgrade of a host keeps its keys. It reads the config of the
+// controller, whose audit log gets the entry of the move.
+var controllerSignerAdoptCmd = &cobra.Command{
+	Use:    "adopt",
+	Short:  "Move the keys of the controller to the key directory of the signer",
+	Hidden: true,
+	Args:   cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		owner, err := lookupUID(initsys.SignerUser)
+		if err != nil {
+			return fmt.Errorf("the user of the signer: %w", err)
+		}
+		g, err := user.LookupGroup(install.Admin)
+		if err != nil {
+			return fmt.Errorf("the group of the admin: %w", err)
+		}
+		gid, err := strconv.Atoi(g.Gid)
+		if err != nil {
+			return fmt.Errorf("the group ID of %s: %w", install.Admin, err)
+		}
+		keyDir := appConfig.Controller.PKI.KeyDir
+		moves := signer.Moves(filepath.Dir(keyDir), keyDir, appConfig.Signer.KeyDir)
+		moved, err := signer.Adopt(cmd.Context(), osfs.New(), moves, int(owner), gid)
+		if len(moved) > 0 {
+			audit.RecordLocal(cmd.Context(), localAudit, "signer.adopt", "signer",
+				"files="+strings.Join(moved, ","))
+		}
+
+		return err
+	},
+}
+
 func init() {
-	// The signer reads its own config, which the host can leave out.
+	clicommand.AddCommands(signercmd.Group, controllerSignerAdoptCmd)
+	// The signer reads its own config, which the host can leave out, and
+	// adopt reads the config of the controller.
 	optionalConfigCmds["osapi controller signer"] = true
 }

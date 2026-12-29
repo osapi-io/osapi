@@ -106,6 +106,7 @@ const (
 	cmdNATS       = "nats"
 	cmdController = "controller"
 	cmdSigner     = "signer"
+	cmdAdopt      = "adopt"
 	cmdAgent      = "agent"
 	cmdStart      = "start"
 	cmdRescue     = "rescue"
@@ -207,9 +208,9 @@ var natsAuth = config.NATSAuthDir(NATSKeyDir)
 // file that does not exist.
 var natsJetStream = filepath.Join(NATSKeyDir, "jetstream")
 
-// controllerPub is the public key of the controller, which the controller
-// makes in its key directory at its first start, and which the install
-// copies to the key directory of NATS.
+// controllerPub is the public key of the controller, which the signer makes
+// in its key directory at the first start of the controller, and which the
+// install copies to the key directory of NATS.
 const controllerPub = "controller.pub"
 
 // controllerAuth is the copy of the credentials of NATS that the
@@ -610,6 +611,9 @@ func controllerUnits(
 		Name: "osapi-" + signerUnit, Description: "osapi signer",
 		Args:   []string{bin, "-f", SignerConfig, cmdController, cmdSigner, cmdStart},
 		Header: header,
+		// Before each start, root moves the keys that an older install kept in
+		// the state of the controller to the signer, so an upgrade keeps them.
+		Prepare: []string{bin, "-f", ControllerConfig, cmdController, cmdSigner, cmdAdopt},
 		Sandbox: append([]string{"Type=notify"}, initsys.SignerSandbox()...),
 		PartOf:  controller,
 	}

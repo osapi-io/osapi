@@ -513,11 +513,12 @@ agents. The state bucket holds a record of the rotation at the key
 `pki.controller`. The `agent-follow` loop of each agent reads the record each 10
 seconds.
 
-1. `osapi client pki key rotate` (`POST /api/pki/key`), or
-   `osapi pki key rotate --name controller` on the controller's host, starts the
-   rotation. The controller makes the next key, `controller.next.key` and
-   `controller.next.pub` in `controller.pki.key_dir`. It then writes a record
-   with the current key and the next key. The current key signs the record.
+1. `osapi client pki key rotate` (`POST /api/pki/key`) starts the rotation. The
+   signer of the controller holds the key, so `osapi pki key rotate` on the host
+   refuses it. The controller asks the signer for the next key,
+   `controller.next.skey` and `controller.next.pub` in `signer.key_dir`. It then
+   writes a record with the current key and the next key, which the signer signs
+   with the current key.
 1. In 10 seconds, each agent reads the record. When the controller key that the
    agent has signed it, the agent keeps the next key in
    `enrolled-controller.next.pub`. From then on, it also accepts a job that the
@@ -569,12 +570,12 @@ wait for NATS before the switch. Thus a server that reads the record only every
 that no rotation record named. It keeps the controller's key as `controller.pub`
 and the next key as `controller.next.pub` in `nats.server.key_dir`, with
 mode 0644. It reads `controller.pub`, a copy of `controller.pub` of
-`controller.pki.key_dir`, again at each pass, also when it has a key. It takes a
-new key with no restart, so a server that missed a rotation gets the key again
-from `osapi cluster apply`. It writes the audit entry `controller_key.trust`
-with the fingerprint of the key, one time for each key: `controller.pub.trusted`
-has the last one. Each change of one of its key files has a span and an audit
-entry of the actor `system` and the user `nats`, with the file and no key.
+`signer.key_dir`, again at each pass, also when it has a key. It takes a new key
+with no restart, so a server that missed a rotation gets the key again from
+`osapi cluster apply`. It writes the audit entry `controller_key.trust` with the
+fingerprint of the key, one time for each key: `controller.pub.trusted` has the
+last one. Each change of one of its key files has a span and an audit entry of
+the actor `system` and the user `nats`, with the file and no key.
 
 A controller on a different host from NATS sends its key to NATS one time, as a
 request on `<namespace>.controller.key`, with a credential for one use that
@@ -629,8 +630,8 @@ check refuses a key that it does not know. Do these steps in this order, with no
 wait between them: refer to
 [Upgrade the fleet](../operate/fleet.md#upgrade-the-fleet).
 
-1. Upgrade the controller. It makes its key pair in `controller.pki.key_dir` at
-   its first start, and signs each job from then on.
+1. Upgrade the controller. At its first start, its signer makes the key pair of
+   the controller in `signer.key_dir`, and signs each job from then on.
 1. Upgrade each agent. At its first start, the agent makes its keys in
    `agent.pki.key_dir` (`/var/lib/osapi/agent/pki` by default), and asks to
    join. It takes no job until the controller admits it.
@@ -638,9 +639,9 @@ wait between them: refer to
    admit each machine with the fingerprint that `osapi pki key get --name agent`
    prints on it. Set `controller.pki.auto_admit` only on a test fleet.
 
-The agent and the controller have different key directories by default,
-`/var/lib/osapi/agent/pki` and `/var/lib/osapi/controller/pki`. An operator can
-set one directory for both. The controller keeps its own key pair as
+The agent and the signer of the controller have different key directories by
+default, `/var/lib/osapi/agent/pki` and `/var/lib/osapi/signer`. An operator can
+set one directory for both. The signer keeps the key pair of the controller as
 `controller.skey` and `controller.pub`. The agent keeps the key that the
 controller sent it as `enrolled-controller.pub`. Thus an agent that shares the
 directory of the controller does not take the controller's own `controller.pub`
@@ -665,7 +666,7 @@ as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
 
 | Key                                    | Type   | Default                                          | Environment                                  | Description                                                                                                                                                                                                                        |
 | -------------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controller.pki.key_dir`               | string | `/var/lib/osapi/controller/pki`                  | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory for controller keypair storage.                                                                                                                                                                                          |
+| `controller.pki.key_dir`               | string | `/var/lib/osapi/controller/pki`                  | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory of the files that the controller makes: its self-signed certificates, its token signing key and its pending audit entries. The signer keeps the controller key.                                                          |
 | `controller.pki.auto_admit`            | bool   | `false`                                          | `OSAPI_CONTROLLER_PKI_AUTO_ADMIT`            | Admit each machine that asks to join, with no operator (dev/test only).                                                                                                                                                            |
 | `controller.pki.rotation_grace_period` | string | `24h`                                            | `OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD` | Grace period during key rotation where both old and new keys are accepted. Go duration format.                                                                                                                                     |
 | `controller.pki.retired_key_lifetime`  | string | `168h`                                           | `OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME`  | How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format. |

@@ -303,7 +303,7 @@ func repoRoot() string {
 }
 
 func serverEnv() []string {
-	return append(
+	env := append(
 		os.Environ(),
 		fmt.Sprintf("OSAPI_NATS_SERVER_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_NATS_SERVER_STORE_DIR=%s", storeDir),
@@ -318,6 +318,13 @@ func serverEnv() []string {
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
 	)
+	// The signer of the server, as a process: under its real unit, it has the
+	// defaults.
+	if !serviceServer() {
+		env = append(env, signerEnv(tempDir)...)
+	}
+
+	return env
 }
 
 func clientEnv() []string {
@@ -347,6 +354,8 @@ func hostEnv() []string {
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),
+		// pki key list reads the keys that the signer holds.
+		fmt.Sprintf("OSAPI_SIGNER_KEY_DIR=%s", keyDirOf(tempDir, signerComponent)),
 	}
 }
 

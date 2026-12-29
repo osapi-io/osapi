@@ -191,6 +191,8 @@ func newFixture(
 		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_URL=https://127.0.0.1:%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=%s", tok),
 	)
+	// The signer of the fixture holds the keys of its controller.
+	f.env = append(f.env, signerEnv(dir)...)
 	t.Cleanup(f.stop)
 
 	return f
@@ -217,6 +219,17 @@ func (f *fixtureServer) boot() *fixtureProc {
 	if p := f.stopped(); p != nil {
 		return p
 	}
+	if err := startSigner(f.dir, func(args ...string) error {
+		f.start("signer", nil, args...)
+
+		return nil
+	}); err != nil {
+		if p := f.stopped(); p != nil {
+			return p
+		}
+		f.stop()
+		f.t.Fatal(err)
+	}
 	f.start("controller", nil, "controller", "start")
 	if p := f.waitReady(30 * time.Second); p != nil {
 		return p
@@ -229,14 +242,15 @@ func (f *fixtureServer) boot() *fixtureProc {
 	return nil
 }
 
-// trustController copies the controller's public key of the server in dir
-// to the key directory of its NATS, as osapi install does on a host. NATS
+// trustController copies the controller's public key of the server in dir,
+// which its signer makes, to the key directory of its NATS, as osapi install
+// does on a host. NATS
 // takes only a record that a controller key that it trusts signed, such as
 // the request of a rotation of its certificate.
 func trustController(
 	dir string,
 ) error {
-	key := filepath.Join(keyDirOf(dir, "controller"), "controller.pub")
+	key := filepath.Join(keyDirOf(dir, signerComponent), "controller.pub")
 	if !waitFor(30*time.Second, func() bool {
 		_, err := os.Stat(key)
 
@@ -510,11 +524,10 @@ func (f *fixtureServer) cliWith(
 	return f.cli(args...)
 }
 
-// writeConfig writes the suite's config into dir with the key file of the
-// default vault in dir too, and returns its path. The default key file is
-// /var/lib/osapi/controller/secrets.key, which only root may write: a fixture on the host
-// of a person, such as the lab's, and the suite's own server under a user
-// that is not root, need one of their own.
+// writeConfig writes the suite's config into dir, and returns its path. The
+// signer keeps the key of the default vault in its key directory, which the
+// environment of a fixture and of the suite's own server as a process names
+// in dir.
 //
 // A fixture's NATS server serves no metrics: the suite's own takes the
 // port.
@@ -535,13 +548,6 @@ func writeConfig(
 	if controller == nil {
 		controller = map[string]any{}
 		cfg["controller"] = controller
-	}
-	// The suite's own server under its real units as root keeps the
-	// default, which its unit can write.
-	if dir != tempDir || !serviceServer() {
-		controller["secrets"] = map[string]any{"vaults": []map[string]any{{
-			"name": "default", "type": "nats", "key_file": filepath.Join(dir, "secrets.key"),
-		}}}
 	}
 	if fixture {
 		nats, _ := cfg["nats"].(map[string]any)
