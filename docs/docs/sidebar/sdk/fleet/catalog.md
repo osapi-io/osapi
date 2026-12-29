@@ -104,7 +104,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Doc`        | `string`      | What the method does, in one line.                                                               |
 | `Group`      | `string`      | The endpoint group.                                                                              |
 | `Method`     | `string`      | The method.                                                                                      |
-| `Operation`  | `OperationID` | An operationId of an operation that needs a permission.                                          |
+| `Operation`  | `OperationID` | An operationId of an operation that needs a permission: one of osapi, or one of an extension.    |
 | `Permission` | `Permission`  | A permission, as resource:verb: one of osapi, or one of an extension, as <vendor>.<name>:<verb>. |
 
 ### CatalogEndpoint
@@ -128,7 +128,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `HttpMethod` | `string`          | The HTTP method of its route.                                                                    |
 | `Long`       | `string`          | The rest of its help.                                                                            |
 | `Name`       | `string`          | The method.                                                                                      |
-| `Operation`  | `OperationID`     | An operationId of an operation that needs a permission.                                          |
+| `Operation`  | `OperationID`     | An operationId of an operation that needs a permission: one of osapi, or one of an extension.    |
 | `Path`       | `string`          | The path of its route.                                                                           |
 | `Permission` | `Permission`      | A permission, as resource:verb: one of osapi, or one of an extension, as <vendor>.<name>:<verb>. |
 
@@ -186,7 +186,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field        | Type          | Description                                                                                      |
 | ------------ | ------------- | ------------------------------------------------------------------------------------------------ |
-| `ID`         | `OperationID` | An operationId of an operation that needs a permission.                                          |
+| `ID`         | `OperationID` | An operationId of an operation that needs a permission: one of osapi, or one of an extension.    |
 | `Permission` | `Permission`  | A permission, as resource:verb: one of osapi, or one of an extension, as <vendor>.<name>:<verb>. |
 
 ### CatalogResponse
@@ -251,7 +251,8 @@ A `string`, one of `read`, `write`, `action`.
 
 ### OperationID
 
-An operationId of an operation that needs a permission.
+An operationId of an operation that needs a permission: one of osapi, or one of
+an extension.
 
 A `string`, one of `AdmitMachine`, `ApproveExtension`, `CreateBuildKey`,
 `DeleteCluster`, `DeleteFileByName`, `DeleteJobByID`, `DeleteMachine`,

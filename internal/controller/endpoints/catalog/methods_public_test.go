@@ -22,10 +22,12 @@ package catalog_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/area"
@@ -213,6 +215,9 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 	s.NoError(doc.Components.Schemas["Permission"].Value.VisitJSON("acme.hello:read"))
 	s.Error(doc.Components.Schemas["Permission"].Value.VisitJSON("helth:read"))
 	ids := enum("OperationID")
+	// And the operations of an extension, which are in Pascal case too.
+	s.NoError(doc.Components.Schemas["OperationID"].Value.VisitJSON("GetAcmeGreetList"))
+	s.Error(doc.Components.Schemas["OperationID"].Value.VisitJSON("get-catalog"))
 	s.Len(ids, len(authtoken.Operations()))
 	s.Contains(ids, "GetCatalog")
 	s.True(slices.IsSorted(ids))
@@ -221,6 +226,30 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 	kinds := enum("MethodKind")
 	s.Len(kinds, len(types.MethodKind("").Values()))
 	s.Contains(kinds, string(types.KindAction))
+}
+
+// TestSpecOfAnExtension: the catalog of a build with an extension agrees
+// with the full spec, with the permission and the operations of the
+// extension. The integration suite checks each answer against the full spec.
+func (s *MethodsPublicTestSuite) TestSpecOfAnExtension() {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/gen/api.yaml")
+	s.Require().NoError(err)
+	g := greet()
+	endpoint.Register(g)
+	defer endpoint.Unregister(g.Name)
+
+	got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+	s.Require().NoError(err)
+	data, err := json.Marshal(got)
+	s.Require().NoError(err)
+	var body any
+	s.Require().NoError(json.Unmarshal(data, &body))
+
+	s.Contains(string(data), `"GetAcmeGreetList"`)
+	s.Contains(string(data), `"acme.greet:read"`)
+	s.NoError(
+		doc.Components.Schemas["CatalogResponse"].Value.VisitJSON(body, openapi3.MultiErrors()),
+	)
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

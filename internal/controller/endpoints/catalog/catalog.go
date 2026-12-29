@@ -46,7 +46,9 @@ var Group = endpoint.Register(endpoint.Define(
 		"A permission, as resource:verb: one of osapi, or one of an extension, as "+
 			"<vendor>.<name>:<verb>.",
 	),
-	endpoint.Doc[OperationID]("An operationId of an operation that needs a permission."),
+	endpoint.Doc[OperationID](
+		"An operationId of an operation that needs a permission: one of osapi, or one of an extension.",
+	),
 	endpoint.Doc[types.MethodKind](
 		"What a method does to a host, by the verb of its permission: read, write or action.",
 	),

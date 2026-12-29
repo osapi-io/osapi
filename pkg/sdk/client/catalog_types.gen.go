@@ -115,7 +115,8 @@ type CatalogControllerMethod struct {
 	// The method.
 	Method string `json:"method"`
 
-	// An operationId of an operation that needs a permission.
+	// An operationId of an operation that needs a permission: one of osapi, or one
+	// of an extension.
 	Operation OperationID `json:"operation"`
 
 	// A permission, as resource:verb: one of osapi, or one of an extension, as
@@ -164,7 +165,8 @@ type CatalogEndpointMethod struct {
 	// The method.
 	Name string `json:"name"`
 
-	// An operationId of an operation that needs a permission.
+	// An operationId of an operation that needs a permission: one of osapi, or one
+	// of an extension.
 	Operation OperationID `json:"operation"`
 
 	// The path of its route.
@@ -285,7 +287,8 @@ type CatalogMethod struct {
 
 // CatalogOperation is the CatalogOperation of the spec.
 type CatalogOperation struct {
-	// An operationId of an operation that needs a permission.
+	// An operationId of an operation that needs a permission: one of osapi, or one
+	// of an extension.
 	ID OperationID `json:"id"`
 
 	// A permission, as resource:verb: one of osapi, or one of an extension, as
@@ -371,7 +374,8 @@ type CatalogTarget struct {
 	Value string `json:"value"`
 }
 
-// OperationID: An operationId of an operation that needs a permission.
+// OperationID: An operationId of an operation that needs a permission: one of
+// osapi, or one of an extension.
 type OperationID string
 
 // The values of OperationID.

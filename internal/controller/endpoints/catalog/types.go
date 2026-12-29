@@ -32,8 +32,8 @@ import (
 type GetInput struct{}
 
 // OperationID is the operationId of an operation of the API, such as
-// GetAgents. Its schema is an enum of each operation that needs a
-// permission.
+// GetAgents. Its schema takes each operation of osapi that needs a
+// permission, or the operation of an extension.
 type OperationID string
 
 // Values are each operation that needs a permission, in order.
@@ -53,6 +53,11 @@ func (id OperationID) Valid() bool {
 
 	return ok
 }
+
+// Pattern is the form of the operationId of an operation of an extension,
+// such as GetAcmeGreetList, which Values does not list: the extensions of a
+// build are not known when osapi is built. An operationId is in Pascal case.
+func (OperationID) Pattern() string { return `^[A-Z][A-Za-z0-9]*$` }
 
 // Response is what the UI reads from the controller after sign-in:
 // the behaviors, the areas, the permissions and the roles, the permission
