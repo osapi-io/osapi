@@ -77,8 +77,9 @@ const (
 
 // The attributes of a span of a delivery, and the label of a metric.
 const (
-	attrSink = "osapi.audit.sink"
-	attrType = "osapi.audit.sink.type"
+	attrSink   = "osapi.audit.sink"
+	attrType   = "osapi.audit.sink.type"
+	attrResult = "osapi.audit.sink.result"
 )
 
 // StateKey is the key of the status of the sink name in the state bucket:
@@ -129,7 +130,7 @@ type Options struct {
 	Hostname string
 	// Config is controller.audit.
 	Config config.ControllerAudit
-	// Meter records the backlog and the failures. Nil records nothing.
+	// Meter records what each sink sends. Nil records nothing.
 	Meter metric.Meter
 }
 
@@ -250,7 +251,9 @@ type Runner struct {
 	retryMin time.Duration
 	retryMax time.Duration
 	behind   uint64
-	failures metric.Int64Counter
+	// The instruments of what each sink sends.
+	failures, entries, bytes, batches, retries metric.Int64Counter
+	delivery                                   metric.Float64Histogram
 
 	// mu holds prev, the condition of the last call of Conditions.
 	mu   sync.Mutex
@@ -349,18 +352,39 @@ func (r *Runner) secret(
 	return r.opts.Resolve(ctx, parsed)
 }
 
-// instruments makes the counter of the failures, and the gauge of the
-// backlog of each sink, which reads the consumer of each sink at each
-// collection.
+// instruments makes the instruments of what each sink sends: the counters
+// of the entries, the bytes, the batches, the failures and the retries, the
+// histogram of the time of a try, and the gauges of the backlog, from the
+// consumer of each sink, and of the last delivery, from its status, which
+// read NATS at each collection. Each has the name and the type of the sink,
+// and nothing of an entry.
 func (r *Runner) instruments() {
 	meter := r.opts.Meter
 	if meter == nil {
 		meter = noop.NewMeterProvider().Meter(tracerName)
 	}
+	for _, c := range []struct {
+		to *metric.Int64Counter
+		i  instruments.Instrument
+	}{
+		{&r.failures, instruments.AuditSinkFailures},
+		{&r.entries, instruments.AuditSinkEntries},
+		{&r.bytes, instruments.AuditSinkBytes},
+		{&r.batches, instruments.AuditSinkBatches},
+		{&r.retries, instruments.AuditSinkRetries},
+	} {
+		//nolint:errcheck // an instrument with a valid name does not fail
+		*c.to, _ = meter.Int64Counter(
+			c.i.Name,
+			metric.WithDescription(c.i.Doc),
+			metric.WithUnit(c.i.Unit),
+		)
+	}
 	//nolint:errcheck // an instrument with a valid name does not fail
-	r.failures, _ = meter.Int64Counter(
-		instruments.AuditSinkFailures.Name,
-		metric.WithDescription(instruments.AuditSinkFailures.Doc),
+	r.delivery, _ = meter.Float64Histogram(
+		instruments.AuditSinkDelivery.Name,
+		metric.WithDescription(instruments.AuditSinkDelivery.Doc),
+		metric.WithUnit(instruments.AuditSinkDelivery.Unit),
 	)
 	//nolint:errcheck // a gauge with a valid name does not fail
 	_, _ = meter.Int64ObservableGauge(
@@ -373,15 +397,40 @@ func (r *Runner) instruments() {
 					continue
 				}
 				o.Observe(
-					int64(backlog(info)), //nolint:gosec // a backlog fits an int64
-					metric.WithAttributes(
-						attribute.String(instruments.AuditSinkBacklog.Labels[0], s.name),
-					),
-				)
+					int64(backlog(info)),
+					r.labels(s),
+				) //nolint:gosec // a backlog fits an int64
 			}
 
 			return nil
 		}),
+	)
+	//nolint:errcheck // a gauge with a valid name does not fail
+	_, _ = meter.Float64ObservableGauge(
+		instruments.AuditSinkLastDelivery.Name,
+		metric.WithDescription(instruments.AuditSinkLastDelivery.Doc),
+		metric.WithUnit(instruments.AuditSinkLastDelivery.Unit),
+		metric.WithFloat64Callback(func(ctx context.Context, o metric.Float64Observer) error {
+			for _, s := range r.sinks {
+				rec, err := r.read(ctx, s.name)
+				if err != nil || rec.DeliveredAt.IsZero() {
+					continue
+				}
+				o.Observe(float64(rec.DeliveredAt.UnixNano())/float64(time.Second), r.labels(s))
+			}
+
+			return nil
+		}),
+	)
+}
+
+// labels are the labels of a value of s: its name and its type.
+func (r *Runner) labels(
+	s *delivery,
+) metric.MeasurementOption {
+	return metric.WithAttributes(
+		attribute.String(instruments.AuditSinkEntries.Labels[0], s.name),
+		attribute.String(instruments.AuditSinkEntries.Labels[1], s.typ),
 	)
 }
 
@@ -689,8 +738,7 @@ func (r *Runner) deliver(
 			return
 		}
 		delay := r.backoff(attempt)
-		r.failures.Add(ctx, 1, metric.WithAttributes(
-			attribute.String(instruments.AuditSinkFailures.Labels[0], s.name)))
+		r.failures.Add(ctx, 1, r.labels(s))
 		r.log.Warn("a delivery to an audit sink failed",
 			slog.String("sink", s.name), slog.String("error", err.Error()),
 			slog.Duration("retry_in", delay))
@@ -739,7 +787,8 @@ func (r *Runner) hold(
 }
 
 // attempt is one delivery of items to s, in its own span, within the
-// timeout of a delivery.
+// timeout of a delivery. It records the time of the try, a retry after the
+// first try, and the entries, the bytes and the batch that the sink took.
 func (r *Runner) attempt(
 	ctx context.Context,
 	s *delivery,
@@ -765,9 +814,27 @@ func (r *Runner) attempt(
 		), //nolint:gosec // a sequence fits an int64
 		attribute.Int("osapi.audit.attempt", n),
 	)
-	ctx, cancel := context.WithTimeout(ctx, r.timeout)
-	err := s.send(ctx, items)
+	start := time.Now()
+	sendCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	err := s.send(sendCtx, items)
 	cancel()
+	labels := r.labels(s)
+	r.delivery.Record(ctx, time.Since(start).Seconds(), labels)
+	if n > 1 {
+		r.retries.Add(ctx, 1, labels)
+	}
+	result := "failed"
+	if err == nil {
+		result = "delivered"
+		size := 0
+		for _, e := range items {
+			size += len(e.JSON)
+		}
+		r.entries.Add(ctx, int64(len(items)), labels)
+		r.bytes.Add(ctx, int64(size), labels)
+		r.batches.Add(ctx, 1, labels)
+	}
+	span.SetAttributes(attribute.String(attrResult, result))
 
 	return opspan.End(span, err)
 }

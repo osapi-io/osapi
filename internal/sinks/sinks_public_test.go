@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -39,6 +40,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -983,6 +985,70 @@ func (s *SinkPublicTestSuite) TestStart() {
 				s.NotContains(log.String(), "token=abc")
 			},
 		},
+		{
+			name: "when a sink delivers its telemetry counts what it sent, with no secret and no entry",
+			run: func(*gomock.Controller) {
+				recorder := tracetest.NewSpanRecorder()
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+				)
+				defer otel.SetTracerProvider(previous)
+				reader := sdkmetric.NewManualReader()
+				mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+				h := newHookServer(s.T(), func(n int) int {
+					if n == 0 {
+						return http.StatusInternalServerError
+					}
+					return http.StatusOK
+				})
+				r := s.runner(settings(h.spec("siem")), nil, nil, mp)
+				s.publish(2)
+				s.Require().NoError(r.Start(context.Background()))
+				s.Eventually(
+					func() bool { return len(h.seqs()) >= 2 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				r.Stop()
+
+				// The two entries as the sink got them, in its one batch.
+				size := len(h.taken()[1].body) - len(`{"entries":[,]}`)
+				got := sinkMetrics(s, reader)
+				s.Equal(map[string]float64{
+					"audit_sink_entries_total":    2,
+					"audit_sink_bytes_total":      float64(size),
+					"audit_sink_batches_total":    1,
+					"audit_sink_failures_total":   1,
+					"audit_sink_retries_total":    1,
+					"audit_sink_delivery_seconds": 2,
+					"audit_sink_backlog":          0,
+				}, withoutTime(got.values))
+				s.InDelta(
+					float64(time.Now().Unix()),
+					got.values["audit_sink_last_delivery_timestamp_seconds"],
+					60,
+				)
+				s.Equal([]string{"siem", "webhook"}, got.labels)
+
+				var results []string
+				var values []string
+				for _, sp := range recorder.Ended() {
+					for _, kv := range sp.Attributes() {
+						values = append(values, kv.Value.String())
+						if string(kv.Key) == "osapi.audit.sink.result" {
+							results = append(results, kv.Value.AsString())
+						}
+					}
+				}
+				s.Equal([]string{"failed", "delivered"}, results)
+				for _, v := range append(values, got.labels...) {
+					for _, banned := range []string{hookKey, "token=abc", "cert-", "cert.create"} {
+						s.NotContains(v, banned)
+					}
+				}
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -990,6 +1056,69 @@ func (s *SinkPublicTestSuite) TestStart() {
 			tt.run(gomock.NewController(s.T()))
 		})
 	}
+}
+
+// metricsOf are the metrics of the sinks: the sum of the values of each, or
+// the count of a histogram, and each label value, sorted, once.
+type metricsOf struct {
+	values map[string]float64
+	labels []string
+}
+
+// sinkMetrics are the metrics of the sinks that reader collects.
+func sinkMetrics(
+	s *SinkPublicTestSuite,
+	reader *sdkmetric.ManualReader,
+) metricsOf {
+	var rm metricdata.ResourceMetrics
+	s.Require().NoError(reader.Collect(context.Background(), &rm))
+	out := metricsOf{values: map[string]float64{}}
+	var attrs []attribute.Set
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			switch d := m.Data.(type) {
+			case metricdata.Sum[int64]:
+				for _, dp := range d.DataPoints {
+					out.values[m.Name] += float64(dp.Value)
+					attrs = append(attrs, dp.Attributes)
+				}
+			case metricdata.Gauge[int64]:
+				for _, dp := range d.DataPoints {
+					out.values[m.Name] += float64(dp.Value)
+					attrs = append(attrs, dp.Attributes)
+				}
+			case metricdata.Gauge[float64]:
+				for _, dp := range d.DataPoints {
+					out.values[m.Name] += dp.Value
+					attrs = append(attrs, dp.Attributes)
+				}
+			case metricdata.Histogram[float64]:
+				for _, dp := range d.DataPoints {
+					out.values[m.Name] += float64(dp.Count)
+					attrs = append(attrs, dp.Attributes)
+				}
+			}
+		}
+	}
+	for _, set := range attrs {
+		for _, kv := range set.ToSlice() {
+			out.labels = append(out.labels, kv.Value.AsString())
+		}
+	}
+	slices.Sort(out.labels)
+	out.labels = slices.Compact(out.labels)
+
+	return out
+}
+
+// withoutTime is values with no time of a last delivery, which changes.
+func withoutTime(
+	values map[string]float64,
+) map[string]float64 {
+	out := maps.Clone(values)
+	delete(out, "audit_sink_last_delivery_timestamp_seconds")
+
+	return out
 }
 
 // failures is the sum of the counter of the failures of the sinks.

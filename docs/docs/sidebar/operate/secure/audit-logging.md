@@ -352,9 +352,7 @@ that did not get it. A delivery that fails is tried again after
 
 The controller sets the condition `AuditSinkBehind` while a sink has
 `controller.audit.behind` entries or more to send. Its reason names each such
-sink. `osapi_audit_sink_backlog` is the backlog of each sink, and
-`osapi_audit_sink_failures_total` counts the deliveries that failed, each with
-the label `osapi_audit_sink`.
+sink.
 
 A webhook posts each batch as one JSON document. Each entry is the entry that
 the stream keeps, with `seq`, its sequence in the stream. A gap in `seq` is an
@@ -446,13 +444,37 @@ osapi client audit sink list --json
 
 Refer to [sink list](../../usage/cli/client/audit/sink/list.md) for the output.
 
+### What a sink sends
+
+The metrics of the controller measure what each sink sends, each with the labels
+`osapi_audit_sink` and `osapi_audit_sink_type`:
+
+| Metric                                             | Is                                                                |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| `osapi_audit_sink_entries_total`                   | the entries that the sink took                                    |
+| `osapi_audit_sink_bytes_total`                     | the bytes of those entries, as JSON                               |
+| `osapi_audit_sink_batches_total`                   | the batches that the sink took                                    |
+| `osapi_audit_sink_failures_total`                  | each try of a delivery that failed                                |
+| `osapi_audit_sink_retries_total`                   | each try of a batch after its first try                           |
+| `osapi_audit_sink_delivery_seconds`                | the time of each try, as a histogram                              |
+| `osapi_audit_sink_backlog`                         | the entries that the sink did not take yet                        |
+| `osapi_audit_sink_last_delivery_timestamp_seconds` | the time of the last delivery that the sink took, in Unix seconds |
+
+The bytes are of the entries as JSON, so the count is the same for each type of
+sink. An alert on `time() - osapi_audit_sink_last_delivery_timestamp_seconds`
+finds a sink that stopped.
+
 ### Audit and spans
 
-Each delivery is a span, `audit.sink.deliver`, with the sink, its type, the
-number of entries, the first and the last `seq` and the attempt. The span and
-the log have no secret and no query of a URL. A delivery writes no audit entry,
-because each one would be a new entry to deliver. The make and the delete of the
-consumer of a sink write `audit_sink.create` and `audit_sink.delete`.
+Each try of a delivery is a span, `audit.sink.deliver`, with the sink, its type,
+the number of entries, the first and the last `seq`, the attempt, and
+`osapi.audit.sink.result`, `delivered` or `failed`. A batch that the filter
+leaves empty sends nothing and has no span. No span attribute and no metric
+label has a secret, the query of a URL or the content of an entry, and a test
+checks it. A delivery writes no audit entry: it changes no state of osapi, and
+each entry of a delivery would be a new entry to deliver. The make and the
+delete of the consumer of a sink write `audit_sink.create` and
+`audit_sink.delete`.
 
 ## Retention
 
