@@ -369,7 +369,8 @@ func (a *Agent) handleJobMessage(
 	defer func() {
 		// A job given back is not a failure: another agent runs it.
 		if errors.Is(err, errGivenBack) {
-			opspan.End(span, nil)
+			//nolint:errcheck // End returns the nil that it gets
+			_ = opspan.End(span, nil)
 
 			return
 		}
