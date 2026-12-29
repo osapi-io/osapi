@@ -47,9 +47,17 @@ func UnitProperties(
 	}
 	cmd := argv[end+1:]
 	unit := ""
+	// systemd removes a unit when it ends, also when it failed, so no unit
+	// stays when the broker does not release it (CollectMode, systemd 236).
+	// Each exit code is a success to systemd, so a unit that exits with a
+	// code that is not 0 stays, by RemainAfterExit, until the broker read
+	// its exit and released it (SuccessExitStatus, systemd 236). Only a
+	// unit that a signal or its RuntimeMaxSec ended fails, and goes at once.
 	props := []Property{
 		{Name: "Description", Value: strings.Join(cmd, " ")},
 		{Name: "RemainAfterExit", Value: true},
+		{Name: "CollectMode", Value: "inactive-or-failed"},
+		{Name: "SuccessExitStatus", Value: exitStatusSet{Status: exitCodes(), Signal: []int32{}}},
 	}
 	for _, a := range argv[:end] {
 		switch {
@@ -83,6 +91,23 @@ func UnitProperties(
 	exec := []execCommand{{Path: cmd[0], Argv: args, IgnoreFailure: false}}
 
 	return unit, append(props, Property{Name: "ExecStart", Value: exec}), nil
+}
+
+// exitStatusSet is SuccessExitStatus, the signature (aiai): the exit codes
+// and the signals that systemd takes as a success.
+type exitStatusSet struct {
+	Status []int32
+	Signal []int32
+}
+
+// exitCodes is each exit code but 0, which is a success already: 1 to 255.
+func exitCodes() []int32 {
+	codes := make([]int32, 0, 255)
+	for c := int32(1); c <= 255; c++ {
+		codes = append(codes, c)
+	}
+
+	return codes
 }
 
 // execCommand is one command of ExecStart, the signature (sasb).
