@@ -731,6 +731,12 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 	// shared is the consumer of _any, which sets its max waiting.
 	shared := cfg
 	shared.MaxWaiting = 10000
+	// lower is the config of an agent with a lower max waiting than the
+	// consumer has, and kept is that config with the value of the consumer.
+	lower := cfg
+	lower.MaxWaiting = 100
+	kept := cfg
+	kept.MaxWaiting = 512
 
 	tests := []struct {
 		name         string
@@ -785,7 +791,7 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 			},
 		},
 		{
-			name:      "when the max waiting changed the consumer is made again",
+			name:      "when the max waiting is higher the consumer is made again",
 			withStore: true,
 			config:    &shared,
 			setupMocks: func(store *jobmocks.MockConsumerStore) {
@@ -801,6 +807,51 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 						Return(nil),
 					s.mockNATSClient.EXPECT().
 						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", shared).
+						Return(nil),
+				)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the max waiting of the consumer is higher the consumer keeps it",
+			withStore: true,
+			config:    &lower,
+			setupMocks: func(store *jobmocks.MockConsumerStore) {
+				gomock.InOrder(
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", lower).
+						Return(errors.New("max waiting can not be updated")),
+					store.EXPECT().
+						ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
+						Return(existing(jetstream.DeliverNewPolicy), nil),
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", kept).
+						Return(nil),
+				)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the deliver policy changed the new consumer keeps the higher max waiting",
+			withStore: true,
+			config:    &lower,
+			setupMocks: func(store *jobmocks.MockConsumerStore) {
+				gomock.InOrder(
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", lower).
+						Return(refused),
+					store.EXPECT().
+						ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
+						Return(existing(jetstream.DeliverAllPolicy), nil),
+					store.EXPECT().
+						ConsumerDelete(gomock.Any(), "test-stream", "test-consumer").
+						Return(nil),
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", kept).
 						Return(nil),
 				)
 			},

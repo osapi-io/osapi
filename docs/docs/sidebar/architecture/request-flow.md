@@ -102,9 +102,13 @@ the agent.
 
 NATS does not change the deliver policy or the max waiting of a consumer that
 exists. When the agent finds a consumer with a different deliver policy, such as
-one that an earlier version made, or with a different max waiting, it removes
-the consumer, makes it again and logs a warning. Thus an upgraded agent gets its
-consumers with no operator action.
+one that an earlier version made, or with a lower max waiting, it removes the
+consumer, makes it again and logs a warning. Thus an upgraded agent gets its
+consumers with no operator action. The agents share the consumers of `_any`, so
+a consumer keeps the highest max waiting of the agents. An agent with a lower
+value uses the consumer as it is. Thus agents with different values do not
+remove the consumer of each other. To lower the value, set it on each agent,
+then delete the consumer.
 
 If the agent cannot make or bind a consumer, for example when the stream has its
 maximum number of consumers, it reports the `ConsumersUnavailable` condition and

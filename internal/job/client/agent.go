@@ -215,10 +215,15 @@ func (c *Client) GetJobData(
 // NATS refuses to change the deliver policy or the max waiting of a
 // consumer that exists. When the update fails and the existing consumer has
 // a different deliver policy, such as a consumer that an earlier build made,
-// or a different max waiting that consumerConfig sets, the client removes it
-// and makes it again with consumerConfig. Thus an upgraded agent gets its
+// or a lower max waiting than consumerConfig sets, the client removes it and
+// makes it again with consumerConfig. Thus an upgraded agent gets its
 // consumers without a person. The new consumer starts at its own deliver
 // policy, not at the position of the old one.
+//
+// The agents share the consumer of _any, so the consumer keeps the highest
+// max waiting of them: when the existing value is higher, the client updates
+// the consumer with that value and does not remove it. Agents with
+// different values thus do not remove the consumer of each other.
 func (c *Client) CreateOrUpdateConsumer(
 	ctx context.Context,
 	streamName string,
@@ -236,8 +241,14 @@ func (c *Client) CreateOrUpdateConsumer(
 	}
 	old := existing.Config
 	// A max waiting of 0 is the default of NATS, which the consumer has.
-	waiting := consumerConfig.MaxWaiting != 0 && old.MaxWaiting != consumerConfig.MaxWaiting
-	if old.DeliverPolicy == consumerConfig.DeliverPolicy && !waiting {
+	if consumerConfig.MaxWaiting != 0 && consumerConfig.MaxWaiting < old.MaxWaiting {
+		consumerConfig.MaxWaiting = old.MaxWaiting
+		if old.DeliverPolicy == consumerConfig.DeliverPolicy {
+			return c.natsClient.ConsumerCreateOrUpdate(ctx, streamName, consumerConfig)
+		}
+	}
+	higher := consumerConfig.MaxWaiting > old.MaxWaiting
+	if old.DeliverPolicy == consumerConfig.DeliverPolicy && !higher {
 		return err
 	}
 
