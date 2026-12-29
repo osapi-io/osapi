@@ -189,6 +189,15 @@ func (s *SinkPublicTestSuite) runner(
 	return s.runnerOn(s.nc, state, c, w, log, meter)
 }
 
+// controller is a runner of c on a client of its own, as each controller has
+// one. nats-client keeps the pin of a consumer in its handle, so two runners
+// on one client share the pin.
+func (s *SinkPublicTestSuite) controller(
+	c config.ControllerAudit,
+) *sink.Runner {
+	return s.runnerOn(s.client("osapi"), state, c, nil, nil, nil)
+}
+
 // runnerOn is runner with nc as its client and bucket as its state bucket.
 func (s *SinkPublicTestSuite) runnerOn(
 	nc sink.NATS,
@@ -425,8 +434,8 @@ func (s *SinkPublicTestSuite) TestStart() {
 					&natsclient.Options{URLs: []string{s.url}},
 				)
 				err := s.runnerOn(nc, state, settings(), nil, nil, nil).Start(context.Background())
-				s.Require().Error(err)
-				s.Contains(err.Error(), "the audit sinks:")
+				s.ErrorIs(err, natsclient.ErrNotConnected)
+				s.Contains(err.Error(), "list the consumers of the audit stream")
 			},
 		},
 		{
@@ -470,7 +479,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 				s.Require().NoError(err)
 				err = r.Start(context.Background())
 				s.Require().Error(err)
-				s.Contains(err.Error(), "read the audit stream")
+				s.Contains(err.Error(), "list the consumers of the audit stream")
 			},
 		},
 		{
@@ -556,15 +565,29 @@ func (s *SinkPublicTestSuite) TestStart() {
 				nc.Close()
 				close(h.hold)
 				s.Eventually(func() bool {
+					return strings.Contains(log.String(), "a pull of an audit sink failed")
+				}, 10*time.Second, 20*time.Millisecond)
+				r.Stop()
+				s.Contains(log.String(), "the ack of a batch of an audit sink failed")
+				s.Contains(log.String(), "the status of an audit sink is not read")
+			},
+		},
+		{
+			name: "when the consumer of a sink is deleted the runner says so until Stop",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), ok)
+				var log lockedBuffer
+				r := s.runnerOn(s.nc, state, settings(h.spec("siem")), nil, &log, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Require().NoError(s.nc.ConsumerDelete(context.Background(), stream, "sink-siem"))
+
+				s.Eventually(func() bool {
 					return strings.Contains(
 						log.String(),
 						"the consumer of an audit sink does not read",
 					)
 				}, 10*time.Second, 20*time.Millisecond)
-				r.Stop()
-				s.Contains(log.String(), "a pull of an audit sink failed")
-				s.Contains(log.String(), "the ack of a batch of an audit sink failed")
-				s.Contains(log.String(), "the status of an audit sink is not read")
 			},
 		},
 		{
@@ -572,7 +595,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 			run: func(*gomock.Controller) {
 				h := newHookServer(s.T(), ok)
 				c := settings(h.spec("siem"))
-				a, b := s.runner(c, nil, nil, nil), s.runner(c, nil, nil, nil)
+				a, b := s.controller(c), s.controller(c)
 				s.Require().NoError(a.Start(context.Background()))
 				defer a.Stop()
 				s.Require().NoError(b.Start(context.Background()))
@@ -605,7 +628,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 				// The pin ends after 300ms with no pull. The waits after a
 				// failure are 300ms, 600ms and 1.2s.
 				c := pinSettings(h.spec("siem"))
-				a, b := s.runner(c, nil, nil, nil), s.runner(c, nil, nil, nil)
+				a, b := s.controller(c), s.controller(c)
 				s.Require().NoError(a.Start(context.Background()))
 				defer a.Stop()
 				s.Require().NoError(b.Start(context.Background()))
@@ -642,7 +665,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 					return http.StatusOK
 				})
 				c := pinSettings(h.spec("siem"))
-				a := s.runner(c, nil, nil, nil)
+				a := s.controller(c)
 				s.Require().NoError(a.Start(context.Background()))
 				s.publish(1)
 				s.Eventually(
@@ -651,7 +674,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 					20*time.Millisecond,
 				)
 				a.Stop()
-				b := s.runner(c, nil, nil, nil)
+				b := s.controller(c)
 				s.Require().NoError(b.Start(context.Background()))
 				defer b.Stop()
 				down.Store(false)

@@ -90,9 +90,17 @@ type NATS interface {
 	ConsumerCreateOrUpdate(ctx context.Context, stream string, cfg jetstream.ConsumerConfig) error
 	ConsumerInfo(ctx context.Context, stream string, name string) (*jetstream.ConsumerInfo, error)
 	ConsumerDelete(ctx context.Context, stream string, name string) error
+	ConsumerNames(ctx context.Context, stream string) ([]string, error)
+	ConsumerFetch(
+		ctx context.Context,
+		stream string,
+		name string,
+		count int,
+		wait time.Duration,
+		group string,
+	) ([]jetstream.Msg, error)
 	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
 	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
-	JetStream() (jetstream.JetStream, error)
 }
 
 // Options are what the sinks of a controller use.
@@ -356,18 +364,14 @@ func (r *Runner) consumerConfig(
 func (r *Runner) Start(
 	ctx context.Context,
 ) error {
-	js, err := r.opts.NATS.JetStream()
-	if err != nil {
-		return fmt.Errorf("the audit sinks: %w", err)
-	}
-	if err := r.ensure(ctx, js); err != nil {
+	if err := r.ensure(ctx); err != nil {
 		return err
 	}
 	// The deliveries outlive the ctx of the start: only Stop ends them.
 	run, stop := context.WithCancel(context.WithoutCancel(ctx))
 	r.stop = stop
 	for _, s := range r.sinks {
-		r.done.Go(func() { r.follow(run, js, s) })
+		r.done.Go(func() { r.follow(run, s) })
 	}
 
 	return nil
@@ -387,21 +391,16 @@ func (r *Runner) Stop() {
 // makes or deletes is an audit entry.
 func (r *Runner) ensure(
 	ctx context.Context,
-	js jetstream.JetStream,
 ) error {
-	stream, err := js.Stream(ctx, r.opts.Stream)
+	names, err := r.opts.NATS.ConsumerNames(ctx, r.opts.Stream)
 	if err != nil {
-		return fmt.Errorf("read the audit stream: %w", err)
+		return fmt.Errorf("list the consumers of the audit stream: %w", err)
 	}
 	existing := map[string]bool{}
-	names := stream.ConsumerNames(ctx)
-	for name := range names.Name() {
+	for _, name := range names {
 		if strings.HasPrefix(name, consumerPrefix) {
 			existing[name] = true
 		}
-	}
-	if err := names.Err(); err != nil {
-		return fmt.Errorf("list the consumers of the audit stream: %w", err)
 	}
 	for _, s := range r.sinks {
 		name := consumerName(s.name)
@@ -460,65 +459,37 @@ func (r *Runner) record(
 	}
 }
 
-// follow pulls each batch of the consumer of s and delivers it, until ctx
-// ends. A pull that fails waits for the wait of a pull, then pulls again.
+// follow pulls each batch of the consumer of s, up to batch entries within
+// wait, and delivers it, until ctx ends. A pull that fails waits for the
+// wait of a pull, then pulls again.
 func (r *Runner) follow(
 	ctx context.Context,
-	js jetstream.JetStream,
 	s *sink,
 ) {
-	var cons jetstream.Consumer
 	for ctx.Err() == nil {
-		if cons == nil {
-			c, err := js.Consumer(ctx, r.opts.Stream, consumerName(s.name))
-			if err != nil {
-				r.log.Warn("the consumer of an audit sink does not read",
-					slog.String("sink", s.name), slog.String("error", err.Error()))
-				sleep(ctx, r.wait)
-
-				continue
-			}
-			cons = c
-		}
-		msgs, err := r.pull(cons)
-		if err != nil {
-			// The consumer is gone, or NATS does not answer: the next pull
-			// reads the consumer again.
-			cons = nil
-			r.log.Debug("a pull of an audit sink failed",
-				slog.String("sink", s.name), slog.String("error", err.Error()))
-			sleep(ctx, r.wait)
+		msgs, err := r.opts.NATS.ConsumerFetch(
+			ctx, r.opts.Stream, consumerName(s.name), r.batch, r.wait, group)
+		if len(msgs) > 0 {
+			r.deliver(ctx, s, msgs)
 
 			continue
 		}
-		if len(msgs) > 0 {
-			r.deliver(ctx, cons, s, msgs)
+		if err == nil || ctx.Err() != nil {
+			continue
 		}
+		// nats-client reads the consumer again when it is gone.
+		if errors.Is(err, jetstream.ErrConsumerNotFound) {
+			r.log.Warn("the consumer of an audit sink does not read",
+				slog.String("sink", s.name), slog.String("error", err.Error()))
+		} else {
+			r.log.Debug("a pull of an audit sink failed",
+				slog.String("sink", s.name), slog.String("error", err.Error()))
+		}
+		sleep(ctx, r.wait)
 	}
 }
 
-// pull is the next batch of cons: up to batch entries, within wait.
-func (r *Runner) pull(
-	cons jetstream.Consumer,
-) ([]jetstream.Msg, error) {
-	batch, err := cons.Fetch(r.batch,
-		jetstream.FetchMaxWait(r.wait), jetstream.FetchPriorityGroup(group))
-	if err != nil {
-		return nil, err
-	}
-	var msgs []jetstream.Msg
-	for m := range batch.Messages() {
-		msgs = append(msgs, m)
-	}
-	if len(msgs) == 0 {
-		return nil, batch.Error()
-	}
-
-	return msgs, nil
-}
-
-// deliver sends msgs, which cons gave, to s until the sink takes them, then
-// acks the batch. A delivery that fails is tried again after a wait that
+// deliver sends msgs to s until the sink takes them, then acks the batch. A delivery that fails is tried again after a wait that
 // doubles. The controller keeps the batch while it waits, so no later batch
 // goes to the sink first. It holds the batch and the pin at each try and at
 // each part of the wait, so NATS gives the batch and the entries after it to
@@ -526,14 +497,13 @@ func (r *Runner) pull(
 // ack wait.
 func (r *Runner) deliver(
 	ctx context.Context,
-	cons jetstream.Consumer,
 	s *sink,
 	msgs []jetstream.Msg,
 ) {
 	items, first, last := r.items(s, msgs)
 	// hold adds the entries of its pull to the batch: they come after it.
 	hold := func() {
-		more := r.hold(cons, msgs, last)
+		more := r.hold(ctx, s, msgs, last)
 		if len(more) == 0 {
 			return
 		}
@@ -575,12 +545,14 @@ func (r *Runner) deliver(
 }
 
 // hold tells NATS that msgs are still on their way, so their ack wait starts
-// again. It also pulls from cons once, because NATS moves the pin only when
-// no pull comes: a controller that only waited would lose the pin, and the
-// next controller would send the entries after msgs first. The pull gives
-// the entries after last, at most batch with msgs (max_ack_pending).
+// again. It also pulls from the consumer of s once, because NATS moves the
+// pin only when no pull comes: a controller that only waited would lose the
+// pin, and the next controller would send the entries after msgs first. The
+// pull gives the entries after last, at most batch with msgs
+// (max_ack_pending).
 func (r *Runner) hold(
-	cons jetstream.Consumer,
+	ctx context.Context,
+	s *sink,
 	msgs []jetstream.Msg,
 	last uint64,
 ) []jetstream.Msg {
@@ -588,13 +560,11 @@ func (r *Runner) hold(
 		//nolint:errcheck // a mark that fails ends at the ack wait: NATS gives the batch again
 		_ = m.InProgress()
 	}
-	batch, err := cons.Fetch(max(r.batch-len(msgs), 1),
-		jetstream.FetchMaxWait(holdWait), jetstream.FetchPriorityGroup(group))
-	if err != nil {
-		return nil
-	}
+	//nolint:errcheck // a pull that fails gives no entry: the next hold pulls again
+	pulled, _ := r.opts.NATS.ConsumerFetch(ctx, r.opts.Stream, consumerName(s.name),
+		max(r.batch-len(msgs), 1), holdWait, group)
 	var more []jetstream.Msg
-	for m := range batch.Messages() {
+	for _, m := range pulled {
 		// An entry at or before last is one of msgs that NATS gave again.
 		if meta, err := m.Metadata(); err == nil && meta.Sequence.Stream > last {
 			more = append(more, m)
