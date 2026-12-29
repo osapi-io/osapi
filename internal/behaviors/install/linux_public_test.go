@@ -598,6 +598,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
 	credentialed, credentialedKept := map[string]string{}, map[string]string{}
+	credentialedMoved := map[string]string{}
 	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
 	// signs is a host whose NATS signs its credentials again at its start.
 	signs := memfs.New()
@@ -1311,6 +1312,28 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"            cert_file: /run/credentials/osapi-nats.service/nats.crt\n"+
 					"            key_file: /run/credentials/osapi-nats.service/nats.key\n",
 					credentialedKept[install.NATSConfig])
+			},
+		},
+		{
+			name: "when NATS has a config that names other credentials, it names those of the units",
+			host: host{
+				files: map[string]string{
+					natsCreds: "creds", install.NATSConfig: "nats:\n    server:\n        tls:\n" +
+						"            cert_file: /run/credentials/osapi-nats.service/tls.crt\n" +
+						"            key_file: /run/credentials/osapi-nats.service/tls.key\n",
+				},
+				changed: map[string]bool{"file.deploy": true}, deployed: credentialedMoved,
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin,
+				Credentials: []string{"nats"},
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(credentialedMoved[install.NATSConfig],
+					"            cert_file: /run/credentials/osapi-nats.service/nats.crt\n"+
+						"            key_file: /run/credentials/osapi-nats.service/nats.key\n")
+				s.True(r.Changed)
 			},
 		},
 		{
