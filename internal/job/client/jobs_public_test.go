@@ -26,11 +26,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
+	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,6 +76,7 @@ func (s *JobsPublicTestSuite) SetupTest() {
 }
 
 func (s *JobsPublicTestSuite) TearDownTest() {
+	client.ResetIndexIdle()
 	s.mockCtrl.Finish()
 }
 
@@ -1502,95 +1500,71 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 }
 
 func (s *JobsPublicTestSuite) TestListJobs() {
+	client.SetIndexIdle(10 * time.Millisecond)
+	now := time.Now()
+	at := func(d time.Duration) string { return strconv.FormatInt(now.Add(d).UnixNano(), 10) }
+	rec := func(id string, fields string) stored {
+		return stored{key: "jobs." + id, value: `{"id":"` + id + `"` + fields + `}`}
+	}
+	many := func(n int) []stored {
+		out := make([]stored, n)
+		for i := range out {
+			out[i] = rec(fmt.Sprintf("job-%03d", i), "")
+		}
+
+		return out
+	}
 	tests := []struct {
 		name         string
 		statusFilter types.JobStatus
 		writes       bool
 		// namespace, when set, is the namespace of the subjects.
-		namespace    string
-		limit        int
-		offset       int
-		keep         func(string) bool
+		namespace string
+		limit     int
+		offset    int
+		keep      func(string) bool
+		ttl       time.Duration
+		// noStore is a store whose config does not read.
+		noStore      bool
+		records      []stored
+		events       []stored
 		setupMocks   func()
 		validateFunc func(*client.ListJobsResult, error)
 	}{
 		{
 			name: "when keep rejects a target, the job is not in the page or the counts",
 			keep: func(target string) bool { return target == "group:web" },
+			records: []stored{
+				rec("job-1", `,"target":"group:web","created":"2024-01-01T00:00:00Z"`),
+				rec("job-2", `,"target":"_all"`),
+				{key: "jobs.job-3", value: `not json`},
+			},
+			events: []stored{{key: "status.job-2.failed.db-01." + at(0), value: `{}`}},
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
-					[]string{
-						"jobs.job-1",
-						"jobs.job-2",
-						"status.job-2.failed.db-01.1",
-						"jobs.job-3",
-						"jobs.job-4",
-					},
-					nil,
-				)
-
-				kept := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				kept.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","target":"group:web","created":"2024-01-01T00:00:00Z"}`,
-				)).Times(2)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(kept, nil).Times(2)
-
-				other := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				other.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","target":"_all","created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(other, nil)
-
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-3").
-					Return(nil, errors.New("kv error"))
-
-				bad := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				bad.EXPECT().Value().Return([]byte(`not json`))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-4").
-					Return(bad, nil)
+				readRecord(s.mockCtrl, s.mockNATSClient, "job-1",
+					`{"id":"job-1","target":"group:web","created":"2024-01-01T00:00:00Z"}`)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(result.Jobs, 1)
 				s.Equal("job-1", result.Jobs[0].ID)
 				s.Equal(1, result.TotalCount)
-				s.Equal(1, result.StatusCounts["submitted"], "job-3 and job-4 are not counted")
+				// job-3 does not verify.
+				s.Equal(1, result.StatusCounts["submitted"])
 				s.Equal(0, result.StatusCounts["failed"], "job-2 is not counted")
 			},
 		},
 		{
 			name:   "when writes is true, a read is not in the page or the counts",
 			writes: true,
+			records: []stored{
+				rec("job-1", `,"subject":"jobs.modify._all"`),
+				rec("job-2", `,"subject":"jobs.query._all"`),
+				rec("job-3", `,"subject":"other"`),
+			},
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
-					[]string{"jobs.job-1", "jobs.job-2", "jobs.job-3"},
-					nil,
-				)
-				write := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				write.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","subject":"jobs.modify._all","created":"2024-01-01T00:00:00Z"}`,
-				)).Times(2)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(write, nil).Times(2)
-				read := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				read.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","subject":"jobs.query._all","created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(read, nil)
-				none := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				none.EXPECT().Value().Return([]byte(`{"id":"job-3","subject":"other"}`))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-3").
-					Return(none, nil)
+				readRecord(s.mockCtrl, s.mockNATSClient, "job-1",
+					`{"id":"job-1","subject":"jobs.modify._all"}`)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
 				s.Require().NoError(err)
@@ -1604,25 +1578,13 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 			name:      "when writes is true with a namespace, the modify queue of the namespace is a write",
 			writes:    true,
 			namespace: "osapi",
+			records: []stored{
+				rec("job-1", `,"subject":"osapi.jobs.modify._all"`),
+				rec("job-2", `,"subject":"osapi.jobs.query._all"`),
+			},
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
-					[]string{"jobs.job-1", "jobs.job-2"},
-					nil,
-				)
-				write := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				write.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","subject":"osapi.jobs.modify._all","created":"2024-01-01T00:00:00Z"}`,
-				)).Times(2)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(write, nil).Times(2)
-				read := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				read.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","subject":"osapi.jobs.query._all","created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(read, nil)
+				readRecord(s.mockCtrl, s.mockNATSClient, "job-1",
+					`{"id":"job-1","subject":"osapi.jobs.modify._all"}`)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
 				s.Require().NoError(err)
@@ -1632,442 +1594,198 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 			},
 		},
 		{
-			name:         "no jobs found",
-			statusFilter: "",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{}, nil)
-			},
+			name: "when the store has no job, the page is empty",
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 0)
+				s.Require().NoError(err)
+				s.Empty(result.Jobs)
 				s.Equal(0, result.TotalCount)
+				s.Equal(0, result.StatusCounts["submitted"])
 			},
 		},
 		{
-			name: "kv error",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(nil, errors.New("connection failed"))
+			name:         "the filter, the offset and the limit page the jobs of the status, newest first",
+			statusFilter: types.JobStatusFailed,
+			offset:       1,
+			limit:        1,
+			records: []stored{
+				rec("job-1", ""),
+				rec("job-2", ""),
+				rec("job-3", ""),
+				rec("job-4", ""),
 			},
-			validateFunc: func(_ *client.ListJobsResult, err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "error fetching jobs")
+			events: []stored{
+				{key: "status.job-2.failed.web-01." + at(0), value: `{}`},
+				{key: "status.job-3.failed.web-01." + at(0), value: `{}`},
+				{key: "status.job-4.completed.web-01." + at(0), value: `{}`},
 			},
-		},
-		{
-			name: "returns all jobs default limit",
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2"}, nil)
-
-				mockEntry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry1.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockEntry1, nil)
-
-				mockEntry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry2.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","operation":{"type":"node.status.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(mockEntry2, nil)
+				readRecord(s.mockCtrl, s.mockNATSClient, "job-2", `{"id":"job-2"}`)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 2)
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
+				// job-3 is newer, and the offset skips it.
+				s.Equal("job-2", result.Jobs[0].ID)
 				s.Equal(2, result.TotalCount)
+				s.Equal(2, result.StatusCounts["failed"])
+				s.Equal(1, result.StatusCounts["completed"])
+				s.Equal(1, result.StatusCounts["submitted"])
 			},
 		},
 		{
-			name:         "filters out non matching status",
-			statusFilter: "completed",
+			name:    "an offset past the jobs is an empty page, with the counts",
+			offset:  5,
+			records: []stored{rec("job-1", "")},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.Require().NoError(err)
+				s.Empty(result.Jobs)
+				s.Equal(1, result.TotalCount)
+			},
+		},
+		{
+			name: "an item has the status, the hosts and the error of the index, and its record",
+			records: []stored{
+				rec(
+					"job-1",
+					`,"target":"web-01","created":"2024-01-01T00:00:00Z","operation":{"type":"node.hostname.get","data":{"a":1}}`,
+				),
+			},
+			events: []stored{
+				{key: "status.job-1.submitted._api." + at(-3*time.Second), value: `{}`},
+				{key: "status.job-1.started.web-01." + at(-2*time.Second), value: `{}`},
+				{
+					key:   "status.job-1.failed.web-01." + at(-time.Second),
+					value: `{"hostname":"web-01","data":{"error":"no such host"}}`,
+				},
+			},
 			setupMocks: func() {
-				// No status keys → default "submitted", doesn't match "completed"
-				// Two-pass: no kv.Get needed for filtering
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1"}, nil)
+				readRecord(
+					s.mockCtrl,
+					s.mockNATSClient,
+					"job-1",
+					`{"id":"job-1","target":"web-01","created":"2024-01-01T00:00:00Z","operation":{"type":"node.hostname.get","data":{"a":1}}}`,
+				)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 0)
-				s.Equal(0, result.TotalCount)
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
+				qj := result.Jobs[0]
+				s.Equal(types.JobStatusFailed, qj.Status)
+				s.Equal("no such host", qj.Error)
+				s.Equal("web-01", qj.Hostname)
+				s.Equal("web-01", qj.Target)
+				s.Equal("2024-01-01T00:00:00Z", qj.Created)
+				s.Equal(1, qj.HostsDone)
+				s.Equal(1, qj.HostsExpected)
+				s.Equal(now.Add(-time.Second).UTC().Format(time.RFC3339Nano), qj.UpdatedAt)
+				s.Equal(map[string]interface{}{"a": float64(1)}, qj.Operation["data"])
+				// Only a get reads the states of the hosts.
+				s.Empty(qj.AgentStates)
+				s.Empty(qj.Responses)
 			},
 		},
 		{
-			name: "empty job ID after trim skipped",
+			name:    "a job whose record cannot be read is listed with its status and the reason",
+			records: []stored{rec("job-1", "")},
+			events:  []stored{{key: "status.job-1.completed.web-01." + at(0), value: `{}`}},
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs."}, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 0)
-				s.Equal(0, result.TotalCount)
-			},
-		},
-		{
-			name: "a job that cannot be read is listed with its error",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-bad"}, nil)
-
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-bad").
+				s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", "jobs.job-1").
 					Return(nil, errors.New("kv error"))
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
+				s.Require().NoError(err)
 				s.Require().Len(result.Jobs, 1)
-				s.Equal(1, result.TotalCount)
-				s.Equal("job-bad", result.Jobs[0].ID)
+				s.Equal(types.JobStatusCompleted, result.Jobs[0].Status)
+				s.Contains(result.Jobs[0].Error, "the job's record cannot be read")
+				s.Contains(result.Jobs[0].Error, "kv error")
+			},
+		},
+		{
+			name:    "a job whose record does not verify is listed with its error",
+			records: []stored{{key: "jobs.job-1", value: `not json`}},
+			setupMocks: func() {
+				readRecord(s.mockCtrl, s.mockNATSClient, "job-1", `not json`)
+			},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
 				s.Equal(types.JobStatusSubmitted, result.Jobs[0].Status)
 				s.Contains(result.Jobs[0].Error, "the job's record cannot be read")
 			},
 		},
 		{
-			name: "only processes jobs prefix keys",
+			name:    "a limit past the most is the most",
+			limit:   client.MaxPageSize + 1,
+			records: many(client.MaxPageSize + 1),
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVKeys(gomock.Any(), "jobs").Return(
-					[]string{
-						"status.job-1.submitted._api.123",
-						"jobs.job-1",
-						"responses.job-1.host.123",
-					},
-					nil,
-				)
-
-				mockJobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockJobEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockJobEntry, nil)
-
-				mockStatusEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockStatusEntry.EXPECT().Value().Return([]byte(
-					`{"job_id":"job-1","event":"submitted","hostname":"_api","timestamp":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "status.job-1.submitted._api.123").
-					Return(mockStatusEntry, nil)
-
-				mockRespEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockRespEntry.EXPECT().Value().Return([]byte(
-					`{"status":"completed","data":"{}"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "responses.job-1.host.123").
-					Return(mockRespEntry, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 1)
-				s.Equal(1, result.TotalCount)
-			},
-		},
-		{
-			name:  "limit restricts returned jobs",
-			limit: 1,
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2"}, nil)
-
-				// Only job-2 is fetched (newest-first, limit 1)
-				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","operation":{"type":"node.status.get"},"created":"2024-01-02T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(mockEntry, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 1)
-				s.Equal(2, result.TotalCount)
-			},
-		},
-		{
-			name:   "offset skips jobs",
-			offset: 1,
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2"}, nil)
-
-				// After reversing: [job-2, job-1], offset 1 skips job-2, returns job-1
-				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockEntry, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 1)
-				s.Equal(2, result.TotalCount)
-			},
-		},
-		{
-			name:   "offset beyond total returns empty",
-			offset: 10,
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2"}, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 0)
-				s.Equal(2, result.TotalCount)
-			},
-		},
-		{
-			name:         "filter with offset skips matching jobs",
-			statusFilter: "submitted",
-			offset:       1,
-			setupMocks: func() {
-				// No status keys → all default "submitted"
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2", "jobs.job-3"}, nil)
-
-				// Reversed: job-3, job-2, job-1. Offset 1 → page = [job-2, job-1]
-				// Only page items get kv.Get in Pass 2
-				mockEntry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry2.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","operation":{"type":"node.status.get"},"created":"2024-01-02T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(mockEntry2, nil)
-
-				mockEntry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry1.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockEntry1, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 2)
-				s.Equal(3, result.TotalCount)
-			},
-		},
-		{
-			name:         "filter with limit restricts results",
-			statusFilter: "submitted",
-			limit:        1,
-			setupMocks: func() {
-				// No status keys → both default "submitted"
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2"}, nil)
-
-				// Reversed: job-2, job-1. Limit 1 → page = [job-2]
-				// Only page item gets kv.Get in Pass 2
-				mockEntry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry2.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","operation":{"type":"node.status.get"},"created":"2024-01-02T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(mockEntry2, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 1)
-				s.Equal(2, result.TotalCount)
-			},
-		},
-		{
-			name:         "a failed job that no key verifies is listed as failed, with its error",
-			statusFilter: "failed",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-old", "status.job-old.failed.agent1.200"}, nil)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-old").
-					Return(nil, errors.New("kv error"))
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.Require().Len(result.Jobs, 1)
-				s.Equal(1, result.TotalCount)
-				s.Equal("job-old", result.Jobs[0].ID)
-				s.Equal(types.JobStatusFailed, result.Jobs[0].Status)
-				s.Contains(result.Jobs[0].Error, "the job's record cannot be read")
-			},
-		},
-		{
-			name:         "the filter lists a job that cannot be read, with its error",
-			statusFilter: "submitted",
-			setupMocks: func() {
-				// No status keys → both default "submitted"
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-bad", "jobs.job-good"}, nil)
-
-				// Reversed: job-good, job-bad. Both match filter.
-				// Pass 2: job-good Get fails, job-bad Get succeeds
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-good").
-					Return(nil, errors.New("kv error"))
-
-				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-bad","operation":{"type":"node.status.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-bad").
-					Return(mockEntry, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.Require().Len(result.Jobs, 2)
-				s.Equal(2, result.TotalCount)
-			},
-		},
-		{
-			name: "a job whose record is not JSON is listed with its error",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1"}, nil)
-
-				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry.EXPECT().Value().Return([]byte(`not valid json`))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockEntry, nil)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.Require().Len(result.Jobs, 1)
-				s.Equal(1, result.TotalCount)
-				s.Contains(result.Jobs[0].Error, "the job's record cannot be read")
-			},
-		},
-		{
-			name:  "limit exceeding max capped to max",
-			limit: 200,
-			setupMocks: func() {
-				keys := make([]string, 0, client.MaxPageSize+5)
-				for i := range client.MaxPageSize + 5 {
-					keys = append(keys, fmt.Sprintf("jobs.job-%03d", i))
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", gomock.Any()).
+				s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).
 					DoAndReturn(func(_ context.Context, _, key string) (jetstream.KeyValueEntry, error) {
-						entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-						entry.EXPECT().Value().Return([]byte(fmt.Sprintf(
-							`{"id":%q,"operation":{"type":"node.status.get"},"created":"2024-01-01T00:00:00Z"}`,
-							key[len("jobs."):],
-						)))
+						e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+						e.EXPECT().Value().
+							Return([]byte(`{"id":"` + strings.TrimPrefix(key, "jobs.") + `"}`))
 
-						return entry, nil
+						return e, nil
 					}).
 					Times(client.MaxPageSize)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
+				s.Require().NoError(err)
 				s.Len(result.Jobs, client.MaxPageSize)
-				s.Equal(client.MaxPageSize+5, result.TotalCount)
+				s.Equal(client.MaxPageSize+1, result.TotalCount)
+				// The newest job is first.
+				s.Equal("job-100", result.Jobs[0].ID)
 			},
 		},
 		{
-			name: "a job to one host has only the answer of that host",
+			name:    "no limit is the default page",
+			records: many(client.DefaultPageSize + 1),
 			setupMocks: func() {
-				values := map[string]string{
-					"jobs.job-1": `{"id":"job-1","subject":"jobs.modify.host.m_agent1",` +
-						`"operation":{"type":"node.hostname.get"}}`,
-					"responses.job-1.agent1.100": `{"status":"completed"}`,
-					"responses.job-1.agent1.200": `{"status":"failed","hostname":"agent2"}`,
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(slices.Sorted(maps.Keys(values)), nil)
-				for key, value := range values {
-					entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-					entry.EXPECT().Value().Return([]byte(value))
-					s.mockNATSClient.EXPECT().
-						KVGet(gomock.Any(), "jobs", key).
-						Return(entry, nil)
-				}
+				s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, key string) (jetstream.KeyValueEntry, error) {
+						e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+						e.EXPECT().Value().
+							Return([]byte(`{"id":"` + strings.TrimPrefix(key, "jobs.") + `"}`))
+
+						return e, nil
+					}).
+					Times(client.DefaultPageSize)
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
 				s.Require().NoError(err)
-				s.Require().Len(result.Jobs, 1)
-				s.Require().Len(result.Jobs[0].Responses, 1)
-				s.Equal(types.AgentJobStatusCompleted, result.Jobs[0].Responses["agent1"].Status)
+				s.Len(result.Jobs, client.DefaultPageSize)
 			},
 		},
 		{
-			name: "newest first ordering",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{"jobs.job-1", "jobs.job-2", "jobs.job-3"}, nil)
-
-				// Reversed: job-3, job-2, job-1
-				mockEntry3 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry3.EXPECT().Value().Return([]byte(
-					`{"id":"job-3","operation":{"type":"node.status.get"},"created":"2024-01-03T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-3").
-					Return(mockEntry3, nil)
-
-				mockEntry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry2.EXPECT().Value().Return([]byte(
-					`{"id":"job-2","operation":{"type":"node.status.get"},"created":"2024-01-02T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-2").
-					Return(mockEntry2, nil)
-
-				mockEntry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-				mockEntry1.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z"}`,
-				))
-				s.mockNATSClient.EXPECT().
-					KVGet(gomock.Any(), "jobs", "jobs.job-1").
-					Return(mockEntry1, nil)
+			name: "a job whose record is older than the TTL of the store, or that went, is not listed",
+			ttl:  time.Hour,
+			records: []stored{
+				{key: "jobs.job-1", value: `{"id":"job-1"}`, at: now.Add(-2 * time.Hour)},
+				rec("job-2", ""),
+				{key: "jobs.job-2"},
+			},
+			events: []stored{
+				// The events of a job with no record count for nothing.
+				{key: "status.job-3.failed.web-01." + at(0), value: `{}`},
+				{key: "status.job-3.failed", value: `{}`},
+				{key: "status.job-3.failed.web-01." + at(0)},
 			},
 			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.NoError(err)
-				s.NotNil(result)
-				s.Len(result.Jobs, 3)
-				s.Equal(3, result.TotalCount)
+				s.Require().NoError(err)
+				s.Empty(result.Jobs)
+				s.Equal(0, result.TotalCount)
+				s.Equal(0, result.StatusCounts["failed"])
+			},
+		},
+		{
+			name:    "when the index does not read, it is the error",
+			noStore: true,
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(nil, errors.New("connection failed"))
+			},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.ErrorContains(err, "connection failed")
+				s.Nil(result)
 			},
 		},
 	}
@@ -2076,9 +1794,16 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 		s.Run(tt.name, func() {
 			job.Init(tt.namespace)
 			defer job.Init("")
-			tt.setupMocks()
+			if !tt.noStore {
+				watchStore(s.mockCtrl, s.mockNATSClient, tt.ttl, tt.records, tt.events)
+			}
+			if tt.setupMocks != nil {
+				tt.setupMocks()
+			}
+			c, err := newTrusted(s.mockNATSClient, &client.Options{JobsBucket: "jobs"})
+			s.Require().NoError(err)
 
-			tt.validateFunc(s.jobsClient.ListJobs(
+			tt.validateFunc(c.ListJobs(
 				s.ctx,
 				tt.statusFilter,
 				tt.writes,
@@ -3058,524 +2783,95 @@ func (s *JobsPublicTestSuite) TestRetryJob() {
 // TestJobKeys: the list of the jobs, the summary of the queue and their
 // copies read the keys of the jobs bucket one at a time, so the reads do
 // not pass what the connection to NATS holds.
-func (s *JobsPublicTestSuite) TestJobKeys() {
-	const calls = 4
-	var now, most atomic.Int32
-	s.mockNATSClient.EXPECT().
-		KVKeys(gomock.Any(), "jobs").
-		DoAndReturn(func(context.Context, string, ...string) ([]string, error) {
-			n := now.Add(1)
-			defer now.Add(-1)
-			for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
-			}
-			time.Sleep(20 * time.Millisecond)
-
-			return []string{}, nil
-		}).
-		Times(calls * 2)
-	s.mockNATSClient.EXPECT().
-		StreamInfo(gomock.Any(), gomock.Any()).
-		Return(nil, errors.New("stream not found")).
-		Times(calls)
-
-	var wg sync.WaitGroup
-	for range calls {
-		wg.Go(func() {
-			_, err := s.jobsClient.ListJobs(s.ctx, "", false, 10, 0, nil)
-			s.NoError(err)
-		})
-		wg.Go(func() {
-			_, err := s.jobsClient.GetQueueSummary(s.ctx)
-			s.NoError(err)
-		})
-	}
-	wg.Wait()
-
-	s.Equal(int32(1), most.Load())
-}
-
 func (s *JobsPublicTestSuite) TestGetQueueSummary() {
+	client.SetIndexIdle(10 * time.Millisecond)
+	at := strconv.FormatInt(time.Now().UnixNano(), 10)
 	tests := []struct {
 		name         string
+		noStore      bool
+		records      []stored
+		events       []stored
 		setupMocks   func()
 		validateFunc func(*job.QueueStats, error)
 	}{
 		{
-			name: "when the bucket is empty returns empty stats",
+			name: "when the store has no job, each count is 0",
 			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return([]string{}, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), gomock.Any()).
-					Return(nil, errors.New("stream not found"))
-			},
-			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.NotNil(stats)
-				s.Equal(0, stats.TotalJobs)
-				s.Equal(0, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.StatusCounts["processing"])
-				s.Equal(0, stats.StatusCounts["completed"])
-				s.Equal(0, stats.StatusCounts["failed"])
-				s.Equal(0, stats.DLQCount)
-			},
-		},
-		{
-			name: "when keys error returns error",
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(nil, errors.New("connection failed"))
-			},
-			validateFunc: func(_ *job.QueueStats, err error) {
-				s.Error(err)
-				s.Contains(err.Error(), "error fetching keys")
-			},
-		},
-		{
-			name: "when jobs exist returns correct status counts",
-			setupMocks: func() {
-				keys := []string{
-					// Job 1: submitted + acknowledged + started + completed → completed
-					"status.job-1.submitted._api.100",
-					"status.job-1.acknowledged.agent1.101",
-					"status.job-1.started.agent1.102",
-					"status.job-1.completed.agent1.103",
-					// Job 2: submitted + acknowledged + started → processing
-					"status.job-2.submitted._api.200",
-					"status.job-2.acknowledged.agent1.201",
-					"status.job-2.started.agent1.202",
-					// Job 3: submitted + failed → failed
-					"status.job-3.submitted._api.300",
-					"status.job-3.failed.agent1.301",
-					// Job 4: submitted only → submitted
-					"status.job-4.submitted._api.400",
-					// Job 5: retried → completed
-					"status.job-5.submitted._api.500",
-					"status.job-5.retried.agent1.501",
-					// Each job's own key; responses are not counted
-					"jobs.job-1",
-					"jobs.job-2",
-					"jobs.job-3",
-					"jobs.job-4",
-					"jobs.job-5",
-					"responses.job-1.agent1.103",
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), "JOBS-DLQ").
+				s.mockNATSClient.EXPECT().StreamInfo(gomock.Any(), "JOBS-DLQ").
 					Return(nil, errors.New("no stream"))
 			},
 			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.NotNil(stats)
-				s.Equal(5, stats.TotalJobs)
-				s.Equal(1, stats.StatusCounts["submitted"])
-				s.Equal(1, stats.StatusCounts["processing"])
-				s.Equal(2, stats.StatusCounts["completed"])
-				s.Equal(1, stats.StatusCounts["failed"])
+				s.Require().NoError(err)
+				s.Equal(0, stats.TotalJobs)
+				s.Equal(0, stats.StatusCounts["submitted"])
 				s.Equal(0, stats.DLQCount)
 			},
 		},
 		{
-			name: "when DLQ has messages includes DLQ count",
+			name: "counts the jobs of each status from the index, and the dead letters",
+			records: []stored{
+				{key: "jobs.job-1", value: `{"id":"job-1"}`},
+				{key: "jobs.job-2", value: `{"id":"job-2"}`},
+				{key: "jobs.job-3", value: `{"id":"job-3"}`},
+				{key: "jobs.job-4", value: `{"id":"job-4","target":"_all"}`},
+			},
+			events: []stored{
+				{key: "status.job-2.submitted._api." + at, value: `{}`},
+				{key: "status.job-2.acknowledged.web-01." + at, value: `{}`},
+				{key: "status.job-3.completed.web-01." + at, value: `{}`},
+				{key: "status.job-4.completed.web-01." + at, value: `{}`},
+				{key: "status.job-4.failed.web-02." + at, value: `{}`},
+				// The events of a deleted job count for nothing.
+				{key: "status.job-5.failed.web-01." + at, value: `{}`},
+			},
 			setupMocks: func() {
-				keys := []string{
-					"jobs.job-1",
-					"status.job-1.submitted._api.100",
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), "JOBS-DLQ").
-					Return(&jetstream.StreamInfo{
-						State: jetstream.StreamState{Msgs: 3},
-					}, nil)
+				s.mockNATSClient.EXPECT().StreamInfo(gomock.Any(), "JOBS-DLQ").
+					Return(&jetstream.StreamInfo{State: jetstream.StreamState{Msgs: 3}}, nil)
 			},
 			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.NotNil(stats)
-				s.Equal(1, stats.TotalJobs)
+				s.Require().NoError(err)
+				s.Equal(4, stats.TotalJobs)
 				s.Equal(1, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.StatusCounts["processing"])
-				s.Equal(0, stats.StatusCounts["completed"])
+				s.Equal(1, stats.StatusCounts["processing"])
+				s.Equal(1, stats.StatusCounts["completed"])
+				s.Equal(1, stats.StatusCounts["partial_failure"])
 				s.Equal(0, stats.StatusCounts["failed"])
 				s.Equal(3, stats.DLQCount)
 			},
 		},
 		{
-			name: "when malformed status key is skipped",
+			name:    "when the index does not read, it is the error",
+			noStore: true,
 			setupMocks: func() {
-				keys := []string{
-					"jobs.job-1",
-					"status.incomplete",
-					"status.job-1.submitted._api.100",
-					"status.job-1.completed.agent1.101",
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), "JOBS-DLQ").
-					Return(nil, errors.New("no stream"))
+				s.mockNATSClient.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(nil, errors.New("connection failed"))
 			},
 			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.NotNil(stats)
-				s.Equal(1, stats.TotalJobs)
-				s.Equal(0, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.StatusCounts["processing"])
-				s.Equal(1, stats.StatusCounts["completed"])
-				s.Equal(0, stats.StatusCounts["failed"])
-				s.Equal(0, stats.DLQCount)
-			},
-		},
-		{
-			name: "when DLQ error returns zero DLQ count",
-			setupMocks: func() {
-				keys := []string{
-					"jobs.job-1",
-					"status.job-1.submitted._api.100",
-					"status.job-1.completed.agent1.101",
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), "JOBS-DLQ").
-					Return(nil, errors.New("stream not found"))
-			},
-			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.NotNil(stats)
-				s.Equal(1, stats.TotalJobs)
-				s.Equal(0, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.StatusCounts["processing"])
-				s.Equal(1, stats.StatusCounts["completed"])
-				s.Equal(0, stats.StatusCounts["failed"])
-				s.Equal(0, stats.DLQCount)
-			},
-		},
-		{
-			name: "when a job has no event yet it is submitted, and a deleted job's events count for nothing",
-			setupMocks: func() {
-				keys := []string{
-					// job-1 was just sent: no agent wrote an event yet.
-					"jobs.job-1",
-					// job-2 was deleted, and its events stayed.
-					"status.job-2.submitted._api.100",
-					"status.job-2.failed.agent1.101",
-				}
-				s.mockNATSClient.EXPECT().
-					KVKeys(gomock.Any(), "jobs").
-					Return(keys, nil)
-				s.mockNATSClient.EXPECT().
-					StreamInfo(gomock.Any(), "JOBS-DLQ").
-					Return(nil, errors.New("no stream"))
-			},
-			validateFunc: func(stats *job.QueueStats, err error) {
-				s.NoError(err)
-				s.Equal(1, stats.TotalJobs)
-				s.Equal(1, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.StatusCounts["failed"])
+				s.ErrorContains(err, "connection failed")
+				s.Nil(stats)
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			if !tt.noStore {
+				watchStore(s.mockCtrl, s.mockNATSClient, 0, tt.records, tt.events)
+			}
 			tt.setupMocks()
+			c, err := newTrusted(
+				s.mockNATSClient,
+				&client.Options{JobsBucket: "jobs", StreamName: "JOBS"},
+			)
+			s.Require().NoError(err)
 
-			tt.validateFunc(s.jobsClient.GetQueueSummary(s.ctx))
+			tt.validateFunc(c.GetQueueSummary(s.ctx))
 		})
 	}
 }
 
-func (s *JobsPublicTestSuite) TestComputeStatusFromKeyNames() {
-	tests := []struct {
-		name             string
-		keys             []string
-		expectedOrderIDs []string
-		validateFunc     func(map[string]string)
-	}{
-		{
-			name:             "empty keys",
-			keys:             []string{},
-			expectedOrderIDs: nil,
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{}, got)
-			},
-		},
-		{
-			name:             "only jobs keys no status events",
-			keys:             []string{"jobs.job-1", "jobs.job-2"},
-			expectedOrderIDs: []string{"job-2", "job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{}, got)
-			},
-		},
-		{
-			name: "single agent completed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.acknowledged.agent1.101",
-				"status.job-1.started.agent1.102",
-				"status.job-1.completed.agent1.103",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-		{
-			name: "single agent failed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.acknowledged.agent1.101",
-				"status.job-1.started.agent1.102",
-				"status.job-1.failed.agent1.103",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "failed",
-				}, got)
-			},
-		},
-		{
-			name: "single agent processing",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.acknowledged.agent1.101",
-				"status.job-1.started.agent1.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "processing",
-				}, got)
-			},
-		},
-		{
-			name: "submitted only via api",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "submitted",
-				}, got)
-			},
-		},
-		{
-			name: "acknowledged only agent shows processing",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.acknowledged.agent1.101",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "processing",
-				}, got)
-			},
-		},
-		{
-			name: "multi-agent partial failure",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.completed.agent1.101",
-				"status.job-1.failed.agent2.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "partial_failure",
-				}, got)
-			},
-		},
-		{
-			name: "multi-agent all completed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.completed.agent1.101",
-				"status.job-1.completed.agent2.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-		{
-			name: "multi-agent one still processing",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.completed.agent1.101",
-				"status.job-1.started.agent2.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "processing",
-				}, got)
-			},
-		},
-		{
-			name: "retried counts as completed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.retried.agent1.101",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-		{
-			name: "multiple jobs mixed statuses",
-			keys: []string{
-				"jobs.job-1",
-				"jobs.job-2",
-				"jobs.job-3",
-				"status.job-1.completed.agent1.101",
-				"status.job-2.started.agent1.201",
-				"status.job-3.failed.agent1.301",
-			},
-			expectedOrderIDs: []string{"job-3", "job-2", "job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-					"job-2": "processing",
-					"job-3": "failed",
-				}, got)
-			},
-		},
-		{
-			name: "malformed status key skipped",
-			keys: []string{
-				"jobs.job-1",
-				"status.incomplete",
-				"status.job-1.completed.agent1.101",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-		{
-			name: "non-job non-status keys ignored",
-			keys: []string{
-				"jobs.job-1",
-				"responses.job-1.agent1.100",
-				"status.job-1.completed.agent1.101",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-		{
-			name:             "empty job ID after trim skipped",
-			keys:             []string{"jobs."},
-			expectedOrderIDs: nil,
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{}, got)
-			},
-		},
-		{
-			name: "single agent skipped",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.submitted._api.100",
-				"status.job-1.acknowledged.agent1.101",
-				"status.job-1.started.agent1.102",
-				"status.job-1.skipped.agent1.103",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "skipped",
-				}, got)
-			},
-		},
-		{
-			name: "multi-agent all skipped",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.skipped.agent1.101",
-				"status.job-1.skipped.agent2.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "skipped",
-				}, got)
-			},
-		},
-		{
-			name: "a result that the controller refused outranks the agent's completed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.completed.agent1.101",
-				"status.job-1.refused.agent1.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{"job-1": "failed"}, got)
-			},
-		},
-		{
-			name: "multi-agent skipped and completed shows completed",
-			keys: []string{
-				"jobs.job-1",
-				"status.job-1.skipped.agent1.101",
-				"status.job-1.completed.agent2.102",
-			},
-			expectedOrderIDs: []string{"job-1"},
-			validateFunc: func(got map[string]string) {
-				s.Equal(map[string]string{
-					"job-1": "completed",
-				}, got)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			orderedIDs, statuses := client.ExportComputeStatusFromKeyNames(tt.keys)
-
-			s.Equal(tt.expectedOrderIDs, orderedIDs)
-			tt.validateFunc(statuses)
-		})
-	}
-}
-
-// TestJobStatusOf runs the same rows through the two paths of the status of
-// a job: the list, from the key names, and the status of one job, from the
-// events. The two give one status, by one rule (osapi-io/osapi#2278).
 func (s *JobsPublicTestSuite) TestJobStatusOf() {
+	client.SetIndexIdle(10 * time.Millisecond)
 	tests := []struct {
 		name         string
 		hosts        map[string]types.AgentJobStatus
@@ -3712,17 +3008,23 @@ func (s *JobsPublicTestSuite) TestJobStatusOf() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			keys := []string{}
+			var events []stored
 			for host, st := range tc.hosts {
-				keys = append(keys, fmt.Sprintf("status.job-s.%s.%s.1", st, host))
+				key := fmt.Sprintf("status.job-s.%s.%s.1", st, host)
+				keys = append(keys, key)
+				events = append(events, stored{key: key, value: `{}`})
 			}
 
-			_, light := client.ExportComputeStatusFromKeyNames(
-				append([]string{"jobs.job-s"}, keys...),
-			)
-			list := types.JobStatusSubmitted
-			if st, ok := light["job-s"]; ok {
-				list = types.JobStatus(st)
-			}
+			// The list takes the status from the index of the jobs.
+			watchStore(s.mockCtrl, s.mockNATSClient, 0,
+				[]stored{{key: "jobs.job-s", value: `{"id":"job-s"}`}}, events)
+			readRecord(s.mockCtrl, s.mockNATSClient, "job-s", `{"id":"job-s"}`)
+			lister, err := newTrusted(s.mockNATSClient, &client.Options{JobsBucket: "jobs"})
+			s.Require().NoError(err)
+			listed, err := lister.ListJobs(s.ctx, "", false, 10, 0, nil)
+			s.Require().NoError(err)
+			s.Require().Len(listed.Jobs, 1)
+			list := listed.Jobs[0].Status
 
 			record := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 			record.EXPECT().Value().Return([]byte(

@@ -15,9 +15,7 @@ import (
 
 	audit "github.com/osapi-io/osapi/internal/audit"
 	job "github.com/osapi-io/osapi/internal/job"
-	client "github.com/osapi-io/osapi/internal/job/client"
 	reconciler "github.com/osapi-io/osapi/internal/reconciler"
-	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -83,6 +81,20 @@ func (m *MockJobs) EXPECT() *MockJobsMockRecorder {
 	return m.recorder
 }
 
+// FailedJobs mocks base method.
+func (m *MockJobs) FailedJobs(ctx context.Context, before int64, fn func(*job.QueuedJob) bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FailedJobs", ctx, before, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FailedJobs indicates an expected call of FailedJobs.
+func (mr *MockJobsMockRecorder) FailedJobs(ctx, before, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FailedJobs", reflect.TypeOf((*MockJobs)(nil).FailedJobs), ctx, before, fn)
+}
+
 // GetJobStatus mocks base method.
 func (m *MockJobs) GetJobStatus(ctx context.Context, jobID string) (*job.QueuedJob, error) {
 	m.ctrl.T.Helper()
@@ -96,21 +108,6 @@ func (m *MockJobs) GetJobStatus(ctx context.Context, jobID string) (*job.QueuedJ
 func (mr *MockJobsMockRecorder) GetJobStatus(ctx, jobID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJobStatus", reflect.TypeOf((*MockJobs)(nil).GetJobStatus), ctx, jobID)
-}
-
-// ListJobs mocks base method.
-func (m *MockJobs) ListJobs(ctx context.Context, statusFilter types.JobStatus, writes bool, limit, offset int, keep func(string) bool) (*client.ListJobsResult, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListJobs", ctx, statusFilter, writes, limit, offset, keep)
-	ret0, _ := ret[0].(*client.ListJobsResult)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListJobs indicates an expected call of ListJobs.
-func (mr *MockJobsMockRecorder) ListJobs(ctx, statusFilter, writes, limit, offset, keep any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListJobs", reflect.TypeOf((*MockJobs)(nil).ListJobs), ctx, statusFilter, writes, limit, offset, keep)
 }
 
 // TimelineEvents mocks base method.

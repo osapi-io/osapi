@@ -217,46 +217,19 @@ func (c *Client) expect(
 	return hosts
 }
 
-// jobKeys is each key of the jobs bucket. It lists them one read at a time.
-// NATS lets each list have up to 32 MiB in flight, and two or more lists of
-// a large bucket at the same time pass the 64 MiB that the one connection of
-// the controller can hold. Then NATS drops the connection, and each request
-// in flight fails with it.
-func (c *Client) jobKeys(
-	ctx context.Context,
-) ([]string, error) {
-	c.keysMu.Lock()
-	defer c.keysMu.Unlock()
-
-	return c.natsClient.KVKeys(ctx, c.jobsBucket)
-}
-
-// GetQueueSummary returns job queue statistics derived from KV key names
-// only, with no entry reads.
+// queueSummary is the count of the jobs of each status, from the index of
+// the jobs, and the count of the dead letters.
 func (c *Client) queueSummary(
 	ctx context.Context,
 ) (*job.QueueStats, error) {
-	keys, err := c.jobKeys(ctx)
+	jobs, err := c.jobs(ctx, func(s summary) bool { return s.record })
 	if err != nil {
-		return nil, fmt.Errorf("error fetching keys: %w", err)
+		return nil, err
 	}
-
-	// The jobs are the jobs.* keys, as listJobs counts them: a job that has
-	// no status event yet is submitted, and the events of a deleted job
-	// count for nothing.
-	jobIDs, jobStatuses := computeStatusFromKeyNames(keys)
-
 	statusCounts := zeroCounts()
-
-	for _, id := range jobIDs {
-		status := types.JobStatusSubmitted
-		if info, ok := jobStatuses[id]; ok {
-			status = info.Status
-		}
-		statusCounts[status]++
+	for _, s := range jobs {
+		statusCounts[s.status]++
 	}
-
-	total := len(jobIDs)
 
 	// DLQ count
 	dlqCount := 0
@@ -267,7 +240,7 @@ func (c *Client) queueSummary(
 	}
 
 	return &job.QueueStats{
-		TotalJobs:    total,
+		TotalJobs:    len(jobs),
 		StatusCounts: statusCounts,
 		DLQCount:     dlqCount,
 	}, nil
@@ -319,7 +292,7 @@ func (c *Client) jobStatus(
 	}
 
 	// Compute current status from events
-	computedStatus := c.computeStatusFromEvents(ctx, statusKeys, jobID)
+	computedStatus := c.computeStatusFromEvents(ctx, statusKeys)
 
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
@@ -366,15 +339,15 @@ func (c *Client) jobStatus(
 	return queuedJob, nil
 }
 
-// ListJobs returns jobs filtered by status with server-side pagination.
-// Uses a two-pass approach: Pass 1 derives status from key names only (fast),
-// Pass 2 fetches full details for the paginated page only.
-// Jobs are returned newest-first (reverse insertion order).
+// listJobs is a page of the jobs, newest first, with the count of the jobs
+// of each status. The index of the jobs gives the jobs and the counts, and
+// the page reads only the record of each of its jobs: an item has no state,
+// event or response of a host, which only a get reads.
 //
 // writes drops each job that is not on the modify queue, and a non-nil keep
 // drops each job whose target it rejects, before the jobs are counted and
-// paged. Thus the totals count only the jobs that are left. Each costs a
-// read of each job, which a list with neither does not.
+// paged. Thus the totals count only the jobs that are left. A job whose
+// record does not verify is dropped by each of them.
 func (c *Client) listJobs(
 	ctx context.Context,
 	statusFilter types.JobStatus,
@@ -389,181 +362,95 @@ func (c *Client) listJobs(
 	// Cap limit to MaxPageSize
 	limit = min(limit, MaxPageSize)
 
-	c.logger.Debug(
-		"kv.keys",
-		slog.String(keyOperation, "list_jobs"),
-		slog.String("status_filter", string(statusFilter)),
-		slog.Int("limit", limit),
-		slog.Int("offset", offset),
-	)
+	jobs, err := c.jobs(ctx, func(s summary) bool {
+		if !s.record {
+			return false
+		}
+		if writes {
+			// A job on no queue is not a write.
+			if queue, err := queueOf(s.subject); !s.ok || err != nil ||
+				queue != types.JobTypeModify {
+				return false
+			}
+		}
 
-	allKeys, err := c.jobKeys(ctx)
+		return keep == nil || s.ok && keep(s.target)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("error fetching jobs: %w", err)
 	}
 
-	// Pass 1: Light. Key names only, no kv.Get()
-	orderedJobIDs, jobStatuses := computeStatusFromKeyNames(allKeys)
-	if writes || keep != nil {
-		orderedJobIDs = c.keepJobs(ctx, orderedJobIDs, writes, keep)
-	}
-
-	// Compute status counts from key-name-derived statuses (free: no extra reads)
 	statusCounts := zeroCounts()
-	for _, id := range orderedJobIDs {
-		// Jobs with no status events are "submitted" but not in jobStatuses
-		info, exists := jobStatuses[id]
-		if !exists {
-			info = lightJobInfo{Status: types.JobStatusSubmitted}
+	matching := make([]summary, 0, len(jobs))
+	for _, s := range jobs {
+		statusCounts[s.status]++
+		if statusFilter == "" || s.status == statusFilter {
+			matching = append(matching, s)
 		}
-		statusCounts[info.Status]++
 	}
-
-	// Filter + count (fast, no reads)
-	var matchingIDs []string
-	for _, id := range orderedJobIDs {
-		if statusFilter != "" {
-			info, exists := jobStatuses[id]
-			if !exists {
-				info = lightJobInfo{Status: types.JobStatusSubmitted}
-			}
-			if info.Status != statusFilter {
-				continue
-			}
-		}
-		matchingIDs = append(matchingIDs, id)
-	}
-	totalCount := len(matchingIDs)
-
-	// Apply offset
-	if offset >= len(matchingIDs) {
-		return &ListJobsResult{
-			Jobs:         []*job.QueuedJob{},
-			TotalCount:   totalCount,
-			StatusCounts: statusCounts,
-		}, nil
-	}
-	matchingIDs = matchingIDs[offset:]
-
-	// Apply limit
-	if len(matchingIDs) > limit {
-		matchingIDs = matchingIDs[:limit]
-	}
+	totalCount := len(matching)
+	matching = matching[min(offset, len(matching)):]
+	matching = matching[:min(limit, len(matching))]
 
 	c.logger.Debug(
-		"kv.keys",
+		"job.list",
+		slog.String("status_filter", string(statusFilter)),
 		slog.Int("total_matching", totalCount),
-		slog.Int("page_size", len(matchingIDs)),
-		slog.Int("all_keys", len(allKeys)),
+		slog.Int("page_size", len(matching)),
 	)
 
-	// Pass 2: Heavy. kv.Get() only for the page
-	jobs := make([]*job.QueuedJob, 0, len(matchingIDs))
-	for _, id := range matchingIDs {
-		jobKey := "jobs." + id
-		jobInfo, err := c.getJobStatusFromKeys(ctx, allKeys, jobKey, id)
+	page := make([]*job.QueuedJob, 0, len(matching))
+	for _, s := range matching {
+		qj, err := c.listed(ctx, s)
 		if err != nil {
 			// The page shows each job that it counts: a job that cannot be
-			// read is listed with its status from the key names and the
+			// read is listed with its status from the index and the
 			// reason, so it can be seen and deleted.
 			c.logger.Warn(
 				"failed to read a job for the list",
-				slog.String(keyJobID, id),
+				slog.String(keyJobID, s.id),
 				slog.String("error", err.Error()),
 			)
-			jobInfo = unreadableJob(id, jobStatuses, err)
+			qj = &job.QueuedJob{
+				ID:     s.id,
+				Status: s.status,
+				Error:  "the job's record cannot be read: " + err.Error(),
+			}
 		}
-		jobs = append(jobs, jobInfo)
+		page = append(page, qj)
 	}
 
 	return &ListJobsResult{
-		Jobs:         jobs,
+		Jobs:         page,
 		TotalCount:   totalCount,
 		StatusCounts: statusCounts,
 	}, nil
 }
 
-// keepJobs is the IDs of ids whose job is on the modify queue, when writes
-// is true, and has a target that a non-nil keep accepts, in the same order.
-// A job that cannot be read is dropped.
-func (c *Client) keepJobs(
+// listed is the job of s for the list: its record, read and verified, with
+// the status, the hosts and the error of the index.
+func (c *Client) listed(
 	ctx context.Context,
-	ids []string,
-	writes bool,
-	keep func(target string) bool,
-) []string {
-	kept := make([]string, 0, len(ids))
-	for _, id := range ids {
-		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, "jobs."+id)
-		if err != nil {
-			continue
-		}
-		jobData, err := c.jobRecord(id, entry.Value())
-		if err != nil {
-			continue
-		}
-		if writes {
-			// A job on no queue is not a write.
-			if queue, err := queueOf(getStringField(jobData, keySubject)); err != nil ||
-				queue != types.JobTypeModify {
-				continue
-			}
-		}
-		if keep == nil || keep(getStringField(jobData, keyTarget)) {
-			kept = append(kept, id)
-		}
-	}
-
-	return kept
-}
-
-// getJobStatusFromKeys builds a QueuedJob using pre-fetched keys (no inner kv.Keys() call).
-func (c *Client) getJobStatusFromKeys(
-	ctx context.Context,
-	allKeys []string,
-	jobKey string,
-	jobID string,
+	s summary,
 ) (*job.QueuedJob, error) {
-	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, jobKey)
+	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, "jobs."+s.id)
 	if err != nil {
-		return nil, readError("job", jobID, err)
+		return nil, readError("job", s.id, err)
 	}
-
-	jobData, err := c.jobRecord(jobID, entry.Value())
+	jobData, err := c.jobRecord(s.id, entry.Value())
 	if err != nil {
 		return nil, err
 	}
-
-	computedStatus := c.computeStatusFromEvents(ctx, allKeys, jobID)
-	responses, _ := c.getJobResponses(ctx, allKeys, jobID, getStringField(jobData, keySubject))
-
-	queuedJob := &job.QueuedJob{
-		ID:          jobID,
-		Status:      computedStatus.Status,
-		Created:     getStringField(jobData, keyCreated),
-		Subject:     getStringField(jobData, keySubject),
-		Target:      getStringField(jobData, keyTarget),
-		Hostname:    computedStatus.Hostname,
-		Error:       computedStatus.Error,
-		UpdatedAt:   computedStatus.UpdatedAt,
-		AgentStates: computedStatus.AgentStates,
-		Timeline:    computedStatus.Timeline,
-		Responses:   responses,
-	}
-
+	qj := s.queued()
+	qj.Created = getStringField(jobData, keyCreated)
+	qj.Subject = getStringField(jobData, keySubject)
+	qj.Target = getStringField(jobData, keyTarget)
+	qj.Operation = nil
 	if operation, ok := jobData[keyOperation].(map[string]interface{}); ok {
-		queuedJob.Operation = operation
-	}
-	countHosts(queuedJob, jobData)
-
-	if len(responses) == 1 {
-		for _, resp := range responses {
-			queuedJob.Result = resp.Data
-			break
-		}
+		qj.Operation = operation
 	}
 
-	return queuedJob, nil
+	return qj, nil
 }
 
 // countHosts sets the hosts that qj expects and the hosts that are done,
@@ -602,11 +489,11 @@ func getStringField(
 	return ""
 }
 
-// computeStatusFromEvents computes the current job status from status events
+// computeStatusFromEvents computes the current job status from eventKeys,
+// the keys of the status events of one job.
 func (c *Client) computeStatusFromEvents(
 	ctx context.Context,
 	eventKeys []string,
-	jobID string,
 ) computedJobStatus {
 	result := computedJobStatus{
 		Status:      types.JobStatusSubmitted, // Default if no events
@@ -614,17 +501,8 @@ func (c *Client) computeStatusFromEvents(
 		Timeline:    []job.TimelineEvent{},
 	}
 
-	// Filter keys to only status events for this job
-	statusPrefix := "status." + jobID + "."
-	var relevantKeys []string
-	for _, key := range eventKeys {
-		if strings.HasPrefix(key, statusPrefix) {
-			relevantKeys = append(relevantKeys, key)
-		}
-	}
-
 	// If no events, return default
-	if len(relevantKeys) == 0 {
+	if len(eventKeys) == 0 {
 		return result
 	}
 
@@ -640,7 +518,7 @@ func (c *Client) computeStatusFromEvents(
 	var timeline []job.TimelineEvent
 
 	// Process each event
-	for _, key := range relevantKeys {
+	for _, key := range eventKeys {
 		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
 		if err != nil {
 			continue
@@ -907,67 +785,6 @@ func (c *Client) deleteJob(
 	return nil
 }
 
-// computeStatusFromKeyNames derives job statuses from KV key names only, with
-// no kv.Get() calls. It returns ordered job IDs (newest-first from "jobs.*" keys)
-// and a map of per-job status, by jobStatusOf as computeStatusFromEvents
-// gives it, but parsed entirely from key names.
-//
-// Key format: status.<jobID>.<event>.<hostname>.<timestamp>
-func computeStatusFromKeyNames(
-	keys []string,
-) ([]string, map[string]lightJobInfo) {
-	// Extract job IDs from jobs.* keys
-	var orderedJobIDs []string
-	for _, key := range keys {
-		if strings.HasPrefix(key, "jobs.") {
-			jobID := strings.TrimPrefix(key, "jobs.")
-			if jobID != "" {
-				orderedJobIDs = append(orderedJobIDs, jobID)
-			}
-		}
-	}
-
-	// Reverse for newest-first (KV insertion order is chronological)
-	for i, j := 0, len(orderedJobIDs)-1; i < j; i, j = i+1, j-1 {
-		orderedJobIDs[i], orderedJobIDs[j] = orderedJobIDs[j], orderedJobIDs[i]
-	}
-
-	// Parse status keys and track highest-priority event per (jobID, hostname)
-	// agentStates[jobID][hostname] = highest-priority event
-	agentStates := make(map[string]map[string]types.AgentJobStatus)
-
-	for _, key := range keys {
-		if !strings.HasPrefix(key, "status.") {
-			continue
-		}
-		parts := strings.SplitN(key, ".", 5)
-		if len(parts) < 4 {
-			continue
-		}
-		jobID := parts[1]
-		event := types.AgentJobStatus(parts[2])
-		hostname := parts[3]
-
-		if _, exists := agentStates[jobID]; !exists {
-			agentStates[jobID] = make(map[string]types.AgentJobStatus)
-		}
-
-		cur, exists := agentStates[jobID][hostname]
-		if !exists || job.StatusPriority[event] > job.StatusPriority[cur] {
-			agentStates[jobID][hostname] = event
-		}
-	}
-
-	// Compute overall status per job using multi-agent logic
-	jobStatuses := make(map[string]lightJobInfo, len(agentStates))
-
-	for jobID, agents := range agentStates {
-		jobStatuses[jobID] = lightJobInfo{Status: jobStatusOf(agents)}
-	}
-
-	return orderedJobIDs, jobStatuses
-}
-
 // zeroCounts is a count of 0 for each status of a job, so that a count with
 // no job is in the answer.
 func zeroCounts() map[types.JobStatus]int {
@@ -980,8 +797,8 @@ func zeroCounts() map[types.JobStatus]int {
 }
 
 // jobStatusOf is the status of a job from the status of each of its hosts,
-// by hostname. The host _api, whose events are the controller's, does not
-// count. The first rule that matches gives the status:
+// by hostname. hosts has no _api: each caller leaves out the events that the
+// controller writes. The first rule that matches gives the status:
 //
 //   - no host has an event: submitted
 //   - one or more acknowledged or started: processing
@@ -997,14 +814,10 @@ func jobStatusOf(
 	hosts map[string]types.AgentJobStatus,
 ) types.JobStatus {
 	n := map[types.AgentJobStatus]int{}
-	total := 0
-	for host, s := range hosts {
-		if host == apiHost {
-			continue
-		}
+	for _, s := range hosts {
 		n[s]++
-		total++
 	}
+	total := len(hosts)
 	completed := n[types.AgentJobStatusCompleted] + n[types.AgentJobStatusRetried]
 	failed := n[types.AgentJobStatusFailed] + n[types.AgentJobStatusRefused]
 
@@ -1039,10 +852,11 @@ func jobStatusOf(
 // rollback, so the chain of the job shows that the change was kept or rolled
 // back. A response that does not verify against the stored key of the agent,
 // or that is not of the job, is not reported. The refusal of each response
-// that the admitted key did not sign is returned.
+// that the admitted key did not sign is returned. keys are the keys of the
+// responses of the job.
 func (c *Client) getJobResponses(
 	ctx context.Context,
-	allKeys []string,
+	keys []string,
 	jobID string,
 	subject string,
 ) (map[string]job.Response, []*RefusedError) {
@@ -1053,12 +867,7 @@ func (c *Client) getJobResponses(
 	byHost := make(map[string][]keyed)
 	var refusals []*RefusedError
 
-	responsePrefix := "responses." + jobID + "."
-	for _, key := range allKeys {
-		if !strings.HasPrefix(key, responsePrefix) {
-			continue
-		}
-
+	for _, key := range keys {
 		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
 		if err != nil {
 			continue
@@ -1249,25 +1058,6 @@ func (c *Client) DeleteJob(
 	ctx, span := opspan.Start(ctx, tracerName, "job.delete", attribute.String("job.id", jobID))
 
 	return opspan.End(span, c.deleteJob(ctx, jobID))
-}
-
-// unreadableJob is the entry of a job that the list counts but cannot
-// read: its ID, its status from the key names, and why it cannot be read.
-func unreadableJob(
-	id string,
-	statuses map[string]lightJobInfo,
-	err error,
-) *job.QueuedJob {
-	status := types.JobStatusSubmitted
-	if info, ok := statuses[id]; ok {
-		status = info.Status
-	}
-
-	return &job.QueuedJob{
-		ID:     id,
-		Status: status,
-		Error:  "the job's record cannot be read: " + err.Error(),
-	}
 }
 
 // queueOf is the job type of the queue that subject is on.

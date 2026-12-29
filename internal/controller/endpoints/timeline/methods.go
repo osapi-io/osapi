@@ -37,7 +37,6 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -323,11 +322,9 @@ func fromAgents(
 
 // fromJobs is the failed and the partly failed jobs, at the time of their
 // last change, or each status event of the one job that in names. The host
-// is the target of the job.
-//
-// shortcut: it reads each failed job, as job list --status does, and the
-// jobs are in the order that they were made, not of their last change; the
-// job store keeps a job for nats.kv.ttl, one hour by default.
+// is the target of the job. The index of the jobs gives them newest first,
+// so the read stops when the page is full; the job store keeps a job for
+// nats.kv.ttl, one hour by default.
 func fromJobs(
 	ctx context.Context,
 	d Deps,
@@ -339,22 +336,13 @@ func fromJobs(
 	if in.Job != "" {
 		return fromJob(ctx, d, in.Job, before, p, keep)
 	}
-	var items []Item
-	for _, status := range []types.JobStatus{types.JobStatusFailed, types.JobStatusPartialFailure} {
-		for offset := 0; ; offset += client.MaxPageSize {
-			res, err := d.Jobs.ListJobs(ctx, status, false, client.MaxPageSize, offset, nil)
-			if err != nil {
-				return fmt.Errorf("list the %s jobs: %w", status, err)
-			}
-			for _, qj := range res.Jobs {
-				items = append(items, failed(qj))
-			}
-			if len(res.Jobs) < client.MaxPageSize {
-				break
-			}
-		}
+	if err := d.Jobs.FailedJobs(ctx, before, func(qj *job.QueuedJob) bool {
+		it := failed(qj)
+
+		return !keep(it) || p.add(it)
+	}); err != nil {
+		return fmt.Errorf("read the failed jobs: %w", err)
 	}
-	p.fill(items, before, keep)
 
 	return nil
 }

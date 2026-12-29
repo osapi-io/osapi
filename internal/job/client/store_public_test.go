@@ -50,12 +50,14 @@ func TestStorePublicTestSuite(t *testing.T) {
 }
 
 func (s *StorePublicTestSuite) SetupTest() {
+	client.SetIndexIdle(10 * time.Millisecond)
 	s.mockCtrl = gomock.NewController(s.T())
 	s.nc = jobmocks.NewMockNATSClient(s.mockCtrl)
 	s.purger = jobmocks.NewMockStorePurger(s.mockCtrl)
 }
 
 func (s *StorePublicTestSuite) TearDownTest() {
+	client.ResetIndexIdle()
 	s.mockCtrl.Finish()
 }
 
@@ -70,18 +72,22 @@ var errFull = &jetstream.APIError{
 // jobKey matches the put of a job's record, not of its status events.
 var jobKey = gomock.Cond(func(key string) bool { return strings.HasPrefix(key, "jobs.") })
 
-// The bucket, oldest first: a job that an agent runs now, a finished job,
-// a job no agent has answered, and a newer failed one. A third of four
-// jobs is one job, and the job that runs stays.
-var bucketKeys = []string{
-	"jobs.running",
-	"status.running.started.web-01.0",
-	"jobs.old",
-	"status.old.completed.web-01.1",
-	"responses.old.web-01",
-	"jobs.pending",
-	"jobs.new",
-	"status.new.failed.web-01.2",
+// bucket is the store of the tests, oldest first: a job that an agent runs
+// now, a finished job, a job no agent has answered, and a newer failed one.
+// A third of four jobs is one job, and the job that runs stays.
+func (s *StorePublicTestSuite) bucket() {
+	watchStore(s.mockCtrl, s.nc, 0,
+		[]stored{
+			{key: "jobs.running", value: `{"id":"running"}`},
+			{key: "jobs.old", value: `{"id":"old"}`},
+			{key: "jobs.pending", value: `{"id":"pending"}`},
+			{key: "jobs.new", value: `{"id":"new"}`},
+		},
+		[]stored{
+			{key: "status.running.started.web-01.0", value: `{}`},
+			{key: "status.old.completed.web-01.1", value: `{}`},
+			{key: "status.new.failed.web-01.2", value: `{}`},
+		})
 }
 
 func (s *StorePublicTestSuite) newClient(
@@ -131,6 +137,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 		{
 			name: "removes the oldest finished job and writes again",
 			setupMocks: func() {
+				s.bucket()
 				gomock.InOrder(
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
@@ -138,7 +145,6 @@ func (s *StorePublicTestSuite) TestPutJob() {
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 						Return(uint64(0), errFull),
-					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil),
 					s.purger.EXPECT().
 						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
 						Return(nil),
@@ -157,19 +163,22 @@ func (s *StorePublicTestSuite) TestPutJob() {
 		{
 			name: "a read that found no item is a finished job, which it removes",
 			setupMocks: func() {
+				watchStore(s.mockCtrl, s.nc, 0,
+					[]stored{
+						{key: "jobs.running", value: `{"id":"running"}`},
+						{key: "jobs.nf", value: `{"id":"nf"}`},
+						{key: "jobs.pending", value: `{"id":"pending"}`},
+						{key: "jobs.new", value: `{"id":"new"}`},
+					},
+					[]stored{
+						{key: "status.running.started.web-01.0", value: `{}`},
+						{key: "status.nf.not_found.web-01.1", value: `{}`},
+					})
 				gomock.InOrder(
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 						Return(uint64(0), errFull).
 						Times(2),
-					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{
-						"jobs.running",
-						"status.running.started.web-01.0",
-						"jobs.nf",
-						"status.nf.not_found.web-01.1",
-						"jobs.pending",
-						"jobs.new",
-					}, nil),
 					s.purger.EXPECT().
 						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.nf.>").
 						Return(nil),
@@ -189,18 +198,21 @@ func (s *StorePublicTestSuite) TestPutJob() {
 			name: "a finished job with a status event in the timeout stays, so a host that has not acknowledged it can read it",
 			setupMocks: func() {
 				now := strconv.FormatInt(time.Now().UnixNano(), 10)
+				watchStore(s.mockCtrl, s.nc, 0,
+					[]stored{
+						{key: "jobs.broadcast", value: `{"id":"broadcast"}`},
+						{key: "jobs.old", value: `{"id":"old"}`},
+					},
+					[]stored{
+						{key: "status.broadcast.completed.web-01." + now, value: `{}`},
+						{key: "status.old.completed.web-01.1", value: `{}`},
+						{key: "status.old.bad.web-01.soon", value: `{}`},
+					})
 				gomock.InOrder(
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 						Return(uint64(0), errFull).
 						Times(2),
-					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{
-						"jobs.broadcast",
-						"status.broadcast.completed.web-01." + now,
-						"jobs.old",
-						"status.old.completed.web-01.1",
-						"status.old.bad.web-01.soon",
-					}, nil),
 					s.purger.EXPECT().
 						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
 						Return(nil),
@@ -221,20 +233,23 @@ func (s *StorePublicTestSuite) TestPutJob() {
 			setupMocks: func() {
 				s.nc.EXPECT().KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 					Return(uint64(0), errors.New("nats: maximum bytes exceeded")).Times(2)
-				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{"jobs.pending"}, nil)
+				watchStore(s.mockCtrl, s.nc, 0,
+					[]stored{{key: "jobs.pending", value: `{"id":"pending"}`}}, nil)
 			},
 			wantErr: "no finished job to remove",
 		},
 		{
-			name: "a list that fails is ErrStoreFull",
+			name: "an index that does not read is ErrStoreFull",
 			setupMocks: func() {
 				s.nc.EXPECT().
 					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 					Return(uint64(0), errFull).
 					Times(2)
-				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(nil, errors.New("keys down"))
+				s.nc.EXPECT().
+					StreamInfo(gomock.Any(), "KV_jobs").
+					Return(nil, errors.New("keys down"))
 			},
-			wantErr: "list the jobs to remove: keys down",
+			wantErr: "list the jobs to remove: read the config of the job store: keys down",
 		},
 		{
 			name: "a purge that fails is ErrStoreFull",
@@ -243,7 +258,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 					Return(uint64(0), errFull).
 					Times(2)
-				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil)
+				s.bucket()
 				s.purger.EXPECT().StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("purge refused"))
 			},
@@ -256,7 +271,7 @@ func (s *StorePublicTestSuite) TestPutJob() {
 					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 					Return(uint64(0), errFull).
 					Times(3)
-				s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil)
+				s.bucket()
 				s.purger.EXPECT().
 					StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -267,12 +282,12 @@ func (s *StorePublicTestSuite) TestPutJob() {
 		{
 			name: "a write that fails for another reason after the removal is that error",
 			setupMocks: func() {
+				s.bucket()
 				gomock.InOrder(
 					s.nc.EXPECT().
 						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
 						Return(uint64(0), errFull).
 						Times(2),
-					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return(bucketKeys, nil),
 					s.purger.EXPECT().
 						StreamPurgeSubject(gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil).

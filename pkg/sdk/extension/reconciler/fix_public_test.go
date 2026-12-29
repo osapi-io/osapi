@@ -23,6 +23,7 @@ package reconciler_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -181,10 +182,14 @@ func (s *FixPublicTestSuite) throughTheManager() (reconciler.Fixed, error) {
 		})
 	var fixed reconciler.Fixed
 	var fixErr error
+	// done closes after the one run of Once, so the test waits for it and
+	// starts no second run, which the mock of the jobs would refuse.
+	done := make(chan struct{})
 	r := reconciler.Register(reconciler.Define(
 		"acme-fixer", "Fixes the note.",
 		func(ctx context.Context, _ struct{}, req reconciler.Request) (reconciler.Result, error) {
 			fixed, fixErr = reconciler.Fix(ctx, req, note, "update", "web-01", noteIn{Text: "hi"})
+			close(done)
 
 			return reconciler.Result{}, nil
 		},
@@ -201,7 +206,11 @@ func (s *FixPublicTestSuite) throughTheManager() (reconciler.Fixed, error) {
 	s.Require().NoError(err)
 	ctx := context.Background()
 	m.Start(ctx)
-	s.NoError(m.Wake(ctx, r.Name()))
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		s.Fail("the reconciler did not run")
+	}
 	m.Stop(ctx)
 
 	return fixed, fixErr

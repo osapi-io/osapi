@@ -323,6 +323,13 @@ type JobClient interface {
 		before int64,
 		fn func(job.TimelineEvent) bool,
 	) error
+	// FailedJobs gives fn each failed and partly failed job of the index
+	// of the jobs, newest change first.
+	FailedJobs(
+		ctx context.Context,
+		before int64,
+		fn func(*job.QueuedJob) bool,
+	) error
 
 	// Agent last seen, for admission: an admitted agent that is offline
 	// keeps when it last reported, which its registry entry does not.
@@ -470,11 +477,6 @@ type computedJobStatus struct {
 	UpdatedAt   string
 	AgentStates map[string]job.AgentState
 	Timeline    []job.TimelineEvent
-}
-
-// lightJobInfo holds status derived from KV key names only (no reads).
-type lightJobInfo struct {
-	Status types.JobStatus
 }
 
 // Ensure Client implements JobClient interface

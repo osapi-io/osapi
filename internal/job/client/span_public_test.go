@@ -64,10 +64,12 @@ func (s *SpanPublicTestSuite) SetupSubTest() {
 	s.recorder = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+	client.SetIndexIdle(10 * time.Millisecond)
 }
 
 func (s *SpanPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
+	client.ResetIndexIdle()
 }
 
 // spans are the ended spans by name.
@@ -321,6 +323,28 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when the failed jobs are read opens job.failed",
+			span: "job.failed",
+			call: func(c *client.Client, ctx context.Context) error {
+				return c.FailedJobs(ctx, 0, func(*job.QueuedJob) bool { return true })
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name:    "when the index of the jobs does not start marks job.index as an error",
+			span:    "job.index",
+			keysErr: errKV,
+			call: func(c *client.Client, ctx context.Context) error {
+				return c.FollowJobs(ctx)
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.job.indexed=0")
+				s.Equal(codes.Error, span.Status().Code)
+			},
+		},
+		{
 			name: "when the queue is counted opens job.summary",
 			span: "job.summary",
 			call: func(c *client.Client, ctx context.Context) error {
@@ -379,11 +403,22 @@ func (s *SpanPublicTestSuite) TestReads() {
 				}).
 				AnyTimes()
 
+			// The index of the jobs reads the config of the store, then
+			// watches a store with no job.
 			s.nats.EXPECT().StreamInfo(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(ctx context.Context, _ string) (*jetstream.StreamInfo, error) {
+				DoAndReturn(func(ctx context.Context, name string) (*jetstream.StreamInfo, error) {
 					calls = append(calls, trace.SpanContextFromContext(ctx))
+					if name == "KV_jobs" && tc.keysErr == nil {
+						return &jetstream.StreamInfo{}, nil
+					}
+
 					return nil, errKV
 				}).AnyTimes()
+			s.nats.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).
+				DoAndReturn(func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
+					return make(chan jetstream.KeyValueEntry), nil
+				}).
+				AnyTimes()
 
 			ctx, request := otel.Tracer("test").Start(context.Background(), "GET /api/job")
 			//nolint:errcheck // the rows check the spans, and some calls fail on purpose

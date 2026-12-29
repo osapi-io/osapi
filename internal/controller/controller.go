@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
+	"github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -231,6 +232,7 @@ func newController(
 		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
 		map[*reconciler.Definition]reconciler.Step{
 			reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
+			reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
 			reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
 		},
 		hb.Event,

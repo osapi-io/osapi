@@ -6,6 +6,6 @@
  */
 
 /**
- * Count of all jobs by status. Derived from key names during the listing pass, with no extra reads.
+ * Count of the jobs of each status, from the index of the jobs on the controller.
  */
 export type ListJobsResponseStatusCounts = {[key: string]: number};

@@ -79,17 +79,31 @@ func ResetSigningMarshalFn() {
 	signingMarshalFn = json.Marshal
 }
 
-// ExportComputeStatusFromKeyNames exposes the private computeStatusFromKeyNames
-// for testing, returning the ordered IDs and a simplified map[jobID]status.
-func ExportComputeStatusFromKeyNames(
-	keys []string,
-) ([]string, map[string]string) {
-	orderedIDs, jobStatuses := computeStatusFromKeyNames(keys)
-	statuses := make(map[string]string, len(jobStatuses))
-	for id, info := range jobStatuses {
-		statuses[id] = string(info.Status)
-	}
-	return orderedIDs, statuses
+// defaultIndexIdle is indexIdle before a test changes it.
+var defaultIndexIdle = indexIdle
+
+// SetIndexIdle sets how long a watch of the index waits for its first
+// entry.
+func SetIndexIdle(
+	d time.Duration,
+) {
+	indexIdle = d
+}
+
+// ResetIndexIdle puts back how long a watch of the index waits for its
+// first entry.
+func ResetIndexIdle() {
+	indexIdle = defaultIndexIdle
+}
+
+// IndexRunning tells that the watches of the index of c run.
+func IndexRunning(
+	c *Client,
+) bool {
+	c.index.mu.Lock()
+	defer c.index.mu.Unlock()
+
+	return c.index.running
 }
 
 // SetNowFn overrides nowFn for testing a rotation grace window.

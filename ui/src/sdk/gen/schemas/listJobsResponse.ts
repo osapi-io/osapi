@@ -9,7 +9,7 @@ import type { ListJobsResponseStatusCounts } from './listJobsResponseStatusCount
 
 export interface ListJobsResponse {
   items?: JobDetailResponse[];
-  /** Count of all jobs by status. Derived from key names during the listing pass, with no extra reads. */
+  /** Count of the jobs of each status, from the index of the jobs on the controller. */
   status_counts?: ListJobsResponseStatusCounts;
   /** Total number of jobs matching the filter. */
   total_items?: number;

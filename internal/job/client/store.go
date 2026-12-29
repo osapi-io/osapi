@@ -24,8 +24,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/bus/storefull"
@@ -113,75 +111,51 @@ func finished(
 	}
 }
 
-// recent is the ID of each job with a status event younger than within.
-// The time of an event is the last token of its key:
-// status.<id>.<event>.<host>.<unix nano>.
-func recent(
-	keys []string,
-	within time.Duration,
-) map[string]bool {
-	out := map[string]bool{}
-	now := nowFn()
-	for _, key := range keys {
-		parts := strings.SplitN(key, ".", 5)
-		if len(parts) < 5 || parts[0] != "status" {
-			continue
-		}
-		at, err := strconv.ParseInt(parts[4], 10, 64)
-		if err == nil && now.Sub(time.Unix(0, at)) < within {
-			out[parts[1]] = true
-		}
-	}
-
-	return out
-}
-
 // evictFinished removes the oldest finished jobs, a third of the jobs in
 // the bucket, and at least one: each job's record, its status events and
 // its responses. A job that is submitted or processing stays. A finished
 // job with a status event in the timeout of the client stays too: its
 // status counts only the hosts that wrote an event, so a host of a
-// broadcast that has not acknowledged it yet can still read it. It
-// returns how many jobs it removed.
+// broadcast that has not acknowledged it yet can still read it. The index
+// of the jobs gives the jobs, oldest first. It returns how many jobs it
+// removed.
 func (c *Client) evictFinished(
 	ctx context.Context,
 ) (int, error) {
-	keys, err := c.jobKeys(ctx)
+	now := nowFn()
+	jobs, err := c.jobs(ctx, func(s summary) bool { return s.record })
 	if err != nil {
 		return 0, fmt.Errorf("list the jobs to remove: %w", err)
 	}
 
-	// Newest first, so the oldest are at the end.
-	ids, statuses := computeStatusFromKeyNames(keys)
-	young := recent(keys, c.timeout)
-	want := max(len(ids)/evictShare, 1)
+	want := max(len(jobs)/evictShare, 1)
 	stream := "KV_" + c.jobsBucket
 	prefix := "$KV." + c.jobsBucket + "."
 
-	evicted := 0
-	for i := len(ids) - 1; i >= 0 && evicted < want; i-- {
-		id := ids[i]
-		info, ok := statuses[id]
-		if !ok || !finished(info.Status) || young[id] {
+	var evicted []string
+	defer func() { c.forget(evicted) }()
+	for i := len(jobs) - 1; i >= 0 && len(evicted) < want; i-- {
+		s := jobs[i]
+		if !finished(s.status) || now.Sub(time.Unix(0, s.updated)) < c.timeout {
 			continue
 		}
 		for _, subject := range []string{
-			prefix + "status." + id + ".>",
-			prefix + "responses." + id + ".>",
-			prefix + "jobs." + id,
+			prefix + "status." + s.id + ".>",
+			prefix + "responses." + s.id + ".>",
+			prefix + "jobs." + s.id,
 		} {
 			if err := c.purger.StreamPurgeSubject(ctx, stream, subject); err != nil {
-				return evicted, fmt.Errorf("remove job %s: %w", id, err)
+				return len(evicted), fmt.Errorf("remove job %s: %w", s.id, err)
 			}
 		}
-		evicted++
+		evicted = append(evicted, s.id)
 	}
 
 	c.logger.WarnContext(
 		ctx, "the job store is full: removed the oldest finished jobs",
-		slog.Int("removed", evicted),
-		slog.Int("jobs", len(ids)),
+		slog.Int("removed", len(evicted)),
+		slog.Int("jobs", len(jobs)),
 	)
 
-	return evicted, nil
+	return len(evicted), nil
 }

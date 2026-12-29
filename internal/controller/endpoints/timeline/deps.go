@@ -25,9 +25,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Deps is what the timeline group's handlers use: the four records that a
@@ -54,14 +52,7 @@ type Store interface {
 // Jobs is the part of the job client that the timeline group uses.
 type Jobs interface {
 	TimelineEvents(ctx context.Context, before int64, fn func(job.TimelineEvent) bool) error
-	ListJobs(
-		ctx context.Context,
-		statusFilter types.JobStatus,
-		writes bool,
-		limit int,
-		offset int,
-		keep func(target string) bool,
-	) (*client.ListJobsResult, error)
+	FailedJobs(ctx context.Context, before int64, fn func(*job.QueuedJob) bool) error
 	GetJobStatus(ctx context.Context, jobID string) (*job.QueuedJob, error)
 }
 
