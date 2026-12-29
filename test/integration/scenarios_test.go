@@ -1820,16 +1820,13 @@ func deadLetterScenarios() []scenario {
 				{
 					name: "start the agent again, which gets the message", start: "again",
 					keyDir: "{dir:agent}",
+					// A message that the agent gave back would be a dead
+					// letter in this time.
+					pause: 10 * time.Second,
 				},
 				ready("the agent is Ready again"),
 				{
-					name:  "the message ended at once, so it is no dead letter",
-					on:    onFixture,
-					pause: 10 * time.Second,
-					cli:   []string{"client", "job", "deadletter", "list", "--json"},
-				},
-				{
-					name:   "the dead letter list is empty",
+					name:   "the message ended at once, so the dead letter list is empty",
 					on:     onFixture,
 					cli:    []string{"client", "job", "deadletter", "list", "--json"},
 					checks: []check{{path: "total_items", op: "==", want: "0"}},
