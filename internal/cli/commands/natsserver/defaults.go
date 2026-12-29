@@ -52,7 +52,8 @@ var Defaults = config.NATS{
 	},
 	Stream: config.NATSStream{
 		Name: "JOBS", Subjects: "jobs.>", MaxAge: "24h", MaxMsgs: 10000,
-		Storage: storageFile, Discard: "old",
+		// Two consumers for each agent of a fleet of 10000, with room.
+		MaxConsumers: 25000, Storage: storageFile, Discard: "old",
 	},
 	KV: config.NATSKV{
 		Bucket: "job-queue", TTL: "1h", MaxBytes: 536870912, Storage: storageFile,

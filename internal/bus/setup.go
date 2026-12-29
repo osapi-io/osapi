@@ -143,9 +143,12 @@ func Setup(
 		Subjects: []string{job.ApplyNamespaceToSubjects(namespace, cfg.Stream.Subjects)},
 		MaxAge:   streamMaxAge,
 		MaxMsgs:  cfg.Stream.MaxMsgs,
-		Storage:  StorageType(cfg.Stream.Storage),
-		Replicas: cfg.Stream.Replicas,
-		Discard:  discard,
+		// NATS gives a stream with no limit its own, 1000 consumers by
+		// default: 499 agents.
+		MaxConsumers: cfg.Stream.MaxConsumers,
+		Storage:      StorageType(cfg.Stream.Storage),
+		Replicas:     cfg.Stream.Replicas,
+		Discard:      discard,
 	}); err != nil {
 		return fmt.Errorf("create JOBS stream: %w", err)
 	}

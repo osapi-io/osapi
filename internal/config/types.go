@@ -314,12 +314,15 @@ type NATSStream struct {
 	// Name is the JetStream stream name.
 	Name string `mapstructure:"name" validate:"required,nats_name" doc:"JetStream stream name for job notifications."`
 	// Subjects is the subject filter for the stream.
-	Subjects string `mapstructure:"subjects" validate:"required"                    doc:"Subject filter for the stream."`
-	MaxAge   string `mapstructure:"max_age"  validate:"omitempty,go_duration"       doc:"Maximum age of messages in the stream (Go duration)."` // e.g. "24h", "1h30m"
-	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"                      doc:"Maximum number of messages retained."`
-	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of stream replicas (1 for single-node)."          choice:"empty is nats.replicas"`
-	Discard  string `mapstructure:"discard"  validate:"omitempty,oneof=old new"     doc:"Discard policy when limits are reached: 'old' or 'new'."` // "old" or "new"
+	Subjects string `mapstructure:"subjects" validate:"required"              doc:"Subject filter for the stream."`
+	MaxAge   string `mapstructure:"max_age"  validate:"omitempty,go_duration" doc:"Maximum age of messages in the stream (Go duration)."` // e.g. "24h", "1h30m"
+	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"                doc:"Maximum number of messages retained."`
+	// MaxConsumers is the most consumers of the stream: two for each agent,
+	// and the two that each agent shares.
+	MaxConsumers int    `mapstructure:"max_consumers" validate:"omitempty,min=1"             doc:"Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default."`
+	Storage      string `mapstructure:"storage"       validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
+	Replicas     int    `mapstructure:"replicas"      validate:"omitempty,min=1,max=5"       doc:"Number of stream replicas (1 for single-node)."                                                                                                                                    choice:"empty is nats.replicas"`
+	Discard      string `mapstructure:"discard"       validate:"omitempty,oneof=old new"     doc:"Discard policy when limits are reached: 'old' or 'new'."` // "old" or "new"
 }
 
 // NATSKV configuration for KeyValue bucket settings.
@@ -740,7 +743,7 @@ type AgentConfig struct {
 	// for hierarchical prefix matching. A label of the join token wins for
 	// each key that it sets. The controller counts only the labels of the
 	// join token and of its config of the agent.
-	Labels map[string]string `mapstructure:"labels" doc:"Key-value labels for label-based routing (max 5). Values can be hierarchical with dot separators. Each label creates NATS consumers for prefix matching. A label of the join token wins for each key that it sets, and the controller's config of the agent wins over both. The controller counts only the labels of the join token and of its config of the agent, and shows each other label as reported. See Job System Architecture for details." validate:"max=5" choice:"the labels of the host, which the operator picks"`
+	Labels map[string]string `mapstructure:"labels" doc:"Key-value labels for label-based routing (max 5). Values can be hierarchical with dot separators. Each prefix of each label is a filter subject of the job consumer of the agent. A label of the join token wins for each key that it sets, and the controller's config of the agent wins over both. The controller counts only the labels of the join token and of its config of the agent, and shows each other label as reported. See Job System Architecture for details." validate:"max=5" choice:"the labels of the host, which the operator picks"`
 	// Conditions holds threshold settings for node condition evaluation.
 	Conditions AgentConditions `mapstructure:"conditions,omitempty"`
 	// ProcessConditions holds threshold settings for process-level condition evaluation.

@@ -23,8 +23,6 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -41,14 +39,14 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// consumeJobs starts the job consumers of kind: the one of _any, which each
-// agent shares, so NATS gives each job of _any to one agent; one for the
-// jobs of all agents, one for the jobs of the agent's machine ID, and one
-// for each prefix of each label. For "group: web.dev.us-east", the label
-// consumers filter on jobs.<kind>.label.group.web,
-// jobs.<kind>.label.group.web.dev and jobs.<kind>.label.group.web.dev.us-east.
-// Direct targeting uses the machine ID, which is permanent, not the
-// hostname, which can change.
+// consumeJobs starts the two job consumers of kind: the one of _any, which
+// each agent shares, so NATS gives each job of _any to one agent, and the
+// agent's own, which filters on the jobs of all agents, of its machine ID
+// and of each prefix of each label. For "group: web.dev.us-east", the label
+// filters are jobs.<kind>.label.group.web, jobs.<kind>.label.group.web.dev
+// and jobs.<kind>.label.group.web.dev.us-east. A start after a change of the
+// labels updates the filters of the consumer. Direct targeting uses the
+// machine ID, which is permanent, not the hostname, which can change.
 func (a *Agent) consumeJobs(
 	ctx context.Context,
 	machineID string,
@@ -59,8 +57,9 @@ func (a *Agent) consumeJobs(
 	}
 }
 
-// jobConsumers is the consumers of kind that consumeJobs starts, in a
-// fixed order: the labels by key.
+// jobConsumers is the consumers of kind that consumeJobs starts: the shared
+// one of _any, then the agent's own, whose label filters are in a fixed
+// order, by key.
 func (a *Agent) jobConsumers(
 	machineID string,
 	kind types.JobType,
@@ -73,50 +72,33 @@ func (a *Agent) jobConsumers(
 	id := job.SanitizeHostname(machineID)
 	name := a.consumerNamePrefix() + string(kind) + "_"
 
-	consumers := []consumerSpec{
-		{
-			name:       name + "any",
-			filter:     subjectPrefix + "._any",
-			maxWaiting: a.appConfig.Agent.Consumer.MaxWaiting,
-		},
-		{name: name + "all_" + id, filter: subjectPrefix + "._all"},
-		{name: name + "direct_" + id, filter: subjectPrefix + ".host." + id},
-	}
+	filters := []string{subjectPrefix + "._all", subjectPrefix + ".host." + id}
 	labels := a.appConfig.Agent.Labels
 	for _, key := range slices.Sorted(maps.Keys(labels)) {
 		segments := strings.Split(labels[key], ".")
 		for i := range segments {
-			label := key + "." + strings.Join(segments[:i+1], ".")
-			consumers = append(consumers, consumerSpec{
-				name:   name + "label_" + labelConsumerName(label) + "_" + id,
-				filter: subjectPrefix + ".label." + label,
-			})
+			filters = append(filters,
+				subjectPrefix+".label."+key+"."+strings.Join(segments[:i+1], "."))
 		}
 	}
 
-	return consumers
-}
-
-// labelConsumerName is the part of a consumer name for the label subject
-// key.prefix. The sanitized text keeps the name readable, and a hash of the
-// subject keeps two labels that sanitize to the same text, such as
-// group.web.dev and group.web-dev, from sharing one consumer: a
-// CreateOrUpdate of one would replace the filter of the other.
-func labelConsumerName(
-	label string,
-) string {
-	sum := sha256.Sum256([]byte(label))
-
-	return job.SanitizeHostname(label) + "_" + hex.EncodeToString(sum[:4])
+	return []consumerSpec{
+		{
+			name:       name + "any",
+			filters:    []string{subjectPrefix + "._any"},
+			maxWaiting: a.appConfig.Agent.Consumer.MaxWaiting,
+		},
+		{name: name + id, filters: filters},
+	}
 }
 
 // consumerSpec is one durable job consumer of the agent: its name, the
-// subject it filters on, and for the consumer that each agent shares, the
+// subjects it filters on, and for the consumer that each agent shares, the
 // most pull requests that wait on it, one for each agent. Zero is the
 // default of NATS, 512.
 type consumerSpec struct {
 	name       string
-	filter     string
+	filters    []string
 	maxWaiting int
 }
 
@@ -476,7 +458,7 @@ func (a *Agent) createConsumer(
 	// policy of a consumer that exists.
 	consumerConfig := jetstream.ConsumerConfig{
 		Durable:           c.name,
-		FilterSubject:     c.filter,
+		FilterSubjects:    c.filters,
 		AckPolicy:         jetstream.AckExplicitPolicy,
 		DeliverPolicy:     jetstream.DeliverNewPolicy,
 		MaxDeliver:        a.appConfig.Agent.Consumer.MaxDeliver,

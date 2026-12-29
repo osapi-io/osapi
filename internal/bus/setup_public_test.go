@@ -53,12 +53,13 @@ func TestSetupPublicTestSuite(t *testing.T) {
 func fullNATS() config.NATS {
 	return config.NATS{
 		Stream: config.NATSStream{
-			Name:     "JOBS",
-			Subjects: "jobs.>",
-			MaxAge:   "1h",
-			Storage:  "memory",
-			Replicas: 1,
-			Discard:  "new",
+			Name:         "JOBS",
+			Subjects:     "jobs.>",
+			MaxAge:       "1h",
+			MaxConsumers: 25000,
+			Storage:      "memory",
+			Replicas:     1,
+			Discard:      "new",
 		},
 		KV:        config.NATSKV{Bucket: "job-queue"},
 		DLQ:       config.NATSDLQ{MaxAge: "24h", Storage: "memory", Replicas: 1},
@@ -84,11 +85,28 @@ func (s *SetupPublicTestSuite) TestSetup() {
 		wantStreams []string
 		wantKVs     []string
 		wantObjects int
-		wantErr     string
+		// wantMaxConsumers is the MaxConsumers of the jobs stream.
+		wantMaxConsumers int
+		wantErr          string
 	}{
 		{
 			name:        "when each bucket has a name makes each stream and bucket",
 			cfg:         fullNATS,
+			wantStreams: []string{"ns-JOBS", "ns-AUDIT", "ns-JOBS-DLQ"},
+			wantKVs: []string{
+				"ns-job-queue", "ns-agent-registry",
+				"ns-agent-facts", "ns-agent-state", "ns-file-state", "ns-secrets",
+			},
+			wantObjects:      1,
+			wantMaxConsumers: 25000,
+		},
+		{
+			name: "when the stream has no max of consumers it has the limit of the server",
+			cfg: func() config.NATS {
+				c := fullNATS()
+				c.Stream.MaxConsumers = 0
+				return c
+			},
 			wantStreams: []string{"ns-JOBS", "ns-AUDIT", "ns-JOBS-DLQ"},
 			wantKVs: []string{
 				"ns-job-queue", "ns-agent-registry",
@@ -110,8 +128,9 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				c.Stream.Discard = "old"
 				return c
 			},
-			wantStreams: []string{"ns-JOBS", "ns-JOBS-DLQ"},
-			wantKVs:     []string{"ns-job-queue"},
+			wantStreams:      []string{"ns-JOBS", "ns-JOBS-DLQ"},
+			wantKVs:          []string{"ns-job-queue"},
+			wantMaxConsumers: 25000,
 		},
 		{
 			name:       "when the JOBS stream fails returns the error",
@@ -157,7 +176,8 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				"ns-job-queue", "ns-agent-registry",
 				"ns-agent-facts", "ns-agent-state", "ns-file-state", "ns-secrets",
 			},
-			wantObjects: 1,
+			wantObjects:      1,
+			wantMaxConsumers: 25000,
 		},
 		{
 			name: "when the stream max age does not parse returns the error",
@@ -185,7 +205,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			js := mocks.NewMockJetStream(ctrl)
 
 			var streams, kvs []string
-			objects := 0
+			objects, maxConsumers := 0, 0
 			js.EXPECT().
 				StreamCreateOrUpdate(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, c jetstream.StreamConfig) error {
@@ -193,6 +213,9 @@ func (s *SetupPublicTestSuite) TestSetup() {
 						return fail
 					}
 					streams = append(streams, c.Name)
+					if c.Name == "ns-JOBS" {
+						maxConsumers = c.MaxConsumers
+					}
 					return nil
 				}).
 				AnyTimes()
@@ -227,6 +250,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			s.Equal(tc.wantStreams, streams)
 			s.Equal(tc.wantKVs, kvs)
 			s.Equal(tc.wantObjects, objects)
+			s.Equal(tc.wantMaxConsumers, maxConsumers)
 		})
 	}
 }

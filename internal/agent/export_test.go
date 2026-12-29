@@ -127,11 +127,11 @@ func ExportCreateConsumer(
 	a *Agent,
 	streamName string,
 	consumerName string,
-	filterSubject string,
+	filterSubjects []string,
 	maxWaiting int,
 ) error {
 	return a.createConsumer(ctx, streamName, consumerSpec{
-		name: consumerName, filter: filterSubject, maxWaiting: maxWaiting,
+		name: consumerName, filters: filterSubjects, maxWaiting: maxWaiting,
 	})
 }
 

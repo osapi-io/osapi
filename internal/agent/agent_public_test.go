@@ -350,12 +350,12 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return s.buildAgent()
 			},
@@ -364,6 +364,76 @@ func (s *AgentPublicTestSuite) TestStart() {
 				defer cancel()
 
 				a.Stop(stopCtx)
+			},
+		},
+		{
+			// A consumer that filtered on the labels of the file only would
+			// pass the jobs of the labels of the controller that came while
+			// the agent was away.
+			name: "when the controller's config of the agent has a label, the first consumer filters on it",
+			setupFunc: func() *agent.Agent {
+				s.SetupTest()
+				s.calls = nil
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(job.AgentConfig{Version: 1, Labels: map[string]string{"group": "web"}}, nil).
+					AnyTimes()
+				loopReads(s.mockJobClient)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					DoAndReturn(func(_ context.Context, _ string, c jetstream.ConsumerConfig) error {
+						s.record(strings.Join(c.FilterSubjects, " "))
+
+						return nil
+					}).
+					Times(4)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(4)
+
+				return s.buildAgent()
+			},
+			stopFunc: func(a *agent.Agent) {
+				s.Contains(s.recorded(),
+					"jobs.query._all jobs.query.host.test_machine_id jobs.query.label.group.web")
+				a.Stop(context.Background())
+			},
+		},
+		{
+			name: "when the controller's config of the agent does not read at the start, the agent still consumes",
+			setupFunc: func() *agent.Agent {
+				s.SetupTest()
+				s.calls = nil
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(job.AgentConfig{}, errors.New("timeout")).
+					AnyTimes()
+				loopReads(s.mockJobClient)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					DoAndReturn(func(_ context.Context, _ string, c jetstream.ConsumerConfig) error {
+						s.record(strings.Join(c.FilterSubjects, " "))
+
+						return nil
+					}).
+					Times(4)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(4)
+
+				return s.buildAgent()
+			},
+			stopFunc: func(a *agent.Agent) {
+				s.Contains(s.recorded(), "jobs.query._all jobs.query.host.test_machine_id")
+				a.Stop(context.Background())
 			},
 		},
 		{
@@ -381,11 +451,11 @@ func (s *AgentPublicTestSuite) TestStart() {
 				m.jobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				m.jobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return s.registryAgent(m)
 			},
@@ -423,11 +493,11 @@ func (s *AgentPublicTestSuite) TestStart() {
 				m.jobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				m.jobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return s.registryAgent(m)
 			},
@@ -471,11 +541,11 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 						return nil
 					}).
-					Times(6)
+					Times(4)
 				m.jobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return s.registryAgent(m)
 			},
@@ -486,7 +556,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 				a.Stop(stopCtx)
 
-				s.consumersBefore(6)
+				s.consumersBefore(4)
 			},
 		},
 		{
@@ -515,7 +585,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 						return ctx.Err()
 					}).
-					Times(6)
+					Times(4)
 				m.jobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
@@ -551,11 +621,11 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return s.buildAgent()
 			},
@@ -760,12 +830,12 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				return newTestAgent(newTestAgentParams{
 					appFs:           s.appFs,
@@ -800,7 +870,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
@@ -814,7 +884,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 						<-blockCh
 						return nil
 					}).
-					Times(6)
+					Times(4)
 
 				return s.buildAgent()
 			},
@@ -838,14 +908,16 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.SetupTest()
 				s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).
 					Return([]types.ExtensionDenial{{Name: "acme.raid", Reason: "a bug", By: "alice"}}, nil)
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(job.AgentConfig{}, nil)
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 				agent.SetNewManagerFn(func(
 					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
 				) (*reconciler.Manager, error) {
@@ -868,14 +940,16 @@ func (s *AgentPublicTestSuite) TestStart() {
 				s.SetupTest()
 				s.mockJobClient.EXPECT().ExtensionDenials(gomock.Any()).
 					Return(nil, errors.New("timeout"))
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(job.AgentConfig{}, nil)
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 				agent.SetNewManagerFn(func(
 					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
 				) (*reconciler.Manager, error) {
@@ -938,12 +1012,12 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				a := s.buildAgent()
 				s.Require().NoError(a.Start())
@@ -969,11 +1043,11 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Return(nil).
-					Times(6)
+					Times(4)
 				s.mockJobClient.EXPECT().
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
-					Times(6)
+					Times(4)
 
 				a := s.buildAgent()
 				read := make(chan struct{})

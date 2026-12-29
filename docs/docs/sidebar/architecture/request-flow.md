@@ -68,24 +68,37 @@ The controller changes a hostname to the machine ID of the agent before it
 publishes. Thus an agent continues to receive its work when its hostname
 changes.
 
-A label has parts with dots between them. An agent subscribes to each prefix of
-each label. For example, an agent with `group: web.dev.us-east` receives work
+A label has parts with dots between them. An agent takes the work of each prefix
+of each label. For example, an agent with `group: web.dev.us-east` receives work
 for `group:web`, `group:web.dev` and `group:web.dev.us-east`. An agent can have
-up to five labels. Each prefix of each label is a JetStream consumer. Thus a
-large fleet with many labels needs an external NATS cluster.
+up to five labels.
 
-Each consumer is durable, and its name has the machine ID of the agent. NATS
-removes a consumer that has no fetch for `agent.consumer.inactive_threshold`, 24
-hours by default. Thus a host that gets a new machine ID, such as a rebuilt VM,
-does not keep its old consumers in the stream. An agent that starts again in
-that time continues with the same consumers. The agent sets the threshold each
-time it starts, so a consumer that had no threshold gets it.
+For reads and for changes, each agent uses two JetStream consumers: the consumer
+of `_any`, which all of the agents share, and its own. Its own consumer filters
+on `_all`, on its machine ID and on each prefix of each label. When its labels
+change, the agent changes the filters of the consumer. Thus a fleet of 1000
+agents has 2002 consumers on the stream, whatever their labels.
+
+The consumer of an agent is durable, and its name has the machine ID of the
+agent. NATS removes a consumer that has no fetch for
+`agent.consumer.inactive_threshold`, 24 hours by default. Thus a host that gets
+a new machine ID, such as a rebuilt VM, does not keep its old consumer in the
+stream. An agent that starts again in that time continues with the same
+consumer. The agent sets the threshold each time it starts, so a consumer that
+had no threshold gets it.
 
 A new consumer gets only the jobs that come after NATS makes it. Thus a new host
-or a new label does not run the jobs that the stream kept from before. An agent
-that starts again with the same consumers gets the jobs that came while it was
-gone. Keep the threshold at or above `nats.stream.max_age`. Then the consumer of
-an agent that was gone stays while the stream keeps a job for it.
+does not run the jobs that the stream kept from before. An agent that starts
+again with the same consumer gets the jobs that came while it was gone. Keep the
+threshold at or above `nats.stream.max_age`. Then the consumer of an agent that
+was gone stays while the stream keeps a job for it.
+
+A change of the filters keeps the position of the consumer. Thus a label that an
+agent gets while it runs takes only the jobs that come after the change. The
+agent reads the labels of the controller's config of the agent before it starts
+its consumers, so the first filters have them. A label that changed while the
+agent was gone takes the jobs of that label that came after the last fetch of
+the agent.
 
 NATS does not change the deliver policy or the max waiting of a consumer that
 exists. When the agent finds a consumer with a different deliver policy, such as

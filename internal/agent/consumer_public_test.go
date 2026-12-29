@@ -144,22 +144,21 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		labels    map[string]string
 		// create answers the n-th create, from 0.
 		create       func(n int) error
-		validateFunc func(created map[string]string, consumes int)
+		validateFunc func(created map[string][]string, consumes int)
 	}{
 		{
-			name:      "when the kind is query it consumes the any, all and direct jobs",
+			name:      "when the kind is query it consumes the jobs of _any, _all and its machine ID",
 			kind:      types.JobTypeQuery,
 			machineID: "test-agent",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int) {
 				// Each agent shares the consumer of _any, so its name has no
-				// machine ID.
-				s.Equal(map[string]string{
-					"query_any":               "jobs.query._any",
-					"query_all_test_agent":    "jobs.query._all",
-					"query_direct_test_agent": "jobs.query.host.test_agent",
+				// machine ID. The agent's own has only the machine ID.
+				s.Equal(map[string][]string{
+					"query_any":        {"jobs.query._any"},
+					"query_test_agent": {"jobs.query._all", "jobs.query.host.test_agent"},
 				}, created)
-				s.Equal(3, consumes)
+				s.Equal(2, consumes)
 			},
 		},
 		{
@@ -167,64 +166,58 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			kind:      types.JobTypeModify,
 			machineID: "test-agent",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Equal(map[string]string{
-					"modify_any":               "jobs.modify._any",
-					"modify_all_test_agent":    "jobs.modify._all",
-					"modify_direct_test_agent": "jobs.modify.host.test_agent",
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Equal(map[string][]string{
+					"modify_any":        {"jobs.modify._any"},
+					"modify_test_agent": {"jobs.modify._all", "jobs.modify.host.test_agent"},
 				}, created)
-				s.Equal(3, consumes)
+				s.Equal(2, consumes)
 			},
 		},
 		{
-			name:      "when the machine ID is empty it still consumes the any, all and direct jobs",
+			name:      "when the machine ID is empty it still consumes the jobs of _any, _all and its host",
 			kind:      types.JobTypeQuery,
 			machineID: "",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Len(created, 3)
-				s.Equal("jobs.query.host.", created["query_direct_"])
-				s.Equal(3, consumes)
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Len(created, 2)
+				s.Equal([]string{"jobs.query._all", "jobs.query.host."}, created["query_"])
+				s.Equal(2, consumes)
 			},
 		},
 		{
-			name:      "when a label has three segments it consumes each prefix",
+			name:      "when a label has three segments it filters on each prefix",
 			kind:      types.JobTypeQuery,
 			machineID: "test-agent",
 			labels:    map[string]string{"group": "web.dev.us-east"},
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Len(created, 6)
-				s.Equal(
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Len(created, 2)
+				s.Equal([]string{
+					"jobs.query._all",
+					"jobs.query.host.test_agent",
 					"jobs.query.label.group.web",
-					created["query_label_group_web_50abe6c3_test_agent"],
-				)
-				s.Equal(
 					"jobs.query.label.group.web.dev",
-					created["query_label_group_web_dev_f8216cd3_test_agent"],
-				)
-				s.Equal(
 					"jobs.query.label.group.web.dev.us-east",
-					created["query_label_group_web_dev_us_east_3d5ba244_test_agent"],
-				)
-				s.Equal(6, consumes)
+				}, created["query_test_agent"])
+				s.Equal(2, consumes)
 			},
 		},
 		{
-			name:      "when two labels sanitize to the same text their consumers have different names",
+			name:      "when two labels sanitize to the same text it filters on each, by key",
 			kind:      types.JobTypeModify,
 			machineID: "test-agent",
-			labels:    map[string]string{"a": "web.dev", "b": "web-dev"},
+			labels:    map[string]string{"b": "web-dev", "a": "web.dev"},
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Len(created, 6)
-				filters := make(map[string]bool, len(created))
-				for _, f := range created {
-					filters[f] = true
-				}
-				s.True(filters["jobs.modify.label.a.web.dev"])
-				s.True(filters["jobs.modify.label.b.web-dev"])
-				s.Equal(6, consumes)
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Equal([]string{
+					"jobs.modify._all",
+					"jobs.modify.host.test_agent",
+					"jobs.modify.label.a.web",
+					"jobs.modify.label.a.web.dev",
+					"jobs.modify.label.b.web-dev",
+				}, created["modify_test_agent"])
+				s.Equal(2, consumes)
 			},
 		},
 		{
@@ -232,8 +225,8 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			kind:      types.JobTypeQuery,
 			machineID: "test-agent",
 			create:    func(int) error { return createFailed },
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Len(created, 3)
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Len(created, 2)
 				s.Zero(consumes)
 			},
 		},
@@ -248,8 +241,8 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 
 				return createFailed
 			},
-			validateFunc: func(created map[string]string, consumes int) {
-				s.Len(created, 3)
+			validateFunc: func(created map[string][]string, consumes int) {
+				s.Len(created, 2)
 				s.Equal(1, consumes)
 			},
 		},
@@ -268,7 +261,7 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			agent.SetAgentAppConfig(a, cfg)
 
 			var mu sync.Mutex
-			created := make(map[string]string)
+			created := make(map[string][]string)
 			var consumes int
 			jobClient.EXPECT().
 				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
@@ -276,7 +269,7 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 					mu.Lock()
 					defer mu.Unlock()
 					n := len(created)
-					created[c.Durable] = c.FilterSubject
+					created[c.Durable] = c.FilterSubjects
 
 					return tt.create(n)
 				}).
@@ -318,20 +311,20 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 
 func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 	tests := []struct {
-		name          string
-		streamName    string
-		consumerName  string
-		filterSubject string
-		maxWaiting    int
-		agentConsumer config.AgentConsumer
-		setupMocks    func()
-		validateFunc  func(error)
+		name           string
+		streamName     string
+		consumerName   string
+		filterSubjects []string
+		maxWaiting     int
+		agentConsumer  config.AgentConsumer
+		setupMocks     func()
+		validateFunc   func(error)
 	}{
 		{
-			name:          "successful consumer creation with instant replay",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
+			name:           "successful consumer creation with instant replay",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
 			agentConsumer: config.AgentConsumer{
 				AckWait:           "30s",
 				BackOff:           []string{"1s", "2s", "5s"},
@@ -346,7 +339,7 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 					Do(func(_ context.Context, _ string, cfg jetstream.ConsumerConfig) {
 						s.Equal(24*time.Hour, cfg.InactiveThreshold)
 						s.Equal("test-consumer", cfg.Durable)
-						s.Equal("jobs.query._any", cfg.FilterSubject)
+						s.Equal([]string{"jobs.query._any"}, cfg.FilterSubjects)
 						s.Equal(jetstream.AckExplicitPolicy, cfg.AckPolicy)
 						s.Equal(jetstream.DeliverNewPolicy, cfg.DeliverPolicy)
 						s.Equal(3, cfg.MaxDeliver)
@@ -363,12 +356,12 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "when the consumer is the shared one of _any it has its max waiting",
-			streamName:    "test-stream",
-			consumerName:  "query_any",
-			filterSubject: "jobs.query._any",
-			maxWaiting:    10000,
-			agentConsumer: config.AgentConsumer{AckWait: "30s", ReplayPolicy: "instant"},
+			name:           "when the consumer is the shared one of _any it has its max waiting",
+			streamName:     "test-stream",
+			consumerName:   "query_any",
+			filterSubjects: []string{"jobs.query._any"},
+			maxWaiting:     10000,
+			agentConsumer:  config.AgentConsumer{AckWait: "30s", ReplayPolicy: "instant"},
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
@@ -383,10 +376,10 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "successful consumer creation with original replay",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer-orig",
-			filterSubject: "jobs.modify._any",
+			name:           "successful consumer creation with original replay",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer-orig",
+			filterSubjects: []string{"jobs.modify._any"},
 			agentConsumer: config.AgentConsumer{
 				AckWait:       "60s",
 				BackOff:       []string{"2s"},
@@ -399,7 +392,7 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
 					Do(func(_ context.Context, _ string, cfg jetstream.ConsumerConfig) {
 						s.Equal("test-consumer-orig", cfg.Durable)
-						s.Equal("jobs.modify._any", cfg.FilterSubject)
+						s.Equal([]string{"jobs.modify._any"}, cfg.FilterSubjects)
 						s.Equal(60*time.Second, cfg.AckWait)
 						s.Len(cfg.BackOff, 1)
 						s.Equal(5, cfg.MaxDeliver)
@@ -413,10 +406,10 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "consumer creation failure",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
+			name:           "consumer creation failure",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
 			agentConsumer: config.AgentConsumer{
 				AckWait:       "30s",
 				BackOff:       []string{"1s"},
@@ -435,10 +428,10 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "when inactive_threshold is empty the consumer has no threshold",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._all",
+			name:           "when inactive_threshold is empty the consumer has no threshold",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._all"},
 			agentConsumer: config.AgentConsumer{
 				AckWait:      "30s",
 				ReplayPolicy: "instant",
@@ -456,44 +449,47 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 			},
 		},
 		{
-			name:          "an ack wait that does not parse is the error, not 0",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
-			agentConsumer: config.AgentConsumer{AckWait: "invalid-duration"},
-			setupMocks:    func() {},
+			name:           "an ack wait that does not parse is the error, not 0",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
+			agentConsumer:  config.AgentConsumer{AckWait: "invalid-duration"},
+			setupMocks:     func() {},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "agent.consumer.ack_wait: time: invalid duration")
 			},
 		},
 		{
-			name:          "a back-off that does not parse is the error, not left out",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
-			agentConsumer: config.AgentConsumer{AckWait: "30s", BackOff: []string{"invalid", "2s"}},
-			setupMocks:    func() {},
+			name:           "a back-off that does not parse is the error, not left out",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
+			agentConsumer: config.AgentConsumer{
+				AckWait: "30s",
+				BackOff: []string{"invalid", "2s"},
+			},
+			setupMocks: func() {},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "agent.consumer.back_off: time: invalid duration")
 			},
 		},
 		{
-			name:          "an inactive threshold that does not parse is the error, not 0",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
-			agentConsumer: config.AgentConsumer{AckWait: "30s", InactiveThreshold: "invalid"},
-			setupMocks:    func() {},
+			name:           "an inactive threshold that does not parse is the error, not 0",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
+			agentConsumer:  config.AgentConsumer{AckWait: "30s", InactiveThreshold: "invalid"},
+			setupMocks:     func() {},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "agent.consumer.inactive_threshold: time: invalid duration")
 			},
 		},
 		{
-			name:          "empty durations are 0",
-			streamName:    "test-stream",
-			consumerName:  "test-consumer",
-			filterSubject: "jobs.query._any",
-			agentConsumer: config.AgentConsumer{ReplayPolicy: "instant"},
+			name:           "empty durations are 0",
+			streamName:     "test-stream",
+			consumerName:   "test-consumer",
+			filterSubjects: []string{"jobs.query._any"},
+			agentConsumer:  config.AgentConsumer{ReplayPolicy: "instant"},
 			setupMocks: func() {
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
@@ -524,7 +520,7 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 				s.testAgent,
 				tt.streamName,
 				tt.consumerName,
-				tt.filterSubject,
+				tt.filterSubjects,
 				tt.maxWaiting,
 			))
 		})
@@ -710,26 +706,26 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 			create:     func(int32) error { return createFailed },
 			consume:    func(int32) error { return nil },
 			wantHolds:  true,
-			wantReason: []string{"3 job consumers do not run", "maximum consumers limit reached"},
+			wantReason: []string{"2 job consumers do not run", "maximum consumers limit reached"},
 		},
 		{
 			name:       "when a consumer cannot be bound the condition holds with the error",
 			create:     func(int32) error { return nil },
 			consume:    func(int32) error { return bindFailed },
 			wantHolds:  true,
-			wantReason: []string{"3 job consumers do not run", "consumer not found"},
+			wantReason: []string{"2 job consumers do not run", "consumer not found"},
 		},
 		{
 			name:       "when a consume ends with no error while its set runs the condition holds",
 			create:     func(int32) error { return nil },
 			consume:    func(int32) error { return endNoError },
 			wantHolds:  true,
-			wantReason: []string{"3 job consumers do not run", "the consume ended"},
+			wantReason: []string{"2 job consumers do not run", "the consume ended"},
 		},
 		{
 			name: "when a failed consumer is created on a retry the condition clears",
 			create: func(n int32) error {
-				if n < 3 {
+				if n < 2 {
 					return createFailed
 				}
 
@@ -827,7 +823,7 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 
 			switch {
 			case tt.wantRecovers:
-				s.Eventually(func() bool { return running.Load() == 3 },
+				s.Eventually(func() bool { return running.Load() == 2 },
 					2*time.Second, 10*time.Millisecond, "each consumer runs after a retry")
 				s.False(agent.ExportConsumersCondition(a).Status)
 			case tt.wantHolds:
@@ -851,7 +847,7 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 				s.Eventually(func() bool { return creates.Load() > before },
 					2*time.Second, 10*time.Millisecond, "the agent tries again")
 			default:
-				s.Eventually(func() bool { return running.Load() == 3 },
+				s.Eventually(func() bool { return running.Load() == 2 },
 					2*time.Second, 10*time.Millisecond)
 				c := agent.ExportConsumersCondition(a)
 				s.False(c.Status)

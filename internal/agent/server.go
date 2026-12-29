@@ -124,6 +124,14 @@ func (a *Agent) Start() error {
 	// don't process jobs.
 	pending := a.State() == types.AgentPending
 	if !pending {
+		// The first consumer of the agent filters on the labels of the
+		// controller's config of the agent too. One that filtered on the
+		// labels of the file only would pass the jobs of the other labels
+		// that came while the agent was away, and they would be lost.
+		if err := a.applyConfig(a.ctx); err != nil {
+			a.logger.Warn("the first job consumers filter on the labels of the file only",
+				slog.String("error", err.Error()))
+		}
 		a.startConsumers()
 	}
 
