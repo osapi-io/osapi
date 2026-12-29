@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Run the fleet | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Run the fleet | OSAPI"><meta data-rh="true" name="description" content="This page tells how to see the fleet, and how to change it after the setup."><meta data-rh="true" property="og:description" content="This page tells how to see the fleet, and how to change it after the setup."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Run the fleet","item":"https://osapi-io.github.io/osapi/sidebar/operate/fleet"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.95eef8ee.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.7b2540a4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ead9730b.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.c37cc4e0.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -51,15 +51,15 @@ the labels and the settings of an agent with no edit on the host:</p>
 seconds. The labels of the config replace the labels of <code>agent.labels</code> with the
 same keys. The agent then consumes jobs on the subjects of its new labels, and
 writes <code>config_applied</code> to its timeline. Max jobs, from 1 to 1000, replaces
-<code>agent.max_jobs</code>: the agent then runs at most that number of jobs at the same
-time. The log level, debug, info, warn or error, replaces the level of <code>--debug</code>
-or <code>debug</code>: the agent logs at it at once, with no restart. The facts interval, a
-Go duration such as <code>5m</code>, replaces <code>agent.facts.interval</code>: the agent collects
-its facts at it from then on. A setting that an update does not give takes the
-value of the agent&#x27;s config file again. Each update sets all of the config, so
-give the labels again when you change only a setting. Each update increments the
-version of the config. <code>agent list</code> shows the version that each agent applied,
-as <code>config_version</code>.</p>
+<code>agent.max_jobs</code>: the agent then runs at most that number of reads and that
+number of changes at the same time. The log level, debug, info, warn or error,
+replaces the level of <code>--debug</code> or <code>debug</code>: the agent logs at it at once, with
+no restart. The facts interval, a Go duration such as <code>5m</code>, replaces
+<code>agent.facts.interval</code>: the agent collects its facts at it from then on. A
+setting that an update does not give takes the value of the agent&#x27;s config file
+again. Each update sets all of the config, so give the labels again when you
+change only a setting. Each update increments the version of the config.
+<code>agent list</code> shows the version that each agent applied, as <code>config_version</code>.</p>
 <p>The controller counts only the labels of the join token of the agent, and the
 labels of this config over them. These labels select the hosts of a label
 target, the agents that open the secrets of a job, and the hosts of the scope of

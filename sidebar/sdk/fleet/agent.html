@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/agent"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent | OSAPI"><meta data-rh="true" name="description" content="c.Agent calls the API&#x27;s Agent group. Operations related to agent discovery and"><meta data-rh="true" property="og:description" content="c.Agent calls the API&#x27;s Agent group. Operations related to agent discovery and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/agent"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/agent" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/agent" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Agent","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/agent"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.95eef8ee.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.7b2540a4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ead9730b.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.c37cc4e0.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -100,11 +100,12 @@ to the target reaches.</p>
 <p>Set the config of an agent.</p>
 <p>Sets the labels, the max jobs, the log level and the facts interval of the agent
 as the next version of its config. The agent applies them at once: it takes the
-jobs of the new labels, runs at most max jobs at the same time, logs at the
-level, collects its facts at the interval, and no restart is necessary. The
-labels are the labels that a person sets. For a host of the Cluster spec, the
-config keeps the labels that the stored spec has for the host, and a key of them
-is a 400: the cluster file owns it, and osapi cluster apply changes it.</p>
+jobs of the new labels, runs at most max jobs of each kind at the same time,
+logs at the level, collects its facts at the interval, and no restart is
+necessary. The labels are the labels that a person sets. For a host of the
+Cluster spec, the config keeps the labels that the stored spec has for the host,
+and a key of them is a 400: the cluster file owns it, and osapi cluster apply
+changes it.</p>
 <p>It sends <code>PUT /api/agent/config/{hostname}</code>, and needs the permission
 <code>agent:write</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>
@@ -204,7 +205,7 @@ use.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>FactsInterval</code></td><td><code>string</code></td><td>How often the agent collects its facts; empty keeps the agent&#x27;s config file.</td></tr><tr><td><code>Labels</code></td><td><code>map[string]string</code></td><td>The labels that the controller gives the agent.</td></tr><tr><td><code>LogLevel</code></td><td><code>LogLevel</code></td><td>LogLevel is the level that a process logs at, one of its Values.</td></tr><tr><td><code>MaxJobs</code></td><td><code>int</code></td><td>The most jobs that the agent runs at the same time; empty keeps the agent&#x27;s config file.</td></tr><tr><td><code>UpdatedAt</code></td><td><code>time.Time</code></td><td>When the config last changed.</td></tr><tr><td><code>Version</code></td><td><code>int</code></td><td>One more at each change; 0 when nothing was set.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>FactsInterval</code></td><td><code>string</code></td><td>How often the agent collects its facts; empty keeps the agent&#x27;s config file.</td></tr><tr><td><code>Labels</code></td><td><code>map[string]string</code></td><td>The labels that the controller gives the agent.</td></tr><tr><td><code>LogLevel</code></td><td><code>LogLevel</code></td><td>LogLevel is the level that a process logs at, one of its Values.</td></tr><tr><td><code>MaxJobs</code></td><td><code>int</code></td><td>The most jobs of each kind, reads or changes, that the agent runs at the same time; empty keeps the agent&#x27;s config file.</td></tr><tr><td><code>UpdatedAt</code></td><td><code>time.Time</code></td><td>When the config last changed.</td></tr><tr><td><code>Version</code></td><td><code>int</code></td><td>One more at each change; 0 when nothing was set.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="agentinfo">AgentInfo<a href="#agentinfo" class="hash-link" aria-label="Direct link to AgentInfo" title="Direct link to AgentInfo" translate="no">​</a></h3>
 
 
@@ -525,7 +526,7 @@ use.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>FactsInterval</code></td><td><code>string</code></td><td>How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent&#x27;s config file.</td></tr><tr><td><code>Labels</code></td><td><code>map[string]string</code></td><td>The labels that a person sets on the agent, as key=value. They replace the labels of the agent&#x27;s config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it.</td></tr><tr><td><code>LogLevel</code></td><td><code>LogLevel</code></td><td>LogLevel is the level that a process logs at, one of its Values.</td></tr><tr><td><code>MaxJobs</code></td><td><code>int</code></td><td>The most jobs that the agent runs at the same time. It replaces max_jobs of the agent&#x27;s config file; empty keeps the file&#x27;s.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>FactsInterval</code></td><td><code>string</code></td><td>How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent&#x27;s config file.</td></tr><tr><td><code>Labels</code></td><td><code>map[string]string</code></td><td>The labels that a person sets on the agent, as key=value. They replace the labels of the agent&#x27;s config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it.</td></tr><tr><td><code>LogLevel</code></td><td><code>LogLevel</code></td><td>LogLevel is the level that a process logs at, one of its Values.</td></tr><tr><td><code>MaxJobs</code></td><td><code>int</code></td><td>The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent&#x27;s config file; empty keeps the file&#x27;s.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="agentstate">AgentState<a href="#agentstate" class="hash-link" aria-label="Direct link to AgentState" title="Direct link to AgentState" translate="no">​</a></h3>
 <p>The scheduling state of an agent: Ready, Draining, Cordoned or Pending. A drain
 that the agent has not applied yet is Draining.</p>
