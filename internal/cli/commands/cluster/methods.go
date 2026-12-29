@@ -191,15 +191,6 @@ func Apply(
 		hosts = append(hosts, joined{Host: h, sh: sh})
 		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
 	}
-	relabeled, err := setLabels(ctx, c, agents)
-	if err != nil {
-		return out, err
-	}
-	for i, h := range out.Hosts {
-		if h.State == HostUnchanged && slices.Contains(relabeled, h.Address) {
-			out.Hosts[i].State = HostUpdated
-		}
-	}
 	keep := m.binaries
 	for p := range st.sums {
 		keep = append(keep, objectName(d.Version, p))
@@ -209,6 +200,17 @@ func Apply(
 	}
 	if out.Revision, out.Dropped, err = writeSpec(ctx, d, c, f, st, hosts, m); err != nil {
 		return out, err
+	}
+	// The labels follow the spec: the controller adds the keys of the file
+	// from the spec that it holds.
+	relabeled, err := setLabels(ctx, c, agents, m.old)
+	if err != nil {
+		return out, err
+	}
+	for i, h := range out.Hosts {
+		if h.State == HostUnchanged && slices.Contains(relabeled, h.Address) {
+			out.Hosts[i].State = HostUpdated
+		}
 	}
 	out.Binaries = st.results()
 	// This computer is a host of the file, and the run installed its agent: cli

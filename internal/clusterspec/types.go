@@ -50,6 +50,20 @@ type Spec struct {
 	Written time.Time `json:"-"`
 }
 
+// LabelsOf are the labels of the host of s whose agent has machineID: the
+// label keys that the cluster file owns for that agent. A machine that s
+// does not have has none, and each of its keys belongs to a person.
+func (s Spec) LabelsOf(
+	machineID string,
+) map[string]string {
+	i := slices.IndexFunc(s.Hosts, func(h Host) bool { return h.MachineID == machineID })
+	if i < 0 {
+		return nil
+	}
+
+	return s.Hosts[i].Labels
+}
+
 // Binary is the binary of osapi of one platform in the object store.
 type Binary struct {
 	_ struct{} `schema:"ClusterBinary"`

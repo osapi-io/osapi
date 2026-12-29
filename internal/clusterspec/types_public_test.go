@@ -50,6 +50,32 @@ func (s *TypesPublicTestSuite) TestHostRole() {
 	}
 }
 
+func (s *TypesPublicTestSuite) TestLabelsOf() {
+	spec := clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "a", Labels: map[string]string{"group": "web"}},
+		{MachineID: "b"},
+	}}
+	tests := []struct {
+		name      string
+		machineID string
+		want      map[string]string
+	}{
+		{
+			name:      "when the spec has the machine, they are the labels of its host",
+			machineID: "a",
+			want:      map[string]string{"group": "web"},
+		},
+		{name: "when its host has no labels, there are none", machineID: "b"},
+		{name: "when the spec does not have the machine, there are none", machineID: "c"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, spec.LabelsOf(tc.machineID))
+		})
+	}
+}
+
 func (s *TypesPublicTestSuite) TestPlatform() {
 	tests := []struct {
 		name     string

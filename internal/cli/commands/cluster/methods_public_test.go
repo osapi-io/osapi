@@ -709,6 +709,27 @@ type fakeHost struct {
 }
 
 // machineID is the machine ID of the agent of the host at address.
+// ownLabels gives the agent of 192.0.2.11, the agent host of clusterFile,
+// its machine ID and the labels of its config, and gives the spec of the
+// controller that host with before, the labels of the earlier run.
+func ownLabels(
+	a *controllerAPI,
+	before map[string]string,
+	config map[string]string,
+) {
+	id := machineID("192.0.2.11")
+	a.agents["192.0.2.11"] = client.AgentInfo{Hostname: "192.0.2.11", MachineID: id}
+	a.configs["192.0.2.11"] = client.AgentConfigResponse{Version: 3, Labels: config}
+	a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+		{
+			Address:   "192.0.2.11",
+			MachineID: id,
+			Roles:     []clusterspec.HostRole{clusterspec.RoleAgent},
+			Labels:    before,
+		},
+	}}
+}
+
 func machineID(
 	address string,
 ) string {
@@ -2638,10 +2659,12 @@ telemetry:
 			},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
+				// The key of the file is not in the write: the controller adds
+				// the labels of the spec that the run wrote.
 				s.Equal(map[string]client.AgentSetconfigInput{"192.0.2.11": {
-					Labels: map[string]string{"group": "web"}, MaxJobs: 4,
-					LogLevel: types.LogDebug, FactsInterval: "5m",
+					MaxJobs: 4, LogLevel: types.LogDebug, FactsInterval: "5m",
 				}}, s.api.puts)
+				s.Equal(map[string]string{"group": "web"}, s.api.spec.Hosts[1].Labels)
 				var attrs []string
 				for _, sp := range s.recorder.Ended() {
 					if sp.Name() != "cluster.agent.labels" {
@@ -2655,6 +2678,66 @@ telemetry:
 				s.Contains(attrs, "osapi.changed=true")
 				s.Contains(attrs, "osapi.changed=false")
 				s.NotContains(strings.Join(attrs, " "), adminToken)
+			},
+		},
+		{
+			name: "when the file adds a key, apply writes the config with the key of a person, which stays",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, nil, map[string]string{"team": "a"})
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+			},
+		},
+		{
+			name: "when the file changes a key, apply writes the config with the keys of a person",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "db"},
+					map[string]string{"group": "db", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+			},
+		},
+		{
+			name: "when the earlier spec had a key that the file does not have, apply removes it",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web", "rack": "r1"},
+					map[string]string{"group": "web", "rack": "r1", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+			},
+		},
+		{
+			name: "when the config has the labels of the file and a key of a person, apply writes no config",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web"},
+					map[string]string{"group": "web", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.puts)
 			},
 		},
 		{

@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -1190,6 +1191,38 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.Equal(4, got.MaxJobs)
 		s.Equal(types.LogWarn, got.LogLevel)
 		s.Equal("5m", got.FactsInterval)
+	})
+	s.Run("update: the labels of the spec of the host stay, with the labels of a person", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{Hosts: []clusterspec.Host{
+			{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+		}}, uint64(4), nil)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{
+				Labels: map[string]string{"distro": "ubuntu", "team": "a"},
+			}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := s.deps()
+		d.Spec = spec
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{
+			Hostname: "server1",
+			Body:     agent.ConfigRequest{Labels: map[string]string{"team": "a"}},
+		})
+		s.Require().NoError(err)
+	})
+	s.Run("update: a spec that cannot be read writes no config", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), errBoom)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		d := s.deps()
+		d.Spec = spec
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.ErrorIs(err, errBoom)
 	})
 	s.Run("update: an agent that is not there", func() {
 		// A mock with no default read of the config.

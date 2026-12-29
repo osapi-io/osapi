@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -493,9 +494,11 @@ func GetConfig(
 }
 
 // SetConfig sets the labels, the max jobs and the log level of the agent, as the next
-// version of its config. The agent applies them at once, and writes it to
-// its timeline. The write, with the version that it gave the config, is a
-// step of the audit entry of the request.
+// version of its config. The labels of the request are the labels of a
+// person: the config also gets the labels that the stored Cluster spec has
+// for the host of the agent, which the cluster file owns. The agent applies
+// them at once, and writes it to its timeline. The write, with the version
+// that it gave the config, is a step of the audit entry of the request.
 func SetConfig(
 	ctx context.Context,
 	d Deps,
@@ -505,9 +508,19 @@ func SetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
+	file, err := fileLabels(ctx, d, info.MachineID)
+	if err != nil {
+		return ConfigResponse{}, err
+	}
+	labels := in.Body.Labels
+	if len(file) > 0 {
+		labels = map[string]string{}
+		maps.Copy(labels, in.Body.Labels)
+		maps.Copy(labels, file)
+	}
 	start := time.Now()
 	cfg, err := d.Jobs.SetAgentConfig(ctx, info.MachineID, job.AgentConfig{
-		Labels: in.Body.Labels, MaxJobs: in.Body.MaxJobs, LogLevel: in.Body.LogLevel,
+		Labels: labels, MaxJobs: in.Body.MaxJobs, LogLevel: in.Body.LogLevel,
 		FactsInterval: in.Body.FactsInterval,
 	})
 	step := types.Step{
@@ -524,6 +537,22 @@ func SetConfig(
 	audit.RecordStep(ctx, info.Hostname, step)
 
 	return toConfig(cfg), nil
+}
+
+// fileLabels are the labels that the stored Cluster spec has for the host
+// of the agent machineID: the keys that the cluster file owns. A controller
+// that keeps no spec has none.
+func fileLabels(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+) (map[string]string, error) {
+	if d.Spec == nil {
+		return nil, nil
+	}
+	spec, _, err := d.Spec.Get(ctx)
+
+	return spec.LabelsOf(machineID), err
 }
 
 // toConfig is cfg in the response.

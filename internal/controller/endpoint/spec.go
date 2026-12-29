@@ -448,6 +448,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Spec",
+			Does: "Reads the stored Cluster spec, the record of the owner of each label key of an agent. handlers.go gives the clusterspec.Store, or no Spec when the controller has no bucket for the spec. The tests give the mockgen mock.",
+			When: "For the agent group: the keys of the spec for the host stay in a write of the config, the rule hand_labels refuses one of them, and agent get and list give label_owners.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Objects, States",
 			Does: "The Object Store, which holds the files that osapi client file upload stores, and the file-state KV, whose keys are the files that agents deployed. fileDeps in handlers.go opens both.",
 			When: "For the file group. An agent reads an object through the object behavior, not through an endpoint.",

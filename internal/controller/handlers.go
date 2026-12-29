@@ -190,9 +190,11 @@ func traceReader(
 	return traces.NewJaeger(cfg.URL, &http.Client{Timeout: 10 * time.Second, Transport: t})
 }
 
-// agentDeps is what the agent group uses: the job client, and the
-// admission watcher as the joiner. A controller with no watcher gives no
-// joiner, not an interface that holds a nil pointer.
+// agentDeps is what the agent group uses: the job client, the admission
+// watcher as the joiner, and the store of the Cluster spec, the record of the
+// owner of each label. A controller with no watcher gives no joiner, and one
+// with no bucket for the spec no store, not an interface that holds a nil
+// pointer.
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
@@ -200,6 +202,9 @@ func agentDeps(
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission
+	}
+	if d.cluster != nil {
+		deps.Spec = d.cluster
 	}
 
 	return deps
