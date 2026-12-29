@@ -379,18 +379,19 @@ with UsesCalls; two calls of a behavior have different names. Reads names each
 path that the root program reads as input; validate refuses one that the
 behavior writes. Writes names each file that the root program writes itself, not
 through a daemon; the transient unit of the call opens its directory in a host
-that is read-only else. WritesNothing declares a program that writes no file
-itself, such as systemctl, which asks systemd to write. Each call declares
-Writes, WritesNothing or Relaxes(ProtectSystem); validate refuses a call with
-none of them, because the SELinux domain and the AppArmor profile of the call
-let it write only what it declares. A call of Method.Root writes nothing. Needs
-names the capabilities that the root program needs, the only ones in the
-bounding set of its unit. As runs the program as a user of the host, not as
-root, with no capability; validate refuses As("root"). Stdin lets the call read
-data on its standard input, such as a secret; the broker gives standard input to
-no other call. MaxRuntime is the longest that the call runs, 5 minutes when it
-is not set; the unit of the call stops after it. Relaxes turns off settings of
-the sandbox of the unit of this call only; validate refuses ProtectSystem and
+that is read-only else; validate refuses Writes("\*") on a call that is not
+RootEquivalent. WritesNothing declares a program that writes no file itself,
+such as systemctl, which asks systemd to write. Each call declares Writes,
+WritesNothing or Relaxes(ProtectSystem); validate refuses a call with none of
+them, because the SELinux domain and the AppArmor profile of the call let it
+write only what it declares. A call of Method.Root writes nothing. Needs names
+the capabilities that the root program needs, the only ones in the bounding set
+of its unit. As runs the program as a user of the host, not as root, with no
+capability; validate refuses As("root"). Stdin lets the call read data on its
+standard input, such as a secret; the broker gives standard input to no other
+call. MaxRuntime is the longest that the call runs, 5 minutes when it is not
+set; the unit of the call stops after it. Relaxes turns off settings of the
+sandbox of the unit of this call only; validate refuses ProtectSystem and
 NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a
 call that no shape makes safe: the page of the behavior says so. A
 RootEquivalent call still has an exact shape, which the probes test.

@@ -420,9 +420,10 @@ On SELinux, a write is a write of a type, such as `etc_t` for `/etc/netplan/*`.
 Thus the domain can write each file of that type that the unit shows it. The
 unit keeps each other path read-only.
 
-A call that is `RootEquivalent()`, or that writes each file with `Writes("*")`
-or `Relaxes(ProtectSystem)`, gets no domain and no profile. It can do what root
-can do by design, so a domain gives it no new limit. The calls of `install` and
+A call that is `RootEquivalent()` gets no domain and no profile. Only such a
+call can write each file, with `Writes("*")` or `Relaxes(ProtectSystem)`, and
+`osapi dsl behavior validate` refuses each other case. It can do what root can
+do by design, so a domain gives it no new limit. The calls of `install` and
 `package` are such, and so are those of `docker`, `service` and `updates`. Their
 units run in `init_t` on SELinux and with no profile on AppArmor. A privileged
 step gets no domain either: it runs the code of osapi, which can use a socket

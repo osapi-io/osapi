@@ -532,6 +532,15 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			want: []string{"ip: it relaxes ProtectSystem, which only a RootEquivalent call"},
 		},
 		{
+			name: "when a call that is not RootEquivalent writes each file",
+			b:    rootBehavior(behavior.Root("netplan", "apply").Writes("*")),
+			want: []string{`netplan: it writes "*", which only a RootEquivalent call may write`},
+		},
+		{
+			name: "when a RootEquivalent call writes each file",
+			b:    rootBehavior(behavior.Root("netplan", "apply").Writes("*").RootEquivalent()),
+		},
+		{
 			name: "when a call runs as a user of the host",
 			b: rootBehavior(
 				behavior.Root("chronyc", "reload", "sources").WritesNothing().As("_chrony"),

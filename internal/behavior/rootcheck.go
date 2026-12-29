@@ -189,6 +189,11 @@ func (c *RootCall) problems() []string {
 	}
 	out = append(out, c.badArgs...)
 	out = append(out, c.relaxProblems()...)
+	if slices.Contains(c.WritePaths, "*") && !c.RootEq {
+		// Its unit could write each file, with no domain and no profile.
+		out = append(out, `it writes "*", which only a RootEquivalent call may write; `+
+			"name each file that it writes")
+	}
 	switch {
 	case c.User == "root":
 		out = append(out, `As("root") is the default; remove it`)
