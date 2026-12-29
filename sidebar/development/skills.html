@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Developing a skill | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/skills"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Developing a skill | OSAPI"><meta data-rh="true" name="description" content="A skill tells an agent how to do one kind of work with osapi. The osapi binary"><meta data-rh="true" property="og:description" content="A skill tells an agent how to do one kind of work with osapi. The osapi binary"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/skills"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/skills" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/skills" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Developing a skill","item":"https://osapi-io.github.io/osapi/sidebar/development/skills"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.42bf124d.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.eb2feb84.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -52,8 +52,11 @@ in <code>cmd/</code> fails a skill that names a command in code and does not lin
 <code>.claude/skills/</code>, except when the frontmatter of the skill changes.</p>
 </li>
 <li class="">
-<p>Keep <code>SKILL.md</code> a router. Put the details in <code>references/</code>. The agent loads a
-reference only when a step sends it there.</p>
+<p>Keep <code>SKILL.md</code> a router. Its common tasks come first: a table of each task
+and its command with <code>--json</code>, which the agent runs with no discovery. The
+cost check measures the paths of <code>internal/skills/eval/budget.yaml</code>. Put the
+details in <code>references/</code>. The agent loads a reference only when a step sends
+it there.</p>
 </li>
 <li class="">
 <p>Write in Simplified Technical English, as each page of osapi-io is written.</p>
@@ -80,8 +83,27 @@ the <code>mdformat-frontmatter</code> plugin, which keeps the frontmatter of a <
 Without the plugin, mdformat changes the frontmatter into a heading, and then
 agents do not find the skill. Thus run <code>just md-fmt</code>, not mdformat alone.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="measure-a-skill">Measure a skill<a href="#measure-a-skill" class="hash-link" aria-label="Direct link to Measure a skill" title="Direct link to Measure a skill" translate="no">​</a></h2>
-<p>The evals of a skill are in its <code>evals/</code> directory. Each eval is a request that
-<code>run.sh</code> gives to a new agent session, in a scratch copy of the checkout.
+<p><code>TestSkillsKeepTheirBudget</code> in <code>cmd/</code> measures what each skill in <code>skills/</code>
+costs an agent: the bytes of its <code>SKILL.md</code> and of its references, and the steps
+and the bytes of the path of each common task.
+<code>internal/skills/eval/budget.yaml</code> has the budget of each skill and the path of
+each task. Its comment tells the kinds of step. The test fails with the numbers
+of each part that costs more than its budget. A change that makes a skill cost
+more changes its budget in the same pull request, and the description tells why.
+Run it with <code>-v</code> for the numbers:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">mise </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> -- go </span><span class="token builtin class-name" style="color:#00d5ff">test</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-v</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-run</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&#x27;TestRootTestSuite/TestSkillsKeepTheirBudget&#x27;</span><span class="token plain"> ./cmd/</span><br></div></code></pre></div></div>
+<p><code>just skill-trigger-eval</code> measures if the description of each skill in <code>skills/</code>
+loads it. It installs the skills of the build in a temporary directory, and runs
+each prompt of <code>internal/skills/eval/prompts.yaml</code> there in one <code>claude -p</code>
+session, with only the Skill tool and no settings file of the user. Each skill
+has prompts that must load it, and prompts that must not. The report gives each
+prompt with the skills that loaded, the pass rate of each skill, and the cost.
+Each session is a call of a model that you pay for, and its result can change
+between two runs. Thus CI never runs it. <code>-budget</code> is the most that one session
+can cost, in US dollars, and <code>-model</code> is the model of the sessions:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">mise </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> -- just skill-trigger-eval</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">mise </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> -- just skill-trigger-eval </span><span class="token parameter variable" style="color:#6b5cff">-model</span><span class="token plain"> opus </span><span class="token parameter variable" style="color:#6b5cff">-budget</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">0.50</span><br></div></code></pre></div></div>
+<p>The evals of a dev skill are in its <code>evals/</code> directory. Each eval is a request
+that <code>run.sh</code> gives to a new agent session, in a scratch copy of the checkout.
 Commands check the result. Nobody reads the result to check it.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">internal/skills/resources/dev-skills/build-a-behavior/evals/run.sh        </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># each eval</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">internal/skills/resources/dev-skills/build-a-behavior/evals/run.sh motd   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># one</span><br></div></code></pre></div></div>
 <p>When an eval fails, fix the skill or the CLI. Do not fix the output of the
