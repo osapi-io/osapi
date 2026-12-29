@@ -42,10 +42,11 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag                          | Description                                                                                                                                                     | Default |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--nats-server-pprof-enabled` | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them (nats.server.pprof.enabled) |         |
-| `--nats-server-pprof-port`    | Port of the pprof listener on 127.0.0.1 (nats.server.pprof.port)                                                                                                | `6060`  |
+| Flag                          | Description                                                                                                                                                                                                  | Default |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--nats-server-pprof-enabled` | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them (nats.server.pprof.enabled)                                              |         |
+| `--nats-server-pprof-port`    | Port of the pprof listener on 127.0.0.1 (nats.server.pprof.port)                                                                                                                                             | `6060`  |
+| `--nats-stream-max-consumers` | Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default (nats.stream.max_consumers) | `25000` |
 
 ## Global flags
 
