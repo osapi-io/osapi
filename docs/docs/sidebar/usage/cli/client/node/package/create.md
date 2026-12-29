@@ -11,7 +11,10 @@ package that installs has the name that the call gives: zypper takes it as a
 name with --name, and an install that leaves no package of that name, such as an
 install of a name that a package of another name provides, fails and names both.
 zypper and dnf do not wait for a lock that another process holds: the install
-then fails at once, and says that the package manager is busy.
+then fails at once, and says that the package manager is busy. packages is each
+package that the install changed, its dependencies too: its name, its
+architecture, and its version before and after, from a read of the package
+database before and after the install.
 
 ```bash
 osapi client node package create [flags]
@@ -37,8 +40,8 @@ Install a package, on one host:
 ```ansi
 $ osapi client node package create --target web-01 --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -48,9 +51,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node package create --target _all --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -68,6 +71,13 @@ With `--json`, the API's response:
       "changed": true,
       "hostname": "web-01",
       "name": "tree",
+      "packages": [
+        {
+          "architecture": "amd64",
+          "name": "tree",
+          "new_version": "2.1.1-2"
+        }
+      ],
       "status": "ok"
     }
   ]
@@ -79,8 +89,8 @@ Install a package on SUSE, on one host:
 ```ansi
 $ osapi client node package create --target web-01 --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -90,9 +100,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node package create --target _all --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -110,6 +120,13 @@ With `--json`, the API's response:
       "changed": true,
       "hostname": "web-01",
       "name": "tree",
+      "packages": [
+        {
+          "architecture": "aarch64",
+          "name": "tree",
+          "new_version": "2.2.1-1.fc42"
+        }
+      ],
       "status": "ok"
     }
   ]
@@ -121,8 +138,8 @@ Install a package on the RHEL family, on one host:
 ```ansi
 $ osapi client node package create --target web-01 --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -132,9 +149,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node package create --target _all --name tree
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mPACKAGES[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mtree[0m  tree
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -152,6 +169,13 @@ With `--json`, the API's response:
       "changed": true,
       "hostname": "web-01",
       "name": "tree",
+      "packages": [
+        {
+          "architecture": "aarch64",
+          "name": "tree",
+          "new_version": "2.2.1-1.fc42"
+        }
+      ],
       "status": "ok"
     }
   ]

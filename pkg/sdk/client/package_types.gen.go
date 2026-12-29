@@ -4,6 +4,21 @@ package client
 
 import types "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// Change is the Change of the spec.
+type Change struct {
+	// The architecture it is built for, such as amd64.
+	Architecture string `json:"architecture,omitempty"`
+
+	// The package.
+	Name string `json:"name"`
+
+	// Its version after the write; none for a package that the write removed.
+	NewVersion string `json:"new_version,omitempty"`
+
+	// Its version before the write; none for a package that the write installed.
+	OldVersion string `json:"old_version,omitempty"`
+}
+
 // PackageInstalled is the PackageInstalled of the spec.
 type PackageInstalled struct {
 	// The architecture it is built for, such as amd64.
@@ -58,6 +73,10 @@ type PackageResult struct {
 
 	// The package.
 	Name string `json:"name,omitempty"`
+
+	// Each package that the write installed, removed or moved to another version,
+	// its dependencies too.
+	Packages []Change `json:"packages,omitempty"`
 
 	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
 	// not succeed. skipped: the OS family of the host does not support it.

@@ -58,6 +58,7 @@ export * from './certificateResult';
 export * from './certificateUpdateRequest';
 export * from './certificateUpdateResponse';
 export * from './certStats';
+export * from './change';
 export * from './check';
 export * from './clusterBinary';
 export * from './clusterConfig';

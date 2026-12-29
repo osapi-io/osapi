@@ -29,8 +29,10 @@ type Provider interface {
 	// Get is one installed package, or behavior.ErrNotFound.
 	Get(ctx context.Context, name string) (Installed, error)
 	// Install installs a package, at version when it is not empty, and
-	// reports whether it changed the host.
-	Install(ctx context.Context, name string, version string) (bool, error)
-	// Remove removes a package, and reports whether it changed the host.
-	Remove(ctx context.Context, name string) (bool, error)
+	// reports each package that it changed, and whether it changed the
+	// host.
+	Install(ctx context.Context, name string, version string) ([]Change, bool, error)
+	// Remove removes a package, and reports each package that it changed,
+	// and whether it changed the host.
+	Remove(ctx context.Context, name string) ([]Change, bool, error)
 }

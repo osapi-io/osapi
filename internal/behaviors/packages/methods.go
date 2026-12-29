@@ -46,9 +46,9 @@ func Create(
 	p Provider,
 	in CreateInput,
 ) (Result, error) {
-	changed, err := p.Install(ctx, in.Name, in.Version)
+	list, changed, err := p.Install(ctx, in.Name, in.Version)
 
-	return Result{Name: in.Name, Changed: changed}, err
+	return Result{Name: in.Name, Changed: changed, Packages: list}, err
 }
 
 // Delete removes a package.
@@ -57,7 +57,7 @@ func Delete(
 	p Provider,
 	in DeleteInput,
 ) (Result, error) {
-	changed, err := p.Remove(ctx, in.Name)
+	list, changed, err := p.Remove(ctx, in.Name)
 
-	return Result{Name: in.Name, Changed: changed}, err
+	return Result{Name: in.Name, Changed: changed, Packages: list}, err
 }

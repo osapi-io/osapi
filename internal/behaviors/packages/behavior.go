@@ -212,12 +212,17 @@ var Behavior = behavior.Register(behavior.Define(
 			"an install that leaves no package of that name, such as an install of a name "+
 			"that a package of another name provides, fails and names both. zypper and "+
 			"dnf do not wait for a lock that another process holds: the install then "+
-			"fails at once, and says that the package manager is busy.").
+			"fails at once, and says that the package manager is busy. packages is each package "+
+			"that the install changed, its dependencies too: its name, its architecture, and its "+
+			"version before and after, from a read of the package database before and after the "+
+			"install.").
 		// The integration test runs these on CI's runner as root, each from its
 		// package removed first: tree is small, and nothing on the runner
 		// needs it.
 		Example("Install a package", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archAMD64, NewVersion: "2.1.1-2",
+			}}},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.Ran("apt-get", "install", "-y", "-o", "DPkg::Lock::Timeout=300",
@@ -225,7 +230,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Example("Install a package on SUSE", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archARM, NewVersion: "2.2.1-1.fc42",
+			}}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
 			behavior.Ran("zypper", "--non-interactive", "install", "--oldpackage", "--name", "--",
@@ -233,7 +240,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "tree"}, Installed{Name: "tree"}),
 		).
 		Example("Install a package on the RHEL family", CreateInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archARM, NewVersion: "2.2.1-1.fc42",
+			}}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
 			behavior.Ran("dnf", "-y", "install", "tree"),
@@ -268,9 +277,12 @@ var Behavior = behavior.Register(behavior.Define(
 			"remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that "+
 			"is not installed does not change and reports changed: false. A package that "+
 			"the host needs for its services or its network is refused: "+
-			strings.Join(kept, ", ")+".").
+			strings.Join(kept, ", ")+". packages is each package that the removal changed, "+
+			"its dependencies too, as for an install.").
 		Example("Remove a package", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archAMD64, OldVersion: "2.1.1-2",
+			}}},
 			behavior.OnPlatform(behavior.PlatformDebian),
 			behavior.PrintsAfter("apt-get install -y -o DPkg::Lock::Timeout=300 --allow-downgrades -- tree", dpkg, tree),
 			behavior.PrintsAfter("apt-get remove -y -o DPkg::Lock::Timeout=300 -- tree", dpkg, ""),
@@ -279,7 +291,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
 		Example("Remove a package on SUSE", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archARM, OldVersion: "2.2.1-1.fc42",
+			}}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
 			behavior.PrintsAfter("zypper --non-interactive install --oldpackage --name -- tree", rpm, treeRPM),
 			behavior.PrintsAfter("zypper --non-interactive remove -- tree", rpm, ""),
@@ -288,7 +302,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
 		Example("Remove a package on the RHEL family", DeleteInput{Name: "tree"},
-			Result{Name: "tree", Changed: true},
+			Result{Name: "tree", Changed: true, Packages: []Change{{
+				Name: "tree", Architecture: archARM, OldVersion: "2.2.1-1.fc42",
+			}}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.PrintsAfter("dnf -y install tree", rpm, treeRPM),
 			behavior.PrintsAfter("dnf -y remove tree", rpm, ""),

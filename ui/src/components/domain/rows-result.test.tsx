@@ -101,6 +101,48 @@ describe("GenericRowsResult", () => {
     expect(container.querySelectorAll(".pl-9").length).toBe(0);
   });
 
+  test("a write shows each package that it changed, with its versions", () => {
+    const write: CatalogMethod = {
+      ...ping,
+      kind: "write",
+      columns: [
+        col("name", "Name"),
+        col("changed", "Changed"),
+        {
+          ...col("packages", "Packages"),
+          kind: "list",
+          columns: [
+            col("name", "Name"),
+            col("architecture", "Architecture"),
+            col("old_version", "Old version"),
+            col("new_version", "New version"),
+          ],
+        },
+      ],
+    };
+    const text = show(write, [
+      {
+        hostname: "web-01",
+        status: "ok",
+        changed: true,
+        name: "tree",
+        packages: [
+          {
+            name: "libc6",
+            architecture: "amd64",
+            old_version: "2.39-0ubuntu8",
+            new_version: "2.39-0ubuntu8.1",
+          },
+          { name: "tree", architecture: "amd64", new_version: "2.1.1-2" },
+        ],
+      },
+    ]);
+    expect(text).toContain("libc6");
+    expect(text).toContain("old version:2.39-0ubuntu8");
+    expect(text).toContain("new version:2.39-0ubuntu8.1");
+    expect(text).toContain("new version:2.1.1-2");
+  });
+
   test("a host where a read found no item is not found, not failed", () => {
     const { container } = render(
       <MemoryRouter>

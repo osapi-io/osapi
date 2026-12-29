@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Change } from './change';
 import type { RowStatus } from './rowStatus';
 
 export interface PackageResult {
@@ -15,5 +16,7 @@ export interface PackageResult {
   hostname: string;
   /** The package */
   name?: string;
+  /** Each package that the write installed, removed or moved to another version, its dependencies too */
+  packages?: Change[];
   status: RowStatus;
 }
