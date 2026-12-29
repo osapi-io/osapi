@@ -23,6 +23,7 @@ package signer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -267,12 +268,11 @@ func (c *Client) exchange(
 	//nolint:errcheck // a request of strings and bytes always marshals
 	data, _ := json.Marshal(req)
 	var resp Response
-	_, err = conn.Write(append(data, '\n'))
-	if err == nil {
-		err = json.NewDecoder(conn).Decode(&resp)
-	}
-	if err != nil {
-		return Response{}, fmt.Errorf("ask the signer: %w", err)
+	// The signer refuses a peer before it reads the request, and closes the
+	// socket. Thus the write can fail after the answer came: read it still.
+	_, werr := conn.Write(append(data, '\n'))
+	if err := json.NewDecoder(conn).Decode(&resp); err != nil {
+		return Response{}, fmt.Errorf("ask the signer: %w", errors.Join(werr, err))
 	}
 
 	return resp, nil
