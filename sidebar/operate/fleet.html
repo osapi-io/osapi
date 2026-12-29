@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Run the fleet | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Run the fleet | OSAPI"><meta data-rh="true" name="description" content="This page tells how to see the fleet, and how to change it after the setup."><meta data-rh="true" property="og:description" content="This page tells how to see the fleet, and how to change it after the setup."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Run the fleet","item":"https://osapi-io.github.io/osapi/sidebar/operate/fleet"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.d8fcc176.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.42bf124d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -69,6 +69,18 @@ with a key that neither sets, is a reported label. The controller does not count
 it. <code>osapi client agent get</code> shows the labels that count as <code>Labels</code>, and the
 other labels as <code>Reported labels</code>, <code>reported_labels</code> in its JSON. A registration
 that the admitted key of the agent did not sign has no labels that count.</p>
+<p>On a host of the Cluster spec, the cluster file owns the labels that it sets for
+the host. <code>osapi cluster apply</code> changes them, and an update keeps them. An
+update refuses such a key with a 400 that names the key and the cluster file.
+Change the key in the cluster file, then run <code>osapi cluster apply</code>. Each other
+key is yours: an update sets it, and an update without it removes it. This
+includes a key of the join token of the host: the config removes a key of the
+join token that neither the cluster file nor the update has. Thus when the
+cluster file stops setting a key that the host joined with,
+<code>osapi cluster apply</code> removes it. <code>osapi cluster apply</code> keeps each key of a
+person. <code>osapi client agent get</code> shows the owner of each label as
+<code>Label owners</code>: <code>file</code> or <code>hand</code>, <code>label_owners</code> in its JSON. The UI shows the
+owner in the chip of each label.</p>
 <p>The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.</p>
 <p>The controller keeps each config in the <code>reconcile</code> bucket, which only the

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Add a behavior extension | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Add a behavior extension | OSAPI"><meta data-rh="true" name="description" content="A behavior extension is a behavior of a module outside osapi, such as"><meta data-rh="true" property="og:description" content="A behavior extension is a behavior of a module outside osapi, such as"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Add a behavior extension","item":"https://osapi-io.github.io/osapi/sidebar/operate/add-a-behavior-extension"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.d8fcc176.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.42bf124d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -89,6 +89,13 @@ powers, then approves or denies the request:</p>
 <p>Then run the two <code>xbuild --sign</code> commands again. The same source builds the same
 binaries, and the controller signs them. Fleet &gt; Extensions of the UI has the
 same requests, with Approve and Deny, and the dashboard counts them.</p>
+<p>A fleet with more than one admin can make a second admin approve each extension.
+Set <code>controller.extensions.separate_approver: true</code> in the config of the
+controller, or in <code>config</code> of the cluster file. Then the controller refuses an
+approval by the person who asked for the signature, with a 400 that names that
+person and the setting. A deny by that person is not refused. The setting is off
+by default, because a fleet with one admin cannot then sign a build with an
+extension.</p>
 <p>An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code itself: the policy of the agent and the
 root broker hold the code to its declarations on each host. A relaxed setting or
