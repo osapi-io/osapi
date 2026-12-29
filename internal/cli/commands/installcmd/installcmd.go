@@ -83,7 +83,8 @@ var Group = command.Register(command.Define(
 			"--tracing-server-name and --tracing-ca-file are the TLS of that\n"+
 			"connection, as telemetry.tracing.tls of the config of each component\n"+
 			"has them. --dry-run prints each step that it would\n"+
-			"change, and changes nothing.").
+			"change, and changes nothing. With --tls-credentials, the steps have the\n"+
+			"change of the TLS keys of each config that the host has.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
 		Example("--agent --join - --privileged sysctl,hostname").

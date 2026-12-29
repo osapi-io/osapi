@@ -100,8 +100,11 @@ type GetInput struct {
 	Privileged []string `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
 	Restart    bool     `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
 	URL        string   `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
-	// NATSAuth is as UpdateInput has it: only osapi install sets it.
-	NATSAuth secret.Value `json:"-"`
+	// NATSAuth and Credentials are as UpdateInput has them: only osapi
+	// install sets them. With Credentials, the plan has the change of the
+	// TLS keys of each config that the host has.
+	NATSAuth    secret.Value `json:"-"`
+	Credentials []string     `json:"-"`
 }
 
 // DeleteInput names the components to remove.

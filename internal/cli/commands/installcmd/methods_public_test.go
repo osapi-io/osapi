@@ -586,6 +586,22 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when it is a dry run with TLS credentials, the plan has them",
+			in:   installcmd.InstallInput{DryRun: true, TLSCredentials: []string{"api", "nats"}},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Plan(gomock.Any(), install.GetInput{
+					Components: []install.Part{
+						install.NATS, install.Controller, install.Agent,
+					},
+					Credentials: []string{"api", "nats"},
+				}).Return(install.Result{Changed: true, Steps: []install.Step{step("nats")}}, nil)
+			},
+			validateFunc: func(out installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.True(out.Changed)
+			},
+		},
+		{
 			name: "when it is a dry run, it reads each step and changes nothing",
 			in:   installcmd.InstallInput{DryRun: true},
 			setup: func(p *mocks.MockProvider) {

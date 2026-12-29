@@ -32,7 +32,8 @@ development build with neither. --tracing is the OTLP endpoint, host:port, that
 NATS, the controller and the agent send their traces to, and --tracing-tls,
 --tracing-server-name and --tracing-ca-file are the TLS of that connection, as
 telemetry.tracing.tls of the config of each component has them. --dry-run prints
-each step that it would change, and changes nothing.
+each step that it would change, and changes nothing. With --tls-credentials, the
+steps have the change of the TLS keys of each config that the host has.
 
 ```bash
 osapi install [flags]

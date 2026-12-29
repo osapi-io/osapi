@@ -2578,6 +2578,48 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the install gives TLS credentials, the plan changes the TLS keys of the config " +
+				"of NATS and of the controller that the host has",
+			host: host{files: map[string]string{
+				install.NATSConfig:       "nats:\n    kv:\n        ttl: 24h\n",
+				install.ControllerConfig: "controller:\n    api:\n        port: 8080\n",
+			}},
+			in: install.GetInput{
+				Components:  []install.Part{install.NATS, install.Controller},
+				URL:         "https://ops.example.com",
+				Credentials: []string{"api", "nats"},
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.NATSConfig, Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file",
+					Method:   "update",
+					Item:     install.ControllerConfig,
+					Changed:  true,
+				})
+			},
+		},
+		{
+			name: "when the install gives no TLS credentials, the plan keeps the config that the host has",
+			host: host{files: map[string]string{
+				install.NATSConfig:       "nats:\n    kv:\n        ttl: 24h\n",
+				install.ControllerConfig: "controller:\n    api:\n        port: 8080\n",
+			}},
+			in: install.GetInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.NATSConfig,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.ControllerConfig,
+				})
+			},
+		},
+		{
 			name: "when a new binary signs the credentials again, the plan changes the copy of each " +
 				"file that it signs",
 			host: host{
