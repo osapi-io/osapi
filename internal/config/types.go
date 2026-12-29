@@ -763,8 +763,9 @@ type AgentConfig struct {
 	Pending AgentPending `mapstructure:"pending,omitempty"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
-	// MaxJobs maximum number of concurrent jobs to process.
-	MaxJobs int `mapstructure:"max_jobs" doc:"Maximum number of concurrent jobs to process." validate:"min=1"`
+	// MaxJobs is the most jobs of each kind, reads or changes, that the
+	// agent runs at the same time.
+	MaxJobs int `mapstructure:"max_jobs" doc:"The most jobs of each kind, reads or changes, that the agent runs at the same time. Its own job consumer and the consumer of _any that each agent shares take their jobs of a kind from one limit." validate:"min=1"`
 	// Labels are key-value pairs for label-based routing (e.g., role: web, env: prod).
 	// Maximum 5 labels per agent. Each label creates multiple NATS consumers
 	// for hierarchical prefix matching. A label of the join token wins for

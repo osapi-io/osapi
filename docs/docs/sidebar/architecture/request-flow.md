@@ -83,6 +83,14 @@ on `_all`, on its machine ID and on each prefix of each label. When its labels
 change, the agent changes the filters of the consumer. Thus a fleet of 1000
 agents has 2002 consumers on the stream, whatever their labels.
 
+`agent.max_jobs` is the limit of each kind: the agent runs at most that number
+of reads and that number of changes at the same time. The two consumers of a
+kind share its limit, and the agent takes a job only when it has a free place of
+the kind. Thus a busy agent does not take a job of `_any`, and a different agent
+gets it. A read does not wait for a change. A consumer that waits for a job
+holds one place for at most 5 seconds. Thus with `agent.max_jobs` 1, a job can
+wait up to 5 seconds for its place.
+
 The consumer of an agent is durable, and its name has the machine ID of the
 agent. NATS removes a consumer that has no fetch for
 `agent.consumer.inactive_threshold`, 24 hours by default. Thus a host that gets

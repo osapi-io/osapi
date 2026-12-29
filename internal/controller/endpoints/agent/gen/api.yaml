@@ -25,7 +25,7 @@ components:
         log_level:
           $ref: '#/components/schemas/LogLevel'
         max_jobs:
-          description: The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
+          description: The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
           maximum: 1000
           minimum: 1
           type: integer
@@ -45,7 +45,7 @@ components:
         log_level:
           $ref: '#/components/schemas/LogLevel'
         max_jobs:
-          description: The most jobs that the agent runs at the same time; empty keeps the agent's config file.
+          description: The most jobs of each kind, reads or changes, that the agent runs at the same time; empty keeps the agent's config file.
           type: integer
         updated_at:
           description: When the config last changed.
@@ -1097,7 +1097,7 @@ paths:
             hostname: web-01
       x-osapi-method: getconfig
     put:
-      description: 'Sets the labels, the max jobs, the log level and the facts interval of the agent as the next version of its config. The agent applies them at once: it takes the jobs of the new labels, runs at most max jobs at the same time, logs at the level, collects its facts at the interval, and no restart is necessary. The labels are the labels that a person sets. For a host of the Cluster spec, the config keeps the labels that the stored spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi cluster apply changes it.'
+      description: 'Sets the labels, the max jobs, the log level and the facts interval of the agent as the next version of its config. The agent applies them at once: it takes the jobs of the new labels, runs at most max jobs of each kind at the same time, logs at the level, collects its facts at the interval, and no restart is necessary. The labels are the labels that a person sets. For a host of the Cluster spec, the config keeps the labels that the stored spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi cluster apply changes it.'
       operationId: PutAgentConfig
       parameters:
         - description: The hostname of the agent.

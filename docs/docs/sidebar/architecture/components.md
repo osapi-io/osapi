@@ -90,7 +90,8 @@ While the agent runs, it does these tasks:
   (`agent.facts.interval`), for example the interfaces, the routes and the
   memory.
 - It examines its conditions, for example disk pressure and memory pressure.
-- It runs up to `agent.max_jobs` jobs at the same time.
+- It runs up to `agent.max_jobs` reads and up to `agent.max_jobs` changes at the
+  same time.
 
 The agent runs as the `osapi` user, without privileges, and never as root. An
 operation that needs root goes to the **root broker**,

@@ -23,6 +23,9 @@ package agent_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,6 +39,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
@@ -130,6 +135,145 @@ func (s *ConsumerPublicTestSuite) TestConsumerNamePrefix() {
 
 			result := agent.ExportConsumerNamePrefix(s.testAgent)
 			tt.validateFunc(result)
+		})
+	}
+}
+
+// TestConsumeJobsLimit runs the consumers of an agent against a NATS server
+// with nats-client, and counts the jobs that run at once: each job holds its
+// place in HasJobResponse until the row releases it.
+func (s *ConsumerPublicTestSuite) TestConsumeJobsLimit() {
+	tests := []struct {
+		name    string
+		maxJobs int
+		kinds   []types.JobType
+		// subjects are the subjects of the jobs, three of each.
+		subjects []string
+		// want is the most jobs of each kind that ran at once.
+		want map[string]int
+	}{
+		{
+			name: "when jobs of _any and of the agent come at once, the agent runs " +
+				"max_jobs of them",
+			maxJobs:  2,
+			kinds:    []types.JobType{types.JobTypeQuery},
+			subjects: []string{"jobs.query._any", "jobs.query.host.test_agent"},
+			want:     map[string]int{"query": 2},
+		},
+		{
+			name: "when the reads use each place, a change still runs: each kind has " +
+				"its own limit",
+			maxJobs: 1,
+			kinds:   []types.JobType{types.JobTypeQuery, types.JobTypeModify},
+			subjects: []string{
+				"jobs.query._any", "jobs.query.host.test_agent",
+				"jobs.modify._any", "jobs.modify.host.test_agent",
+			},
+			want: map[string]int{"query": 1, "modify": 1},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			port := freePort(s.T())
+			srv, err := server.New(context.Background(), slog.New(slog.DiscardHandler),
+				config.NATS{
+					Server: config.NATSServer{
+						Host: "127.0.0.1", Port: port, StoreDir: s.T().TempDir(),
+						Auth: config.NATSServerAuth{Type: "none"},
+					},
+					Stream: config.NATSStream{
+						Name: "test-stream", Subjects: "jobs.>", Storage: "memory", Replicas: 1,
+					},
+					KV:  config.NATSKV{Bucket: "job-queue"},
+					DLQ: config.NATSDLQ{Storage: "memory", Replicas: 1},
+				}, nil)
+			s.Require().NoError(err)
+			defer srv.Stop(context.Background())
+			nc, err := bus.Dial(context.Background(), slog.New(slog.DiscardHandler),
+				&natsclient.Options{
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
+					Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+				})
+			s.Require().NoError(err)
+			defer bus.Close(nc)
+
+			ctrl := gomock.NewController(s.T())
+			jobClient := mocks.NewMockJobClient(ctrl)
+			a := s.newAgent(ctrl, jobClient)
+			cfg := agent.GetAgentAppConfig(a)
+			cfg.Agent.MaxJobs = tt.maxJobs
+			agent.SetAgentAppConfig(a, cfg)
+
+			jobClient.EXPECT().
+				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+				DoAndReturn(func(ctx context.Context, stream string, c jetstream.ConsumerConfig) error {
+					return nc.ConsumerCreateOrUpdate(ctx, stream, c)
+				}).
+				AnyTimes()
+			jobClient.EXPECT().
+				ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(nc.Consume).
+				AnyTimes()
+			var mu sync.Mutex
+			running, most := map[string]int{}, map[string]int{}
+			release := make(chan struct{})
+			jobClient.EXPECT().
+				HasJobResponse(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, key string, _ string) (bool, error) {
+					kind, _, _ := strings.Cut(key, "-")
+					mu.Lock()
+					running[kind]++
+					most[kind] = max(most[kind], running[kind])
+					mu.Unlock()
+					<-release
+					mu.Lock()
+					running[kind]--
+					mu.Unlock()
+
+					// An answered job runs nothing more.
+					return true, nil
+				}).
+				AnyTimes()
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			for _, kind := range tt.kinds {
+				agent.ExportConsumeJobs(ctx, a, "test-agent", kind)
+			}
+			// A consumer takes only the jobs that come after it.
+			s.Eventually(func() bool {
+				info, err := nc.StreamInfo(context.Background(), "test-stream")
+				return err == nil && info.State.Consumers == 2*len(tt.kinds)
+			}, 5*time.Second, 10*time.Millisecond)
+			for _, subject := range tt.subjects {
+				kind := strings.Split(subject, ".")[1]
+				for i := range 3 {
+					s.Require().NoError(nc.Publish(context.Background(), subject,
+						fmt.Appendf(nil, "%s-%s-%d", kind, subject, i)))
+				}
+			}
+			s.Eventually(func() bool {
+				mu.Lock()
+				defer mu.Unlock()
+				for kind, n := range tt.want {
+					if running[kind] < n {
+						return false
+					}
+				}
+
+				return true
+			}, 5*time.Second, 10*time.Millisecond)
+			// No job more starts while the places are in use.
+			time.Sleep(300 * time.Millisecond)
+			mu.Lock()
+			got := maps.Clone(most)
+			mu.Unlock()
+			close(release)
+			cancel()
+			agent.ExportWaitConsumers(a)
+
+			s.Equal(tt.want, got)
 		})
 	}
 }
