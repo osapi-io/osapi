@@ -651,7 +651,7 @@ type AgentConsumer struct {
 	MaxAckPending int `mapstructure:"max_ack_pending" doc:"Maximum outstanding unacknowledged messages."`
 	// MaxWaiting is the most pull requests that wait at one time on the
 	// consumer of _any, which each agent shares.
-	MaxWaiting int `mapstructure:"max_waiting" doc:"Most pull requests that wait at one time on the consumer that each agent shares for the jobs to any agent: one for each agent. NATS refuses a pull request past it. The consumer keeps the highest value of the agents: a higher value makes the consumer again, and a lower value does not change it."`
+	MaxWaiting int `mapstructure:"max_waiting" validate:"min=1" doc:"Most pull requests that wait at one time on the consumer that each agent shares for the jobs to any agent: one for each agent. NATS refuses a pull request past it. The consumer keeps the highest value of the agents: a higher value makes the consumer again, and a lower value does not change it."`
 	// ReplayPolicy is "instant" or "original".
 	ReplayPolicy string `mapstructure:"replay_policy" doc:"Replay policy: 'instant' or 'original'." validate:"omitempty,oneof=instant original"`
 	// BackOff durations between redelivery attempts.

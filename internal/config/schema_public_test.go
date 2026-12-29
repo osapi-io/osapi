@@ -87,8 +87,9 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 					Registry: config.NATSRegistry{Bucket: "agent-registry"},
 				},
 				Agent: config.AgentConfig{
-					NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
-					MaxJobs: 10,
+					NATS:     config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
+					MaxJobs:  10,
+					Consumer: config.AgentConsumer{MaxWaiting: 10000},
 					Conditions: config.AgentConditions{
 						MemoryPressureThreshold: 90,
 						HighLoadMultiplier:      2.0,
@@ -175,8 +176,9 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 					Registry: config.NATSRegistry{Bucket: "agent-registry"},
 				},
 				Agent: config.AgentConfig{
-					NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
-					MaxJobs: 10,
+					NATS:     config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
+					MaxJobs:  10,
+					Consumer: config.AgentConsumer{MaxWaiting: 10000},
 					Conditions: config.AgentConditions{
 						MemoryPressureThreshold: 90,
 						HighLoadMultiplier:      2.0,
@@ -653,8 +655,9 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 				Registry: config.NATSRegistry{Bucket: "agent-registry"},
 			},
 			Agent: config.AgentConfig{
-				NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
-				MaxJobs: 10,
+				NATS:     config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
+				MaxJobs:  10,
+				Consumer: config.AgentConsumer{MaxWaiting: 10000},
 				Conditions: config.AgentConditions{
 					MemoryPressureThreshold: 90,
 					HighLoadMultiplier:      2.0,
@@ -776,8 +779,9 @@ func (s *ConfigPublicTestSuite) validConfig(
 		},
 		NATS: nats,
 		Agent: config.AgentConfig{
-			NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
-			MaxJobs: 10,
+			NATS:     config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
+			MaxJobs:  10,
+			Consumer: config.AgentConsumer{MaxWaiting: 10000},
 			Conditions: config.AgentConditions{
 				MemoryPressureThreshold: 90,
 				HighLoadMultiplier:      2.0,

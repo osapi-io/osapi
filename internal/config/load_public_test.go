@@ -576,6 +576,11 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			want: []config.Problem{{Rule: config.RuleValue, Key: "agent.max_jobs"}},
 		},
 		{
+			name: "when the max waiting of the consumer is 0 it is a problem",
+			data: "agent: {consumer: {max_waiting: 0}}\n",
+			want: []config.Problem{{Rule: config.RuleValue, Key: "agent.consumer.max_waiting"}},
+		},
+		{
 			name: "when the data is not YAML it is one problem",
 			data: "agent: [\n",
 			want: []config.Problem{{Rule: config.RuleParse}},
