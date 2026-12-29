@@ -187,6 +187,28 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		}
 		s.Contains(names, "later")
 	})
+
+	// The integration suite checks each answer against the full spec.
+	s.Run("when the build has an extension the answer agrees with the full spec", func() {
+		doc, err := openapi3.NewLoader().LoadFromFile("../../api/gen/api.yaml")
+		s.Require().NoError(err)
+		g := greet()
+		endpoint.Register(g)
+		defer endpoint.Unregister(g.Name)
+
+		got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		data, err := json.Marshal(got)
+		s.Require().NoError(err)
+		var body any
+		s.Require().NoError(json.Unmarshal(data, &body))
+
+		s.Contains(string(data), `"GetAcmeGreetList"`)
+		s.Contains(string(data), `"acme.greet:read"`)
+		s.NoError(
+			doc.Components.Schemas["CatalogResponse"].Value.VisitJSON(body, openapi3.MultiErrors()),
+		)
+	})
 }
 
 // TestSpecEnums: the spec's Permission is each permission, and its
@@ -226,30 +248,6 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 	kinds := enum("MethodKind")
 	s.Len(kinds, len(types.MethodKind("").Values()))
 	s.Contains(kinds, string(types.KindAction))
-}
-
-// TestSpecOfAnExtension: the catalog of a build with an extension agrees
-// with the full spec, with the permission and the operations of the
-// extension. The integration suite checks each answer against the full spec.
-func (s *MethodsPublicTestSuite) TestSpecOfAnExtension() {
-	doc, err := openapi3.NewLoader().LoadFromFile("../../api/gen/api.yaml")
-	s.Require().NoError(err)
-	g := greet()
-	endpoint.Register(g)
-	defer endpoint.Unregister(g.Name)
-
-	got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
-	s.Require().NoError(err)
-	data, err := json.Marshal(got)
-	s.Require().NoError(err)
-	var body any
-	s.Require().NoError(json.Unmarshal(data, &body))
-
-	s.Contains(string(data), `"GetAcmeGreetList"`)
-	s.Contains(string(data), `"acme.greet:read"`)
-	s.NoError(
-		doc.Components.Schemas["CatalogResponse"].Value.VisitJSON(body, openapi3.MultiErrors()),
-	)
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
