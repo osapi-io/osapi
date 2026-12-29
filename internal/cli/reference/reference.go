@@ -228,6 +228,21 @@ func Title(
 	return strings.Join(words, " ")
 }
 
+// DisplayName is name as a title or a heading shows it: a built-in name
+// with its first letter in capitals, such as Sysctl for sysctl, and the
+// name of an extension, <vendor>.<name>, as the extension gives it, such
+// as acme.grub. The catalog gives a behavior this title, and the CLI heads
+// a list with it, so the UI and the CLI show one name.
+func DisplayName(
+	name string,
+) string {
+	if strings.Contains(name, ".") {
+		return name
+	}
+
+	return Capitalize(name)
+}
+
 // Capitalize is w with its first letter in capitals, such as Node for node
 // or Été for été. An empty w is empty.
 func Capitalize(

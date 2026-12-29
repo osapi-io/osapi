@@ -237,7 +237,7 @@ func sentence(
 		case initialisms[w] != "":
 			words[i] = initialisms[w]
 		case i == 0:
-			words[i] = reference.Capitalize(w)
+			words[i] = reference.DisplayName(w)
 		}
 	}
 
@@ -245,11 +245,12 @@ func sentence(
 }
 
 // plural is the heading of a list: the name with s, or as it is when it
-// ends in s.
+// ends in s or is the name of an extension, which reads as the extension
+// gives it.
 func plural(
 	name string,
 ) string {
-	if strings.HasSuffix(name, "s") {
+	if strings.HasSuffix(name, "s") || strings.Contains(name, ".") {
 		return name
 	}
 

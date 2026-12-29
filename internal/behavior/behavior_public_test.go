@@ -257,6 +257,11 @@ func (s *BehaviorPublicTestSuite) TestTitle() {
 			want: "Sysctl",
 		},
 		{
+			name: "when the behavior is of an extension, it is the name as the extension gives it",
+			b:    behavior.Define("acme.grub", "x"),
+			want: "acme.grub",
+		},
+		{
 			name: "when the definition gives a title",
 			b:    behavior.Define("updatepackages", "x", behavior.Title("Package updates")),
 			want: "Package updates",

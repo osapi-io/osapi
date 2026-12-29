@@ -397,7 +397,8 @@ ID. A column header is the label in capitals. A table leaves out a column that
 has no value in any row. In a table cell, an object is its values, with a space
 between them, such as Ubuntu 24.04. A list of objects is the first field of
 each, with commas, such as HighLoad, DiskPressure. The heading is the name of
-the group in sentence case, with s for a list.
+the group in sentence case, with s for a list. The name of an extension, such as
+acme.greet, is the heading as the extension gives it, with no capital and no s.
 
 Use: To change the order of the output, change the order of the fields.
 
