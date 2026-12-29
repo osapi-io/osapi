@@ -135,7 +135,9 @@ const (
 	RuleList = "list"
 	// RulePolicy: the SELinux domain and the AppArmor profile of the agent
 	// can have each rule of the model of the binary, the reads of each
-	// gohai extension too. securitypolicy.Problems checks it.
+	// gohai extension too, and the domain and the profile of each confined
+	// call can have each rule of the model of its unit: its writes, its
+	// program and its capabilities. securitypolicy.Problems checks it.
 	RulePolicy = "policy"
 )
 
