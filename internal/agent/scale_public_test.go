@@ -243,7 +243,7 @@ func (s *ScalePublicTestSuite) reads(
 
 			return err == nil
 		}, 2*time.Minute, time.Second) {
-			s.Require().NoError(err, "job %d", i)
+			s.Require().NoError(err)
 		}
 		// The next job goes when the agents wrote what they write of this one.
 		if keys := s.settle(ctx, nc, 3*time.Second); i%10 == 9 {

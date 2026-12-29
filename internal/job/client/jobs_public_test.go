@@ -1549,7 +1549,8 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 				s.Require().Len(result.Jobs, 1)
 				s.Equal("job-1", result.Jobs[0].ID)
 				s.Equal(1, result.TotalCount)
-				s.Equal(1, result.StatusCounts["submitted"], "job-3 does not verify")
+				// job-3 does not verify.
+				s.Equal(1, result.StatusCounts["submitted"])
 				s.Equal(0, result.StatusCounts["failed"], "job-2 is not counted")
 			},
 		},
@@ -1623,7 +1624,8 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 			validateFunc: func(result *client.ListJobsResult, err error) {
 				s.Require().NoError(err)
 				s.Require().Len(result.Jobs, 1)
-				s.Equal("job-2", result.Jobs[0].ID, "job-3 is newer, and the offset skips it")
+				// job-3 is newer, and the offset skips it.
+				s.Equal("job-2", result.Jobs[0].ID)
 				s.Equal(2, result.TotalCount)
 				s.Equal(2, result.StatusCounts["failed"])
 				s.Equal(1, result.StatusCounts["completed"])
@@ -1677,7 +1679,8 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 				s.Equal(1, qj.HostsExpected)
 				s.Equal(now.Add(-time.Second).UTC().Format(time.RFC3339Nano), qj.UpdatedAt)
 				s.Equal(map[string]interface{}{"a": float64(1)}, qj.Operation["data"])
-				s.Empty(qj.AgentStates, "only a get reads the states of the hosts")
+				// Only a get reads the states of the hosts.
+				s.Empty(qj.AgentStates)
 				s.Empty(qj.Responses)
 			},
 		},
@@ -1729,7 +1732,8 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 				s.Require().NoError(err)
 				s.Len(result.Jobs, client.MaxPageSize)
 				s.Equal(client.MaxPageSize+1, result.TotalCount)
-				s.Equal("job-100", result.Jobs[0].ID, "newest first")
+				// The newest job is first.
+				s.Equal("job-100", result.Jobs[0].ID)
 			},
 		},
 		{
@@ -2800,7 +2804,7 @@ func (s *JobsPublicTestSuite) TestGetQueueSummary() {
 				s.Require().NoError(err)
 				s.Equal(0, stats.TotalJobs)
 				s.Equal(0, stats.StatusCounts["submitted"])
-				s.Equal(0, stats.DLQCount, "a DLQ that does not read has 0")
+				s.Equal(0, stats.DLQCount)
 			},
 		},
 		{

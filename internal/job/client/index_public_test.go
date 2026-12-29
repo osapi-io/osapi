@@ -342,8 +342,8 @@ func (s *IndexPublicTestSuite) TestFailedJobs() {
 			},
 			validateFunc: func(got []*job.QueuedJob, err error) {
 				s.Require().NoError(err)
-				s.Require().
-					Len(got, 2, "job-3 completed, job-4 is not older, job-5 does not verify")
+				// job-3 completed, job-4 is not older, and job-5 does not verify.
+				s.Require().Len(got, 2)
 				s.Equal("job-2", got[0].ID)
 				s.Equal(types.JobStatusPartialFailure, got[0].Status)
 				s.Equal(2, got[0].HostsDone)
