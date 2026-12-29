@@ -99,7 +99,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: `Title("Package updates")`,
-			Does: "Gives the behavior the title that a person reads: the title of its reference and chain pages, the name of its API tag, and its name on the UI's Behaviors page and on its steps of a plan. Without it, the title is the name with a capital letter, such as Sysctl.",
+			Does: "Gives the behavior the title that a person reads: the title of its reference and chain pages, the name of its API tag, and its name on the UI's Behaviors page and on its steps of a plan. Without it, the title is the name with a capital letter, such as Sysctl, and the name of an extension as it is, such as acme.grub.",
 			When: "When the name does not read well with a capital letter: an initialism such as DNS, two words such as Package updates or Container image, or a child, which names its parent, such as User SSH key.",
 		},
 		{

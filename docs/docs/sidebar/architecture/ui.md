@@ -202,7 +202,7 @@ The Dashboard tells whether something is wrong, and where:
   Pending approval, Failed jobs and Dead letters. It shows only when a count is
   above 0. Each count opens its list, such as `/jobs?status=failed`. Pending
   approval is the `pending` of `state_counts` of `GET /api/extension/approval`,
-  and opens `/extensions`.
+  and opens the approvals, `/extensions?view=approvals`.
 - **Health** has one row for each part of the system: the controller, NATS, the
   agents, the reconcilers, the certificates and FIPS. A row that is not healthy
   is first. Each row opens its page. The row of the agents shows the ready
@@ -299,7 +299,7 @@ takes it, and is off until the reason has text. Enable asks nothing, because it
 undoes a disable.
 
 Above the table, **Waiting for approval** has a card for each pending entry of
-`GET /api/extension/approval?state=pending`, as
+`GET /api/extension/approval`, as
 [`osapi client extension approval list`](../usage/cli/client/extension/approval/list.md)
 gives them. A card has the module at its version, who asked and when, the ID of
 the request, and each extension of the module with the powers that it declares,
@@ -309,6 +309,27 @@ A card is not a link. For a role with `extension:approve`, it has Approve and
 Deny. Deny asks for the reason in the card, and is off until the reason has
 text. The section shows only when an entry waits, and only for a role that can
 list the approvals.
+
+For a role that can list the approvals, the page has two tabs: Extensions and
+Approvals. Approvals, `?view=approvals`, is the whole approval list of
+`GET /api/extension/approval`, as `osapi client extension approval list` prints
+it, with the cards of the pending entries above it. A chip for each state, with
+the count of `state_counts`, sets `?status=`. The page has one row for each
+entry:
+
+| Column       | Value                                        |
+| ------------ | -------------------------------------------- |
+| Status       | `state`, with `reason` as its tooltip        |
+| Module       | `module`, with `sum` as its tooltip          |
+| Version      | `module_version`                             |
+| Extensions   | the `name` of each of `parts`                |
+| Requested by | `requested_by`                               |
+| Requested    | `requested_at`                               |
+| Decided by   | `decided_by`                                 |
+| Decided      | `decided_at`                                 |
+| Reason       | `reason`, why an admin denied or disabled it |
+
+A row is not a link.
 
 ### Certificates (`/certificates`)
 

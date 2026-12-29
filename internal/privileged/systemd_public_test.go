@@ -631,6 +631,22 @@ func (s *SystemdPublicTestSuite) TestBusRun() {
 			},
 		},
 		{
+			name: "when systemd does not answer a read in time, the run reads the unit again",
+			argv: argv,
+			setup: func(sd *mocks.MockSystemd) {
+				sd.EXPECT().Start(gomock.Any(), "u.service", gomock.Any()).Return(nil)
+				sd.EXPECT().State(gomock.Any(), "u.service").Return(privileged.UnitState{},
+					fmt.Errorf("the state of u.service: %w", context.DeadlineExceeded))
+				sd.EXPECT().State(gomock.Any(), "u.service").
+					Return(privileged.UnitState{Ended: true, Exit: 0, Result: "success"}, nil)
+				sd.EXPECT().Release(gomock.Any(), "u.service").Return(nil)
+			},
+			validateFunc: func(got privileged.Output, err error) {
+				s.Require().NoError(err)
+				s.Equal(privileged.Output{Exit: 0}, got)
+			},
+		},
+		{
 			name:   "when ctx ends while the unit runs, the run returns and leaves the stop",
 			argv:   argv,
 			noTick: true,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
 import { useCatalog } from "@/hooks/use-catalog";
@@ -16,8 +17,10 @@ import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import { partOf } from "@/lib/extension";
+import { patchParams } from "@/lib/search-params";
 import {
   ExtensionApprovalState,
+  type ExtensionApproval,
   type ExtensionApprovalList,
   type FleetExtension,
   type FleetExtensionList,
@@ -29,6 +32,10 @@ import {
 } from "@/sdk/gen/extension-api-extension/extension-api-extension";
 
 const dash = <span className="text-text-muted">-</span>;
+
+// The states of the approval list, in the order of the API: what waits for
+// a decision first.
+const approvalStates: string[] = Object.values(ExtensionApprovalState);
 
 /** Links, each one to its page, that do not open the row. */
 function Links({ names, to }: { names?: string[]; to: (n: string) => string }) {
@@ -54,11 +61,20 @@ function Links({ names, to }: { names?: string[]; to: (n: string) => string }) {
  * list. A row opens the part in the catalog. An admin disables a version or
  * each version with a reason, and enables it again. Above the list, each
  * module that waits for an approval has a card with the powers that its
- * extensions declare, which an admin approves or denies.
+ * extensions declare, which an admin approves or denies. The tab Approvals,
+ * ?view=approvals, is the approval list as osapi client extension approval
+ * list prints it: each entry, pending and decided, with a chip for each
+ * state.
  */
 export function Extensions() {
   const { canCall } = useAuth();
   const catalog = useCatalog();
+  const [params, setParams] = useSearchParams();
+  const seesApprovals = canCall("ListExtensionApprovals");
+  const view =
+    seesApprovals && params.get("view") === "approvals"
+      ? "approvals"
+      : "extensions";
   const [disabling, setDisabling] = useState<DisableTarget | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -72,14 +88,16 @@ export function Extensions() {
     { enabled: canCall("GetExtensions") },
   );
 
-  const pending = usePolling(
+  // The whole approval list, as the CLI reads it: the cards are its
+  // pending entries.
+  const approvals = usePolling(
     async () =>
       unwrap<ExtensionApprovalList>(
-        await listExtensionApprovals({ state: ExtensionApprovalState.pending }),
+        await listExtensionApprovals(),
         "Failed to fetch the approval list",
       ),
     [],
-    { enabled: canCall("ListExtensionApprovals") },
+    { enabled: seesApprovals },
   );
 
   if (!canCall("GetExtensions")) {
@@ -106,6 +124,122 @@ export function Extensions() {
       );
     }
   };
+
+  const pending = (approvals.data?.items ?? []).filter(
+    (a) => a.state === ExtensionApprovalState.pending,
+  );
+  const waiting = (
+    <>
+      {approvals.error && (
+        <ErrorBanner message={approvals.error} className="mb-4" />
+      )}
+      {pending.length > 0 && (
+        <section className="mb-6" aria-label="Waiting for approval">
+          <SectionLabel>Waiting for approval</SectionLabel>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {pending.map((a) => (
+              <ExtensionApprovalCard
+                key={a.id}
+                entry={a}
+                canDecide={canCall("ApproveExtension")}
+                onRefresh={() => {
+                  void approvals.refresh();
+                  void list.refresh();
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+  const tabs = seesApprovals
+    ? {
+        tabs: [
+          {
+            id: "extensions",
+            label: "Extensions",
+            count: list.data?.total_items,
+          },
+          {
+            id: "approvals",
+            label: "Approvals",
+            count: approvals.data?.total_items,
+          },
+        ],
+        active: view,
+        onChange: (id: string) =>
+          setParams((p) =>
+            patchParams(p, { view: id === "extensions" ? "" : id, status: "" }),
+          ),
+      }
+    : undefined;
+
+  if (view === "approvals") {
+    // The count of each state is the API's, of the whole list.
+    const counts = approvals.data?.state_counts ?? {};
+    const state = params.get("status");
+    return (
+      <ListPage<ExtensionApproval>
+        title="Extensions"
+        description="The approval list: each module at a version that a signature of a build asked for, and the decision of an admin."
+        tabs={tabs}
+        filter={{
+          options: approvalStates.map((s) => ({
+            value: s,
+            count: approvals.data
+              ? (counts[s as ExtensionApprovalState] ?? 0)
+              : undefined,
+          })),
+          total: approvals.data?.total_items,
+        }}
+        notice={waiting}
+        loading={approvals.loading}
+        error={approvals.error}
+        onRetry={approvals.refresh}
+        rows={(approvals.data?.items ?? []).filter(
+          (a) => !state || a.state === state,
+        )}
+        getRowKey={(a) => a.id}
+        status={(a) => a.state}
+        statusTitle={(a) => a.reason}
+        nameHeader="Module"
+        name={(a) => (
+          <span className="font-mono" title={a.sum}>
+            {a.module || "-"}
+          </span>
+        )}
+        empty="No signature of a build has asked for an approval."
+        columns={[
+          { header: "Version", cell: (a) => a.module_version || dash },
+          {
+            header: "Extensions",
+            cell: (a) => (
+              <Text variant="mono">
+                {a.parts.map((p) => p.name).join(", ")}
+              </Text>
+            ),
+          },
+          { header: "Requested by", cell: (a) => a.requested_by || dash },
+          {
+            header: "Requested",
+            cell: (a) =>
+              a.requested_at ? <Time value={a.requested_at} /> : dash,
+          },
+          { header: "Decided by", cell: (a) => a.decided_by || dash },
+          {
+            header: "Decided",
+            cell: (a) => (a.decided_at ? <Time value={a.decided_at} /> : dash),
+          },
+          {
+            header: "Reason",
+            cell: (a) =>
+              a.reason ? <span className="text-small">{a.reason}</span> : dash,
+          },
+        ]}
+      />
+    );
+  }
 
   const canDisable = canCall("DisableExtension");
   const canEnable = canCall("EnableExtension");
@@ -135,32 +269,13 @@ export function Extensions() {
       <ListPage<FleetExtension>
         title="Extensions"
         description="The extensions of the fleet: each version of each one, with the hosts that have it."
+        tabs={tabs}
         notice={
           <>
             {actionError && (
               <ErrorBanner message={actionError} className="mb-4" />
             )}
-            {pending.error && (
-              <ErrorBanner message={pending.error} className="mb-4" />
-            )}
-            {(pending.data?.items.length ?? 0) > 0 && (
-              <section className="mb-6" aria-label="Waiting for approval">
-                <SectionLabel>Waiting for approval</SectionLabel>
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  {pending.data!.items.map((a) => (
-                    <ExtensionApprovalCard
-                      key={a.id}
-                      entry={a}
-                      canDecide={canCall("ApproveExtension")}
-                      onRefresh={() => {
-                        void pending.refresh();
-                        void list.refresh();
-                      }}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+            {waiting}
           </>
         }
         loading={list.loading}

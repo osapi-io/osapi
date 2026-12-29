@@ -73,7 +73,9 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		badMetricsCert bool
 		// metricsTLS turns on TLS of the metrics server, with no certificate.
 		metricsTLS bool
-		newErr     error
+		// pprof turns on the pprof listener.
+		pprof  bool
+		newErr error
 		// loopsErr is the error of the start of the loops of the server.
 		loopsErr     error
 		tracerErr    error
@@ -142,6 +144,14 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name:  "when the pprof listener is on, it is a component too",
+			pprof: true,
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal(2, r.n)
+			},
+		},
+		{
 			name:   "when the NATS server cannot start, it is the error, and the tracer stops",
 			newErr: errors.New("port in use"),
 			validateFunc: func(r startResult) {
@@ -198,6 +208,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			}
 			cfg := config.Config{}
 			cfg.NATS.Server.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
+			cfg.NATS.Server.Pprof = config.NATSServerPprof{Enabled: tc.pprof, Port: 6060}
 			if tc.metricsTLS {
 				cfg.NATS.Server.Metrics.TLS = config.ServerTLS{Enabled: true}
 				cfg.NATS.Server.KeyDir = s.T().TempDir()

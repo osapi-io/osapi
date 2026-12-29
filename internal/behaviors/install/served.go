@@ -68,7 +68,8 @@ func newLinux(
 }
 
 // Install runs the chain of in in the step install, or in this process for an
-// input of osapi install that no step takes. With an object that the
+// input of osapi install that no step takes: the files of a NATS on another
+// host, and the credentials of the TLS of the units. With an object that the
 // host does not have as its binary, it first checks that a build key of the
 // fleet signed the object, unless in allows a binary with no signature. It
 // writes the object at Staged, for the step to check and copy as root, and
@@ -81,7 +82,9 @@ func (p served) Install(
 	in UpdateInput,
 ) (Result, error) {
 	// No step takes these, and only osapi install, which is root, sets them.
-	if in.NATSURL != "" || !in.NATSAuth.IsZero() {
+	// Through the step, the credentials of --tls-credentials would not reach
+	// the TLS keys of a config that the host has.
+	if in.NATSURL != "" || !in.NATSAuth.IsZero() || len(in.Credentials) > 0 {
 		l, err := p.direct(stepInstall)
 		if err != nil {
 			return Result{}, err

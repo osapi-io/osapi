@@ -403,8 +403,10 @@ var pollTicks = func() (<-chan time.Time, func()) {
 // A cancel does not end the start call, so a stop after ctx ended finds
 // the unit. A start that fails, also by its deadline, releases the unit,
 // because systemd can still start it after the call ended. Thus no unit
-// runs after its agent went away (osapi-io/osapi#1971). A unit that
-// systemd removed, as the stop of UnitRun does, ended with exit 255.
+// runs after its agent went away (osapi-io/osapi#1971). A read of the
+// state that systemd does not answer in time is read again on the next
+// tick. A unit that systemd removed, as the stop of UnitRun does,
+// ended with exit 255.
 func BusRun(
 	sd Systemd,
 ) Runner {
@@ -439,6 +441,14 @@ func BusRun(
 			st, err := sd.State(ctx, unit)
 			if errors.Is(err, ErrNoUnit) {
 				return Output{Exit: exitException}, nil
+			}
+			// A systemd that is slow, as under a daemon-reload on a host with
+			// no free memory, does not answer one read in callTimeout. The
+			// unit still runs, so the broker reads it again on the next tick,
+			// until ctx ends. A release there stopped the install of osapi
+			// in the middle, and it failed.
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				err = nil
 			}
 			if err != nil {
 				// The broker cannot follow the unit, and RemainAfterExit

@@ -76,7 +76,9 @@ function BehaviorRow({
           <span className="truncate text-sm font-semibold text-white">
             {b.title}
           </span>
-          <span className="truncate font-mono text-xs text-text-muted">
+          {/* The name keeps its width; the title and the tag of an
+              extension shrink, so the tag stays in the cell. */}
+          <span className="shrink-0 font-mono text-xs text-text-muted">
             {b.name}
           </span>
           <SourceTag source={b.source} />

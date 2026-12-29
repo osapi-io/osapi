@@ -29,6 +29,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/cli/reference"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -50,7 +51,8 @@ type Behavior struct {
 	Doc string
 	// Title is the behavior's name as a person reads it: the title of its
 	// pages, its API tag and its blocks in the UI. Define sets it from Name,
-	// capitalized, when the definition does not give one with Title.
+	// as reference.DisplayName gives it, when the definition does not give
+	// one with Title.
 	Title string
 	// Placement is where the work runs.
 	Placement Placement
@@ -282,8 +284,8 @@ func Define(
 	for _, m := range b.Methods {
 		m.owner = b
 	}
-	if b.Title == "" && name != "" {
-		b.Title = strings.ToUpper(name[:1]) + name[1:]
+	if b.Title == "" {
+		b.Title = reference.DisplayName(name)
 	}
 
 	return b

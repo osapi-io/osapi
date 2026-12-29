@@ -575,6 +575,19 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
+			name: "when osapi install names the credentials of the units, the chain runs in this " +
+				"process, and no step gets them",
+			platform: behavior.PlatformLinux,
+			in: UpdateInput{
+				Components: []Part{NATS}, Binary: "/usr/local/bin/osapi",
+				Credentials: []string{ServerNATS},
+			},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorContains(err, "read the binary")
+				s.Nil(got)
+			},
+		},
+		{
 			name:     "when the binary is a link, the chain in this process refuses it",
 			platform: behavior.PlatformLinux,
 			fs:       s.linkedBinary,

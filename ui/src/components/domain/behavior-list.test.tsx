@@ -55,4 +55,30 @@ describe("BehaviorList", () => {
       tag,
     );
   });
+
+  test("a behavior of an extension keeps its name, and its tag shrinks inside the cell", () => {
+    render(
+      <MemoryRouter>
+        <BehaviorList
+          label="Area"
+          behaviors={[
+            {
+              ...behavior,
+              name: "acme.grub",
+              source: "acme github.com/acme/osapi-ext@v0.1.0-lab-c3a7c4d5684f",
+            },
+          ]}
+          allowed={() => true}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("acme.grub").className).toContain("shrink-0");
+    const tag = screen.getByTitle(/^From the extension/);
+    expect(tag.className).toContain("min-w-0");
+    expect(tag.className).not.toContain("shrink-0");
+    expect(
+      screen.getByText("github.com/acme/osapi-ext@v0.1.0-lab-c3a7c4d5684f")
+        .className,
+    ).toContain("truncate");
+  });
 });

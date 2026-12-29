@@ -664,6 +664,25 @@ func (s *OutputPublicTestSuite) TestPlural() {
 				s.Equal("# Zzlogs (1)\nVALUE\na\n", r.b.String())
 			},
 		},
+		{
+			name: "when the group is of an extension, the heading is its name as the extension gives it",
+			validateFunc: func() {
+				g := outGroup{group: group{name: "zzacme.greet"}}
+				m := command.Method[struct{}, struct{}]("list").Handle(handle[struct{}])
+				m.Out = reflect.TypeFor[[]string]()
+				g.cmds = []command.Command{m}
+				command.AddCommands(g)
+				r := &recorder{}
+				s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
+					JSON:  func() bool { return false },
+					Print: r,
+				}))
+
+				command.Output(g, "list", struct{}{}, []byte(`["hello"]`))
+
+				s.Equal("# zzacme.greet (1)\nVALUE\nhello\n", r.b.String())
+			},
+		},
 	}
 
 	for _, tc := range tests {

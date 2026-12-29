@@ -266,3 +266,25 @@ func (s *ReferencePublicTestSuite) TestTitle() {
 		})
 	}
 }
+
+func (s *ReferencePublicTestSuite) TestDisplayName() {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "when the name is of a built-in, it has a capital", in: "sysctl", want: "Sysctl"},
+		{
+			name: "when the name is of an extension, it is as the extension gives it",
+			in:   "acme.grub",
+			want: "acme.grub",
+		},
+		{name: "when the name is empty, it is empty", in: "", want: ""},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, reference.DisplayName(tc.in))
+		})
+	}
+}
