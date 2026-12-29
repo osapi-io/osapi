@@ -176,8 +176,9 @@ just deps
   `internal/pki/`, `internal/bus/` or `internal/job/`.
 - **The rules for each Go package are in [Go patterns](#go-patterns).** In
   osapi, `internal/behavior/command/` and `internal/behavior/server/` are under
-  the framework that they belong to. `internal/telemetry/` groups `metrics`,
-  `tracing`, `httplog` and `process`.
+  the framework that they belong to. `internal/telemetry/` groups the packages
+  of traces, metrics, logs and profiles, such as `metrics`, `tracing`, `httplog`
+  and `profiling`.
 - **Some old packages do not obey these rules yet.**
   [#717](https://github.com/osapi-io/osapi/issues/717) lists them. Obey the
   rules in a new package.
