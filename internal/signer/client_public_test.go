@@ -42,9 +42,11 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/signer"
@@ -54,8 +56,12 @@ import (
 type ClientPublicTestSuite struct {
 	suite.Suite
 
-	dir      string
-	entries  *entries
+	dir string
+	// writer is the audit log of the client. It keeps each entry in
+	// entries, and fails each write with auditErr.
+	writer   *auditmocks.MockWriter
+	entries  []audit.Entry
+	auditErr error
 	spans    *tracetest.SpanRecorder
 	previous trace.TracerProvider
 }
@@ -64,7 +70,14 @@ func TestClientPublicTestSuite(t *testing.T) { suite.Run(t, new(ClientPublicTest
 
 func (s *ClientPublicTestSuite) SetupSubTest() {
 	s.dir = s.T().TempDir()
-	s.entries = &entries{}
+	s.entries, s.auditErr = nil, nil
+	s.writer = auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	s.writer.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			s.entries = append(s.entries, e)
+
+			return s.auditErr
+		}).AnyTimes()
 	s.spans = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
@@ -74,27 +87,11 @@ func (s *ClientPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
 }
 
-// entries is an audit writer that keeps each entry, or fails each write
-// with err.
-type entries struct {
-	got []audit.Entry
-	err error
-}
-
-func (e *entries) Write(
-	_ context.Context,
-	entry audit.Entry,
-) error {
-	e.got = append(e.got, entry)
-
-	return e.err
-}
-
 // client is a client of a signer of s.dir, which answers this process.
 func (s *ClientPublicTestSuite) client() *signer.Client {
 	return &signer.Client{
 		Socket: signertest.Start(s.T(), s.dir), Timeout: 5 * time.Second,
-		Audit: s.entries, Logger: slog.New(slog.DiscardHandler),
+		Audit: s.writer, Logger: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -141,8 +138,8 @@ func (s *ClientPublicTestSuite) TestLoad() {
 			validateFunc: func(pub pki.PublicKey, err error) {
 				s.Require().NoError(err)
 				s.NoError(pki.CheckPublicKey(pub))
-				s.Require().Len(s.entries.got, 1)
-				e := s.entries.got[0]
+				s.Require().Len(s.entries, 1)
+				e := s.entries[0]
 				s.Equal("key.create", e.Action)
 				s.Equal(audit.ActorSystem, e.Actor)
 				s.Equal("controller", e.User)
@@ -152,7 +149,7 @@ func (s *ClientPublicTestSuite) TestLoad() {
 				s.Contains(sp.Attributes(), attr(signer.AttrOp, signer.OpLoad))
 				s.Contains(sp.Attributes(), attr(signer.AttrKey, signer.ControllerKey))
 				s.Contains(sp.Attributes(), attr(signer.AttrCode, signer.CodeOK))
-				s.Empty(audittest.Leaks(s.secrets(signer.ControllerKey), s.entries.got,
+				s.Empty(audittest.Leaks(s.secrets(signer.ControllerKey), s.entries,
 					s.spans.Ended()))
 			},
 		},
@@ -162,8 +159,8 @@ func (s *ClientPublicTestSuite) TestLoad() {
 			validateFunc: func(_ pki.PublicKey, err error) {
 				s.ErrorIs(err, signer.ErrRefused)
 				s.ErrorContains(err, "load build: failed: ")
-				s.Equal(http.StatusInternalServerError, s.entries.got[0].ResponseCode)
-				s.Equal("signer.load", s.entries.got[0].Action)
+				s.Equal(http.StatusInternalServerError, s.entries[0].ResponseCode)
+				s.Equal("signer.load", s.entries[0].Action)
 			},
 		},
 		{
@@ -172,7 +169,7 @@ func (s *ClientPublicTestSuite) TestLoad() {
 			create: true,
 			validateFunc: func(_ pki.PublicKey, err error) {
 				s.ErrorIs(err, signer.ErrRefused)
-				s.Equal(http.StatusBadRequest, s.entries.got[0].ResponseCode)
+				s.Equal(http.StatusBadRequest, s.entries[0].ResponseCode)
 			},
 		},
 	}
@@ -194,9 +191,9 @@ func (s *ClientPublicTestSuite) TestSign() {
 			validateFunc: func(pub pki.PublicKey, sig []byte, err error) {
 				s.Require().NoError(err)
 				s.True(pki.Verified(pub, []byte("the job"), sig))
-				s.Equal("signer.sign", s.entries.got[1].Action)
-				s.Equal("peer_uid="+uid()+" bytes=7", s.entries.got[1].RequestSummary)
-				s.Empty(audittest.Leaks(s.secrets(signer.ControllerKey), s.entries.got,
+				s.Equal("signer.sign", s.entries[1].Action)
+				s.Equal("peer_uid="+uid()+" bytes=7", s.entries[1].RequestSummary)
+				s.Empty(audittest.Leaks(s.secrets(signer.ControllerKey), s.entries,
 					s.spans.Ended()))
 			},
 		},
@@ -229,7 +226,7 @@ func (s *ClientPublicTestSuite) TestPromote() {
 				pub, err := c.Load(context.Background(), signer.ControllerKey, false)
 				s.Require().NoError(err)
 				s.Equal(next, pub)
-				s.Contains(s.entries.got[len(s.entries.got)-2].RequestSummary,
+				s.Contains(s.entries[len(s.entries)-2].RequestSummary,
 					"from="+signer.ControllerNextKey)
 			},
 		},
@@ -448,7 +445,7 @@ func (s *ClientPublicTestSuite) TestVaultKey() {
 			s.Require().NoError(err)
 			s.Len(id, 16)
 			s.Equal(tc.wantCreated, created)
-			last := s.entries.got[len(s.entries.got)-1]
+			last := s.entries[len(s.entries)-1]
 			s.Equal("vault:default", last.Target)
 			if tc.wantCreated {
 				s.Equal("key.create", last.Action)
@@ -469,12 +466,12 @@ func (s *ClientPublicTestSuite) TestSeal() {
 				value, err := c.Open(context.Background(), "default", id, data, []byte("aad"))
 				s.Require().NoError(err)
 				s.Equal(secretValue, string(value))
-				s.Equal("signer.seal", s.entries.got[1].Action)
-				s.Equal("vault:default", s.entries.got[1].Target)
-				s.Empty(audittest.Leaks(secretValue, s.entries.got, s.spans.Ended()))
+				s.Equal("signer.seal", s.entries[1].Action)
+				s.Equal("vault:default", s.entries[1].Target)
+				s.Empty(audittest.Leaks(secretValue, s.entries, s.spans.Ended()))
 				ring, err := os.ReadFile(natsvault.KeyFile(s.dir, "default"))
 				s.Require().NoError(err)
-				s.Empty(audittest.Leaks(string(ring), s.entries.got, s.spans.Ended()))
+				s.Empty(audittest.Leaks(string(ring), s.entries, s.spans.Ended()))
 			},
 		},
 	}
@@ -547,7 +544,7 @@ func (s *ClientPublicTestSuite) TestCall() {
 			validateFunc: func(err error) {
 				s.ErrorIs(err, signer.ErrRefused)
 				s.ErrorContains(err, "refused: the peer is the user ID 1000, not the controller")
-				s.Equal(http.StatusForbidden, s.entries.got[0].ResponseCode)
+				s.Equal(http.StatusForbidden, s.entries[0].ResponseCode)
 				s.Contains(
 					s.span("signer.sign").Attributes(),
 					attr(signer.AttrCode, signer.CodeRefused),
@@ -564,8 +561,8 @@ func (s *ClientPublicTestSuite) TestCall() {
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "reach the signer on ")
-				s.Equal(http.StatusInternalServerError, s.entries.got[0].ResponseCode)
-				s.Contains(s.entries.got[0].RequestSummary, "error=reach the signer")
+				s.Equal(http.StatusInternalServerError, s.entries[0].ResponseCode)
+				s.Contains(s.entries[0].RequestSummary, "error=reach the signer")
 			},
 		},
 		{
@@ -584,13 +581,13 @@ func (s *ClientPublicTestSuite) TestCall() {
 			name: "when the entry does not write, the request is done, and it is logged",
 			client: func() *signer.Client {
 				c := s.client()
-				s.entries.err = errors.New("no stream")
+				s.auditErr = errors.New("no stream")
 
 				return c
 			},
 			validateFunc: func(err error) {
 				s.ErrorIs(err, signer.ErrRefused)
-				s.Len(s.entries.got, 1)
+				s.Len(s.entries, 1)
 			},
 		},
 		{
@@ -603,7 +600,7 @@ func (s *ClientPublicTestSuite) TestCall() {
 			},
 			validateFunc: func(err error) {
 				s.ErrorIs(err, signer.ErrRefused)
-				s.Empty(s.entries.got)
+				s.Empty(s.entries)
 			},
 		},
 	}
