@@ -411,7 +411,7 @@ func (s *KeyRotatePublicTestSuite) TestKeepReplaced() {
 			next, err := m.Next(context.Background())
 			s.Require().NoError(err)
 			s.Require().NoError(m.Promote(context.Background(), next))
-			got, err := pki.New(fs, "/keys", "agent").Replaced()
+			got, err := pki.New(fs, "/keys", "agent").Replaced(context.Background())
 			s.Require().NoError(err)
 			s.Equal(old, got)
 		})
@@ -445,7 +445,7 @@ func (s *KeyRotatePublicTestSuite) TestReplaced() {
 			if tt.fail {
 				fs = failing(fs, avfs.FnReadFile, ".replaced.pub")
 			}
-			got, err := pki.New(fs, "/keys", "agent").Replaced()
+			got, err := pki.New(fs, "/keys", "agent").Replaced(context.Background())
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -480,14 +480,14 @@ func (s *KeyRotatePublicTestSuite) TestForgetReplaced() {
 			if tt.fail {
 				fs = failing(fs, avfs.FnRemove, ".replaced.pub")
 			}
-			err := pki.New(fs, "/keys", "agent").ForgetReplaced()
+			err := pki.New(fs, "/keys", "agent").ForgetReplaced(context.Background())
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
 				return
 			}
 			s.Require().NoError(err)
-			got, err := m.Replaced()
+			got, err := m.Replaced(context.Background())
 			s.Require().NoError(err)
 			s.Nil(got)
 		})
@@ -707,7 +707,7 @@ func (s *KeyRotatePublicTestSuite) TestDrop() {
 			s.Require().NoError(m.Load())
 			next, err := m.Next(context.Background())
 			s.Require().NoError(err)
-			err = next.Drop()
+			err = next.Drop(context.Background())
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 
@@ -718,7 +718,7 @@ func (s *KeyRotatePublicTestSuite) TestDrop() {
 				_, err := base.Stat("/keys/agent.next." + f)
 				s.Error(err, f)
 			}
-			s.NoError(next.Drop(), "a second drop finds nothing to remove")
+			s.NoError(next.Drop(context.Background()), "a second drop finds nothing to remove")
 		})
 	}
 }

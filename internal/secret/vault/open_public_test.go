@@ -74,7 +74,7 @@ func (s *OpenPublicTestSuite) TestOpen() {
 		},
 		{
 			name:    "when the check of the type fails refuses",
-			specs:   []vault.Spec{{Name: "a", Type: "test", KeyFile: "bad"}},
+			specs:   []vault.Spec{{Name: "a", Type: "test", Targets: []string{"bad"}}},
 			wantErr: `vault "a": bad key`,
 		},
 		{

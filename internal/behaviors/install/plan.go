@@ -164,7 +164,8 @@ func (r *run) planController(
 	in GetInput,
 	bin string,
 ) error {
-	if err := r.planAccounts(ctx, initsys.ControllerUser, Admin); err != nil {
+	// The signer holds the keys of the controller, as a user of its own.
+	if err := r.planAccounts(ctx, initsys.ControllerUser, Admin, initsys.SignerUser); err != nil {
 		return err
 	}
 	if err := r.planDirs(ctx, controllerDirs()); err != nil {
@@ -330,9 +331,9 @@ func (r *run) planPolicy(
 	return r.planAppArmor(ctx)
 }
 
-// planAccounts is the plan of the accounts of a component: the first is
-// the user of the component, with its group; the others are groups. It
-// reads the lists, which answer an account that the host does not have,
+// planAccounts is the plan of the accounts of a component: each is a user
+// with its group, such as the user of the component, but Admin, which is a
+// group. It reads the lists, which answer an account that the host does not have,
 // where a get of it fails and leaves a failed call in the chain of the job.
 func (r *run) planAccounts(
 	ctx context.Context,
@@ -346,7 +347,7 @@ func (r *run) planAccounts(
 	if err != nil {
 		return err
 	}
-	for i, a := range accounts {
+	for _, a := range accounts {
 		r.step(
 			group.Name,
 			methodCreate,
@@ -355,7 +356,7 @@ func (r *run) planAccounts(
 				return g.Name == a
 			}),
 		)
-		if i == 0 {
+		if a != Admin {
 			r.step(
 				user.Name,
 				methodCreate,
@@ -610,7 +611,7 @@ func (r *run) remove(
 		units, files, states = natsUnits(""), []string{NATSConfig}, []string{NATSStoreDir}
 	case Controller:
 		units, files = controllerUnits("", false), []string{ControllerConfig}
-		states = []string{ControllerDir}
+		states = []string{ControllerDir, SignerDir}
 	case Agent:
 		units = agentUnits("", nil)
 		files = []string{AgentConfig, privileged.EnabledPath}

@@ -39,7 +39,7 @@ var sampleEncryptionKey = func() string {
 var (
 	sampleController = Key{
 		Name: controllerName, Kind: KindSigning, Component: componentController, State: StateOK,
-		File: "/var/lib/osapi/controller/pki/controller.skey", Algorithm: "Ed25519 and ML-DSA-65",
+		File: "/var/lib/osapi/signer/controller.skey", Algorithm: "Ed25519 and ML-DSA-65",
 		Approved:    true,
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	}
@@ -67,7 +67,7 @@ var (
 		Kind:      KindEncryption,
 		Component: "vault",
 		State:     StateOK,
-		File:      "/var/lib/osapi/controller/secrets.key",
+		File:      "/var/lib/osapi/signer/vault-default.key",
 		Algorithm: algAES256GCM, Approved: true,
 		KeyID: "b8e14a2c9d3f6071",
 		Keys:  1,
@@ -89,5 +89,5 @@ var (
 		sampleVault,
 	}}
 	sampleRotate = RotateOutput{Key: sampleVault, Values: 12, Next: vaultRotateNext}
-	sampleCreate = CreateOutput{Key: sampleVault, Next: vaultCreateNext}
+	sampleCreate = CreateOutput{Key: sampleAgent, Next: agentCreateNext}
 )

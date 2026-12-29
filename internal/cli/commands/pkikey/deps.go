@@ -35,8 +35,8 @@ import (
 // Deps is what the key commands use: the file system, the config that names
 // each key, the identity of this machine for the admission of its agent,
 // what connects to NATS for a rotation of a vault key, what rotates the
-// agent's keys with the controller, how an environment variable is read for
-// a vault with key_env, and the record of a change in the audit log, or nil.
+// agent's keys with the controller, and the record of a change in the audit
+// log, or nil.
 // A rotation of the JetStream key runs systemctl with an action on
 // osapi-nats with Unit, reads the free bytes of the file system of a
 // directory with Free, and copies the store with RotateStore.
@@ -46,7 +46,6 @@ type Deps struct {
 	Identity    func() (*identity.Identity, error)
 	Dial        func(ctx context.Context) (natsvault.KV, func(), error)
 	RotateAgent func(ctx context.Context) (string, error)
-	LookupEnv   func(key string) (string, bool)
 	Audit       func(ctx context.Context, e audit.Entry) error
 	Unit        func(ctx context.Context, action string) error
 	Free        func(ctx context.Context, dir string) (uint64, error)

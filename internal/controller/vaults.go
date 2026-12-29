@@ -24,10 +24,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 
-	"github.com/avfs/avfs"
-	"github.com/avfs/avfs/vfs/osfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/config"
@@ -37,25 +34,34 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
 
+// vaultKeys makes the key of a vault when it has none, and gives the ID of
+// its current key and whether it made it: the signer, which holds each key.
+type vaultKeys interface {
+	VaultKey(ctx context.Context, name string) (string, bool, error)
+}
+
+// signerKeys is the signer of the controller: the Sealer of each vault,
+// and the maker of each vault key.
+type signerKeys interface {
+	vault.Sealer
+	vaultKeys
+}
+
 // openVaults makes each vault of controller.secrets.vaults from its type.
 // A vault that does not open, such as one with a type that osapi does not
-// know or a key that is not there, stops the controller, because a secret
-// that it cannot resolve would fail each request that uses it.
+// know or a key that the signer cannot make, stops the controller, because a
+// secret that it cannot resolve would fail each request that uses it.
 func openVaults(
 	ctx context.Context,
 	log *slog.Logger,
 	conn *jobclient.Connection,
 	cfg config.Config,
+	keys signerKeys,
 ) (*vault.Set, error) {
-	if err := makeVaultKeys(
-		ctx,
-		log,
-		osfs.NewWithNoIdm(),
-		cfg.Controller.Secrets.Vaults,
-	); err != nil {
+	if err := makeVaultKeys(ctx, log, keys, cfg.Controller.Secrets.Vaults); err != nil {
 		return nil, err
 	}
-	set, err := OpenVaults(ctx, conn.NATS, cfg)
+	set, err := OpenVaults(ctx, conn.NATS, cfg, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -70,14 +76,15 @@ func openVaults(
 	return set, nil
 }
 
-// OpenVaults makes each vault of controller.secrets.vaults, with nc as
-// the NATS connection of a type that needs one. A command that resolves a
-// reference of the config, such as osapi controller token generate, opens
-// the vaults with it, as the controller does.
+// OpenVaults opens each vault of the config of cfg, on nc, and seals and
+// opens its values through sealer. A command that resolves a reference of
+// its config opens the vaults as the controller does, with the key files
+// in its place of sealer.
 func OpenVaults(
 	ctx context.Context,
 	nc *natsclient.Client,
 	cfg config.Config,
+	sealer vault.Sealer,
 ) (*vault.Set, error) {
 	var bucket string
 	if cfg.NATS.Secrets.Bucket != "" {
@@ -87,40 +94,32 @@ func OpenVaults(
 		)
 	}
 
-	return vault.Open(ctx, vault.Env{
-		NATS:      nc,
-		Bucket:    bucket,
-		FS:        osfs.NewWithNoIdm(),
-		LookupEnv: os.LookupEnv,
-	}, cfg.Controller.Secrets.Vaults)
+	return vault.Open(ctx, vault.Env{NATS: nc, Bucket: bucket, Sealer: sealer},
+		cfg.Controller.Secrets.Vaults)
 }
 
-// makeVaultKeys makes the key file of each nats vault whose key_file is not
-// there, as osapi pki key create --name vault:<name> does, so the default vault
-// works at the first start. It never replaces a key that is there: each
-// value under it would then not decrypt. A vault whose key is in key_env
-// gets no file.
+// makeVaultKeys asks keys for the key of each vault of type nats, which it
+// makes when it has none. It never replaces a key, because each value under
+// the old key would then not decrypt.
 func makeVaultKeys(
 	ctx context.Context,
 	log *slog.Logger,
-	vfs avfs.VFS,
+	keys vaultKeys,
 	specs []vault.Spec,
 ) error {
 	for _, spec := range specs {
-		if spec.Type != natsvault.TypeName || spec.KeyFile == "" || spec.KeyEnv != "" {
+		if spec.Type != natsvault.TypeName {
 			continue
 		}
-		if _, err := vfs.Stat(spec.KeyFile); err == nil {
-			continue
-		}
-		ring, err := natsvault.CreateKey(ctx, vfs, spec.KeyFile)
+		id, created, err := keys.VaultKey(ctx, spec.Name)
 		if err != nil {
 			return fmt.Errorf("vault %q: make its key: %w", spec.Name, err)
 		}
-		log.Info("vault key created",
-			slog.String("name", spec.Name),
-			slog.String("key_file", spec.KeyFile),
-			slog.String("key_id", ring.ID()))
+		if created {
+			log.Info("vault key created",
+				slog.String("name", spec.Name),
+				slog.String("key_id", id))
+		}
 	}
 
 	return nil

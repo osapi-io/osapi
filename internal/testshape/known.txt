@@ -67,7 +67,6 @@ message internal/controller/health/status_public_test.go 1
 message internal/controller/heartbeat_public_test.go 4
 message internal/controller/jointoken/jointoken_public_test.go 4
 message internal/controller/metrics_public_test.go 8
-message internal/controller/vaults_public_test.go 1
 message internal/cryptoreport/process_public_test.go 1
 message internal/cryptoreport/report_public_test.go 3
 message internal/cryptoreport/uses_public_test.go 5

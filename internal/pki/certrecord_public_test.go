@@ -21,6 +21,7 @@
 package pki_test
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -415,4 +416,41 @@ func (s *CertRecordPublicTestSuite) TestCertFingerprint() {
 
 func TestCertRecordPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CertRecordPublicTestSuite))
+}
+
+func (s *CertRecordPublicTestSuite) TestSignWith() {
+	tests := []struct {
+		name         string
+		down         bool
+		validateFunc func(rec pki.CertRecord, keys *pki.Manager, err error)
+	}{
+		{
+			name: "when the signer signs the record, the key of the manager verifies it",
+			validateFunc: func(rec pki.CertRecord, keys *pki.Manager, err error) {
+				s.Require().NoError(err)
+				s.True(rec.SignedWith(func(data []byte, sig []byte) bool {
+					return pki.Verified(keys.PublicKey(), data, sig)
+				}))
+			},
+		},
+		{
+			name: "when the signer does not answer, the record has no signature",
+			down: true,
+			validateFunc: func(rec pki.CertRecord, _ *pki.Manager, err error) {
+				s.ErrorContains(err, "reach the signer")
+				s.Empty(rec.Signature)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keys := heldKeys(s.T(), "controller", tc.down)
+			rec := pki.CertRecord{Serial: 1, Name: "nats", Current: certPEM("a")}
+
+			err := rec.SignWith(context.Background(), keys)
+
+			tc.validateFunc(rec, keys, err)
+		})
+	}
 }

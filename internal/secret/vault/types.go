@@ -25,7 +25,6 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/avfs/avfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 )
 
@@ -67,25 +66,42 @@ type Meta struct {
 // targets that its secrets can go to, the key of a type that encrypts, and
 // the config block of its type.
 type Spec struct {
-	Name    string         `mapstructure:"name"     validate:"required,resource_name,max=64" doc:"The name that a reference gives, such as default in secret://default/registry-token."`
-	Type    string         `mapstructure:"type"     validate:"required"                      doc:"The type of the vault, such as nats."`
-	Targets []string       `mapstructure:"targets"  validate:"dive,required"                 doc:"The targets that the secrets of the vault can go to, such as group:prod. Empty is each host."`
-	KeyFile string         `mapstructure:"key_file"                                          doc:"For a type that encrypts, such as nats: the file of the vault key. osapi pki key create --name vault:<name> writes it."`
-	KeyEnv  string         `mapstructure:"key_env"                                           doc:"For a type that encrypts, such as nats: the environment variable of the vault key, in place of key_file."`
-	Config  map[string]any `mapstructure:"config"                                            doc:"The settings of the type. The struct of the type gives its keys."`
+	Name    string         `mapstructure:"name"    validate:"required,resource_name,max=64" doc:"The name that a reference gives, such as default in secret://default/registry-token."`
+	Type    string         `mapstructure:"type"    validate:"required"                      doc:"The type of the vault, such as nats."`
+	Targets []string       `mapstructure:"targets" validate:"dive,required"                 doc:"The targets that the secrets of the vault can go to, such as group:prod. Empty is each host."`
+	Config  map[string]any `mapstructure:"config"                                           doc:"The settings of the type. The struct of the type gives its keys."`
 }
 
 // Env is what the controller gives each type when it opens a vault: the
-// NATS connection, the secrets bucket with its namespace, the file system and
-// the environment.
+// NATS connection, the secrets bucket with its namespace, and the Sealer of
+// the vault keys.
 type Env struct {
 	NATS *natsclient.Client
 	// Bucket is the KV bucket of nats.secrets.bucket, with the namespace,
 	// such as osapi-secrets. Empty when the config names none.
 	Bucket string
-	FS     avfs.VFS
-	// LookupEnv reads an environment variable, as os.LookupEnv does.
-	LookupEnv func(key string) (string, bool)
+	// Sealer seals and opens a value under the key of a vault: the signer,
+	// in the controller.
+	Sealer Sealer
+}
+
+// Sealer seals and opens the values of a vault under the key of the vault,
+// which never leaves it. The controller asks the signer, which holds each
+// vault key (ADR 0044). A command of the admin on the host reads the key
+// file itself.
+type Sealer interface {
+	// Seal encrypts value under the current key of the vault, with aad as
+	// its additional data, and gives the ID of the key.
+	Seal(ctx context.Context, vault string, value []byte, aad []byte) (string, []byte, error)
+	// Open decrypts data, which the key keyID of the vault encrypted with
+	// aad as its additional data.
+	Open(
+		ctx context.Context,
+		vault string,
+		keyID string,
+		data []byte,
+		aad []byte,
+	) ([]byte, error)
 }
 
 // Type is a kind of vault, such as nats: its name, what it is, the Go struct

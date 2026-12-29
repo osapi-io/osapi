@@ -70,11 +70,11 @@ func (s *DocTablesPublicTestSuite) TestDocTables() {
 		"a key with no default says why it is a choice",
 	)
 	s.Contains(config.DocTable([]string{"behaviors.kv.dir"}), "Where it writes.")
-	s.Regexp("\\| `controller\\.secrets\\.vaults\\[\\]\\.key_file` \\| string \\| none +\\| none ",
+	s.Regexp("\\| `controller\\.secrets\\.vaults\\[\\]\\.type` +\\| string \\| none +\\| none ",
 		config.DocTable([]string{"controller.secrets"}),
 		"a setting of a vault has no environment variable")
 	s.Contains(config.DocTable([]string{"controller.secrets"}),
-		"/var/lib/osapi/controller/secrets.key",
+		`"Name":"default","Type":"nats"`,
 		"the default vault reads as JSON")
 
 	for _, broken := range []string{

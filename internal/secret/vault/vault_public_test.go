@@ -23,6 +23,7 @@ package vault_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -54,7 +55,7 @@ func registerTypes(
 	vault.Register(vault.Define(
 		"test", "A store for the tests",
 		func(spec vault.Spec) error {
-			if spec.KeyFile == "bad" {
+			if slices.Contains(spec.Targets, "bad") {
 				return errors.New("bad key")
 			}
 
@@ -237,13 +238,13 @@ func (s *VaultPublicTestSuite) TestCheck() {
 		{
 			name:    "when the spec is bad, it is the error of the type",
 			typ:     "test",
-			spec:    vault.Spec{Name: "default", KeyFile: "bad"},
+			spec:    vault.Spec{Name: "default", Targets: []string{"bad"}},
 			wantErr: `vault "default": bad key`,
 		},
 		{
 			name: "when the type has no check, it passes",
 			typ:  "plain",
-			spec: vault.Spec{Name: "default", KeyFile: "bad"},
+			spec: vault.Spec{Name: "default", Targets: []string{"bad"}},
 		},
 	}
 

@@ -36,7 +36,7 @@ import (
 const vaultsKey = "controller.secrets.vaults"
 
 // vaultProblems are the problems of each vault of specs: two vaults with one
-// name or one key file, a type that is not registered, a config block that
+// name, a type that is not registered, a config block that
 // its type does not take or whose values break their rules, and a spec that
 // the check of its type refuses.
 func vaultProblems(
@@ -53,7 +53,6 @@ func vaultProblems(
 		})
 	}
 	names := map[string]int{}
-	files := map[string]int{}
 	for i, spec := range specs {
 		if j, ok := names[spec.Name]; ok {
 			add(
@@ -63,20 +62,6 @@ func vaultProblems(
 			)
 		}
 		names[spec.Name] = i
-		if vault.IsReference(spec.KeyFile) {
-			add(i, ".key_file", "is a reference: the vault key cannot come from a vault, "+
-				"because the controller needs the key to read the vault: give the path of the key file")
-		}
-		if spec.KeyFile != "" {
-			if j, ok := files[spec.KeyFile]; ok {
-				add(i, ".key_file", fmt.Sprintf(
-					"is %q, as vault %d is: a rotation of one key would drop the key of the other vault",
-					spec.KeyFile,
-					j,
-				))
-			}
-			files[spec.KeyFile] = i
-		}
 		t, err := vault.TypeOf(spec)
 		if err != nil {
 			add(i, ".type", err.Error())

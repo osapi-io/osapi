@@ -579,6 +579,10 @@ func (r *run) controller(
 	if err := r.group(ctx, Admin); err != nil {
 		return err
 	}
+	// The signer holds the keys of the controller, as a user of its own.
+	if err := r.account(ctx, initsys.SignerUser); err != nil {
+		return err
+	}
 	if err := r.dirs(ctx, controllerDirs()); err != nil {
 		return err
 	}

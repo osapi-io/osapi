@@ -106,7 +106,7 @@ func RotateKey(
 		return "", fmt.Errorf("the reply of the rotation: %w", err)
 	}
 	if reply.Error != "" {
-		if err := next.Drop(); err != nil {
+		if err := next.Drop(ctx); err != nil {
 			log.WarnContext(
 				ctx,
 				"failed to remove the refused keys",

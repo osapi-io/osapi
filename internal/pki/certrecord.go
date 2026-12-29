@@ -22,6 +22,7 @@ package pki
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/rand"
@@ -116,6 +117,21 @@ func (r *CertRecord) Sign(
 	priv PrivateKey,
 ) {
 	r.Signature = Sign(priv, r.signed())
+}
+
+// SignWith signs the record with the private key of keys, through the
+// Holder of keys when a different process keeps the key.
+func (r *CertRecord) SignWith(
+	ctx context.Context,
+	keys *Manager,
+) error {
+	sig, err := keys.SignContext(ctx, r.signed())
+	if err != nil {
+		return err
+	}
+	r.Signature = sig
+
+	return nil
 }
 
 // SignedWith reports whether verify, such as the VerifyWithGrace of an

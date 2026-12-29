@@ -24,9 +24,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/avfs/avfs/vfs/osfs"
+
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
 
 // resolveReferences puts the value of each reference, secret://<vault>/<key>,
@@ -51,7 +54,10 @@ func resolveReferences(
 		return fmt.Errorf("resolve the references of the config: %w", err)
 	}
 	defer bus.Close(nc)
-	vaults, err := controller.OpenVaults(ctx, nc, appConfig)
+	// The admin reads the key files of the vaults through osapi-admin: the
+	// signer answers only the controller.
+	keys := natsvault.Keys{FS: osfs.NewWithNoIdm(), Dir: appConfig.Signer.KeyDir}
+	vaults, err := controller.OpenVaults(ctx, nc, appConfig, keys)
 	if err != nil {
 		return fmt.Errorf("resolve the references of the config: %w", err)
 	}

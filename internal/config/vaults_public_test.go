@@ -22,6 +22,8 @@ package config_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,7 +48,14 @@ func TestVaultsPublicTestSuite(t *testing.T) {
 }
 
 func (s *VaultsPublicTestSuite) SetupTest() {
-	vault.Register(vault.Define("store", "A store for the tests", nil,
+	vault.Register(vault.Define("store", "A store for the tests",
+		func(spec vault.Spec) error {
+			if slices.Contains(spec.Targets, "group:bad") {
+				return errors.New("bad targets")
+			}
+
+			return nil
+		},
 		func(context.Context, vault.Env, vault.Spec, storeConfig) (vault.Vault, error) {
 			return nil, nil
 		},
@@ -100,7 +109,7 @@ func (s *VaultsPublicTestSuite) TestVaultProblems() {
 		{
 			name: "when each vault is valid there is no problem",
 			specs: []vault.Spec{
-				{Name: "default", Type: "nats", KeyFile: "/etc/osapi/secrets.key"},
+				{Name: "default", Type: "nats"},
 				{
 					Name:    "prod",
 					Type:    "store",
@@ -110,34 +119,16 @@ func (s *VaultsPublicTestSuite) TestVaultProblems() {
 			},
 		},
 		{
-			name: "when two vaults have one name and one key file names both",
+			name: "when two vaults have one name names the second",
 			specs: []vault.Spec{
-				{Name: "default", Type: "nats", KeyFile: "/k"},
-				{Name: "default", Type: "nats", KeyFile: "/k"},
+				{Name: "default", Type: "nats"},
+				{Name: "default", Type: "nats"},
 			},
 			want: []config.Problem{
 				{
 					Rule:    config.RuleVault,
 					Key:     "controller.secrets.vaults[1].name",
 					Message: `is "default", as vault 0 is: each vault needs its own name`,
-				},
-				{
-					Rule:    config.RuleVault,
-					Key:     "controller.secrets.vaults[1].key_file",
-					Message: `is "/k", as vault 0 is: a rotation of one key would drop the key of the other vault`,
-				},
-			},
-		},
-		{
-			name: "when the key file is a reference refuses it",
-			specs: []vault.Spec{
-				{Name: "default", Type: "nats", KeyFile: "secret://other/vault-key"},
-			},
-			want: []config.Problem{
-				{
-					Rule:    config.RuleVault,
-					Key:     "controller.secrets.vaults[0].key_file",
-					Message: "is a reference: the vault key cannot come from a vault, because the controller needs the key to read the vault: give the path of the key file",
 				},
 			},
 		},
@@ -173,17 +164,20 @@ func (s *VaultsPublicTestSuite) TestVaultProblems() {
 			}},
 		},
 		{
-			name:  "when the check of the type fails names the vault",
-			specs: []vault.Spec{{Name: "default", Type: "nats"}},
+			name: "when the check of the type fails names the vault",
+			specs: []vault.Spec{{
+				Name: "prod", Type: "store", Targets: []string{"group:bad"},
+				Config: map[string]any{"address": "a"},
+			}},
 			want: []config.Problem{{
 				Rule:    config.RuleVault,
 				Key:     "controller.secrets.vaults[0]",
-				Message: `vault "default": a nats vault needs its key: set key_file or key_env`,
+				Message: `vault "prod": bad targets`,
 			}},
 		},
 		{
 			name:  "when a vault has no valid name it is a value problem",
-			specs: []vault.Spec{{Name: "a/b", Type: "nats", KeyFile: "/k"}},
+			specs: []vault.Spec{{Name: "a/b", Type: "nats"}},
 			want: []config.Problem{
 				{
 					Rule:    config.RuleValue,
@@ -213,10 +207,8 @@ func (s *VaultsPublicTestSuite) TestVaultKeys() {
 		"controller.secrets.vaults[].name",
 		"controller.secrets.vaults[].type",
 		"controller.secrets.vaults[].targets",
-		"controller.secrets.vaults[].key_file",
-		"controller.secrets.vaults[].key_env",
 		"controller.secrets.vaults[].config",
 		"controller.secrets.vaults[].config.address",
 	}, names, "a type with no settings, nats, adds none")
-	s.Equal("Type store: The address of the store.", config.VaultKeys()[6].Doc)
+	s.Equal("Type store: The address of the store.", config.VaultKeys()[4].Doc)
 }

@@ -47,6 +47,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/reconcilerdsl"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/role"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/sdk"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/skill"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/token"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/version"

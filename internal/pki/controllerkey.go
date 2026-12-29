@@ -22,6 +22,7 @@ package pki
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"strconv"
 	"strings"
@@ -123,6 +124,21 @@ func (r *ControllerKeyRecord) Sign(
 	priv PrivateKey,
 ) {
 	r.Signature = Sign(priv, r.signed())
+}
+
+// SignWith signs the record with the private key of keys, through the
+// Holder of keys when a different process keeps the key.
+func (r *ControllerKeyRecord) SignWith(
+	ctx context.Context,
+	keys *Manager,
+) error {
+	sig, err := keys.SignContext(ctx, r.signed())
+	if err != nil {
+		return err
+	}
+	r.Signature = sig
+
+	return nil
 }
 
 // SignedBy reports whether pub signed the record.

@@ -63,11 +63,7 @@ var Defaults = config.Controller{
 		RotationGracePeriod: "24h",
 		RetiredKeyLifetime:  "168h",
 	},
-	// The vault that secret://default/<key> names. The controller makes its
-	// key at its first start.
-	Secrets: config.ControllerSecrets{Vaults: []vault.Spec{{
-		Name:    "default",
-		Type:    "nats",
-		KeyFile: config.DefaultVaultKeyFile,
-	}}},
+	// The vault that secret://default/<key> names. The signer makes its key
+	// at the first start of the controller.
+	Secrets: config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
 }

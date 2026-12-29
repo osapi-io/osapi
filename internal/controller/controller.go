@@ -181,7 +181,10 @@ func newController(
 		return nil, err
 	}
 
-	vaults, err := openVaults(ctx, log, conn, cfg)
+	// The signer holds the key of each vault: the controller asks it for each
+	// use (ADR 0044).
+	keys := newSigner(log, cfg, auditLog)
+	vaults, err := openVaults(ctx, log, conn, cfg, keys)
 	if err != nil {
 		return nil, err
 	}

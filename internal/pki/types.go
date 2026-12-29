@@ -69,6 +69,9 @@ type Manager struct {
 	// maker runs the write of a key that the manager makes, with its audit
 	// entry and span (WithMaker).
 	maker Maker
+	// holder keeps the private keys in a different process. A Manager
+	// with a holder reads and writes no key file.
+	holder Holder
 }
 
 // Maker runs write, which makes the key file path, in the span name, with

@@ -89,14 +89,13 @@ func (s *MethodsPublicTestSuite) deps() pkikey.Deps {
 	w.EXPECT().Write(gomock.Any(), audittest.Action("key.create")).DoAndReturn(capture).AnyTimes()
 	w.EXPECT().Write(gomock.Any(), audittest.Action("key.rotate")).DoAndReturn(capture).AnyTimes()
 	var c config.Config
-	c.Controller.PKI.KeyDir = "/ctl"
+	c.Signer.KeyDir = "/ctl"
 	c.Agent.PKI.KeyDir = "/agt"
 	c.NATS.Server.JetStream.KeyFile = "/nats/js.key"
 	c.NATS.Server.StoreDir = "/var/lib/osapi/nats"
 	c.NATS.Secrets.Bucket = "secrets"
 	c.Controller.Secrets.Vaults = []vault.Spec{
-		{Name: "default", Type: natsvault.TypeName, KeyFile: "/v/default.key"},
-		{Name: "env", Type: natsvault.TypeName, KeyEnv: "VAULT_KEY"},
+		{Name: "default", Type: natsvault.TypeName},
 		{Name: "none", Type: natsvault.TypeName},
 		{Name: "other", Type: "aws"},
 	}
@@ -107,16 +106,18 @@ func (s *MethodsPublicTestSuite) deps() pkikey.Deps {
 		Identity: func() (*identity.Identity, error) {
 			return &identity.Identity{MachineID: "m-1", Hostname: "web-01"}, nil
 		},
-		Dial: func(context.Context) (natsvault.KV, func(), error) { return s.kv, func() {}, nil },
-		LookupEnv: func(k string) (string, bool) {
-			if k == "VAULT_KEY" {
-				return strings.Repeat("ab", 32), true
-			}
-
-			return "", false
-		},
+		Dial:  func(context.Context) (natsvault.KV, func(), error) { return s.kv, func() {}, nil },
 		Audit: w.Write,
 	}
+}
+
+// signerKeys makes the controller key and the key of the vault default in
+// /ctl, as the signer makes them at the first start of the controller.
+func (s *MethodsPublicTestSuite) signerKeys() {
+	s.Require().NoError(pki.New(s.fs, "/ctl", "controller", pki.WithAdminRead()).
+		LoadOrGenerate(context.Background()))
+	_, err := natsvault.CreateKey(context.Background(), s.fs, natsvault.KeyFile("/ctl", "default"))
+	s.Require().NoError(err)
 }
 
 // failing is fs, where the call fn fails.
@@ -169,26 +170,23 @@ func byName(
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	s.Run("a host where nothing has started has no key but the one in a variable", func() {
+	s.Run("a host where nothing has started has no key", func() {
 		got, err := pkikey.List(context.Background(), s.deps(), pkikey.ListInput{})
 		s.Require().NoError(err)
 		keys := byName(got.Items)
-		s.Len(keys, 7)
+		s.Len(keys, 6)
 		for _, n := range []string{"controller", "agent", "agent-encryption", "jetstream", "vault:default", "vault:none"} {
 			s.Equal(pkikey.StateNotMade, keys[n].State)
 		}
-		s.Equal(pkikey.StateOK, keys["vault:env"].State)
-		s.Equal("$VAULT_KEY", keys["vault:env"].File)
-		s.Len(keys["vault:env"].KeyID, 16)
+		s.Equal("/ctl/vault-default.key", keys["vault:default"].File)
 	})
 
 	s.Run("each key that osapi made, with its fingerprint or its ID, never the key", func() {
 		d := s.deps()
 		s.jetStreamKey()
-		for _, n := range []string{"controller", "agent", "vault:default"} {
-			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
-			s.Require().NoError(err)
-		}
+		s.signerKeys()
+		_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: "agent"})
+		s.Require().NoError(err)
 		got, err := pkikey.List(context.Background(), d, pkikey.ListInput{})
 		s.Require().NoError(err)
 		keys := byName(got.Items)
@@ -231,10 +229,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Require().NoError(s.fs.WriteFile("/agt/agent.epub", []byte("not a key"), 0o640))
 		s.Require().NoError(s.fs.MkdirAll("/nats", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/nats/js.key", []byte("  \n"), 0o600))
-		s.Require().NoError(s.fs.MkdirAll("/v", 0o700))
-		s.Require().NoError(s.fs.WriteFile("/v/default.key", []byte("short\n"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/ctl/vault-default.key", []byte("short\n"), 0o600))
 		d := s.deps()
-		d.LookupEnv = func(string) (string, bool) { return "", false }
 		keys := byName(pkikey.Keys(d))
 		s.Equal(
 			"unreadable: half a key pair: /ctl/controller.skey is not there",
@@ -244,7 +240,6 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Contains(keys["agent-encryption"].State, "unreadable: /agt/agent.epub: ")
 		s.Equal("unreadable: /nats/js.key is empty", keys["jetstream"].State)
 		s.Contains(keys["vault:default"].State, "unreadable: line 1")
-		s.Equal(pkikey.StateNotMade, keys["vault:env"].State)
 	})
 
 	s.Run("a private encryption key with no public file says that the agent writes it", func() {
@@ -260,10 +255,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 	s.Run("a file that this user cannot read is a row with no access, not an error", func() {
 		d := s.deps()
 		s.jetStreamKey()
-		for _, n := range []string{"controller", "agent", "vault:default"} {
-			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
-			s.Require().NoError(err)
-		}
+		s.signerKeys()
+		_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: "agent"})
+		s.Require().NoError(err)
 		d.FS = denied(s.fs, "/nats/js.key", "/agt/agent.kkey")
 		got, err := pkikey.List(context.Background(), d, pkikey.ListInput{})
 		s.Require().NoError(err)
@@ -336,9 +330,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name:    "a key that is not on this host names create",
-			in:      "controller",
-			wantErr: "controller is not on this host: controller; make it with osapi pki key create --name controller: not made",
+			name: "a key that is not on this host names create",
+			in:   "controller",
+			wantErr: "controller is not on this host: controller; the signer makes it at the " +
+				"first start of the controller: not made",
 		},
 		{
 			name:    "a JetStream key that is not on this host names the first start of NATS",
@@ -358,6 +353,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				d.Identity = tc.identity
 			}
 			for _, n := range tc.make {
+				if n == "controller" {
+					s.signerKeys()
+
+					continue
+				}
 				_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
 				s.Require().NoError(err)
 			}
@@ -384,15 +384,10 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		wantNext string
 	}{
 		{
-			name:     "a vault key, audited by its ID",
-			in:       "vault:default",
-			wantNext: "keep a copy of the key apart from the backup of the values that it encrypts",
-			check: func(k pkikey.Key) {
-				s.Equal(pkikey.StateOK, k.State)
-				s.Require().Len(s.audits, 1)
-				s.Equal("key.create", s.audits[0].Action)
-				s.Equal("key_id="+k.KeyID, s.audits[0].RequestSummary)
-			},
+			name: "a vault key is refused: the signer makes it",
+			in:   "vault:default",
+			wantErr: "vault:default: osapi pki key create does not make this key: the signer " +
+				"holds it, and makes it at the first start of the controller",
 		},
 		{
 			name:    "the JetStream key is refused: NATS makes it",
@@ -406,6 +401,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			check: func(k pkikey.Key) {
 				s.Equal("agent", k.Name)
 				s.Equal(pkikey.StateOK, k.State)
+				s.Require().Len(s.audits, 1)
+				s.Equal("key.create", s.audits[0].Action)
 				s.Equal("fingerprint="+k.Fingerprint, s.audits[0].RequestSummary)
 			},
 		},
@@ -422,25 +419,10 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name:     "a vault key",
-			in:       "vault:default",
-			check:    func(k pkikey.Key) { s.Equal(1, k.Keys) },
-			wantNext: "keep a copy of the key apart from the backup of the values that it encrypts",
-		},
-		{
-			name:     "the controller's key",
-			in:       "controller",
-			check:    func(k pkikey.Key) { s.Equal(pkikey.StateOK, k.State) },
-			wantNext: "start the controller: it uses this key, and makes none",
-		},
-		{
-			name: "the controller's key that is there names its rotate",
+			name: "the controller's key is refused: the signer makes it",
 			in:   "controller",
-			setup: func(*pkikey.Deps) {
-				s.Require().
-					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
-			},
-			wantErr: "controller: the key exists: osapi pki key rotate --name controller makes the next key",
+			wantErr: "controller: osapi pki key create does not make this key: the signer " +
+				"holds it, and makes it at the first start of the controller",
 		},
 		{
 			name: "the agent's keys that are there name rotate",
@@ -452,33 +434,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			wantErr: "agent: the key exists: osapi pki key rotate --name agent makes new keys",
 		},
 		{
-			name: "a vault key that is there names rotate",
-			in:   "vault:default",
-			setup: func(*pkikey.Deps) {
-				_, err := natsvault.CreateKey(context.Background(), s.fs, "/v/default.key")
-				s.Require().NoError(err)
-			},
-			wantErr: "vault:default: the key exists: osapi pki key rotate --name vault:default makes a new one",
-		},
-		{
 			name: "a key that cannot be read is not replaced",
-			in:   "vault:default",
+			in:   "agent",
 			setup: func(*pkikey.Deps) {
-				s.Require().NoError(s.fs.MkdirAll("/v", 0o700))
-				s.Require().NoError(s.fs.WriteFile("/v/default.key", []byte("\n"), 0o600))
+				s.Require().NoError(s.fs.MkdirAll("/agt", 0o700))
+				s.Require().NoError(s.fs.WriteFile("/agt/agent.skey", []byte("x"), 0o600))
 			},
 			wantErr: "osapi does not replace a key that it cannot read",
-		},
-		{
-			name:    "a vault with no key_file",
-			in:      "vault:none",
-			wantErr: `vault "none" has no key_file: set it to the file to write, or put the key in its key_env`,
-		},
-		{
-			name:    "a vault key file that cannot be written",
-			in:      "vault:default",
-			setup:   func(d *pkikey.Deps) { d.FS = failing(s.fs, avfs.FnMkdirAll) },
-			wantErr: "vault:default: make the directory of /v/default.key: ",
 		},
 		{
 			name: "an agent key that pki cannot load",
@@ -550,8 +512,6 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 		wantErr string
 		// agent is a rotation of the agent's keys, which has no values.
 		agent bool
-		// next is a rotation of the controller's key, which has a next key.
-		next bool
 		// jetstream is a rotation of the JetStream key, which has counts.
 		jetstream bool
 		// wantCode is the code of the audit entry of a row with an error.
@@ -643,51 +603,10 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			wantErr: "read the new key",
 		},
 		{
-			name: "the controller's key, which starts a rotation",
+			name: "the controller's key is refused: the signer holds it",
 			in:   "controller",
-			setup: func(d *pkikey.Deps) {
-				d.Config.NATS.State.Bucket = "agent-state"
-				s.Require().
-					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
-				s.kv.EXPECT().KVGet(gomock.Any(), "agent-state", pki.ControllerKeyStateKey).
-					Return(nil, jetstream.ErrKeyNotFound)
-				s.kv.EXPECT().
-					KVCreate(gomock.Any(), "agent-state", pki.ControllerKeyStateKey, gomock.Any()).
-					Return(uint64(1), nil)
-			},
-			next: true,
-		},
-		{
-			name:    "the controller's key that is not on this host",
-			in:      "controller",
-			wantErr: "controller: osapi rotates the controller's key on the controller's host",
-		},
-		{
-			name: "the controller's key with NATS that does not answer",
-			in:   "controller",
-			setup: func(d *pkikey.Deps) {
-				s.Require().
-					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
-				d.Dial = func(context.Context) (natsvault.KV, func(), error) {
-					return nil, nil, errors.New("no route")
-				}
-			},
-			wantErr: "no route",
-		},
-		{
-			name: "the controller's key whose record does not write",
-			in:   "controller",
-			setup: func(d *pkikey.Deps) {
-				d.Config.NATS.State.Bucket = "agent-state"
-				s.Require().
-					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
-				s.kv.EXPECT().KVGet(gomock.Any(), "agent-state", pki.ControllerKeyStateKey).
-					Return(nil, jetstream.ErrKeyNotFound)
-				s.kv.EXPECT().
-					KVCreate(gomock.Any(), "agent-state", pki.ControllerKeyStateKey, gomock.Any()).
-					Return(uint64(0), errors.New("timeout"))
-			},
-			wantErr: "write the controller key record: timeout",
+			wantErr: "controller: osapi pki key rotate does not rotate this key: the signer " +
+				"holds it: rotate it with osapi client pki key rotate",
 		},
 		{
 			name: "the agent's keys, with the controller",
@@ -739,7 +658,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			d := s.deps()
-			_, err := natsvault.CreateKey(context.Background(), s.fs, "/v/default.key")
+			_, err := natsvault.CreateKey(context.Background(), s.fs,
+				natsvault.KeyFile("/ctl", "default"))
 			s.Require().NoError(err)
 			s.jetStreamKey()
 			s.Require().NoError(s.fs.WriteFile("/nats/new.key", []byte(newJSKey+"\n"), 0o600))
@@ -765,15 +685,13 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			}
 			s.Require().NoError(err)
 			s.Equal(0, got.Values)
-			s.Equal(tc.next, got.NextKey != "")
+			s.Empty(got.NextKey)
 			step := "keep a copy of the new key apart from the backup of the values"
 			switch {
 			case tc.jetstream:
 				step = "keep a copy of the new key apart from the backup of the store"
 			case tc.agent:
 				step = "in 10 seconds, the running agent uses the new keys: osapi client agent list"
-			case tc.next:
-				step = "watch the switch, and the agents that it waits for: osapi client pki key get"
 			}
 			s.Equal([]pkikey.Step{{Step: step}}, got.Next)
 			s.Require().Len(s.audits, 1)
@@ -791,12 +709,6 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			}
 			if tc.agent {
 				s.Equal("agent", got.Key.Name)
-				s.Equal(pkikey.StateOK, got.Key.State)
-
-				return
-			}
-			if tc.next {
-				s.Equal("controller", got.Key.Name)
 				s.Equal(pkikey.StateOK, got.Key.State)
 
 				return

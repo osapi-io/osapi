@@ -62,6 +62,13 @@ type Service struct {
 	// Needs are the units that systemd starts before it, such as the socket
 	// of the root broker for the agent.
 	Needs []string
+	// PartOf is the unit whose stop and restart systemd gives to this one too,
+	// such as the controller for its signer.
+	PartOf string
+	// Prepare is the program and its arguments that systemd runs as root
+	// before each start, outside the sandbox, such as the move of the keys
+	// of the controller to its signer. Empty runs nothing.
+	Prepare []string
 }
 
 // The users of the units of the components.
@@ -69,6 +76,7 @@ const (
 	AgentUser      = "osapi"
 	NATSUser       = "osapi-nats"
 	ControllerUser = "osapi-controller"
+	SignerUser     = "osapi-signer"
 )
 
 // Sandbox is the sandbox of the unit of a component: it runs as User, with
@@ -180,9 +188,32 @@ const ControllerDir = "/var/lib/osapi/controller"
 // StateDirectory=, which would give each file in it the group
 // osapi-controller at each start. NATS makes and switches its own
 // certificate, so the controller has no group of NATS and writes no file
-// of it.
+// of it. The group of the signer lets it reach the socket of the signer,
+// and no file of the signer.
 func ControllerSandbox() []string {
-	return Sandbox{User: ControllerUser, ReadWritePaths: []string{ControllerDir}}.Lines()
+	return Sandbox{
+		User: ControllerUser, Groups: []string{SignerUser}, ReadWritePaths: []string{ControllerDir},
+	}.Lines()
+}
+
+// SignerDir is the key directory of the signer.
+const SignerDir = "/var/lib/osapi/signer"
+
+// SignerRuntimeDir is the directory of the socket of the signer under
+// /run, which systemd makes at each start with the group of the signer.
+const SignerRuntimeDir = "osapi-signer"
+
+// SignerSandbox are the lines of the unit of the signer: it runs as
+// osapi-signer, writes only SignerDir, and has no network, as it talks only
+// on its socket in /run/osapi-signer. The install makes SignerDir with the
+// group osapi-admin, so the unit has no StateDirectory=. The directory of
+// the socket has the group of the signer, which only the controller has.
+func SignerSandbox() []string {
+	return append(Sandbox{User: SignerUser, ReadWritePaths: []string{SignerDir}}.Lines(),
+		"RuntimeDirectory="+SignerRuntimeDir,
+		"RuntimeDirectoryMode=0750",
+		"PrivateNetwork=yes",
+	)
 }
 
 // The names of the units of the root broker.
@@ -284,9 +315,18 @@ func SystemdUnit(
 	for _, n := range s.Needs {
 		fmt.Fprintf(&b, "Wants=%s\nAfter=%s\n", n, n)
 	}
+	if s.PartOf != "" {
+		fmt.Fprintf(&b, "PartOf=%s\n", s.PartOf)
+	}
+	b.WriteString("\n[Service]\n")
+	if len(s.Prepare) > 0 {
+		// The + runs it with full privileges, outside the User= and the
+		// sandbox of the unit.
+		fmt.Fprintf(&b, "ExecStartPre=+%s\n", execStart(s.Prepare))
+	}
 	fmt.Fprintf(
 		&b,
-		"\n[Service]\nExecStart=%s\nRestart=always\nRestartSec=5\n%s\n"+
+		"ExecStart=%s\nRestart=always\nRestartSec=5\n%s\n"+
 			"[Install]\nWantedBy=multi-user.target\n",
 		execStart(s.Args),
 		sandbox(s.Sandbox),

@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -42,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	pkimocks "github.com/osapi-io/osapi/internal/pki/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -404,6 +406,22 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 			validateFunc: func(_ certrotation.Status, err error) {
 				s.ErrorIs(err, errBoom)
 				s.Equal(uint64(1), s.serial)
+			},
+		},
+		{
+			// Last: it gives the rotation keys that a signer holds.
+			name: "when the signer does not sign the record, it writes no record",
+			setup: func() {
+				held := pkimocks.NewMockHolder(s.ctrl)
+				held.EXPECT().Load(gomock.Any(), "controller", true).Return(s.keys.PublicKey(), nil)
+				held.EXPECT().Sign(gomock.Any(), "controller", gomock.Any()).
+					Return(nil, errors.New("the signer does not answer"))
+				s.keys = pki.New(memfs.New(), "/none", "controller", pki.WithHolder(held))
+				s.Require().NoError(s.keys.LoadOrGenerate(context.Background()))
+				s.noRecord()
+			},
+			validateFunc: func(_ certrotation.Status, err error) {
+				s.ErrorContains(err, "sign the certificate record: the signer does not answer")
 			},
 		},
 	}

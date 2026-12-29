@@ -141,7 +141,7 @@ func (k *Key) settle(
 		return err
 	}
 
-	return pki.New(k.fs, k.dir, nextPrefix).Drop()
+	return pki.New(k.fs, k.dir, nextPrefix).Drop(ctx)
 }
 
 // Enter is list with pub as a key of the controller hostname, made at now,

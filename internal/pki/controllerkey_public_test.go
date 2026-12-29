@@ -21,13 +21,18 @@
 package pki_test
 
 import (
+	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/signer"
+	"github.com/osapi-io/osapi/internal/signer/signertest"
 )
 
 type ControllerKeyPublicTestSuite struct {
@@ -330,4 +335,62 @@ func (s *ControllerKeyPublicTestSuite) TestRetiredKeyExpired() {
 			s.Equal(tc.want, k.Expired(tc.now, tc.lifetime))
 		})
 	}
+}
+
+func (s *ControllerKeyPublicTestSuite) TestSignWith() {
+	tests := []struct {
+		name string
+		// down is a signer that does not answer.
+		down         bool
+		validateFunc func(rec pki.ControllerKeyRecord, keys *pki.Manager, err error)
+	}{
+		{
+			name: "when the signer signs the record, the key of the manager verifies it",
+			validateFunc: func(rec pki.ControllerKeyRecord, keys *pki.Manager, err error) {
+				s.Require().NoError(err)
+				s.True(rec.SignedBy(keys.PublicKey()))
+			},
+		},
+		{
+			name: "when the signer does not answer, the record has no signature",
+			down: true,
+			validateFunc: func(rec pki.ControllerKeyRecord, _ *pki.Manager, err error) {
+				s.ErrorContains(err, "reach the signer")
+				s.Empty(rec.Signature)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keys := heldKeys(s.T(), "controller", tc.down)
+			rec := pki.ControllerKeyRecord{Serial: 1, StartedAt: time.Now()}
+
+			err := rec.SignWith(context.Background(), keys)
+
+			tc.validateFunc(rec, keys, err)
+		})
+	}
+}
+
+// heldKeys is a manager of prefix whose keys a signer of a new directory
+// holds, with its key made, or a signer that does not answer when down is
+// true.
+func heldKeys(
+	t *testing.T,
+	prefix string,
+	down bool,
+) *pki.Manager {
+	t.Helper()
+	socket := filepath.Join(t.TempDir(), "none.sock")
+	if !down {
+		socket = signertest.Start(t, t.TempDir())
+	}
+	keys := pki.New(memfs.New(), "/none", prefix,
+		pki.WithHolder(&signer.Client{Socket: socket, Timeout: 5 * time.Second}))
+	if !down {
+		require.NoError(t, keys.LoadOrGenerate(context.Background()))
+	}
+
+	return keys
 }
