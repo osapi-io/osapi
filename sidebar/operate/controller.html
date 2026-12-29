@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">3. Controller | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/controller"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="3. Controller | OSAPI"><meta data-rh="true" name="description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><meta data-rh="true" property="og:description" content="The controller serves the API and the UI. It sends each job, checks each answer,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/controller"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/controller" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"3. Controller","item":"https://osapi-io.github.io/osapi/sidebar/operate/controller"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.5f9edc39.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.95eef8ee.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.7b2540a4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -66,9 +66,9 @@ directory of NATS. Run it again after the operator of NATS changes.
 <a class="" href="/osapi/sidebar/operate/secure/least-privilege#the-units-of-nats-and-the-controller">Least privilege</a>
 has the files and their modes. <code>sudo osapi uninstall --purge</code> removes the
 services, the configs and the state, the vault key too.</p>
-<p>At its first start the controller makes its key pair in <code>controller.pki.key_dir</code>
-(<code>/var/lib/osapi/controller/pki</code>), and the key of the <code>default</code> secrets vault
-(<a href="#secrets-vault" class="">Secrets vault</a>).</p>
+<p>At the first start of the controller, the signer makes the key pair of the
+controller, the build key and the key of the <code>default</code> secrets vault
+(<a href="#the-signer" class="">The signer</a>).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="4-make-an-admin-token">4. Make an admin token<a href="#4-make-an-admin-token" class="hash-link" aria-label="Direct link to 4. Make an admin token" title="Direct link to 4. Make an admin token" translate="no">​</a></h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi controller token generate </span><span class="token parameter variable" style="color:#6b5cff">-r</span><span class="token plain"> admin </span><span class="token parameter variable" style="color:#6b5cff">-u</span><span class="token plain"> admin@example.com</span><br></div></code></pre></div></div>
 <p>Give the token to the CLI of each person, in their config:</p>
@@ -83,17 +83,87 @@ checked.</p>
 <p>The controller serves the UI at the address of its API. Sign in with a token.
 The UI shows only the controls that the roles of the token permit.
 <code>controller.ui.enabled: false</code> turns it off.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-signer">The signer<a href="#the-signer" class="hash-link" aria-label="Direct link to The signer" title="Direct link to The signer" translate="no">​</a></h2>
+<p>The controller runs the code of each extension that the build has: its <code>init</code>,
+its routes and its validators. Thus the controller does not keep the controller
+key, the build key and the vault keys in its process. The signer keeps them, as
+a process of its own, and the controller asks it for each use of a key: a
+signature of a job or of a build, and the encryption of a secret.</p>
+<p>The install runs the signer as the service <code>osapi-signer</code>, as the user
+<code>osapi-signer</code>, with no network. The service of the controller starts after it,
+and a restart of the controller restarts the signer too. The signer keeps the
+keys in <code>signer.key_dir</code> (<code>/var/lib/osapi/signer</code>), with the group
+<code>osapi-admin</code>, which the controller is not in. It listens on <code>signer.socket</code>
+(<code>/run/osapi-signer/signer.sock</code>). The controller reaches the socket through the
+group <code>osapi-signer</code>. The kernel gives the user of each process that connects,
+and the signer answers only the user of <code>signer.peer</code> (<code>osapi-controller</code>). It
+refuses each other process.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">journalctl </span><span class="token parameter variable" style="color:#6b5cff">-u</span><span class="token plain"> osapi-signer            </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># one record of each request: op, key, peer_uid, code</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key list                    </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># the keys that the signer holds, as the admin</span><br></div></code></pre></div></div>
+<p>Each request has the audit entry <code>signer.&lt;op&gt;</code> of the controller, such as
+<code>signer.sign</code>, with the key and the result, and the span <code>signer.&lt;op&gt;</code>. No entry
+and no span has a key, a signature or a value. When the signer does not answer,
+the controller does not start, and a job fails with <code>reach the signer</code>.</p>
+<p>Before each start of the signer, root moves the keys that an older install kept
+in the state of the controller to <code>signer.key_dir</code>, and gives them to
+<code>osapi-signer</code>. Thus an upgrade keeps the keys, and no agent needs a new
+admission. The audit entry <code>signer.adopt</code> names the files that moved, and the
+span <code>signer.adopt</code> has their count. A move that fails writes the entry with the
+code 500, the error and the files that moved before it.
+<code>osapi client pki key rotate</code> and <code>osapi client build key rotate</code> rotate the
+controller key and the build key through the signer.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>signer.socket</code></td><td>string</td><td><code>/run/osapi-signer/signer.sock</code></td><td><code>OSAPI_SIGNER_SOCKET</code></td><td>The Unix socket where the signer answers the controller.</td></tr><tr><td><code>signer.key_dir</code></td><td>string</td><td><code>/var/lib/osapi/signer</code></td><td><code>OSAPI_SIGNER_KEY_DIR</code></td><td>The directory of the controller key, the build key and the key of each vault of type nats. Only the signer and the admin read it.</td></tr><tr><td><code>signer.peer</code></td><td>string</td><td><code>osapi-controller</code></td><td><code>OSAPI_SIGNER_PEER</code></td><td>The user whose processes the signer answers: the user of the controller. The signer refuses each other process.</td></tr><tr><td><code>signer.timeout</code></td><td>string</td><td><code>10s</code></td><td><code>OSAPI_SIGNER_TIMEOUT</code></td><td>How long the controller waits for one answer of the signer. Go duration format.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="secrets-vault">Secrets vault<a href="#secrets-vault" class="hash-link" aria-label="Direct link to Secrets vault" title="Direct link to Secrets vault" translate="no">​</a></h2>
 <p>A vault keeps secrets for the controller, such as a registry password that a job
-uses. A config with no <code>controller.secrets.vaults</code> has one vault, <code>default</code>. Its
-key is in <code>/var/lib/osapi/controller/secrets.key</code>, and the controller makes it
-at its first start, with mode 0640 and the group <code>osapi-admin</code>. Keep a copy of
-the key: without it, no value in the vault decrypts.</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key create </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> vault:default   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># make the key before the first start</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key rotate </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> vault:default   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># change the key</span><br></div></code></pre></div></div>
+uses. A config with no <code>controller.secrets.vaults</code> has one vault, <code>default</code>. The
+signer keeps the key of each vault of type <code>nats</code> in
+<code>/var/lib/osapi/signer/vault-&lt;name&gt;.key</code>, and makes it at the first start of the
+controller, with mode 0640 and the group <code>osapi-admin</code>. Keep a copy of the key:
+without it, no value in the vault decrypts.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> osapi pki key rotate </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> vault:default   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># change the key; the signer reads it at its next call</span><br></div></code></pre></div></div>
 <p>A secret setting of the config can be a reference to a vault, in place of the
-value, such as <code>secret://default/jwt-signing-key</code>. A NATS password and the key
-of a vault cannot be a reference, because osapi needs them before it can read a
-vault. <a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tells how to write and read a secret.</p>
+value, such as <code>secret://default/jwt-signing-key</code>. A NATS password cannot be a
+reference, because osapi needs it before it can read a vault.
+<a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tells how to write and read a secret.</p>
 
 
 
@@ -169,24 +239,10 @@ vault. <a class="" href="/osapi/sidebar/operate/secure/secrets">Secrets</a> tell
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>controller.secrets.vaults</code></td><td>list</td><td><code>[{&quot;Name&quot;:&quot;default&quot;,&quot;Type&quot;:&quot;nats&quot;,&quot;Targets&quot;:null,&quot;KeyFile&quot;:&quot;/var/lib/osapi/controller/secrets.key&quot;,&quot;KeyEnv&quot;:&quot;&quot;,&quot;Config&quot;:null}]</code></td><td><code>OSAPI_CONTROLLER_SECRETS_VAULTS</code></td><td>The vaults that a reference such as secret://default/registry-token names, each with name, type, targets, key_file or key_env, and config.</td></tr><tr><td><code>nats.secrets.bucket</code></td><td>string</td><td><code>secrets</code></td><td><code>OSAPI_NATS_SECRETS_BUCKET</code></td><td>KV bucket for the encrypted values of each nats vault.</td></tr><tr><td><code>nats.secrets.history</code></td><td>int</td><td><code>10</code></td><td><code>OSAPI_NATS_SECRETS_HISTORY</code></td><td>How many versions of each secret the bucket keeps, from 1 to 64.</td></tr><tr><td><code>nats.secrets.storage</code></td><td>string</td><td><code>file</code></td><td><code>OSAPI_NATS_SECRETS_STORAGE</code></td><td>Storage backend: &#x27;file&#x27; or &#x27;memory&#x27;.</td></tr><tr><td><code>nats.secrets.replicas</code></td><td>int</td><td>none: empty is nats.replicas</td><td><code>OSAPI_NATS_SECRETS_REPLICAS</code></td><td>Number of KV replicas.</td></tr><tr><td><code>controller.secrets.vaults[].name</code></td><td>string</td><td>none</td><td>none</td><td>The name that a reference gives, such as default in secret://default/registry-token.</td></tr><tr><td><code>controller.secrets.vaults[].type</code></td><td>string</td><td>none</td><td>none</td><td>The type of the vault, such as nats.</td></tr><tr><td><code>controller.secrets.vaults[].targets</code></td><td>list</td><td>none</td><td>none</td><td>The targets that the secrets of the vault can go to, such as group:prod. Empty is each host.</td></tr><tr><td><code>controller.secrets.vaults[].key_file</code></td><td>string</td><td>none</td><td>none</td><td>For a type that encrypts, such as nats: the file of the vault key. osapi pki key create --name vault:<name> writes it.</name></td></tr><tr><td><code>controller.secrets.vaults[].key_env</code></td><td>string</td><td>none</td><td>none</td><td>For a type that encrypts, such as nats: the environment variable of the vault key, in place of key_file.</td></tr><tr><td><code>controller.secrets.vaults[].config</code></td><td>map</td><td>none</td><td>none</td><td>The settings of the type. The struct of the type gives its keys.</td></tr></tbody></table>
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>controller.secrets.vaults</code></td><td>list</td><td><code>[{&quot;Name&quot;:&quot;default&quot;,&quot;Type&quot;:&quot;nats&quot;,&quot;Targets&quot;:null,&quot;Config&quot;:null}]</code></td><td><code>OSAPI_CONTROLLER_SECRETS_VAULTS</code></td><td>The vaults that a reference such as secret://default/registry-token names, each with name, type, targets and config. The signer holds the key of each vault of type nats.</td></tr><tr><td><code>nats.secrets.bucket</code></td><td>string</td><td><code>secrets</code></td><td><code>OSAPI_NATS_SECRETS_BUCKET</code></td><td>KV bucket for the encrypted values of each nats vault.</td></tr><tr><td><code>nats.secrets.history</code></td><td>int</td><td><code>10</code></td><td><code>OSAPI_NATS_SECRETS_HISTORY</code></td><td>How many versions of each secret the bucket keeps, from 1 to 64.</td></tr><tr><td><code>nats.secrets.storage</code></td><td>string</td><td><code>file</code></td><td><code>OSAPI_NATS_SECRETS_STORAGE</code></td><td>Storage backend: &#x27;file&#x27; or &#x27;memory&#x27;.</td></tr><tr><td><code>nats.secrets.replicas</code></td><td>int</td><td>none: empty is nats.replicas</td><td><code>OSAPI_NATS_SECRETS_REPLICAS</code></td><td>Number of KV replicas.</td></tr><tr><td><code>controller.secrets.vaults[].name</code></td><td>string</td><td>none</td><td>none</td><td>The name that a reference gives, such as default in secret://default/registry-token.</td></tr><tr><td><code>controller.secrets.vaults[].type</code></td><td>string</td><td>none</td><td>none</td><td>The type of the vault, such as nats.</td></tr><tr><td><code>controller.secrets.vaults[].targets</code></td><td>list</td><td>none</td><td>none</td><td>The targets that the secrets of the vault can go to, such as group:prod. Empty is each host.</td></tr><tr><td><code>controller.secrets.vaults[].config</code></td><td>map</td><td>none</td><td>none</td><td>The settings of the type. The struct of the type gives its keys.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="check-it">Check it<a href="#check-it" class="hash-link" aria-label="Direct link to Check it" title="Direct link to Check it" translate="no">​</a></h2>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client health status         </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># the controller, NATS, and each stream and bucket</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key get </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> controller   </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># the key that each agent gets at its join</span><br></div></code></pre></div></div>
 <p>Then open the UI and sign in.</p>
-<p>Next: <a class="" href="/osapi/sidebar/operate/join">4. Join hosts</a>.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/nats"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">2. NATS</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/join"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">4. Join hosts</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#1-make-a-signing-key" class="table-of-contents__link toc-highlight">1. Make a signing key</a></li><li><a href="#2-tls-for-the-api" class="table-of-contents__link toc-highlight">2. TLS for the API</a></li><li><a href="#3-start-the-controller" class="table-of-contents__link toc-highlight">3. Start the controller</a></li><li><a href="#4-make-an-admin-token" class="table-of-contents__link toc-highlight">4. Make an admin token</a></li><li><a href="#5-open-the-ui" class="table-of-contents__link toc-highlight">5. Open the UI</a></li><li><a href="#secrets-vault" class="table-of-contents__link toc-highlight">Secrets vault</a></li><li><a href="#check-it" class="table-of-contents__link toc-highlight">Check it</a></li></ul></div></div></div></div></main></div></div></div></div>
+<p>Next: <a class="" href="/osapi/sidebar/operate/join">4. Join hosts</a>.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/nats"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">2. NATS</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/join"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">4. Join hosts</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#1-make-a-signing-key" class="table-of-contents__link toc-highlight">1. Make a signing key</a></li><li><a href="#2-tls-for-the-api" class="table-of-contents__link toc-highlight">2. TLS for the API</a></li><li><a href="#3-start-the-controller" class="table-of-contents__link toc-highlight">3. Start the controller</a></li><li><a href="#4-make-an-admin-token" class="table-of-contents__link toc-highlight">4. Make an admin token</a></li><li><a href="#5-open-the-ui" class="table-of-contents__link toc-highlight">5. Open the UI</a></li><li><a href="#the-signer" class="table-of-contents__link toc-highlight">The signer</a></li><li><a href="#secrets-vault" class="table-of-contents__link toc-highlight">Secrets vault</a></li><li><a href="#check-it" class="table-of-contents__link toc-highlight">Check it</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

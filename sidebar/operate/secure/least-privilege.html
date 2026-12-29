@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.5f9edc39.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.95eef8ee.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.7b2540a4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -602,9 +602,9 @@ group, such as <code>systemd-journal</code> for the logs, the unit gets
 <code>SupplementaryGroups=</code> with that group. A behavior cannot declare a group that
 gives root, such as <code>docker</code>, <code>disk</code>, <code>shadow</code>, <code>sudo</code>, <code>wheel</code> or <code>admin</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-units-of-nats-and-the-controller">The units of NATS and the controller<a href="#the-units-of-nats-and-the-controller" class="hash-link" aria-label="Direct link to The units of NATS and the controller" title="Direct link to The units of NATS and the controller" translate="no">​</a></h2>
-<p>The NATS server and the controller need no root. Each runs as its own system
-user, with the same sandbox as the agent, and writes only its own state. Thus a
-bug in one of them cannot read the keys of the others.</p>
+<p>The NATS server, the controller and its signer need no root. Each runs as its
+own system user, with the same sandbox as the agent, and writes only its own
+state. Thus a bug in one of them cannot read the keys of the others.</p>
 
 
 
@@ -628,17 +628,30 @@ bug in one of them cannot read the keys of the others.</p>
 
 
 
-<table><thead><tr><th>Component</th><th>User</th><th>Config</th><th>State</th></tr></thead><tbody><tr><td>NATS</td><td><code>osapi-nats</code></td><td><code>/etc/osapi/nats.yaml</code></td><td><code>/var/lib/osapi/nats</code></td></tr><tr><td>Controller</td><td><code>osapi-controller</code></td><td><code>/etc/osapi/controller.yaml</code></td><td><code>/var/lib/osapi/controller</code></td></tr></tbody></table>
-<p><code>osapi install</code> installs NATS first, then the controller. For each component it
-makes the user and its group, and the group <code>osapi-admin</code>. It writes the config,
-which the user owns with mode 0600, only when the host does not have it. With
-<code>--tls-credentials</code>, it also sets the TLS keys of the credentials in a config
-that the host has. The unit loads the certificate and the key with
-<code>LoadCredential=</code>, and systemd gives the copies in <code>/run/credentials/&lt;unit&gt;</code> to
-the user of the unit only. The install makes the state directory through
-descriptors. It refuses a link in the place of a directory. The unit has each
-line of the agent&#x27;s unit, with its own user. The unit of NATS has
-<code>StateDirectory=osapi/nats</code>. The unit of the controller has
+
+
+
+
+
+
+<table><thead><tr><th>Component</th><th>User</th><th>Config</th><th>State</th></tr></thead><tbody><tr><td>NATS</td><td><code>osapi-nats</code></td><td><code>/etc/osapi/nats.yaml</code></td><td><code>/var/lib/osapi/nats</code></td></tr><tr><td>Controller</td><td><code>osapi-controller</code></td><td><code>/etc/osapi/controller.yaml</code></td><td><code>/var/lib/osapi/controller</code></td></tr><tr><td>Signer</td><td><code>osapi-signer</code></td><td><code>/etc/osapi/signer.yaml</code></td><td><code>/var/lib/osapi/signer</code></td></tr></tbody></table>
+<p>The controller runs the code of each extension of the build in its process. Thus
+the signer, and not the controller, keeps the controller key, the build key and
+the vault keys. The controller asks it for each use, on its socket in
+<code>/run/osapi-signer</code>, which only the group <code>osapi-signer</code> reaches. The controller
+has the group, and the signer answers only the user <code>osapi-controller</code>. The unit
+of the signer has <code>PrivateNetwork=yes</code>. Its config is optional: with no file,
+the signer runs on the defaults (<a class="" href="/osapi/sidebar/operate/controller#the-signer">The signer</a>).</p>
+<p><code>osapi install</code> installs NATS first, then the signer and the controller. For
+each component it makes the user and its group, and the group <code>osapi-admin</code>. It
+writes the config, which the user owns with mode 0600, only when the host does
+not have it. With <code>--tls-credentials</code>, it also sets the TLS keys of the
+credentials in a config that the host has. The unit loads the certificate and
+the key with <code>LoadCredential=</code>, and systemd gives the copies in
+<code>/run/credentials/&lt;unit&gt;</code> to the user of the unit only. The install makes the
+state directory through descriptors. It refuses a link in the place of a
+directory. The unit has each line of the agent&#x27;s unit, with its own user. The
+unit of NATS has <code>StateDirectory=osapi/nats</code>. The unit of the controller has
 <code>ReadWritePaths=/var/lib/osapi/controller</code> and no <code>StateDirectory=</code>: at each
 start, systemd gives a state directory the mode of the unit. When the group of
 the directory is not the group of the unit, systemd also gives each file in it
@@ -703,14 +716,21 @@ of the controller.</p>
 
 
 
-<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.crt</code>, mode 0644, and <code>nats.key</code>, mode 0600</td></tr><tr><td><code>/var/lib/osapi/nats/pki/jetstream</code></td><td><code>osapi-nats</code></td><td>2750</td><td>the key of the JetStream store, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the vault key, <code>secrets.key</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
+
+
+
+
+
+
+<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.crt</code>, mode 0644, and <code>nats.key</code>, mode 0600</td></tr><tr><td><code>/var/lib/osapi/nats/pki/jetstream</code></td><td><code>osapi-nats</code></td><td>2750</td><td>the key of the JetStream store, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the state of the controller; the admin passes through it</td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr><tr><td><code>/var/lib/osapi/signer</code></td><td><code>osapi-signer</code></td><td>2750</td><td>the controller key, the build key and each vault key</td></tr></tbody></table>
 <p>The set-group-ID bit of <code>controller</code>, <code>pki</code> and <code>nats-auth</code> of the controller,
-and of <code>jetstream</code> of NATS, gives each new file the group <code>osapi-admin</code>. Each
-key in them has mode 0640, the private keys too, so an admin runs
-<code>osapi pki key get --name controller</code>, <code>osapi pki key get --name vault:default</code>,
-<code>osapi pki key get --name jetstream</code>, <code>osapi controller token generate</code> and
-<code>osapi controller join token create</code> with no root. No admin command reads the
-keys in the <code>nats-auth</code> of NATS, so they stay with NATS.</p>
+of <code>signer</code>, and of <code>jetstream</code> of NATS, gives each new file the group
+<code>osapi-admin</code>. Each key in them has mode 0640, the private keys too, so an admin
+runs <code>osapi pki key get --name controller</code>,
+<code>osapi pki key get --name vault:default</code>, <code>osapi pki key get --name jetstream</code>,
+<code>osapi controller token generate</code> and <code>osapi controller join token create</code> with
+no root. No admin command reads the keys in the <code>nats-auth</code> of NATS, so they
+stay with NATS.</p>
 <p>The controller cannot read the directory of NATS. A client on the host passes
 through it to <code>nats.crt</code>, its <code>ca_file</code>. Only the credentials cross the two
 users. In operator mode, NATS makes the credentials of each role at its first
