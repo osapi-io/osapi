@@ -239,20 +239,25 @@ func (s *StepsTestSuite) TestStepInputOf() {
 			record: map[string]string{"join": "(secret, 35 bytes)"},
 		},
 		{
-			name: "when the input is managed, the step gets each label and each key as key=value",
+			name: "when the input is managed, the step gets each label as key=value and each key with its value as JSON",
 			in: UpdateInput{
-				Components: []Part{Controller, Agent}, Binary: "/usr/local/bin/osapi",
-				Labels: map[string]string{"rack": "r1", "group": "web"}, Managed: true,
-				NATSKeys:       map[string]string{"nats.server.port": "4222"},
-				ControllerKeys: map[string]string{"controller.api.url": "https://x?a=b"},
-				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+				Components:     []Part{Controller, Agent},
+				Binary:         "/usr/local/bin/osapi",
+				Labels:         map[string]string{"rack": "r1", "group": "web"},
+				Managed:        true,
+				NATSKeys:       map[string]any{"nats.server.port": 4222.0},
+				ControllerKeys: map[string]any{"controller.api.url": "https://x?a=b"},
+				AgentKeys: map[string]any{
+					"agent.max_jobs":       8.0,
+					"agent.facts.disabled": []any{"docker"},
+				},
 			},
 			want: UpdateStepInput{
 				Components: []string{"controller", "agent"}, Binary: "/usr/local/bin/osapi",
 				Labels: []string{"group=web", "rack=r1"}, Managed: true,
 				NATSKeys:       []string{"nats.server.port=4222"},
-				ControllerKeys: []string{"controller.api.url=https://x?a=b"},
-				AgentKeys:      []string{"agent.max_jobs=8"},
+				ControllerKeys: []string{`controller.api.url="https://x?a=b"`},
+				AgentKeys:      []string{"agent.facts.disabled=[\"docker\"]", "agent.max_jobs=8"},
 			},
 		},
 		{
@@ -274,6 +279,27 @@ func (s *StepsTestSuite) TestStepInputOf() {
 			for field, want := range tc.record {
 				s.Equal(want, record[field])
 			}
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestFromJSON() {
+	tests := []struct {
+		name string
+		text string
+		want any
+	}{
+		{name: "when the text is JSON, it is the value", text: `["docker"]`, want: []any{"docker"}},
+		{
+			name: "when the text is not JSON, it is the text, which the check of the key refuses",
+			text: "many",
+			want: "many",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, fromJSON(tc.text))
 		})
 	}
 }
@@ -794,7 +820,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 			name: "when the step refuses a key of the spec, the install is an invalid input",
 			in: UpdateInput{
 				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
-				AgentKeys: map[string]string{"agent.max_jobs": "0"},
+				AgentKeys: map[string]any{"agent.max_jobs": 0},
 			},
 			// What Escalate gives for a step that exits 3, as privileged
 			// tests: the error of the step, of the kind invalid.

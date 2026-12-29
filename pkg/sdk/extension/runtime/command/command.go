@@ -53,6 +53,7 @@ var (
 	ReadFile    = command.ReadFile
 	Secret      = command.Secret
 	Secrets     = command.Secrets
+	Values      = command.Values
 	Run         = command.Run
 	Serve       = command.Serve
 	BindFlags   = config.BindFlags

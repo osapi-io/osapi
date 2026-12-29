@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -75,7 +74,7 @@ func writeSpec(
 		if h.Remove {
 			spec.Hosts = append(spec.Hosts, clusterspec.Host{
 				Address: h.Address, MachineID: m.leaving[h.Address], Roles: specRoles(h.Roles),
-				Labels: h.Labels, Remove: true,
+				Labels: h.Labels, Remove: true, Config: h.Config,
 			})
 		}
 	}
@@ -105,7 +104,7 @@ func writeSpec(
 func specConfig(
 	f File,
 ) clusterspec.Config {
-	with := func(own map[string]string) map[string]string {
+	with := func(own map[string]any) map[string]any {
 		keys := tracingKeys(f.Tracing)
 		maps.Copy(keys, own)
 
@@ -120,8 +119,9 @@ func specConfig(
 	// The reconciler writes the TLS of the API from the spec, as the install
 	// wrote it.
 	if f.TLS.API.CertFile != "" {
-		maps.Copy(controller,
-			install.CredentialKeys(install.Controller, []string{install.ServerAPI}, false))
+		for k, v := range install.CredentialKeys(install.Controller, []string{install.ServerAPI}, false) {
+			controller[k] = v
+		}
 	}
 
 	return clusterspec.Config{
@@ -140,16 +140,16 @@ const tracingSection = "telemetry.tracing."
 // them ends the traces at the first reconcile.
 func tracingKeys(
 	t *Tracing,
-) map[string]string {
+) map[string]any {
 	if t == nil {
-		return map[string]string{}
+		return map[string]any{}
 	}
 	const at = tracingSection
-	keys := map[string]string{
-		at + "enabled": "true", at + "exporter": "otlp", at + "otlp_endpoint": t.OTLPEndpoint,
+	keys := map[string]any{
+		at + "enabled": true, at + "exporter": "otlp", at + "otlp_endpoint": t.OTLPEndpoint,
 	}
 	if t.TLS != (TracingTLS{}) {
-		keys[at+"tls.enabled"] = strconv.FormatBool(t.TLS.Enabled)
+		keys[at+"tls.enabled"] = t.TLS.Enabled
 	}
 	if t.TLS.ServerName != "" {
 		keys[at+"tls.server_name"] = t.TLS.ServerName
@@ -205,6 +205,7 @@ func specHost(
 		Roles:     specRoles(h.Roles),
 		Labels:    h.Labels,
 		Enabled:   enabledOf(h.Host),
+		Config:    h.Config,
 	}, nil
 }
 

@@ -140,9 +140,11 @@ var Group = command.Register(command.Define(
 			"stops the run with the ID of its request: approve it with osapi client\n"+
 			"extension approval approve --id <id>, then run apply again. Then it writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
-			"config of the file in the config of each component. The install does\n"+
-			"not set the keys of config: the Cluster reconciler writes them at the\n"+
-			"first reconcile of each host.\n"+
+			"config of the file in the config of each component, each value as the\n"+
+			"type of its key, and the config of each host in its line. A key of the\n"+
+			"config of a host replaces the same key of the file for that host. The\n"+
+			"install does not set the keys of config: the Cluster reconciler writes\n"+
+			"them at the first reconcile of each host.\n"+
 			"At the end it writes osapi.yaml in the directory of the cluster file,\n"+
 			"with mode 0600. The file has the URL, the fingerprint of the\n"+
 			"certificate and the admin token, and keeps each other key and comment\n"+

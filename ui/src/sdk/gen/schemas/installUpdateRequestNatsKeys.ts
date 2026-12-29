@@ -6,7 +6,7 @@
  */
 
 /**
- * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text
+ * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as the type of its key
  * @maximum 256
  */
-export type InstallUpdateRequestNatsKeys = {[key: string]: string};
+export type InstallUpdateRequestNatsKeys = { [key: string]: unknown };

@@ -166,25 +166,36 @@ func (f File) natsURL() string {
 		strconv.Itoa(natsserver.Defaults.Server.Port))
 }
 
-// configProblems are the rules that the config of f breaks: those of the
-// Cluster spec, no key of the tracing when f has tracing and no key of the TLS
-// of the API when f has tls.api, so each value has one source, and tls.api
-// only with an https url, as http turns the TLS of the API off.
+// configProblems are the rules that the config of f and the config of each
+// host break: those of the Cluster spec, no key of the tracing when f has
+// tracing and no key of the TLS of the API when f has tls.api, so each value
+// has one source, and tls.api only with an https url, as http turns the TLS
+// of the API off.
 func (f File) configProblems() []string {
 	problems := f.Config.Problems()
 	api := f.TLS.API.CertFile != ""
 	if api && !strings.HasPrefix(f.URL, "https://") {
 		problems = append(problems, "tls.api needs an https url")
 	}
-	for _, keys := range []map[string]string{f.Config.NATS, f.Config.Controller, f.Config.Agent} {
-		for _, k := range slices.Sorted(maps.Keys(keys)) {
-			switch {
-			case f.Tracing != nil && strings.HasPrefix(k, tracingSection):
-				problems = append(problems,
-					"config has "+k+", and the file has tracing: give it in one of them")
-			case api && strings.HasPrefix(k, apiTLSSection):
-				problems = append(problems,
-					"config has "+k+", and the file has tls.api: give it in one of them")
+	configs := map[string]clusterspec.Config{"config": f.Config}
+	for _, h := range f.Hosts {
+		for _, p := range h.Config.Problems() {
+			problems = append(problems, "hosts: "+h.Address+": "+p)
+		}
+		configs["the config of "+h.Address] = h.Config
+	}
+	for _, at := range slices.Sorted(maps.Keys(configs)) {
+		c := configs[at]
+		for _, keys := range []map[string]any{c.NATS, c.Controller, c.Agent} {
+			for _, k := range slices.Sorted(maps.Keys(keys)) {
+				switch {
+				case f.Tracing != nil && strings.HasPrefix(k, tracingSection):
+					problems = append(problems,
+						at+" has "+k+", and the file has tracing: give it in one of them")
+				case api && strings.HasPrefix(k, apiTLSSection):
+					problems = append(problems,
+						at+" has "+k+", and the file has tls.api: give it in one of them")
+				}
 			}
 		}
 	}

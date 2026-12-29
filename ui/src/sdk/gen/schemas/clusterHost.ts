@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { ClusterConfig } from './clusterConfig';
 import type { ClusterHostLabels } from './clusterHostLabels';
 import type { HostRole } from './hostRole';
 
@@ -14,6 +15,7 @@ export interface ClusterHost {
      * @maxLength 255
      */
   address: string;
+  config?: ClusterConfig;
   /**
      * The behaviors that the host enables with osapi agent privileged enable.
      * @maxItems 64

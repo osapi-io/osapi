@@ -1469,20 +1469,23 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
-						"labels: {group: db}, nats: {client_name: hub}, max_jobs: 2, mine: true}\n",
+						"labels: {group: db}, nats: {client_name: hub, host: hub}, max_jobs: 2, mine: true}\n",
 				},
 				ping:     "0 2147483647",
 				deployed: deployed,
 			},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				Labels:    map[string]string{"group": "web"},
-				AgentKeys: map[string]string{"agent.max_jobs": "8", "agent.facts.interval": "5m"},
+				Labels: map[string]string{"group": "web"},
+				AgentKeys: map[string]any{
+					"agent.max_jobs": 8.0, "agent.facts.interval": "5m",
+					"agent.facts.disabled": []any{"docker"},
+				},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal("# Written by osapi install.\nagent:\n"+
-					"    facts:\n        interval: 5m\n"+
+					"    facts:\n        disabled:\n            - docker\n        interval: 5m\n"+
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
 					"    max_jobs: 8\n"+
@@ -1496,11 +1499,11 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{
-					"telemetry.tracing.enabled":         "true",
+				AgentKeys: map[string]any{
+					"telemetry.tracing.enabled":         true,
 					"telemetry.tracing.exporter":        "otlp",
 					"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
-					"telemetry.tracing.tls.enabled":     "true",
+					"telemetry.tracing.tls.enabled":     true,
 					"telemetry.tracing.tls.server_name": "hub.example.com",
 					"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
 				},
@@ -1524,7 +1527,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "5m"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1557,7 +1560,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				Components: agent,
 				Binary:     bin,
 				Managed:    true,
-				AgentKeys: map[string]string{
+				AgentKeys: map[string]any{
 					"agent.metrics.tls.cert_file": "/etc/osapi/tls/agent.crt",
 				},
 			},
@@ -1573,7 +1576,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.max_jobs": "0"},
+				AgentKeys: map[string]any{"agent.max_jobs": 0},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1592,7 +1595,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.max_jobs": "many"},
+				AgentKeys: map[string]any{"agent.max_jobs": "many"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1604,7 +1607,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: natsReady, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "soon"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "soon"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1616,9 +1619,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{
+				AgentKeys: map[string]any{
 					"agent.nats.client_name": "evil", "agent.join": "nats://evil:4222",
-					"controller.api.port": "1", "agent.nope": "x",
+					"controller.api.port": 1, "agent.nope": "x",
 				},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
@@ -1636,7 +1639,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: natsReady, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{
+				ControllerKeys: map[string]any{
 					"controller.client.security.bearer_token": "a-token",
 				},
 			},
@@ -1654,7 +1657,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
-				NATSKeys: map[string]string{"nats.server.metrics.port": "9094"},
+				NATSKeys: map[string]any{"nats.server.metrics.port": 9094},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1702,7 +1705,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.hostname": "web"},
+				AgentKeys: map[string]any{"agent.hostname": "web"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorContains(err, "agent_keys[agent.hostname]")
@@ -1890,7 +1893,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: controller, Binary: bin, Managed: true, URL: "https://ops.example.com",
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "5m"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)

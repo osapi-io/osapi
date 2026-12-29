@@ -2275,8 +2275,8 @@ telemetry:
 					"--url https://ops.example.com --tracing hub.example.com:4317")
 				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install --json "+
 					"--agent --join - --privileged install,sysctl,hostname --tracing hub.example.com:4317")
-				keys := map[string]string{
-					"telemetry.tracing.enabled":       "true",
+				keys := map[string]any{
+					"telemetry.tracing.enabled":       true,
 					"telemetry.tracing.exporter":      "otlp",
 					"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
 				}
@@ -2307,12 +2307,12 @@ telemetry:
 				s.Require().NoError(err)
 				s.Require().NoError(clusterspec.Check(s.api.spec))
 				in := reconciler.Input(s.api.spec, s.api.spec.Hosts[0], job.AgentInfo{})
-				for _, got := range []map[string]string{in.NATSKeys, in.ControllerKeys, in.AgentKeys} {
-					s.Equal(map[string]string{
-						"telemetry.tracing.enabled":         "true",
+				for _, got := range []map[string]any{in.NATSKeys, in.ControllerKeys, in.AgentKeys} {
+					s.Equal(map[string]any{
+						"telemetry.tracing.enabled":         true,
 						"telemetry.tracing.exporter":        "otlp",
 						"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
-						"telemetry.tracing.tls.enabled":     "true",
+						"telemetry.tracing.tls.enabled":     true,
 						"telemetry.tracing.tls.server_name": "hub.example.com",
 						"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
 					}, got)
@@ -2326,14 +2326,14 @@ telemetry:
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Require().NoError(clusterspec.Check(s.api.spec))
-				with := func(kv ...string) map[string]string {
-					keys := map[string]string{
-						"telemetry.tracing.enabled":       "true",
+				with := func(kv ...any) map[string]any {
+					keys := map[string]any{
+						"telemetry.tracing.enabled":       true,
 						"telemetry.tracing.exporter":      "otlp",
 						"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
 					}
 					for i := 0; i < len(kv); i += 2 {
-						keys[kv[i]] = kv[i+1]
+						keys[kv[i].(string)] = kv[i+1]
 					}
 
 					return keys
@@ -2341,7 +2341,7 @@ telemetry:
 				s.Equal(clusterspec.Config{
 					NATS:       with(),
 					Controller: with("controller.pki.delete_after", "24h"),
-					Agent:      with("agent.max_jobs", "8"),
+					Agent:      with("agent.max_jobs", 8.0),
 				}, s.api.spec.Config)
 				for _, h := range hosts {
 					s.NotContains(strings.Join(h.got, "\n"), "delete_after")

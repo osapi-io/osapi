@@ -119,6 +119,38 @@ func (s *CommandPublicTestSuite) TestReadFile() {
 	}
 }
 
+func (s *CommandPublicTestSuite) TestValues() {
+	tests := []struct {
+		name  string
+		pairs map[string]string
+		want  map[string]any
+	}{
+		{
+			name: "when each value is YAML, it is the value of its type",
+			pairs: map[string]string{
+				"agent.max_jobs": "8", "debug": "true", "agent.facts.disabled": "[docker]",
+				"agent.facts.interval": "5m",
+			},
+			want: map[string]any{
+				"agent.max_jobs": 8, "debug": true, "agent.facts.disabled": []any{"docker"},
+				"agent.facts.interval": "5m",
+			},
+		},
+		{
+			name:  "when a value is not YAML, it is its text",
+			pairs: map[string]string{"agent.hostname": "[web"},
+			want:  map[string]any{"agent.hostname": "[web"},
+		},
+		{name: "when there is no pair, there is no value"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, command.Values(tc.pairs))
+		})
+	}
+}
+
 func (s *CommandPublicTestSuite) TestStrings() {
 	tests := []struct {
 		name   string

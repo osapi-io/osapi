@@ -231,8 +231,10 @@ tls:
 `osapi cluster reset` removes the drop-ins.
 
 `config` of the file has other keys of `osapi config list` for `nats`, for
-`controller` and for `agent`, each with its value as text. A key that holds a
-list or a map is refused:
+`controller` and for `agent`, each with its value as the type of its key: a
+bool, a number, a text, a list or a map. Each component takes `crypto.suite` and
+`debug`, and the agent takes the keys of `behaviors`. A host can have its own
+`config`, and a key of the host replaces the same key of the file for that host:
 
 ```yaml
 config:
@@ -240,6 +242,15 @@ config:
     nats.server.metrics.enabled: false
   controller:
     controller.pki.delete_after: 24h
+  agent:
+    agent.max_jobs: 8
+    agent.facts.disabled: [docker]
+hosts:
+  - address: 192.0.2.11
+    roles: [agent]
+    config:
+      agent:
+        agent.max_jobs: 16
 ```
 
 Apply checks the keys before it connects to a host, and puts them in `config` of

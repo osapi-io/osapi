@@ -60,9 +60,9 @@ var spec = clusterspec.Spec{
 		{Platform: clusterspec.PlatformLinuxARM64, Object: "osapi-0.3.0-linux-arm64", SHA256: "b2"},
 	},
 	Config: clusterspec.Config{
-		NATS:       map[string]string{"nats.server.port": "4222"},
-		Controller: map[string]string{"controller.api.job_timeout": "5m"},
-		Agent:      map[string]string{"agent.max_jobs": "8"},
+		NATS:       map[string]any{"nats.server.port": 4222},
+		Controller: map[string]any{"controller.api.job_timeout": "5m"},
+		Agent:      map[string]any{"agent.max_jobs": 8},
 	},
 	Hosts: []clusterspec.Host{
 		{
@@ -156,7 +156,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				Binary:     install.Binary,
 				Privileged: []string{"package", "install"},
 				Managed:    true,
-				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+				AgentKeys:  map[string]any{"agent.max_jobs": 8},
 				Object:     object,
 				SHA256:     sum,
 			}).Return(reconciler.Fixed{}, nil)
@@ -251,7 +251,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					Binary:     install.Binary,
 					Privileged: []string{"package", "install"},
 					Managed:    true,
-					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					AgentKeys:  map[string]any{"agent.max_jobs": 8},
 					Object:     "osapi-0.3.0-linux-amd64",
 					SHA256:     "a1",
 				}).Return(reconciler.Fixed{}, nil)
@@ -656,9 +656,9 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 					URL:            "https://ops.example.com",
 					Privileged:     []string{"install"},
 					Managed:        true,
-					NATSKeys:       map[string]string{"nats.server.port": "4222"},
-					ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
-					AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+					NATSKeys:       map[string]any{"nats.server.port": 4222},
+					ControllerKeys: map[string]any{"controller.api.job_timeout": "5m"},
+					AgentKeys:      map[string]any{"agent.max_jobs": 8},
 					Object:         "osapi-0.3.0-linux-arm64",
 					SHA256:         "b2",
 				}, got)
@@ -674,7 +674,7 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 					Binary:     install.Binary,
 					Privileged: []string{"package", "install"},
 					Managed:    true,
-					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					AgentKeys:  map[string]any{"agent.max_jobs": 8},
 					Object:     "osapi-0.3.0-linux-arm64",
 					SHA256:     "b2",
 				}, got)
@@ -690,7 +690,7 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 					Binary:     install.Binary,
 					Privileged: []string{"package", "install"},
 					Managed:    true,
-					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					AgentKeys:  map[string]any{"agent.max_jobs": 8},
 					Object:     "osapi-0.3.0-linux-arm64",
 					SHA256:     "b2",
 				}, got)
@@ -706,7 +706,7 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 					Binary:     install.Binary,
 					Privileged: []string{"package", "install"},
 					Managed:    true,
-					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					AgentKeys:  map[string]any{"agent.max_jobs": 8},
 				}, got)
 			},
 		},
@@ -720,10 +720,28 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 					Binary:     install.Binary,
 					Privileged: []string{"package", "install"},
 					Managed:    true,
-					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					AgentKeys:  map[string]any{"agent.max_jobs": 8},
 					Object:     "osapi-0.3.0-linux-amd64",
 					SHA256:     "a1",
 				}, got)
+			},
+		},
+		{
+			name: "when the host has its own config, a key of the host replaces the key of the spec",
+			host: func() clusterspec.Host {
+				h := spec.Hosts[1]
+				h.Config = clusterspec.Config{Agent: map[string]any{
+					"agent.max_jobs": 16, "agent.facts.disabled": []any{"docker"},
+				}}
+
+				return h
+			}(),
+			agent: job.AgentInfo{AgentVersion: "0.3.0", Architecture: "amd64"},
+			validateFunc: func(got install.UpdateInput) {
+				s.Equal(map[string]any{
+					"agent.max_jobs": 16, "agent.facts.disabled": []any{"docker"},
+				}, got.AgentKeys)
+				s.Equal(map[string]any{"agent.max_jobs": 8}, spec.Config.Agent)
 			},
 		},
 		{

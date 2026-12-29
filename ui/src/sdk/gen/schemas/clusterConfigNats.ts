@@ -6,7 +6,7 @@
  */
 
 /**
- * The keys of the NATS server.
+ * The keys of the NATS server, each as the type of its key.
  * @maximum 256
  */
-export type ClusterConfigNats = {[key: string]: string};
+export type ClusterConfigNats = { [key: string]: unknown };

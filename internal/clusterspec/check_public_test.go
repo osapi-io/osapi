@@ -55,18 +55,25 @@ func valid() clusterspec.Spec {
 				Address: "192.0.2.11", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
 				Roles:   []clusterspec.HostRole{clusterspec.RoleAgent},
 				Enabled: []string{"package"},
+				Config: clusterspec.Config{Agent: map[string]any{
+					"agent.max_jobs": 16.0, "behaviors.sysctl.dir": "/srv/sysctl.d",
+				}},
 			},
 		},
 		Config: clusterspec.Config{
-			NATS: map[string]string{"nats.server.metrics.port": "9092"},
-			Controller: map[string]string{
-				"controller.api.job_timeout":              "5m",
-				"controller.client.security.bearer_token": "secret://default/token",
-				"telemetry.tracing.enabled":               "true",
+			NATS: map[string]any{"nats.server.metrics.port": 9092, "debug": true},
+			Controller: map[string]any{
+				"controller.api.job_timeout":                 "5m",
+				"controller.client.security.bearer_token":    "secret://default/token",
+				"telemetry.tracing.enabled":                  true,
+				"controller.api.security.cors.allow_origins": []any{"https://ops.example.com"},
+				"crypto.suite":                               "hybrid",
 			},
-			Agent: map[string]string{
-				"agent.max_jobs":                        "8",
-				"agent.conditions.high_load_multiplier": "2.5",
+			Agent: map[string]any{
+				"agent.max_jobs":                        8.0,
+				"agent.conditions.high_load_multiplier": 2.5,
+				"agent.facts.disabled":                  []any{"docker"},
+				"agent.labels":                          map[string]any{"group": "web"},
 			},
 		},
 	}
@@ -183,37 +190,49 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			name: "when the config has a key that breaks each rule of a key",
 			change: func(sp *clusterspec.Spec) {
 				sp.Config = clusterspec.Config{
-					Controller: map[string]string{
+					Controller: map[string]any{
 						"controller.nope": "x",
-						"agent.max_jobs":  "8",
+						"agent.max_jobs":  8,
 						"controller.api.security.cors.allow_origins": "https://ops.example.com",
 						"controller.nats.client_name":                "evil",
 						"controller.client.security.bearer_token":    "a-token",
 						"controller.api.job_timeout":                 "soon",
 						"controller.api.tls.enabled":                 "maybe",
+						"behaviors.sysctl.dir":                       "/srv/sysctl.d",
 					},
-					Agent: map[string]string{
+					Agent: map[string]any{
 						"agent.join":                                "secret://default/join",
-						"agent.max_jobs":                            "0",
+						"agent.max_jobs":                            0,
 						"agent.conditions.high_load_multiplier":     "a lot",
-						"agent.process_conditions.high_cpu_percent": "-1",
+						"agent.process_conditions.high_cpu_percent": -1,
+						"agent.facts.disabled":                      []any{1},
+						"agent.labels": map[string]any{
+							"group": []any{"web"},
+						},
 					},
+				}
+				sp.Hosts[1].Config = clusterspec.Config{
+					Agent: map[string]any{"agent.max_jobs": "16"},
 				}
 			},
 			validateFunc: func(err error) {
 				for _, want := range []string{
 					"config.controller: controller.nope is no key of osapi",
 					"config.controller: agent.max_jobs is not a key of the controller",
-					"allow_origins holds a list",
+					"allow_origins is not of the type list",
 					"controller.nats.client_name is a key of the NATS connection",
 					"bearer_token is a secret: give a reference",
 					"controller.api.job_timeout breaks the rule positive_duration",
 					"controller.api.tls.enabled is not of the type bool",
+					"config.controller: behaviors.sysctl.dir is not a key of the controller",
 					"config.agent: agent.join is a secret, which a component resolves only in " +
 						"controller.client.security.bearer_token",
 					"config.agent: agent.max_jobs breaks the rule min=1",
 					"high_cpu_percent breaks the rule min=0",
 					"high_load_multiplier is not of the type float",
+					"config.agent: agent.facts.disabled is not of the type list",
+					"config.agent: agent.labels is not of the type map",
+					"hosts: 192.0.2.11: config.agent: agent.max_jobs is not of the type int",
 				} {
 					s.ErrorContains(err, want)
 				}
@@ -223,8 +242,8 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			name: "when the config has a key that cuts a host from the cluster",
 			change: func(sp *clusterspec.Spec) {
 				sp.Config = clusterspec.Config{
-					NATS: map[string]string{
-						"nats.server.host": "127.0.0.1", "nats.server.port": "4223",
+					NATS: map[string]any{
+						"nats.server.host": "127.0.0.1", "nats.server.port": 4223,
 						"nats.server.url":                "tls://nats.example.com:4222",
 						"nats.server.store_dir":          "/srv/nats",
 						"nats.server.key_dir":            "/srv/pki",
@@ -235,14 +254,14 @@ func (s *CheckPublicTestSuite) TestCheck() {
 						"nats.registry.bucket":           "other",
 						"nats.stream.name":               "OTHER",
 						"nats.kv.storage":                "memory",
-						"nats.replicas":                  "3",
+						"nats.replicas":                  3,
 						"nats.server.jetstream.key_file": "/srv/key",
 					},
-					Controller: map[string]string{
-						"controller.api.port": "9443", "controller.pki.key_dir": "/srv/pki",
+					Controller: map[string]any{
+						"controller.api.port": 9443, "controller.pki.key_dir": "/srv/pki",
 						"controller.join.signing_key_file": "/srv/signing.nk",
 					},
-					Agent: map[string]string{
+					Agent: map[string]any{
 						"agent.hostname": "web", "agent.pki.key_dir": "/srv/pki",
 						"nats.registry.bucket": "other",
 					},

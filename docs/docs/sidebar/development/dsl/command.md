@@ -341,8 +341,9 @@ validate refuses an input field with no tag.
 ### `the type of a field`
 
 Is the kind of its flag: a string, a bool, an int, a \[]string (a flag given
-once for each value, or with commas), a map\[string]string (key=value pairs) or
-a \[]byte (the path of a local file, whose content the field gets).
+once for each value, or with commas), a map\[string]string (key=value pairs), a
+map\[string]any (key=value pairs, each value as YAML) or a \[]byte (the path of
+a local file, whose content the field gets).
 
 Use: Pick the type of the value a person types.
 

@@ -6,7 +6,7 @@
  */
 
 /**
- * The keys of the agent.
+ * The keys of the agent, each as the type of its key.
  * @maximum 256
  */
-export type ClusterConfigAgent = {[key: string]: string};
+export type ClusterConfigAgent = { [key: string]: unknown };

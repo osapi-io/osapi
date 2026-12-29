@@ -218,7 +218,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleFlag,
-		Requires: "Each value is a flag: the input is a struct, each field has a json name that is its flag with _ as -, no flag or in tag, and a type a flag holds (string, bool, int, []string, map[string]string, []byte, secret.Value, map[string]secret.Value, or a named string type of a closed set, such as command.Parent). A command takes no positional argument.",
+		Requires: "Each value is a flag: the input is a struct, each field has a json name that is its flag with _ as -, no flag or in tag, and a type a flag holds (string, bool, int, []string, map[string]string, map[string]any, []byte, secret.Value, map[string]secret.Value, or a named string type of a closed set, such as command.Parent). A command takes no positional argument.",
 		Fix:      "Make the input a struct, tag each field json:\"name\", drop the flag and in tags, and use one of the flag types.",
 	},
 	{
@@ -299,6 +299,7 @@ var flagTypes = map[reflect.Type]bool{
 	reflect.TypeFor[int]():               true,
 	reflect.TypeFor[[]string]():          true,
 	reflect.TypeFor[map[string]string](): true,
+	reflect.TypeFor[map[string]any]():    true,
 	reflect.TypeFor[[]byte]():            true,
 	// A secret is a string flag, and a map of secrets a key=value flag:
 	// the command reads each as Secret and Secrets read it.

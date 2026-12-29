@@ -26,6 +26,7 @@ package clusterspec
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -86,17 +87,44 @@ type Host struct {
 	Labels    map[string]string `json:"labels,omitempty"  validate:"omitempty,max=5"                    doc:"The labels of the agent of the host."`
 	Enabled   []string          `json:"enabled,omitempty" validate:"omitempty,max=64,dive,min=1,max=64" doc:"The behaviors that the host enables with osapi agent privileged enable."`
 	Remove    bool              `json:"remove,omitempty"                                                doc:"Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave."`
+	// Config is the keys of the host, each over the same key of the config
+	// of the spec, for this host.
+	Config Config `json:"config,omitzero"`
 }
 
 // Config is the config keys of each component that apply at its start, by
-// their names in osapi config, each with its value as text. A key of a list
-// or a map is not in the spec.
+// their names in osapi config, each with its value as the type of its key:
+// a bool, a number, a text, a list or a map.
 type Config struct {
 	_ struct{} `schema:"ClusterConfig"`
 
-	NATS       map[string]string `json:"nats,omitempty"       validate:"omitempty,max=256" doc:"The keys of the NATS server."`
-	Controller map[string]string `json:"controller,omitempty" validate:"omitempty,max=256" doc:"The keys of the controller."`
-	Agent      map[string]string `json:"agent,omitempty"      validate:"omitempty,max=256" doc:"The keys of the agent."`
+	NATS       map[string]any `json:"nats,omitempty"       validate:"omitempty,max=256" doc:"The keys of the NATS server, each as the type of its key."`
+	Controller map[string]any `json:"controller,omitempty" validate:"omitempty,max=256" doc:"The keys of the controller, each as the type of its key."`
+	Agent      map[string]any `json:"agent,omitempty"      validate:"omitempty,max=256" doc:"The keys of the agent, each as the type of its key."`
+}
+
+// Of is the keys of role in c.
+func (c Config) Of(
+	role HostRole,
+) map[string]any {
+	return map[HostRole]map[string]any{
+		RoleNATS: c.NATS, RoleController: c.Controller, RoleAgent: c.Agent,
+	}[role]
+}
+
+// KeysOf are the keys of role for h, a host of s: the keys of the config of
+// s, with the keys of the config of h over them.
+func (s Spec) KeysOf(
+	h Host,
+	role HostRole,
+) map[string]any {
+	keys := maps.Clone(s.Config.Of(role))
+	if keys == nil && len(h.Config.Of(role)) > 0 {
+		keys = map[string]any{}
+	}
+	maps.Copy(keys, h.Config.Of(role))
+
+	return keys
 }
 
 // HostRole is a component of osapi that a host runs.

@@ -180,6 +180,12 @@ func Commands(
 					Call(jen.Id(local))
 			}
 
+			// A map of values, such as the keys of a config, takes the
+			// flag's pairs through command.Values, each value as YAML.
+			if fld.Type == reflect.TypeFor[map[string]any]() {
+				return jen.Id(fld.Name).Op(":").Qual(commandPath, "Values").Call(jen.Id(local))
+			}
+
 			return jen.Id(fld.Name).Op(":").Id(local)
 		}
 		var fields []jen.Code

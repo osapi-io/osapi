@@ -10,17 +10,17 @@ import type { ClusterConfigNats } from './clusterConfigNats';
 
 export interface ClusterConfig {
   /**
-     * The keys of the agent.
+     * The keys of the agent, each as the type of its key.
      * @maximum 256
      */
   agent?: ClusterConfigAgent;
   /**
-     * The keys of the controller.
+     * The keys of the controller, each as the type of its key.
      * @maximum 256
      */
   controller?: ClusterConfigController;
   /**
-     * The keys of the NATS server.
+     * The keys of the NATS server, each as the type of its key.
      * @maximum 256
      */
   nats?: ClusterConfigNats;

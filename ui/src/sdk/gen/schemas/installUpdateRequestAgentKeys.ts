@@ -6,7 +6,7 @@
  */
 
 /**
- * With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text
+ * With managed, the keys of the config of the agent, by their names in osapi config, each with its value as the type of its key
  * @maximum 256
  */
-export type InstallUpdateRequestAgentKeys = {[key: string]: string};
+export type InstallUpdateRequestAgentKeys = { [key: string]: unknown };

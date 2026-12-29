@@ -72,20 +72,54 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
-			name: "when the file has a config, it has the keys of each component as text",
+			name: "when the file has a config, it has the keys of each component as the type of each key",
 			file: clusterFile + "config:\n" +
 				"  nats: {nats.server.metrics.enabled: false}\n" +
 				"  controller: {controller.pki.delete_after: 24h, telemetry.tracing.enabled: false}\n" +
-				"  agent: {agent.max_jobs: 8}\n",
+				"  agent: {agent.max_jobs: 8, agent.facts.disabled: [docker], crypto.suite: hybrid}\n",
 			validateFunc: func(f cluster.File, err error) {
 				s.Require().NoError(err)
 				s.Equal(clusterspec.Config{
-					NATS: map[string]string{"nats.server.metrics.enabled": "false"},
-					Controller: map[string]string{
-						"controller.pki.delete_after": "24h", "telemetry.tracing.enabled": "false",
+					NATS: map[string]any{"nats.server.metrics.enabled": false},
+					Controller: map[string]any{
+						"controller.pki.delete_after": "24h", "telemetry.tracing.enabled": false,
 					},
-					Agent: map[string]string{"agent.max_jobs": "8"},
+					Agent: map[string]any{
+						"agent.max_jobs": 8, "agent.facts.disabled": []any{"docker"},
+						"crypto.suite": "hybrid",
+					},
 				}, f.Config)
+			},
+		},
+		{
+			name: "when a host has a config, it has the keys of the host",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {agent: {agent.max_jobs: 16, behaviors.sysctl.dir: /srv/sysctl.d}}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal(clusterspec.Config{Agent: map[string]any{
+					"agent.max_jobs": 16, "behaviors.sysctl.dir": "/srv/sysctl.d",
+				}}, f.Hosts[1].Config)
+			},
+		},
+		{
+			name: "when the config of a host breaks a rule, the error names the host",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\n" +
+				"tracing: {otlp_endpoint: hub.example.com:4317}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {agent: {agent.max_jobs: many, telemetry.tracing.enabled: true}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.11: config.agent: agent.max_jobs is not of the type int",
+				)
+				s.ErrorContains(
+					err,
+					"the config of 192.0.2.11 has telemetry.tracing.enabled, and the file has tracing",
+				)
 			},
 		},
 		{

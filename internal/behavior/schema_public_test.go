@@ -69,6 +69,7 @@ type everything struct {
 	Items     [2]nested         `doc:"test"        json:"items"           validate:"dive"`
 	Pass      secret.Value      `doc:"test"        json:"pass"`
 	Dir       string            `doc:"test"        json:"dir"             validate:"startswith=/etc"`
+	Keys      map[string]any    `doc:"test"        json:"keys"`
 }
 
 type badKind struct {
@@ -163,7 +164,7 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.Equal(s.T(), []string{
 					"Plain", "named", "Commaonly", "flag", "count", "ratio", "size", "tags",
 					"exact", "mode", "addr", "custom", "port", "formatted", "labels", "child",
-					"items", "pass", "dir",
+					"items", "pass", "dir", "keys",
 				}, sch.Order)
 				assert.Equal(s.T(), []string{"mode"}, sch.Required)
 
@@ -192,6 +193,8 @@ func (s *SchemaPublicTestSuite) TestSchemaFor() {
 				assert.False(s.T(), p["formatted"].WriteOnly)
 				assert.Equal(s.T(), `^/etc`, p["dir"].Pattern)
 				assert.Equal(s.T(), "string", p["labels"].AdditionalProperties.Type)
+				assert.Equal(s.T(), "object", p["keys"].Type)
+				assert.Equal(s.T(), &behavior.Schema{}, p["keys"].AdditionalProperties)
 				assert.Equal(s.T(), "object", p["child"].Type)
 				assert.Equal(s.T(), "string", p["items"].Items.Properties["name"].Type)
 				assert.NotContains(s.T(), p, "Skipped")

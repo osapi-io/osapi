@@ -161,3 +161,13 @@ var (
 	origCreateCertificate = createCertificate
 	origMarshalPKCS8      = marshalPKCS8
 )
+
+// Untyped is k with no Go type, for a test that compares a key with a key
+// that it writes out.
+func Untyped(
+	k Key,
+) Key {
+	k.goType = nil
+
+	return k
+}

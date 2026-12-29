@@ -207,14 +207,16 @@ type Hosts []Host
 // the components that it runs, its labels, and the behaviors that the root
 // broker of its agent runs work for. Remove takes it out of the cluster, and
 // only its line can have the machine ID, for a host that the controller
-// cannot tell from its address.
+// cannot tell from its address. Config is the keys of the host, each over
+// the same key of the config of the file, for this host.
 type Host struct {
-	Address    string            `yaml:"address"    validate:"required"`
-	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
-	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
-	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,behavior_name"`
-	Remove     bool              `yaml:"remove"`
-	MachineID  string            `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
+	Address    string             `yaml:"address"    validate:"required"`
+	Roles      []Role             `yaml:"roles"      validate:"required,min=1,dive,enum"`
+	Labels     map[string]string  `yaml:"labels"     validate:"omitempty,max=5"`
+	Privileged []string           `yaml:"privileged" validate:"omitempty,dive,max=64,behavior_name"`
+	Remove     bool               `yaml:"remove"`
+	MachineID  string             `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
+	Config     clusterspec.Config `yaml:"config"`
 }
 
 // Role is a component that a host runs.

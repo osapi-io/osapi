@@ -566,10 +566,17 @@ func (f *fixtures) value(
 // of NATS, which the route compares.
 const clusterSpec = `url: https://ops.example.com
 version: 0.3.0
+config:
+  agent:
+    agent.max_jobs: 8
+    agent.facts.disabled: [docker]
 hosts:
   - address: 192.0.2.1
     machine_id: %q
     roles: [nats, controller, agent]
+    config:
+      agent:
+        agent.max_jobs: 16
 `
 
 // clusterFile writes the file of the example of cluster update, and is its

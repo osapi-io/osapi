@@ -146,6 +146,9 @@ func Check(
 		}
 		addresses[h.Address] = true
 		problems = append(problems, agentProblems(h, machines)...)
+		for _, p := range h.Config.Problems() {
+			problems = append(problems, fmt.Sprintf("hosts: %s: %s", h.Address, p))
+		}
 		for _, n := range h.Enabled {
 			if behavior.Lookup(n) == nil {
 				problems = append(problems, fmt.Sprintf(
@@ -209,11 +212,11 @@ func (c Config) Problems() []string {
 }
 
 // KeyProblems are the rules that the config of role breaks: the KeyProblem
-// of each key, a secret that is not a reference, and a value that breaks the
-// rule of its key.
+// of each key, a secret that is not a reference, a value that is not of the
+// type of its key, and a value that breaks the rule of its key.
 func KeyProblems(
 	role HostRole,
-	values map[string]string,
+	values map[string]any,
 ) []string {
 	keys := keysByName()
 	names := make([]string, 0, len(values))
@@ -230,19 +233,16 @@ func KeyProblems(
 			continue
 		}
 		k := keys[n]
-		switch {
+		ref, _ := values[n].(string)
+		switch value, err := k.Decode(values[n]); {
+		case k.Secret && !strings.HasPrefix(ref, "secret://"):
+			problems = append(problems,
+				at+" is a secret: give a reference, secret://<vault>/<key>")
 		case k.Secret:
-			if !strings.HasPrefix(values[n], "secret://") {
-				problems = append(problems,
-					at+" is a secret: give a reference, secret://<vault>/<key>")
-			}
-		default:
-			value, err := k.FromText(values[n])
-			if err != nil {
-				problems = append(problems, at+" is not of the type "+k.Type)
-			} else if k.Validate != "" && v.Var(value, k.Validate) != nil {
-				problems = append(problems, at+" breaks the rule "+k.Validate)
-			}
+		case err != nil:
+			problems = append(problems, at+" is not of the type "+k.Type)
+		case k.Validate != "" && v.Var(value, k.Validate) != nil:
+			problems = append(problems, at+" breaks the rule "+k.Validate)
 		}
 	}
 
@@ -259,8 +259,8 @@ func KeyProblem(
 }
 
 // keyProblem is KeyProblem with keys, the keys of osapi by their names: a
-// key that is not of the component, a key of a list or a map, a key of
-// hostKeys, and a secret that no component resolves.
+// key that is not of the component, a key of hostKeys, and a secret that no
+// component resolves.
 func keyProblem(
 	role HostRole,
 	name string,
@@ -271,10 +271,8 @@ func keyProblem(
 	switch {
 	case !ok:
 		return "is no key of osapi: osapi config list has the keys"
-	case first != string(role) && first != "nats" && first != "telemetry":
+	case !slices.Contains(sections[role], first):
 		return "is not a key of the " + string(role)
-	case k.Type == "list" || k.Type == "map":
-		return "holds a " + k.Type + ", which the spec does not take"
 	case hostKey(name) != "":
 		return hostKey(name)
 	case k.Secret && !slices.Contains(resolved, name):
@@ -283,6 +281,18 @@ func keyProblem(
 
 	return ""
 }
+
+// sections are the sections of the config that the file of each component
+// has: its own, NATS, the telemetry, the crypto and debug, and for the
+// agent the settings of the behaviors.
+var sections = map[HostRole][]string{
+	RoleNATS:       shared,
+	RoleController: append([]string{string(RoleController)}, shared...),
+	RoleAgent:      append([]string{string(RoleAgent), "behaviors"}, shared...),
+}
+
+// shared are the sections of the config that the file of each component has.
+var shared = []string{string(RoleNATS), "telemetry", "crypto", "debug"}
 
 // keysByName are the keys of osapi by their names.
 func keysByName() map[string]config.Key {

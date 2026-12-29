@@ -111,11 +111,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ClusterConfig
 
-| Field        | Type                | Description                  |
-| ------------ | ------------------- | ---------------------------- |
-| `Agent`      | `map[string]string` | The keys of the agent.       |
-| `Controller` | `map[string]string` | The keys of the controller.  |
-| `NATS`       | `map[string]string` | The keys of the NATS server. |
+| Field        | Type             | Description                                               |
+| ------------ | ---------------- | --------------------------------------------------------- |
+| `Agent`      | `map[string]any` | The keys of the agent, each as the type of its key.       |
+| `Controller` | `map[string]any` | The keys of the controller, each as the type of its key.  |
+| `NATS`       | `map[string]any` | The keys of the NATS server, each as the type of its key. |
 
 ### ClusterDetail
 
@@ -129,6 +129,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field       | Type                | Description                                                                                                                                                                                                                |
 | ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Address`   | `string`            | The address of the host, a host or host:port.                                                                                                                                                                              |
+| `Config`    | `ClusterConfig`     |                                                                                                                                                                                                                            |
 | `Enabled`   | `[]string`          | The behaviors that the host enables with osapi agent privileged enable.                                                                                                                                                    |
 | `Labels`    | `map[string]string` | The labels of the agent of the host.                                                                                                                                                                                       |
 | `MachineID` | `string`            | The machine ID of the agent of the host.                                                                                                                                                                                   |
