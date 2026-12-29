@@ -870,8 +870,9 @@ func (l *linux) managed(
 			return f, fmt.Errorf("parse %s: %w", f.path, err)
 		}
 		// A host with no file keeps the settings of the new config. The file
-		// keeps only the keys of osapi, so a key that a release removed goes,
-		// and the start of the release takes the file.
+		// keeps only the keys of the release that runs the install. An
+		// upgrade writes it with the release before the new one, so a start
+		// warns of a key that its release does not have, and does not stop.
 		for _, k := range kept {
 			setKey(out, strings.Split(k, "."), nil)
 		}

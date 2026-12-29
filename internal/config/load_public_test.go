@@ -97,6 +97,13 @@ func (s *LoadPublicTestSuite) TestLoad() {
 		validateFunc func(v *viper.Viper, c config.Config)
 	}{
 		{
+			name: "when the file has a key that osapi does not have, the start takes the file",
+			body: validConfig("nosuchsection:", "  a: 1"),
+			validateFunc: func(_ *viper.Viper, c config.Config) {
+				s.Equal(8080, c.Controller.API.Port)
+			},
+		},
+		{
 			name: "when the file is valid, the defaults apply",
 			body: validConfig(),
 			validateFunc: func(v *viper.Viper, c config.Config) {

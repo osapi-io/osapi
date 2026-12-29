@@ -60,32 +60,39 @@ func (s *ConfigSuite) osapi(
 
 func (s *ConfigSuite) TestUnknownKey() {
 	tests := []struct {
-		name     string
-		file     string
-		args     []string
-		wantCode int
-		wantOut  string
+		name         string
+		file         string
+		args         []string
+		validateFunc func(code int, out string)
 	}{
 		{
-			name:     "when the file has a key that osapi does not have, config validate names it",
-			file:     "agent:\n  nosuchkey: 1\n",
-			args:     []string{"config", "validate", "--json"},
-			wantCode: 1,
-			wantOut:  `"key":"agent.nosuchkey"`,
+			name: "when the file has a key that osapi does not have, config validate names it",
+			file: "agent:\n  nosuchkey: 1\n",
+			args: []string{"config", "validate", "--json"},
+			validateFunc: func(code int, out string) {
+				s.Equal(1, code)
+				s.Contains(out, `"key":"agent.nosuchkey"`)
+			},
 		},
 		{
-			name:     "when the file has a key that osapi does not have, a command refuses to start",
-			file:     "agent:\n  nosuchkey: 1\n",
-			args:     []string{"client", "health"},
-			wantCode: 1,
-			wantOut:  "osapi has no key agent.nosuchkey",
+			// The install of an upgrade writes the config with the release
+			// that runs it, so the next release must start with a key that
+			// it dropped.
+			name: "when the file has a key that osapi does not have, a command takes the file",
+			file: "agent:\n  nosuchkey: 1\n",
+			args: []string{"client", "health"},
+			validateFunc: func(_ int, out string) {
+				s.NotContains(out, "osapi has no key")
+			},
 		},
 		{
-			name:     "when each key of the file is a key of osapi, config validate passes",
-			file:     "agent:\n  max_jobs: 2\n",
-			args:     []string{"config", "validate", "--json"},
-			wantCode: 0,
-			wantOut:  `"valid":true`,
+			name: "when each key of the file is a key of osapi, config validate passes",
+			file: "agent:\n  max_jobs: 2\n",
+			args: []string{"config", "validate", "--json"},
+			validateFunc: func(code int, out string) {
+				s.Zero(code)
+				s.Contains(out, `"valid":true`)
+			},
 		},
 	}
 
@@ -93,8 +100,7 @@ func (s *ConfigSuite) TestUnknownKey() {
 		s.Run(tt.name, func() {
 			stdout, stderr, code := s.osapi(tt.file, tt.args...)
 
-			s.Equal(tt.wantCode, code)
-			s.Contains(stdout+stderr, tt.wantOut)
+			tt.validateFunc(code, stdout+stderr)
 		})
 	}
 }

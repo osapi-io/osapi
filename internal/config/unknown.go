@@ -22,6 +22,7 @@ package config
 
 import (
 	"bytes"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -89,4 +90,23 @@ func unknownKeys(
 	)
 
 	return out
+}
+
+// WarnUnknown logs a warning for each key of the file at path that osapi does
+// not have. A start calls it and goes on: the install of an upgrade writes the
+// config with the release that runs it, so a key that the next release drops
+// is in the file at the first start of that release. That start must not
+// stop a managed host, which no reconcile could reach then. osapi config
+// validate, osapi cluster validate and the install refuse the key.
+func WarnUnknown(
+	log *slog.Logger,
+	path string,
+) {
+	for _, p := range Unknown(path) {
+		log.Warn("the config has a key that osapi does not have, and ignores it",
+			slog.String("key", p.Key),
+			slog.String("config_file", path),
+			slog.String("fix", p.Fix),
+		)
+	}
 }

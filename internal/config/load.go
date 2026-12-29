@@ -51,9 +51,9 @@ const (
 
 // Load reads the config file at path into v and c, with every key's default
 // and environment variable applied, then checks it. It is what each
-// process runs: a missing file, a key that osapi does not have or a value
-// that breaks a rule is an error, with the rule of the first problem and the
-// message of each.
+// process runs: a missing file or a value that breaks a rule is an error,
+// with the rule of the first problem and the message of each. A key that
+// osapi does not have is not: a start warns of it with WarnUnknown.
 func Load(
 	v *viper.Viper,
 	path string,
@@ -63,7 +63,7 @@ func Load(
 		return err
 	}
 
-	return firstProblem(c, Unknown(path))
+	return firstProblem(c)
 }
 
 // LoadOptional is Load, but a missing file is the defaults, for a command
@@ -77,17 +77,15 @@ func LoadOptional(
 		return err
 	}
 
-	return firstProblem(c, Unknown(path))
+	return firstProblem(c)
 }
 
-// firstProblem is unknown, the keys of the file that osapi does not have,
-// and the rules that c breaks, as one error with the rule of the first and
-// the message of each, or nil.
+// firstProblem is the rules that c breaks, as one error with the rule of the
+// first and the message of each, or nil.
 func firstProblem(
 	c *Config,
-	unknown []Problem,
 ) error {
-	problems := append(unknown, Validate(context.Background(), c)...)
+	problems := Validate(context.Background(), c)
 	if len(problems) == 0 {
 		// Each key that the process makes from now on is of this suite.
 		return pki.UseSuite(c.Crypto.Suite)

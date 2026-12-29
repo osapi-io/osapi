@@ -21,6 +21,8 @@
 package config_test
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +106,45 @@ func (s *UnknownPublicTestSuite) TestUnknownData() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, keysOf(config.UnknownData([]byte(tc.data))))
+		})
+	}
+}
+
+func (s *UnknownPublicTestSuite) TestWarnUnknown() {
+	tests := []struct {
+		name         string
+		file         string
+		validateFunc func(log, path string)
+	}{
+		{
+			name: "when osapi does not have a key, the start warns of it with the fix",
+			file: "agent:\n  nosuchkey: 1\n  max_jobs: 2\n",
+			validateFunc: func(log, path string) {
+				s.Equal(1, strings.Count(log, "level=WARN"))
+				s.Contains(
+					log,
+					"key=agent.nosuchkey config_file="+path+" fix=\"Correct the name",
+				)
+			},
+		},
+		{
+			name: "when osapi has each key, there is no warning",
+			file: "agent:\n  max_jobs: 2\n",
+			validateFunc: func(log, _ string) {
+				s.Empty(log)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			s.Require().NoError(os.WriteFile(path, []byte(tc.file), 0o600))
+			var log bytes.Buffer
+
+			config.WarnUnknown(slog.New(slog.NewTextHandler(&log, nil)), path)
+
+			tc.validateFunc(log.String(), path)
 		})
 	}
 }
