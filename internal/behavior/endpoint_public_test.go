@@ -35,6 +35,11 @@ type EndpointPublicTestSuite struct {
 	suite.Suite
 }
 
+// TearDownSubTest removes the agent lister that a row registered.
+func (s *EndpointPublicTestSuite) TearDownSubTest() {
+	validation.RegisterTargetValidator(nil)
+}
+
 func (s *EndpointPublicTestSuite) TestRegisterGroup() {
 	tests := []struct {
 		name     string
@@ -162,7 +167,6 @@ func (s *EndpointPublicTestSuite) TestMethodRuns() {
 					}, nil
 				},
 			)
-			defer validation.RegisterTargetValidator(nil)
 
 			got, ok := validation.Struct(context.Background(), tc.in)
 

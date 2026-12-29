@@ -43,6 +43,11 @@ type TargetPublicTestSuite struct {
 	suite.Suite
 }
 
+// TearDownSubTest removes the MethodRuns that a row registered.
+func (s *TargetPublicTestSuite) TearDownSubTest() {
+	validation.RegisterMethodRuns(nil)
+}
+
 type targetInput struct {
 	Target string `validate:"required,valid_target"`
 }
@@ -692,7 +697,6 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			}
 
 			tt.setupLister()
-			defer validation.RegisterMethodRuns(nil)
 
 			errMsg, ok := validation.Struct(context.Background(), tt.input)
 			s.Equal(tt.wantOK, ok)
