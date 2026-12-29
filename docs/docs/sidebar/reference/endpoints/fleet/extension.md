@@ -38,5 +38,5 @@ same.
 | enable    | EnableInput &#123; name\*, body\* &#125;  |                                                                                                                                           |
 | approvals | ApprovalListInput &#123; state &#125;     | ApprovalList &#123; total_items, state_counts, items &#125;                                                                               |
 | approval  | ApprovalInput &#123; id\* &#125;          | ExtensionApproval &#123; id, state, module, module_version, sum, parts, requested_by, requested_at, decided_by, decided_at, reason &#125; |
-| approve   | ApprovalInput &#123; id\* &#125;          |                                                                                                                                           |
+| approve   | ApproveInput &#123; id\* &#125;           |                                                                                                                                           |
 | deny      | DenyInput &#123; id\*, body\* &#125;      |                                                                                                                                           |

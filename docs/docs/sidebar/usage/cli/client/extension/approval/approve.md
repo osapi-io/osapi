@@ -6,6 +6,10 @@ Read the powers of the entry with osapi client extension approval get first. The
 controller then signs a build with the module at its version with its hash. Run
 osapi xbuild --sign or osapi cluster apply again to sign the build.
 
+With controller.extensions.separate_approver on, the command refuses an approval
+by the person who asked for the signature of the build: another admin approves
+it.
+
 ```bash
 osapi client extension approval approve [flags]
 ```

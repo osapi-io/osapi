@@ -209,10 +209,10 @@ var Group = endpoint.Register(endpoint.Define(
 			"extension writes, and the builds of the lab have none").
 		Prints(samplePending).
 		Errors(endpoint.NotFound(ErrNoApproval, "The approval list has no entry with the ID.")),
-	endpoint.Post[ApprovalInput, struct{}]("approve").
+	endpoint.Post[ApproveInput, struct{}]("approve").
 		Permission(types.PermExtensionApprove).
 		AdminOnly().
-		Fails("an ID over 64 characters", ApprovalInput{ID: strings.Repeat("a", 65)}).
+		Fails("an ID over 64 characters", ApproveInput{ID: strings.Repeat("a", 65)}).
 		Status(http.StatusNoContent).
 		Handle(Approve).
 		Sub("approval").
@@ -224,12 +224,17 @@ var Group = endpoint.Register(endpoint.Define(
 		Explain("Approves the pending entry: the controller signs a build with the module at "+
 			"its version with its go.sum hash from then on. It needs extension:approve, which "+
 			"only the admin role has. Sign the build again after the approval: run osapi "+
-			"xbuild --sign or osapi cluster apply again.").
+			"xbuild --sign or osapi cluster apply again. With controller.extensions.separate_approver, "+
+			"an approval by the subject that asked for the signature of the build is a 400: "+
+			"another admin approves it.").
 		Returns("The module is approved.").
 		Command("Approve a module of an extension",
 			"Read the powers of the entry with osapi client extension approval get first.\n"+
 				"The controller then signs a build with the module at its version with its\n"+
-				"hash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.").
+				"hash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.\n\n"+
+				"With controller.extensions.separate_approver on, the command refuses an\n"+
+				"approval by the person who asked for the signature of the build: another\n"+
+				"admin approves it.").
 		Example("--id "+sampleApproval).
 		NoCheck("the example decides on a request that only a signature of a build with an "+
 			"extension writes, and the builds of the lab have none").

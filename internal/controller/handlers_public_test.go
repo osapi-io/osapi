@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionmocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
@@ -49,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -58,6 +60,38 @@ type HandlersPublicTestSuite struct {
 
 func TestHandlersPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HandlersPublicTestSuite))
+}
+
+func (s *HandlersPublicTestSuite) TestExtensionDeps() {
+	tests := []struct {
+		name     string
+		separate bool
+		// refused is whether the requester's approval is refused.
+		refused bool
+	}{
+		{
+			name:     "when separate_approver is on, an approval by the requester is refused",
+			separate: true,
+			refused:  true,
+		},
+		{name: "when it is off, the requester approves"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer validation.RegisterLookup(validation.RuleSeparateApprover, nil)
+			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
+			jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
+				{ID: "cb9d237c8a48b7f7", RequestedBy: "alice"},
+			}, nil).AnyTimes()
+
+			controller.ExportExtensionDeps(jobs, tc.separate)
+
+			err := validation.Check(authtoken.WithSubject(context.Background(), "alice"),
+				extension.ApproveInput{ID: "cb9d237c8a48b7f7"})
+			s.Equal(tc.refused, err != nil)
+		})
+	}
 }
 
 func (s *HandlersPublicTestSuite) TestSecretsDeps() {

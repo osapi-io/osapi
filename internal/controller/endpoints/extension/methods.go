@@ -28,11 +28,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-playground/validator/v10"
 	"golang.org/x/mod/semver"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -110,7 +112,7 @@ func GetApproval(
 func Approve(
 	ctx context.Context,
 	d Deps,
-	in ApprovalInput,
+	in ApproveInput,
 ) (struct{}, error) {
 	return decide(ctx, d, types.ExtensionApproval{ID: in.ID, State: types.ExtensionApproved})
 }
@@ -176,6 +178,32 @@ func Enable(
 	}
 
 	return struct{}{}, err
+}
+
+// RefuseRequester is the lookup of the rule separate_approver of the ID of an
+// approval, which the controller gives with
+// controller.extensions.separate_approver: the entry was asked for by the
+// subject of the token. An ID that the list does not have passes, and the
+// handler answers 404. An entry with no requester passes.
+func RefuseRequester(
+	d Deps,
+) validation.Lookup {
+	return func(ctx context.Context, _ string, fl validator.FieldLevel) (string, error) {
+		list, err := d.Jobs.ExtensionApprovals(ctx)
+		if err != nil {
+			return "", err
+		}
+		i := slices.IndexFunc(list, func(a types.ExtensionApproval) bool {
+			return a.ID == fl.Field().String()
+		})
+		if i < 0 || list[i].RequestedBy == "" ||
+			list[i].RequestedBy != authtoken.SubjectFrom(ctx) {
+			return "", nil
+		}
+
+		return list[i].RequestedBy + " asked for the signature of the build, and " +
+			"controller.extensions.separate_approver needs another admin to approve it", nil
+	}
 }
 
 // now is time.Now, which a test replaces.

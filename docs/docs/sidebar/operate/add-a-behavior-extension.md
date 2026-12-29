@@ -178,6 +178,14 @@ Then run the two `xbuild --sign` commands again. The same source builds the same
 binaries, and the controller signs them. Fleet > Extensions of the UI has the
 same requests, with Approve and Deny, and the dashboard counts them.
 
+A fleet with more than one admin can make a second admin approve each extension.
+Set `controller.extensions.separate_approver: true` in the config of the
+controller, or in `config` of the cluster file. Then the controller refuses an
+approval by the person who asked for the signature, with a 400 that names that
+person and the setting. A deny by that person is not refused. The setting is off
+by default, because a fleet with one admin cannot then sign a build with an
+extension.
+
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code itself: the policy of the agent and the
 root broker hold the code to its declarations on each host. A relaxed setting or

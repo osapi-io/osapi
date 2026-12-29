@@ -291,6 +291,7 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleTemplate, lookedUp))
 	register(instance.RegisterValidationCtx(RuleJetStreamNewKey, lookedUp))
 	register(instance.RegisterValidationCtx(RuleHandLabels, lookedUp))
+	register(instance.RegisterValidationCtx(RuleSeparateApprover, lookedUp))
 
 	// has_extension has the lookup that the controller gives at its start.
 	register(instance.RegisterValidationCtx(RuleHasExtension, lookedUp))
@@ -608,6 +609,9 @@ func init() {
 	rule.RegisterLookup(RuleHandLabels, rule.Describe(
 		"No key is a label that the stored Cluster spec declares for the host of the agent: "+
 			"the cluster file owns it, and osapi cluster apply changes it."))
+	rule.RegisterLookup(RuleSeparateApprover, rule.Describe(
+		"With controller.extensions.separate_approver, the token is not of the subject that "+
+			"asked for the signature of the build of the entry."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -865,21 +869,22 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 				"not starting or ending with a dash",
 			fe.Value())
 	},
-	tagFreeHostname:     refusalHint,
-	tagOneHost:          refusalHint,
-	RuleInstallObject:   refusalHint,
-	RuleIdleComponents:  refusalHint,
-	RuleScheduleCommand: refusalHint,
-	RuleRetryJob:        refusalHint,
-	RuleClusterServers:  refusalHint,
-	RuleClusterSpec:     refusalHint,
-	RuleTemplate:        refusalHint,
-	RuleHasExtension:    refusalHint,
-	RuleJetStreamNewKey: refusalHint,
-	RuleHandLabels:      refusalHint,
-	"alphanum_or_fact":  factRefHint,
-	"interface_name":    factRefHint,
-	"ip_or_fact":        factRefHint,
+	tagFreeHostname:      refusalHint,
+	tagOneHost:           refusalHint,
+	RuleInstallObject:    refusalHint,
+	RuleIdleComponents:   refusalHint,
+	RuleScheduleCommand:  refusalHint,
+	RuleRetryJob:         refusalHint,
+	RuleClusterServers:   refusalHint,
+	RuleClusterSpec:      refusalHint,
+	RuleTemplate:         refusalHint,
+	RuleHasExtension:     refusalHint,
+	RuleJetStreamNewKey:  refusalHint,
+	RuleHandLabels:       refusalHint,
+	RuleSeparateApprover: refusalHint,
+	"alphanum_or_fact":   factRefHint,
+	"interface_name":     factRefHint,
+	"ip_or_fact":         factRefHint,
 	tagFactRefs: func(_ context.Context, fe validator.FieldError) string {
 		v, _ := fe.Value().(string)
 

@@ -98,7 +98,10 @@ each extension declares, which `xbuild` keeps in the build information of the
 binary. A module with no entry gets a pending entry, and the signature is a 409
 that names the ID of the request. After the approval, run `xbuild --sign` or
 `cluster apply` again. A module of a directory has no hash, and no approval
-covers it: install such a build with `--allow-unsigned`.
+covers it: install such a build with `--allow-unsigned`. With
+`controller.extensions.separate_approver: true`, `approve` by the subject in
+`requested_by` is a 400 that names it and the setting: another admin approves
+the entry. It is off by default, for a fleet with one admin.
 
 `list` gives `total_items`, `state_counts` of each state of the whole list, and
 `items`: pending first, then approved, then denied. An entry has `id`, `state`,

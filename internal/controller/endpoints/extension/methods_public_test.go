@@ -28,6 +28,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
@@ -36,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -517,9 +522,91 @@ func (s *MethodsPublicTestSuite) TestApprove() {
 			ctx := authtoken.WithSubject(context.Background(), "bob")
 
 			_, err := extension.Approve(ctx, s.deps(),
-				extension.ApprovalInput{ID: "cb9d237c8a48b7f7"})
+				extension.ApproveInput{ID: "cb9d237c8a48b7f7"})
 
 			tc.validateFunc(got, err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestRefuseRequester() {
+	list := []types.ExtensionApproval{
+		{ID: "cb9d237c8a48b7f7", State: types.ExtensionPending, RequestedBy: "alice"},
+		{ID: "0a1b2c3d4e5f6a7b", State: types.ExtensionPending},
+	}
+	tests := []struct {
+		name    string
+		subject string
+		id      string
+		err     error
+		// status is the status of the span of the check.
+		status       codes.Code
+		validateFunc func(error)
+	}{
+		{
+			name:    "when the requester approves, it is refused, with the requester and the setting",
+			subject: "alice",
+			id:      "cb9d237c8a48b7f7",
+			status:  codes.Unset,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "alice asked for the signature of the build, and "+
+					"controller.extensions.separate_approver needs another admin to approve it "+
+					"(rule separate_approver)")
+			},
+		},
+		{
+			name:         "when another admin approves, it passes",
+			subject:      "bob",
+			id:           "cb9d237c8a48b7f7",
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:         "when the entry has no requester, it passes",
+			subject:      "alice",
+			id:           "0a1b2c3d4e5f6a7b",
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:         "when the list has no entry of the ID, it passes, and the handler answers 404",
+			subject:      "alice",
+			id:           "ffffffffffffffff",
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:    "when the list cannot be read, it is refused",
+			subject: "alice",
+			id:      "cb9d237c8a48b7f7",
+			err:     errBoom,
+			status:  codes.Error,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the controller could not read the approval list of the "+
+					"extensions: try again")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return(list, tc.err)
+			validation.RegisterLookup(validation.RuleSeparateApprover,
+				extension.RefuseRequester(s.deps()))
+			defer validation.RegisterLookup(validation.RuleSeparateApprover, nil)
+			previous, recorder := otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			// The check is a child span of the request.
+			request, _ := otel.Tracer("test").Start(
+				authtoken.WithSubject(context.Background(), tc.subject), "request")
+
+			err := validation.Check(request, extension.ApproveInput{ID: tc.id})
+
+			tc.validateFunc(err)
+			s.Require().Len(recorder.Ended(), 1)
+			s.Equal("validate.separate_approver", recorder.Ended()[0].Name())
+			s.Equal(tc.status, recorder.Ended()[0].Status().Code)
 		})
 	}
 }

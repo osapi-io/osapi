@@ -108,11 +108,11 @@ var extensionApproveCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client extension approval approve --id 3f2a9c1d0b7e4a56",
-	Long:    "Read the powers of the entry with osapi client extension approval get first.\nThe controller then signs a build with the module at its version with its\nhash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.",
+	Long:    "Read the powers of the entry with osapi client extension approval get first.\nThe controller then signs a build with the module at its version with its\nhash. Run osapi xbuild --sign or osapi cluster apply again to sign the build.\n\nWith controller.extensions.separate_approver on, the command refuses an\napproval by the person who asked for the signature of the build: another\nadmin approves it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 
-		apicommand.Run(cmd, endpoint.Lookup("extension"), "approve", extension.ApprovalInput{ID: id})
+		apicommand.Run(cmd, endpoint.Lookup("extension"), "approve", extension.ApproveInput{ID: id})
 	},
 	Short: "Approve a module of an extension",
 	Use:   "approve",
