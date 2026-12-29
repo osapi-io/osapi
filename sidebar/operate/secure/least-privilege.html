@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.39799620.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5f9edc39.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -438,8 +438,8 @@ and clean the cache, as root:</p>
 <p>A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
-the agent, so the list does not have them. The
-<a href="#the-sandbox-of-a-call" class="">sandbox of a call</a> limits them.</p>
+the agent, so the list does not have them.
+<a href="#the-policy-of-a-call" class="">The policy of a call</a> has their rules.</p>
 <p>The two policies are in enforce mode: the kernel refuses each access that the
 policy does not allow. It records most refusals. SELinux does not record some
 refusals, such as a refusal of the lock of the database of rpm. The module gives
@@ -463,6 +463,65 @@ the kernel has the profile. To read a record of the profile, run
 <code>ausearch -m AVC -c osapi</code> as root. Each record is an access that the kernel
 refused, because a declaration does not have it. Add it to the declaration, not
 to the policy, so that the two policies get it.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-policy-of-a-call">The policy of a call<a href="#the-policy-of-a-call" class="hash-link" aria-label="Direct link to The policy of a call" title="Direct link to The policy of a call" translate="no">​</a></h3>
+<p>The policy also has a domain and a profile for the unit of each declared call.
+The broker starts the unit in them, with <code>SELinuxContext=-</code> and
+<code>AppArmorProfile=-</code>, as the unit of the agent does. Thus the kernel limits a
+call a second time, under the <a href="#the-sandbox-of-a-call" class="">sandbox of its unit</a>.
+Each name has the behavior that declares the call and the program, such as
+<code>osapi_call_ntp_systemctl_t</code> and <code>osapi-call-ntp-systemctl</code>. The calls of one
+behavior that run one program share them.</p>
+<p>osapi writes the domain and the profile from what the calls declare:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Declaration</th><th>Rules of the policy</th></tr></thead><tbody><tr><td><code>.Writes(...)</code> of the call</td><td>a write of each path, and of each path below it</td></tr><tr><td><code>.WritesNothing()</code></td><td>no write</td></tr><tr><td><code>.Needs(...)</code> of the call</td><td>each capability, as the bounding set of the unit has it</td></tr><tr><td>The program of the call</td><td>a run of the program, and what it needs as root, such as the private socket of systemd for <code>systemctl</code> and the bus for <code>nmcli</code></td></tr><tr><td><code>Relaxes(...)</code> of the behavior</td><td>a write of the trees that the setting opens, such as <code>/proc/sys</code> and <code>/sys</code> for <code>ProtectKernelTunables</code></td></tr></tbody></table>
+<p>Each unit also reads each file that its sandbox shows it, writes its private
+<code>/tmp</code> and the files of its standard input, output and error, and has Unix and
+netlink sockets. The domain does not limit a read: a call declares only the
+files that it reads as input, and its program reads more, such as its libraries.
+The allowlist of <code>/etc</code> keeps the secrets of <code>/etc</code> out of the unit.</p>
+<p>On SELinux, a write is a write of a type, such as <code>etc_t</code> for <code>/etc/netplan/*</code>.
+Thus the domain can write each file of that type that the unit shows it. The
+unit keeps each other path read-only.</p>
+<p>A call that is <code>RootEquivalent()</code> gets no domain and no profile. Only such a
+call can write each file, with <code>Writes(&quot;*&quot;)</code> or <code>Relaxes(ProtectSystem)</code>, and
+<code>osapi dsl behavior validate</code> refuses each other case. It can do what root can
+do by design, so a domain gives it no new limit. The calls of <code>install</code> and
+<code>package</code> are such, and so are those of <code>docker</code>, <code>service</code> and <code>updates</code>. Their
+units run in <code>init_t</code> on SELinux and with no profile on AppArmor. A privileged
+step gets no domain either: it runs the code of osapi, which can use a socket
+and a service of D-Bus that no declaration names.</p>
+<p><code>osapi dsl behavior validate</code> reports each rule of a call that a policy cannot
+have, such as a write of a path with no SELinux label. To read a record of the
+policy of a call, run <code>journalctl -k | grep osapi-call-</code> or
+<code>ausearch -m AVC | grep osapi_call_</code> as root.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="enable-a-behavior">Enable a behavior<a href="#enable-a-behavior" class="hash-link" aria-label="Direct link to Enable a behavior" title="Direct link to Enable a behavior" translate="no">​</a></h2>
 <p>The broker runs the work of a behavior only when the behavior is in the enabled
 list, <code>/etc/osapi/privileged/enabled</code>. Root owns the list. The broker refuses
@@ -799,6 +858,6 @@ equivalent: <code>run</code> of <code>command</code> and <code>exec</code> of <c
 the admin role has their permissions.</li>
 <li class=""><strong>The rule for a new behavior.</strong> <code>osapi dsl behavior spec get</code> gives the rule
 that a behavior obeys to declare its calls and steps.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#follow-a-change-to-the-host" class="table-of-contents__link toc-highlight">Follow a change to the host</a></li><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li><li><a href="#the-selinux-module-of-osapi" class="table-of-contents__link toc-highlight">The SELinux module of osapi</a></li><li><a href="#the-policy-of-the-agent" class="table-of-contents__link toc-highlight">The policy of the agent</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#the-units-of-nats-and-the-controller" class="table-of-contents__link toc-highlight">The units of NATS and the controller</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/fips"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">FIPS 140-3 Mode</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Secrets</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-as-root" class="table-of-contents__link toc-highlight">What runs as root</a></li><li><a href="#the-root-broker" class="table-of-contents__link toc-highlight">The root broker</a><ul><li><a href="#follow-a-change-to-the-host" class="table-of-contents__link toc-highlight">Follow a change to the host</a></li><li><a href="#who-can-reach-the-broker" class="table-of-contents__link toc-highlight">Who can reach the broker</a></li><li><a href="#the-sandbox-of-a-call" class="table-of-contents__link toc-highlight">The sandbox of a call</a></li><li><a href="#the-selinux-module-of-osapi" class="table-of-contents__link toc-highlight">The SELinux module of osapi</a></li><li><a href="#the-policy-of-the-agent" class="table-of-contents__link toc-highlight">The policy of the agent</a></li><li><a href="#the-policy-of-a-call" class="table-of-contents__link toc-highlight">The policy of a call</a></li></ul></li><li><a href="#enable-a-behavior" class="table-of-contents__link toc-highlight">Enable a behavior</a></li><li><a href="#the-agents-unit" class="table-of-contents__link toc-highlight">The agent&#39;s unit</a></li><li><a href="#the-units-of-nats-and-the-controller" class="table-of-contents__link toc-highlight">The units of NATS and the controller</a></li><li><a href="#reads" class="table-of-contents__link toc-highlight">Reads</a></li><li><a href="#pending-changes-and-the-rescue" class="table-of-contents__link toc-highlight">Pending changes and the rescue</a></li><li><a href="#root-steps-in-a-job" class="table-of-contents__link toc-highlight">Root steps in a job</a></li><li><a href="#preflight" class="table-of-contents__link toc-highlight">Preflight</a></li><li><a href="#ping" class="table-of-contents__link toc-highlight">Ping</a></li><li><a href="#what-this-page-does-not-cover" class="table-of-contents__link toc-highlight">What this page does not cover</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

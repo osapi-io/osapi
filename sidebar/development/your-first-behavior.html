@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Your first behavior | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/your-first-behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Your first behavior | OSAPI"><meta data-rh="true" name="description" content="In this tutorial, you build a behavior that reads and sets the message of the"><meta data-rh="true" property="og:description" content="In this tutorial, you build a behavior that reads and sets the message of the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/your-first-behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/your-first-behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/your-first-behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"Your first behavior","item":"https://osapi-io.github.io/osapi/sidebar/development/your-first-behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.39799620.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.5f9edc39.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -125,10 +125,12 @@ file that the agent does not own goes through a step.</p>
 <p>A provider declares each program that it runs. Use
 <code>behavior.Root(&quot;program&quot;, args...)</code> for a program that it runs as root, with the
 exact shape of its arguments. The root broker runs only a command line that the
-shape matches. Use <code>behavior.Runs(&quot;program&quot;)</code> for a program that it runs as the
-agent&#x27;s user. The tests fail when a program runs without its declaration.
-<code>osapi dsl behavior spec get</code> has each of them, under &quot;Root&quot;, &quot;Privileged&quot;,
-&quot;Writes&quot; and &quot;UsesSteps&quot;.</p>
+shape matches. The call declares the files that the program writes itself with
+<code>.Writes(paths...)</code>, or <code>.WritesNothing()</code> for a program that asks a daemon to
+write, such as <code>systemctl</code>. Use <code>behavior.Runs(&quot;program&quot;)</code> for a program that it
+runs as the agent&#x27;s user. The tests fail when a program runs without its
+declaration. <code>osapi dsl behavior spec get</code> has each of them, under &quot;Root&quot;,
+&quot;Privileged&quot;, &quot;Writes&quot; and &quot;UsesSteps&quot;.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-examples">The examples<a href="#the-examples" class="hash-link" aria-label="Direct link to The examples" title="Direct link to The examples" translate="no">​</a></h2>
 <p>The examples are what the docs pages show, and they are also the provider&#x27;s
 tests. Each one says what the host looks like first and what the call changes:</p>
