@@ -75,9 +75,6 @@ type Client struct {
 	// evictMu lets one write at a time free room in a full bucket, so
 	// writes that fail at once do not each remove jobs.
 	evictMu sync.Mutex
-	// keysMu lets one read at a time list each key of the jobs bucket; see
-	// jobKeys.
-	keysMu sync.Mutex
 	// index is the index of the jobs of the jobs bucket, which the job
 	// list, the counts, the timeline and the eviction read.
 	index jobIndex

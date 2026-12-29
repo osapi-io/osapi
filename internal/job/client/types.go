@@ -472,10 +472,5 @@ type computedJobStatus struct {
 	Timeline    []job.TimelineEvent
 }
 
-// lightJobInfo holds status derived from KV key names only (no reads).
-type lightJobInfo struct {
-	Status types.JobStatus
-}
-
 // Ensure Client implements JobClient interface
 var _ JobClient = (*Client)(nil)

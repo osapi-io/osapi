@@ -217,46 +217,19 @@ func (c *Client) expect(
 	return hosts
 }
 
-// jobKeys is each key of the jobs bucket. It lists them one read at a time.
-// NATS lets each list have up to 32 MiB in flight, and two or more lists of
-// a large bucket at the same time pass the 64 MiB that the one connection of
-// the controller can hold. Then NATS drops the connection, and each request
-// in flight fails with it.
-func (c *Client) jobKeys(
-	ctx context.Context,
-) ([]string, error) {
-	c.keysMu.Lock()
-	defer c.keysMu.Unlock()
-
-	return c.natsClient.KVKeys(ctx, c.jobsBucket)
-}
-
-// GetQueueSummary returns job queue statistics derived from KV key names
-// only, with no entry reads.
+// queueSummary is the count of the jobs of each status, from the index of
+// the jobs, and the count of the dead letters.
 func (c *Client) queueSummary(
 	ctx context.Context,
 ) (*job.QueueStats, error) {
-	keys, err := c.jobKeys(ctx)
+	jobs, err := c.jobs(ctx, func(s summary) bool { return s.record })
 	if err != nil {
-		return nil, fmt.Errorf("error fetching keys: %w", err)
+		return nil, err
 	}
-
-	// The jobs are the jobs.* keys, as listJobs counts them: a job that has
-	// no status event yet is submitted, and the events of a deleted job
-	// count for nothing.
-	jobIDs, jobStatuses := computeStatusFromKeyNames(keys)
-
 	statusCounts := zeroCounts()
-
-	for _, id := range jobIDs {
-		status := types.JobStatusSubmitted
-		if info, ok := jobStatuses[id]; ok {
-			status = info.Status
-		}
-		statusCounts[status]++
+	for _, s := range jobs {
+		statusCounts[s.status]++
 	}
-
-	total := len(jobIDs)
 
 	// DLQ count
 	dlqCount := 0
@@ -267,7 +240,7 @@ func (c *Client) queueSummary(
 	}
 
 	return &job.QueueStats{
-		TotalJobs:    total,
+		TotalJobs:    len(jobs),
 		StatusCounts: statusCounts,
 		DLQCount:     dlqCount,
 	}, nil
@@ -812,67 +785,6 @@ func (c *Client) deleteJob(
 	return nil
 }
 
-// computeStatusFromKeyNames derives job statuses from KV key names only, with
-// no kv.Get() calls. It returns ordered job IDs (newest-first from "jobs.*" keys)
-// and a map of per-job status, by jobStatusOf as computeStatusFromEvents
-// gives it, but parsed entirely from key names.
-//
-// Key format: status.<jobID>.<event>.<hostname>.<timestamp>
-func computeStatusFromKeyNames(
-	keys []string,
-) ([]string, map[string]lightJobInfo) {
-	// Extract job IDs from jobs.* keys
-	var orderedJobIDs []string
-	for _, key := range keys {
-		if strings.HasPrefix(key, "jobs.") {
-			jobID := strings.TrimPrefix(key, "jobs.")
-			if jobID != "" {
-				orderedJobIDs = append(orderedJobIDs, jobID)
-			}
-		}
-	}
-
-	// Reverse for newest-first (KV insertion order is chronological)
-	for i, j := 0, len(orderedJobIDs)-1; i < j; i, j = i+1, j-1 {
-		orderedJobIDs[i], orderedJobIDs[j] = orderedJobIDs[j], orderedJobIDs[i]
-	}
-
-	// Parse status keys and track highest-priority event per (jobID, hostname)
-	// agentStates[jobID][hostname] = highest-priority event
-	agentStates := make(map[string]map[string]types.AgentJobStatus)
-
-	for _, key := range keys {
-		if !strings.HasPrefix(key, "status.") {
-			continue
-		}
-		parts := strings.SplitN(key, ".", 5)
-		if len(parts) < 4 {
-			continue
-		}
-		jobID := parts[1]
-		event := types.AgentJobStatus(parts[2])
-		hostname := parts[3]
-
-		if _, exists := agentStates[jobID]; !exists {
-			agentStates[jobID] = make(map[string]types.AgentJobStatus)
-		}
-
-		cur, exists := agentStates[jobID][hostname]
-		if !exists || job.StatusPriority[event] > job.StatusPriority[cur] {
-			agentStates[jobID][hostname] = event
-		}
-	}
-
-	// Compute overall status per job using multi-agent logic
-	jobStatuses := make(map[string]lightJobInfo, len(agentStates))
-
-	for jobID, agents := range agentStates {
-		jobStatuses[jobID] = lightJobInfo{Status: jobStatusOf(agents)}
-	}
-
-	return orderedJobIDs, jobStatuses
-}
-
 // zeroCounts is a count of 0 for each status of a job, so that a count with
 // no job is in the answer.
 func zeroCounts() map[types.JobStatus]int {
@@ -885,8 +797,8 @@ func zeroCounts() map[types.JobStatus]int {
 }
 
 // jobStatusOf is the status of a job from the status of each of its hosts,
-// by hostname. The host _api, whose events are the controller's, does not
-// count. The first rule that matches gives the status:
+// by hostname. hosts has no _api: each caller leaves out the events that the
+// controller writes. The first rule that matches gives the status:
 //
 //   - no host has an event: submitted
 //   - one or more acknowledged or started: processing
@@ -902,14 +814,10 @@ func jobStatusOf(
 	hosts map[string]types.AgentJobStatus,
 ) types.JobStatus {
 	n := map[types.AgentJobStatus]int{}
-	total := 0
-	for host, s := range hosts {
-		if host == apiHost {
-			continue
-		}
+	for _, s := range hosts {
 		n[s]++
-		total++
 	}
+	total := len(hosts)
 	completed := n[types.AgentJobStatusCompleted] + n[types.AgentJobStatusRetried]
 	failed := n[types.AgentJobStatusFailed] + n[types.AgentJobStatusRefused]
 

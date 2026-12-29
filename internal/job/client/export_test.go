@@ -79,19 +79,6 @@ func ResetSigningMarshalFn() {
 	signingMarshalFn = json.Marshal
 }
 
-// ExportComputeStatusFromKeyNames exposes the private computeStatusFromKeyNames
-// for testing, returning the ordered IDs and a simplified map[jobID]status.
-func ExportComputeStatusFromKeyNames(
-	keys []string,
-) ([]string, map[string]string) {
-	orderedIDs, jobStatuses := computeStatusFromKeyNames(keys)
-	statuses := make(map[string]string, len(jobStatuses))
-	for id, info := range jobStatuses {
-		statuses[id] = string(info.Status)
-	}
-	return orderedIDs, statuses
-}
-
 // SetIndexIdle sets how long a watch of the index waits for its first
 // entry, and returns what puts back the default.
 func SetIndexIdle(
