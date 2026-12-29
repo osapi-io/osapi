@@ -55,7 +55,9 @@ type Client struct {
 }
 
 // WithTimeout sets the longest that one request waits for its whole answer.
-// Zero is no limit, and then only the context of the call ends it.
+// Zero is no limit, and then only the context of the call ends it. A client
+// with no WithTimeout has no limit, so give one, such as 10 minutes: more
+// than the longest call of the API.
 func WithTimeout(
 	timeout time.Duration,
 ) Option {
