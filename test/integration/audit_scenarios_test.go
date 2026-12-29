@@ -68,11 +68,14 @@ func auditSinkScenarios() []scenario {
 				"behind": 1,
 				"sinks": []any{
 					map[string]any{
-						"name":    "int-syslog",
-						"type":    "syslog",
-						"address": syslogReceiver(),
+						"name":   "int-syslog",
+						"type":   "syslog",
+						"config": map[string]any{"address": syslogReceiver()},
 					},
-					map[string]any{"name": "int-down", "type": "syslog", "address": downSink},
+					map[string]any{
+						"name": "int-down", "type": "syslog",
+						"config": map[string]any{"address": downSink},
+					},
 				},
 			}},
 			steps: []step{

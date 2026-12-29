@@ -21,11 +21,15 @@
 package config
 
 import (
+	"context"
 	"fmt"
-	"net/url"
 	"reflect"
+	"sort"
 	"time"
 
+	"github.com/go-playground/validator/v10"
+
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 )
 
@@ -33,11 +37,14 @@ import (
 const sinksKey = "controller.audit.sinks"
 
 // sinkProblems are the problems of each sink of c: two sinks with one name,
-// a sink with no audit stream to read, a webhook that is not HTTPS or has
-// no secret from a vault, and a syslog sink with no address. They are also
-// the problems of the waits of the delivery. The struct check already
-// refuses a name or a type that breaks its rule.
+// a sink with no audit stream to read, a type that the build does not
+// have, and a config block that its type refuses or that names a vault
+// that the config does not have. They are also the problems of the waits of
+// the delivery. The struct check already refuses a name or a type that
+// breaks its rule.
 func sinkProblems(
+	ctx context.Context,
+	v *validator.Validate,
 	c *Config,
 ) []Problem {
 	problems := waitProblems(c.Controller.Audit)
@@ -47,6 +54,10 @@ func sinkProblems(
 			Key:     fmt.Sprintf("%s[%d]%s", sinksKey, i, suffix),
 			Message: msg,
 		})
+	}
+	vaults := map[string]bool{}
+	for _, spec := range c.Controller.Secrets.Vaults {
+		vaults[spec.Name] = true
 	}
 	names := map[string]int{}
 	for i, s := range c.Controller.Audit.Sinks {
@@ -61,27 +72,68 @@ func sinkProblems(
 		if c.NATS.Audit.Stream == "" {
 			add(i, "", "has no audit log to push: nats.audit.stream is empty")
 		}
-		switch s.Type {
-		case AuditSinkWebhook:
-			webhookProblems(i, s, add)
-		case AuditSinkSyslog:
-			if s.Address == "" {
+		for _, ref := range references(s.Config) {
+			if r, err := vault.ParseReference(ref); err != nil {
+				add(i, ".config", err.Error())
+			} else if !vaults[r.Vault] {
 				add(
 					i,
-					".address",
-					"is empty: a syslog sink needs the host and the port of its server",
+					".config",
+					fmt.Sprintf("has %s: the vault %q is not in %s", r, r.Vault, vaultsKey),
 				)
 			}
-			if s.URL != "" {
-				add(i, ".url", "is set: a syslog sink takes an address, not a URL")
-			}
-			if s.Secret != "" {
-				add(i, ".secret", "is set: only a webhook signs what it sends")
-			}
+		}
+		if s.Type == "" {
+			continue
+		}
+		t, err := sink.TypeOf(s.Type)
+		if err != nil {
+			add(i, ".type", err.Error())
+
+			continue
+		}
+		cfg, err := t.Decode(s.Config)
+		if err != nil {
+			add(i, ".config", err.Error())
+
+			continue
+		}
+		if err := v.Struct(cfg); err != nil {
+			problems = append(problems, valueProblems(
+				ctx, err, RuleSink, t.Config, fmt.Sprintf("%s[%d].config", sinksKey, i),
+			)...)
+		}
+		for _, err := range t.Check(cfg) {
+			add(i, ".config", err.Error())
 		}
 	}
 
 	return problems
+}
+
+// references are the references, secret://<vault>/<key>, of each string
+// of a config block, at each depth, sorted.
+func references(
+	raw any,
+) []string {
+	var out []string
+	switch x := raw.(type) {
+	case string:
+		if vault.IsReference(x) {
+			out = append(out, x)
+		}
+	case map[string]any:
+		for _, v := range x {
+			out = append(out, references(v)...)
+		}
+	case []any:
+		for _, v := range x {
+			out = append(out, references(v)...)
+		}
+	}
+	sort.Strings(out)
+
+	return out
 }
 
 // waitProblems are the problems of the waits of the delivery to the sinks
@@ -122,41 +174,20 @@ func waitProblems(
 	return problems
 }
 
-// webhookProblems gives add the problems of the webhook s, the sink i: a
-// URL that is not HTTPS or that has a user, an address, and a secret that
-// is not a reference.
-func webhookProblems(
-	i int,
-	s AuditSink,
-	add func(i int, suffix string, msg string),
-) {
-	u, err := url.Parse(s.URL)
-	switch {
-	case s.URL == "":
-		add(i, ".url", "is empty: a webhook needs the HTTPS URL that it posts to")
-	case err != nil || u.Scheme != schemeHTTPS || u.Host == "":
-		add(i, ".url", "is not an https:// URL: a webhook sends the log only over TLS")
-	case u.User != nil:
-		add(
-			i,
-			".url",
-			"has a user: a webhook signs each batch with its secret, and a URL keeps no secret",
-		)
-	}
-	if s.Address != "" {
-		add(i, ".address", "is set: a webhook takes a URL, not an address")
-	}
-	if !vault.IsReference(s.Secret) {
-		add(i, ".secret", "is not a reference: give secret://<vault>/<key>, "+
-			"so that the key of the signature is in a vault and not in the config file")
-	}
-}
-
-// SinkKeys lists the settings of a sink, under controller.audit.sinks[]. A
-// table of the docs shows them, as it shows the keys of Keys. An environment
-// variable does not set one, because a sink is an item of a list.
+// SinkKeys lists the settings of a sink, under controller.audit.sinks[],
+// then the settings of the config block of each registered type, under
+// controller.audit.sinks[].config, with the type in the doc. A table of the
+// docs shows them, as it shows the keys of Keys. An environment variable
+// does not set one, because a sink is an item of a list.
 func SinkKeys() []Key {
-	keys := walk(reflect.TypeFor[AuditSink](), sinksKey+"[]", reflect.Value{})
+	prefix := sinksKey + "[]"
+	keys := walk(reflect.TypeFor[AuditSink](), prefix, reflect.Value{})
+	for _, t := range sink.Types() {
+		for _, k := range walk(t.Config, prefix+".config", reflect.Value{}) {
+			k.Doc = fmt.Sprintf("Type %s: %s", t.Name, k.Doc)
+			keys = append(keys, k)
+		}
+	}
 	for i := range keys {
 		keys[i].Env = ""
 	}

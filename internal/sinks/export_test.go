@@ -18,13 +18,13 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package sink
+package sinks
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
 )
 
@@ -44,12 +44,12 @@ func Send(
 	if err != nil {
 		return err
 	}
-	batch := make([]item, 0, len(entries))
+	batch := make([]sink.Entry, 0, len(entries))
 	for _, e := range entries {
-		batch = append(batch, item{at: at, data: json.RawMessage(e)})
+		batch = append(batch, sink.Entry{Time: at, JSON: []byte(e)})
 	}
 
-	return s.sender.send(ctx, batch)
+	return s.send(ctx, batch)
 }
 
 // Destination is destination, for the tests of what a webhook shows of its
@@ -58,4 +58,16 @@ func Destination(
 	raw string,
 ) string {
 	return destination(raw)
+}
+
+// Secret is the value of ref, as a sink type reads it through its Env, with
+// resolve as the vaults.
+func Secret(
+	ctx context.Context,
+	resolve config.Resolver,
+	ref string,
+) ([]byte, error) {
+	r := &Runner{opts: Options{Resolve: resolve}}
+
+	return r.secret(ctx, ref)
 }

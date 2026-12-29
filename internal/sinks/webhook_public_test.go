@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package sink_test
+package sinks_test
 
 import (
 	"context"
@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // hookKey is the secret of each webhook of the tests.
@@ -116,7 +117,7 @@ func newHookServer(
 		h.mu.Lock()
 		code := h.answer(len(h.requests))
 		h.requests = append(h.requests, hookRequest{
-			at: time.Now(), signature: r.Header.Get(sink.SignatureHeader),
+			at: time.Now(), signature: r.Header.Get(sinks.SignatureHeader),
 			kind: r.Header.Get("Content-Type"), body: body, code: code,
 		})
 		h.mu.Unlock()
@@ -147,8 +148,10 @@ func (h *hookServer) spec(
 	name string,
 ) config.AuditSink {
 	return config.AuditSink{
-		Name: name, Type: config.AuditSinkWebhook, URL: h.URL + "/osapi?token=abc",
-		Secret: hookRef, TLS: config.ClientTLS{CAFile: h.caFile},
+		Name: name, Type: "webhook", Config: map[string]any{
+			"url": h.URL + "/osapi?token=abc", "secret": hookRef,
+			"tls": map[string]any{"ca_file": h.caFile},
+		},
 	}
 }
 
@@ -218,7 +221,7 @@ func (s *WebhookPublicTestSuite) TestSend() {
 					string(reqs[0].body),
 				)
 				s.Equal("application/json", reqs[0].kind)
-				s.Equal(sink.Sign([]byte(hookKey), reqs[0].body), reqs[0].signature)
+				s.Equal(sinks.Sign([]byte(hookKey), reqs[0].body), reqs[0].signature)
 			},
 		},
 		{
@@ -240,7 +243,7 @@ func (s *WebhookPublicTestSuite) TestSend() {
 		{
 			name:    "when the vault has no secret nothing is posted",
 			answer:  ok,
-			spec:    func(spec *config.AuditSink) { spec.Secret = "secret://default/gone" },
+			spec:    func(spec *config.AuditSink) { spec.Config["secret"] = "secret://default/gone" },
 			wantErr: "read the secret of the webhook: secret://default/gone",
 			validateFunc: func(h *hookServer) {
 				s.Empty(h.taken())
@@ -258,8 +261,8 @@ func (s *WebhookPublicTestSuite) TestSend() {
 		{
 			name:    "when the URL does not parse nothing is posted",
 			answer:  ok,
-			spec:    func(spec *config.AuditSink) { spec.URL = h0 + "/%zz" },
-			wantErr: "post to :",
+			spec:    func(spec *config.AuditSink) { spec.Config["url"] = h0 + "/%zz" },
+			wantErr: "url is not an https:// URL",
 			validateFunc: func(h *hookServer) {
 				s.Empty(h.taken())
 			},
@@ -267,7 +270,7 @@ func (s *WebhookPublicTestSuite) TestSend() {
 		{
 			name:    "when osapi does not trust the certificate of the sink nothing is posted",
 			answer:  ok,
-			spec:    func(spec *config.AuditSink) { spec.TLS = config.ClientTLS{} },
+			spec:    func(spec *config.AuditSink) { delete(spec.Config, "tls") },
 			wantErr: "certificate",
 			validateFunc: func(h *hookServer) {
 				s.Empty(h.taken())
@@ -286,7 +289,7 @@ func (s *WebhookPublicTestSuite) TestSend() {
 			if entries == nil {
 				entries = []string{`{"id":"a","seq":1}`, `{"id":"b","seq":2}`}
 			}
-			err := sink.Send(
+			err := sinks.Send(
 				context.Background(),
 				spec,
 				resolveHook,
@@ -301,6 +304,43 @@ func (s *WebhookPublicTestSuite) TestSend() {
 				s.NotContains(err.Error(), "token=abc")
 			}
 			tt.validateFunc(h)
+		})
+	}
+}
+
+func (s *WebhookPublicTestSuite) TestOpenWebhook() {
+	tests := []struct {
+		name    string
+		cfg     map[string]any
+		wantErr string
+	}{
+		{
+			name:    "when the secret is not a reference the sink does not open, and the error does not show it",
+			cfg:     map[string]any{"url": "https://siem.example.com", "secret": "hunter2"},
+			wantErr: "the secret is not a reference, secret://<vault>/<key>",
+		},
+		{
+			name:    "when the URL does not parse the sink opens, and each batch fails",
+			cfg:     map[string]any{"url": "https://127.0.0.1:1/%zz", "secret": hookRef},
+			wantErr: "post to :",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			t, ok := sink.Lookup("webhook")
+			s.Require().True(ok)
+			cfg, err := t.Decode(tt.cfg)
+			s.Require().NoError(err)
+			out, err := t.Open(cfg, sink.Env{Secret: func(context.Context, string) ([]byte, error) {
+				return []byte(hookKey), nil
+			}})
+			if err == nil {
+				err = out.Send(context.Background(), []sink.Entry{{JSON: []byte(`{}`)}})
+			}
+			s.Require().Error(err)
+			s.Contains(err.Error(), tt.wantErr)
+			s.NotContains(err.Error(), "hunter2")
 		})
 	}
 }
@@ -322,7 +362,7 @@ func (s *WebhookPublicTestSuite) TestSign() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, sink.Sign([]byte(tt.key), []byte(tt.data)))
+			s.Equal(tt.want, sinks.Sign([]byte(tt.key), []byte(tt.data)))
 		})
 	}
 }
@@ -347,7 +387,7 @@ func (s *WebhookPublicTestSuite) TestDestination() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, sink.Destination(tt.raw))
+			s.Equal(tt.want, sinks.Destination(tt.raw))
 		})
 	}
 }

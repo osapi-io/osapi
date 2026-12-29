@@ -29,6 +29,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	// The built-in sink types, which the check of a sink reads.
+	_ "github.com/osapi-io/osapi/internal/sinks"
 )
 
 type SinksPublicTestSuite struct {
@@ -50,7 +52,7 @@ func (s *SinksPublicTestSuite) sinkProblems(
 	var c config.Config
 	c.NATS.Audit.Stream = stream
 	c.Controller.Secrets.Vaults = []vault.Spec{
-		{Name: "default", Type: "nats", KeyFile: "/etc/osapi/secrets.key"},
+		{Name: "default", Type: "nats"},
 	}
 	c.Controller.Audit = testAudit
 	c.Controller.Audit.Sinks = sinks
@@ -70,12 +72,14 @@ func (s *SinksPublicTestSuite) sinkProblems(
 }
 
 func (s *SinksPublicTestSuite) TestSinkProblems() {
-	webhook := config.AuditSink{
-		Name: "siem", Type: config.AuditSinkWebhook,
-		URL: "https://siem.example.com/osapi", Secret: "secret://default/audit-hook",
+	webhook := func(cfg map[string]any) config.AuditSink {
+		return config.AuditSink{Name: "siem", Type: "webhook", Config: cfg}
+	}
+	hook := map[string]any{
+		"url": "https://siem.example.com/osapi", "secret": "secret://default/audit-hook",
 	}
 	syslog := config.AuditSink{
-		Name: "logs", Type: config.AuditSinkSyslog, Address: "syslog.example.com:6514",
+		Name: "logs", Type: "syslog", Config: map[string]any{"address": "syslog.example.com:6514"},
 	}
 	key := func(suffix string) string { return "controller.audit.sinks[0]" + suffix }
 	tests := []struct {
@@ -88,13 +92,13 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 	}{
 		{
 			name:   "when each sink is valid there is no problem",
-			sinks:  []config.AuditSink{webhook, syslog},
+			sinks:  []config.AuditSink{webhook(hook), syslog},
 			stream: "AUDIT",
 		},
 		{
 			name: "when two sinks have one name the second names the first",
 			sinks: []config.AuditSink{
-				webhook,
+				webhook(hook),
 				func() config.AuditSink { x := syslog; x.Name = "siem"; return x }(),
 			},
 			stream: "AUDIT",
@@ -112,79 +116,134 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 			}},
 		},
 		{
-			name: "when a webhook has no URL and its secret is a value it says so",
-			sinks: []config.AuditSink{
-				{Name: "siem", Type: config.AuditSinkWebhook, Secret: "hunter2"},
-			},
+			name:   "when a sink has a type that the build does not have it names the types",
+			sinks:  []config.AuditSink{{Name: "elk", Type: "acme.elk"}},
 			stream: "AUDIT",
 			want: []config.Problem{
 				{
-					Rule: config.RuleSink, Key: key(".url"),
-					Message: "is empty: a webhook needs the HTTPS URL that it posts to",
+					Rule:    config.RuleSink,
+					Key:     key(".type"),
+					Message: `"acme.elk" is not a sink type of this build: the types are syslog, webhook`,
+				},
+			},
+		},
+		{
+			name: "when a config block has a key that its type does not have it names the key",
+			sinks: []config.AuditSink{{
+				Name: "logs", Type: "syslog",
+				Config: map[string]any{"address": "syslog.example.com:6514", "url": "https://x"},
+			}},
+			stream: "AUDIT",
+			want: []config.Problem{{
+				Rule: config.RuleSink, Key: key(".config"),
+				Message: "the type syslog has no setting url",
+			}},
+		},
+		{
+			name:   "when a webhook has no URL and its secret is a value the rule and the check say so",
+			sinks:  []config.AuditSink{webhook(map[string]any{"secret": "hunter2"})},
+			stream: "AUDIT",
+			want: []config.Problem{
+				{
+					Rule: config.RuleSink, Key: key(".config.url"),
+					Message: `breaks its rule "required"`,
 				},
 				{
 					Rule: config.RuleSink,
-					Key:  key(".secret"),
-					Message: "is not a reference: give secret://<vault>/<key>, so that the key of " +
+					Key:  key(".config"),
+					Message: "secret is not a reference: give secret://<vault>/<key>, so that the key of " +
 						"the signature is in a vault and not in the config file",
 				},
 			},
 		},
 		{
 			name: "when a webhook posts over plain HTTP it is refused",
-			sinks: []config.AuditSink{func() config.AuditSink {
-				x := webhook
-				x.URL = "http://siem.example.com/osapi"
-				return x
-			}()},
+			sinks: []config.AuditSink{webhook(map[string]any{
+				"url": "http://siem.example.com/osapi", "secret": "secret://default/audit-hook",
+			})},
 			stream: "AUDIT",
 			want: []config.Problem{{
-				Rule: config.RuleSink, Key: key(".url"),
-				Message: "is not an https:// URL: a webhook sends the log only over TLS",
+				Rule: config.RuleSink, Key: key(".config"),
+				Message: "url is not an https:// URL: a webhook sends the log only over TLS",
 			}},
 		},
 		{
-			name: "when a webhook URL has a user and the webhook has an address both are refused",
-			sinks: []config.AuditSink{func() config.AuditSink {
-				x := webhook
-				x.URL = "https://ops:pw@siem.example.com/osapi"
-				x.Address = "siem.example.com:443"
-				return x
-			}()},
+			name: "when a webhook URL has a user it is refused",
+			sinks: []config.AuditSink{webhook(map[string]any{
+				"url":    "https://ops:pw@siem.example.com/osapi",
+				"secret": "secret://default/audit-hook",
+			})},
 			stream: "AUDIT",
 			want: []config.Problem{
 				{
 					Rule:    config.RuleSink,
-					Key:     key(".url"),
-					Message: "has a user: a webhook signs each batch with its secret, and a URL keeps no secret",
-				},
-				{
-					Rule: config.RuleSink, Key: key(".address"),
-					Message: "is set: a webhook takes a URL, not an address",
+					Key:     key(".config"),
+					Message: "url has a user: a webhook signs each batch with its secret, and a URL keeps no secret",
 				},
 			},
 		},
 		{
-			name: "when a syslog sink has no address, a URL and a secret each is refused",
+			name: "when a reference in a config block names a vault that the config does not have it says so",
+			sinks: []config.AuditSink{webhook(map[string]any{
+				"url": "https://siem.example.com/osapi", "secret": "secret://other/audit-hook",
+			})},
+			stream: "AUDIT",
+			want: []config.Problem{
+				{
+					Rule:    config.RuleSink,
+					Key:     key(".config"),
+					Message: `has secret://other/audit-hook: the vault "other" is not in controller.secrets.vaults`,
+				},
+			},
+		},
+		{
+			name: "when a reference in a config block does not parse it says so",
+			sinks: []config.AuditSink{webhook(map[string]any{
+				"url": "https://siem.example.com/osapi", "secret": "secret://default",
+			})},
+			stream: "AUDIT",
+			want: []config.Problem{{
+				Rule: config.RuleSink, Key: key(".config"),
+				Message: "secret://default: a reference is secret://<vault>/<key>, with a vault " +
+					"name of 1 to 64 letters, digits, - or _",
+			}},
+		},
+		{
+			name: "when a list of a config block has a reference to a vault that is not there it says so",
 			sinks: []config.AuditSink{{
-				Name: "logs", Type: config.AuditSinkSyslog,
-				URL: "https://syslog.example.com", Secret: "secret://default/x",
+				Name: "logs", Type: "syslog", Config: map[string]any{
+					"address": "syslog.example.com:6514", "extra": []any{"secret://other/x", 1},
+				},
 			}},
 			stream: "AUDIT",
 			want: []config.Problem{
 				{
-					Rule: config.RuleSink, Key: key(".address"),
-					Message: "is empty: a syslog sink needs the host and the port of its server",
+					Rule:    config.RuleSink,
+					Key:     key(".config"),
+					Message: `has secret://other/x: the vault "other" is not in controller.secrets.vaults`,
 				},
 				{
-					Rule: config.RuleSink, Key: key(".url"),
-					Message: "is set: a syslog sink takes an address, not a URL",
-				},
-				{
-					Rule: config.RuleSink, Key: key(".secret"),
-					Message: "is set: only a webhook signs what it sends",
+					Rule: config.RuleSink, Key: key(".config"),
+					Message: "the type syslog has no setting extra",
 				},
 			},
+		},
+		{
+			name:   "when a sink has no type only the rule of the type says so",
+			sinks:  []config.AuditSink{{Name: "logs"}},
+			stream: "AUDIT",
+			want: []config.Problem{{
+				Rule: config.RuleValue, Key: key(".type"), Message: `breaks its rule "required"`,
+			}},
+		},
+		{
+			name:   "when a syslog sink has no address the rule says so",
+			sinks:  []config.AuditSink{{Name: "logs", Type: "syslog"}},
+			stream: "AUDIT",
+			want: []config.Problem{{
+				Rule: config.RuleSink, Key: key(".config.address"),
+				Message: `breaks its rule "required"`,
+			}},
 		},
 		{
 			name:   "when a wait, the timeout and retry_min are 0 each is refused",
@@ -249,9 +308,14 @@ func (s *SinksPublicTestSuite) TestSinkKeys() {
 			want: "The name of the sink, which also names its consumer of the audit stream.",
 		},
 		{
-			name: "when a sink has a TLS block its keys are under tls",
-			key:  "controller.audit.sinks[].tls.ca_file",
+			name: "when a type has a TLS block its keys are under config, with the type",
+			key:  "controller.audit.sinks[].config.tls.ca_file",
 			want: "A PEM certificate to trust besides the system's roots",
+		},
+		{
+			name: "when a type has a key it is under config, with the type",
+			key:  "controller.audit.sinks[].config.url",
+			want: "Type webhook: The HTTPS URL that the webhook posts each batch to.",
 		},
 	}
 

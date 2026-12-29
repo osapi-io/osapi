@@ -29,10 +29,10 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // auditStreams is the part of a NATS client that the audit store uses.
@@ -73,7 +73,7 @@ func newAuditStore(
 // each sink that the config no longer names.
 func newSinks(
 	log *slog.Logger,
-	nc sink.NATS,
+	nc sinks.NATS,
 	namespace string,
 	stateBucket string,
 	cfg config.Config,
@@ -81,12 +81,12 @@ func newSinks(
 	resolve config.Resolver,
 	hostname string,
 	meter metric.Meter,
-) (*sink.Runner, error) {
+) (*sinks.Runner, error) {
 	if store == nil {
 		return nil, nil
 	}
 
-	return sink.New(sink.Options{
+	return sinks.New(sinks.Options{
 		Logger:      log,
 		NATS:        nc,
 		Stream:      job.ApplyNamespaceToInfraName(namespace, cfg.NATS.Audit.Stream),

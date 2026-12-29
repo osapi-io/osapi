@@ -24,7 +24,7 @@ import (
 	"context"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/audit/sink"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // Deps is what the audit group's handlers use.
@@ -42,7 +42,7 @@ type Deps struct {
 
 // SinkStatus gives the state of each sink of the audit log.
 type SinkStatus interface {
-	Status(ctx context.Context) ([]sink.Status, error)
+	Status(ctx context.Context) ([]sinks.Status, error)
 }
 
 // Store reads entries of the audit log.

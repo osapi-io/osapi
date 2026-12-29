@@ -37,12 +37,12 @@ import (
 	"go.uber.org/mock/gomock"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit/mocks"
+	"github.com/osapi-io/osapi/internal/sinks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -685,7 +685,7 @@ func (s *MethodsPublicTestSuite) TestSinks() {
 		{
 			name: "when the controller has sinks, it answers each with its state, in order",
 			setup: func() {
-				s.sinks.EXPECT().Status(gomock.Any()).Return([]sink.Status{
+				s.sinks.EXPECT().Status(gomock.Any()).Return([]sinks.Status{
 					{
 						Name:        "siem",
 						Type:        "webhook",
@@ -859,7 +859,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:  "/api/audit/sinks",
 			token: token("audit:read"),
 			setup: func() {
-				s.sinks.EXPECT().Status(gomock.Any()).Return([]sink.Status{
+				s.sinks.EXPECT().Status(gomock.Any()).Return([]sinks.Status{
 					{
 						Name:        "logs",
 						Type:        "syslog",

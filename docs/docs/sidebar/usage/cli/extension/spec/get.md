@@ -45,6 +45,16 @@ $ osapi extension spec get
     dsl reconciler spec get has each part of the DSL.
     [38;2;138;138;138mUse: For work that runs again and again, such as a check each minute.[0m
 
+  [1msink[0m
+    A sink type of the audit log: a receiver that the controller pushes each
+    audit entry to, written on pkg/sdk/extension/sink as the built-in
+    webhook, syslog and otlp are. Its definition has a name, the struct of
+    its config block, a check of the block and the function that opens a
+    sink. A sink of controller.audit.sinks names the type, and osapi config
+    validate checks its block.
+    [38;2;138;138;138mUse: To push the audit log to a receiver that no built-in type reaches,[0m
+    [38;2;138;138;138msuch as the intake of a log store.[0m
+
   [1mcollector[0m
     A gohai extension: a collector whose fact the agent keeps next to its
     built-in facts. Its module pins gohai, and go tool gohai extension spec
@@ -78,6 +88,12 @@ With `--json`, the command prints:
           "name": "reconciler",
           "does": "A loop of the controller that makes an observed state equal to a desired state, written on pkg/sdk/extension/reconciler as a built-in is. osapi dsl reconciler spec get has each part of the DSL.",
           "when": "For work that runs again and again, such as a check each minute."
+        },
+        {
+          "kind": "part",
+          "name": "sink",
+          "does": "A sink type of the audit log: a receiver that the controller pushes each audit entry to, written on pkg/sdk/extension/sink as the built-in webhook, syslog and otlp are. Its definition has a name, the struct of its config block, a check of the block and the function that opens a sink. A sink of controller.audit.sinks names the type, and osapi config validate checks its block.",
+          "when": "To push the audit log to a receiver that no built-in type reaches, such as the intake of a log store."
         },
         {
           "kind": "part",

@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package sink_test
+package sinks_test
 
 import (
 	"bufio"
@@ -34,8 +34,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // syslogServer is a syslog receiver over TCP, or TLS with the CA file that
@@ -119,9 +119,11 @@ func (srv *syslogServer) taken() []string {
 func (srv *syslogServer) spec(
 	name string,
 ) config.AuditSink {
-	spec := config.AuditSink{Name: name, Type: config.AuditSinkSyslog, Address: srv.addr}
+	spec := config.AuditSink{
+		Name: name, Type: "syslog", Config: map[string]any{"address": srv.addr},
+	}
 	if srv.caFile != "" {
-		spec.TLS = config.ClientTLS{Enabled: true, CAFile: srv.caFile}
+		spec.Config["tls"] = map[string]any{"enabled": true, "ca_file": srv.caFile}
 	}
 
 	return spec
@@ -226,19 +228,19 @@ func (s *SyslogPublicTestSuite) TestSend() {
 			srv := newSyslogServer(s.T(), tt.withTLS)
 			spec := srv.spec("logs")
 			if tt.down {
-				spec.Address = closedAddress(s.T())
+				spec.Config["address"] = closedAddress(s.T())
 			}
 			ctx := context.Background()
 			entries := []string{`{"id":"a","seq":1}`, `{"id":"b","seq":2}`}
 			if tt.deaf {
-				spec.Address = deafAddress(s.T())
+				spec.Config["address"] = deafAddress(s.T())
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, 300*time.Millisecond)
 				defer cancel()
 				big := `{"id":"` + strings.Repeat("x", 8<<20) + `"}`
 				entries = []string{big, big}
 			}
-			err := sink.Send(ctx, spec, nil, tt.hostname, at, entries...)
+			err := sinks.Send(ctx, spec, nil, tt.hostname, at, entries...)
 			if tt.wantErr != "" {
 				s.Require().Error(err)
 				s.Contains(err.Error(), tt.wantErr)

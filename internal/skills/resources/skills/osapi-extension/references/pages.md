@@ -16,6 +16,7 @@ the flags of this build.
 - [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
 - [`osapi client node`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node)
 - [`osapi cluster apply`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply)
+- [`osapi config validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/config/validate)
 - [`osapi dsl behavior list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/list)
 - [`osapi dsl behavior spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/spec/get)
 - [`osapi dsl endpoint spec get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/spec/get)

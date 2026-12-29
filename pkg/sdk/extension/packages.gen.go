@@ -1736,5 +1736,46 @@ func Packages() []PackageSpec {
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/reconciler",
 		Synopsis: "Package reconciler is the DSL of an osapi reconciler: a loop that makes the observed state of osapi equal to a desired state.",
+	}, {
+		Doc:  "Package sink is the DSL of a sink type of the audit log: a receiver that\nthe controller pushes each audit entry to, such as a webhook, a syslog\nserver or an OTLP log receiver. A sink of controller.audit.sinks names\nits type and has the config block of the type. osapi gives each sink a\ndurable consumer of the audit stream, the retries, the backlog, a\nreconciler, the spans and the metrics: a type only sends a batch.\n\nThe built-in types of osapi are written with this package:\n\n\tvar Sink = sink.Register(sink.Define(\n\t\t\"acme.relay\", \"Posts each batch to the relay of Acme.\",\n\t\tcheck, // func(cfg Config) error, or nil\n\t\topen,  // func(cfg Config, env sink.Env) (sink.Sender, error)\n\t))\n\nConfig is the struct of the config block. Each field has a mapstructure\nname, a doc tag and its validate rules, which osapi config validate and\nosapi cluster validate check. The name of a built-in type has no dot. The\nname of the type of an extension is <vendor>.<name>.",
+		Name: "sink",
+		Names: []NameSpec{{
+			Decl: "type Entry struct {\n\t// Seq is the sequence of the entry in the audit stream. A receiver\n\t// drops an entry that it got again by the id in JSON.\n\tSeq uint64\n\t// Time is the time of the entry.\n\tTime time.Time\n\t// Action is what the entry did: its action, such as agent.admit, or the\n\t// operation ID of a request through the API, such as PutNodeHostname.\n\tAction string\n\t// JSON is the entry as the stream keeps it, with seq.\n\tJSON []byte\n}",
+			Doc:  "Entry is one audit entry as a sink gets it.",
+			Kind: "type",
+			Name: "Entry",
+		}, {
+			Decl: "type Env struct {\n\t// Name is the name of the sink in controller.audit.sinks.\n\tName string\n\t// Hostname is the host of the controller.\n\tHostname string\n\t// Secret reads the value of a reference, secret://<vault>/<key>. Read\n\t// it for each batch, so a new value takes effect at the next batch, and\n\t// put it in no error.\n\tSecret func(ctx context.Context, ref string) ([]byte, error)\n}",
+			Doc:  "Env is what osapi gives a type when it opens a sink.",
+			Kind: "type",
+			Name: "Env",
+		}, {
+			Decl: "type Sender struct {\n\t// Destination is where the sink sends, for a person: a URL with no\n\t// user and no query, or an address. It has no secret.\n\tDestination string\n\t// Send sends one batch, oldest first, before ctx ends. An error is a\n\t// batch that the receiver did not take: osapi tries it again.\n\tSend func(ctx context.Context, batch []Entry) error\n}",
+			Doc:  "Sender is one open sink.",
+			Kind: "type",
+			Name: "Sender",
+		}, {
+			Decl: "type Sink struct {\n\t// contains filtered or unexported fields\n}",
+			Doc:  "Sink is a defined sink type. Define makes one, and Register adds it to osapi.",
+			Kind: "type",
+			Name: "Sink",
+		}, {
+			Decl: "func Define[C any](name string, does string, check func(cfg C) error, open func(cfg C, env Env) (Sender, error)) *Sink",
+			Doc:  "Define makes a sink type with its name, a sentence that says what it does, check and open. check, when it is not nil, gives each problem of a config block that its struct rules cannot give, joined with errors.Join. open makes the sender of one sink from its config block. It does not connect: Send does.",
+			Kind: "func",
+			Name: "Define",
+		}, {
+			Decl: "func Register(s *Sink) *Sink",
+			Doc:  "Register adds s to osapi and returns it, so that a package defines and registers its type in one statement, in init: var Sink = sink.Register(sink.Define(...)) A second type with the same name stops the start of osapi with an error that names the two packages.",
+			Kind: "func",
+			Name: "Register",
+		}, {
+			Decl: "func (*Sink).Name() string",
+			Doc:  "Name is the name of the type, such as webhook.",
+			Kind: "method",
+			Name: "Sink.Name",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/sink",
+		Synopsis: "Package sink is the DSL of a sink type of the audit log: a receiver that the controller pushes each audit entry to, such as a webhook, a syslog server or an OTLP log receiver.",
 	}}
 }

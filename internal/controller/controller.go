@@ -33,7 +33,6 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
@@ -48,6 +47,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/sinks"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -64,7 +64,7 @@ type Controller struct {
 	heartbeat     *heartbeat.Heartbeat
 	// sinks push the audit log to controller.audit.sinks, or are nil when
 	// the controller keeps no audit log.
-	sinks *sink.Runner
+	sinks *sinks.Runner
 }
 
 // Option changes how New makes the controller.
@@ -332,7 +332,7 @@ func newController(
 // controller keeps no audit log: a nil runner in the interface would not be
 // nil.
 func sinkStatus(
-	sinks *sink.Runner,
+	sinks *sinks.Runner,
 ) auditEndpoint.SinkStatus {
 	if sinks == nil {
 		return nil
@@ -344,7 +344,7 @@ func sinkStatus(
 // sinkConditions are the conditions of sinks, or none when the controller
 // keeps no audit log.
 func sinkConditions(
-	sinks *sink.Runner,
+	sinks *sinks.Runner,
 ) func(ctx context.Context) []job.Condition {
 	if sinks == nil {
 		return nil

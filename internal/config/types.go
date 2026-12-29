@@ -455,7 +455,7 @@ type ControllerExtensions struct {
 // writer of the log.
 type ControllerAudit struct {
 	// Sinks are the sinks, each with its name, type and destination.
-	Sinks []AuditSink `mapstructure:"sinks" validate:"dive" doc:"The sinks that the controller pushes each audit entry to, each with name, type (webhook or syslog), url or address, secret and tls." choice:"each sink that the controller pushes the log to; empty pushes none"`
+	Sinks []AuditSink `mapstructure:"sinks" validate:"dive" doc:"The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type." choice:"each sink that the controller pushes the log to; empty pushes none"`
 	// Batch is the most entries in one delivery, and the most entries that
 	// a sink has on its way at one time.
 	Batch int `mapstructure:"batch" validate:"min=1,max=1000" doc:"The most audit entries in one delivery to a sink."`
@@ -473,32 +473,15 @@ type ControllerAudit struct {
 	Behind int `mapstructure:"behind" validate:"min=1" doc:"The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind."`
 }
 
-// The types of an audit sink.
-const (
-	// AuditSinkWebhook posts each batch to an HTTPS URL, signed with the
-	// secret.
-	AuditSinkWebhook = "webhook"
-	// AuditSinkSyslog sends each entry to a syslog server, as RFC 5424 over
-	// TCP, or TLS with tls.enabled.
-	AuditSinkSyslog = "syslog"
-)
-
-// AuditSink is one sink of controller.audit.sinks.
+// AuditSink is one sink of controller.audit.sinks: its name, its type, and
+// the config block of its type.
 type AuditSink struct {
 	// Name names the sink and its consumer of the audit stream.
 	Name string `mapstructure:"name" validate:"required,nats_name" doc:"The name of the sink, which also names its consumer of the audit stream."`
-	// Type is webhook or syslog.
-	Type string `mapstructure:"type" validate:"required,oneof=webhook syslog" doc:"The type of the sink: webhook or syslog."`
-	// URL is the HTTPS URL that a webhook posts to.
-	URL string `mapstructure:"url" validate:"omitempty,http_url" doc:"The HTTPS URL that a webhook posts each batch to." choice:"set for a webhook"`
-	// Address is the host and the port of a syslog server.
-	Address string `mapstructure:"address" validate:"omitempty,hostname_port" doc:"The host and the port of a syslog server, such as syslog.example.com:6514." choice:"set for a syslog sink"`
-	// Secret signs each batch of a webhook. It is a reference,
-	// secret://<vault>/<key>, and never the secret itself.
-	Secret string `mapstructure:"secret" mask:"password" doc:"The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch of a webhook, which the header X-Osapi-Signature carries." choice:"set for a webhook"`
-	// TLS is the TLS of the connection. A webhook always uses TLS; a syslog
-	// sink uses it with enabled.
-	TLS ClientTLS `mapstructure:"tls" doc:"The TLS of the connection to the sink. A webhook always uses TLS. A syslog sink uses TLS with enabled."`
+	// Type is a registered sink type, such as webhook.
+	Type string `mapstructure:"type" validate:"required" doc:"The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension."`
+	// Config is the config block of the type.
+	Config map[string]any `mapstructure:"config" doc:"The settings of the type. The struct of the type gives its keys."`
 }
 
 // ControllerJoin is the join of an agent over NATS: where the agent reaches

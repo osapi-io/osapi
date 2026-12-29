@@ -210,9 +210,12 @@ jq -c '.items[]' audit.json > audit.jsonl
 
 ## Sinks
 
-A sink gets each audit entry from the controller, with no request. A sink is a
-webhook or a syslog server, such as the collector of a SIEM. Give the sinks in
-`controller.audit.sinks`:
+A sink gets each audit entry from the controller, with no request. The type of a
+sink sends the entries to a receiver, such as the collector of a SIEM. osapi has
+the types `webhook` and `syslog`, and an extension can add a type
+([A sink type of an extension](#a-sink-type-of-an-extension)). Give the sinks in
+`controller.audit.sinks`. Each sink has a name, a type, and the `config` block
+of its type:
 
 ```yaml
 controller:
@@ -220,14 +223,16 @@ controller:
     sinks:
       - name: siem
         type: webhook
-        url: https://siem.example.com/osapi
-        secret: secret://default/audit-webhook
+        config:
+          url: https://siem.example.com/osapi
+          secret: secret://default/audit-webhook
       - name: logs
         type: syslog
-        address: syslog.example.com:6514
-        tls:
-          enabled: true
-          ca_file: /etc/osapi/syslog-ca.pem
+        config:
+          address: syslog.example.com:6514
+          tls:
+            enabled: true
+            ca_file: /etc/osapi/syslog-ca.pem
 ```
 
 - A webhook posts to an `https://` URL. Its `secret` is a reference to a key in
@@ -239,34 +244,45 @@ controller:
   `fingerprint`, `cert_file` and `key_file`, and `server_name`.
 
 `osapi config validate` refuses a sink with no audit stream, two sinks with one
-name, a webhook with a URL that is not `https://` or that has a user, a webhook
-secret that is not a reference, and a syslog sink with no address. It also
+name, and a type that the build does not have. It refuses a key of a `config`
+block that its type does not have, a value that breaks the rule of its key, and
+each problem that the check of the type finds. For a webhook, these are a URL
+that is not `https://` or that has a user, and a secret that is not a reference.
+It refuses a reference that names a vault that the config does not have. It also
 refuses a `wait`, `timeout` or `retry_min` of 0, and a `retry_max` below
-`retry_min`.
+`retry_min`. `osapi cluster validate` does the same checks.
 
 <!-- osapi:config controller.audit -->
 
-| Key                                                 | Type   | Default                                                                            | Environment                        | Description                                                                                                                                                      |
-| --------------------------------------------------- | ------ | ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controller.audit.sinks`                            | list   | none: each sink that the controller pushes the log to; empty pushes none           | `OSAPI_CONTROLLER_AUDIT_SINKS`     | The sinks that the controller pushes each audit entry to, each with name, type (webhook or syslog), url or address, secret and tls.                              |
-| `controller.audit.batch`                            | int    | `100`                                                                              | `OSAPI_CONTROLLER_AUDIT_BATCH`     | The most audit entries in one delivery to a sink.                                                                                                                |
-| `controller.audit.wait`                             | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_WAIT`      | How long one read of the audit stream for a sink waits for a new entry (Go duration).                                                                            |
-| `controller.audit.timeout`                          | string | `10s`                                                                              | `OSAPI_CONTROLLER_AUDIT_TIMEOUT`   | The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this.         |
-| `controller.audit.retry_min`                        | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MIN` | The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure.                                                            |
-| `controller.audit.retry_max`                        | string | `5m`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MAX` | The longest wait after a delivery to a sink that failed (Go duration).                                                                                           |
-| `controller.audit.behind`                           | int    | `1000`                                                                             | `OSAPI_CONTROLLER_AUDIT_BEHIND`    | The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind.                                                                   |
-| `controller.audit.sinks[].name`                     | string | none                                                                               | none                               | The name of the sink, which also names its consumer of the audit stream.                                                                                         |
-| `controller.audit.sinks[].type`                     | string | none                                                                               | none                               | The type of the sink: webhook or syslog.                                                                                                                         |
-| `controller.audit.sinks[].url`                      | string | none: set for a webhook                                                            | none                               | The HTTPS URL that a webhook posts each batch to.                                                                                                                |
-| `controller.audit.sinks[].address`                  | string | none: set for a syslog sink                                                        | none                               | The host and the port of a syslog server, such as syslog.example.com:6514.                                                                                       |
-| `controller.audit.sinks[].secret`                   | string | none: set for a webhook                                                            | none                               | The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch of a webhook, which the header X-Osapi-Signature carries.           |
-| `controller.audit.sinks[].tls.enabled`              | bool   | none                                                                               | none                               | Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                           |
-| `controller.audit.sinks[].tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.            |
-| `controller.audit.sinks[].tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.             |
-| `controller.audit.sinks[].tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                   |
-| `controller.audit.sinks[].tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | The PEM private key of cert_file.                                                                                                                                |
-| `controller.audit.sinks[].tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | The name to check the server's certificate against, when it is not the host of the address.                                                                      |
-| `controller.audit.sinks[].tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on. |
+| Key                                                        | Type   | Default                                                                            | Environment                        | Description                                                                                                                                                                    |
+| ---------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `controller.audit.sinks`                                   | list   | none: each sink that the controller pushes the log to; empty pushes none           | `OSAPI_CONTROLLER_AUDIT_SINKS`     | The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type.                                                               |
+| `controller.audit.batch`                                   | int    | `100`                                                                              | `OSAPI_CONTROLLER_AUDIT_BATCH`     | The most audit entries in one delivery to a sink.                                                                                                                              |
+| `controller.audit.wait`                                    | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_WAIT`      | How long one read of the audit stream for a sink waits for a new entry (Go duration).                                                                                          |
+| `controller.audit.timeout`                                 | string | `10s`                                                                              | `OSAPI_CONTROLLER_AUDIT_TIMEOUT`   | The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this.                       |
+| `controller.audit.retry_min`                               | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MIN` | The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure.                                                                          |
+| `controller.audit.retry_max`                               | string | `5m`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MAX` | The longest wait after a delivery to a sink that failed (Go duration).                                                                                                         |
+| `controller.audit.behind`                                  | int    | `1000`                                                                             | `OSAPI_CONTROLLER_AUDIT_BEHIND`    | The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind.                                                                                 |
+| `controller.audit.sinks[].name`                            | string | none                                                                               | none                               | The name of the sink, which also names its consumer of the audit stream.                                                                                                       |
+| `controller.audit.sinks[].type`                            | string | none                                                                               | none                               | The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension.                          |
+| `controller.audit.sinks[].config`                          | map    | none                                                                               | none                               | The settings of the type. The struct of the type gives its keys.                                                                                                               |
+| `controller.audit.sinks[].config.address`                  | string | none                                                                               | none                               | Type syslog: The host and the port of the syslog server, such as syslog.example.com:6514.                                                                                      |
+| `controller.audit.sinks[].config.tls.enabled`              | bool   | none                                                                               | none                               | Type syslog: Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                            |
+| `controller.audit.sinks[].config.tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | Type syslog: A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.             |
+| `controller.audit.sinks[].config.tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | Type syslog: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.              |
+| `controller.audit.sinks[].config.tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | Type syslog: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                    |
+| `controller.audit.sinks[].config.tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | Type syslog: The PEM private key of cert_file.                                                                                                                                 |
+| `controller.audit.sinks[].config.tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | Type syslog: The name to check the server's certificate against, when it is not the host of the address.                                                                       |
+| `controller.audit.sinks[].config.tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Type syslog: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.  |
+| `controller.audit.sinks[].config.url`                      | string | none                                                                               | none                               | Type webhook: The HTTPS URL that the webhook posts each batch to.                                                                                                              |
+| `controller.audit.sinks[].config.secret`                   | string | none                                                                               | none                               | Type webhook: The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch, which the header X-Osapi-Signature carries.                        |
+| `controller.audit.sinks[].config.tls.enabled`              | bool   | none                                                                               | none                               | Type webhook: Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                           |
+| `controller.audit.sinks[].config.tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | Type webhook: A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.            |
+| `controller.audit.sinks[].config.tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | Type webhook: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.             |
+| `controller.audit.sinks[].config.tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | Type webhook: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                   |
+| `controller.audit.sinks[].config.tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | Type webhook: The PEM private key of cert_file.                                                                                                                                |
+| `controller.audit.sinks[].config.tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | Type webhook: The name to check the server's certificate against, when it is not the host of the address.                                                                      |
+| `controller.audit.sinks[].config.tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Type webhook: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on. |
 
 <!-- /osapi:config -->
 
@@ -338,6 +354,24 @@ host is the host of the controller, the app is `osapi` and the message ID is
 ```
 
 Syslog has no answer. Thus a batch that the TCP connection takes is delivered.
+
+### A sink type of an extension
+
+A sink type is a part of an extension, as a behavior is. Make a module with a
+sink type, and build osapi with it:
+
+```bash
+osapi extension create --name acme.relay --kind sink --module example.com/acme/osapi-relay --json
+cd acme-relay && go test ./...
+go tool osapi xbuild --with example.com/acme/osapi-relay=. -o bin/osapi --json
+bin/osapi extension get --name acme.relay --json
+```
+
+The type has a name, the struct of its `config` block, a check of the block, and
+the function that opens a sink of it. The `osapi-extension` skill has the steps.
+A sink with `type: acme.relay` then uses it. osapi gives the sink its consumer,
+its retries, its status, its spans and its metrics, as for a built-in type.
+`osapi sdk get --name sink --json` gives each name of the package of the kit.
 
 ### The status of each sink
 

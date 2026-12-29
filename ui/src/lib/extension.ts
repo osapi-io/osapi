@@ -3,9 +3,9 @@ import { ExtensionKind, type FleetExtension } from "@/sdk/gen/schemas";
 
 /**
  * partOf is the page of the part of an extension in the catalog: the page of
- * its behavior, of its endpoint group or of its reconciler. A behavior or a
- * group that the catalog of this controller does not have, and a gohai
- * collector, have none.
+ * its behavior, of its endpoint group or of its reconciler, or the Audit page,
+ * which lists the sinks, for a sink type. A behavior or a group that the
+ * catalog of this controller does not have, and a gohai collector, have none.
  */
 export function partOf(
   e: FleetExtension,
@@ -19,6 +19,8 @@ export function partOf(
       return catalog.endpoint(e.name) ? `/endpoints/${name}` : undefined;
     case ExtensionKind.reconciler:
       return `/reconcilers/${name}`;
+    case ExtensionKind.sink:
+      return "/audit";
     default:
       return undefined;
   }

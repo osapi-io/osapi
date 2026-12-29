@@ -61,14 +61,14 @@ List, describe, validate, start and generate the extensions this binary has.
 
 ### Flags (6)
 
-| FLAG            | TYPE   | VALIDATE                                              | HELP                                                                                                                             |
-| --------------- | ------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| --name          | string | required                                              | The name of the extension, &lt;vendor&gt;.&lt;name&gt;, such as acme.hello                                                       |
-| --kind          | string | required,oneof=behavior endpoint reconciler collector | The kind of the extension: behavior, endpoint, reconciler or collector                                                           |
-| --dir           | string | omitempty                                             | The directory to write, which has no go.mod (default: &lt;vendor&gt;-&lt;name&gt;)                                               |
-| --module        | string | omitempty                                             | The module path of the extension (default: example.com/&lt;vendor&gt;/osapi-&lt;name&gt;, or gohai-&lt;name&gt; for a collector) |
-| --osapi-version | string | omitempty                                             | The version of osapi that the module requires (default: the version of this osapi)                                               |
-| --osapi-path    | string | omitempty                                             | A checkout of osapi, which the module uses with a replace directive                                                              |
+| FLAG            | TYPE   | VALIDATE                                                   | HELP                                                                                                                             |
+| --------------- | ------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| --name          | string | required                                                   | The name of the extension, &lt;vendor&gt;.&lt;name&gt;, such as acme.hello                                                       |
+| --kind          | string | required,oneof=behavior endpoint reconciler sink collector | The kind of the extension: behavior, endpoint, reconciler, sink or collector                                                     |
+| --dir           | string | omitempty                                                  | The directory to write, which has no go.mod (default: &lt;vendor&gt;-&lt;name&gt;)                                               |
+| --module        | string | omitempty                                                  | The module path of the extension (default: example.com/&lt;vendor&gt;/osapi-&lt;name&gt;, or gohai-&lt;name&gt; for a collector) |
+| --osapi-version | string | omitempty                                                  | The version of osapi that the module requires (default: the version of this osapi)                                               |
+| --osapi-path    | string | omitempty                                                  | A checkout of osapi, which the module uses with a replace directive                                                              |
 
 ## [osapi extension generate](../../usage/cli/extension/generate.md)
 

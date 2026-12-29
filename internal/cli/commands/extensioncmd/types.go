@@ -31,6 +31,7 @@ const (
 	kindBehavior   = string(types.ExtensionBehavior)
 	kindEndpoint   = string(types.ExtensionEndpoint)
 	kindReconciler = string(types.ExtensionReconciler)
+	kindSink       = string(types.ExtensionSink)
 	kindCollector  = string(types.ExtensionCollector)
 )
 
@@ -141,9 +142,9 @@ type Problem struct {
 
 // CreateInput is the extension module to write.
 type CreateInput struct {
-	Name string `json:"name" validate:"required"                                              doc:"The name of the extension, <vendor>.<name>, such as acme.hello"`
-	Kind string `json:"kind" validate:"required,oneof=behavior endpoint reconciler collector" doc:"The kind of the extension: behavior, endpoint, reconciler or collector"`
-	Dir  string `json:"dir"  validate:"omitempty"                                             doc:"The directory to write, which has no go.mod (default: <vendor>-<name>)"`
+	Name string `json:"name" validate:"required"                                                   doc:"The name of the extension, <vendor>.<name>, such as acme.hello"`
+	Kind string `json:"kind" validate:"required,oneof=behavior endpoint reconciler sink collector" doc:"The kind of the extension: behavior, endpoint, reconciler, sink or collector"`
+	Dir  string `json:"dir"  validate:"omitempty"                                                  doc:"The directory to write, which has no go.mod (default: <vendor>-<name>)"`
 	// Module is the path of the module.
 	Module string `json:"module" validate:"omitempty" doc:"The module path of the extension (default: example.com/<vendor>/osapi-<name>, or gohai-<name> for a collector)"`
 	// OSAPIVersion and OSAPIPath are the osapi that the module requires.

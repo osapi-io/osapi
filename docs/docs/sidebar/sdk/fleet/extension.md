@@ -331,7 +331,7 @@ A `string`, one of `pending`, `approved`, `denied`.
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
-A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`.
 
 ### ExtensionPart
 

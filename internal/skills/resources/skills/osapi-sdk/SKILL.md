@@ -131,6 +131,10 @@ each one:
   with the permissions that `Allows` gives the reconciler, and writes an audit
   entry.
 
+- `github.com/osapi-io/osapi/pkg/sdk/extension/sink`: the DSL of a sink type of
+  the audit log. `Define` takes a check of the config block and `open`, which
+  gives the `Sender` of one sink, with `Send(ctx, batch)` of `Entry` values.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
   fails a test with each problem of a behavior, and `Problems(b)` returns them.
   `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of

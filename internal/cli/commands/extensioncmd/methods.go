@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/xbuild"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -95,6 +96,11 @@ func Get(
 		out.More = append(out.More, Step{Step: dsl + " privileges get --name " + it.Name})
 	case types.ExtensionEndpoint:
 		out.Powers = groupPowers(endpoint.Lookup(it.Name))
+	case types.ExtensionSink:
+		// A sink type has no DSL command: the config of a sink describes it.
+		out.More = append(out.More, Step{Step: "osapi config get --key controller.audit.sinks"})
+
+		return out, nil
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
@@ -260,6 +266,14 @@ func Validate(
 					Rule: g.Rule, Message: g.Message, Fix: g.Fix,
 				})
 			}
+		case types.ExtensionSink:
+			t, _ := sink.Lookup(p.Name)
+			for _, r := range sink.Validate(t) {
+				problems = append(problems, Problem{
+					Extension: p.Name, Kind: string(p.Kind),
+					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+				})
+			}
 		default:
 			for _, r := range reconciler.Validate(reconciler.Lookup(p.Name)) {
 				problems = append(problems, Problem{
@@ -380,7 +394,7 @@ func Generate(
 	if len(out.Parts) == 0 {
 		return GenerateOutput{}, fmt.Errorf(
 			"the module %s registers no part of osapi: register a behavior, an endpoint "+
-				"group or a reconciler in the init of a package of the module", module)
+				"group, a reconciler or a sink type in the init of a package of the module", module)
 	}
 	xbuildStep := Step{Step: "osapi xbuild --with " + module + "=" + dir}
 	if pkgs, err = packages(ctx, r, dir); err != nil {
@@ -418,6 +432,7 @@ func partsOf(
 		{kindBehavior, found.Behaviors},
 		{kindEndpoint, found.Groups},
 		{kindReconciler, found.Reconcilers},
+		{kindSink, found.Sinks},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

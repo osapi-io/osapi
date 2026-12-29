@@ -14,7 +14,7 @@ import (
 	reflect "reflect"
 
 	audit "github.com/osapi-io/osapi/internal/audit"
-	sink "github.com/osapi-io/osapi/internal/audit/sink"
+	sinks "github.com/osapi-io/osapi/internal/sinks"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -43,10 +43,10 @@ func (m *MockSinkStatus) EXPECT() *MockSinkStatusMockRecorder {
 }
 
 // Status mocks base method.
-func (m *MockSinkStatus) Status(ctx context.Context) ([]sink.Status, error) {
+func (m *MockSinkStatus) Status(ctx context.Context) ([]sinks.Status, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Status", ctx)
-	ret0, _ := ret[0].([]sink.Status)
+	ret0, _ := ret[0].([]sinks.Status)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

@@ -630,7 +630,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
 				cfg.Controller.Audit.Sinks = []config.AuditSink{{
-					Name: "logs", Type: config.AuditSinkSyslog, Address: "127.0.0.1:1",
+					Name: "logs", Type: "syslog", Config: map[string]any{"address": "127.0.0.1:1"},
 				}}
 				return cfg
 			},
@@ -654,7 +654,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
 				cfg.Controller.Audit.Sinks = []config.AuditSink{{
-					Name: "a.b", Type: config.AuditSinkSyslog, Address: "127.0.0.1:1",
+					Name: "a.b", Type: "syslog", Config: map[string]any{"address": "127.0.0.1:1"},
 				}}
 				return cfg
 			},

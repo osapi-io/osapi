@@ -37,6 +37,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/gen/behaviorgen"
 	// The built-in behaviors register, so a behavior of the extension that
@@ -72,6 +73,7 @@ type Parts struct {
 	Behaviors   []string `json:"behaviors"`
 	Groups      []string `json:"groups"`
 	Reconcilers []string `json:"reconcilers"`
+	Sinks       []string `json:"sinks"`
 }
 
 // Main runs one pass of the generators on the parts of the module --module,
@@ -147,7 +149,9 @@ func partsOf(
 
 		return ok
 	}
-	out := Parts{Behaviors: []string{}, Groups: []string{}, Reconcilers: []string{}}
+	out := Parts{
+		Behaviors: []string{}, Groups: []string{}, Reconcilers: []string{}, Sinks: []string{},
+	}
 	for _, b := range behavior.All() {
 		if len(b.Methods) > 0 && in(b.Methods[0].In.PkgPath()) {
 			out.Behaviors = append(out.Behaviors, b.Name)
@@ -161,6 +165,11 @@ func partsOf(
 	for _, d := range reconciler.All() {
 		if in(reconciler.RegisteredBy(d.Name)) {
 			out.Reconcilers = append(out.Reconcilers, d.Name)
+		}
+	}
+	for _, t := range sink.Types() {
+		if in(sink.RegisteredBy(t.Name)) {
+			out.Sinks = append(out.Sinks, t.Name)
 		}
 	}
 

@@ -300,7 +300,7 @@ A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
-A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`.
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`.
 
 ### FIPSMode
 

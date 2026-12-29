@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package sink
+package sinks
 
 import (
 	"bytes"
@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/sink"
 )
 
 // SignatureHeader is the header of the signature of each batch that a
@@ -46,14 +47,97 @@ const SignatureHeader = "X-Osapi-Signature"
 // the connection can be used again.
 const answerLimit = 64 << 10
 
-// webhook posts each batch to url, signed with the secret that ref names.
+// WebhookConfig is the config block of a webhook.
+type WebhookConfig struct {
+	// URL is the HTTPS URL that the webhook posts to.
+	URL string `mapstructure:"url" validate:"required,http_url" doc:"The HTTPS URL that the webhook posts each batch to."`
+	// Secret signs each batch. It is a reference, secret://<vault>/<key>,
+	// and never the secret itself.
+	Secret string `mapstructure:"secret" validate:"required" doc:"The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch, which the header X-Osapi-Signature carries."`
+	// TLS is the TLS of the connection. A webhook always uses TLS.
+	TLS config.ClientTLS `mapstructure:"tls" doc:"The TLS of the connection to the webhook, which always uses TLS."`
+}
+
+// Webhook posts each batch to an HTTPS URL, signed with a secret.
+var Webhook = sink.Register(sink.Define(
+	"webhook",
+	"Posts each batch as one JSON document to an HTTPS URL, signed with HMAC-SHA256.",
+	checkWebhook,
+	openWebhook,
+))
+
+// checkWebhook is each problem of c: a URL that is not HTTPS or that has a
+// user, and a secret that is not a reference. The struct rules refuse an
+// empty URL and an empty secret.
+func checkWebhook(
+	c WebhookConfig,
+) error {
+	var errs []error
+	u, err := url.Parse(c.URL)
+	switch {
+	case c.URL == "":
+	case err != nil || u.Scheme != "https" || u.Host == "":
+		errs = append(
+			errs,
+			errors.New("url is not an https:// URL: a webhook sends the log only over TLS"),
+		)
+	case u.User != nil:
+		errs = append(errs, errors.New(
+			"url has a user: a webhook signs each batch with its secret, and a URL keeps no secret",
+		))
+	}
+	if c.Secret != "" && !vault.IsReference(c.Secret) {
+		errs = append(errs, errors.New("secret is not a reference: give secret://<vault>/<key>, "+
+			"so that the key of the signature is in a vault and not in the config file"))
+	}
+
+	return errors.Join(errs...)
+}
+
+// openWebhook is the sender of the webhook c, with the client of its TLS. A
+// redirect would post the log and its signature to a different URL, so the
+// client follows none.
+func openWebhook(
+	c WebhookConfig,
+	env sink.Env,
+) (sink.Sender, error) {
+	// The error of a value that is not a reference would show the value,
+	// which can be the secret itself.
+	if !vault.IsReference(c.Secret) {
+		return sink.Sender{}, errors.New("the secret is not a reference, secret://<vault>/<key>")
+	}
+	if _, err := vault.ParseReference(c.Secret); err != nil {
+		return sink.Sender{}, err
+	}
+	tlsConfig, err := c.TLS.Config()
+	if err != nil {
+		return sink.Sender{}, err
+	}
+	transport, _ := http.DefaultTransport.(*http.Transport)
+	transport = transport.Clone()
+	transport.TLSClientConfig = tlsConfig
+	w := &webhook{
+		url: c.URL, destination: destination(c.URL), secret: c.Secret, env: env,
+		client: &http.Client{
+			Transport: transport,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}
+
+	return sink.Sender{Destination: w.destination, Send: w.send}, nil
+}
+
+// webhook posts each batch to url, signed with the secret that the
+// reference secret names.
 type webhook struct {
 	url string
 	// destination is url with no query, which an error and the status
 	// show.
 	destination string
-	ref         vault.Reference
-	resolve     config.Resolver
+	secret      string
+	env         sink.Env
 	client      *http.Client
 }
 
@@ -67,15 +151,15 @@ type body struct {
 // next batch. An answer other than 2xx is an error.
 func (w *webhook) send(
 	ctx context.Context,
-	batch []item,
+	batch []sink.Entry,
 ) error {
-	key, err := w.resolve(ctx, w.ref)
+	key, err := w.env.Secret(ctx, w.secret)
 	if err != nil {
 		return fmt.Errorf("read the secret of the webhook: %w", err)
 	}
 	b := body{Entries: make([]json.RawMessage, 0, len(batch))}
-	for _, it := range batch {
-		b.Entries = append(b.Entries, it.data)
+	for _, e := range batch {
+		b.Entries = append(b.Entries, e.JSON)
 	}
 	data, err := json.Marshal(b)
 	if err != nil {

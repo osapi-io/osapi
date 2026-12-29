@@ -1,0 +1,66 @@
+// Package {{.Package}} is the sink type {{.Name}} of the audit log.
+package {{.Package}}
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/sink"
+)
+
+// Config is the config block of a sink of {{.Name}}.
+type Config struct {
+	// Path is the file that the sink appends each entry to.
+	Path string `mapstructure:"path" validate:"required" doc:"The absolute path of the file that the sink appends each entry to, as one line of JSON."`
+}
+
+// Sink is the definition of {{.Name}}.
+var Sink = sink.Register(sink.Define(
+	"{{.Name}}",
+	"Appends each audit entry to a file, as one line of JSON.",
+	Check,
+	Open,
+))
+
+// Check refuses a path that is not absolute. The struct rule refuses an
+// empty path.
+func Check(
+	c Config,
+) error {
+	if c.Path != "" && !filepath.IsAbs(c.Path) {
+		return errors.New("path is not absolute: give the full path of the file")
+	}
+
+	return nil
+}
+
+// Open is the sender of a sink of c. It does not open the file: each batch
+// does.
+func Open(
+	c Config,
+	_ sink.Env,
+) (sink.Sender, error) {
+	send := func(_ context.Context, batch []sink.Entry) error {
+		var buf bytes.Buffer
+		for _, e := range batch {
+			buf.Write(e.JSON)
+			buf.WriteByte('\n')
+		}
+		f, err := os.OpenFile(c.Path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		if _, err := f.Write(buf.Bytes()); err != nil {
+			_ = f.Close()
+
+			return err
+		}
+
+		return f.Close()
+	}
+
+	return sink.Sender{Destination: c.Path, Send: send}, nil
+}
