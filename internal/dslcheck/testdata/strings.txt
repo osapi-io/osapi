@@ -420,3 +420,7 @@ behavior.RegisteredBy(name string)	identity	a name that the registry, the route 
 endpoint.RegisteredBy(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.RegisteredBy(name string)	identity	a name that the registry, the route or the command path holds
 behavior.Unregister(name string)	identity	a name that the registry, the route or the command path holds
+behavior.Confinement.Domain string	identity	an SELinux type that the policy and the unit of a call hold, which ConfinementOf makes
+behavior.Confinement.Profile string	identity	an AppArmor profile that the policy and the unit of a call hold, which ConfinementOf makes
+behavior.ConfinementOf(owner string)	identity	a name that the registry, the route or the command path holds
+behavior.ConfinementOf(program string)	program	a program name, which preflight and the fake host check
