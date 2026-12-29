@@ -32,6 +32,7 @@ const (
 	sampleStatus   = "completed"
 	sampleCreated  = "2026-01-15T09:58:12Z"
 	sampleHostname = "web-01"
+	sampleUpdated  = "2026-01-15T09:58:13Z"
 	invalidID      = "not-a-uuid"
 )
 
@@ -54,7 +55,7 @@ var (
 		HostsDone:     1,
 		HostsExpected: 1,
 		Hostname:      sampleHostname,
-		UpdatedAt:     "2026-01-15T09:58:13Z",
+		UpdatedAt:     sampleUpdated,
 		Changed:       &sampleChanged,
 		Responses: []Response{{
 			Hostname: sampleHostname, Status: sampleStatus, Changed: &sampleChanged,
@@ -70,7 +71,7 @@ var (
 		Timeline: []TimelineEvent{
 			{Timestamp: sampleCreated, Event: "submitted", Message: "job created"},
 			{Timestamp: sampleCreated, Event: "acknowledged", Hostname: sampleHostname},
-			{Timestamp: "2026-01-15T09:58:13Z", Event: sampleStatus, Hostname: sampleHostname},
+			{Timestamp: sampleUpdated, Event: sampleStatus, Hostname: sampleHostname},
 		},
 	}
 
@@ -80,8 +81,20 @@ var (
 			types.JobStatusCompleted: 1,
 			types.JobStatusFailed:    1,
 		},
+		// An item of the list has no answer, state or event of a host: only
+		// a get reads them.
 		Items: []DetailResponse{
-			sampleDetail,
+			{
+				ID:            sampleID,
+				Status:        sampleStatus,
+				Created:       sampleCreated,
+				Target:        sampleHostname,
+				Operation:     sampleDetail.Operation,
+				HostsDone:     1,
+				HostsExpected: 1,
+				Hostname:      sampleHostname,
+				UpdatedAt:     sampleUpdated,
+			},
 			{
 				ID:        "7c9e6679-7425-40de-944b-e07fc1f90ae7",
 				Status:    "failed",

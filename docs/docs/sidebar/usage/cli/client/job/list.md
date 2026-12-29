@@ -29,8 +29,8 @@ The command prints:
 ```ansi
 $ osapi client job list
 [1;38;2;0;213;255mJobs (2):[0m
-  [38;2;10;143;176mJOB ID                                [0m[38;2;10;143;176mSTATUS     [0m[38;2;10;143;176mCREATED              [0m[38;2;10;143;176mTARGET  [0m[38;2;10;143;176mOPERATION         [0m[38;2;10;143;176mDONE  [0m[38;2;10;143;176mEXPECTED  [0m[38;2;10;143;176mCHAIN[0m
-  [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  [38;2;103;234;147mcompleted[0m  [38;2;138;138;138m2026-01-15 09:58:12[0m  web-01  sysctl · update   1     1         web-01: managedfile update (changed)
+  [38;2;10;143;176mJOB ID                                [0m[38;2;10;143;176mSTATUS     [0m[38;2;10;143;176mCREATED              [0m[38;2;10;143;176mTARGET  [0m[38;2;10;143;176mOPERATION         [0m[38;2;10;143;176mDONE  [0m[38;2;10;143;176mEXPECTED[0m
+  [38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000[0m  [38;2;103;234;147mcompleted[0m  [38;2;138;138;138m2026-01-15 09:58:12[0m  web-01  sysctl · update   1     1
   [38;2;138;138;138m7c9e6679-7425-40de-944b-e07fc1f90ae7[0m  [38;2;239;68;68mfailed[0m     [38;2;138;138;138m2026-01-15 09:41:03[0m  _all    package · update  2     3
   [38;2;10;143;176mStatus counts:[0m  completed:1, failed:1
 
@@ -63,52 +63,7 @@ With `--json`, the API's response:
       "hosts_done": 1,
       "hosts_expected": 1,
       "hostname": "web-01",
-      "updated_at": "2026-01-15T09:58:13Z",
-      "changed": true,
-      "responses": [
-        {
-          "hostname": "web-01",
-          "status": "completed",
-          "changed": true,
-          "data": {
-            "changed": true,
-            "key": "net.ipv4.ip_forward"
-          },
-          "steps": [
-            {
-              "behavior": "managedfile",
-              "method": "update",
-              "changed": true,
-              "duration_ms": 1
-            }
-          ]
-        }
-      ],
-      "chain": ["web-01: managedfile update (changed)"],
-      "agent_states": [
-        {
-          "hostname": "web-01",
-          "status": "completed",
-          "duration": "184ms"
-        }
-      ],
-      "timeline": [
-        {
-          "timestamp": "2026-01-15T09:58:12Z",
-          "event": "submitted",
-          "message": "job created"
-        },
-        {
-          "timestamp": "2026-01-15T09:58:12Z",
-          "event": "acknowledged",
-          "hostname": "web-01"
-        },
-        {
-          "timestamp": "2026-01-15T09:58:13Z",
-          "event": "completed",
-          "hostname": "web-01"
-        }
-      ]
+      "updated_at": "2026-01-15T09:58:13Z"
     },
     {
       "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",

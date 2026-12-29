@@ -332,11 +332,11 @@ A `string`, one of `submitted`, `processing`, `completed`, `failed`,
 
 ### ListJobsResponse
 
-| Field          | Type                  | Description                                                                                       |
-| -------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
-| `Items`        | `[]JobDetailResponse` |                                                                                                   |
-| `StatusCounts` | `map[string]int`      | Count of all jobs by status. Derived from key names during the listing pass, with no extra reads. |
-| `TotalItems`   | `int`                 | Total number of jobs matching the filter.                                                         |
+| Field          | Type                  | Description                                                                     |
+| -------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `Items`        | `[]JobDetailResponse` |                                                                                 |
+| `StatusCounts` | `map[string]int`      | Count of the jobs of each status, from the index of the jobs on the controller. |
+| `TotalItems`   | `int`                 | Total number of jobs matching the filter.                                       |
 
 ### Step
 

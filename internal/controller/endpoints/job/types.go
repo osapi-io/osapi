@@ -68,8 +68,8 @@ type CreateJobResponse struct {
 // ListJobsResponse is a page of the job queue.
 type ListJobsResponse struct {
 	_            struct{}                `title:"Jobs"`
-	TotalItems   int                     `             json:"total_items,omitempty"   doc:"Total number of jobs matching the filter."                                                         example:"42"`
-	StatusCounts map[types.JobStatus]int `             json:"status_counts,omitempty" doc:"Count of all jobs by status. Derived from key names during the listing pass, with no extra reads."`
+	TotalItems   int                     `             json:"total_items,omitempty"   doc:"Total number of jobs matching the filter."                                       example:"42"`
+	StatusCounts map[types.JobStatus]int `             json:"status_counts,omitempty" doc:"Count of the jobs of each status, from the index of the jobs on the controller."`
 	Items        []DetailResponse        `             json:"items,omitempty"`
 }
 

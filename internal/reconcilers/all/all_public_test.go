@@ -81,6 +81,7 @@ func (s *AllPublicTestSuite) TestLoops() {
 			true,
 		},
 		{"health-metrics", reconciler.ProcessController, 15 * time.Second, time.Minute, false},
+		{"job-index", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, false},
 		{"nats-follow", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, false},
 		{"nats-heartbeat", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, true},
 		{

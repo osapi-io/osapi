@@ -274,7 +274,7 @@ components:
         status_counts:
           additionalProperties:
             type: integer
-          description: Count of all jobs by status. Derived from key names during the listing pass, with no extra reads.
+          description: Count of the jobs of each status, from the index of the jobs on the controller.
           example:
             completed: 30
             failed: 3

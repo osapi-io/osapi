@@ -1,0 +1,292 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+// IN THE SOFTWARE.
+
+package client_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/job/client"
+	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+)
+
+// stored is an entry of a watch of the job store: value at key, or a
+// delete of key when value is "". at is when the store wrote it; the zero
+// time is now.
+type stored struct {
+	key   string
+	value string
+	at    time.Time
+}
+
+// watchStore makes nc give the job store "jobs", with the TTL ttl, to the
+// watches of the index: each record, then each event. The revision of a
+// record is its place in records, so the last record is the newest job.
+func watchStore(
+	ctrl *gomock.Controller,
+	nc *jobmocks.MockNATSClient,
+	ttl time.Duration,
+	records []stored,
+	events []stored,
+) {
+	nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+		Return(&jetstream.StreamInfo{Config: jetstream.StreamConfig{MaxAge: ttl}}, nil)
+	nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(feed(ctrl, records), nil)
+	nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").Return(feed(ctrl, events), nil)
+}
+
+// feed is a watch that sends each of entries, with the count of the
+// entries after it as its delta, and stays open.
+func feed(
+	ctrl *gomock.Controller,
+	entries []stored,
+) <-chan jetstream.KeyValueEntry {
+	ch := make(chan jetstream.KeyValueEntry, len(entries))
+	for i, e := range entries {
+		op, at := jetstream.KeyValuePut, e.at
+		if e.value == "" {
+			op = jetstream.KeyValueDelete
+		}
+		if at.IsZero() {
+			at = time.Now()
+		}
+		m := jobmocks.NewMockKeyValueEntry(ctrl)
+		m.EXPECT().Key().Return(e.key).AnyTimes()
+		m.EXPECT().Value().Return([]byte(e.value)).AnyTimes()
+		m.EXPECT().Operation().Return(op).AnyTimes()
+		m.EXPECT().Revision().Return(uint64(i + 1)).AnyTimes()
+		m.EXPECT().Created().Return(at).AnyTimes()
+		m.EXPECT().Delta().Return(uint64(len(entries) - 1 - i)).AnyTimes()
+		ch <- m
+	}
+
+	return ch
+}
+
+// readRecord makes nc give value as the record of the job id to one read.
+func readRecord(
+	ctrl *gomock.Controller,
+	nc *jobmocks.MockNATSClient,
+	id string,
+	value string,
+) {
+	e := jobmocks.NewMockKeyValueEntry(ctrl)
+	e.EXPECT().Value().Return([]byte(value)).AnyTimes()
+	nc.EXPECT().KVGet(gomock.Any(), "jobs", "jobs."+id).Return(e, nil)
+}
+
+type IndexPublicTestSuite struct {
+	suite.Suite
+
+	mockCtrl *gomock.Controller
+	nc       *jobmocks.MockNATSClient
+	ctx      context.Context
+	idle     func()
+	// staleRecords and staleEvents are the watches of the records and of
+	// the events that a start of the index left open after the other watch
+	// of the start ended.
+	staleRecords, staleEvents chan jetstream.KeyValueEntry
+}
+
+// staleEntry is a put of value at key, which a stale watch sends.
+func (s *IndexPublicTestSuite) staleEntry(
+	key string,
+	value string,
+) jetstream.KeyValueEntry {
+	m := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+	m.EXPECT().Key().Return(key).AnyTimes()
+	m.EXPECT().Value().Return([]byte(value)).AnyTimes()
+	m.EXPECT().Operation().Return(jetstream.KeyValuePut).AnyTimes()
+	m.EXPECT().Revision().Return(uint64(1)).AnyTimes()
+	m.EXPECT().Created().Return(time.Now()).AnyTimes()
+	m.EXPECT().Delta().Return(uint64(0)).AnyTimes()
+
+	return m
+}
+
+func TestIndexPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(IndexPublicTestSuite))
+}
+
+func (s *IndexPublicTestSuite) SetupTest() {
+	s.mockCtrl = gomock.NewController(s.T())
+	s.nc = jobmocks.NewMockNATSClient(s.mockCtrl)
+	s.ctx = context.Background()
+	s.idle = client.SetIndexIdle(10 * time.Millisecond)
+	s.staleRecords = make(chan jetstream.KeyValueEntry)
+	s.staleEvents = make(chan jetstream.KeyValueEntry)
+}
+
+func (s *IndexPublicTestSuite) TearDownTest() {
+	s.idle()
+	s.mockCtrl.Finish()
+}
+
+func (s *IndexPublicTestSuite) newClient() *client.Client {
+	c, err := newTrusted(s.nc, &client.Options{JobsBucket: "jobs", StreamName: "JOBS"})
+	s.Require().NoError(err)
+
+	return c
+}
+
+func (s *IndexPublicTestSuite) TestFollowJobs() {
+	errNATS := errors.New("nats down")
+	tests := []struct {
+		name         string
+		setupMocks   func()
+		follows      int
+		validateFunc func(c *client.Client, err error)
+	}{
+		{
+			name: "when the watches run, a second follow starts nothing",
+			setupMocks: func() {
+				watchStore(s.mockCtrl, s.nc, time.Hour, nil, nil)
+			},
+			follows: 2,
+			validateFunc: func(_ *client.Client, err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a watch ends, the next follow reads the store again",
+			setupMocks: func() {
+				closed := make(chan jetstream.KeyValueEntry)
+				close(closed)
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(&jetstream.StreamInfo{}, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(closed, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").
+					Return(feed(s.mockCtrl, nil), nil)
+				watchStore(s.mockCtrl, s.nc, time.Hour, nil, nil)
+			},
+			follows: 1,
+			validateFunc: func(c *client.Client, err error) {
+				s.Require().NoError(err)
+				s.Eventually(func() bool { return !client.IndexRunning(c) },
+					time.Second, time.Millisecond)
+				s.NoError(c.FollowJobs(s.ctx))
+				s.True(client.IndexRunning(c))
+			},
+		},
+		{
+			name: "when the watches of an earlier start send an entry, the index takes none",
+			setupMocks: func() {
+				closed := make(chan jetstream.KeyValueEntry)
+				close(closed)
+				// The first start ends with its records, the second with its
+				// events: the watch of each that stays goes to no index.
+				for _, watches := range [][2]<-chan jetstream.KeyValueEntry{
+					{closed, s.staleEvents}, {s.staleRecords, closed},
+				} {
+					s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+						Return(&jetstream.StreamInfo{}, nil)
+					s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(watches[0], nil)
+					s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").Return(watches[1], nil)
+				}
+				watchStore(s.mockCtrl, s.nc, time.Hour, nil, nil)
+			},
+			follows: 1,
+			validateFunc: func(c *client.Client, err error) {
+				s.Require().NoError(err)
+				for range 2 {
+					s.Eventually(func() bool { return !client.IndexRunning(c) },
+						time.Second, time.Millisecond)
+					s.NoError(c.FollowJobs(s.ctx))
+				}
+				// The drain of each watch takes the second entry only after it
+				// put the first, so the first went to no index.
+				for range 2 {
+					s.staleRecords <- s.staleEntry("jobs.job-1", `{"id":"job-1"}`)
+					s.staleEvents <- s.staleEntry("status.job-1.failed.web-01.1", `{}`)
+				}
+				got, err := c.ListJobs(s.ctx, "", false, 10, 0, nil)
+				s.Require().NoError(err)
+				s.Empty(got.Jobs)
+			},
+		},
+		{
+			name: "when the ctx of a read ends before the watches give each key, the read fails",
+			setupMocks: func() {
+				s.idle = client.SetIndexIdle(time.Hour)
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(&jetstream.StreamInfo{}, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).
+					Return(make(chan jetstream.KeyValueEntry), nil).Times(2)
+			},
+			follows: 1,
+			validateFunc: func(c *client.Client, err error) {
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(s.ctx)
+				cancel()
+				_, err = c.ListJobs(ctx, "", false, 10, 0, nil)
+				s.ErrorIs(err, context.Canceled)
+				s.ErrorContains(err, "read the index of the jobs")
+			},
+		},
+		{
+			name: "when the config of the store does not read, it is the error",
+			setupMocks: func() {
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").Return(nil, errNATS)
+			},
+			follows: 1,
+			validateFunc: func(c *client.Client, err error) {
+				s.ErrorIs(err, errNATS)
+				s.ErrorContains(err, "read the config of the job store")
+				s.False(client.IndexRunning(c))
+			},
+		},
+		{
+			name: "when a watch does not start, it is the error",
+			setupMocks: func() {
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(&jetstream.StreamInfo{}, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").
+					Return(feed(s.mockCtrl, nil), nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").Return(nil, errNATS)
+			},
+			follows: 1,
+			validateFunc: func(c *client.Client, err error) {
+				s.ErrorIs(err, errNATS)
+				s.ErrorContains(err, "watch the job store")
+				s.False(client.IndexRunning(c))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.setupMocks()
+			c := s.newClient()
+			var err error
+			for range tt.follows {
+				err = c.FollowJobs(s.ctx)
+			}
+
+			tt.validateFunc(c, err)
+		})
+	}
+}

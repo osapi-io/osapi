@@ -92,6 +92,27 @@ func ExportComputeStatusFromKeyNames(
 	return orderedIDs, statuses
 }
 
+// SetIndexIdle sets how long a watch of the index waits for its first
+// entry, and returns what puts back the default.
+func SetIndexIdle(
+	d time.Duration,
+) func() {
+	old := indexIdle
+	indexIdle = d
+
+	return func() { indexIdle = old }
+}
+
+// IndexRunning tells that the watches of the index of c run.
+func IndexRunning(
+	c *Client,
+) bool {
+	c.index.mu.Lock()
+	defer c.index.mu.Unlock()
+
+	return c.index.running
+}
+
 // SetNowFn overrides nowFn for testing a rotation grace window.
 func SetNowFn(
 	fn func() time.Time,

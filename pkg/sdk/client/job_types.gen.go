@@ -233,8 +233,8 @@ type ListJobsResponse struct {
 	// Items is the property items.
 	Items []JobDetailResponse `json:"items,omitempty"`
 
-	// Count of all jobs by status. Derived from key names during the listing pass,
-	// with no extra reads.
+	// Count of the jobs of each status, from the index of the jobs on the
+	// controller.
 	StatusCounts map[string]int `json:"status_counts,omitempty"`
 
 	// Total number of jobs matching the filter.

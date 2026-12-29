@@ -78,6 +78,9 @@ type Client struct {
 	// keysMu lets one read at a time list each key of the jobs bucket; see
 	// jobKeys.
 	keysMu sync.Mutex
+	// index is the index of the jobs of the jobs bucket, which the job
+	// list, the counts, the timeline and the eviction read.
+	index jobIndex
 	// agentKeyStore verifies agent responses against the key recorded when
 	// the agent was accepted. Nil when the controller is not enforcing, in
 	// which case responses are handled exactly as they were before
