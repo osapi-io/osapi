@@ -21,9 +21,10 @@
 // Package securitypolicy writes the SELinux policy module and the AppArmor
 // profile of osapi from the declarations: the rules that let systemd make
 // the units of the root broker, the domain transitions of the programs that
-// osapi runs under NoNewPrivileges, and the domain and the profile of the
-// agent. One model of what the agent does gives both, so that the two
-// policies let the agent do the same things. Both are in enforce mode.
+// osapi runs under NoNewPrivileges, the domain and the profile of the agent,
+// and the domain and the profile of each unit of a declared call. One model
+// of what the agent or a unit does gives both, so that the two policies let
+// it do the same things. Both are in enforce mode.
 //
 //nolint:goconst // the rules of the policy
 package securitypolicy
@@ -172,6 +173,15 @@ func SELinux(
 	for _, l := range domain {
 		b.WriteString(l + "\n")
 	}
+	units, err := unitPolicy(behaviors, selinuxPlatforms, agent, selinuxUnit)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString("\n;; The domain of each unit of a declared call of the root broker: the\n")
+	b.WriteString(";; calls of one behavior that run one program share it.\n")
+	for _, l := range units {
+		b.WriteString(l + "\n")
+	}
 
 	return b.String(), nil
 }
@@ -208,6 +218,17 @@ func AppArmor(
 		b.WriteString("  " + l + "\n")
 	}
 	b.WriteString("}\n")
+	units, err := unitPolicy(behaviors, apparmorFamilies, agent, apparmorUnit)
+	if err != nil {
+		return "", err
+	}
+	if len(units) > 0 {
+		b.WriteString("\n# The profile of each unit of a declared call of the root broker: the\n")
+		b.WriteString("# calls of one behavior that run one program share it.\n")
+	}
+	for _, l := range units {
+		b.WriteString(strings.TrimRight(l, " ") + "\n")
+	}
 
 	return b.String(), nil
 }
@@ -249,7 +270,7 @@ func Problems(
 		}
 	}
 
-	return out
+	return append(out, unitProblems(behaviors, agent, problem)...)
 }
 
 // mountRules are the rules of the mount points of paths and of each

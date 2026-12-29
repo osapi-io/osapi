@@ -54,6 +54,7 @@ var pathLabels = map[string][]string{
 	"/etc/ssh":            {"sshd_key_t", "etc_t"},
 	"/etc/ssl":            {"cert_t"},
 	"/etc/timezone":       {"locale_t", "etc_t"},
+	"/home":               {"home_root_t", "user_home_dir_t", "user_home_t"},
 	"/lib":                {"lib_t"},
 	"/opt":                {"usr_t"},
 	// The /proc/<pid> of each process has the domain of the process.
@@ -230,6 +231,12 @@ var socketPeers = map[string][]string{
 	// when it made the socket, and systemd-userdbd and systemd-homed serve
 	// the others.
 	"/run/systemd/userdb": {"init_t", "kernel_t", "systemd_homed_t", "systemd_userdbd_t"},
+	// systemd serves systemctl of root on its private socket,
+	// systemd-networkd serves networkctl on its Varlink socket, and udev
+	// serves udevadm on its control socket.
+	"/run/systemd/netif":   {"systemd_networkd_t"},
+	"/run/systemd/private": {"init_t"},
+	"/run/udev/control":    {"udev_t"},
 }
 
 // labelOf are the types of p, from its longest entry in pathLabels, and the
@@ -342,6 +349,25 @@ var networkRules = map[string][]string{
 	"netlink": {
 		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr getopt setopt read write nlmsg_read)))",
 	},
+	// A change of a link, as ip link delete makes as root.
+	"netlink-admin": {
+		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr getopt setopt read write nlmsg_read nlmsg_write)))",
+	},
+}
+
+// capability2 are the capabilities whose SELinux class is capability2: the
+// number of each is 32 or more.
+var capability2 = []string{
+	"CAP_MAC_OVERRIDE", "CAP_MAC_ADMIN", "CAP_SYSLOG", "CAP_WAKE_ALARM", "CAP_BLOCK_SUSPEND",
+	"CAP_AUDIT_READ", "CAP_PERFMON", "CAP_BPF", "CAP_CHECKPOINT_RESTORE",
+}
+
+// manageRules let a program start and stop each unit, as systemctl does as
+// root: systemd checks the service class on the type of the file of the
+// unit, and the system class on itself for its status and a reload.
+var manageRules = []string{
+	"(allow osapi_agent_t systemd_unit_file_type (service (start stop status reload)))",
+	"(allow osapi_agent_t init_t (system (status reload)))",
 }
 
 // listenRules are the rules of each family of Listen. The port of the
@@ -411,6 +437,36 @@ var busRules = map[string][]string{
 func selinuxAgent(
 	rules []Rule,
 ) ([]string, []Rule, error) {
+	blocks, wrote, err := selinuxRules(rules)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// The domain and daemon attributes give systemd the signals to stop
+	// the agent and the journal the read of its /proc, as for each service
+	// of the policy.
+	lines := make([]string, 0, 4+len(blocks))
+	lines = append(lines,
+		"(type osapi_agent_t)",
+		"(roletype system_r osapi_agent_t)",
+		"(optional osapi_agent_daemon"+
+			" (typeattributeset domain (osapi_agent_t))"+
+			" (typeattributeset daemon (osapi_agent_t)))",
+		"(optional osapi_agent_entry"+
+			" (allow init_t osapi_agent_t (process (transition)))"+
+			" (allow init_t osapi_agent_t (process2 (nnp_transition nosuid_transition)))"+
+			" (allow osapi_agent_t bin_t (file (entrypoint execute getattr open read map))))",
+	)
+
+	return append(lines, blocks...), wrote, nil
+}
+
+// selinuxRules are the rules of the domain osapi_agent_t for rules, sorted,
+// and the rules that they wrote. The domain of a unit of a call has the same
+// rules, with its own name in place of osapi_agent.
+func selinuxRules(
+	rules []Rule,
+) ([]string, []Rule, error) {
 	var blocks []string
 	var wrote []Rule
 	for _, r := range rules {
@@ -454,6 +510,23 @@ func selinuxAgent(
 			wrote = append(wrote, r)
 
 			continue
+		case Capability:
+			class := "capability"
+			if slices.Contains(capability2, r.Target) {
+				class = "capability2"
+			}
+			blocks = appendNew(blocks, fmt.Sprintf("(allow osapi_agent_t self (%s (%s)))",
+				class, strings.ToLower(strings.TrimPrefix(r.Target, "CAP_"))))
+			wrote = append(wrote, r)
+
+			continue
+		case Manage:
+			for _, l := range manageRules {
+				blocks = appendNew(blocks, "(optional osapi_agent_manage "+l+")")
+			}
+			wrote = append(wrote, r)
+
+			continue
 		case Watch:
 			// A host whose policy has no watch drops only this block.
 			types, err = labelOf(r.Target)
@@ -481,6 +554,11 @@ func selinuxAgent(
 				types = []string{"bin_t"}
 			}
 		case Read, Lock, Write, Connect:
+			if r.Access == Read && r.Target == AnyPath {
+				types = []string{"file_type"}
+
+				break
+			}
 			if rest, ok := strings.CutPrefix(r.Target, "~/"); ok && r.Access == Read {
 				home, err := homeRules(rest)
 				if err != nil {
@@ -528,23 +606,7 @@ func selinuxAgent(
 	}
 	slices.Sort(blocks)
 
-	// The domain and daemon attributes give systemd the signals to stop
-	// the agent and the journal the read of its /proc, as for each service
-	// of the policy.
-	lines := make([]string, 0, 4+len(blocks))
-	lines = append(lines,
-		"(type osapi_agent_t)",
-		"(roletype system_r osapi_agent_t)",
-		"(optional osapi_agent_daemon"+
-			" (typeattributeset domain (osapi_agent_t))"+
-			" (typeattributeset daemon (osapi_agent_t)))",
-		"(optional osapi_agent_entry"+
-			" (allow init_t osapi_agent_t (process (transition)))"+
-			" (allow init_t osapi_agent_t (process2 (nnp_transition nosuid_transition)))"+
-			" (allow osapi_agent_t bin_t (file (entrypoint execute getattr open read map))))",
-	)
-
-	return append(lines, blocks...), wrote, nil
+	return blocks, wrote, nil
 }
 
 // appendNew appends each of lines that to does not have.

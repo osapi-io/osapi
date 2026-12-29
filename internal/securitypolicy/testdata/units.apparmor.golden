@@ -1,0 +1,63 @@
+
+profile osapi-call-acme.sync-rsync flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-acme.sync-rsync//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /srv/backup/*{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/rsync ix,
+  capability chown,
+  capability mac_admin,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-clock-hwclock flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-clock-hwclock//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/hwclock ix,
+  @{PROC}/sys{,/**} rwk,
+  capability sys_time,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-link-ip flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-link-ip//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/ip ix,
+  capability net_admin,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-svc-systemctl flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-svc-systemctl//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /run/systemd/private{,/**} rw,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}

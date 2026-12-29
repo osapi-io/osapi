@@ -18,11 +18,11 @@ loads the module. `osapi dsl command get --name agent policy` shows the same.
 
 ## [osapi agent policy get](../../usage/cli/agent/policy/get.md)
 
-|             |                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------- |
-| Method      | get                                                                                     |
-| Description | Print the SELinux module that osapi install loads, or the AppArmor profile of the agent |
-| Refuses     | no kind, a kind that is not a policy                                                    |
+|             |                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Method      | get                                                                                  |
+| Description | Print the SELinux module that osapi install loads, or the AppArmor profiles of osapi |
+| Refuses     | no kind, a kind that is not a policy                                                 |
 
 ### Flags (1)
 

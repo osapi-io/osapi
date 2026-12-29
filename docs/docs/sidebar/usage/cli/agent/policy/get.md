@@ -1,11 +1,11 @@
 # Get
 
-Print the SELinux module that osapi install loads, or the AppArmor profile of
-the agent.
+Print the SELinux module that osapi install loads, or the AppArmor profiles of
+osapi.
 
 It prints the module in CIL, as install writes it. semodule -i loads it with no
-compiler. With --kind apparmor, it prints the profile of the agent, which
-apparmor_parser loads.
+compiler. With --kind apparmor, it prints the profile of the agent and the
+profile of each confined call, which apparmor_parser loads.
 
 ```bash
 osapi agent policy get [flags]

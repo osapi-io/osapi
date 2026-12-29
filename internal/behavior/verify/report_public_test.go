@@ -191,8 +191,8 @@ func (s *ReportPublicTestSuite) TestRecordsScript() {
 		{
 			name: "when it runs, it reads AppArmor since the time and SELinux",
 			want: []string{
-				"--since @1765443000", "grep -F osapi-agent", "ausearch -m AVC,USER_AVC",
-				"grep -F osapi_agent_t",
+				"--since @1765443000", "grep -E 'osapi-agent|osapi-call-'",
+				"ausearch -m AVC,USER_AVC", "grep -E 'osapi_agent_t|osapi_call_[a-z0-9_]+_t'",
 			},
 		},
 	}

@@ -291,6 +291,19 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			wantNot: []string{"User=root"},
 		},
 		{
+			name: "when the policy confines the call, its unit runs in its domain and profile",
+			call: behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing(),
+			want: []string{
+				"SELinuxContext=-system_u:system_r:osapi_call_probe_timedatectl_t:s0",
+				"AppArmorProfile=-osapi-call-probe-timedatectl",
+			},
+		},
+		{
+			name:          "when the call is RootEquivalent, its unit has no domain and no profile",
+			call:          behavior.Root("docker", "ps").RootEquivalent().WritesNothing(),
+			wantPrefixNot: []string{"SELinuxContext=", "AppArmorProfile="},
+		},
+		{
 			name:    "when the call runs as root",
 			call:    behavior.Root("useradd", "x").Needs("CAP_CHOWN"),
 			want:    []string{"CapabilityBoundingSet=CAP_CHOWN", "NoNewPrivileges=yes"},

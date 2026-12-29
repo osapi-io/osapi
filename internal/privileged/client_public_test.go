@@ -308,9 +308,11 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 			wantAttrs: map[string]string{
 				"osapi.privileged.requester": "privuses", "osapi.privileged.owner": "privcall",
 				"osapi.privileged.call": "0", "process.executable.name": "netplan",
-				"process.exit.code": "2",
+				"osapi.privileged.domain": "osapi_call_privcall_netplan_t",
+				"process.exit.code":       "2",
 			},
 		},
+
 		{
 			name:      "when the method of the requester runs the call of its provider",
 			requester: "privuses", behavior: "privcall", program: "netplan",
@@ -541,6 +543,17 @@ func (s *ClientPublicTestSuite) TestDo() {
 				"osapi.privileged.call": "9", "process.executable.name": "",
 			},
 			wantErr: "grants no call 9 of privcall",
+		},
+		{
+			name: "when the call is RootEquivalent, its span names no domain",
+			req: privileged.Request{
+				Requester: "privcall", Owner: "privcall", Call: at(5), Args: []string{"ps"},
+			},
+			wantSpan: "privileged.call",
+			wantAttrs: map[string]string{
+				"process.executable.name": "docker", "osapi.privileged.domain": "",
+			},
+			wantErr: "the behavior privcall is not enabled",
 		},
 		{
 			name:     "when the requester is not a behavior",

@@ -114,6 +114,13 @@ type families struct {
 	Families []string
 }
 
+// label is SELinuxContext or AppArmorProfile, the signature (bs): whether a
+// failure to set the label is ignored, and the label.
+type label struct {
+	Ignore bool
+	Name   string
+}
+
 // msRec is MS_REC, the flag of a bind mount that includes the mounts below
 // its source.
 const msRec = 16384
@@ -189,6 +196,12 @@ func unitProperty(
 		}
 
 		return Property{Name: key, Value: mounts}, nil
+	case key == "SELinuxContext" || key == "AppArmorProfile":
+		// A - before the label ignores a failure to set it, as systemd-run
+		// reads it.
+		name, ignore := strings.CutPrefix(value, "-")
+
+		return Property{Name: key, Value: label{Ignore: ignore, Name: name}}, nil
 	case key == "RuntimeMaxSec":
 		d, err := time.ParseDuration(value)
 		if err != nil {

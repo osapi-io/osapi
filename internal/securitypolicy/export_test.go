@@ -28,3 +28,11 @@ var (
 	SELinuxFamilies  = selinuxFamilies
 	AppArmorFamilies = apparmorFamilies
 )
+
+// The renderers of the units of the calls, and the policy of each unit.
+var (
+	SELinuxUnit      = selinuxUnit
+	AppArmorUnit     = apparmorUnit
+	UnitPolicy       = unitPolicy
+	SELinuxPlatforms = selinuxPlatforms
+)
