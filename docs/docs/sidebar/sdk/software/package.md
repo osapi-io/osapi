@@ -66,7 +66,10 @@ package that installs has the name that the call gives: zypper takes it as a
 name with --name, and an install that leaves no package of that name, such as an
 install of a name that a package of another name provides, fails and names both.
 zypper and dnf do not wait for a lock that another process holds: the install
-then fails at once, and says that the package manager is busy.
+then fails at once, and says that the package manager is busy. packages is each
+package that the install changed, its dependencies too: its name, its
+architecture, and its version before and after, from a read of the package
+database before and after the install.
 
 It sends `POST /api/node/{hostname}/package`, and needs the permission
 `package:write`.
@@ -123,7 +126,8 @@ Removes the package: with apt-get remove on the Debian family, zypper remove on
 SUSE, and dnf remove on Fedora and the RHEL family. A package that is not
 installed does not change and reports changed: false. A package that the host
 needs for its services or its network is refused: NetworkManager, netplan.io,
-network-manager, systemd.
+network-manager, systemd. packages is each package that the removal changed, its
+dependencies too, as for an install.
 
 It sends `DELETE /api/node/{hostname}/package/{name}`, and needs the permission
 `package:write`.
@@ -139,6 +143,15 @@ resp, err := c.Package.Delete(ctx, target, "tree", client.PackageDeleteParams{})
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
+
+### Change
+
+| Field          | Type     | Description                                                                |
+| -------------- | -------- | -------------------------------------------------------------------------- |
+| `Architecture` | `string` | The architecture it is built for, such as amd64.                           |
+| `Name`         | `string` | The package.                                                               |
+| `NewVersion`   | `string` | Its version after the write; none for a package that the write removed.    |
+| `OldVersion`   | `string` | Its version before the write; none for a package that the write installed. |
 
 ### PackageCreateInput
 
@@ -171,6 +184,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
 | `Name`     | `string`    | The package.                                                                                                                                                                                                                                                                                                                                                         |
+| `Packages` | `[]Change`  | Each package that the write installed, removed or moved to another version, its dependencies too.                                                                                                                                                                                                                                                                    |
 | `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 
 ### RowStatus

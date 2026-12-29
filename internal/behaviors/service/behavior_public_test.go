@@ -36,7 +36,13 @@ type BehaviorPublicTestSuite struct {
 
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
+// A settle of 1 ms watches each start and restart for one read, so the
+// examples do not wait the default settle each time.
 func (s *BehaviorPublicTestSuite) TestExamples() {
+	behavior.Lookup(service.Behavior.Name()).
+		SetSettings(service.Settings{Settle: "1ms", JournalLines: 10})
+	s.T().Cleanup(func() { behavior.Lookup(service.Behavior.Name()).SetSettings(nil) })
+
 	tests := []struct {
 		name         string
 		validateFunc func()

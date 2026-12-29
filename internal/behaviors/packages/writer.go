@@ -21,8 +21,8 @@
 package packages
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -140,59 +140,77 @@ func newWriter(
 // Install runs the package manager's install, unless the package is
 // installed, at version when it is not empty. The package that it installs
 // has the name name: a package manager that installs a package of another
-// name, which provides name, fails with an error that names both.
+// name, which provides name, fails with an error that names both. It
+// reports each package that the install changed, from a read of the
+// packages before and after it.
 func (w *writer) Install(
 	ctx context.Context,
 	name string,
 	version string,
-) (bool, error) {
+) ([]Change, bool, error) {
 	if version != "" &&
 		(len(version) > 255 || !validation.PackageVersionPattern.MatchString(version)) {
-		return false, fmt.Errorf("%q is not a valid package version", version)
+		return nil, false, fmt.Errorf("%q is not a valid package version", version)
 	}
 	if err := check(name); err != nil {
-		return false, err
+		return nil, false, err
 	}
 	before, err := w.List(ctx)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if has(before, name, version) {
-		return false, nil
+		return nil, false, nil
 	}
 	target := name
 	if version != "" {
 		target = w.mgr.target(name, version)
 	}
 	if err := RunManager(ctx, w.exec, w.mgr.program, w.mgr.install(target)); err != nil {
-		return false, fmt.Errorf("install %s: %w", target, err)
+		return nil, false, fmt.Errorf("install %s: %w", target, err)
 	}
 	after, err := w.List(ctx)
 	if err != nil {
-		return true, fmt.Errorf("read the packages after the install of %s: %w", target, err)
+		return nil, true, fmt.Errorf("read the packages after the install of %s: %w", target, err)
 	}
 	if !has(after, unqualified(name), "") {
-		return true, fmt.Errorf("%s installed %s, not the package %q: name the package itself",
-			w.mgr.program, added(before, after), name)
+		return changes(
+				before,
+				after,
+			), true, fmt.Errorf(
+				"%s installed %s, not the package %q: name the package itself",
+				w.mgr.program,
+				added(before, after),
+				name,
+			)
 	}
 
-	return true, nil
+	return changes(before, after), true, nil
 }
 
 // Remove runs the package manager's remove, unless the package is not
-// installed.
+// installed. It reports each package that the removal changed, from a read
+// of the packages before and after it.
 func (w *writer) Remove(
 	ctx context.Context,
 	name string,
-) (bool, error) {
-	if installed, err := w.installed(ctx, name); err != nil || !installed {
-		return false, err
+) ([]Change, bool, error) {
+	if err := check(name); err != nil {
+		return nil, false, err
+	}
+	before, err := w.List(ctx)
+	if err != nil || !has(before, name, "") {
+		return nil, false, err
 	}
 	if err := RunManager(ctx, w.exec, w.mgr.program, w.mgr.remove(name)); err != nil {
-		return false, fmt.Errorf("remove %s: %w", name, err)
+		return nil, false, fmt.Errorf("remove %s: %w", name, err)
+	}
+	after, err := w.List(ctx)
+	if err != nil {
+		return nil, true, fmt.Errorf("read the packages after the removal of %s: %w", name, err)
 	}
 
-	return true, nil
+	return changes(before, after), true, nil
 }
 
 // kept are the packages that Remove does not take: the host needs each one
@@ -208,19 +226,6 @@ func removable(
 	return !slices.Contains(kept, unqualified(name))
 }
 
-// installed reports whether gohai finds name installed.
-func (w *writer) installed(
-	ctx context.Context,
-	name string,
-) (bool, error) {
-	_, err := w.Get(ctx, name)
-	if errors.Is(err, behavior.ErrNotFound) {
-		return false, nil
-	}
-
-	return err == nil, err
-}
-
 // has reports whether list has the package name, at version when it is not
 // empty.
 func has(
@@ -233,16 +238,18 @@ func has(
 	})
 }
 
-// The architectures of an rpm package for x86 and ARM, in 64 bits.
+// The architectures of an rpm package for x86 and ARM, in 64 bits, and of
+// a dpkg package for x86 in 64 bits.
 const (
-	archX86 = "x86_64"
-	archARM = "aarch64"
+	archX86   = "x86_64"
+	archARM   = "aarch64"
+	archAMD64 = "amd64"
 )
 
 // arches are the architectures that a package name can end with: name:arch
 // for apt-get and name.arch for dnf and zypper.
 var arches = []string{
-	"amd64", "arm64", "armhf", "i386", archX86, archARM, "i686", "noarch", "ppc64le",
+	archAMD64, "arm64", "armhf", "i386", archX86, archARM, "i686", "noarch", "ppc64le",
 	"s390x",
 }
 
@@ -279,4 +286,56 @@ func added(
 	}
 
 	return strings.Join(names, ", ")
+}
+
+// changes is each package that is in before or in after at a version that
+// the other list does not have, sorted by name: one that the write
+// installed, one that it removed, and one that it moved to another version,
+// by its name and architecture. A package with two versions installed, such
+// as a kernel, is a new version or a removed one of its own.
+func changes(
+	before []Installed,
+	after []Installed,
+) []Change {
+	key := func(p Installed) string { return p.Name + " " + p.Architecture + " " + p.Version }
+	set := func(list []Installed) map[string]bool {
+		m := make(map[string]bool, len(list))
+		for _, p := range list {
+			m[key(p)] = true
+		}
+
+		return m
+	}
+	had, have := set(before), set(after)
+	var gone []Installed
+	for _, p := range before {
+		if !have[key(p)] {
+			gone = append(gone, p)
+		}
+	}
+	var out []Change
+	for _, p := range after {
+		if had[key(p)] {
+			continue
+		}
+		c := Change{Name: p.Name, Architecture: p.Architecture, NewVersion: p.Version}
+		if i := slices.IndexFunc(gone, func(g Installed) bool {
+			return g.Name == p.Name && g.Architecture == p.Architecture
+		}); i >= 0 {
+			c.OldVersion = gone[i].Version
+			gone = slices.Delete(gone, i, i+1)
+		}
+		out = append(out, c)
+	}
+	for _, g := range gone {
+		out = append(out, Change{Name: g.Name, Architecture: g.Architecture, OldVersion: g.Version})
+	}
+	slices.SortFunc(out, func(a Change, b Change) int {
+		return cmp.Or(
+			strings.Compare(a.Name, b.Name),
+			strings.Compare(a.Architecture, b.Architecture),
+		)
+	})
+
+	return out
 }

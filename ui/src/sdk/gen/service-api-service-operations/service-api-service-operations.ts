@@ -707,7 +707,7 @@ export const getPostNodeServiceRestartUrl = (hostname: string,
 }
 
 /**
- * Restarts the service. It always changes the host. A service that osapi did not deploy is not found.
+ * Restarts the service. It always changes the host. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.
  * @summary Restart a service that osapi deployed
  */
 export const postNodeServiceRestart = async (hostname: string,
@@ -791,7 +791,7 @@ export const getPostNodeServiceStartUrl = (hostname: string,
 }
 
 /**
- * Starts the service. A service that runs does not change. A service that osapi did not deploy is not found.
+ * Starts the service. A service that runs does not change. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.
  * @summary Start a service that osapi deployed
  */
 export const postNodeServiceStart = async (hostname: string,

@@ -54,6 +54,16 @@ type Installed struct {
 
 // Result is the package after an install or a removal.
 type Result struct {
-	Name    string `json:"name"    doc:"The package"`
-	Changed bool   `json:"changed" doc:"Whether the host changed"`
+	Name     string   `json:"name"               doc:"The package"`
+	Changed  bool     `json:"changed"            doc:"Whether the host changed"`
+	Packages []Change `json:"packages,omitempty" doc:"Each package that the write installed, removed or moved to another version, its dependencies too"`
+}
+
+// Change is one package that an install or a removal changed, as the
+// package database reads before and after it.
+type Change struct {
+	Name         string `json:"name"                   doc:"The package"`
+	Architecture string `json:"architecture,omitempty" doc:"The architecture it is built for, such as amd64"`
+	OldVersion   string `json:"old_version,omitempty"  doc:"Its version before the write; none for a package that the write installed"`
+	NewVersion   string `json:"new_version,omitempty"  doc:"Its version after the write; none for a package that the write removed"`
 }

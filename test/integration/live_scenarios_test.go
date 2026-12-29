@@ -25,10 +25,13 @@ import "time"
 // liveWriteScenarios run the write methods that no example runs on a live
 // host: a signal to a process that the scenario starts, a command on an
 // agent that refuses commands, a timer of a schedule that runs its command,
-// and a reboot of a lab VM.
+// a start of a service that does not stay up, the packages that an install
+// and a removal changed, and a reboot of a lab VM.
 func liveWriteScenarios() []scenario {
 	return []scenario{
 		scheduleScenario(),
+		serviceSettleScenario(),
+		packageChangesScenario(),
 		{
 			name: "a signal stops a process that a command started", writeOp: "PROCESS",
 			steps: []step{
@@ -139,6 +142,81 @@ func liveWriteScenarios() []scenario {
 				},
 			},
 		},
+	}
+}
+
+// serviceSettleScenario deploys a service whose process fails at once, and
+// starts it. systemctl start returns, and the start watches the service for
+// behaviors.service.settle: it fails with the state of the service and the
+// newest lines of its journal.
+func serviceSettleScenario() scenario {
+	name := "osapiintdies{stamp}"
+	service := func(verb string, flags ...string) []string {
+		return append([]string{
+			"client", "node", "service", verb, "--target", "{target}", "--name", name,
+		}, append(flags, "--json")...)
+	}
+
+	return scenario{
+		name:    "a start of a service that does not stay up fails with its journal",
+		writeOp: "SERVICE",
+		steps: []step{
+			{
+				name: "deploy a service that fails at once",
+				cli: service("create", "--content", "[Unit]\nDescription=osapi int dies\n\n"+
+					"[Service]\nExecStart=/bin/sh -c 'echo osapi-int cannot start; exit 1'\n"),
+				checks: []check{{path: "results[0].changed", op: "==", want: "true"}},
+			},
+			{
+				name:    "the start fails with the state and the journal of the service",
+				cli:     service("start"),
+				anyExit: true,
+				checks: []check{
+					{path: "!all", op: "contains", want: "did not stay up: it is failed"},
+					{path: "!all", op: "contains", want: "osapi-int cannot start"},
+				},
+			},
+		},
+		cleanup: []step{{name: "delete the service", cli: service("delete")}},
+	}
+}
+
+// packageChangesScenario installs tree and removes it, as the examples of
+// package do, and checks that each reports tree in its packages: a new
+// version with no old one for the install, and an old version with no new
+// one for the removal. The versions are what the runner's index has.
+func packageChangesScenario() scenario {
+	pkg := func(verb string) []string {
+		return []string{
+			"client", "node", "package", verb, "--target", "{target}", "--name", "tree", "--json",
+		}
+	}
+
+	return scenario{
+		name:    "an install and a removal of a package report each package that changed",
+		writeOp: "PACKAGE",
+		steps: []step{
+			{name: "start from no tree", cli: pkg("delete"), anyExit: true},
+			{
+				name: "the install reports tree with its new version",
+				cli:  pkg("create"),
+				checks: []check{
+					{path: "results[0].changed", op: "==", want: "true"},
+					{path: "results[0].packages[name=tree].new_version", op: "nonempty"},
+					{path: "results[0].packages[name=tree].old_version", op: "empty"},
+				},
+			},
+			{
+				name: "the removal reports tree with its old version",
+				cli:  pkg("delete"),
+				checks: []check{
+					{path: "results[0].changed", op: "==", want: "true"},
+					{path: "results[0].packages[name=tree].old_version", op: "nonempty"},
+					{path: "results[0].packages[name=tree].new_version", op: "empty"},
+				},
+			},
+		},
+		cleanup: []step{{name: "remove tree", cli: pkg("delete")}},
 	}
 }
 

@@ -11091,6 +11091,38 @@
           "label": "Changed",
           "doc": "Whether the host changed",
           "kind": "value"
+        },
+        {
+          "name": "packages",
+          "label": "Packages",
+          "doc": "Each package that the write installed, removed or moved to another version, its dependencies too",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "name",
+              "label": "Name",
+              "doc": "The package",
+              "kind": "value"
+            },
+            {
+              "name": "architecture",
+              "label": "Architecture",
+              "doc": "The architecture it is built for, such as amd64",
+              "kind": "value"
+            },
+            {
+              "name": "old_version",
+              "label": "Old version",
+              "doc": "Its version before the write; none for a package that the write installed",
+              "kind": "value"
+            },
+            {
+              "name": "new_version",
+              "label": "New version",
+              "doc": "Its version after the write; none for a package that the write removed",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -11103,12 +11135,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "amd64",
+                    "name": "tree",
+                    "new_version": "2.1.1-2"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "amd64",
+                    "name": "tree",
+                    "new_version": "2.1.1-2"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11121,17 +11167,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11152,12 +11201,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "new_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "new_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11170,17 +11233,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11201,12 +11267,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "new_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "new_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11219,17 +11299,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11260,6 +11343,38 @@
           "label": "Changed",
           "doc": "Whether the host changed",
           "kind": "value"
+        },
+        {
+          "name": "packages",
+          "label": "Packages",
+          "doc": "Each package that the write installed, removed or moved to another version, its dependencies too",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "name",
+              "label": "Name",
+              "doc": "The package",
+              "kind": "value"
+            },
+            {
+              "name": "architecture",
+              "label": "Architecture",
+              "doc": "The architecture it is built for, such as amd64",
+              "kind": "value"
+            },
+            {
+              "name": "old_version",
+              "label": "Old version",
+              "doc": "Its version before the write; none for a package that the write installed",
+              "kind": "value"
+            },
+            {
+              "name": "new_version",
+              "label": "New version",
+              "doc": "Its version after the write; none for a package that the write removed",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -11272,12 +11387,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "amd64",
+                    "name": "tree",
+                    "old_version": "2.1.1-2"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "amd64",
+                    "name": "tree",
+                    "old_version": "2.1.1-2"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11290,17 +11419,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11321,12 +11453,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "old_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "old_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11339,17 +11485,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11370,12 +11519,26 @@
                 "changed": true,
                 "hostname": "web-01",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "old_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
                 "name": "tree",
+                "packages": [
+                  {
+                    "architecture": "aarch64",
+                    "name": "tree",
+                    "old_version": "2.2.1-1.fc42"
+                  }
+                ],
                 "status": "ok"
               },
               {
@@ -11388,17 +11551,20 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "changed",
+              "tree",
               "tree"
             ],
             [
               "web-02",
               "changed",
+              "tree",
               "tree"
             ]
           ],
@@ -11437,18 +11603,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "PACKAGES"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "tree"
+              "tree",
+              ""
             ],
             [
               "web-02",
               "ok",
-              "tree"
+              "tree",
+              ""
             ]
           ],
           "errors": [

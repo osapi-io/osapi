@@ -91,7 +91,10 @@ type PackageCreateInput struct {
 // package of that name, such as an install of a name that a package of another
 // name provides, fails and names both. zypper and dnf do not wait for a lock
 // that another process holds: the install then fails at once, and says that
-// the package manager is busy.
+// the package manager is busy. packages is each package that the install
+// changed, its dependencies too: its name, its architecture, and its version
+// before and after, from a read of the package database before and after the
+// install.
 //
 // It sends POST /api/node/{hostname}/package, and needs the permission
 // package:write.
@@ -152,7 +155,8 @@ type PackageDeleteParams struct {
 // on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not
 // installed does not change and reports changed: false. A package that the
 // host needs for its services or its network is refused: NetworkManager,
-// netplan.io, network-manager, systemd.
+// netplan.io, network-manager, systemd. packages is each package that the
+// removal changed, its dependencies too, as for an install.
 //
 // It sends DELETE /api/node/{hostname}/package/{name}, and needs the
 // permission package:write.

@@ -1093,7 +1093,7 @@ paths:
       x-osapi-method: enable
   /api/node/{hostname}/service/{name}/restart:
     post:
-      description: Restarts the service. It always changes the host. A service that osapi did not deploy is not found.
+      description: 'Restarts the service. It always changes the host. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.'
       operationId: PostNodeServiceRestart
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -1175,7 +1175,7 @@ paths:
       x-osapi-method: restart
   /api/node/{hostname}/service/{name}/start:
     post:
-      description: Starts the service. A service that runs does not change. A service that osapi did not deploy is not found.
+      description: 'Starts the service. A service that runs does not change. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.'
       operationId: PostNodeServiceStart
       parameters:
         - $ref: '#/components/parameters/Hostname'

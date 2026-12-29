@@ -297,8 +297,12 @@ type ServiceRestartParams struct {
 // Restart is the operation PostNodeServiceRestart: restart a service that
 // osapi deployed.
 //
-// Restarts the service. It always changes the host. A service that osapi did
-// not deploy is not found.
+// Restarts the service. It always changes the host. A service, not a socket or
+// a timer, is watched for behaviors.service.settle after systemctl returns:
+// when systemd shows it failed, or restarting after its process ended, the
+// action fails with its state and the newest lines of its journal. A service
+// whose process ended with success, such as a oneshot service, passes. A
+// service that osapi did not deploy is not found.
 //
 // It sends POST /api/node/{hostname}/service/{name}/restart, and needs the
 // permission service:execute.
@@ -327,8 +331,12 @@ type ServiceStartParams struct {
 // Start is the operation PostNodeServiceStart: start a service that osapi
 // deployed.
 //
-// Starts the service. A service that runs does not change. A service that
-// osapi did not deploy is not found.
+// Starts the service. A service that runs does not change. A service, not a
+// socket or a timer, is watched for behaviors.service.settle after systemctl
+// returns: when systemd shows it failed, or restarting after its process
+// ended, the action fails with its state and the newest lines of its journal.
+// A service whose process ended with success, such as a oneshot service,
+// passes. A service that osapi did not deploy is not found.
 //
 // It sends POST /api/node/{hostname}/service/{name}/start, and needs the
 // permission service:execute.

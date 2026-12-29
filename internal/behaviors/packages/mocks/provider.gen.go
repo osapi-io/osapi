@@ -57,12 +57,13 @@ func (mr *MockProviderMockRecorder) Get(ctx, name any) *gomock.Call {
 }
 
 // Install mocks base method.
-func (m *MockProvider) Install(ctx context.Context, name, version string) (bool, error) {
+func (m *MockProvider) Install(ctx context.Context, name, version string) ([]packages.Change, bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Install", ctx, name, version)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret0, _ := ret[0].([]packages.Change)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Install indicates an expected call of Install.
@@ -87,12 +88,13 @@ func (mr *MockProviderMockRecorder) List(ctx any) *gomock.Call {
 }
 
 // Remove mocks base method.
-func (m *MockProvider) Remove(ctx context.Context, name string) (bool, error) {
+func (m *MockProvider) Remove(ctx context.Context, name string) ([]packages.Change, bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Remove", ctx, name)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret0, _ := ret[0].([]packages.Change)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Remove indicates an expected call of Remove.

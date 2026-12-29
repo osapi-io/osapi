@@ -10158,7 +10158,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false. The package that installs has the name that the call gives: zypper takes it as a name with --name, and an install that leaves no package of that name, such as an install of a name that a package of another name provides, fails and names both. zypper and dnf do not wait for a lock that another process holds: the install then fails at once, and says that the package manager is busy.'
+      description: 'Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false. The package that installs has the name that the call gives: zypper takes it as a name with --name, and an install that leaves no package of that name, such as an install of a name that a package of another name provides, fails and names both. zypper and dnf do not wait for a lock that another process holds: the install then fails at once, and says that the package manager is busy. packages is each package that the install changed, its dependencies too: its name, its architecture, and its version before and after, from a read of the package database before and after the install.'
       operationId: PostNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -10245,7 +10245,7 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/package/{name}:
     delete:
-      description: 'Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd.'
+      description: 'Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd. packages is each package that the removal changed, its dependencies too, as for an install.'
       operationId: DeleteNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -12364,7 +12364,7 @@ paths:
       x-osapi-method: enable
   /api/node/{hostname}/service/{name}/restart:
     post:
-      description: Restarts the service. It always changes the host. A service that osapi did not deploy is not found.
+      description: 'Restarts the service. It always changes the host. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.'
       operationId: PostNodeServiceRestart
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -12446,7 +12446,7 @@ paths:
       x-osapi-method: restart
   /api/node/{hostname}/service/{name}/start:
     post:
-      description: Starts the service. A service that runs does not change. A service that osapi did not deploy is not found.
+      description: 'Starts the service. A service that runs does not change. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found.'
       operationId: PostNodeServiceStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -21358,6 +21358,23 @@ components:
         - distribution
         - version
       type: object
+    Change:
+      properties:
+        architecture:
+          description: The architecture it is built for, such as amd64
+          type: string
+        name:
+          description: The package
+          type: string
+        new_version:
+          description: Its version after the write; none for a package that the write removed
+          type: string
+        old_version:
+          description: Its version before the write; none for a package that the write installed
+          type: string
+      required:
+        - name
+      type: object
     PackageCollectionResponse:
       properties:
         job_id:
@@ -21496,6 +21513,11 @@ components:
         name:
           description: The package
           type: string
+        packages:
+          description: Each package that the write installed, removed or moved to another version, its dependencies too
+          items:
+            $ref: '#/components/schemas/Change'
+          type: array
         status:
           $ref: '#/components/schemas/RowStatus'
       required:
