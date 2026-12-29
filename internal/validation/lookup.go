@@ -65,6 +65,10 @@ const (
 	// osapi pki key rotate checks on the host of the embedded NATS server: a
 	// new key, a store that can take it, and a unit of NATS that runs.
 	RuleJetStreamNewKey = "jetstream_new_key"
+	// RuleHandLabels is the rule of the labels that a person sets on an
+	// agent: none is a key that the stored Cluster spec declares for the host
+	// of the agent, which the cluster file owns.
+	RuleHandLabels = "hand_labels"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -95,6 +99,7 @@ var unread = map[string]string{
 	RuleClusterServers: "the controller could not read the machines of NATS and of the " +
 		"controller, or the spec that it has: try again",
 	RuleJetStreamNewKey: "osapi could not read the key, the store or the unit of NATS: try again",
+	RuleHandLabels:      "the controller could not read the agent or the Cluster spec: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when

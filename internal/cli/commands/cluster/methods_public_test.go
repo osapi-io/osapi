@@ -526,8 +526,7 @@ const (
 	installNATS = "sudo -n /usr/local/bin/osapi install --json --nats " +
 		"--nats-url tls://192.0.2.10:4222"
 	installController = "sudo -n /usr/local/bin/osapi install --json --controller " +
-		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth - " +
-		"--labels group=web"
+		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth -"
 	copyKey = `sudo -n -u osapi-nats sh -c 'umask 022 && cat > "$1.new" && ` +
 		`mv -f "$1.new" "$1"' sh ` + natsTrusts
 )
@@ -1072,7 +1071,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml "+
 					"controller join token create --uses 1 --expires 10m --json --labels group=web")
 				s.Empty(s.api.puts)
-				install := "sudo -n /usr/local/bin/osapi install --json --agent --join - --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent --join -"
 				s.Contains(agent.got, install)
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
 				s.Equal("osapi binary", ctrl.stdin[upload])
@@ -2399,7 +2398,7 @@ telemetry:
 				)
 				s.Contains(
 					agent.got,
-					"sudo -n /usr/local/bin/osapi install --json --agent --labels group=web",
+					"sudo -n /usr/local/bin/osapi install --json --agent",
 				)
 				for _, cmd := range ctrl.got {
 					s.NotContains(cmd, "join token create")
@@ -2422,7 +2421,7 @@ telemetry:
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
-				install := "sudo -n /usr/local/bin/osapi install --json --agent --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent"
 				s.Contains(agent.got, install)
 				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, copySig))
 				s.Less(slices.Index(agent.got, copySig), slices.Index(agent.got, install))

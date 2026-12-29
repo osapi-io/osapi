@@ -6,6 +6,6 @@
  */
 
 /**
- * The labels of the agent, as key=value. They replace the labels of the agent's config file with the same keys. Empty removes each.
+ * The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it.
  */
 export type AgentConfigRequestLabels = {[key: string]: string};

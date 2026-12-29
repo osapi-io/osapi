@@ -91,7 +91,10 @@ Set the config of an agent.
 Sets the labels, the max jobs, the log level and the facts interval of the agent
 as the next version of its config. The agent applies them at once: it takes the
 jobs of the new labels, runs at most max jobs at the same time, logs at the
-level, collects its facts at the interval, and no restart is necessary.
+level, collects its facts at the interval, and no restart is necessary. The
+labels are the labels that a person sets. For a host of the Cluster spec, the
+config keeps the labels that the stored spec has for the host, and a key of them
+is a 400: the cluster file owns it, and osapi cluster apply changes it.
 
 It sends `PUT /api/agent/config/{hostname}`, and needs the permission
 `agent:write`.
@@ -314,12 +317,12 @@ A `string`, one of `inet`, `inet6`, `dual`.
 
 ### AgentSetconfigInput
 
-| Field           | Type                | Description                                                                                                                       |
-| --------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `FactsInterval` | `string`            | How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file.         |
-| `Labels`        | `map[string]string` | The labels of the agent, as key=value. They replace the labels of the agent's config file with the same keys. Empty removes each. |
-| `LogLevel`      | `LogLevel`          | LogLevel is the level that a process logs at, one of its Values.                                                                  |
-| `MaxJobs`       | `int`               | The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.      |
+| Field           | Type                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FactsInterval` | `string`            | How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file.                                                                                                                                                                                                                                                                                                                                               |
+| `Labels`        | `map[string]string` | The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it. |
+| `LogLevel`      | `LogLevel`          | LogLevel is the level that a process logs at, one of its Values.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `MaxJobs`       | `int`               | The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.                                                                                                                                                                                                                                                                                                                                            |
 
 ### AgentState
 

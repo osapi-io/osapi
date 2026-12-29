@@ -29,6 +29,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -51,6 +55,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -1245,4 +1250,118 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.Require().Len(steps, 1)
 		s.Equal("agent config.set (failed)", types.FormatSteps(steps[0].Steps))
 	})
+}
+
+func (s *MethodsPublicTestSuite) TestRefuseFileLabels() {
+	file := clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+	}}
+	agentOf := func() {
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").
+			Return(&job.AgentInfo{MachineID: "m-1", Hostname: "server1"}, nil)
+	}
+	tests := []struct {
+		name   string
+		labels map[string]string
+		setup  func(spec *mocks.MockSpec)
+		// status is the status of the span of the check; none is no check.
+		status       codes.Code
+		validateFunc func(error)
+	}{
+		{
+			name:   "when each key is of a person, it passes",
+			labels: map[string]string{"team": "a"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(file, uint64(4), nil)
+			},
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when a key is of the cluster file, it is refused, with the key and the file",
+			labels: map[string]string{"team": "a", "distro": "debian"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(file, uint64(4), nil)
+			},
+			status: codes.Unset,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the cluster file sets the label distro of server1: change "+
+					"it in the cluster file, then run osapi cluster apply (rule hand_labels)")
+			},
+		},
+		{
+			name:         "when the request has no labels, it passes with no read",
+			setup:        func(*mocks.MockSpec) {},
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when the agent is not there, it passes, and the handler answers 404",
+			labels: map[string]string{"distro": "debian"},
+			setup: func(*mocks.MockSpec) {
+				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, missing())
+			},
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when the agent cannot be read, it is refused",
+			labels: map[string]string{"team": "a"},
+			setup: func(*mocks.MockSpec) {
+				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, errBoom)
+			},
+			status: codes.Error,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the controller could not read the agent or the Cluster spec")
+			},
+		},
+		{
+			name:   "when the spec cannot be read, it is refused",
+			labels: map[string]string{"team": "a"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), errBoom)
+			},
+			status: codes.Error,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the controller could not read the agent or the Cluster spec")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			spec := mocks.NewMockSpec(s.ctrl)
+			tc.setup(spec)
+			d := s.deps()
+			d.Spec = spec
+			validation.RegisterLookup(validation.RuleHandLabels, agent.RefuseFileLabels(d))
+			defer validation.RegisterLookup(validation.RuleHandLabels, nil)
+			previous, recorder := otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+
+			// The check is a child span of the request.
+			request, _ := otel.Tracer("test").Start(s.ctx, "request")
+			err := validation.Check(request, agent.ConfigSetInput{
+				Hostname: "server1", Body: agent.ConfigRequest{Labels: tc.labels},
+			})
+
+			tc.validateFunc(err)
+			var checks []sdktrace.ReadOnlySpan
+			for _, sp := range recorder.Ended() {
+				if sp.Name() == "validate.hand_labels" {
+					checks = append(checks, sp)
+				}
+			}
+			if tc.labels == nil {
+				s.Empty(checks)
+
+				return
+			}
+			s.Require().Len(checks, 1)
+			s.Equal(tc.status, checks[0].Status().Code)
+		})
+	}
 }

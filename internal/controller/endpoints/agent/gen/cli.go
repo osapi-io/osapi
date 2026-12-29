@@ -106,7 +106,7 @@ var agentSetconfigCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client agent config update --hostname web-01 --labels group=web --labels dc=east --max-jobs 4 --log-level debug --facts-interval 5m",
-	Long:    "The labels replace the labels of the agent's config file with the same\nkeys. Max jobs replaces its max_jobs, the log level the level of its debug\nsetting, and the facts interval its agent.facts.interval; with none, the\nagent keeps the file's. The agent\napplies them at once, with no restart. A host that joins with a join\ntoken gets the labels of the token.",
+	Long:    "The labels replace the labels of the agent's config file with the same\nkeys. Max jobs replaces its max_jobs, the log level the level of its debug\nsetting, and the facts interval its agent.facts.interval; with none, the\nagent keeps the file's. The agent\napplies them at once, with no restart. A host that joins with a join\ntoken gets the labels of the token.\n\nFor a host of the Cluster spec, the labels that the cluster file sets for\nthe host stay, and the command refuses such a key: change it in the\ncluster file, then run `osapi cluster apply`.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("hostname")
 		labels, _ := cmd.Flags().GetStringToString("labels")
@@ -147,7 +147,7 @@ func init() {
 	_ = agentGetconfigCmd.MarkFlagRequired("hostname")
 	agentSetconfigCmd.Flags().String("hostname", "", "The hostname of the agent")
 	_ = agentSetconfigCmd.MarkFlagRequired("hostname")
-	agentSetconfigCmd.Flags().StringToString("labels", nil, "The labels of the agent, as key=value. They replace the labels of the agent's config file with the same keys. Empty removes each")
+	agentSetconfigCmd.Flags().StringToString("labels", nil, "The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it")
 	agentSetconfigCmd.Flags().Int("max-jobs", 0, "The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's")
 	agentSetconfigCmd.Flags().String("log-level", "", "The level that the agent logs at: debug, info, warn or error. Empty keeps the level of the agent's config file (debug, info, warn, error)")
 	agentSetconfigCmd.Flags().String("facts-interval", "", "How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file")

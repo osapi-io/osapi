@@ -205,6 +205,7 @@ func agentDeps(
 	}
 	if d.cluster != nil {
 		deps.Spec = d.cluster
+		registerLookup(d.log, validation.RuleHandLabels, agent.RefuseFileLabels(deps))
 	}
 
 	return deps

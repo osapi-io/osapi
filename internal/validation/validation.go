@@ -290,6 +290,7 @@ func init() {
 	// template has the lookup that package behavior gives at its start.
 	register(instance.RegisterValidationCtx(RuleTemplate, lookedUp))
 	register(instance.RegisterValidationCtx(RuleJetStreamNewKey, lookedUp))
+	register(instance.RegisterValidationCtx(RuleHandLabels, lookedUp))
 
 	// has_extension has the lookup that the controller gives at its start.
 	register(instance.RegisterValidationCtx(RuleHasExtension, lookedUp))
@@ -604,6 +605,9 @@ func init() {
 	rule.RegisterLookup(RuleClusterServers, rule.Describe(
 		"The host with nats is the machine of the NATS server, and the host with controller is "+
 			"the machine of the controller. With two hosts, the host with nats keeps its address."))
+	rule.RegisterLookup(RuleHandLabels, rule.Describe(
+		"No key is a label that the stored Cluster spec declares for the host of the agent: "+
+			"the cluster file owns it, and osapi cluster apply changes it."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -872,6 +876,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleTemplate:        refusalHint,
 	RuleHasExtension:    refusalHint,
 	RuleJetStreamNewKey: refusalHint,
+	RuleHandLabels:      refusalHint,
 	"alphanum_or_fact":  factRefHint,
 	"interface_name":    factRefHint,
 	"ip_or_fact":        factRefHint,

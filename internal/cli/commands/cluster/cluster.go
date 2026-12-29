@@ -87,7 +87,7 @@ var Group = command.Register(command.Define(
 			"runs osapi install --agent with a join token of one use, with the\n"+
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+
-			"install gets the labels and the privileged behaviors of its host, and\n"+
+			"install gets the privileged behaviors of its host, and\n"+
 			"the tracing of the file, with its TLS. With tls in the file, it first\n"+
 			"writes osapi-cluster.conf, a drop-in of the unit of NATS and of the\n"+
 			"controller, which loads the cert_file and the key_file of tls.nats and\n"+
@@ -105,10 +105,12 @@ var Group = command.Register(command.Define(
 			"run changed nothing on it: its build, its configs, its units, its\n"+
 			"drop-ins and its labels had the values of the run. A spec that is the\n"+
 			"one of the controller gets no new revision, and the output has the\n"+
-			"revision of the controller. It then reads the config that the\n"+
-			"controller keeps for the agent of each such host, and sets the labels\n"+
-			"of the file there when\n"+
-			"they differ: the agent applies them at once, with no restart. Each\n"+
+			"revision of the controller. After the spec, it reads the config that\n"+
+			"the controller keeps for the agent of each such host, and sets the\n"+
+			"labels of the file there when they differ: the agent applies them at\n"+
+			"once, with no restart. A label that a person set with osapi client\n"+
+			"agent config update stays, and a label that only the earlier spec had\n"+
+			"goes away. The config file of an agent gets no labels. Each\n"+
 			"host names its agent with hostname: two hosts with one name stop the\n"+
 			"run, and so does an agent that has neither the name nor an address of\n"+
 			"its host. For an\n"+

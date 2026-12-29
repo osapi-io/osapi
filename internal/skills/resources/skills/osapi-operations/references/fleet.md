@@ -21,6 +21,12 @@ a vault. `reported_labels` are the labels that the agent reports and that the
 controller does not count, such as a label of its `agent.labels` with a key that
 neither sets.
 
+On a host of the Cluster spec, `agent config update --labels` sets only the
+labels of a person. The labels that the cluster file sets for the host stay, and
+a key of them is a 400 that names the key and the cluster file: change it in the
+cluster file, then run `osapi cluster apply`. An update without a key of a
+person removes it, and `osapi cluster apply` keeps it.
+
 `agent get --json` has `gohai_version` and `extensions`: each extension of the
 binary of the agent, as `osapi extension list --json` gives it, with
 `sum_status`. The API compares the list with the list of the controller that

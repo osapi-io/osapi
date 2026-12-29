@@ -25,9 +25,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/go-playground/validator/v10"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
@@ -37,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -553,6 +557,39 @@ func fileLabels(
 	spec, _, err := d.Spec.Get(ctx)
 
 	return spec.LabelsOf(machineID), err
+}
+
+// RefuseFileLabels is the lookup of the rule hand_labels of the labels of a
+// config: the first key, in order, that the stored Cluster spec declares for
+// the host of the agent, which the cluster file owns. An agent that is not
+// there passes, and the handler answers 404.
+func RefuseFileLabels(
+	d Deps,
+) validation.Lookup {
+	return func(ctx context.Context, _ string, fl validator.FieldLevel) (string, error) {
+		// The rule is on the labels of ConfigRequest; omitempty skips an empty map.
+		in, _ := reflect.Indirect(fl.Top()).Interface().(ConfigSetInput)
+		labels, _ := fl.Field().Interface().(map[string]string)
+		info, err := d.Jobs.GetAgent(ctx, in.Hostname)
+		if apierr.IsMissing(err) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		file, err := fileLabels(ctx, d, info.MachineID)
+		if err != nil {
+			return "", err
+		}
+		for _, k := range slices.Sorted(maps.Keys(labels)) {
+			if _, owned := file[k]; owned {
+				return fmt.Sprintf("the cluster file sets the label %s of %s: change it in the "+
+					"cluster file, then run osapi cluster apply", k, in.Hostname), nil
+			}
+		}
+
+		return "", nil
+	}
 }
 
 // toConfig is cfg in the response.

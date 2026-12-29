@@ -459,9 +459,6 @@ func apply(
 		args = append(args, "--agent", "--join", "-")
 		stdin = []byte(join)
 	}
-	if len(h.Labels) > 0 {
-		args = append(args, "--labels", labels(h.Labels))
-	}
 	if len(h.Privileged) > 0 {
 		// With install, as the spec has it, so that a second run keeps the list.
 		args = append(args, "--privileged", strings.Join(enabledOf(h), ","))
