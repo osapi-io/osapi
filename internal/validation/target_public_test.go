@@ -899,18 +899,26 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 
 // TestLookupSpan checks that a registry read by a target check has a span
 // that says what it is for, with the target, so a trace tells it from the
-// agent.list of a job: validate.target for a rule, target.resolve for a
-// hostname. A read from the cache calls nothing, so it has no span.
+// agent.list of a job: validate.target for a rule, validate.any_agent for a
+// job of a method to _any, target.resolve for a hostname. A read from the
+// cache calls nothing, so it has no span.
 func (s *TargetPublicTestSuite) TestLookupSpan() {
 	type in struct {
 		Target string `validate:"valid_target"`
+	}
+	// method is the request of a method, whose target is its Hostname.
+	type method struct {
+		Hostname string `validate:"valid_target"`
 	}
 
 	tests := []struct {
 		name   string
 		cached bool
-		call   func(ctx context.Context)
-		want   string
+		// methodRuns is the MethodRuns of the row, or none.
+		methodRuns validation.MethodRuns
+		call       func(ctx context.Context)
+		// want is the names of the spans of the registry, in their order.
+		want   []string
 		target string
 	}{
 		{
@@ -918,7 +926,7 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 			call: func(ctx context.Context) {
 				_, _ = validation.Struct(ctx, in{Target: "web-01"})
 			},
-			want:   "validate.target",
+			want:   []string{"validate.target"},
 			target: "web-01",
 		},
 		{
@@ -926,15 +934,24 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 			call: func(ctx context.Context) {
 				_, _ = validation.Struct(ctx, in{Target: "_all"})
 			},
-			want:   "validate.target",
+			want:   []string{"validate.target"},
 			target: "_all",
+		},
+		{
+			name:       "when a rule validates _any for a method opens validate.any_agent",
+			methodRuns: linuxProbe,
+			call: func(ctx context.Context) {
+				_, _ = validation.Struct(ctx, method{Hostname: "_any"})
+			},
+			want:   []string{"validate.target", "validate.any_agent"},
+			target: "_any",
 		},
 		{
 			name: "when a hostname is resolved opens target.resolve",
 			call: func(ctx context.Context) {
 				_ = validation.ResolveTarget(ctx, "web-01")
 			},
-			want:   "target.resolve",
+			want:   []string{"target.resolve"},
 			target: "web-01",
 		},
 		{
@@ -953,6 +970,7 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 					return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
 				},
 			)
+			validation.RegisterMethodRuns(tc.methodRuns)
 			if tc.cached {
 				_, _ = validation.Struct(context.Background(), in{Target: "web-01"})
 			}
@@ -972,14 +990,12 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 					lookups = append(lookups, sp)
 				}
 			}
-			if tc.want == "" {
-				s.Empty(lookups)
-				return
+			s.Require().Len(lookups, len(tc.want))
+			for i, sp := range lookups {
+				s.Equal(tc.want[i], sp.Name())
+				s.Equal(request.SpanContext().SpanID(), sp.Parent().SpanID())
+				s.Contains(sp.Attributes(), attribute.String("osapi.target", tc.target))
 			}
-			s.Require().Len(lookups, 1)
-			s.Equal(tc.want, lookups[0].Name())
-			s.Equal(request.SpanContext().SpanID(), lookups[0].Parent().SpanID())
-			s.Contains(lookups[0].Attributes(), attribute.String("osapi.target", tc.target))
 		})
 	}
 }

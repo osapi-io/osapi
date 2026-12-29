@@ -292,16 +292,17 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 
 func (s *DeadLettersPublicTestSuite) TestGetDeadLetter() {
 	tests := []struct {
-		name         string
-		validateFunc func()
+		name string
+		// validateFunc gets the dead letter in ctx, the span of a request.
+		validateFunc func(ctx context.Context)
 	}{
 		{
 			name: "a dead letter with a record has the job of its record",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.advisory(7, 70)
 				s.record(7, `{"job_id":"job-7","target":"web-01","error":"boom"}`)
 
-				got, err := s.recorded.GetDeadLetter(context.Background(), 7)
+				got, err := s.recorded.GetDeadLetter(ctx, 7)
 				s.Require().NoError(err)
 				s.Equal(uint64(7), got.Seq)
 				s.Equal("job-7", got.JobID)
@@ -312,12 +313,12 @@ func (s *DeadLettersPublicTestSuite) TestGetDeadLetter() {
 		},
 		{
 			name: "a dead letter with no record has the job of the job stream",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.advisory(7, 70)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(70)).
 					Return(&jetstream.RawStreamMsg{Data: []byte("job-7")}, nil)
 
-				got, err := s.jobs.GetDeadLetter(context.Background(), 7)
+				got, err := s.jobs.GetDeadLetter(ctx, 7)
 				s.Require().NoError(err)
 				s.Equal("job-7", got.JobID)
 				s.Nil(got.Record)
@@ -325,49 +326,68 @@ func (s *DeadLettersPublicTestSuite) TestGetDeadLetter() {
 		},
 		{
 			name: "a sequence that the stream does not have is not found",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(7)).
 					Return(nil, jetstream.ErrMsgNotFound)
 
-				_, err := s.jobs.GetDeadLetter(context.Background(), 7)
+				_, err := s.jobs.GetDeadLetter(ctx, 7)
 				s.ErrorIs(err, job.ErrNotFound)
 			},
 		},
 		{
 			name: "a message that is not an advisory is not found",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(7)).
 					Return(&jetstream.RawStreamMsg{Data: []byte("not json")}, nil)
 
-				_, err := s.jobs.GetDeadLetter(context.Background(), 7)
+				_, err := s.jobs.GetDeadLetter(ctx, 7)
 				s.ErrorIs(err, job.ErrNotFound)
 			},
 		},
 		{
 			name: "a dead letter that does not read is the error",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(7)).
 					Return(nil, errors.New("timeout"))
 
-				_, err := s.jobs.GetDeadLetter(context.Background(), 7)
+				_, err := s.jobs.GetDeadLetter(ctx, 7)
 				s.ErrorContains(err, "read dead letter 7: timeout")
 			},
 		},
 		{
 			name: "a record that does not read is the error",
-			validateFunc: func() {
+			validateFunc: func(ctx context.Context) {
 				s.advisory(7, 70)
 				s.nats.EXPECT().KVGet(gomock.Any(), "reconcile", "deadletters.7").
 					Return(nil, errors.New("timeout"))
 
-				_, err := s.recorded.GetDeadLetter(context.Background(), 7)
+				_, err := s.recorded.GetDeadLetter(ctx, 7)
 				s.ErrorContains(err, "read the record of dead letter 7: timeout")
 			},
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+
+			ctx, req := otel.Tracer("test").Start(context.Background(), "request")
+
+			tc.validateFunc(ctx)
+
+			req.End()
+			var span sdktrace.ReadOnlySpan
+			for _, sp := range recorder.Ended() {
+				if sp.Name() == "job.deadletter.get" {
+					span = sp
+				}
+			}
+			s.Require().NotNil(span)
+			s.Contains(attrMap(span), "osapi.seq=7")
+		})
 	}
 }
 
