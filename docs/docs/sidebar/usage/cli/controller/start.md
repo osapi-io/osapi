@@ -47,9 +47,10 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag                    | Description                                               | Default |
-| ----------------------- | --------------------------------------------------------- | ------- |
-| `--controller-api-port` | Port the REST API server listens on (controller.api.port) | `8080`  |
+| Flag                                        | Description                                                                                                                                                                                                                                                          | Default |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--controller-api-port`                     | Port the REST API server listens on (controller.api.port)                                                                                                                                                                                                            | `8080`  |
+| `--controller-extensions-separate-approver` | Refuse an approval of an extension by the subject that asked for the signature of the build, so that a second admin approves it. Off by default, because a fleet with one admin cannot then sign a build with an extension (controller.extensions.separate_approver) |         |
 
 ## Global flags
 

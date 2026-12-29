@@ -40,6 +40,6 @@ var Group = command.Register(command.Define(
 		Example("").
 		Logs(StartLogs...).
 		Example("--controller-api-port 9000").
-		Flag("controller.api.port").
+		Flag("controller.api.port", "controller.extensions.separate_approver").
 		Setup(Start),
 ))
