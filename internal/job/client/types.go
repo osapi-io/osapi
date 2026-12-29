@@ -37,8 +37,9 @@ import (
 // PKISigner signs and verifies payloads. Nil until the controller, or the
 // agent at enrollment, sets it.
 type PKISigner interface {
-	// Sign signs the given data with the signer's private key.
-	Sign(data []byte) []byte
+	// SignContext signs data with the signer's private key: through the
+	// signer process, for the controller (ADR 0044).
+	SignContext(ctx context.Context, data []byte) ([]byte, error)
 	// Fingerprint returns the SHA256 fingerprint of the signer's public key.
 	Fingerprint() string
 	// ControllerPublicKey returns the controller's public key for verifying

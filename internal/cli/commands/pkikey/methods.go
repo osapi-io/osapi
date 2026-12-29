@@ -26,12 +26,9 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
-	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/storekey"
-	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
@@ -43,6 +40,7 @@ var (
 	ErrNotMade  = errors.New("not made")
 	ErrExists   = errors.New("the key exists")
 	ErrNoCreate = errors.New("osapi pki key create does not make this key")
+	ErrNoRotate = errors.New("osapi pki key rotate does not rotate this key")
 )
 
 // List is each key of osapi on this host, with its state.
@@ -82,8 +80,11 @@ func Get(
 	k := read(d, s)
 	if k.State == StateNotMade {
 		how := "make it with osapi pki key create --name " + s.name
-		if s.typ == typeJetStream {
+		switch {
+		case s.typ == typeJetStream:
 			how = "NATS makes it at its first start"
+		case s.name == controllerName || s.typ == typeVault:
+			how = "the signer makes it at the first start of the controller"
 		}
 
 		return Key{}, fmt.Errorf("%s is not on this host: %s; %s: %w",
@@ -100,9 +101,11 @@ func Get(
 	return k, nil
 }
 
-// Create makes the key with the name. It refuses a key that is there: a new
-// key in its place is a rotation, and only a vault key rotates. It refuses
-// the JetStream key, which NATS makes at its first start.
+// Create makes the key with the name: the two keys of the agent. It refuses
+// a key that is there: a new key in its place is a rotation. It refuses the
+// JetStream key, which NATS makes at its first start, and the keys that the
+// signer holds, which the signer makes at the first start of the
+// controller.
 func Create(
 	ctx context.Context,
 	d Deps,
@@ -112,9 +115,13 @@ func Create(
 	if err != nil {
 		return CreateOutput{}, err
 	}
-	if s.typ == typeJetStream {
+	switch {
+	case s.typ == typeJetStream:
 		return CreateOutput{}, fmt.Errorf("%s: %w: NATS makes it at its first start, when "+
 			"nats.server.jetstream.key_file names a file that does not exist", s.name, ErrNoCreate)
+	case s.name == controllerName || s.typ == typeVault:
+		return CreateOutput{}, fmt.Errorf("%s: %w: the signer holds it, and makes it at the "+
+			"first start of the controller", s.name, ErrNoCreate)
 	}
 	if s.typ == typeAgentEKey {
 		// The two keys of the agent are made together.
@@ -126,7 +133,8 @@ func Create(
 	case k.State == StateOK && s.name == agentName && halfAgent(d):
 		// An agent made before it had an encryption key gets it now.
 	case k.State == StateOK:
-		return CreateOutput{}, fmt.Errorf("%s: %w: %s", s.name, ErrExists, rotateHint(s))
+		return CreateOutput{}, fmt.Errorf("%s: %w: osapi pki key rotate --name agent makes "+
+			"new keys, which the controller takes in place of the admitted ones", s.name, ErrExists)
 	default:
 		return CreateOutput{}, fmt.Errorf(
 			"%s is %s: osapi does not replace a key that it cannot read",
@@ -134,47 +142,14 @@ func Create(
 			k.State,
 		)
 	}
-	switch s.typ {
-	case typeSigning:
-		opts := []pki.Option{}
-		if s.name == agentName {
-			opts = append(opts, pki.WithEncryptionKey())
-		} else {
-			opts = append(opts, pki.WithAdminRead())
-		}
-		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
-			return CreateOutput{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
-		}
-	default:
-		if s.file == "" {
-			return CreateOutput{}, fmt.Errorf(
-				"vault %q has no key_file: set it to the file to write, "+
-					"or put the key in its key_env",
-				strings.TrimPrefix(s.name, vaultPrefix),
-			)
-		}
-		if _, err := natsvault.CreateKey(ctx, d.FS, s.file); err != nil {
-			return CreateOutput{}, fmt.Errorf("%s: %w", s.name, err)
-		}
+	if err := pki.New(d.FS, s.dir, s.prefix, pki.WithEncryptionKey()).
+		LoadOrGenerate(ctx); err != nil {
+		return CreateOutput{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
 	}
 	k := read(d, s)
 	audit.RecordLocal(ctx, d.Audit, "key.create", s.name, summary(k))
 
-	return CreateOutput{Key: k, Next: createNext(s)}, nil
-}
-
-// createNext are the steps after the create of the key of s.
-func createNext(
-	s source,
-) []Step {
-	switch {
-	case s.name == agentName:
-		return agentCreateNext
-	case s.typ == typeVault:
-		return vaultCreateNext
-	default:
-		return controllerCreateNext
-	}
+	return CreateOutput{Key: k, Next: agentCreateNext}, nil
 }
 
 // The steps after a create and a rotation, for each kind of key.
@@ -182,17 +157,8 @@ var (
 	agentCreateNext = []Step{
 		{Step: "admit this machine: osapi pki key get --name agent --json gives the command"},
 	}
-	vaultCreateNext = []Step{
-		{Step: "keep a copy of the key apart from the backup of the values that it encrypts"},
-	}
-	controllerCreateNext = []Step{
-		{Step: "start the controller: it uses this key, and makes none"},
-	}
 	agentRotateNext = []Step{
 		{Step: "in 10 seconds, the running agent uses the new keys: osapi client agent list"},
-	}
-	controllerRotateNext = []Step{
-		{Step: "watch the switch, and the agents that it waits for: osapi client pki key get"},
 	}
 	vaultRotateNext = []Step{
 		{Step: "keep a copy of the new key apart from the backup of the values"},
@@ -220,7 +186,7 @@ func Rotate(
 		return rotateAgent(ctx, d)
 	}
 	if s.name == controllerName {
-		return rotateController(ctx, d, s)
+		return rotateController(s)
 	}
 	if s.typ == typeJetStream {
 		return rotateJetStream(ctx, d, s, in.KeyFile)
@@ -237,13 +203,14 @@ func Rotate(
 		)
 	}
 	name := strings.TrimPrefix(s.name, vaultPrefix)
-	v, err := natsvault.Open(ctx, kv, bucket, name, natsvault.Keys{
-		FS: d.FS, File: s.file, Env: s.env, LookupEnv: d.LookupEnv,
-	})
+	// The admin rotates the key file in the key directory of the signer,
+	// which reads it at its next call.
+	keys := natsvault.Keys{FS: d.FS, Dir: d.Config.Signer.KeyDir}
+	v, err := natsvault.Open(ctx, kv, bucket, name, keys)
 	if err != nil {
 		return RotateOutput{}, fmt.Errorf("vault %q: %w", name, err)
 	}
-	_, n, err := natsvault.RotateKey(ctx, v)
+	_, n, err := natsvault.RotateKey(ctx, v, keys)
 	if err != nil {
 		return RotateOutput{}, fmt.Errorf("vault %q: %w", name, err)
 	}
@@ -318,41 +285,16 @@ func rotateAgent(
 	return RotateOutput{Key: k, Next: agentRotateNext}, nil
 }
 
-// rotateController starts the rotation of the controller's key, on the
-// controller's host: it makes the next key beside the current one, and
-// writes the record that gives it to the agents, over NATS as the
-// controller connects. The running controller switches to it when each
-// agent has it.
+// rotateController refuses the rotation of the controller's key on the
+// host: the signer holds the key, and answers only the controller. osapi
+// client pki key rotate asks the controller, which rotates it through the
+// signer.
 func rotateController(
-	ctx context.Context,
-	d Deps,
 	s source,
 ) (RotateOutput, error) {
-	keys := pki.New(d.FS, s.dir, s.prefix, pki.WithAdminRead())
-	if err := keys.Load(); err != nil {
-		return RotateOutput{}, fmt.Errorf("%s: osapi rotates the controller's key on the "+
-			"controller's host, or with osapi client pki key rotate: %w", s.name, err)
-	}
-	kv, closeKV, err := d.Dial(ctx)
-	if err != nil {
-		return RotateOutput{}, err
-	}
-	defer closeKV()
-	bucket := bus.StateKV(d.Config.Controller.NATS.Namespace, d.Config.NATS.State).Bucket
-	// The config check refuses a bad duration. An empty one is 0, which
-	// keyrotation takes as its default.
-	//nolint:errcheck // empty is the default
-	lifetime, _ := time.ParseDuration(d.Config.Controller.PKI.RetiredKeyLifetime)
-	status, err := keyrotation.New(keyrotation.Config{
-		KV: kv, Bucket: bucket, Keys: keys, RetiredKeyLifetime: lifetime,
-	}).Start(ctx)
-	if err != nil {
-		return RotateOutput{}, err
-	}
-	k := read(d, s)
-	audit.RecordLocal(ctx, d.Audit, "key.rotate", s.name, summary(k)+" next="+status.Next)
-
-	return RotateOutput{Key: k, NextKey: status.Next, Next: controllerRotateNext}, nil
+	return RotateOutput{}, fmt.Errorf("%s: %w: the signer holds it: rotate it with "+
+		"osapi client pki key rotate, which the controller does through the signer",
+		s.name, ErrNoRotate)
 }
 
 // find is the key named name.
@@ -367,23 +309,6 @@ func find(
 	}
 
 	return source{}, fmt.Errorf("%s: %w", name, ErrNoKey)
-}
-
-// rotateHint is what to do instead of a new key in place of s.
-func rotateHint(
-	s source,
-) string {
-	switch {
-	case s.typ == typeVault:
-		return "osapi pki key rotate --name " + s.name + " makes a new one and " +
-			"encrypts each value again with it"
-	case s.name == controllerName:
-		return "osapi pki key rotate --name controller makes the next key, which " +
-			"each agent takes before the controller switches to it"
-	default:
-		return "osapi pki key rotate --name agent makes new keys, which the " +
-			"controller takes in place of the admitted ones"
-	}
 }
 
 // summary is what the audit log records of k: its ID or fingerprint, never
@@ -545,21 +470,9 @@ func readVault(
 	k *Key,
 ) error {
 	var data []byte
-	switch {
-	case s.file != "":
-		b, err := d.FS.ReadFile(s.file)
-		if err != nil {
-			return err
-		}
-		data = b
-	case s.env != "":
-		v, ok := d.LookupEnv(s.env)
-		if !ok {
-			return fmt.Errorf("%w: %s is not set", fs.ErrNotExist, s.env)
-		}
-		data = []byte(v)
-	default:
-		return fmt.Errorf("%w: the vault sets no key_file and no key_env", fs.ErrNotExist)
+	data, err := d.FS.ReadFile(s.file)
+	if err != nil {
+		return err
 	}
 	ring, err := natsvault.ParseKeyring(data)
 	if err != nil {

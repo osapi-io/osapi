@@ -123,36 +123,30 @@ func (s *NATSVaultPublicTestSuite) sealed(
 
 func (s *NATSVaultPublicTestSuite) TestType() {
 	tests := []struct {
-		name    string
-		spec    vault.Spec
-		wantErr string
+		name     string
+		spec     vault.Spec
+		noSealer bool
+		wantErr  string
 	}{
 		{
-			name: "when the vault names its key file opens it",
-			spec: vault.Spec{Name: "default", Type: "nats", KeyFile: "/etc/osapi/secrets.key"},
+			name: "when the vault is of type nats, it opens it with the sealer",
+			spec: vault.Spec{Name: "default", Type: "nats"},
 		},
 		{
-			name:    "when the vault names no key refuses it",
-			spec:    vault.Spec{Name: "default", Type: "nats"},
-			wantErr: `vault "default": a nats vault needs its key: set key_file or key_env`,
-		},
-		{
-			name: "when the vault names a file and a variable refuses it",
-			spec: vault.Spec{
-				Name: "default", Type: "nats", KeyFile: "/k", KeyEnv: "OSAPI_SECRETS_KEY",
-			},
-			wantErr: `vault "default": set key_file or key_env, not both`,
+			name:     "when the controller gives no sealer, it refuses the vault",
+			spec:     vault.Spec{Name: "default", Type: "nats"},
+			noSealer: true,
+			wantErr:  `vault "default": a nats vault needs the signer, which holds its key`,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			fs, _ := keyFile(s.T())
-			set, err := vault.Open(s.ctx, vault.Env{
-				NATS:   startNATS(s.T()),
-				Bucket: testBucket,
-				FS:     fs,
-			}, []vault.Spec{tc.spec})
+			env := vault.Env{NATS: startNATS(s.T()), Bucket: testBucket}
+			if !tc.noSealer {
+				_, env.Sealer = keyFile(s.T())
+			}
+			set, err := vault.Open(s.ctx, env, []vault.Spec{tc.spec})
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 
@@ -170,11 +164,11 @@ func (s *NATSVaultPublicTestSuite) TestType() {
 
 func (s *NATSVaultPublicTestSuite) TestOpen() {
 	tests := []struct {
-		name    string
-		bucket  string
-		status  error
-		keys    func() natsvault.Keys
-		wantErr string
+		name     string
+		bucket   string
+		status   error
+		noSealer bool
+		wantErr  string
 	}{
 		{
 			name:   "when the bucket and the key are there opens the vault",
@@ -191,12 +185,10 @@ func (s *NATSVaultPublicTestSuite) TestOpen() {
 			wantErr: "open the bucket test-secrets: nats: bucket not found: run osapi nats setup",
 		},
 		{
-			name:   "when the key is not there tells to make it",
-			bucket: testBucket,
-			keys: func() natsvault.Keys {
-				return natsvault.Keys{FS: memfs.New(), File: "/etc/osapi/secrets.key"}
-			},
-			wantErr: "make it with osapi pki key create --name vault:<name>",
+			name:     "when there is no sealer, it refuses the vault",
+			bucket:   testBucket,
+			noSealer: true,
+			wantErr:  "a nats vault needs the signer, which holds its key",
 		},
 	}
 
@@ -206,12 +198,12 @@ func (s *NATSVaultPublicTestSuite) TestOpen() {
 			if tc.bucket != "" {
 				kv.EXPECT().KVStatus(gomock.Any(), tc.bucket).Return(nil, tc.status)
 			}
-			_, keys := keyFile(s.T())
-			if tc.keys != nil {
-				keys = tc.keys()
+			var sealer vault.Sealer
+			if !tc.noSealer {
+				_, sealer = keyFile(s.T())
 			}
 
-			v, err := natsvault.Open(s.ctx, kv, tc.bucket, "default", keys)
+			v, err := natsvault.Open(s.ctx, kv, tc.bucket, "default", sealer)
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -287,11 +279,11 @@ func (s *NATSVaultPublicTestSuite) TestPut() {
 			name: "when the key file is gone returns the error",
 			validateFunc: func() {
 				_, v, fs := s.mockVault()
-				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+				s.Require().NoError(fs.Remove(defaultKey))
 
 				_, err := v.Put(s.ctx, "token", []byte("x"))
 
-				s.ErrorContains(err, "read the vault key: ")
+				s.ErrorContains(err, `read the key of vault "default": `)
 			},
 		},
 		{
@@ -378,11 +370,11 @@ func (s *NATSVaultPublicTestSuite) TestGet() {
 				data := s.sealed(kv, v, "token", "x")
 				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
 					Return(s.entry(data, 1), nil)
-				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+				s.Require().NoError(fs.Remove(defaultKey))
 
 				_, _, err := v.Get(s.ctx, "token")
 
-				s.ErrorContains(err, "read the vault key: ")
+				s.ErrorContains(err, `read the key of vault "default": `)
 			},
 		},
 		{
@@ -392,8 +384,8 @@ func (s *NATSVaultPublicTestSuite) TestGet() {
 				data := s.sealed(kv, v, "token", "x")
 				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
 					Return(s.entry(data, 1), nil)
-				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
-				_, err := natsvault.CreateKey(s.ctx, fs, "/etc/osapi/secrets.key")
+				s.Require().NoError(fs.Remove(defaultKey))
+				_, err := natsvault.CreateKey(s.ctx, fs, defaultKey)
 				s.Require().NoError(err)
 
 				_, _, err = v.Get(s.ctx, "token")
@@ -519,7 +511,7 @@ func (s *NATSVaultPublicTestSuite) TestMeta() {
 		s.Run(tc.name, func() {
 			kv, v, fs := s.mockVault()
 			// Meta opens no value, so it needs no vault key.
-			s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+			s.Require().NoError(fs.Remove(defaultKey))
 			tc.setup(kv)
 
 			meta, err := v.Meta(s.ctx, tc.key)
@@ -577,10 +569,10 @@ func (s *NATSVaultPublicTestSuite) TestList() {
 		fs, keys := keyFile(s.T())
 		v, err := natsvault.Open(s.ctx, nc, testBucket, "default", keys)
 		s.Require().NoError(err)
-		_, err = natsvault.CreateKey(s.ctx, fs, "/etc/osapi/prod.key")
+		_, err = natsvault.CreateKey(s.ctx, fs, natsvault.KeyFile(keyDir, "prod"))
 		s.Require().NoError(err)
 		other, err := natsvault.Open(s.ctx, nc, testBucket, "prod", natsvault.Keys{
-			FS: fs, File: "/etc/osapi/prod.key",
+			FS: fs, Dir: keyDir,
 		})
 		s.Require().NoError(err)
 
@@ -648,12 +640,12 @@ func (s *NATSVaultPublicTestSuite) TestRotate() {
 		}
 		before, _, err := v.Get(s.ctx, "a")
 		s.Require().NoError(err)
-		data, err := fs.ReadFile("/etc/osapi/secrets.key")
+		data, err := fs.ReadFile(defaultKey)
 		s.Require().NoError(err)
 		old, err := natsvault.ParseKeyring(data)
 		s.Require().NoError(err)
 		ring := natsvault.NewKeyring(old)
-		s.Require().NoError(fs.WriteFile("/etc/osapi/secrets.key", ring.Marshal(), 0o600))
+		s.Require().NoError(fs.WriteFile(defaultKey, ring.Marshal(), 0o600))
 
 		n, err := v.Rotate(s.ctx, ring)
 		s.Require().NoError(err)
@@ -663,7 +655,7 @@ func (s *NATSVaultPublicTestSuite) TestRotate() {
 		s.Equal(0, again)
 
 		current := ring.Current()
-		s.Require().NoError(fs.WriteFile("/etc/osapi/secrets.key", current.Marshal(), 0o600))
+		s.Require().NoError(fs.WriteFile(defaultKey, current.Marshal(), 0o600))
 		after, meta, err := v.Get(s.ctx, "a")
 		s.Require().NoError(err)
 		s.Equal(before, after)
@@ -785,7 +777,7 @@ func (s *NATSVaultPublicTestSuite) TestRotate() {
 				Return(s.entry(data, 1), nil)
 			tc.setup(kv, data)
 			ring := func() natsvault.Keyring {
-				raw, err := fs.ReadFile("/etc/osapi/secrets.key")
+				raw, err := fs.ReadFile(defaultKey)
 				s.Require().NoError(err)
 				old, err := natsvault.ParseKeyring(raw)
 				s.Require().NoError(err)
@@ -853,16 +845,22 @@ func startNATS(
 	return nc
 }
 
-// keyFile is a file system with a new vault key in /etc/osapi/secrets.key,
-// and the keys of the vault that read it.
+// keyDir is the key directory of the signer in the tests, and defaultKey
+// the file of the key of the vault default in it.
+const keyDir = "/var/lib/osapi/signer"
+
+var defaultKey = natsvault.KeyFile(keyDir, "default")
+
+// keyFile is a file system with a new vault key in defaultKey, and the keys
+// of the signer that read it.
 func keyFile(
 	t *testing.T,
 ) (avfs.VFS, natsvault.Keys) {
 	fs := memfs.New()
-	_, err := natsvault.CreateKey(context.Background(), fs, "/etc/osapi/secrets.key")
+	_, err := natsvault.CreateKey(context.Background(), fs, defaultKey)
 	require.NoError(t, err)
 
-	return fs, natsvault.Keys{FS: fs, File: "/etc/osapi/secrets.key"}
+	return fs, natsvault.Keys{FS: fs, Dir: keyDir}
 }
 
 // TestSpans: each operation of the vault opens its span, which names the
@@ -888,7 +886,7 @@ func (s *NATSVaultPublicTestSuite) TestSpans() {
 	s.Require().NoError(err)
 	_, err = v.Meta(ctx, "db-password")
 	s.Require().NoError(err)
-	ring, err := keys.Load()
+	ring, err := keys.Load("default")
 	s.Require().NoError(err)
 	_, err = v.Rotate(ctx, ring)
 	s.Require().NoError(err)

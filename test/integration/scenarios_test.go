@@ -1376,6 +1376,30 @@ func pkiScenarios() []scenario {
 					cli:   []string{"pki", "key", "get", "--name", "nosuch"},
 				},
 				{
+					name: "the controller's key is in the key directory of the signer",
+					on:   onFixture,
+					cli:  []string{"pki", "key", "get", "--name", "controller", "--json"},
+					checks: []check{
+						{path: "file", op: "contains", want: "/pki/signer/controller.skey"},
+					},
+				},
+				{
+					name:   "a create of the controller's key is refused: the signer makes it",
+					on:     onFixture,
+					fails:  true,
+					cli:    []string{"pki", "key", "create", "--name", "controller"},
+					checks: []check{{path: "!all", op: "contains", want: "the signer holds it"}},
+				},
+				{
+					name:  "a rotate of the controller's key on the host is refused: the signer holds it",
+					on:    onFixture,
+					fails: true,
+					cli:   []string{"pki", "key", "rotate", "--name", "controller"},
+					checks: []check{
+						{path: "!all", op: "contains", want: "osapi client pki key rotate"},
+					},
+				},
+				{
 					name: "pki cert list has the API certificate",
 					on:   onFixture,
 					cli:  []string{"pki", "cert", "list", "--json"},

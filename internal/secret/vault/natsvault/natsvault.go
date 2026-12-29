@@ -56,15 +56,8 @@ var Type = vault.Register(vault.Define(
 
 // check is an error when spec does not name its key in one place.
 func check(
-	spec vault.Spec,
+	vault.Spec,
 ) error {
-	switch {
-	case spec.KeyFile != "" && spec.KeyEnv != "":
-		return errors.New("set key_file or key_env, not both")
-	case spec.KeyFile == "" && spec.KeyEnv == "":
-		return errors.New("a nats vault needs its key: set key_file or key_env")
-	}
-
 	return nil
 }
 
@@ -75,12 +68,7 @@ func build(
 	spec vault.Spec,
 	_ Config,
 ) (vault.Vault, error) {
-	return Open(ctx, env.NATS, env.Bucket, spec.Name, Keys{
-		FS:        env.FS,
-		File:      spec.KeyFile,
-		Env:       spec.KeyEnv,
-		LookupEnv: env.LookupEnv,
-	})
+	return Open(ctx, env.NATS, env.Bucket, spec.Name, env.Sealer)
 }
 
 // Open is the nats vault name, in bucket. It fails when the bucket is not
@@ -91,7 +79,7 @@ func Open(
 	kv KV,
 	bucket string,
 	name string,
-	keys Keys,
+	sealer vault.Sealer,
 ) (*Vault, error) {
 	if bucket == "" {
 		return nil, errors.New("nats.secrets.bucket is empty: a nats vault needs its bucket")
@@ -99,11 +87,11 @@ func Open(
 	if _, err := kv.KVStatus(ctx, bucket); err != nil {
 		return nil, fmt.Errorf("open the bucket %s: %w: run osapi nats setup", bucket, err)
 	}
-	if _, err := keys.Load(); err != nil {
-		return nil, err
+	if sealer == nil {
+		return nil, errors.New("a nats vault needs the signer, which holds its key")
 	}
 
-	return &Vault{name: name, kv: kv, bucket: bucket, keys: keys}, nil
+	return &Vault{name: name, kv: kv, bucket: bucket, sealer: sealer}, nil
 }
 
 // Name is the name of the vault.
@@ -120,11 +108,7 @@ func (v *Vault) get(
 	if err != nil {
 		return nil, vault.Meta{}, err
 	}
-	ring, err := v.keys.Load()
-	if err != nil {
-		return nil, vault.Meta{}, err
-	}
-	value, err := ring.open(rec.KeyID, rec.Data, v.aad(key))
+	value, err := v.sealer.Open(ctx, v.name, rec.KeyID, rec.Data, []byte(v.aad(key)))
 	if err != nil {
 		return nil, vault.Meta{}, fmt.Errorf("get %s/%s: %w", v.name, key, err)
 	}
@@ -153,7 +137,9 @@ func (v *Vault) put(
 	key string,
 	value []byte,
 ) (vault.Meta, error) {
-	ring, err := v.keys.Load()
+	// The value is sealed first: a vault whose key the signer does not have
+	// reads nothing.
+	keyID, data, err := v.sealer.Seal(ctx, v.name, value, []byte(v.aad(key)))
 	if err != nil {
 		return vault.Meta{}, err
 	}
@@ -165,8 +151,9 @@ func (v *Vault) put(
 		Version: rec.Version + 1,
 		Changed: time.Now().UTC(),
 		By:      vault.Actor(ctx),
+		KeyID:   keyID,
+		Data:    data,
 	}
-	next.KeyID, next.Data = ring.seal(value, v.aad(key))
 	if err := v.write(ctx, key, next, revision); err != nil {
 		return vault.Meta{}, err
 	}

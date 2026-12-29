@@ -99,13 +99,13 @@ func (s *MethodsPublicTestSuite) deps() pkicert.Deps {
 	}
 }
 
-// natsDeps are deps with the controller's key in its key directory, which
-// signs the record of a rotation of the NATS certificate.
+// natsDeps are deps with the controller's key in the key directory of the
+// signer, which signs the record of a rotation of the NATS certificate.
 func (s *MethodsPublicTestSuite) natsDeps() pkicert.Deps {
 	d := s.deps()
-	keyDir := filepath.Join(s.dir, "controller")
+	keyDir := filepath.Join(s.dir, "signer")
 	s.Require().NoError(pki.New(d.FS, keyDir, "controller").LoadOrGenerate(context.Background()))
-	d.Config.Controller.PKI.KeyDir = keyDir
+	d.Config.Signer.KeyDir = keyDir
 	d.Config.NATS.State.Bucket = "agent-state"
 	d.Config.NATS.Reconcile.Bucket = "reconcile"
 	d.Config.Controller.NATS.Namespace = "osapi"
@@ -403,7 +403,7 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			name: "the NATS certificate needs the controller's key",
 			validateFunc: func() {
 				d := s.natsDeps()
-				d.Config.Controller.PKI.KeyDir = filepath.Join(s.dir, "none")
+				d.Config.Signer.KeyDir = filepath.Join(s.dir, "none")
 				_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
 				s.ErrorContains(err, "run this on the controller's host")
 			},

@@ -178,6 +178,7 @@ func (m *Manager) Next(
 		keyPrefix:      m.keyPrefix + nextSuffix,
 		withEncryption: m.withEncryption,
 		adminRead:      m.adminRead,
+		holder:         m.holder,
 	}
 	if err := next.LoadOrGenerate(ctx); err != nil {
 		return nil, err
@@ -193,6 +194,14 @@ func (m *Manager) Promote(
 	ctx context.Context,
 	next *Manager,
 ) error {
+	if m.holder != nil {
+		if err := m.holder.Promote(ctx, m.keyPrefix, next.keyPrefix); err != nil {
+			return err
+		}
+		m.set(next.PublicKey(), nil, nil)
+
+		return nil
+	}
 	for _, mv := range m.moves(next.paths()) {
 		if err := m.fs.Rename(mv[0], mv[1]); err != nil {
 			return fmt.Errorf("move %s to %s: %w", mv[0], mv[1], err)
@@ -214,6 +223,9 @@ func (m *Manager) replacedPath() string {
 func (m *Manager) KeepReplaced(
 	ctx context.Context,
 ) error {
+	if m.holder != nil {
+		return m.holder.KeepReplaced(ctx, m.keyPrefix)
+	}
 	data := PublicKeyPEM(m.PublicKey())
 	if err := atomicfile.Write(ctx, m.fs, m.replacedPath(), data, publicKeyMode); err != nil {
 		return fmt.Errorf("keep the public key that the next one replaces: %w", err)
@@ -224,7 +236,12 @@ func (m *Manager) KeepReplaced(
 
 // Replaced is the public key that KeepReplaced kept, also after a restart,
 // or nil when the host keeps none.
-func (m *Manager) Replaced() (PublicKey, error) {
+func (m *Manager) Replaced(
+	ctx context.Context,
+) (PublicKey, error) {
+	if m.holder != nil {
+		return m.holder.Replaced(ctx, m.keyPrefix)
+	}
 	path := m.replacedPath()
 	data, err := m.fs.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -242,7 +259,12 @@ func (m *Manager) Replaced() (PublicKey, error) {
 }
 
 // ForgetReplaced removes the public key that Replaced gives.
-func (m *Manager) ForgetReplaced() error {
+func (m *Manager) ForgetReplaced(
+	ctx context.Context,
+) error {
+	if m.holder != nil {
+		return m.holder.ForgetReplaced(ctx, m.keyPrefix)
+	}
 	path := m.replacedPath()
 	if err := m.fs.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove %s: %w", path, err)
@@ -286,6 +308,14 @@ func (m *Manager) Resume(
 	ctx context.Context,
 	want PublicKey,
 ) (bool, error) {
+	if m.holder != nil {
+		moved, err := m.holder.Resume(ctx, m.keyPrefix, want)
+		if err != nil || !moved {
+			return moved, err
+		}
+
+		return true, m.hold(ctx, false)
+	}
 	fromPriv, fromPub, fromEkey := m.pathsOf(m.keyPrefix + nextSuffix)
 	moves := m.moves(fromPriv, fromPub, fromEkey)
 	var left [][2]string
@@ -342,6 +372,14 @@ func (m *Manager) Resume(
 func (m *Manager) ResumeNext(
 	ctx context.Context,
 ) (bool, error) {
+	if m.holder != nil {
+		moved, err := m.holder.ResumeNext(ctx, m.keyPrefix)
+		if err != nil || !moved {
+			return moved, err
+		}
+
+		return true, m.hold(ctx, false)
+	}
 	_, fromPub, _ := m.pathsOf(m.keyPrefix + nextSuffix)
 	data, err := m.fs.ReadFile(fromPub)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -384,7 +422,12 @@ func (m *Manager) pairOf(
 
 // Drop removes the manager's keys from the host: the keys of a rotation
 // that the controller refused.
-func (m *Manager) Drop() error {
+func (m *Manager) Drop(
+	ctx context.Context,
+) error {
+	if m.holder != nil {
+		return m.holder.Drop(ctx, m.keyPrefix)
+	}
 	privPath, pubPath, ekeyPath := m.paths()
 	epubPath := filepath.Join(m.keyDir, m.keyPrefix+EncryptionPublicKeySuffix)
 	for _, p := range []string{privPath, pubPath, ekeyPath, epubPath} {

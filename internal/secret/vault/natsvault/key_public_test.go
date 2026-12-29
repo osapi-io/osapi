@@ -23,7 +23,6 @@ package natsvault_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -123,7 +122,9 @@ func (s *KeyPublicTestSuite) TestCreateKey() {
 			info, err := fs.Stat(tc.file)
 			s.Require().NoError(err)
 			s.Equal("-rw-r-----", info.Mode().Perm().String())
-			loaded, err := natsvault.Keys{FS: fs, File: tc.file}.Load()
+			data, err := fs.ReadFile(tc.file)
+			s.Require().NoError(err)
+			loaded, err := natsvault.ParseKeyring(data)
 			s.Require().NoError(err)
 			s.Equal(ring.ID(), loaded.ID())
 		})
@@ -132,26 +133,28 @@ func (s *KeyPublicTestSuite) TestCreateKey() {
 
 func (s *KeyPublicTestSuite) TestRotateKey() {
 	ctx := context.Background()
-	const file = "/etc/osapi/secrets.key"
+	file := defaultKey
 
-	s.Run("when the vault has values rotates the key and each value", func() {
+	s.Run("when the vault has values rotates the key and each value, and keeps the owner", func() {
 		nc := startNATS(s.T())
 		fs := memfs.New()
 		old, err := natsvault.CreateKey(ctx, fs, file)
 		s.Require().NoError(err)
-		v, err := natsvault.Open(ctx, nc, testBucket, "default", natsvault.Keys{FS: fs, File: file})
+		s.Require().NoError(fs.Chown(file, 42, 43))
+		keys := natsvault.Keys{FS: fs, Dir: keyDir}
+		v, err := natsvault.Open(ctx, nc, testBucket, "default", keys)
 		s.Require().NoError(err)
 		for _, k := range []string{"a", "b", "c"} {
 			_, err = v.Put(ctx, k, []byte("value-"+k))
 			s.Require().NoError(err)
 		}
 
-		ring, n, err := natsvault.RotateKey(ctx, v)
+		ring, n, err := natsvault.RotateKey(ctx, v, keys)
 
 		s.Require().NoError(err)
 		s.Equal(3, n)
 		s.NotEqual(old.ID(), ring.ID())
-		loaded, err := natsvault.Keys{FS: fs, File: file}.Load()
+		loaded, err := keys.Load("default")
 		s.Require().NoError(err)
 		s.Equal(1, loaded.Len(), "the old key goes")
 		s.Equal(ring.ID(), loaded.ID())
@@ -160,11 +163,16 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 			s.Require().NoError(err)
 			s.Equal("value-"+k, string(value))
 		}
+		info, err := fs.Stat(file)
+		s.Require().NoError(err)
+		s.Equal("-rw-r-----", info.Mode().Perm().String())
+		sys := fs.ToSysStat(info)
+		s.Equal(42, sys.Uid())
+		s.Equal(43, sys.Gid())
 	})
 
 	tests := []struct {
 		name    string
-		keys    func(fs avfs.VFS) natsvault.Keys
 		fs      func(fs avfs.VFS) avfs.VFS
 		after   func(fs avfs.VFS)
 		setup   func(kv *mocks.MockKV)
@@ -172,26 +180,14 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 		check   func(fs avfs.VFS)
 	}{
 		{
-			name: "when the key is in a variable refuses",
-			keys: func(avfs.VFS) natsvault.Keys {
-				return natsvault.Keys{
-					Env: "OSAPI_SECRETS_KEY",
-					LookupEnv: func(string) (string, bool) {
-						return strings.Repeat("ab", 32), true
-					},
-				}
-			},
-			wantErr: "the key of default is in OSAPI_SECRETS_KEY, not a file: rotate writes key_file",
-		},
-		{
 			name:    "when the key file is gone returns the error",
 			after:   func(fs avfs.VFS) { s.Require().NoError(fs.Remove(file)) },
-			wantErr: "read the vault key: ",
+			wantErr: `read the key of vault "default": `,
 		},
 		{
 			name:    "when the new key cannot be written returns the error",
 			fs:      func(fs avfs.VFS) avfs.VFS { return failing(fs, avfs.FnRename, 1) },
-			wantErr: "write /etc/osapi/secrets.key: ",
+			wantErr: "write " + defaultKey + ": ",
 		},
 		{
 			name: "when a value does not rotate keeps the old key in the file",
@@ -199,9 +195,10 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 				kv.EXPECT().KVKeys(gomock.Any(), testBucket, "default.>").
 					Return(nil, errors.New("timeout"))
 			},
-			wantErr: "list default: timeout: /etc/osapi/secrets.key keeps the old keys, so each value decrypts: run the rotation again",
+			wantErr: "list default: timeout: " + defaultKey + " keeps the old keys, so each value " +
+				"decrypts: run the rotation again",
 			check: func(fs avfs.VFS) {
-				loaded, err := natsvault.Keys{FS: fs, File: file}.Load()
+				loaded, err := natsvault.Keys{FS: fs, Dir: keyDir}.Load("default")
 				s.Require().NoError(err)
 				s.Equal(2, loaded.Len())
 			},
@@ -212,7 +209,7 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 			setup: func(kv *mocks.MockKV) {
 				kv.EXPECT().KVKeys(gomock.Any(), testBucket, "default.>").Return(nil, nil)
 			},
-			wantErr: "write /etc/osapi/secrets.key: ",
+			wantErr: "write " + defaultKey + ": ",
 		},
 	}
 
@@ -230,17 +227,14 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 			if tc.fs != nil {
 				fs = tc.fs(base)
 			}
-			keys := natsvault.Keys{FS: fs, File: file}
-			if tc.keys != nil {
-				keys = tc.keys(fs)
-			}
+			keys := natsvault.Keys{FS: fs, Dir: keyDir}
 			v, err := natsvault.Open(ctx, kv, testBucket, "default", keys)
 			s.Require().NoError(err)
 			if tc.after != nil {
 				tc.after(fs)
 			}
 
-			_, _, err = natsvault.RotateKey(ctx, v)
+			_, _, err = natsvault.RotateKey(ctx, v, keys)
 
 			s.ErrorContains(err, tc.wantErr)
 			if tc.check != nil {

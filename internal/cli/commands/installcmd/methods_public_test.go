@@ -153,10 +153,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	s.Require().NoError(err)
 	build, err := buildkey.Load(context.Background(), memfs.New(), "/build")
 	s.Require().NoError(err)
-	sig := buildkey.Endorse(buildkey.Sign(types.BuildSignature{
+	signed, err := buildkey.Sign(context.Background(), types.BuildSignature{
 		Key: 2, SHA256: thisSum, SignedBy: "alice", SignedAt: time.Now().UTC(),
 		Extensions: []types.BuildModule{},
-	}, build.Sign), types.BuildKey{Number: 2, PublicKey: build.PublicKey()}, controller.Sign)
+	}, build.Sign)
+	s.Require().NoError(err)
+	sig, err := buildkey.Endorse(context.Background(), signed,
+		types.BuildKey{Number: 2, PublicKey: build.PublicKey()}, controller.Sign)
+	s.Require().NoError(err)
 	signature, err := json.Marshal(sig)
 	s.Require().NoError(err)
 	// upgrade is the files of a host with an install of another binary, with
@@ -315,7 +319,27 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the key of the controller of the host endorsed it, it installs it",
+			name: "when the key of the controller of the host, which its signer keeps, endorsed " +
+				"it, it installs it",
+			host: hostOf{
+				agentConf: true, releaseErr: errBoom,
+				files: upgrade(map[string][]byte{
+					bin + ".sig": signature,
+					"/var/lib/osapi/agent/pki/enrolled-controller.pub": nil,
+					"/var/lib/osapi/signer/controller.pub": pki.PublicKeyPEM(
+						controller.PublicKey(),
+					),
+				}),
+			},
+			in:    installcmd.InstallInput{Agent: true},
+			setup: agentOnly,
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the key of the controller is where an older install kept it, it " +
+				"installs it: the signer takes the key at its next start",
 			host: hostOf{
 				agentConf: true, releaseErr: errBoom,
 				files: upgrade(map[string][]byte{

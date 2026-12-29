@@ -92,15 +92,16 @@ func (r *Rotation) read(
 	return rec, entry.Revision(), nil
 }
 
-// write signs rec with priv and writes it in place of the record at
-// revision, or as the first record at revision 0.
+// write signs rec with the controller's current key and writes it in place
+// of the record at revision, or as the first record at revision 0.
 func (r *Rotation) write(
 	ctx context.Context,
 	rec pki.ControllerKeyRecord,
-	priv pki.PrivateKey,
 	revision uint64,
 ) error {
-	rec.Sign(priv)
+	if err := rec.SignWith(ctx, r.cfg.Keys); err != nil {
+		return fmt.Errorf("sign the controller key record: %w", err)
+	}
 	//nolint:errcheck // a record of byte slices, a number and times always marshals
 	data, _ := json.Marshal(rec)
 	var err error
@@ -144,14 +145,14 @@ func (r *Rotation) Load(
 	if err := r.resume(ctx, rec); err != nil {
 		return err
 	}
-	unwritten, err := r.unwritten(rec)
+	unwritten, err := r.unwritten(ctx, rec)
 	if err != nil {
 		return err
 	}
 	if unwritten {
 		return r.finish(ctx, rec, revision)
 	}
-	r.take(r.trusted(rec))
+	r.take(ctx, r.trusted(rec))
 
 	return nil
 }
@@ -162,12 +163,13 @@ func (r *Rotation) Load(
 // the host, as after a stop before its removal. The zero record changes
 // nothing.
 func (r *Rotation) take(
+	ctx context.Context,
 	rec pki.ControllerKeyRecord,
 ) {
 	if len(rec.Current) == 0 {
 		return
 	}
-	r.forgetReplaced()
+	r.forgetReplaced(ctx)
 	if len(rec.Previous) > 0 {
 		r.cfg.Keys.SetPreviousControllerPublicKey(rec.Previous)
 	}
@@ -176,8 +178,10 @@ func (r *Rotation) take(
 
 // forgetReplaced removes the key that the controller moved out. A key that
 // is not removed is logged, and the next take removes it.
-func (r *Rotation) forgetReplaced() {
-	if err := r.cfg.Keys.ForgetReplaced(); err != nil {
+func (r *Rotation) forgetReplaced(
+	ctx context.Context,
+) {
+	if err := r.cfg.Keys.ForgetReplaced(ctx); err != nil {
 		r.cfg.Logger.Warn("failed to forget the key that the controller moved out",
 			slog.String("error", err.Error()))
 	}
@@ -211,6 +215,7 @@ func (r *Rotation) resume(
 // key of its own, so a record with a different current key is not the
 // controller's.
 func (r *Rotation) unwritten(
+	ctx context.Context,
 	rec pki.ControllerKeyRecord,
 ) (bool, error) {
 	if !rec.Rotating() ||
@@ -218,7 +223,7 @@ func (r *Rotation) unwritten(
 		!rec.SignedBy(rec.Current) {
 		return false, nil
 	}
-	replaced, err := r.cfg.Keys.Replaced()
+	replaced, err := r.cfg.Keys.Replaced(ctx)
 	if err != nil {
 		return false, fmt.Errorf("read the key that the controller moved out: %w", err)
 	}
@@ -254,7 +259,7 @@ func (r *Rotation) Start(
 	if err := r.resume(ctx, rec); err != nil {
 		return Status{}, err
 	}
-	unwritten, err := r.unwritten(rec)
+	unwritten, err := r.unwritten(ctx, rec)
 	if err != nil {
 		return Status{}, err
 	}
@@ -284,7 +289,7 @@ func (r *Rotation) Start(
 			StartedAt:  r.cfg.Now().UTC(),
 			SwitchedAt: rec.SwitchedAt,
 		}
-		if err := r.write(ctx, rec, r.cfg.Keys.PrivateKey(), revision); err != nil {
+		if err := r.write(ctx, rec, revision); err != nil {
 			return Status{}, err
 		}
 		r.cfg.Logger.Info("started the rotation of the controller's key",
@@ -425,7 +430,7 @@ func (r *Rotation) step(
 	if err := r.resume(ctx, rec); err != nil {
 		return false, err
 	}
-	unwritten, err := r.unwritten(rec)
+	unwritten, err := r.unwritten(ctx, rec)
 	if err != nil {
 		return false, err
 	}
@@ -442,7 +447,7 @@ func (r *Rotation) step(
 	rec = r.trusted(rec)
 	// The first step can come before Load: the configs that an earlier key
 	// signed verify only with the keys of the record.
-	r.take(rec)
+	r.take(ctx, rec)
 	if !rec.Rotating() {
 		return false, nil
 	}
@@ -500,12 +505,12 @@ func (r *Rotation) writeSwitch(
 		Retired:    r.retire(rec),
 		SwitchedAt: r.cfg.Now().UTC(),
 	}
-	if err := r.write(ctx, done, r.cfg.Keys.PrivateKey(), revision); err != nil {
+	if err := r.write(ctx, done, revision); err != nil {
 		return err
 	}
 	// The switch has its record, so no record of a rotation from the old key
 	// is an unwritten switch now, also one that the old key signs later.
-	r.forgetReplaced()
+	r.forgetReplaced(ctx)
 	r.cfg.Logger.Info("switched to the next controller key",
 		slog.String("controller_key", pki.FingerprintOf(done.Current)),
 		slog.String("previous", pki.FingerprintOf(done.Previous)))

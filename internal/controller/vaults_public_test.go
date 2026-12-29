@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/internal/signer/signertest"
 )
 
 type VaultsPublicTestSuite struct {
@@ -46,55 +47,90 @@ func TestVaultsPublicTestSuite(t *testing.T) {
 
 func (s *VaultsPublicTestSuite) TestMakeVaultKeys() {
 	ctx := context.Background()
-	vfs := osfs.NewWithNoIdm()
-
-	s.Run("when the key file is not there, it makes it with mode 0640 and logs it", func() {
-		file := filepath.Join(s.T().TempDir(), "osapi", "secrets.key")
-		var log bytes.Buffer
-		err := controller.ExportMakeVaultKeys(ctx, slog.New(slog.NewTextHandler(&log, nil)), vfs,
-			[]vault.Spec{{Name: "default", Type: "nats", KeyFile: file}})
-		s.Require().NoError(err)
-		info, err := os.Stat(file)
-		s.Require().NoError(err)
-		s.Equal(os.FileMode(0o640), info.Mode().Perm())
-		s.Contains(log.String(), "vault key created")
-		s.Contains(log.String(), file)
-	})
-
-	s.Run("when the key file is there, it never replaces it", func() {
-		file := filepath.Join(s.T().TempDir(), "secrets.key")
-		ring, err := natsvault.CreateKey(ctx, vfs, file)
-		s.Require().NoError(err)
-		before, err := os.ReadFile(file)
-		s.Require().NoError(err)
-		var log bytes.Buffer
-		s.Require().NoError(controller.ExportMakeVaultKeys(ctx,
-			slog.New(slog.NewTextHandler(&log, nil)), vfs,
-			[]vault.Spec{{Name: "default", Type: "nats", KeyFile: file}}))
-		after, err := os.ReadFile(file)
-		s.Require().NoError(err)
-		s.Equal(before, after, "the key "+ring.ID()+" stays")
-		s.Empty(log.String())
-	})
-
-	s.Run(
-		"when a vault has its key in the environment, of another type or no file, it makes none",
-		func() {
-			dir := s.T().TempDir()
-			s.Require().
-				NoError(controller.ExportMakeVaultKeys(ctx, slog.Default(), vfs, []vault.Spec{
-					{
-						Name:    "env",
-						Type:    "nats",
-						KeyFile: filepath.Join(dir, "env.key"),
-						KeyEnv:  "KEY",
-					},
-					{Name: "other", Type: "vault", KeyFile: filepath.Join(dir, "other.key")},
-					{Name: "none", Type: "nats"},
-				}))
-			entries, err := os.ReadDir(dir)
-			s.Require().NoError(err)
-			s.Empty(entries)
+	tests := []struct {
+		name         string
+		specs        []vault.Spec
+		setup        func(dir string)
+		validateFunc func(dir string, log string, err error)
+	}{
+		{
+			name:  "when the signer has no key of a vault, it makes it with mode 0640 and logs it",
+			specs: []vault.Spec{{Name: "default", Type: "nats"}},
+			validateFunc: func(dir string, log string, err error) {
+				s.Require().NoError(err)
+				info, err := os.Stat(natsvault.KeyFile(dir, "default"))
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
+				s.Contains(log, "vault key created")
+				s.Contains(log, "name=default")
+			},
 		},
-	)
+		{
+			name:  "when the signer has the key of a vault, it never replaces it",
+			specs: []vault.Spec{{Name: "default", Type: "nats"}},
+			setup: func(dir string) {
+				_, err := natsvault.CreateKey(
+					ctx,
+					osfs.NewWithNoIdm(),
+					natsvault.KeyFile(dir, "default"),
+				)
+				s.Require().NoError(err)
+				s.Require().NoError(os.WriteFile(filepath.Join(dir, "before"),
+					s.read(natsvault.KeyFile(dir, "default")), 0o600))
+			},
+			validateFunc: func(dir string, log string, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					s.read(filepath.Join(dir, "before")),
+					s.read(natsvault.KeyFile(dir, "default")),
+				)
+				s.Empty(log)
+			},
+		},
+		{
+			name:  "when a vault is of another type, the signer makes no key",
+			specs: []vault.Spec{{Name: "other", Type: "vault"}},
+			validateFunc: func(dir string, log string, err error) {
+				s.Require().NoError(err)
+				s.NoFileExists(natsvault.KeyFile(dir, "other"))
+				s.Empty(log)
+			},
+		},
+		{
+			name:  "when the signer cannot read the key of a vault, it is the error",
+			specs: []vault.Spec{{Name: "default", Type: "nats"}},
+			setup: func(dir string) {
+				s.Require().NoError(os.Mkdir(natsvault.KeyFile(dir, "default"), 0o700))
+			},
+			validateFunc: func(_ string, _ string, err error) {
+				s.ErrorContains(err, `vault "default": make its key: `)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			dir := s.T().TempDir()
+			socket := signertest.Start(s.T(), dir)
+			if tc.setup != nil {
+				tc.setup(dir)
+			}
+			var log bytes.Buffer
+
+			err := controller.ExportMakeVaultKeys(ctx, slog.New(slog.NewTextHandler(&log, nil)),
+				socket, tc.specs)
+
+			tc.validateFunc(dir, log.String(), err)
+		})
+	}
+}
+
+// read is the content of the file at path.
+func (s *VaultsPublicTestSuite) read(
+	path string,
+) []byte {
+	data, err := os.ReadFile(path)
+	s.Require().NoError(err)
+
+	return data
 }

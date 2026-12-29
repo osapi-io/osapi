@@ -206,6 +206,7 @@ const (
 var cliPolicies = map[string]cliPolicy{
 	"agent start":              {skip: skipProcess, elsewhere: joinSuite},
 	"controller start":         {skip: skipProcess, elsewhere: joinSuite},
+	"controller signer start":  {skip: skipProcess, elsewhere: joinSuite},
 	"nats start":               {skip: skipProcess, elsewhere: joinSuite},
 	"client admission admit":   {skip: skipAdmission, elsewhere: joinSuite},
 	"client admission reject":  {skip: skipAdmission, elsewhere: joinSuite},

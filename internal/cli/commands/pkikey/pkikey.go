@@ -62,27 +62,23 @@ var Group = command.Register(command.Define(
 		Fails("a name of more than 64 characters", GetInput{Name: strings.Repeat("a", 65)}).
 		Handle(Get),
 	command.Method[CreateInput, CreateOutput]("create").
-		Short("Make a key that is not on this host").
-		Long("It makes the key with the name: the signing key of the controller, the\n"+
-			"two keys of the agent, or a random AES-256 key for a vault. The signing\n"+
-			"key of the controller and a vault key have mode 0640, so the group of\n"+
-			"their directory, osapi-admin, reads them. The private keys of the agent\n"+
-			"have mode 0600. It refuses a key that is there, because a new key in its\n"+
-			"place is a rotation: the values of a vault do not decrypt with it, and an\n"+
-			"admission does not match it. The controller and the agent make their keys\n"+
-			"at their first start, so run this to make a key before then. It refuses\n"+
-			"the JetStream key: NATS makes it at its first start, when\n"+
-			"nats.server.jetstream.key_file names a file that does not exist. Keep a\n"+
-			"copy of a JetStream or a vault key apart from the backup of what it\n"+
-			"encrypts.").
-		Example("--name vault:default").
+		Short("Make a key of the agent that is not on this host").
+		Long("It makes the two keys of the agent: the signing key and the encryption\n"+
+			"key, with mode 0600. It refuses a key that is there, because a new key in\n"+
+			"its place is a rotation, and an admission does not match it. The agent\n"+
+			"makes its keys at its first start, so run this to make them before then.\n"+
+			"It refuses the JetStream key: NATS makes it at its first start, when\n"+
+			"nats.server.jetstream.key_file names a file that does not exist. It\n"+
+			"refuses the controller key and each vault key: the signer holds them,\n"+
+			"and makes them at the first start of the controller.").
+		Example("--name agent").
 		Prints(sampleCreate).
 		Fails("no name", CreateInput{}).
 		Fails("a name of more than 64 characters", CreateInput{Name: strings.Repeat("a", 65)}).
 		Audits("key.create").
 		Handle(Create),
 	command.Method[RotateInput, RotateOutput]("rotate").
-		Short("Rotate the agent's keys, the controller's key, the key of a vault or the JetStream key").
+		Short("Rotate the agent's keys, the key of a vault or the JetStream key").
 		Long("For the agent, it makes two new keys beside the old ones and sends them to\n"+
 			"the controller over NATS, as the agent connects, signed with the old\n"+
 			"signing key and the new one. The controller takes them in place of the\n"+
@@ -91,17 +87,14 @@ var Group = command.Register(command.Define(
 			"place, and a running agent reads them in 10 seconds. A refusal\n"+
 			"removes the new keys. When the controller does not answer, the new keys\n"+
 			"stay, and a second rotation sends them again.\n\n"+
-			"For a vault of type nats, it adds a new key to its key_file, encrypts each\n"+
-			"value of the vault again with it, then drops the old key. It connects to\n"+
-			"NATS as the controller does. A running controller reads the new key at its\n"+
-			"next call. A rotation that stops leaves the old key in the file, and a\n"+
-			"second rotation completes it.\n\n"+
-			"For the controller, on the controller's host, it makes the next key beside\n"+
-			"the current one, and writes a record that the current key signs to the\n"+
-			"state bucket. Each agent takes the next key in 10 seconds. The\n"+
-			"controller switches to it when each admitted agent has it, or when\n"+
-			"controller.pki.rotation_grace_period ends, with no new admission.\n"+
-			"osapi client pki key rotate does the same from any host, through the API.\n\n"+
+			"For a vault of type nats, run it as root on the host of the controller. It\n"+
+			"adds a new key to the key file of the vault in signer.key_dir, encrypts\n"+
+			"each value of the vault again with it, then drops the old key. It\n"+
+			"connects to NATS as the controller does. The signer reads the new key at\n"+
+			"its next call. A rotation that stops leaves the old key in the file, and\n"+
+			"a second rotation completes it.\n\n"+
+			"It refuses the controller key: the signer holds it, and answers only the\n"+
+			"controller. osapi client pki key rotate rotates it through the API.\n\n"+
 			"For the JetStream key, on the host of the embedded NATS server, write the\n"+
 			"new key to a file first, then give the file with --key-file and run it\n"+
 			"with sudo:\n\n"+

@@ -1,17 +1,22 @@
 # Components
 
-| Component   | Start one                | Listens on, by default       |
-| ----------- | ------------------------ | ---------------------------- |
-| NATS server | `osapi nats start`       | 4222 (`nats.server.port`)    |
-| Controller  | `osapi controller start` | 8080 (`controller.api.port`) |
-| Agent       | `osapi agent start`      | no API port                  |
+| Component   | Start one                       | Listens on, by default                                 |
+| ----------- | ------------------------------- | ------------------------------------------------------ |
+| NATS server | `osapi nats start`              | 4222 (`nats.server.port`)                              |
+| Controller  | `osapi controller start`        | 8080 (`controller.api.port`)                           |
+| Signer      | `osapi controller signer start` | `/run/osapi-signer/signer.sock` (`signer.socket`) only |
+| Agent       | `osapi agent start`             | no API port                                            |
+
+The signer holds the keys of the controller, and answers only the controller
+([keys.md](keys.md)). The controller starts after it, and a restart of the
+controller restarts it too.
 
 On a real host each component is a service with its own system user and its own
 config. One command installs them as root, and the agent of the host joins its
 controller with a join token of one use:
 
 ```sh
-sudo osapi install --json              # osapi-nats, osapi-controller and osapi-agent
+sudo osapi install --json              # osapi-nats, osapi-signer, osapi-controller and osapi-agent
 sudo osapi install --dry-run --json    # each step that it would change
 sudo osapi uninstall --purge --json    # also the configs and the state
 ```

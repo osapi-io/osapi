@@ -47,7 +47,7 @@ With `--json`, the command prints:
       "kind": "signing",
       "component": "controller",
       "state": "ok",
-      "file": "/var/lib/osapi/controller/pki/controller.skey",
+      "file": "/var/lib/osapi/signer/controller.skey",
       "algorithm": "Ed25519 and ML-DSA-65",
       "approved": true,
       "fingerprint": "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4"
@@ -89,7 +89,7 @@ With `--json`, the command prints:
       "kind": "encryption",
       "component": "vault",
       "state": "ok",
-      "file": "/var/lib/osapi/controller/secrets.key",
+      "file": "/var/lib/osapi/signer/vault-default.key",
       "algorithm": "AES-256-GCM",
       "approved": true,
       "key_id": "b8e14a2c9d3f6071",

@@ -68,7 +68,7 @@ func referenceConfig() config.Config {
 	c.NATS.KV.Bucket = "job-queue"
 	c.NATS.Registry.Bucket = "agent-registry"
 	c.Controller.Secrets.Vaults = []vault.Spec{
-		{Name: "default", Type: "nats", KeyFile: "/etc/osapi/secrets.key"},
+		{Name: "default", Type: "nats"},
 	}
 
 	return c

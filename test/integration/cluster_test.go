@@ -542,6 +542,14 @@ func startClusterFixture(
 		c.printLogs()
 		t.Fatal(err)
 	}
+	if err := startSigner(f.dir, func(args ...string) error {
+		f.start("signer", nil, args...)
+
+		return nil
+	}); err != nil {
+		f.stop()
+		t.Fatal(err)
+	}
 	f.start("controller", nil, "controller", "start")
 	if p := f.waitReady(30 * time.Second); p != nil {
 		f.stop()

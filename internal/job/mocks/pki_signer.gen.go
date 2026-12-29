@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	pki "github.com/osapi-io/osapi/internal/pki"
@@ -68,18 +69,19 @@ func (mr *MockPKISignerMockRecorder) Fingerprint() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Fingerprint", reflect.TypeOf((*MockPKISigner)(nil).Fingerprint))
 }
 
-// Sign mocks base method.
-func (m *MockPKISigner) Sign(data []byte) []byte {
+// SignContext mocks base method.
+func (m *MockPKISigner) SignContext(ctx context.Context, data []byte) ([]byte, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sign", data)
+	ret := m.ctrl.Call(m, "SignContext", ctx, data)
 	ret0, _ := ret[0].([]byte)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
-// Sign indicates an expected call of Sign.
-func (mr *MockPKISignerMockRecorder) Sign(data any) *gomock.Call {
+// SignContext indicates an expected call of SignContext.
+func (mr *MockPKISignerMockRecorder) SignContext(ctx, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sign", reflect.TypeOf((*MockPKISigner)(nil).Sign), data)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignContext", reflect.TypeOf((*MockPKISigner)(nil).SignContext), ctx, data)
 }
 
 // StoredRecordKeys mocks base method.

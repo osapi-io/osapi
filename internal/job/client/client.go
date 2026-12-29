@@ -471,7 +471,7 @@ func (c *Client) publish(
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.
-	kvPayload, err := c.sign(jobJSON)
+	kvPayload, err := c.sign(ctx, jobJSON)
 	if err != nil {
 		return "", endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
 	}
@@ -564,7 +564,7 @@ func (c *Client) publishAndCollect(
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.
-	kvPayload, err := c.sign(jobJSON)
+	kvPayload, err := c.sign(ctx, jobJSON)
 	if err != nil {
 		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
 	}
@@ -854,13 +854,14 @@ func (c *Client) request(
 // A job client with no signer writes nothing: PKI is always on, and a
 // reader refuses an unsigned value.
 func (c *Client) sign(
+	ctx context.Context,
 	payload []byte,
 ) ([]byte, error) {
 	if c.pkiSigner == nil {
 		return nil, ErrNoSigner
 	}
 
-	return wrapInSignedEnvelope(c.pkiSigner, c.machineID, payload)
+	return wrapInSignedEnvelope(ctx, c.pkiSigner, c.machineID, payload)
 }
 
 // verifyResponse is the response of an agent to the job jobID on subject,

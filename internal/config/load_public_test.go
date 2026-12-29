@@ -725,7 +725,7 @@ func (s *LoadPublicTestSuite) TestDefaultVault() {
 	v := viper.New()
 	var c config.Config
 	s.Require().NoError(config.Load(v, s.write(validConfig()), &c))
-	s.Equal([]vault.Spec{{Name: "default", Type: "nats", KeyFile: config.DefaultVaultKeyFile}},
+	s.Equal([]vault.Spec{{Name: "default", Type: "nats"}},
 		c.Controller.Secrets.Vaults, "a config with no vault has the default vault")
 
 	v = viper.New()
@@ -733,10 +733,10 @@ func (s *LoadPublicTestSuite) TestDefaultVault() {
 	s.Require().NoError(config.Load(v, s.write(strings.Replace(
 		validConfig(),
 		"controller:\n",
-		"controller:\n  secrets:\n    vaults:\n      - name: prod\n        type: nats\n        key_file: /tmp/prod.key\n",
+		"controller:\n  secrets:\n    vaults:\n      - name: prod\n        type: nats\n",
 		1,
 	)), &c))
-	s.Equal([]vault.Spec{{Name: "prod", Type: "nats", KeyFile: "/tmp/prod.key"}},
+	s.Equal([]vault.Spec{{Name: "prod", Type: "nats"}},
 		c.Controller.Secrets.Vaults, "the vaults of the config replace the default")
 }
 

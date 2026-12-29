@@ -67,10 +67,8 @@ type source struct {
 	// key of package pki: prefix.skey, prefix.pub and prefix.kkey.
 	dir    string
 	prefix string
-	// file is the file of a secret key, and env its environment variable
-	// for a vault with key_env.
+	// file is the file of a secret key.
 	file string
-	env  string
 }
 
 // sources are the keys of osapi that the config names: the controller's
@@ -85,7 +83,7 @@ func sources(
 		{
 			name: controllerName, kind: KindSigning, component: componentController,
 			algorithm: suite.SignName(), use: cryptoreport.Signatures, typ: typeSigning,
-			dir: c.Controller.PKI.KeyDir, prefix: componentController,
+			dir: c.Signer.KeyDir, prefix: componentController,
 		},
 		{
 			name: agentName, kind: KindSigning, component: componentAgent,
@@ -110,7 +108,7 @@ func sources(
 		out = append(out, source{
 			name: vaultPrefix + v.Name, kind: KindEncryption, component: "vault",
 			algorithm: algAES256GCM, use: cryptoreport.Vault, typ: typeVault,
-			file: v.KeyFile, env: v.KeyEnv,
+			file: natsvault.KeyFile(c.Signer.KeyDir, v.Name),
 		})
 	}
 
@@ -137,9 +135,5 @@ func (s source) files() []string {
 
 // display is where s is, as list shows it.
 func (s source) display() string {
-	if s.typ == typeVault && s.file == "" && s.env != "" {
-		return "$" + s.env
-	}
-
 	return s.files()[0]
 }

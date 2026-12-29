@@ -75,6 +75,7 @@ var installedAt time.Time
 var serviceUnits = map[string]string{
 	"osapi-nats":       "osapi-nats",
 	"osapi-controller": "osapi-controller",
+	"osapi-signer":     "osapi-signer",
 	"osapi-agent":      serviceUser,
 }
 
@@ -103,10 +104,65 @@ func keyDirOf(
 	component string,
 ) string {
 	if dir == tempDir && (serviceServer() || component == "agent" && serviceAgent()) {
+		// The signer keeps its keys at the top of its state.
+		if component == signerComponent {
+			return install.SignerDir
+		}
+
 		return filepath.Join("/var/lib/osapi", component, "pki")
 	}
 
 	return filepath.Join(dir, "pki", component)
+}
+
+// signerComponent is the key directory of the signer, for keyDirOf.
+const signerComponent = "signer"
+
+// signerSocket is the socket of the signer of the server in dir, which a
+// process of the suite runs.
+func signerSocket(
+	dir string,
+) string {
+	return filepath.Join(dir, "signer.sock")
+}
+
+// signerEnv is where the signer of the server in dir keeps its keys and its
+// socket, and the user that it answers: the user of the suite, which runs
+// the controller too.
+func signerEnv(
+	dir string,
+) []string {
+	name := "root"
+	if u, err := user.Current(); err == nil {
+		name = u.Username
+	}
+
+	return []string{
+		"OSAPI_SIGNER_KEY_DIR=" + keyDirOf(dir, signerComponent),
+		"OSAPI_SIGNER_SOCKET=" + signerSocket(dir),
+		"OSAPI_SIGNER_PEER=" + name,
+	}
+}
+
+// startSigner starts the signer of the server in dir as a process, and
+// waits until it listens: the controller asks it for its keys at its start.
+// start runs the binary with args as a process of the server.
+func startSigner(
+	dir string,
+	start func(args ...string) error,
+) error {
+	if err := start("controller", "signer", "start"); err != nil {
+		return fmt.Errorf("start the signer: %w", err)
+	}
+	if !waitFor(30*time.Second, func() bool {
+		_, err := os.Stat(signerSocket(dir))
+
+		return err == nil
+	}) {
+		return fmt.Errorf("the signer made no socket %s", signerSocket(dir))
+	}
+
+	return nil
 }
 
 // agentKeyDir is the key directory of the suite's own agent.
@@ -142,6 +198,19 @@ func startServer() error {
 			}
 		}
 		for _, c := range components {
+			if c == "controller" {
+				if err := startSigner(tempDir, func(args ...string) error {
+					cmd := exec.Command(binaryPath, append(args, "-f", configPath)...)
+					cmd.Env = serverEnv()
+					cmd.Stdout = os.Stdout
+					cmd.Stderr = os.Stderr
+					serverProcesses = append(serverProcesses, cmd)
+
+					return cmd.Start()
+				}); err != nil {
+					return err
+				}
+			}
 			cmd := exec.Command(binaryPath, c, "start", "-f", configPath)
 			cmd.Env = serverEnv()
 			cmd.Stdout = os.Stdout
@@ -464,7 +533,7 @@ func printAgentJournal() {
 	}
 	//nolint:errcheck // this report of a failure prints what the journal gives
 	out, _ := exec.Command("journalctl", "-u", "osapi-nats", "-u", "osapi-controller",
-		"-u", "osapi-agent", "-u", "osapi-privileged@*",
+		"-u", "osapi-signer", "-u", "osapi-agent", "-u", "osapi-privileged@*",
 		"--no-pager", "--since", fmt.Sprintf("@%d", installedAt.Unix())).CombinedOutput()
 	fmt.Fprintf(os.Stderr, "\nthe journal of the services:\n%s\n", redact(string(out)))
 }

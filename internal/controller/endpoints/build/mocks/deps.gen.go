@@ -72,17 +72,18 @@ func (mr *MockKeyMockRecorder) PublicKey() *gomock.Call {
 }
 
 // Sign mocks base method.
-func (m *MockKey) Sign(data []byte) []byte {
+func (m *MockKey) Sign(ctx context.Context, data []byte) ([]byte, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sign", data)
+	ret := m.ctrl.Call(m, "Sign", ctx, data)
 	ret0, _ := ret[0].([]byte)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Sign indicates an expected call of Sign.
-func (mr *MockKeyMockRecorder) Sign(data any) *gomock.Call {
+func (mr *MockKeyMockRecorder) Sign(ctx, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sign", reflect.TypeOf((*MockKey)(nil).Sign), data)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sign", reflect.TypeOf((*MockKey)(nil).Sign), ctx, data)
 }
 
 // MockJobs is a mock of Jobs interface.
@@ -266,16 +267,17 @@ func (m *MockSigner) EXPECT() *MockSignerMockRecorder {
 	return m.recorder
 }
 
-// Sign mocks base method.
-func (m *MockSigner) Sign(data []byte) []byte {
+// SignContext mocks base method.
+func (m *MockSigner) SignContext(ctx context.Context, data []byte) ([]byte, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sign", data)
+	ret := m.ctrl.Call(m, "SignContext", ctx, data)
 	ret0, _ := ret[0].([]byte)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
-// Sign indicates an expected call of Sign.
-func (mr *MockSignerMockRecorder) Sign(data any) *gomock.Call {
+// SignContext indicates an expected call of SignContext.
+func (mr *MockSignerMockRecorder) SignContext(ctx, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sign", reflect.TypeOf((*MockSigner)(nil).Sign), data)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignContext", reflect.TypeOf((*MockSigner)(nil).SignContext), ctx, data)
 }

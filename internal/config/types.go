@@ -32,6 +32,7 @@ type Config struct {
 	Controller Controller  `mapstructure:"controller"`
 	Agent      AgentConfig `mapstructure:"agent,omitempty"`
 	NATS       NATS        `mapstructure:"nats"`
+	Signer     Signer      `mapstructure:"signer"`
 	Telemetry  Telemetry   `mapstructure:"telemetry"`
 	Crypto     Crypto      `mapstructure:"crypto"`
 	// Debug enable or disable debug option set from CLI.
@@ -50,6 +51,21 @@ type NotificationsConfig struct {
 	// RenotifyInterval is how often to re-fire active conditions.
 	// Uses Go duration format (e.g., "1m", "5m", "1h"). Zero disables.
 	RenotifyInterval string `mapstructure:"renotify_interval" doc:"How often to re-fire active conditions (Go duration). Zero disables re-notification." validate:"omitempty,go_duration"`
+}
+
+// Signer is the signer of the controller: a process of its own that holds
+// the controller key, the build key and the key of each vault of type nats,
+// which the controller cannot read (ADR 0044). The controller asks it for
+// each use of a key, on its socket.
+type Signer struct {
+	// Socket is the Unix socket of the signer.
+	Socket string `mapstructure:"socket" doc:"The Unix socket where the signer answers the controller."`
+	// KeyDir is the directory of the keys that the signer holds.
+	KeyDir string `mapstructure:"key_dir" doc:"The directory of the controller key, the build key and the key of each vault of type nats. Only the signer and the admin read it."`
+	// Peer is the user whose processes the signer answers.
+	Peer string `mapstructure:"peer" doc:"The user whose processes the signer answers: the user of the controller. The signer refuses each other process."`
+	// Timeout bounds one request of the controller to the signer.
+	Timeout string `mapstructure:"timeout" doc:"How long the controller waits for one answer of the signer. Go duration format." validate:"omitempty,go_duration"`
 }
 
 // Crypto is the crypto of the keys that the process makes.
@@ -519,7 +535,7 @@ func (c Config) JoinURLs() []string {
 // ControllerSecrets holds the vaults of the controller.
 type ControllerSecrets struct {
 	// Vaults are the vaults, each with its name, type and targets.
-	Vaults []vault.Spec `mapstructure:"vaults" validate:"dive" doc:"The vaults that a reference such as secret://default/registry-token names, each with name, type, targets, key_file or key_env, and config."`
+	Vaults []vault.Spec `mapstructure:"vaults" validate:"dive" doc:"The vaults that a reference such as secret://default/registry-token names, each with name, type, targets and config. The signer holds the key of each vault of type nats."`
 }
 
 // UIConfig holds settings for the embedded management UI.
@@ -714,8 +730,9 @@ type AgentPKI struct {
 
 // ControllerPKI holds PKI configuration for the controller.
 type ControllerPKI struct {
-	// KeyDir is the directory for controller keypair storage.
-	KeyDir string `mapstructure:"key_dir" doc:"Directory for controller keypair storage."`
+	// KeyDir is the directory of the files that the controller makes. The
+	// signer keeps the controller key.
+	KeyDir string `mapstructure:"key_dir" doc:"Directory of the files that the controller makes: its self-signed certificates, its token signing key and its pending audit entries. The signer keeps the controller key."`
 	// AutoAdmit admits each machine that asks to join, with no operator.
 	AutoAdmit bool `mapstructure:"auto_admit" doc:"Admit each machine that asks to join, with no operator (dev/test only)."`
 	// RotationGracePeriod is how long both old and new keys are accepted

@@ -56,9 +56,12 @@ var ErrUnsigned = errors.New("this binary would replace the osapi of the host, a
 
 // controllerKeys are the files of the controller keys that the host trusts:
 // the key of the controller that admitted its agent, as the agent keeps it,
-// and the key of the controller of the host.
+// and the key of the controller of the host, which its signer keeps. An
+// older install kept it in the key directory of the controller, from where
+// the signer takes it at its next start.
 var controllerKeys = []string{
 	install.AgentKeyDir + "/enrolled-controller.pub",
+	install.SignerDir + "/controller.pub",
 	install.ControllerKeyDir + "/controller.pub",
 }
 

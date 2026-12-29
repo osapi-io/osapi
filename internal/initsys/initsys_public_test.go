@@ -265,20 +265,21 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 			// mode of the unit at each start, which would undo the group
 			// osapi-admin of the keys of the controller: the install makes
 			// the directory, and the unit may only write it.
-			name: "the controller has no group of NATS and writes only its state",
+			name: "the controller has no group of NATS, reaches the signer, and writes only its state",
 			validateFunc: func(got []string) {
 				s.Equal(
 					[]string{
 						"User=osapi-controller",
 						"Group=osapi-controller",
+						"SupplementaryGroups=osapi-signer",
 						"NoNewPrivileges=yes",
 					},
-					got[:3],
+					got[:4],
 				)
 				s.Contains(got, "ReadWritePaths=/var/lib/osapi/controller")
 				s.NotContains(strings.Join(got, "\n"), "StateDirectory")
-				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
 				s.NotContains(strings.Join(got, "\n"), "/var/lib/osapi/nats")
+				s.NotContains(strings.Join(got, "\n"), "/var/lib/osapi/signer")
 				s.Contains(got, "CapabilityBoundingSet=")
 			},
 		},
@@ -286,6 +287,32 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(initsys.ControllerSandbox())
+		})
+	}
+}
+
+func (s *InitsysPublicTestSuite) TestSignerSandbox() {
+	tests := []struct {
+		name         string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "the signer writes only its keys, has its socket in /run, and no network",
+			validateFunc: func(got []string) {
+				s.Equal([]string{"User=osapi-signer", "Group=osapi-signer"}, got[:2])
+				s.Contains(got, "ReadWritePaths=/var/lib/osapi/signer")
+				s.Contains(got, "RuntimeDirectory=osapi-signer")
+				s.Contains(got, "RuntimeDirectoryMode=0750")
+				s.Contains(got, "PrivateNetwork=yes")
+				s.Contains(got, "CapabilityBoundingSet=")
+				s.NotContains(strings.Join(got, "\n"), "StateDirectory")
+				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(initsys.SignerSandbox())
 		})
 	}
 }
@@ -301,6 +328,8 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 		name         string
 		args         []string
 		needs        []string
+		partOf       string
+		prepare      []string
 		sandbox      []string
 		validateFunc func(string)
 	}{
@@ -335,6 +364,24 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			},
 		},
 		{
+			name:    "when the service prepares, root runs the program before each start",
+			args:    []string{"/usr/local/bin/osapi", "start"},
+			prepare: []string{"/usr/local/bin/osapi", "-f", "/etc/my osapi.yaml", "adopt"},
+			validateFunc: func(got string) {
+				s.Contains(got, "[Service]\nExecStartPre=+/usr/local/bin/osapi -f "+
+					`"/etc/my osapi.yaml" adopt`+"\nExecStart=/usr/local/bin/osapi start\n")
+			},
+		},
+		{
+			name:   "when the service is part of a unit, a stop and a restart of the unit are its own",
+			args:   []string{"/usr/local/bin/osapi"},
+			partOf: "osapi-controller.service",
+			validateFunc: func(got string) {
+				s.Contains(got, "Wants=network-online.target\nPartOf=osapi-controller.service\n\n"+
+					"[Service]")
+			},
+		},
+		{
 			name:    "when the service has a sandbox, its lines are in the service",
 			args:    []string{"/usr/local/bin/osapi"},
 			sandbox: []string{"User=osapi", "ProtectSystem=strict"},
@@ -356,6 +403,8 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			service := svc
 			service.Args = tt.args
 			service.Needs = tt.needs
+			service.PartOf = tt.partOf
+			service.Prepare = tt.prepare
 			service.Sandbox = tt.sandbox
 
 			tt.validateFunc(string(initsys.SystemdUnit(service)))

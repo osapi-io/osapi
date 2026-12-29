@@ -94,11 +94,15 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	build.SetNow(at.In(time.FixedZone("x", 3600)))
 	// The build key signs data as "build:" and data, and the controller key
 	// as "controller:" and data.
-	s.key.EXPECT().Sign(gomock.Any()).
-		DoAndReturn(func(data []byte) []byte { return append([]byte("build:"), data...) }).
+	s.key.EXPECT().Sign(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, data []byte) ([]byte, error) {
+			return append([]byte("build:"), data...), nil
+		}).
 		AnyTimes()
-	s.controller.EXPECT().Sign(gomock.Any()).
-		DoAndReturn(func(data []byte) []byte { return append([]byte("controller:"), data...) }).
+	s.controller.EXPECT().SignContext(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, data []byte) ([]byte, error) {
+			return append([]byte("controller:"), data...), nil
+		}).
 		AnyTimes()
 }
 
@@ -463,6 +467,38 @@ func (s *MethodsPublicTestSuite) TestSign() {
 				want.PublicKey = pub
 				want.Endorsement = append([]byte("controller:"), buildkey.KeyStatement(2, pub)...)
 				s.Equal(want, got)
+			},
+		},
+		{
+			name: "when the signer does not sign with the build key, it is the error, and " +
+				"no signature is kept",
+			in: build.SignatureRequest{SHA256: "9b74"},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key = mocks.NewMockKey(s.ctrl)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.key.EXPECT().Sign(gomock.Any(), gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Empty(kept)
+			},
+		},
+		{
+			name: "when the signer does not endorse with the controller key, it is the error",
+			in:   build.SignatureRequest{SHA256: "9b74"},
+			setup: func() {
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.key.EXPECT().PublicKey().Return(pub)
+				s.jobs.EXPECT().ExtensionDenials(gomock.Any()).Return(nil, nil)
+				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
+				s.controller = mocks.NewMockSigner(s.ctrl)
+				s.controller.EXPECT().SignContext(gomock.Any(), gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(got types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Empty(got.Endorsement)
 			},
 		},
 		{
@@ -881,6 +917,18 @@ func (s *MethodsPublicTestSuite) TestGetSignature() {
 				want.PublicKey = pub
 				want.Endorsement = append([]byte("controller:"), buildkey.KeyStatement(2, pub)...)
 				s.Equal(want, got)
+			},
+		},
+		{
+			name: "when the signer does not endorse with the controller key, it is the error",
+			setup: func() {
+				s.jobs.EXPECT().BuildSignature(gomock.Any(), "9b74").Return(stored, nil)
+				s.jobs.EXPECT().BuildKeys(gomock.Any()).Return([]types.BuildKey{key2}, nil)
+				s.controller = mocks.NewMockSigner(s.ctrl)
+				s.controller.EXPECT().SignContext(gomock.Any(), gomock.Any()).Return(nil, errBoom)
+			},
+			validateFunc: func(_ types.BuildSignature, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{

@@ -219,10 +219,13 @@ osapi has one type, `nats`, in `internal/secret/vault/natsvault`:
   versions of a key, as `nats.secrets.history` sets.
 - The record of a value has its version, when it changed and who changed it, as
   plain text. A NATS user that reads the bucket sees these, and not the value.
-- The vault key comes from `key_file` or `key_env`. The vault reads it at each
-  call, so a rotation applies with no restart.
+- The signer of the controller holds the vault key, in
+  `/var/lib/osapi/signer/vault-<name>.key`, and encrypts and decrypts each value
+  for the controller, which cannot read the key. The signer reads the file at
+  each call, so a rotation applies with no restart
+  ([The signer](../operate/controller.md#the-signer)).
 
-`osapi pki key create --name vault:<name>` writes a key, and
+The signer makes the key of each vault at the first start of the controller, and
 `osapi pki key rotate --name vault:<name>` adds a new key, encrypts each value
 again and removes the old key. A rotation does not encrypt the earlier versions
 in the history again, so they do not decrypt after it.

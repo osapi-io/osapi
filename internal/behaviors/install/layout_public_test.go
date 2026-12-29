@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
@@ -267,6 +268,7 @@ func (s *LayoutPublicTestSuite) TestDefaults() {
 		{"the store of NATS", install.NATSStoreDir, natsserver.Defaults.Server.StoreDir},
 		{"the keys of NATS", install.NATSKeyDir, natsserver.Defaults.Server.KeyDir},
 		{"the keys of the controller", install.ControllerKeyDir, controllercmd.Defaults.PKI.KeyDir},
+		{"the keys of the signer", install.SignerDir, signercmd.Defaults.KeyDir},
 		{"the keys of the agent", install.AgentKeyDir, agentcmd.Defaults.PKI.KeyDir},
 	}
 	for _, tc := range tests {

@@ -21,39 +21,77 @@
 package natsvault
 
 import (
-	"errors"
+	"context"
 	"fmt"
+	"path/filepath"
 )
 
-// Load is the keyring of the file, or of the environment variable when
-// there is no file.
-func (k Keys) Load() (Keyring, error) {
-	if k.File != "" {
-		data, err := k.FS.ReadFile(k.File)
-		if err != nil {
-			return Keyring{}, fmt.Errorf(
-				"read the vault key: %w: make it with osapi pki key create --name vault:<name>",
-				err,
-			)
-		}
-		ring, err := ParseKeyring(data)
-		if err != nil {
-			return Keyring{}, fmt.Errorf("the vault key %s: %w", k.File, err)
-		}
+// keyFilePrefix and keyFileSuffix are around the name of a vault in the
+// name of its key file: vault-default.key.
+const (
+	keyFilePrefix = "vault-"
+	keyFileSuffix = ".key"
+)
 
-		return ring, nil
-	}
-	if k.Env == "" {
-		return Keyring{}, errors.New("the vault has no key: set key_file or key_env")
-	}
-	data, ok := k.LookupEnv(k.Env)
-	if !ok {
-		return Keyring{}, fmt.Errorf("the vault key: %s is not set", k.Env)
-	}
-	ring, err := ParseKeyring([]byte(data))
+// KeyFile is the file of the key of the vault name in dir, the key
+// directory of the signer.
+func KeyFile(
+	dir string,
+	name string,
+) string {
+	return filepath.Join(dir, keyFilePrefix+name+keyFileSuffix)
+}
+
+// Load is the keyring of the key file of the vault name.
+func (k Keys) Load(
+	name string,
+) (Keyring, error) {
+	file := KeyFile(k.Dir, name)
+	data, err := k.FS.ReadFile(file)
 	if err != nil {
-		return Keyring{}, fmt.Errorf("the vault key in %s: %w", k.Env, err)
+		return Keyring{}, fmt.Errorf(
+			"read the key of vault %q: %w: the signer makes it at the start of the controller",
+			name, err,
+		)
+	}
+	ring, err := ParseKeyring(data)
+	if err != nil {
+		return Keyring{}, fmt.Errorf("the vault key %s: %w", file, err)
 	}
 
 	return ring, nil
+}
+
+// Seal encrypts value under the current key of the vault name, with aad as
+// its additional data, and gives the ID of the key.
+func (k Keys) Seal(
+	_ context.Context,
+	name string,
+	value []byte,
+	aad []byte,
+) (string, []byte, error) {
+	ring, err := k.Load(name)
+	if err != nil {
+		return "", nil, err
+	}
+	id, data := ring.seal(value, string(aad))
+
+	return id, data, nil
+}
+
+// Open decrypts data, which the key keyID of the vault name encrypted with
+// aad as its additional data.
+func (k Keys) Open(
+	_ context.Context,
+	name string,
+	keyID string,
+	data []byte,
+	aad []byte,
+) ([]byte, error) {
+	ring, err := k.Load(name)
+	if err != nil {
+		return nil, err
+	}
+
+	return ring.open(keyID, data, string(aad))
 }

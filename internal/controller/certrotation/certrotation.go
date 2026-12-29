@@ -105,7 +105,9 @@ func (r *Rotation) write(
 	if err := r.keepSerial(ctx, rec.Serial); err != nil {
 		return err
 	}
-	rec.Sign(r.cfg.Keys.PrivateKey())
+	if err := rec.SignWith(ctx, r.cfg.Keys); err != nil {
+		return fmt.Errorf("sign the certificate record: %w", err)
+	}
 	// A record of byte slices, a number and strings always marshals.
 	//nolint:errcheck // a record of byte slices, a number and strings always marshals
 	data, _ := json.Marshal(rec)

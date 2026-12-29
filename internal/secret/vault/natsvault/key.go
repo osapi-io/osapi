@@ -64,46 +64,38 @@ func CreateKey(
 	return ring, nil
 }
 
-// RotateKey adds a new key to the key file of v, encrypts each value of v
-// again with it, then drops the old keys from the file. It is the new
-// keyring, and how many values it encrypted again. A vault reads the file
+// RotateKey adds a new key to the key file of v in keys, encrypts each value
+// of v again with it, then drops the old keys from the file. It is the new
+// keyring, and how many values it encrypted again. The signer reads the file
 // at each call, so a controller that runs puts each new value under the new
 // key once the file has it. A rotation that stops leaves the old keys in
-// the file, and a second rotation completes it.
+// the file, and a second rotation completes it. Each write keeps the mode,
+// the owner and the group of the file, so the signer still reads it after
+// root rotates it.
 func RotateKey(
 	ctx context.Context,
 	v *Vault,
+	keys Keys,
 ) (Keyring, int, error) {
-	if v.keys.File == "" {
-		return Keyring{}, 0, fmt.Errorf(
-			"the key of %s is in %s, not a file: rotate writes key_file",
-			v.name, v.keys.Env,
-		)
-	}
-	old, err := v.keys.Load()
+	old, err := keys.Load(v.name)
 	if err != nil {
 		return Keyring{}, 0, err
 	}
+	file := KeyFile(keys.Dir, v.name)
 	ring := NewKeyring(old)
-	if err := atomicfile.Write(ctx, v.keys.FS, v.keys.File, ring.Marshal(), keyMode); err != nil {
-		return Keyring{}, 0, fmt.Errorf("write %s: %w", v.keys.File, err)
+	if err := atomicfile.Replace(ctx, keys.FS, file, ring.Marshal()); err != nil {
+		return Keyring{}, 0, fmt.Errorf("write %s: %w", file, err)
 	}
 	changed, err := v.Rotate(ctx, ring)
 	if err != nil {
 		return Keyring{}, changed, fmt.Errorf(
 			"%w: %s keeps the old keys, so each value decrypts: run the rotation again",
-			err, v.keys.File,
+			err, file,
 		)
 	}
 	current := ring.Current()
-	if err := atomicfile.Write(
-		ctx,
-		v.keys.FS,
-		v.keys.File,
-		current.Marshal(),
-		keyMode,
-	); err != nil {
-		return Keyring{}, changed, fmt.Errorf("write %s: %w", v.keys.File, err)
+	if err := atomicfile.Replace(ctx, keys.FS, file, current.Marshal()); err != nil {
+		return Keyring{}, changed, fmt.Errorf("write %s: %w", file, err)
 	}
 
 	return current, changed, nil

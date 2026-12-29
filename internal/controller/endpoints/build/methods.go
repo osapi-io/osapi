@@ -210,16 +210,19 @@ func Sign(
 	if err := approved(ctx, d, in.Body); err != nil {
 		return types.BuildSignature{}, err
 	}
-	s := buildkey.Sign(types.BuildSignature{
+	s, err := buildkey.Sign(ctx, types.BuildSignature{
 		Key: k.Number, SHA256: in.Body.SHA256, Release: in.Body.Release,
 		Extensions: append([]types.BuildModule{}, in.Body.Extensions...),
 		SignedBy:   authtoken.SubjectFrom(ctx), SignedAt: now().UTC(),
 	}, d.Key.Sign)
+	if err != nil {
+		return types.BuildSignature{}, err
+	}
 	if err := d.Jobs.PutBuildSignature(ctx, s); err != nil {
 		return types.BuildSignature{}, err
 	}
 
-	return buildkey.Endorse(s, k, d.Controller.Sign), nil
+	return buildkey.Endorse(ctx, s, k, d.Controller.SignContext)
 }
 
 // refuse is ErrDenied when a module of the build of in is the module of an
@@ -387,5 +390,5 @@ func GetSignature(
 			"build key %d, which signed the build, is revoked: sign the build again", s.Key)
 	}
 
-	return buildkey.Endorse(s, list[i], d.Controller.Sign), nil
+	return buildkey.Endorse(ctx, s, list[i], d.Controller.SignContext)
 }

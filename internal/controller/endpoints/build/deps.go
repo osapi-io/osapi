@@ -49,8 +49,8 @@ type Deps struct {
 type Key interface {
 	// PublicKey is the public key of the build key.
 	PublicKey() pki.PublicKey
-	// Sign signs data with the build key.
-	Sign(data []byte) []byte
+	// Sign signs data with the build key, which the signer holds.
+	Sign(ctx context.Context, data []byte) ([]byte, error)
 	// Make makes a new build key in place of the key that signs now.
 	Make(ctx context.Context) error
 }
@@ -77,7 +77,7 @@ type Jobs interface {
 	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 }
 
-// Signer signs with the controller key.
+// Signer signs with the controller key, which the signer holds.
 type Signer interface {
-	Sign(data []byte) []byte
+	SignContext(ctx context.Context, data []byte) ([]byte, error)
 }

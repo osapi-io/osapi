@@ -58,6 +58,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/signer"
 	"github.com/osapi-io/osapi/internal/templates"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -166,14 +167,14 @@ func ExportExpiring(
 	return expiring(pkiDeps(handlerDeps{cfg: cfg, jobs: jobs}))
 }
 
-// ExportMakeVaultKeys calls makeVaultKeys.
+// ExportMakeVaultKeys calls makeVaultKeys with the signer of the socket.
 func ExportMakeVaultKeys(
 	ctx context.Context,
 	log *slog.Logger,
-	vfs avfs.VFS,
+	socket string,
 	specs []vault.Spec,
 ) error {
-	return makeVaultKeys(ctx, log, vfs, specs)
+	return makeVaultKeys(ctx, log, &signer.Client{Socket: socket, Timeout: time.Minute}, specs)
 }
 
 // ExportHandlers calls handlers with the parts that a test sets.
@@ -523,7 +524,8 @@ func ExportExtensionRefusal(
 	return extensionRefusal(jobs)
 }
 
-// ExportStartBuildKey calls startBuildKey.
+// ExportStartBuildKey calls startBuildKey with the signer of cfg, which
+// writes the audit entry of each request to auditLog.
 func ExportStartBuildKey(
 	ctx context.Context,
 	cfg config.Config,
@@ -531,7 +533,9 @@ func ExportStartBuildKey(
 	hostname string,
 	auditLog audit.Writer,
 ) (*buildkey.Key, error) {
-	return startBuildKey(ctx, slog.New(slog.DiscardHandler), cfg, jobs, hostname, auditLog)
+	log := slog.New(slog.DiscardHandler)
+
+	return startBuildKey(ctx, log, cfg, jobs, hostname, newSigner(log, cfg, auditLog))
 }
 
 // ExportBuildDeps calls buildDeps with the job client jobs, the build key

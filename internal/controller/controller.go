@@ -175,13 +175,17 @@ func newController(
 	// A custom role that gives a privileged write is in the audit log.
 	recordPrivilegedRoles(ctx, log, auditLog, cfg.Controller.API.Security.Roles)
 
+	// The signer holds the controller key, the build key and the key of
+	// each vault: the controller asks it for each use (ADR 0044).
+	keys := newSigner(log, cfg, auditLog)
+
 	// Each agent is admitted, and each job is signed: PKI is always on.
-	enrolled, err := startEnrollment(ctx, log, conn, namespace, cfg, auditLog)
+	enrolled, err := startEnrollment(ctx, log, conn, namespace, cfg, auditLog, keys)
 	if err != nil {
 		return nil, err
 	}
 
-	vaults, err := openVaults(ctx, log, conn, cfg)
+	vaults, err := openVaults(ctx, log, conn, cfg, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +250,7 @@ func newController(
 
 	// The reconcile bucket keeps the build keys of the fleet, so the build
 	// key starts after the reconcilers made it.
-	buildKey, err := startBuildKey(ctx, log, cfg, conn.Jobs, host, auditLog)
+	buildKey, err := startBuildKey(ctx, log, cfg, conn.Jobs, host, keys)
 	if err != nil {
 		return nil, err
 	}

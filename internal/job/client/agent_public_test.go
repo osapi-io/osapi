@@ -2185,7 +2185,12 @@ var (
 // it, as the controller's job client does.
 type testSigner struct{}
 
-func (testSigner) Sign(data []byte) []byte { return pki.Sign(testControllerPriv, data) }
+func (testSigner) SignContext(
+	_ context.Context,
+	data []byte,
+) ([]byte, error) {
+	return pki.Sign(testControllerPriv, data), nil
+}
 
 func (testSigner) Fingerprint() string { return "SHA256:test-controller" }
 

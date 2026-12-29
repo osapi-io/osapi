@@ -98,14 +98,16 @@ func (k *Key) PublicKey() pki.PublicKey {
 	return k.keys.PublicKey()
 }
 
-// Sign signs data with the build key.
+// Sign signs data with the build key, through the signer when a different
+// process keeps the key.
 func (k *Key) Sign(
+	ctx context.Context,
 	data []byte,
-) []byte {
+) ([]byte, error) {
 	k.mu.RLock()
 	defer k.mu.RUnlock()
 
-	return k.keys.Sign(data)
+	return k.keys.SignContext(ctx, data)
 }
 
 // Make makes a new build key in place of the key of the files. It writes the
@@ -141,7 +143,7 @@ func (k *Key) settle(
 		return err
 	}
 
-	return pki.New(k.fs, k.dir, nextPrefix).Drop()
+	return pki.New(k.fs, k.dir, nextPrefix, k.opts...).Drop(ctx)
 }
 
 // Enter is list with pub as a key of the controller hostname, made at now,
@@ -204,19 +206,29 @@ func Marked(
 	return out
 }
 
+// SignFunc signs data with a key, through the signer when a different
+// process keeps the key: the Sign of a Key, or the SignContext of the
+// controller key.
+type SignFunc func(ctx context.Context, data []byte) ([]byte, error)
+
 // Sign is s with its extensions by module, signed with sign, the Sign of a
 // build key: the signature covers Statement of s.
 func Sign(
+	ctx context.Context,
 	s types.BuildSignature,
-	sign func(data []byte) []byte,
-) types.BuildSignature {
+	sign SignFunc,
+) (types.BuildSignature, error) {
 	s.Extensions = slices.Clone(s.Extensions)
 	slices.SortFunc(s.Extensions, func(a, b types.BuildModule) int {
 		return cmp.Compare(a.Module, b.Module)
 	})
-	s.Signature = sign(Statement(s))
+	sig, err := sign(ctx, Statement(s))
+	if err != nil {
+		return types.BuildSignature{}, fmt.Errorf("sign the build: %w", err)
+	}
+	s.Signature = sig
 
-	return s
+	return s, nil
 }
 
 // Statement is the bytes that a signature of a build covers: the number of
@@ -248,14 +260,19 @@ func Statement(
 // the Sign of the controller key: a host that trusts the controller key
 // trusts k with it.
 func Endorse(
+	ctx context.Context,
 	s types.BuildSignature,
 	k types.BuildKey,
-	sign func(data []byte) []byte,
-) types.BuildSignature {
+	sign SignFunc,
+) (types.BuildSignature, error) {
+	endorsement, err := sign(ctx, KeyStatement(k.Number, k.PublicKey))
+	if err != nil {
+		return types.BuildSignature{}, fmt.Errorf("endorse build key %d: %w", k.Number, err)
+	}
 	s.PublicKey = k.PublicKey
-	s.Endorsement = sign(KeyStatement(k.Number, k.PublicKey))
+	s.Endorsement = endorsement
 
-	return s
+	return s, nil
 }
 
 // KeyStatement is the bytes that an endorsement of a build key covers: its

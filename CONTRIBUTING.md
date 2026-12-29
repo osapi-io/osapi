@@ -949,21 +949,24 @@ on your machine moves them to a directory you can write:
 mkdir -p .osapi && cat > .osapi/dev.yaml <<'YAML'
 controller:
   pki: { key_dir: .osapi/pki }
-  secrets:
-    vaults: [{ name: default, type: nats, key_file: .osapi/secrets.key }]
+signer: { key_dir: .osapi/signer, socket: .osapi/signer.sock }
 agent:
   pki: { key_dir: .osapi/pki }
 nats:
   server: { store_dir: .osapi/jetstream }
 YAML
+export OSAPI_SIGNER_PEER=$USER   # the signer answers the user of the controller
 ./osapi nats start -f .osapi/dev.yaml &
+./osapi controller signer start -f .osapi/dev.yaml &
 ./osapi controller start -f .osapi/dev.yaml &
 ./osapi agent start -f .osapi/dev.yaml     # on Linux only
 ```
 
-Each component is its own process. The agent runs on Linux only, so on macOS run
-only NATS and the controller. `sudo osapi install` installs the three as
-services on a Linux host with systemd.
+Each component is its own process. The signer holds the keys of the controller,
+and the controller asks it for each use, so it starts first. The agent runs on
+Linux only, so on macOS run only NATS, the signer and the controller.
+`sudo osapi install` installs each one as a service on a Linux host with
+systemd.
 
 The controller makes its signing key in `.osapi/pki` at its first start, and
 `controller token generate` on the same machine signs with it:

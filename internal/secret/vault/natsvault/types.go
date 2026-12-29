@@ -26,6 +26,8 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/osapi-io/osapi/internal/secret/vault"
 )
 
 // KV is the part of a NATS client that the vault uses. A
@@ -56,19 +58,16 @@ type Vault struct {
 	name   string
 	kv     KV
 	bucket string
-	keys   Keys
+	sealer vault.Sealer
 }
 
-// Keys is where the vault key is: a file, or an environment variable. A
-// vault reads it at each call, so a rotation applies with no restart.
+// Keys are the key files of the vaults in Dir, the key directory of the
+// signer: KeyFile names the file of each vault. Keys reads the file at each
+// call, so a rotation applies with no restart. It is the vault.Sealer of the
+// signer, and of a command of the admin on the host.
 type Keys struct {
-	FS avfs.VFS
-	// File is key_file of the vault.
-	File string
-	// Env is key_env of the vault, when File is empty.
-	Env string
-	// LookupEnv reads Env, as os.LookupEnv does.
-	LookupEnv func(key string) (string, bool)
+	FS  avfs.VFS
+	Dir string
 }
 
 // Keyring is the vault keys, each 32 bytes. The first one encrypts. Each

@@ -21,9 +21,11 @@
 package natsvault_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
@@ -34,82 +36,65 @@ type KeysPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *KeysPublicTestSuite) TestLoad() {
-	key := strings.Repeat("ab", 32)
-	env := func(vars map[string]string) func(string) (string, bool) {
-		return func(k string) (string, bool) {
-			v, ok := vars[k]
-
-			return v, ok
-		}
+// signerKeys are the keys of the signer in keyDir of a file system with the
+// key of the vault default, which is key, or with no key when key is empty.
+func (s *KeysPublicTestSuite) signerKeys(
+	key string,
+) natsvault.Keys {
+	fs := avfs.VFS(memfs.New())
+	if key != "" {
+		s.Require().NoError(fs.MkdirAll(keyDir, 0o700))
+		s.Require().NoError(fs.WriteFile(defaultKey, []byte(key), 0o600))
 	}
+
+	return natsvault.Keys{FS: fs, Dir: keyDir}
+}
+
+func (s *KeysPublicTestSuite) TestKeyFile() {
 	tests := []struct {
-		name    string
-		keys    func() natsvault.Keys
-		wantErr string
+		name string
+		dir  string
+		want string
 	}{
 		{
-			name: "when the file has a key reads it",
-			keys: func() natsvault.Keys {
-				fs := memfs.New()
-				s.Require().NoError(fs.WriteFile("/k", []byte(key), 0o600))
-
-				return natsvault.Keys{FS: fs, File: "/k"}
-			},
-		},
-		{
-			name: "when the file is not there tells to make it",
-			keys: func() natsvault.Keys {
-				return natsvault.Keys{FS: memfs.New(), File: "/k"}
-			},
-			wantErr: "read the vault key: open /k: ",
-		},
-		{
-			name: "when the file is not a key names it",
-			keys: func() natsvault.Keys {
-				fs := memfs.New()
-				s.Require().NoError(fs.WriteFile("/k", []byte("x"), 0o600))
-
-				return natsvault.Keys{FS: fs, File: "/k"}
-			},
-			wantErr: "the vault key /k: line 1: a vault key is 64 hex digits",
-		},
-		{
-			name: "when the variable has a key reads it",
-			keys: func() natsvault.Keys {
-				return natsvault.Keys{
-					Env:       "OSAPI_SECRETS_KEY",
-					LookupEnv: env(map[string]string{"OSAPI_SECRETS_KEY": key}),
-				}
-			},
-		},
-		{
-			name: "when the variable is not set names it",
-			keys: func() natsvault.Keys {
-				return natsvault.Keys{Env: "OSAPI_SECRETS_KEY", LookupEnv: env(nil)}
-			},
-			wantErr: "the vault key: OSAPI_SECRETS_KEY is not set",
-		},
-		{
-			name: "when the variable is not a key names it",
-			keys: func() natsvault.Keys {
-				return natsvault.Keys{
-					Env:       "OSAPI_SECRETS_KEY",
-					LookupEnv: env(map[string]string{"OSAPI_SECRETS_KEY": "x"}),
-				}
-			},
-			wantErr: "the vault key in OSAPI_SECRETS_KEY: line 1: a vault key is 64 hex digits",
-		},
-		{
-			name:    "when there is no file and no variable refuses",
-			keys:    func() natsvault.Keys { return natsvault.Keys{} },
-			wantErr: "the vault has no key: set key_file or key_env",
+			name: "when the vault is default, it is vault-default.key in the directory",
+			dir:  "/var/lib/osapi/signer",
+			want: "/var/lib/osapi/signer/vault-default.key",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			ring, err := tc.keys().Load()
+			s.Equal(tc.want, natsvault.KeyFile(tc.dir, "default"))
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestLoad() {
+	tests := []struct {
+		name    string
+		key     string
+		wantErr string
+	}{
+		{
+			name: "when the file has a key, it reads it",
+			key:  strings.Repeat("ab", 32),
+		},
+		{
+			name:    "when the file is not there, it tells who makes it",
+			wantErr: `read the key of vault "default": open /var/lib/osapi/signer/vault-default.key: `,
+		},
+		{
+			name: "when the file is not a key, it names it",
+			key:  "x",
+			wantErr: "the vault key /var/lib/osapi/signer/vault-default.key: line 1: " +
+				"a vault key is 64 hex digits",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ring, err := s.signerKeys(tc.key).Load("default")
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -117,6 +102,82 @@ func (s *KeysPublicTestSuite) TestLoad() {
 			}
 			s.Require().NoError(err)
 			s.Equal(1, ring.Len())
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestSeal() {
+	tests := []struct {
+		name         string
+		key          string
+		validateFunc func(keys natsvault.Keys, id string, data []byte, err error)
+	}{
+		{
+			name: "when the vault has its key, the data opens with the key and the same aad",
+			key:  strings.Repeat("ab", 32),
+			validateFunc: func(keys natsvault.Keys, id string, data []byte, err error) {
+				s.Require().NoError(err)
+				s.NotContains(string(data), "hunter2")
+				value, err := keys.Open(context.Background(), "default", id, data, []byte("a"))
+				s.Require().NoError(err)
+				s.Equal("hunter2", string(value))
+				_, err = keys.Open(context.Background(), "default", id, data, []byte("b"))
+				s.ErrorContains(err, "the value does not decrypt")
+			},
+		},
+		{
+			name: "when the vault has no key, it is the error",
+			validateFunc: func(_ natsvault.Keys, id string, data []byte, err error) {
+				s.ErrorContains(err, `read the key of vault "default": `)
+				s.Empty(id)
+				s.Nil(data)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keys := s.signerKeys(tc.key)
+
+			id, data, err := keys.Seal(context.Background(), "default", []byte("hunter2"),
+				[]byte("a"))
+
+			tc.validateFunc(keys, id, data, err)
+		})
+	}
+}
+
+func (s *KeysPublicTestSuite) TestOpen() {
+	tests := []struct {
+		name    string
+		key     string
+		wantErr string
+	}{
+		{
+			name: "when the vault has the key of the data, it is the value",
+			key:  strings.Repeat("ab", 32),
+		},
+		{
+			name:    "when the vault has no key, it is the error",
+			wantErr: `read the key of vault "default": `,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			sealed := s.signerKeys(strings.Repeat("ab", 32))
+			id, data, err := sealed.Seal(context.Background(), "default", []byte("x"), nil)
+			s.Require().NoError(err)
+
+			value, err := s.signerKeys(tc.key).Open(context.Background(), "default", id, data, nil)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal("x", string(value))
 		})
 	}
 }

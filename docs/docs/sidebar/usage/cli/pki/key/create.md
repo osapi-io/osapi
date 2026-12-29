@@ -1,18 +1,14 @@
 # Create
 
-Make a key that is not on this host.
+Make a key of the agent that is not on this host.
 
-It makes the key with the name: the signing key of the controller, the two keys
-of the agent, or a random AES-256 key for a vault. The signing key of the
-controller and a vault key have mode 0640, so the group of their directory,
-osapi-admin, reads them. The private keys of the agent have mode 0600. It
-refuses a key that is there, because a new key in its place is a rotation: the
-values of a vault do not decrypt with it, and an admission does not match it.
-The controller and the agent make their keys at their first start, so run this
-to make a key before then. It refuses the JetStream key: NATS makes it at its
-first start, when nats.server.jetstream.key_file names a file that does not
-exist. Keep a copy of a JetStream or a vault key apart from the backup of what
-it encrypts.
+It makes the two keys of the agent: the signing key and the encryption key, with
+mode 0600. It refuses a key that is there, because a new key in its place is a
+rotation, and an admission does not match it. The agent makes its keys at its
+first start, so run this to make them before then. It refuses the JetStream key:
+NATS makes it at its first start, when nats.server.jetstream.key_file names a
+file that does not exist. It refuses the controller key and each vault key: the
+signer holds them, and makes them at the first start of the controller.
 
 ```bash
 osapi pki key create [flags]
@@ -21,7 +17,7 @@ osapi pki key create [flags]
 ## Examples
 
 ```bash
-osapi pki key create --name vault:default
+osapi pki key create --name agent
 ```
 
 ## Result
@@ -29,23 +25,24 @@ osapi pki key create --name vault:default
 The command prints:
 
 ```ansi
-$ osapi pki key create --name vault:default
+$ osapi pki key create --name agent
 [1;38;2;0;213;255mCreated:[0m
 
 [1;38;2;255;0;255mKey:[0m
-  [38;2;176;48;176mName:[0m       vault:default
-  [38;2;176;48;176mKind:[0m       encryption
-  [38;2;176;48;176mComponent:[0m  vault
-  [38;2;176;48;176mState:[0m      ok
-  [38;2;176;48;176mFile:[0m       /var/lib/osapi/controller/secrets.key
-  [38;2;176;48;176mAlgorithm:[0m  AES-256-GCM
-  [38;2;176;48;176mApproved:[0m   yes
-  [38;2;176;48;176mKey ID:[0m     b8e14a2c9d3f6071
-  [38;2;176;48;176mKeys:[0m       1
+  [38;2;176;48;176mName:[0m         agent
+  [38;2;176;48;176mKind:[0m         signing
+  [38;2;176;48;176mComponent:[0m    agent
+  [38;2;176;48;176mState:[0m        ok
+  [38;2;176;48;176mFile:[0m         /var/lib/osapi/agent/pki/agent.skey
+  [38;2;176;48;176mAlgorithm:[0m    Ed25519 and ML-DSA-65
+  [38;2;176;48;176mApproved:[0m     yes
+  [38;2;176;48;176mFingerprint:[0m  SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
+  [38;2;176;48;176mTo admit:[0m     osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
+  [38;2;176;48;176mMachine ID:[0m   d530664edc1c431eb5ef1e9dfd6617a5
 
 [1;38;2;255;209;0mNext (1):[0m
   [38;2;176;143;0mSTEP[0m
-  keep a copy of the key apart from the backup of the values that it encrypts
+  admit this machine: osapi pki key get --name agent --json gives the command
 ```
 
 With `--json`, the command prints:
@@ -53,19 +50,20 @@ With `--json`, the command prints:
 ```json
 {
   "key": {
-    "name": "vault:default",
-    "kind": "encryption",
-    "component": "vault",
+    "name": "agent",
+    "kind": "signing",
+    "component": "agent",
     "state": "ok",
-    "file": "/var/lib/osapi/controller/secrets.key",
-    "algorithm": "AES-256-GCM",
+    "file": "/var/lib/osapi/agent/pki/agent.skey",
+    "algorithm": "Ed25519 and ML-DSA-65",
     "approved": true,
-    "key_id": "b8e14a2c9d3f6071",
-    "keys": 1
+    "fingerprint": "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
+    "admit": "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
+    "machine_id": "d530664edc1c431eb5ef1e9dfd6617a5"
   },
   "next": [
     {
-      "step": "keep a copy of the key apart from the backup of the values that it encrypts"
+      "step": "admit this machine: osapi pki key get --name agent --json gives the command"
     }
   ]
 }

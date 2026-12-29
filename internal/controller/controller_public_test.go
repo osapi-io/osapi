@@ -66,6 +66,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/internal/signer/signertest"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -129,15 +130,16 @@ func natsConfig() config.NATS {
 	}
 }
 
-// withVault is cfg with a nats vault default, whose key is in a new file.
+// withVault is cfg with a nats vault default, whose key the signer of cfg
+// holds.
 func withVault(
 	t *testing.T,
 	cfg config.Config,
 ) config.Config {
-	file := filepath.Join(t.TempDir(), "secrets.key")
-	_, err := natsvault.CreateKey(context.Background(), osfs.NewWithNoIdm(), file)
+	_, err := natsvault.CreateKey(context.Background(), osfs.NewWithNoIdm(),
+		natsvault.KeyFile(cfg.Signer.KeyDir, "default"))
 	require.NoError(t, err)
-	cfg.Controller.Secrets.Vaults = []vault.Spec{{Name: "default", Type: "nats", KeyFile: file}}
+	cfg.Controller.Secrets.Vaults = []vault.Spec{{Name: "default", Type: "nats"}}
 
 	return cfg
 }
@@ -156,7 +158,7 @@ func withSecret(
 	spec := cfg.Controller.Secrets.Vaults[0]
 	v, err := natsvault.Open(context.Background(), nc,
 		job.ApplyNamespaceToInfraName(cfg.Controller.NATS.Namespace, cfg.NATS.Secrets.Bucket),
-		spec.Name, natsvault.Keys{FS: osfs.NewWithNoIdm(), File: spec.KeyFile})
+		spec.Name, natsvault.Keys{FS: osfs.NewWithNoIdm(), Dir: cfg.Signer.KeyDir})
 	require.NoError(t, err)
 	_, err = v.Put(context.Background(), key, []byte(value))
 	require.NoError(t, err)
@@ -195,6 +197,10 @@ func startServer(
 		{ID: "test", Key: "test-key-of-at-least-32-characters"},
 	}
 	cfg.Controller.PKI.KeyDir = t.TempDir()
+	// The signer of the test holds the controller key, the build key and
+	// the vault keys.
+	cfg.Signer = config.Signer{KeyDir: t.TempDir(), Timeout: "5s"}
+	cfg.Signer.Socket = signertest.Start(t, cfg.Signer.KeyDir)
 
 	return cfg
 }
@@ -247,7 +253,7 @@ func unwrittenSwitch(
 	cfg config.Config,
 ) string {
 	ctx := context.Background()
-	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller", pki.WithAdminRead())
+	keys := pki.New(osfs.New(), cfg.Signer.KeyDir, "controller", pki.WithAdminRead())
 	require.NoError(t, keys.LoadOrGenerate(ctx))
 	next, err := keys.Next(ctx)
 	require.NoError(t, err)
@@ -572,21 +578,21 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: `the value of secret://default/jwt breaks its rule "signing_key"`,
 		},
 		{
-			name: "when the key of a vault is not there makes it, and opens the vault",
+			name: "when the key of a vault is not there, the signer makes it, and the vault opens",
 			cfg: func() config.Config {
-				cfg := withVault(s.T(), startServer(s.T()))
-				cfg.Controller.Secrets.Vaults[0].KeyFile = filepath.Join(s.T().TempDir(), "none")
+				cfg := startServer(s.T())
+				cfg.Controller.Secrets.Vaults = []vault.Spec{{Name: "default", Type: "nats"}}
 				return cfg
 			},
 			wantVaults: []string{"default"},
 		},
 		{
-			name: "when the key of a vault cannot be made returns the error",
+			name: "when the signer cannot read the key of a vault returns the error",
 			cfg: func() config.Config {
-				cfg := withVault(s.T(), startServer(s.T()))
-				blocked := filepath.Join(s.T().TempDir(), "file")
-				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-				cfg.Controller.Secrets.Vaults[0].KeyFile = filepath.Join(blocked, "secrets.key")
+				cfg := startServer(s.T())
+				cfg.Controller.Secrets.Vaults = []vault.Spec{{Name: "default", Type: "nats"}}
+				s.Require().
+					NoError(os.Mkdir(natsvault.KeyFile(cfg.Signer.KeyDir, "default"), 0o700))
 				return cfg
 			},
 			wantErr: `vault "default": make its key: `,
@@ -633,25 +639,30 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "load the API's certificate: ",
 		},
 		{
-			name: "when the keypair does not load returns the error",
+			name: "when the signer has half of the controller key returns the error",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				blocked := filepath.Join(s.T().TempDir(), "file")
-				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-				cfg.Controller.PKI.KeyDir = filepath.Join(blocked, "keys")
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(cfg.Signer.KeyDir, "controller.skey"), []byte{1}, 0o600))
 				return cfg
 			},
 			wantErr: "load or generate controller keypair: ",
 		},
 		{
+			name: "when the signer does not answer, the controller does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Signer.Socket = filepath.Join(s.T().TempDir(), "none.sock")
+				return cfg
+			},
+			wantErr: "load or generate controller keypair: reach the signer on ",
+		},
+		{
 			name: "when the build key does not load returns the error",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				dir := filepath.Join(s.T().TempDir(), "pki")
-				s.Require().NoError(os.MkdirAll(dir, 0o700))
-				s.Require().
-					NoError(os.WriteFile(filepath.Join(dir, "build.skey"), []byte{1}, 0o600))
-				cfg.Controller.PKI.KeyDir = dir
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(cfg.Signer.KeyDir, "build.skey"), []byte{1}, 0o600))
 				return cfg
 			},
 			wantErr: "load or make the build key: ",

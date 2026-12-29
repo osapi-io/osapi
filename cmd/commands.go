@@ -72,6 +72,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/reconcilerdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
+	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
@@ -130,6 +131,7 @@ func init() {
 	command.Provide(natsserver.Group, natsDeps)
 	command.Provide(agentcmd.Group, agentDeps)
 	command.Provide(controllercmd.Group, controllerDeps)
+	command.Provide(signercmd.Group, signerDeps)
 	command.Provide(natsauthcmd.Group, func() natsauthcmd.Deps {
 		return natsauthcmd.Deps{FS: appFs, Config: appConfig, Audit: localAudit}
 	})
@@ -497,7 +499,6 @@ func pkiKeyDeps() pkikey.Deps {
 		Audit:       localAudit,
 		FS:          fs,
 		Config:      appConfig,
-		LookupEnv:   os.LookupEnv,
 		Identity: func() (*identity.Identity, error) {
 			return identity.GetIdentity(fs, appConfig.Agent.Hostname)
 		},

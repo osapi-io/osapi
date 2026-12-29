@@ -118,9 +118,9 @@ func (s *BuildPublicTestSuite) TestRoutes() {
 				s.jobs.EXPECT().ExtensionApprovals(gomock.Any()).Return([]types.ExtensionApproval{
 					approval(module, types.ExtensionApproved),
 				}, nil)
-				s.key.EXPECT().Sign(gomock.Any()).Return([]byte{1})
+				s.key.EXPECT().Sign(gomock.Any(), gomock.Any()).Return([]byte{1}, nil)
 				s.jobs.EXPECT().PutBuildSignature(gomock.Any(), gomock.Any()).Return(nil)
-				s.controller.EXPECT().Sign(gomock.Any()).Return([]byte{2})
+				s.controller.EXPECT().SignContext(gomock.Any(), gomock.Any()).Return([]byte{2}, nil)
 			},
 			validateFunc: func(rec *httptest.ResponseRecorder) {
 				s.Equal(http.StatusOK, rec.Code)

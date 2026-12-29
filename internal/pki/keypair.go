@@ -95,6 +95,9 @@ func New(
 func (m *Manager) LoadOrGenerate(
 	ctx context.Context,
 ) error {
+	if m.holder != nil {
+		return m.hold(ctx, true)
+	}
 	if err := m.loadOrGenerateSigningKey(ctx); err != nil {
 		return err
 	}

@@ -115,7 +115,9 @@ func sumOf(
 
 // accounts are the users and the groups of the fake host that a row does
 // not name as missing.
-var accounts = []string{"root", "osapi", "osapi-nats", "osapi-controller", "osapi-admin"}
+var accounts = []string{
+	"root", "osapi", "osapi-nats", "osapi-controller", "osapi-signer", "osapi-admin",
+}
 
 // host is the fake host of a row: what each provider answers, and the
 // calls that fail.
@@ -382,7 +384,9 @@ func (s *LinuxPublicTestSuite) provider(
 				return nil, err
 			}
 			var out []service.Entry
-			for _, u := range []string{"nats", "controller", "agent", "rescue-boot", "privileged.socket"} {
+			for _, u := range []string{
+				"nats", "signer", "controller", "agent", "rescue-boot", "privileged.socket",
+			} {
 				if h.missing["unit:"+u] {
 					continue
 				}
@@ -538,10 +542,10 @@ const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 // natsCopyDirFile does the same for the copy of the controller.
 const natsCopyDirFile = "/var/lib/osapi/controller/nats-auth"
 
-// controllerKey is the public key that the controller makes at its first
-// start, and natsKey its copy for NATS.
+// controllerKey is the public key that the signer makes at the first start
+// of the controller, and natsKey its copy for NATS.
 const (
-	controllerKey = "/var/lib/osapi/controller/pki/controller.pub"
+	controllerKey = "/var/lib/osapi/signer/controller.pub"
 	natsKey       = "/var/lib/osapi/nats/pki/controller.pub"
 )
 
@@ -1176,10 +1180,24 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the user of the signer is not made, it is the error",
+			host: host{
+				files: natsReady,
+				fail:  map[string]error{"user.create:osapi-signer": errBoom},
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains([]string(*got), "dir.set:"+install.SignerDir)
+			},
+		},
+		{
 			name: "when the key of the controller cannot be read, it is the error",
 			host: host{files: natsReady},
 			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
-				if dir == install.ControllerKeyDir {
+				if dir == install.SignerDir {
 					return nil, errBoom
 				}
 
@@ -2469,7 +2487,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	}
 	// Each unit of running is of the older binary.
 	for _, u := range []string{
-		"nats.service", "controller.service", "agent.service", "privileged.socket",
+		"nats.service", "signer.service", "controller.service", "agent.service", "privileged.socket",
 		"privileged@.service", "rescue-boot.service", "rescue@.service",
 		"netplan-check@.service",
 	} {
@@ -2699,7 +2717,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when the key of the controller cannot be read, the plan fails",
 			host: host{files: natsReady},
 			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
-				if dir == install.ControllerKeyDir {
+				if dir == install.SignerDir {
 					return nil, errBoom
 				}
 

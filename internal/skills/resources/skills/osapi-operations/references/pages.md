@@ -88,6 +88,7 @@ the flags of this build.
 - [`osapi controller join token revoke`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/join/token/revoke)
 - [`osapi controller role get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/role/get)
 - [`osapi controller role list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/role/list)
+- [`osapi controller signer start`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/signer/start)
 - [`osapi controller start`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/start)
 - [`osapi controller token generate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/token/generate)
 - [`osapi controller token validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/controller/token/validate)

@@ -223,10 +223,10 @@ osapi client pki key get
 ```
 
 It shows the next key, and each agent that the switch waits for, with whether it
-has the next key. On the controller's host,
-`osapi pki key rotate --name controller` does the same as
-`client pki key rotate`. A rotation in progress is not started again. An agent
-that is away for the whole grace period needs a new admission. Refer to
+has the next key. The signer of the controller holds the key, so
+`osapi pki key rotate --name controller` on the host refuses it. A rotation in
+progress is not started again. An agent that is away for the whole grace period
+needs a new admission. Refer to
 [Key rotation](../architecture/agent-identity.md#the-controllers-key).
 
 To change the key that signs the API tokens, see

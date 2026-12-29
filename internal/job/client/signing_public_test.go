@@ -49,9 +49,9 @@ func newSigner(
 
 	m := jobmocks.NewMockPKISigner(ctrl)
 	m.EXPECT().
-		Sign(gomock.Any()).
-		DoAndReturn(func(data []byte) []byte {
-			return pki.Sign(priv, data)
+		SignContext(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, data []byte) ([]byte, error) {
+			return pki.Sign(priv, data), nil
 		}).
 		AnyTimes()
 	m.EXPECT().Fingerprint().Return("SHA256:test-fingerprint").AnyTimes()
@@ -72,9 +72,9 @@ func newSignerWithControllerKey(
 
 	m := jobmocks.NewMockPKISigner(ctrl)
 	m.EXPECT().
-		Sign(gomock.Any()).
-		DoAndReturn(func(data []byte) []byte {
-			return pki.Sign(priv, data)
+		SignContext(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, data []byte) ([]byte, error) {
+			return pki.Sign(priv, data), nil
 		}).
 		AnyTimes()
 	m.EXPECT().Fingerprint().Return("SHA256:test-fingerprint").AnyTimes()
@@ -98,9 +98,11 @@ func (s *SigningPublicTestSuite) TearDownSubTest() {
 
 func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 	tests := []struct {
-		name         string
-		payload      []byte
-		setupFn      func()
+		name    string
+		payload []byte
+		setupFn func()
+		// signErr is the error of a signer that does not sign.
+		signErr      error
 		validateFunc func([]byte, error, pki.PublicKey)
 	}{
 		{
@@ -138,6 +140,15 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 			},
 		},
 		{
+			name:    "when the signer does not sign, it is the error and no envelope",
+			payload: []byte(`{"id":"test"}`),
+			signErr: errors.New("the signer does not answer"),
+			validateFunc: func(result []byte, err error, _ pki.PublicKey) {
+				s.ErrorContains(err, "sign the payload: the signer does not answer")
+				s.Nil(result)
+			},
+		},
+		{
 			name:    "when marshal fails returns error",
 			payload: []byte(`{"id":"test"}`),
 			setupFn: func() {
@@ -158,7 +169,13 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 				tt.setupFn()
 			}
 
+			var signer client.PKISigner
 			signer, pubKey := newSigner(gomock.NewController(s.T()))
+			if tt.signErr != nil {
+				failing := jobmocks.NewMockPKISigner(gomock.NewController(s.T()))
+				failing.EXPECT().SignContext(gomock.Any(), gomock.Any()).Return(nil, tt.signErr)
+				signer = failing
+			}
 
 			result, err := client.ExportWrapInSignedEnvelope(signer, "", tt.payload)
 

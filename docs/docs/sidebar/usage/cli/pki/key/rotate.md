@@ -1,7 +1,6 @@
 # Rotate
 
-Rotate the agent's keys, the controller's key, the key of a vault or the
-JetStream key.
+Rotate the agent's keys, the key of a vault or the JetStream key.
 
 For the agent, it makes two new keys beside the old ones and sends them to the
 controller over NATS, as the agent connects, signed with the old signing key and
@@ -12,18 +11,14 @@ running agent reads them in 10 seconds. A refusal removes the new keys. When the
 controller does not answer, the new keys stay, and a second rotation sends them
 again.
 
-For a vault of type nats, it adds a new key to its key_file, encrypts each value
-of the vault again with it, then drops the old key. It connects to NATS as the
-controller does. A running controller reads the new key at its next call. A
-rotation that stops leaves the old key in the file, and a second rotation
-completes it.
+For a vault of type nats, run it as root on the host of the controller. It adds
+a new key to the key file of the vault in signer.key_dir, encrypts each value of
+the vault again with it, then drops the old key. It connects to NATS as the
+controller does. The signer reads the new key at its next call. A rotation that
+stops leaves the old key in the file, and a second rotation completes it.
 
-For the controller, on the controller's host, it makes the next key beside the
-current one, and writes a record that the current key signs to the state bucket.
-Each agent takes the next key in 10 seconds. The controller switches to it when
-each admitted agent has it, or when controller.pki.rotation_grace_period ends,
-with no new admission. osapi client pki key rotate does the same from any host,
-through the API.
+It refuses the controller key: the signer holds it, and answers only the
+controller. osapi client pki key rotate rotates it through the API.
 
 For the JetStream key, on the host of the embedded NATS server, write the new
 key to a file first, then give the file with --key-file and run it with sudo:
@@ -64,7 +59,7 @@ $ osapi pki key rotate --name vault:default
   [38;2;176;48;176mKind:[0m       encryption
   [38;2;176;48;176mComponent:[0m  vault
   [38;2;176;48;176mState:[0m      ok
-  [38;2;176;48;176mFile:[0m       /var/lib/osapi/controller/secrets.key
+  [38;2;176;48;176mFile:[0m       /var/lib/osapi/signer/vault-default.key
   [38;2;176;48;176mAlgorithm:[0m  AES-256-GCM
   [38;2;176;48;176mApproved:[0m   yes
   [38;2;176;48;176mKey ID:[0m     b8e14a2c9d3f6071
@@ -84,7 +79,7 @@ With `--json`, the command prints:
     "kind": "encryption",
     "component": "vault",
     "state": "ok",
-    "file": "/var/lib/osapi/controller/secrets.key",
+    "file": "/var/lib/osapi/signer/vault-default.key",
     "algorithm": "AES-256-GCM",
     "approved": true,
     "key_id": "b8e14a2c9d3f6071",

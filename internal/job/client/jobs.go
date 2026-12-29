@@ -125,7 +125,7 @@ func (c *Client) CreateJob(
 	}
 
 	// Sign the job data with the key of the controller.
-	kvPayload, err := c.sign(jobWithStatusJSON)
+	kvPayload, err := c.sign(ctx, jobWithStatusJSON)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign job data: %w", err)
 	}

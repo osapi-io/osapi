@@ -559,25 +559,34 @@ gives root, such as `docker`, `disk`, `shadow`, `sudo`, `wheel` or `admin`.
 
 ## The units of NATS and the controller
 
-The NATS server and the controller need no root. Each runs as its own system
-user, with the same sandbox as the agent, and writes only its own state. Thus a
-bug in one of them cannot read the keys of the others.
+The NATS server, the controller and its signer need no root. Each runs as its
+own system user, with the same sandbox as the agent, and writes only its own
+state. Thus a bug in one of them cannot read the keys of the others.
 
 | Component  | User               | Config                       | State                       |
 | ---------- | ------------------ | ---------------------------- | --------------------------- |
 | NATS       | `osapi-nats`       | `/etc/osapi/nats.yaml`       | `/var/lib/osapi/nats`       |
 | Controller | `osapi-controller` | `/etc/osapi/controller.yaml` | `/var/lib/osapi/controller` |
+| Signer     | `osapi-signer`     | `/etc/osapi/signer.yaml`     | `/var/lib/osapi/signer`     |
 
-`osapi install` installs NATS first, then the controller. For each component it
-makes the user and its group, and the group `osapi-admin`. It writes the config,
-which the user owns with mode 0600, only when the host does not have it. With
-`--tls-credentials`, it also sets the TLS keys of the credentials in a config
-that the host has. The unit loads the certificate and the key with
-`LoadCredential=`, and systemd gives the copies in `/run/credentials/<unit>` to
-the user of the unit only. The install makes the state directory through
-descriptors. It refuses a link in the place of a directory. The unit has each
-line of the agent's unit, with its own user. The unit of NATS has
-`StateDirectory=osapi/nats`. The unit of the controller has
+The controller runs the code of each extension of the build in its process. Thus
+the signer, and not the controller, keeps the controller key, the build key and
+the vault keys. The controller asks it for each use, on its socket in
+`/run/osapi-signer`, which only the group `osapi-signer` reaches. The controller
+has the group, and the signer answers only the user `osapi-controller`. The unit
+of the signer has `PrivateNetwork=yes`. Its config is optional: with no file,
+the signer runs on the defaults ([The signer](../controller.md#the-signer)).
+
+`osapi install` installs NATS first, then the signer and the controller. For
+each component it makes the user and its group, and the group `osapi-admin`. It
+writes the config, which the user owns with mode 0600, only when the host does
+not have it. With `--tls-credentials`, it also sets the TLS keys of the
+credentials in a config that the host has. The unit loads the certificate and
+the key with `LoadCredential=`, and systemd gives the copies in
+`/run/credentials/<unit>` to the user of the unit only. The install makes the
+state directory through descriptors. It refuses a link in the place of a
+directory. The unit has each line of the agent's unit, with its own user. The
+unit of NATS has `StateDirectory=osapi/nats`. The unit of the controller has
 `ReadWritePaths=/var/lib/osapi/controller` and no `StateDirectory=`: at each
 start, systemd gives a state directory the mode of the unit. When the group of
 the directory is not the group of the unit, systemd also gives each file in it
@@ -591,17 +600,19 @@ of the controller.
 | `/var/lib/osapi/nats/pki/nats-auth`   | `osapi-nats`       | 0700 | the operator, the account and the credentials of each role     |
 | `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 0711 | `nats.crt`, mode 0644, and `nats.key`, mode 0600               |
 | `/var/lib/osapi/nats/pki/jetstream`   | `osapi-nats`       | 2750 | the key of the JetStream store, with the group `osapi-admin`   |
-| `/var/lib/osapi/controller`           | `osapi-controller` | 2711 | the vault key, `secrets.key`, with the group `osapi-admin`     |
+| `/var/lib/osapi/controller`           | `osapi-controller` | 2711 | the state of the controller; the admin passes through it       |
 | `/var/lib/osapi/controller/pki`       | `osapi-controller` | 2750 | `controller.pki.key_dir`, with the group `osapi-admin`         |
 | `/var/lib/osapi/controller/nats-auth` | `osapi-controller` | 2750 | the copy of the NATS credentials and signing keys that it uses |
+| `/var/lib/osapi/signer`               | `osapi-signer`     | 2750 | the controller key, the build key and each vault key           |
 
 The set-group-ID bit of `controller`, `pki` and `nats-auth` of the controller,
-and of `jetstream` of NATS, gives each new file the group `osapi-admin`. Each
-key in them has mode 0640, the private keys too, so an admin runs
-`osapi pki key get --name controller`, `osapi pki key get --name vault:default`,
-`osapi pki key get --name jetstream`, `osapi controller token generate` and
-`osapi controller join token create` with no root. No admin command reads the
-keys in the `nats-auth` of NATS, so they stay with NATS.
+of `signer`, and of `jetstream` of NATS, gives each new file the group
+`osapi-admin`. Each key in them has mode 0640, the private keys too, so an admin
+runs `osapi pki key get --name controller`,
+`osapi pki key get --name vault:default`, `osapi pki key get --name jetstream`,
+`osapi controller token generate` and `osapi controller join token create` with
+no root. No admin command reads the keys in the `nats-auth` of NATS, so they
+stay with NATS.
 
 The controller cannot read the directory of NATS. A client on the host passes
 through it to `nats.crt`, its `ca_file`. Only the credentials cross the two

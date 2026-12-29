@@ -51,10 +51,15 @@ const (
 	NATSKeyDir = NATSStoreDir + "/pki"
 	// ControllerConfig is the config file of the controller.
 	ControllerConfig = "/etc/osapi/controller.yaml"
+	// SignerConfig is the config of the signer, which a host can leave out:
+	// the signer then runs on the defaults.
+	SignerConfig = "/etc/osapi/signer.yaml"
 	// ControllerDir is the state of the controller.
 	ControllerDir = initsys.ControllerDir
 	// ControllerKeyDir is controller.pki.key_dir.
 	ControllerKeyDir = ControllerDir + "/pki"
+	// SignerDir is signer.key_dir, the keys that the signer holds.
+	SignerDir = initsys.SignerDir
 	// AgentConfig is the config file of the agent.
 	AgentConfig = config.DefaultFile
 	// AgentDir is the state of the agent.
@@ -101,6 +106,8 @@ var header = []string{"Written by osapi install."}
 const (
 	cmdNATS       = "nats"
 	cmdController = "controller"
+	cmdSigner     = "signer"
+	cmdAdopt      = "adopt"
 	cmdAgent      = "agent"
 	cmdStart      = "start"
 	cmdRescue     = "rescue"
@@ -125,6 +132,7 @@ const (
 const (
 	natsUnit       = "nats"
 	controllerUnit = "controller"
+	signerUnit     = "signer"
 	agentUnit      = "agent"
 	rescueBootUnit = "rescue-boot"
 )
@@ -201,9 +209,9 @@ var natsAuth = config.NATSAuthDir(NATSKeyDir)
 // file that does not exist.
 var natsJetStream = filepath.Join(NATSKeyDir, "jetstream")
 
-// controllerPub is the public key of the controller, which the controller
-// makes in its key directory at its first start, and which the install
-// copies to the key directory of NATS.
+// controllerPub is the public key of the controller, which the signer makes
+// in its key directory at the first start of the controller, and which the
+// install copies to the key directory of NATS.
 const controllerPub = "controller.pub"
 
 // controllerAuth is the copy of the credentials of NATS that the
@@ -233,11 +241,13 @@ func natsDirs() []dir {
 	}
 }
 
-// controllerDirs are the directories of the controller. The state
-// directory lets the admin pass through it. It, and the directories of its
-// keys and of its credentials of NATS, give each new file the admin group:
-// an admin command, such as controller join token create or pki key get
-// --name vault:default, reads them.
+// controllerDirs are the directories of the controller and of its signer.
+// The state directory lets the admin pass through it. It, and the
+// directories of its keys and of its credentials of NATS, give each new file
+// the admin group: an admin command, such as controller join token create,
+// reads them. The directory of the signer gives each key the admin group
+// too, so pki key get --name vault:default reads it, and the controller,
+// which is not in the group, does not.
 func controllerDirs() []dir {
 	u := initsys.ControllerUser
 
@@ -246,6 +256,7 @@ func controllerDirs() []dir {
 		{ControllerDir, "2711", u, Admin},
 		{ControllerKeyDir, "2750", u, Admin},
 		{controllerAuth, "2750", u, Admin},
+		{SignerDir, "2750", initsys.SignerUser, Admin},
 	}
 }
 
@@ -587,23 +598,41 @@ func natsUnits(
 	})}}
 }
 
-// controllerUnits is the unit of the controller. withNATS is whether NATS
-// runs on this host: then the controller starts after it.
+// controllerUnits are the units of the signer and of the controller, the
+// controller last. The controller starts after the signer, which holds its
+// keys, and a stop or a restart of the controller does the same to the
+// signer. withNATS is whether NATS runs on this host: then the controller
+// starts after it.
 func controllerUnits(
 	bin string,
 	withNATS bool,
 ) []unit {
+	controller := "osapi-" + controllerUnit + ".service"
+	signer := initsys.Service{
+		Name: "osapi-" + signerUnit, Description: "osapi signer",
+		Args:   []string{bin, "-f", SignerConfig, cmdController, cmdSigner, cmdStart},
+		Header: header,
+		// Before each start, root moves the keys that an older install kept in
+		// the state of the controller to the signer, so an upgrade keeps them.
+		Prepare: []string{bin, "-f", ControllerConfig, cmdController, cmdSigner, cmdAdopt},
+		Sandbox: append([]string{"Type=notify"}, initsys.SignerSandbox()...),
+		PartOf:  controller,
+	}
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
 		Args:    []string{bin, "-f", ControllerConfig, cmdController, cmdStart},
 		Header:  header,
 		Sandbox: initsys.ControllerSandbox(),
+		Needs:   []string{"osapi-" + signerUnit + ".service"},
 	}
 	if withNATS {
-		s.Needs = []string{"osapi-" + natsUnit + ".service"}
+		s.Needs = append(s.Needs, "osapi-"+natsUnit+".service")
 	}
 
-	return []unit{{controllerUnit, initsys.SystemdUnit(s)}}
+	return []unit{
+		{signerUnit, initsys.SystemdUnit(signer)},
+		{controllerUnit, initsys.SystemdUnit(s)},
+	}
 }
 
 // agentUnits are the units of the agent, the root broker and the rescue,
