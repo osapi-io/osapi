@@ -52,7 +52,12 @@ export function BehaviorPage() {
         <div className="min-w-0">
           <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-bold text-white">{b.title}</h1>
-            <span className="font-mono text-sm text-text-muted">{b.name}</span>
+            {/* An extension with no title has its name as its title. */}
+            {b.title !== b.name && (
+              <span className="font-mono text-sm text-text-muted">
+                {b.name}
+              </span>
+            )}
             <SourceTag source={b.source} />
           </div>
           <p className="mt-1 max-w-[70ch] text-sm text-text-muted">{b.doc}</p>

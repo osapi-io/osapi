@@ -63,6 +63,8 @@ function BehaviorRow({
 }) {
   const locked = b.methods.map((m) => !b.internal && !allowed(m.permission));
   const none = !b.internal && locked.every(Boolean);
+  // An extension with no title has its name as its title: show it one time.
+  const named = b.title === b.name;
   return (
     <li>
       <Link
@@ -73,14 +75,18 @@ function BehaviorRow({
           {b.parent && (
             <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-text-muted/60" />
           )}
-          <span className="truncate text-sm font-semibold text-white">
+          <span
+            className={`${named ? "shrink-0" : "truncate"} text-sm font-semibold text-white`}
+          >
             {b.title}
           </span>
           {/* The name keeps its width; the title and the tag of an
               extension shrink, so the tag stays in the cell. */}
-          <span className="shrink-0 font-mono text-xs text-text-muted">
-            {b.name}
-          </span>
+          {!named && (
+            <span className="shrink-0 font-mono text-xs text-text-muted">
+              {b.name}
+            </span>
+          )}
           <SourceTag source={b.source} />
         </div>
         <Text
