@@ -51,9 +51,18 @@ receive the job:
 | Target          | Sends the job to                                              |
 | --------------- | ------------------------------------------------------------- |
 | `web-01`        | That agent, by hostname or machine ID                         |
-| `_any`          | One agent that is free. The agents share a queue group        |
+| `_any`          | One agent that can run the job. The agents share one consumer |
 | `_all`          | All agents                                                    |
 | `group:web.dev` | Each agent whose `group` label is `web.dev` or starts with it |
+
+A job to `_any` goes to one agent. Each agent takes the jobs of `_any` from one
+consumer that all of the agents share, so NATS gives each job to one of them. An
+agent that is drained or cordoned, or whose platform or build does not have the
+operation, gives the job back at once. NATS then gives it to the next agent, up
+to `agent.consumer.max_deliver` times. A job that no agent takes is a dead
+letter, and its row is `timeout`. The shared consumer holds one pull request of
+each agent, and NATS refuses a pull request past `agent.consumer.max_waiting`,
+10000 by default. Set it above the number of agents.
 
 The controller changes a hostname to the machine ID of the agent before it
 publishes. Thus an agent continues to receive its work when its hostname
@@ -78,10 +87,11 @@ that starts again with the same consumers gets the jobs that came while it was
 gone. Keep the threshold at or above `nats.stream.max_age`. Then the consumer of
 an agent that was gone stays while the stream keeps a job for it.
 
-NATS does not change the deliver policy of a consumer that exists. When the
-agent finds a consumer with a different deliver policy, such as one that an
-earlier version made, it removes the consumer, makes it again and logs a
-warning. Thus an upgraded agent gets its consumers with no operator action.
+NATS does not change the deliver policy or the max waiting of a consumer that
+exists. When the agent finds a consumer with a different deliver policy, such as
+one that an earlier version made, or with a different max waiting, it removes
+the consumer, makes it again and logs a warning. Thus an upgraded agent gets its
+consumers with no operator action.
 
 If the agent cannot make or bind a consumer, for example when the stream has its
 maximum number of consumers, it reports the `ConsumersUnavailable` condition and

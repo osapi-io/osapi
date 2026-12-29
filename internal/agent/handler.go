@@ -321,6 +321,22 @@ func (a *Agent) terminateMessage(
 	return err
 }
 
+// errGivenBack is the error of a job of _any that the agent gives back. The
+// consumer negatively acknowledges it, so NATS gives it to another agent.
+var errGivenBack = errors.New("gave the job back")
+
+// cannotTake is why the agent cannot run req now, or nil: it is drained or
+// cordoned, or its binary or its platform does not have the operation.
+func (a *Agent) cannotTake(
+	req job.Request,
+) error {
+	if s := a.State(); s == types.AgentDraining || s == types.AgentCordoned {
+		return fmt.Errorf("the agent is %s", strings.ToLower(string(s)))
+	}
+
+	return a.registry.Takes(req)
+}
+
 // handleJobMessage processes incoming job messages from NATS.
 func (a *Agent) handleJobMessage(
 	ctx context.Context,
@@ -350,7 +366,15 @@ func (a *Agent) handleJobMessage(
 	// reason.
 	ctx, span := opspan.Root(ctx, "osapi-agent", "job.process", attribute.String("job.id", jobKey))
 	span.SetAttributes(a.identityAttrs()...)
-	defer func() { err = opspan.End(span, err) }()
+	defer func() {
+		// A job given back is not a failure: another agent runs it.
+		if errors.Is(err, errGivenBack) {
+			span.End()
+
+			return
+		}
+		err = opspan.End(span, err)
+	}()
 
 	// A redelivered message for a job this agent already answered must not
 	// run the operation again. The response and terminal status are
@@ -377,7 +401,7 @@ func (a *Agent) handleJobMessage(
 	}
 
 	// Parse subject to extract prefix and hostname
-	prefix, _, err := job.ParseSubject(msg.Subject())
+	prefix, target, err := job.ParseSubject(msg.Subject())
 	if err != nil {
 		return a.terminateMessage(msg, "unparsable subject",
 			fmt.Errorf("failed to parse subject %s: %w", msg.Subject(), err))
@@ -489,6 +513,21 @@ func (a *Agent) handleJobMessage(
 		jobRequest.Type = types.JobTypeQuery
 	} else if strings.HasPrefix(prefix, job.JobsModifyPrefix) {
 		jobRequest.Type = types.JobTypeModify
+	}
+
+	// A job of _any is for one agent, any that can run it. NATS gives it to
+	// one agent of the shared consumer, so an agent that cannot run it gives
+	// it back at once, and NATS gives it to the next agent, up to
+	// agent.consumer.max_deliver times.
+	if target == job.AnyHost {
+		if why := a.cannotTake(jobRequest); why != nil {
+			a.logger.InfoContext(ctx, "gave the job back for another agent",
+				slog.String("job_id", jobKey), slog.String("reason", why.Error()))
+			span.AddEvent("job.given_back",
+				trace.WithAttributes(attribute.String("job.reason", why.Error())))
+
+			return fmt.Errorf("%w: %w", errGivenBack, why)
+		}
 	}
 
 	// Write acknowledged event

@@ -38,12 +38,12 @@ sequenceDiagram
 
 Use these routing modes to send jobs to specific agents:
 
-| Target        | Behavior                                        |
-| ------------- | ----------------------------------------------- |
-| `_any`        | Load-balanced across available agents (default) |
-| `_all`        | Broadcast to every agent                        |
-| `hostname`    | Sent to a specific host                         |
-| `group:label` | Sent to all agents matching a label             |
+| Target        | Behavior                                     |
+| ------------- | -------------------------------------------- |
+| `_any`        | Sent to one agent, the first that can run it |
+| `_all`        | Broadcast to every agent                     |
+| `hostname`    | Sent to a specific host                      |
+| `group:label` | Sent to all agents matching a label          |
 
 Agents register with their hostname and optional key-value labels. The labels
 that select an agent come from its join token and from the controller's config

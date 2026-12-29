@@ -152,8 +152,10 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			machineID: "test-agent",
 			create:    func(int) error { return nil },
 			validateFunc: func(created map[string]string, consumes int) {
+				// Each agent shares the consumer of _any, so its name has no
+				// machine ID.
 				s.Equal(map[string]string{
-					"query_any_test_agent":    "jobs.query._any",
+					"query_any":               "jobs.query._any",
 					"query_all_test_agent":    "jobs.query._all",
 					"query_direct_test_agent": "jobs.query.host.test_agent",
 				}, created)
@@ -167,7 +169,7 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			create:    func(int) error { return nil },
 			validateFunc: func(created map[string]string, consumes int) {
 				s.Equal(map[string]string{
-					"modify_any_test_agent":    "jobs.modify._any",
+					"modify_any":               "jobs.modify._any",
 					"modify_all_test_agent":    "jobs.modify._all",
 					"modify_direct_test_agent": "jobs.modify.host.test_agent",
 				}, created)
@@ -320,6 +322,7 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 		streamName    string
 		consumerName  string
 		filterSubject string
+		maxWaiting    int
 		agentConsumer config.AgentConsumer
 		setupMocks    func()
 		validateFunc  func(error)
@@ -350,7 +353,28 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 						s.Equal(30*time.Second, cfg.AckWait)
 						s.Len(cfg.BackOff, 3)
 						s.Equal(10, cfg.MaxAckPending)
+						s.Zero(cfg.MaxWaiting)
 						s.Equal(jetstream.ReplayInstantPolicy, cfg.ReplayPolicy)
+					}).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:          "when the consumer is the shared one of _any it has its max waiting",
+			streamName:    "test-stream",
+			consumerName:  "query_any",
+			filterSubject: "jobs.query._any",
+			maxWaiting:    10000,
+			agentConsumer: config.AgentConsumer{AckWait: "30s", ReplayPolicy: "instant"},
+			setupMocks: func() {
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Do(func(_ context.Context, _ string, cfg jetstream.ConsumerConfig) {
+						s.Equal("query_any", cfg.Durable)
+						s.Equal(10000, cfg.MaxWaiting)
 					}).
 					Return(nil)
 			},
@@ -501,6 +525,7 @@ func (s *ConsumerPublicTestSuite) TestCreateConsumer() {
 				tt.streamName,
 				tt.consumerName,
 				tt.filterSubject,
+				tt.maxWaiting,
 			))
 		})
 	}

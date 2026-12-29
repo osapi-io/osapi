@@ -272,6 +272,70 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 	}
 }
 
+func (s *ProcessorBehaviorPublicTestSuite) TestTakes() {
+	tests := []struct {
+		name            string
+		operation       string
+		wantErr         string
+		wantUnsupported bool
+	}{
+		{
+			name:      "when the behavior runs on the platform, the agent takes the job",
+			operation: "greeting.get",
+		},
+		{
+			name:      "when the provider failed to build, the agent takes the job, which fails",
+			operation: "broken.get",
+		},
+		{
+			name:      "when the binary does not have the behavior, it does not take the job",
+			operation: "nope.get",
+			wantErr:   "unknown behavior: nope",
+		},
+		{
+			name:      "when the binary does not have the method, it does not take the job",
+			operation: "greeting.nope",
+			wantErr:   "unknown method nope on behavior greeting",
+		},
+		{
+			name:      "when the operation has no method, it does not take the job",
+			operation: "greeting",
+			wantErr:   "invalid behavior operation",
+		},
+		{
+			name:            "when the behavior has no provider on the platform, it does not take the job",
+			operation:       "elsewhere.get",
+			wantUnsupported: true,
+		},
+		{
+			name:            "when the method runs only on another platform, it does not take the job",
+			operation:       "greeting.show",
+			wantUnsupported: true,
+		},
+		{
+			name:            "when the provider declines the host, it does not take the job",
+			operation:       "declined.get",
+			wantUnsupported: true,
+		},
+	}
+
+	providers := agent.BuildBehaviorProviders(host.Host{Platform: "test"}, slog.Default())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := providers.Takes(job.Request{Operation: tc.operation})
+
+			switch {
+			case tc.wantUnsupported:
+				s.ErrorIs(err, provider.ErrUnsupported)
+			case tc.wantErr != "":
+				s.ErrorContains(err, tc.wantErr)
+			default:
+				s.NoError(err)
+			}
+		})
+	}
+}
+
 // TestSealedSecrets: the dispatch opens each sealed secret of the job with
 // the Opener of the job, before the provider runs.
 func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {

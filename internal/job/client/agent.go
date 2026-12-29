@@ -212,10 +212,11 @@ func (c *Client) GetJobData(
 
 // CreateOrUpdateConsumer creates or updates a JetStream consumer.
 //
-// NATS refuses to change the deliver policy of a consumer that exists. When
-// the update fails and the existing consumer has a different deliver policy,
-// such as a consumer that an earlier build made, the client removes it and
-// makes it again with consumerConfig. Thus an upgraded agent gets its
+// NATS refuses to change the deliver policy or the max waiting of a
+// consumer that exists. When the update fails and the existing consumer has
+// a different deliver policy, such as a consumer that an earlier build made,
+// or a different max waiting that consumerConfig sets, the client removes it
+// and makes it again with consumerConfig. Thus an upgraded agent gets its
 // consumers without a person. The new consumer starts at its own deliver
 // policy, not at the position of the old one.
 func (c *Client) CreateOrUpdateConsumer(
@@ -233,21 +234,26 @@ func (c *Client) CreateOrUpdateConsumer(
 	if lookupErr != nil {
 		return err
 	}
-	old := existing.Config.DeliverPolicy
-	if old == consumerConfig.DeliverPolicy {
+	old := existing.Config
+	// A max waiting of 0 is the default of NATS, which the consumer has.
+	waiting := consumerConfig.MaxWaiting != 0 && old.MaxWaiting != consumerConfig.MaxWaiting
+	if old.DeliverPolicy == consumerConfig.DeliverPolicy && !waiting {
 		return err
 	}
 
 	if err := c.consumers.ConsumerDelete(ctx, streamName, name); err != nil {
-		return fmt.Errorf("delete consumer %s to change its deliver policy: %w", name, err)
+		return fmt.Errorf("delete consumer %s to change its deliver policy or max waiting: %w",
+			name, err)
 	}
 
 	c.logger.Warn(
-		"made the consumer again with a new deliver policy",
+		"made the consumer again with a new deliver policy or max waiting",
 		slog.String("stream", streamName),
 		slog.String("consumer", name),
-		slog.String("old_deliver_policy", old.String()),
+		slog.String("old_deliver_policy", old.DeliverPolicy.String()),
 		slog.String("new_deliver_policy", consumerConfig.DeliverPolicy.String()),
+		slog.Int("old_max_waiting", old.MaxWaiting),
+		slog.Int("new_max_waiting", consumerConfig.MaxWaiting),
 	)
 
 	return c.natsClient.ConsumerCreateOrUpdate(ctx, streamName, consumerConfig)

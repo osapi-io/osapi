@@ -724,12 +724,18 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 		DeliverPolicy: jetstream.DeliverNewPolicy,
 	}
 	existing := func(policy jetstream.DeliverPolicy) *jetstream.ConsumerInfo {
-		return &jetstream.ConsumerInfo{Config: jetstream.ConsumerConfig{DeliverPolicy: policy}}
+		return &jetstream.ConsumerInfo{Config: jetstream.ConsumerConfig{
+			DeliverPolicy: policy, MaxWaiting: 512,
+		}}
 	}
+	// shared is the consumer of _any, which sets its max waiting.
+	shared := cfg
+	shared.MaxWaiting = 10000
 
 	tests := []struct {
 		name         string
 		withStore    bool
+		config       *jetstream.ConsumerConfig
 		setupMocks   func(store *jobmocks.MockConsumerStore)
 		validateFunc func(error)
 	}{
@@ -779,6 +785,30 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 			},
 		},
 		{
+			name:      "when the max waiting changed the consumer is made again",
+			withStore: true,
+			config:    &shared,
+			setupMocks: func(store *jobmocks.MockConsumerStore) {
+				gomock.InOrder(
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", shared).
+						Return(errors.New("max waiting can not be updated")),
+					store.EXPECT().
+						ConsumerInfo(gomock.Any(), "test-stream", "test-consumer").
+						Return(existing(jetstream.DeliverNewPolicy), nil),
+					store.EXPECT().
+						ConsumerDelete(gomock.Any(), "test-stream", "test-consumer").
+						Return(nil),
+					s.mockNATSClient.EXPECT().
+						ConsumerCreateOrUpdate(gomock.Any(), "test-stream", shared).
+						Return(nil),
+				)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			name:      "when the consumer is made again and the create fails",
 			withStore: true,
 			setupMocks: func(store *jobmocks.MockConsumerStore) {
@@ -816,7 +846,10 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 					Return(errors.New("delete failed"))
 			},
 			validateFunc: func(err error) {
-				s.ErrorContains(err, "delete consumer test-consumer to change its deliver policy")
+				s.ErrorContains(
+					err,
+					"delete consumer test-consumer to change its deliver policy or max waiting",
+				)
 				s.ErrorContains(err, "delete failed")
 			},
 		},
@@ -866,7 +899,11 @@ func (s *AgentPublicTestSuite) TestCreateOrUpdateConsumer() {
 			}
 			tt.setupMocks(store)
 
-			tt.validateFunc(jobsClient.CreateOrUpdateConsumer(s.ctx, "test-stream", cfg))
+			config := cfg
+			if tt.config != nil {
+				config = *tt.config
+			}
+			tt.validateFunc(jobsClient.CreateOrUpdateConsumer(s.ctx, "test-stream", config))
 		})
 	}
 }

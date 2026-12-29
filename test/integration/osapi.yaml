@@ -147,6 +147,7 @@ agent:
     max_deliver: 5
     ack_wait: 2m
     max_ack_pending: 1000
+    max_waiting: 10000
     replay_policy: instant
     back_off:
       - 30s

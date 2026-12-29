@@ -41,13 +41,14 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// consumeJobs starts the job consumers of kind: one for the jobs of any
-// agent, one for the jobs of all agents, one for the jobs of the agent's
-// machine ID, and one for each prefix of each label. For "group:
-// web.dev.us-east", the label consumers filter on
-// jobs.<kind>.label.group.web, jobs.<kind>.label.group.web.dev and
-// jobs.<kind>.label.group.web.dev.us-east. Direct targeting uses the
-// machine ID, which is permanent, not the hostname, which can change.
+// consumeJobs starts the job consumers of kind: the one of _any, which each
+// agent shares, so NATS gives each job of _any to one agent; one for the
+// jobs of all agents, one for the jobs of the agent's machine ID, and one
+// for each prefix of each label. For "group: web.dev.us-east", the label
+// consumers filter on jobs.<kind>.label.group.web,
+// jobs.<kind>.label.group.web.dev and jobs.<kind>.label.group.web.dev.us-east.
+// Direct targeting uses the machine ID, which is permanent, not the
+// hostname, which can change.
 func (a *Agent) consumeJobs(
 	ctx context.Context,
 	machineID string,
@@ -73,7 +74,11 @@ func (a *Agent) jobConsumers(
 	name := a.consumerNamePrefix() + string(kind) + "_"
 
 	consumers := []consumerSpec{
-		{name: name + "any_" + id, filter: subjectPrefix + "._any"},
+		{
+			name:       name + "any",
+			filter:     subjectPrefix + "._any",
+			maxWaiting: a.appConfig.Agent.Consumer.MaxWaiting,
+		},
 		{name: name + "all_" + id, filter: subjectPrefix + "._all"},
 		{name: name + "direct_" + id, filter: subjectPrefix + ".host." + id},
 	}
@@ -105,11 +110,14 @@ func labelConsumerName(
 	return job.SanitizeHostname(label) + "_" + hex.EncodeToString(sum[:4])
 }
 
-// consumerSpec is one durable job consumer of the agent: its name and the
-// subject it filters on.
+// consumerSpec is one durable job consumer of the agent: its name, the
+// subject it filters on, and for the consumer that each agent shares, the
+// most pull requests that wait on it, one for each agent. Zero is the
+// default of NATS, 512.
 type consumerSpec struct {
-	name   string
-	filter string
+	name       string
+	filter     string
+	maxWaiting int
 }
 
 // consumerRetryInterval is how long the agent waits before it tries again
@@ -155,7 +163,7 @@ func (a *Agent) startConsumer(
 		// clears it from the condition.
 		defer a.consumerRecovered(c.name, gen)
 
-		err := a.createConsumer(ctx, streamName, c.name, c.filter)
+		err := a.createConsumer(ctx, streamName, c)
 		if err != nil {
 			a.consumerFailed(c.name, gen, "failed to create "+string(kind)+" consumer", err)
 		}
@@ -183,7 +191,7 @@ func (a *Agent) startConsumer(
 			case <-time.After(retry):
 			}
 
-			err = a.createConsumer(ctx, streamName, c.name, c.filter)
+			err = a.createConsumer(ctx, streamName, c)
 			if err != nil {
 				a.consumerFailed(c.name, gen, "failed to create "+string(kind)+" consumer", err)
 
@@ -421,10 +429,11 @@ func durationOf(
 	return d, nil
 }
 
-// createConsumer creates a durable JetStream consumer for the agent.
+// createConsumer creates the durable JetStream consumer c for the agent.
 func (a *Agent) createConsumer(
 	ctx context.Context,
-	streamName, consumerName, filterSubject string,
+	streamName string,
+	c consumerSpec,
 ) error {
 	// A duration that does not parse is an error, not 0: 0 is no limit to
 	// NATS.
@@ -466,14 +475,15 @@ func (a *Agent) createConsumer(
 	// jobs that came while it was gone. NATS does not change the deliver
 	// policy of a consumer that exists.
 	consumerConfig := jetstream.ConsumerConfig{
-		Durable:           consumerName,
-		FilterSubject:     filterSubject,
+		Durable:           c.name,
+		FilterSubject:     c.filter,
 		AckPolicy:         jetstream.AckExplicitPolicy,
 		DeliverPolicy:     jetstream.DeliverNewPolicy,
 		MaxDeliver:        a.appConfig.Agent.Consumer.MaxDeliver,
 		AckWait:           ackWait,
 		BackOff:           backOff,
 		MaxAckPending:     a.appConfig.Agent.Consumer.MaxAckPending,
+		MaxWaiting:        c.maxWaiting,
 		ReplayPolicy:      replayPolicy,
 		InactiveThreshold: inactiveThreshold,
 	}
