@@ -75,12 +75,13 @@ func (suite *HelpPublicTestSuite) TestHelp() {
 		name         string
 		color        bool
 		args         []string
-		validateFunc func(string)
+		validateFunc func(string, error)
 	}{
 		{
 			name: "when plain root help keeps cobra's text and no logo",
 			args: []string{"--help"},
-			validateFunc: func(out string) {
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
 				assert.Contains(suite.T(), out, "Usage:")
 				assert.Contains(suite.T(), out, "Available Commands:")
 				assert.Contains(suite.T(), out, "Flags:\n")
@@ -92,7 +93,8 @@ func (suite *HelpPublicTestSuite) TestHelp() {
 			name:  "when colored root help draws the logo above the help",
 			color: true,
 			args:  []string{"--help"},
-			validateFunc: func(out string) {
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
 				assert.Contains(suite.T(), out, "██")
 				assert.Contains(suite.T(), out, "Usage:")
 			},
@@ -101,9 +103,51 @@ func (suite *HelpPublicTestSuite) TestHelp() {
 			name:  "when colored child help has no logo",
 			color: true,
 			args:  []string{"get", "--help"},
-			validateFunc: func(out string) {
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
 				assert.NotContains(suite.T(), out, "██")
 				assert.Contains(suite.T(), out, "--key")
+			},
+		},
+		{
+			name: "when help names a command it gives the page of the command",
+			args: []string{"help", "get", "--json"},
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
+				assert.Contains(suite.T(), out, `"path": "osapi get"`)
+			},
+		},
+		{
+			name: "when help names no command it is a usage error and prints nothing",
+			args: []string{"help", "token", "generate", "--json"},
+			validateFunc: func(out string, err error) {
+				suite.EqualError(err, `unknown help topic "token generate" for "osapi"`)
+				suite.True(cli.IsUsageError(err))
+				suite.Empty(out)
+			},
+		},
+		{
+			name: "when help names a word under a command that has no such word it is a usage error",
+			args: []string{"help", "get", "nosuch"},
+			validateFunc: func(out string, err error) {
+				suite.EqualError(err, `unknown help topic "get nosuch" for "osapi"`)
+				suite.Empty(out)
+			},
+		},
+		{
+			name: "when help completes a topic it gives the commands that match",
+			args: []string{"__complete", "help", "g"},
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
+				assert.Contains(suite.T(), out, "get\tget a thing")
+			},
+		},
+		{
+			name: "when help completes under a word that is no command it gives nothing",
+			args: []string{"__complete", "help", "nosuch", ""},
+			validateFunc: func(out string, err error) {
+				suite.Require().NoError(err)
+				assert.NotContains(suite.T(), out, "get")
 			},
 		},
 	}
@@ -120,8 +164,8 @@ func (suite *HelpPublicTestSuite) TestHelp() {
 			root.SetOut(&out)
 			root.SetArgs(tc.args)
 
-			suite.Require().NoError(root.Execute())
-			tc.validateFunc(out.String())
+			err := root.Execute()
+			tc.validateFunc(out.String(), err)
 		})
 	}
 }

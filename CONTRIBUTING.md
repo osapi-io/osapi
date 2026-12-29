@@ -694,9 +694,9 @@ fail when a netplan scenario does not pass, or when it skips.
 In this repository, an external test is a `*_public_test.go` in a `_test`
 package next to the code that it tests. The tables have `validateFunc`
 callbacks. The integration suite in `test/integration/` is the exception: its
-files are `*_test.go` in package `integration_test`, and `go-test-name-check`
-skips the directory. `go-test-name-check` also skips the scale test,
-`internal/agent/scale_public_test.go`, which has no production file.
+files are `*_test.go` in package `integration_test`. `go-test-name-check` skips
+each path that `go_test_name_skip` in the `justfile` names: the integration
+suite, and each test that has no production file.
 
 `just test-shape-check` (`internal/testshape`) finds these rules. Each rule has
 a name, which an exception uses:

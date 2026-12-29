@@ -3,10 +3,10 @@
 Under `--json`, a failure writes one document to stderr:
 
 ```json
-{"error": "insufficient permissions", "code": "forbidden", "status": 403}
+{"error": "insufficient permissions", "reason": "forbidden", "status": 403}
 ```
 
-| `code`                 | What to do                                                                                                 |
+| `reason`               | What to do                                                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `usage_error` (exit 2) | the command, a flag or a required flag is wrong; run `osapi help <command> --json`                         |
 | `invalid_request`      | an input breaks its schema; run `osapi dsl behavior method get --name <behavior> --method <method> --json` |

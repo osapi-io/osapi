@@ -10,7 +10,7 @@ work on another, and a token stops when its key leaves the list.
 ```sh
 osapi controller token generate --roles admin --subject ops@example.com --json
 osapi controller token generate --roles read --subject ci --permissions status:read --json
-osapi controller token validate --token <jwt> --json
+osapi controller token validate --token - --json < token.txt
 ```
 
 Give each person or program the smallest role that does its work:
@@ -47,9 +47,9 @@ get of an agent of any other host fails with `forbidden`, because its path names
 the host. A get of each other record of that host fails with `not_found`.
 
 `--permissions` grants exactly the listed permissions instead of a role's;
-`osapi help token generate --json` lists them. Prefer a role and `--targets`
-over a list of permissions: a role gets the permissions of each new behavior by
-its rule.
+`osapi help controller token generate --json` lists them. Prefer a role and
+`--targets` over a list of permissions: a role gets the permissions of each new
+behavior by its rule.
 
 The CLI sends `controller.client.security.bearer_token`, usually set as
 `OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN`.

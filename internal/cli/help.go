@@ -165,6 +165,53 @@ func ApplyTheme(
 		}
 		defaultHelp(c, args)
 	})
+	root.SetHelpCommand(helpCommand(root))
+}
+
+// helpCommand is cobra's help command, but a topic that names no command is
+// a usage error, as an unknown command is: with --json the error document,
+// and exit 2. Cobra's prints the usage of root as text, and exits 0.
+func helpCommand(
+	root *cobra.Command,
+) *cobra.Command {
+	return &cobra.Command{
+		Use:   "help [command]",
+		Short: "Help about any command",
+		Long: "Help provides help for any command in the application.\nSimply type " +
+			root.Name() + " help [path to command] for full details.",
+		ValidArgsFunction: func(
+			c *cobra.Command,
+			args []string,
+			toComplete string,
+		) ([]cobra.Completion, cobra.ShellCompDirective) {
+			var out []cobra.Completion
+			t, _, err := c.Root().Find(args)
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			for _, sub := range t.Commands() {
+				if sub.IsAvailableCommand() && strings.HasPrefix(sub.Name(), toComplete) {
+					out = append(out, cobra.CompletionWithDesc(sub.Name(), sub.Short))
+				}
+			}
+
+			return out, cobra.ShellCompDirectiveNoFileComp
+		},
+		RunE: func(c *cobra.Command, args []string) error {
+			t, rest, err := c.Root().Find(args)
+			if err != nil || len(rest) > 0 {
+				return &usageError{
+					err: fmt.Errorf("unknown help topic %q for %q",
+						strings.Join(args, " "), c.Root().CommandPath()),
+				}
+			}
+			// Cobra adds these flags when a command runs, so its page shows them.
+			t.InitDefaultHelpFlag()
+			t.InitDefaultVersionFlag()
+
+			return t.Help()
+		},
+	}
 }
 
 // helpTemplate is cobra's default help template, but it prints Short and then

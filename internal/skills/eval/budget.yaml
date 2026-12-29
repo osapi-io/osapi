@@ -1,0 +1,83 @@
+# The budget of each skill that osapi skill install writes, and the path of
+# each of its common tasks. TestSkillsKeepTheirBudget in cmd measures each
+# skill of the build against it, and fails with the numbers of each part
+# that costs more than its budget.
+#
+# skill is the most bytes of SKILL.md, and references the most bytes of all
+# the references together. A task has the most steps and bytes of its path.
+# A step is one of these:
+#
+#   read: a file of the skill. It counts the bytes of the file.
+#   ask:  a command that describes the binary, such as help or dsl. The
+#         check runs it, and counts the bytes of its output.
+#   run:  the command of the task. The check does not run it: it needs a
+#         controller, and its output is the answer, the same on each path.
+#
+# A path starts with read: SKILL.md. Each later step uses only what the
+# agent already has: a file that an earlier step links, or a command that an
+# earlier file or output names. The command of an ask of help is its topic:
+# the agent asks for the page of a command that it knows. A path has each
+# step that the rules of the skill ask for: the check cannot read the rules,
+# so a review does.
+osapi:
+  skill: 7000
+  references: 17800
+  tasks:
+    - task: read a kernel parameter
+      steps: 2
+      bytes: 7000
+      path:
+        - read: SKILL.md
+        - run: osapi client node sysctl get --target web-01 --key vm.swappiness --json
+    - task: change a kernel parameter
+      steps: 3
+      bytes: 7000
+      path:
+        - read: SKILL.md
+        - run: osapi client node sysctl get --target web-01 --key vm.swappiness --json
+        - run: osapi client node sysctl update --target web-01 --key vm.swappiness --value 10 --json
+    - task: restart a service
+      steps: 2
+      bytes: 7000
+      path:
+        - read: SKILL.md
+        - run: osapi client node service restart --target web-01 --name nginx --json
+    - task: read the timezone of a host, a task that the table does not name
+      steps: 7
+      bytes: 24200
+      path:
+        - read: SKILL.md
+        - read: references/behaviors.md
+        - ask: osapi dsl behavior list --json
+        - ask: osapi dsl behavior get --name timezone --json
+        - ask: osapi dsl behavior method get --name timezone --method get --json
+        - ask: osapi help client node timezone get --json
+        - run: osapi client node timezone get --target web-01 --json
+osapi-extension:
+  skill: 12400
+  references: 3000
+osapi-operations:
+  skill: 5700
+  references: 106500
+  tasks:
+    - task: check the health of osapi
+      steps: 2
+      bytes: 5700
+      path:
+        - read: SKILL.md
+        - run: osapi client health status --json
+    - task: list the agents
+      steps: 2
+      bytes: 5700
+      path:
+        - read: SKILL.md
+        - run: osapi client agent list --json
+    - task: check the config
+      steps: 2
+      bytes: 5700
+      path:
+        - read: SKILL.md
+        - run: osapi config validate --json
+osapi-sdk:
+  skill: 8300
+  references: 800
