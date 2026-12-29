@@ -64,17 +64,24 @@ func TestHandlersPublicTestSuite(t *testing.T) {
 
 func (s *HandlersPublicTestSuite) TestExtensionDeps() {
 	tests := []struct {
-		name     string
-		separate bool
-		// refused is whether the requester's approval is refused.
-		refused bool
+		name         string
+		separate     bool
+		validateFunc func(error)
 	}{
 		{
 			name:     "when separate_approver is on, an approval by the requester is refused",
 			separate: true,
-			refused:  true,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "alice")
+				s.ErrorContains(err, "separate_approver")
+			},
 		},
-		{name: "when it is off, the requester approves"},
+		{
+			name: "when it is off, the requester approves",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -87,9 +94,8 @@ func (s *HandlersPublicTestSuite) TestExtensionDeps() {
 
 			controller.ExportExtensionDeps(jobs, tc.separate)
 
-			err := validation.Check(authtoken.WithSubject(context.Background(), "alice"),
-				extension.ApproveInput{ID: "cb9d237c8a48b7f7"})
-			s.Equal(tc.refused, err != nil)
+			tc.validateFunc(validation.Check(authtoken.WithSubject(context.Background(), "alice"),
+				extension.ApproveInput{ID: "cb9d237c8a48b7f7"}))
 		})
 	}
 }
