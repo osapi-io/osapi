@@ -19,10 +19,10 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package sinks pushes the audit log to the sinks of controller.audit.sinks,
-// and has the built-in sink types: webhook and syslog. Each sink reads the
-// audit stream through a durable consumer of its own, so a sink that is down
-// or slow keeps its own position, and never holds back the writer of the
-// log. The type of a sink, built-in or of an extension, comes from the
+// and has the built-in sink types: webhook, syslog and otlp. Each sink reads
+// the audit stream through a durable consumer of its own, so a sink that is
+// down or slow keeps its own position, and never holds back the writer of
+// the log. The type of a sink, built-in or of an extension, comes from the
 // registry of internal/audit/sink.
 package sinks
 

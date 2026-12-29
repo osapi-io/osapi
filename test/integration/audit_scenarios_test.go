@@ -21,8 +21,13 @@
 package integration_test
 
 import (
+	"encoding/pem"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -55,8 +60,27 @@ var syslogReceiver = sync.OnceValue(func() string {
 	return l.Addr().String()
 })
 
-// auditSinkScenarios push the audit log of a fixture to its sinks: one that
-// takes each entry, and one that is down.
+// otlpReceiver is the URL of the logs of a fake OTLP receiver over TLS, which
+// takes each export, and the file of its certificate, which the sink
+// trusts. The receiver keeps nothing: the status of the sink tells the
+// delivery.
+var otlpReceiver = sync.OnceValues(func() (string, string) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		//nolint:errcheck // the receiver keeps nothing
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	ca := filepath.Join(os.TempDir(), "osapi-int-otlp-ca.pem")
+	data := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(ca, data, 0o600); err != nil {
+		return "https://" + downSink + "/v1/logs", ""
+	}
+
+	return srv.URL + "/v1/logs", ca
+})
+
+// auditSinkScenarios push the audit log of a fixture to its sinks: a syslog
+// sink and an OTLP sink that take each entry, and one that is down.
 func auditSinkScenarios() []scenario {
 	return []scenario{
 		{
@@ -76,6 +100,15 @@ func auditSinkScenarios() []scenario {
 						"name": "int-down", "type": "syslog",
 						"config": map[string]any{"address": downSink},
 					},
+					func() map[string]any {
+						url, ca := otlpReceiver()
+						return map[string]any{
+							"name": "int-otlp", "type": "otlp", "config": map[string]any{
+								"url": url, "protocol": "http",
+								"tls": map[string]any{"ca_file": ca},
+							},
+						}
+					}(),
 				},
 			}},
 			steps: []step{
@@ -94,7 +127,10 @@ func auditSinkScenarios() []scenario {
 						},
 						{path: "items[name=int-down].error_at", op: "nonempty"},
 						{path: "items[name=int-down].backlog", op: "!=", want: "0"},
-						{path: "total_items", op: "==", want: "2"},
+						{path: "items[name=int-otlp].type", op: "==", want: "otlp"},
+						{path: "items[name=int-otlp].delivered_at", op: "nonempty"},
+						{path: "items[name=int-otlp].position", op: "!=", want: "0"},
+						{path: "total_items", op: "==", want: "3"},
 					},
 					wait:  time.Minute,
 					pause: 2 * time.Second,

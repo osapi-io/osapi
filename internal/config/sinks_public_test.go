@@ -123,7 +123,7 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 				{
 					Rule:    config.RuleSink,
 					Key:     key(".type"),
-					Message: `"acme.elk" is not a sink type of this build: the types are syslog, webhook`,
+					Message: `"acme.elk" is not a sink type of this build: the types are otlp, syslog, webhook`,
 				},
 			},
 		},
@@ -235,6 +235,25 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 			want: []config.Problem{{
 				Rule: config.RuleValue, Key: key(".type"), Message: `breaks its rule "required"`,
 			}},
+		},
+		{
+			name: "when an OTLP sink has a header that is a value and an HTTP URL each is refused",
+			sinks: []config.AuditSink{{Name: "otel", Type: "otlp", Config: map[string]any{
+				"url": "http://otel.example.com/v1/logs", "protocol": "http",
+				"headers": map[string]any{"authorization": "Bearer abc"},
+			}}},
+			stream: "AUDIT",
+			want: []config.Problem{
+				{
+					Rule: config.RuleSink, Key: key(".config"),
+					Message: "url is not an https:// URL: an OTLP sink sends the log only over TLS",
+				},
+				{
+					Rule: config.RuleSink, Key: key(".config"),
+					Message: "headers.authorization is not a reference: give secret://<vault>/<key>, " +
+						"so that the value is in a vault and not in the config file",
+				},
+			},
 		},
 		{
 			name:   "when a syslog sink has no address the rule says so",
