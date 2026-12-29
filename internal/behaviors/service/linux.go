@@ -96,8 +96,11 @@ const (
 )
 
 // pollEvery is how often a start or a restart reads the state of the
-// service while it watches it: systemd needs 100 ms (RestartSec=) to put a
-// service that died in auto-restart, and longer to show it failed.
+// service while it watches it. systemd shows a service failed when its
+// process fails with no Restart=, or when StartLimitBurst stops its
+// restarts. With Restart=, systemd shows auto-restart after each exit only
+// for RestartSec= (100 ms by default), so a read each 250 ms can miss one
+// exit. The units of install have RestartSec=5, which no read misses.
 const pollEvery = 250 * time.Millisecond
 
 // The actions on a unit, as systemctl takes them.
