@@ -800,6 +800,7 @@ func withKeys(
 	set(&c.Agent.Pending.RescueAfter, "90s")
 	set(&c.Agent.Exec.Timeout, "10m")
 	set(&c.Agent.Broker.Runtime, "5m")
+	set(&c.Agent.PKI.JoinTimeout, "1m")
 	set(&c.Crypto.Suite, "hybrid")
 	for _, r := range []*config.Reconcilers{
 		&c.Controller.Reconcilers, &c.Agent.Reconcilers, &c.NATS.Server.Reconcilers,

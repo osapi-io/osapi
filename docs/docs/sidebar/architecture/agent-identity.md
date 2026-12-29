@@ -654,9 +654,10 @@ as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
 
 <!-- osapi:config agent.pki -->
 
-| Key                 | Type   | Default                    | Environment               | Description                        |
-| ------------------- | ------ | -------------------------- | ------------------------- | ---------------------------------- |
-| `agent.pki.key_dir` | string | `/var/lib/osapi/agent/pki` | `OSAPI_AGENT_PKI_KEY_DIR` | Directory of the agent's key pair. |
+| Key                      | Type   | Default                    | Environment                    | Description                                                                                                                                      |
+| ------------------------ | ------ | -------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent.pki.key_dir`      | string | `/var/lib/osapi/agent/pki` | `OSAPI_AGENT_PKI_KEY_DIR`      | Directory of the agent's key pair.                                                                                                               |
+| `agent.pki.join_timeout` | string | `1m`                       | `OSAPI_AGENT_PKI_JOIN_TIMEOUT` | The longest that the join of the agent over HTTPS waits for the controller, as a Go duration. After it, the agent asks to be admitted over NATS. |
 
 <!-- /osapi:config -->
 

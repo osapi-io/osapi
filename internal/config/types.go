@@ -765,6 +765,9 @@ type ProcessConditions struct {
 type AgentPKI struct {
 	// KeyDir is the directory for agent keypair storage.
 	KeyDir string `mapstructure:"key_dir" doc:"Directory of the agent's key pair."`
+	// JoinTimeout bounds the join over HTTPS. The agent then asks to be
+	// admitted over NATS.
+	JoinTimeout string `mapstructure:"join_timeout" validate:"positive_duration" doc:"The longest that the join of the agent over HTTPS waits for the controller, as a Go duration. After it, the agent asks to be admitted over NATS."`
 }
 
 // ControllerPKI holds PKI configuration for the controller.

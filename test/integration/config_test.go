@@ -127,6 +127,11 @@ func (s *ConfigSuite) TestDefaults() {
 			wantOut: `"hybrid"`,
 		},
 		{
+			name:    "when no file sets it, the timeout of the join of an agent is its default",
+			key:     "agent.pki.join_timeout",
+			wantOut: `"1m"`,
+		},
+		{
 			name:    "when no file sets it, the runtime of a root call is its default",
 			key:     "agent.broker.runtime",
 			wantOut: `"5m"`,

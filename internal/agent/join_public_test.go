@@ -31,6 +31,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
@@ -39,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type JoinPublicTestSuite struct {
@@ -113,14 +115,16 @@ func fingerprint(
 	return "SHA256:" + hex.EncodeToString(sum[:])
 }
 
-// enrollWithJoin runs the enrollment of an agent with join as its join string.
+// enrollWithJoin runs the enrollment of an agent with join as its join
+// string, and timeout as agent.pki.join_timeout, or a minute.
 func enrollWithJoin(
 	join string,
+	timeout ...string,
 ) (*agent.Agent, avfs.VFS) {
 	fs := memfs.New()
 	a := agent.New(fs, config.Config{Agent: config.AgentConfig{
 		Join: join,
-		PKI:  config.AgentPKI{KeyDir: "/keys"},
+		PKI:  config.AgentPKI{KeyDir: "/keys", JoinTimeout: append(timeout, "1m")[0]},
 	}}, slog.New(slog.DiscardHandler), nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nil)
 	//nolint:errcheck // the rows read what the enrollment wrote, also for one that fails
 	_ = agent.ExportHandlePKIEnrollment(context.Background(), a)
@@ -142,6 +146,25 @@ func (s *JoinPublicTestSuite) TestJoin() {
 		_, err := fs.Stat("/keys/" + agent.EnrolledControllerKey)
 		s.NoError(err, "kept for the next start")
 	})
+
+	s.Run(
+		"when the controller does not answer, the join ends at its timeout and asks over NATS",
+		func() {
+			done := make(chan struct{})
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				<-done
+			}))
+			s.T().Cleanup(srv.Close)
+			s.T().Cleanup(func() { close(done) })
+			start := time.Now()
+
+			a, _ := enrollWithJoin(joinString(srv, fingerprint(srv)), "100ms")
+
+			s.Less(time.Since(start), 10*time.Second)
+			s.Nil(agent.GetAgentPKIManager(a).ControllerPublicKey())
+			s.Equal(types.AgentPending, a.State())
+		},
+	)
 
 	for _, tc := range []struct {
 		name string
