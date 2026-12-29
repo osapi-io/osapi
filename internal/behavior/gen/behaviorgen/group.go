@@ -300,7 +300,7 @@ func requestFields(
 		}
 		out = append(out, jen.Id("Limit").Int().Tag(map[string]string{
 			tagJSON: behavior.FieldLimit + ",omitempty", tagIn: inQuery,
-			tagValidate: fmt.Sprintf("omitempty,min=1,max=%d", behavior.MaxLimit),
+			tagValidate: fmt.Sprintf("min=1,max=%d", behavior.MaxLimit),
 			tagDoc:      behavior.LimitDoc, "default": strconv.Itoa(behavior.DefaultLimit),
 		}))
 	}

@@ -100,6 +100,13 @@ func (s *ReconcilersPublicTestSuite) TestRoutes() {
 		wantCode int
 	}{
 		{
+			name:   "when the limit of a timeline is 0, it is a 400",
+			method: http.MethodGet, path: "/api/reconciler/hostname/timeline?limit=0",
+			token:    token(types.RoleRead),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:   "when a reader lists the reconcilers, it is a 200",
 			method: http.MethodGet, path: "/api/reconciler", token: token(types.RoleRead),
 			setup:    func() { s.recs.EXPECT().List(gomock.Any()).Return(nil, nil) },

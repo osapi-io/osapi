@@ -1350,6 +1350,22 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusBadRequest,
 		},
 		{
+			name:     "when the limit is 0, it is a 400",
+			method:   http.MethodGet,
+			path:     "/api/job?limit=0",
+			token:    token("job:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when the limit of the dead letters is 0, it is a 400",
+			method:   http.MethodGet,
+			path:     "/api/job/deadletter?limit=0",
+			token:    token("job:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:     "when the limit is over 100, it is a 400",
 			method:   http.MethodGet,
 			path:     "/api/job?limit=101",

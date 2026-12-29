@@ -260,7 +260,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=100
+            validate: min=1,max=100
         - description: Number of entries to skip.
           in: query
           name: offset
@@ -269,7 +269,7 @@ paths:
             minimum: 0
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=0
+            validate: min=0
         - description: 'Only the requests that change something: each method but GET.'
           in: query
           name: writes
@@ -465,7 +465,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:

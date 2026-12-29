@@ -37,11 +37,11 @@ type NameInput struct {
 // TimelineInput is a page of the timeline of a reconciler: the results older
 // than the cursor after, newest first, with the filters.
 type TimelineInput struct {
-	Name    string                  `json:"name"              in:"path"  validate:"required,min=1,max=64"   doc:"The reconciler, from osapi client reconciler list."`
-	Key     string                  `json:"key,omitempty"     in:"query" validate:"omitempty,max=1024"      doc:"Only the results of this key, such as agents.web-01."`
-	Outcome types.ReconcilerOutcome `json:"outcome,omitempty" in:"query" validate:"omitempty,enum"          doc:"Only the results with this outcome: done, requeue, error or ended."`
-	After   string                  `json:"after,omitempty"   in:"query" validate:"omitempty,max=19"        doc:"The next of the page before: the page has the results older than it. Empty for the first page." pattern:"^[0-9]*$"`
-	Limit   int                     `json:"limit,omitempty"   in:"query" validate:"omitempty,min=1,max=500" doc:"The most results of the page."                                                                                     default:"100"`
+	Name    string                  `json:"name"              in:"path"  validate:"required,min=1,max=64" doc:"The reconciler, from osapi client reconciler list."`
+	Key     string                  `json:"key,omitempty"     in:"query" validate:"omitempty,max=1024"    doc:"Only the results of this key, such as agents.web-01."`
+	Outcome types.ReconcilerOutcome `json:"outcome,omitempty" in:"query" validate:"omitempty,enum"        doc:"Only the results with this outcome: done, requeue, error or ended."`
+	After   string                  `json:"after,omitempty"   in:"query" validate:"omitempty,max=19"      doc:"The next of the page before: the page has the results older than it. Empty for the first page." pattern:"^[0-9]*$"`
+	Limit   int                     `json:"limit,omitempty"   in:"query" validate:"min=1,max=500"         doc:"The most results of the page."                                                                                     default:"100"`
 }
 
 // RunInput names a reconciler, and the key to run.

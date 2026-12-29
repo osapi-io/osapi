@@ -354,7 +354,7 @@ paths:
                   minimum: 0
                   type: integer
                   x-oapi-codegen-extra-tags:
-                    validate: omitempty,min=0
+                    validate: min=0
               required:
                 - file
               type: object

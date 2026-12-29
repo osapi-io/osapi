@@ -37,7 +37,7 @@ type Detail struct {
 // UpdateInput is the spec to write, as a file of YAML or JSON, and the
 // revision that the writer read.
 type UpdateInput struct {
-	Revision int    `json:"revision" in:"form" validate:"omitempty,min=0"                         doc:"The revision that the writer read, 0 when the controller has no spec. A different revision is 409." default:"0"`
+	Revision int    `json:"revision" in:"form" validate:"min=0"                                   doc:"The revision that the writer read, 0 when the controller has no spec. A different revision is 409." default:"0"`
 	File     []byte `json:"file"     in:"form" validate:"required,min=1,max=1048576,cluster_spec" doc:"The spec, as YAML or JSON."`
 }
 

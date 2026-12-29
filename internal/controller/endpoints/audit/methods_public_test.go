@@ -724,6 +724,20 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 				`"result_counts":{"failed":0,"ok":0,"refused":0,"rejected":0},"items":[]}`,
 		},
 		{
+			name:     "when the limit is 0, list is a 400",
+			path:     "/api/audit?limit=0",
+			token:    token("audit:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when the limit is 0, export is a 400",
+			path:     "/api/audit/export?limit=0",
+			token:    token("audit:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:     "when the limit is over 100, it is a 400",
 			path:     "/api/audit?limit=101",
 			token:    token("audit:read"),

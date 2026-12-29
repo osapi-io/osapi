@@ -727,6 +727,13 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 		wantBody string
 	}{
 		{
+			name:     "when the limit of the timeline is 0, it is a 400",
+			path:     "/api/health/timeline?limit=0",
+			token:    token("health:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:     "when the liveness probe has no token, it is a 200",
 			path:     "/api/health",
 			setup:    func() {},

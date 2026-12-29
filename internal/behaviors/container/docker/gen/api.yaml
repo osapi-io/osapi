@@ -447,7 +447,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
         - description: 'Only the containers in this state: running, stopped or all, the default'
           in: query
           name: state

@@ -1145,7 +1145,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=100
+            validate: min=1,max=100
         - description: Number of entries to skip.
           in: query
           name: offset
@@ -1154,7 +1154,7 @@ paths:
             minimum: 0
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=0
+            validate: min=0
         - description: 'Only the requests that change something: each method but GET.'
           in: query
           name: writes
@@ -1350,7 +1350,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -1920,7 +1920,7 @@ paths:
                   minimum: 0
                   type: integer
                   x-oapi-codegen-extra-tags:
-                    validate: omitempty,min=0
+                    validate: min=0
               required:
                 - file
               type: object
@@ -2991,7 +2991,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=500
+            validate: min=1,max=500
       responses:
         "200":
           content:
@@ -3066,7 +3066,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=100
+            validate: min=1,max=100
         - description: Number of jobs to skip for pagination.
           in: query
           name: offset
@@ -3075,7 +3075,7 @@ paths:
             minimum: 0
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=0
+            validate: min=0
       responses:
         "200":
           content:
@@ -3340,7 +3340,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=100
+            validate: min=1,max=100
         - description: Number of dead letters to skip for pagination.
           in: query
           name: offset
@@ -3349,7 +3349,7 @@ paths:
             minimum: 0
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=0
+            validate: min=0
       responses:
         "200":
           content:
@@ -4258,7 +4258,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=500
+            validate: min=1,max=500
       responses:
         "200":
           content:
@@ -4990,7 +4990,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=500
+            validate: min=1,max=500
         - description: 'The next of the page before: the page has the events older than it. Empty for the first page.'
           in: query
           name: after
@@ -5090,7 +5090,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -6440,7 +6440,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
         - description: 'Only the containers in this state: running, stopped or all, the default'
           in: query
           name: state
@@ -7343,7 +7343,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -7947,7 +7947,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -8521,7 +8521,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -9070,7 +9070,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
         - $ref: '#/components/parameters/InterfaceRouteName'
       responses:
         "200":
@@ -9432,7 +9432,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
         - description: Only the entries of this systemd unit, such as nginx.service
           in: query
           name: unit
@@ -9560,7 +9560,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -10163,7 +10163,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -10511,7 +10511,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -10680,7 +10680,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -11043,7 +11043,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -11313,7 +11313,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -11794,7 +11794,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -12798,7 +12798,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -13502,7 +13502,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:
@@ -14157,7 +14157,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
         - $ref: '#/components/parameters/UserSshkeyName'
       responses:
         "200":
