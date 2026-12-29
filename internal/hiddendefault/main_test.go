@@ -33,13 +33,15 @@ type MainTestSuite struct {
 
 func (s *MainTestSuite) TestMain() {
 	tests := []struct {
-		name     string
-		wantCode int
+		name         string
+		validateFunc func(code int)
 	}{
 		{
 			// The test runs in this directory, which has no hidden default.
-			name:     "when the tree has no hidden default, it exits 0",
-			wantCode: 0,
+			name: "when the tree has no hidden default, it exits 0",
+			validateFunc: func(code int) {
+				s.Equal(0, code)
+			},
 		},
 	}
 
@@ -53,7 +55,7 @@ func (s *MainTestSuite) TestMain() {
 
 			main()
 
-			s.Equal(tc.wantCode, got)
+			tc.validateFunc(got)
 		})
 	}
 }
