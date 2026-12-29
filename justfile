@@ -93,10 +93,14 @@ test: linux-tune
 # consumer code of the agent, against one NATS server in the test process,
 # with no lab. It logs the consumers of the stream, the heap and the
 # goroutines of the process and of the NATS server, and the latency of a job
-# to one host, to _any and to _all. The test has the build tag scale, so CI
-# does not run it.
-scale-test agents="1000":
-    go test -tags scale -count=1 -v -timeout 60m -run TestScalePublicTestSuite ./internal/agent/ -args -agents {{ agents }}
+# to one host, to _any and to _all. Then it sends the number of jobs that the
+# jobs argument gives to _all, and logs the size of the job store, the heap of
+# the NATS server, and the latency and the CPU of the reads of the store that
+# the API makes: the timeline, the job list and health status. -readcpu
+# <file> in args writes the CPU profile of the reads. The test has the build
+# tag scale, so CI does not run it.
+scale-test agents="1000" jobs="100" *args="":
+    go test -tags scale -count=1 -v -timeout 60m -run TestScalePublicTestSuite ./internal/agent/ -args -agents {{ agents }} -jobs {{ jobs }} {{ args }}
 
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
