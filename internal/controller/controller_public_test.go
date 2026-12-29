@@ -44,6 +44,8 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	hostnamegen "github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	installgen "github.com/osapi-io/osapi/internal/behaviors/install/gen"
 	ifacegen "github.com/osapi-io/osapi/internal/behaviors/network/iface/gen"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
@@ -53,6 +55,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
@@ -760,6 +763,37 @@ func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 			err:  errBoom,
 			validateFunc: func() {
 				s.Equal("web-01", validation.ResolveTarget(context.Background(), "web-01"))
+			},
+		},
+		{
+			name: "when the only ready agent is on darwin, a job to _any of a Linux method is refused",
+			agents: []job.AgentInfo{
+				{
+					MachineID: "machine-1", Hostname: "mac-01", State: "Ready", Verified: true,
+					OSInfo: &host.Result{Family: "darwin"},
+				},
+				{MachineID: "machine-2", Hostname: "web-01", State: "Draining", Verified: true},
+			},
+			validateFunc: func() {
+				got, ok := validation.Struct(context.Background(), installgen.GetRequest{
+					Hostname: "_any", Components: []install.Part{install.Agent},
+				})
+				s.False(ok)
+				s.Equal("hostname: no ready agent runs install · get: 1 agent is draining; "+
+					"1 agent is on darwin, where the method does not run (rule valid_target)", got)
+			},
+		},
+		{
+			name: "when a ready agent is on debian, a job to _any of a Linux method goes",
+			agents: []job.AgentInfo{{
+				MachineID: "machine-1", Hostname: "web-01", State: "Ready", Verified: true,
+				OSInfo: &host.Result{Family: "debian"},
+			}},
+			validateFunc: func() {
+				_, ok := validation.Struct(context.Background(), installgen.GetRequest{
+					Hostname: "_any", Components: []install.Part{install.Agent},
+				})
+				s.True(ok)
 			},
 		},
 		{

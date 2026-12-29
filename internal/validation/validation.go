@@ -742,7 +742,11 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 
 		return fmt.Sprintf("%q is not one of %s", fe.Value(), strings.Join(values, ", "))
 	},
-	"valid_target": func(ctx context.Context, fe validator.FieldError) string {
+	tagValidTarget: func(ctx context.Context, fe validator.FieldError) string {
+		// The check of a job to _any says why no agent runs it.
+		if why := refusalHint(ctx, fe); why != "" {
+			return why
+		}
 		target, _ := fe.Value().(string)
 		if t, ok := PendingTarget(ctx, target); ok {
 			if t == types.TargetAll || t == types.TargetAny {

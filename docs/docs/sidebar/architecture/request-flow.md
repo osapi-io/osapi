@@ -56,13 +56,17 @@ receive the job:
 | `group:web.dev` | Each agent whose `group` label is `web.dev` or starts with it |
 
 A job to `_any` goes to one agent. Each agent takes the jobs of `_any` from one
-consumer that all of the agents share, so NATS gives each job to one of them. An
-agent that is drained or cordoned, or whose platform or build does not have the
-operation, gives the job back at once. NATS then gives it to the next agent, up
-to `agent.consumer.max_deliver` times. A job that no agent takes is a dead
-letter, and its row is `timeout`. The shared consumer holds one pull request of
-each agent, and NATS refuses a pull request past `agent.consumer.max_waiting`,
-10000 by default. Set it above the number of agents.
+consumer that all of the agents share, so NATS gives each job to one of them.
+Before the job goes out, the controller reads the registry. When no ready agent
+runs the method on its platform, the request is a 400 on the target, which names
+the reasons, such as `1 agent is cordoned`. A ready agent is not drained, not
+cordoned and not pending. An agent that is drained after the check, or whose
+build does not have the operation, gives the job back at once. NATS then gives
+it to the next agent, up to `agent.consumer.max_deliver` times. A job that no
+agent takes is a dead letter, and its row is `timeout`. The shared consumer
+holds one pull request of each agent, and NATS refuses a pull request past
+`agent.consumer.max_waiting`, 10000 by default. Set it above the number of
+agents.
 
 The controller changes a hostname to the machine ID of the agent before it
 publishes. Thus an agent continues to receive its work when its hostname

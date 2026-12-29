@@ -21,10 +21,19 @@
 package behavior
 
 import (
+	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/validation"
 )
+
+// The rule valid_target of a job to _any asks which method a request runs,
+// and where.
+func init() {
+	validation.RegisterMethodRuns(methodRuns)
+}
 
 var (
 	groupsMu sync.RWMutex
@@ -53,4 +62,44 @@ func GroupOf(
 	defer groupsMu.RUnlock()
 
 	return groups[b.Name]
+}
+
+// MethodOf is the behavior and the method whose request has the type in, as
+// the endpoint group of the behavior declares it, or nils for a type that is
+// not the request of a method of a behavior. A rule of a request reads it to
+// know which method the request runs.
+func MethodOf(
+	in reflect.Type,
+) (*Behavior, *Method) {
+	groupsMu.RLock()
+	defer groupsMu.RUnlock()
+
+	for name, g := range groups {
+		for _, em := range g.Methods {
+			if em.In != in {
+				continue
+			}
+			if b := Lookup(name); b != nil && b.Method(em.Name) != nil {
+				return b, b.Method(em.Name)
+			}
+		}
+	}
+
+	return nil, nil
+}
+
+// methodRuns is the method of the request type in, in words such as
+// hostname · get, and whether it runs on a platform, as the agent decides
+// with RunsOnHost. runs is nil for a type that is not the request of a method
+// of a behavior.
+func methodRuns(
+	in reflect.Type,
+) (string, func(platform string) bool) {
+	b, m := MethodOf(in)
+	if m == nil {
+		return "", nil
+	}
+
+	return strings.ReplaceAll(b.Name+"."+m.Name, ".", " · "),
+		func(platform string) bool { return b.RunsOnHost(m, PlatformName(platform)) }
 }

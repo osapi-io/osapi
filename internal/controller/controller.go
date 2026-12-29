@@ -351,7 +351,7 @@ func registerTargetValidator(
 			}
 			targets := make([]validation.AgentTarget, 0, len(agents))
 			for _, a := range agents {
-				targets = append(targets, validation.AgentTarget{
+				t := validation.AgentTarget{
 					MachineID: a.MachineID,
 					Hostname:  a.Hostname,
 					State:     a.State,
@@ -359,7 +359,13 @@ func registerTargetValidator(
 					Verified:  a.Verified,
 					Signed:    a.Signed,
 					HeldBy:    a.HostnameHeldBy,
-				})
+				}
+				// A job of _any goes only when an agent runs it on its
+				// platform.
+				if a.OSInfo != nil {
+					t.Platform = a.OSInfo.Family
+				}
+				targets = append(targets, t)
 			}
 			return targets, nil
 		},

@@ -1673,6 +1673,24 @@ func jobScenarios() []scenario {
 				agentState("Cordoned"),
 				job("a job does not reach a drained agent", "timeout", 0),
 				{
+					name:  "a job to any agent is refused when no ready agent runs it",
+					on:    onFixture,
+					fails: true,
+					cli: []string{
+						"client",
+						"node",
+						"hostname",
+						"get",
+						"--target",
+						"_any",
+						"--json",
+					},
+					checks: []check{{
+						path: "!stderr", op: "contains",
+						want: "no ready agent runs hostname · get: 1 agent is cordoned",
+					}},
+				},
+				{
 					name: "undrain the agent",
 					on:   onFixture,
 					cli:  []string{"client", "agent", "undrain", "--hostname", "{host}"},

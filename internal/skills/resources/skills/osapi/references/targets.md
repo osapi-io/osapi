@@ -11,7 +11,10 @@ Every `client node` command requires `--target` (`-T`). It has no default:
 
 A job to `_any` runs on one host. A drained or a cordoned host does not take it,
 and a host whose platform or build does not have the operation gives it to
-another host. When no host can take it, the row is `timeout`, and
+another host. When no ready host runs the method on its platform, the controller
+refuses the request with a 400 on `--target`. The error names the method and why
+each host cannot run it, such as `1 agent is cordoned`. When the hosts that can
+run it are busy or go away, the row is `timeout`, and
 `osapi client job deadletter list` has the job.
 
 A command against more than one host returns one result per host. Hosts that do

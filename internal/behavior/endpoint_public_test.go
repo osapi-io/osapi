@@ -20,12 +20,15 @@
 package behavior_test
 
 import (
+	"context"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type EndpointPublicTestSuite struct {
@@ -57,6 +60,114 @@ func (s *EndpointPublicTestSuite) TestRegisterGroup() {
 			}
 			behavior.RegisterGroup(tc.behavior, g)
 			s.Same(g, behavior.GroupOf(b))
+		})
+	}
+}
+
+// getRequest and updateRequest are the requests of the group of the
+// behavior methodof, which runs only on debian.
+type (
+	getRequest struct {
+		Hostname string `validate:"valid_target"`
+	}
+	updateRequest struct{ Hostname string }
+	otherRequest  struct {
+		Hostname string `validate:"valid_target"`
+	}
+)
+
+// registerMethodOf registers the behavior methodof and its group.
+func registerMethodOf() *behavior.Behavior {
+	b := behavior.Register(behavior.Define("methodof", "x",
+		behavior.Node, onDebian,
+		behavior.Read("get", get).Describe("Get"),
+		behavior.Write("update", set).Describe("Set"),
+	))
+	behavior.RegisterGroup("methodof", endpoint.Define("methodof", "x",
+		endpoint.Get[getRequest, entry]("get"),
+		endpoint.Put[updateRequest, result]("update"),
+	))
+
+	return b
+}
+
+func (s *EndpointPublicTestSuite) TestMethodOf() {
+	b := registerMethodOf()
+	tests := []struct {
+		name   string
+		in     reflect.Type
+		method string
+	}{
+		{
+			name: "when the type is the request of a read, it is that method",
+			in:   reflect.TypeFor[getRequest](), method: "get",
+		},
+		{
+			name: "when the type is the request of a write, it is that method",
+			in:   reflect.TypeFor[updateRequest](), method: "update",
+		},
+		{
+			name: "when the type is the request of no method, it is none",
+			in:   reflect.TypeFor[otherRequest](),
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			gotB, gotM := behavior.MethodOf(tc.in)
+			if tc.method == "" {
+				s.Nil(gotB)
+				s.Nil(gotM)
+
+				return
+			}
+			s.Same(b, gotB)
+			s.Equal(tc.method, gotM.Name)
+		})
+	}
+}
+
+// TestMethodRuns checks the method that package behavior gives the rule
+// valid_target for a job to _any: methodof get runs only on debian.
+func (s *EndpointPublicTestSuite) TestMethodRuns() {
+	registerMethodOf()
+	tests := []struct {
+		name     string
+		in       any
+		platform string
+		want     string
+	}{
+		{
+			name: "when the one ready agent is on a platform of the method, the job goes",
+			in:   getRequest{Hostname: "_any"}, platform: "debian",
+		},
+		{
+			name: "when the one ready agent is on a different platform, it is refused",
+			in:   getRequest{Hostname: "_any"}, platform: "darwin",
+			want: "Hostname: no ready agent runs methodof · get: 1 agent is on darwin, " +
+				"where the method does not run (rule valid_target)",
+		},
+		{
+			name: "when the request is of no method, the job goes",
+			in:   otherRequest{Hostname: "_any"}, platform: "darwin",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			validation.RegisterTargetValidator(
+				func(context.Context) ([]validation.AgentTarget, error) {
+					return []validation.AgentTarget{
+						{Hostname: "web-01", State: "Ready", Platform: tc.platform},
+					}, nil
+				},
+			)
+			defer validation.RegisterTargetValidator(nil)
+
+			got, ok := validation.Struct(context.Background(), tc.in)
+
+			s.Equal(tc.want, got)
+			s.Equal(tc.want == "", ok)
 		})
 	}
 }

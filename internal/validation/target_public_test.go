@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -44,6 +45,14 @@ type TargetPublicTestSuite struct {
 
 type targetInput struct {
 	Target string `validate:"required,valid_target"`
+}
+
+// linuxProbe is a method of the behavior probe that runs only on Linux, the
+// method of each request.
+func linuxProbe(
+	reflect.Type,
+) (string, func(string) bool) {
+	return "probe · get", func(platform string) bool { return platform != "darwin" }
 }
 
 func (s *TargetPublicTestSuite) TestValidTarget() {
@@ -115,6 +124,132 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			input:    targetInput{Target: "_any"},
 			wantOK:   false,
 			contains: []string{"all agents are pending PKI enrollment"},
+		},
+		{
+			name: "when target is _any and no ready agent runs the method, it says why",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", State: "Ready", Platform: "darwin"},
+							{Hostname: "mac-02", State: "Ready", Platform: "darwin"},
+							{Hostname: "web-01", State: "Draining", Platform: "debian"},
+							{Hostname: "web-02", State: "Cordoned", Platform: "debian"},
+							{Hostname: "web-03", State: "Pending", Platform: "debian"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: no ready agent runs probe · get: 1 agent is cordoned; " +
+					"1 agent is draining; 2 agents are on darwin, where the method does not run; " +
+					"1 agent is pending (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and a ready agent runs the method",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", State: "Ready", Platform: "darwin"},
+							{Hostname: "web-01", State: "Ready", Platform: "debian"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and the platform of a ready agent is not known",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{{Hostname: "web-01", State: "Ready"}}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and the registry has no agent",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return nil, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: no ready agent runs probe · get: the registry has no agent (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and the agents do not read, it is refused",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return nil, errors.New("nats down")
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: the controller could not read the agents: try again (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and the request is of no method, the agents are not checked",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", Platform: "darwin"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(func(reflect.Type) (string, func(string) bool) {
+					return "", nil
+				})
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and no lister reads the agents, as in a local command",
+			setupLister: func() {
+				validation.RegisterTargetValidator(nil)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _all, the method is not checked",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", Platform: "darwin"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_all"},
+			wantOK: true,
 		},
 		{
 			name: "when target is _all and lister returns error",
@@ -557,6 +692,7 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			}
 
 			tt.setupLister()
+			defer validation.RegisterMethodRuns(nil)
 
 			errMsg, ok := validation.Struct(context.Background(), tt.input)
 			s.Equal(tt.wantOK, ok)
