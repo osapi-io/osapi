@@ -57,7 +57,8 @@ func (u Unit) from() string {
 
 // Units are the units of the declared calls of behaviors on a host of
 // platforms that behavior.Confines, sorted by domain. Two behaviors whose
-// names give one domain, such as acme.backup and acme_backup, are an error.
+// calls give one domain, such as the rsync call of acme.backup and the
+// backup-rsync call of acme, are an error.
 func Units(
 	behaviors []*behavior.Behavior,
 	platforms []behavior.PlatformName,
