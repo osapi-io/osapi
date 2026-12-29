@@ -114,6 +114,22 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			},
 		},
 		{
+			name:   "when the config removes a key of the join token, the agent drops it",
+			labels: map[string]string{"group": "web", "track": "t26"},
+			setup: func(*agent.Agent) {
+				expect(
+					job.AgentConfig{
+						Version: 1, Labels: map[string]string{"team": "a"},
+						RemovedLabels: []string{"group"},
+					},
+					"config version 1, labels team=a,track=t26, max jobs 5, log level info, facts interval 1m0s",
+				)
+			},
+			validateFunc: func(_ *agent.Agent, labels map[string]string, _ int) {
+				s.Equal(map[string]string{"team": "a", "track": "t26"}, labels)
+			},
+		},
+		{
 			name:   "when the version file does not parse, it keeps the labels",
 			labels: map[string]string{"group": "db"},
 			taken:  "x",

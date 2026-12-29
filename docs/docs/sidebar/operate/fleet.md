@@ -74,10 +74,14 @@ On a host of the Cluster spec, the cluster file owns the labels that it sets for
 the host. `osapi cluster apply` changes them, and an update keeps them. An
 update refuses such a key with a 400 that names the key and the cluster file.
 Change the key in the cluster file, then run `osapi cluster apply`. Each other
-key is yours: an update sets it, and an update without it removes it.
-`osapi cluster apply` keeps it. `osapi client agent get` shows the owner of each
-label as `Label owners`: `file` or `hand`, `label_owners` in its JSON. The UI
-shows the owner in the chip of each label.
+key is yours: an update sets it, and an update without it removes it. This
+includes a key of the join token of the host: the config removes a key of the
+join token that neither the cluster file nor the update has. Thus when the
+cluster file stops setting a key that the host joined with,
+`osapi cluster apply` removes it. `osapi cluster apply` keeps each key of a
+person. `osapi client agent get` shows the owner of each label as
+`Label owners`: `file` or `hand`, `label_owners` in its JSON. The UI shows the
+owner in the chip of each label.
 
 The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.

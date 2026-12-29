@@ -54,9 +54,9 @@ type signedAgentConfig struct {
 // payload is what the signature covers: a domain prefix, so that it is not
 // the signature of anything else, then the machine ID and the config.
 func (s signedAgentConfig) payload() []byte {
-	// A struct of strings, numbers, a time and a map of strings marshals
-	// with no error, and json sorts the keys of the map.
-	//nolint:errcheck // a struct of strings, numbers, a time and a map always marshals
+	// A struct of strings, numbers, a time, a list and a map of strings
+	// marshals with no error, and json sorts the keys of the map.
+	//nolint:errcheck // a struct of strings, numbers, a time, a list and a map always marshals
 	data, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`
@@ -201,9 +201,9 @@ func (c *Client) signAgentConfigs(
 	return signed, nil
 }
 
-// SetAgentConfig sets the labels, the max jobs, the log level and the facts
-// interval of set as the config of the agent with machineID, as its next
-// version, signed, in an agent.config.set span.
+// SetAgentConfig sets the labels, the removed labels, the max jobs, the log
+// level and the facts interval of set as the config of the agent with
+// machineID, as its next version, signed, in an agent.config.set span.
 func (c *Client) SetAgentConfig(
 	ctx context.Context,
 	machineID string,
@@ -246,6 +246,7 @@ func (c *Client) setAgentConfig(
 	cfg := job.AgentConfig{
 		Version:       version,
 		Labels:        set.Labels,
+		RemovedLabels: set.RemovedLabels,
 		MaxJobs:       set.MaxJobs,
 		LogLevel:      set.LogLevel,
 		FactsInterval: set.FactsInterval,

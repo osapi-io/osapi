@@ -10,7 +10,7 @@ import type { LogLevel } from './logLevel';
 export interface AgentConfigRequest {
   /** How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file. */
   facts_interval?: string;
-  /** The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it. */
+  /** The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away. No key is a label that the stored Cluster spec declares for the host of the agent: the cluster file owns it, and osapi cluster apply changes it. */
   labels?: AgentConfigRequestLabels;
   log_level?: LogLevel;
   /**

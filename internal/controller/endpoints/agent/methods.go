@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -146,7 +147,7 @@ func withOwners(
 	if !read || len(info.Labels) == 0 {
 		return info
 	}
-	file := spec.LabelsOf(info.MachineID)
+	file, _ := spec.LabelsOf(info.MachineID)
 	info.LabelOwners = make(map[string]types.LabelOwner, len(info.Labels))
 	for k := range info.Labels {
 		info.LabelOwners[k] = types.LabelOwnerHand
@@ -547,7 +548,9 @@ func GetConfig(
 // SetConfig sets the labels, the max jobs and the log level of the agent, as the next
 // version of its config. The labels of the request are the labels of a
 // person: the config also gets the labels that the stored Cluster spec has
-// for the host of the agent, which the cluster file owns. The agent applies
+// for the host of the agent, which the cluster file owns. For a host of the
+// spec, the config removes each key of the join token that neither has, so
+// a key that the spec no longer declares stops counting. The agent applies
 // them at once, and writes it to its timeline. The write, with the version
 // that it gave the config, is a step of the audit entry of the request.
 func SetConfig(
@@ -559,7 +562,7 @@ func SetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
-	file, err := fileLabels(ctx, d, info.MachineID)
+	file, inSpec, err := fileLabels(ctx, d, info.MachineID)
 	if err != nil {
 		return ConfigResponse{}, err
 	}
@@ -569,10 +572,16 @@ func SetConfig(
 		maps.Copy(labels, in.Body.Labels)
 		maps.Copy(labels, file)
 	}
+	var removed []string
+	if inSpec {
+		if removed, err = removedLabels(ctx, d, info.MachineID, labels); err != nil {
+			return ConfigResponse{}, err
+		}
+	}
 	start := time.Now()
 	cfg, err := d.Jobs.SetAgentConfig(ctx, info.MachineID, job.AgentConfig{
-		Labels: labels, MaxJobs: in.Body.MaxJobs, LogLevel: in.Body.LogLevel,
-		FactsInterval: in.Body.FactsInterval,
+		Labels: labels, RemovedLabels: removed, MaxJobs: in.Body.MaxJobs,
+		LogLevel: in.Body.LogLevel, FactsInterval: in.Body.FactsInterval,
 	})
 	step := types.Step{
 		Behavior: "agent", Method: "config.set", DurationMS: time.Since(start).Milliseconds(),
@@ -591,19 +600,53 @@ func SetConfig(
 }
 
 // fileLabels are the labels that the stored Cluster spec has for the host
-// of the agent machineID: the keys that the cluster file owns. A controller
-// that keeps no spec has none.
+// of the agent machineID, the keys that the cluster file owns, and whether
+// the spec has the host. A controller that keeps no spec has none.
 func fileLabels(
 	ctx context.Context,
 	d Deps,
 	machineID string,
-) (map[string]string, error) {
+) (map[string]string, bool, error) {
 	if d.Spec == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	spec, _, err := d.Spec.Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	labels, in := spec.LabelsOf(machineID)
 
-	return spec.LabelsOf(machineID), err
+	return labels, in, nil
+}
+
+// removedLabels are the keys of the join token of the agent machineID that
+// labels, the labels of its next config, do not have, in order. A
+// controller that reads no admission records, and a machine with no record,
+// have none.
+func removedLabels(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+	labels map[string]string,
+) ([]string, error) {
+	if d.Admissions == nil {
+		return nil, nil
+	}
+	rec, err := d.Admissions.Get(ctx, machineID)
+	if errors.Is(err, admission.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the admission record of %s: %w", machineID, err)
+	}
+	var removed []string
+	for _, k := range slices.Sorted(maps.Keys(rec.JoinLabels)) {
+		if _, kept := labels[k]; !kept {
+			removed = append(removed, k)
+		}
+	}
+
+	return removed, nil
 }
 
 // RefuseFileLabels is the lookup of the rule hand_labels of the labels of a
@@ -624,7 +667,7 @@ func RefuseFileLabels(
 		if err != nil {
 			return "", err
 		}
-		file, err := fileLabels(ctx, d, info.MachineID)
+		file, _, err := fileLabels(ctx, d, info.MachineID)
 		if err != nil {
 			return "", err
 		}

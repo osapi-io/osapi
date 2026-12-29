@@ -85,14 +85,16 @@ func setLabels(
 	return wrote, nil
 }
 
-// setLabel gives the agent name of h the labels of h, when its config has
-// others, and keeps the other keys of the config. Each label key has one
+// setLabel gives the agent name of h the labels of h, when the labels that
+// count for it are others, and keeps its other keys. Each label key has one
 // owner, and the stored spec is the record: a key of h in old, the spec
 // before the run, or in the file is of the file, and each other key is of
-// a person, and stays. The write sends only the labels of a person, and the
-// controller adds the labels of h from the spec that the run wrote. The
-// agent must have the address of h. Its span has the host, the agent and
-// whether the labels changed, and it gives whether they changed.
+// a person, and stays. A key of a person can be of the join token or of the
+// config. The write sends only the labels of a person, and the controller
+// adds the labels of h from the spec that the run wrote, and removes each
+// other key of the join token. The agent must have the address of h. Its
+// span has the host, the agent and whether the labels changed, and it gives
+// whether they changed.
 func setLabel(
 	ctx context.Context,
 	c *client.Client,
@@ -134,7 +136,11 @@ func setLabel(
 	}); i >= 0 {
 		before = old[i].Labels
 	}
-	hand := maps.Clone(cfg.Labels)
+	// The labels that count are of the join token and of the config. The
+	// config also gives its keys when the controller could not count them.
+	hand := map[string]string{}
+	maps.Copy(hand, info.Labels)
+	maps.Copy(hand, cfg.Labels)
 	maps.DeleteFunc(hand, func(k, _ string) bool {
 		_, was := before[k]
 		_, is := h.Labels[k]
@@ -142,11 +148,8 @@ func setLabel(
 		return was || is
 	})
 	want := maps.Clone(hand)
-	if want == nil {
-		want = map[string]string{}
-	}
 	maps.Copy(want, h.Labels)
-	changed = !maps.Equal(cfg.Labels, want)
+	changed = !maps.Equal(info.Labels, want)
 	span.SetAttributes(attribute.Bool("osapi.changed", changed))
 	if !changed {
 		return false, nil

@@ -1393,6 +1393,21 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 		},
 		{
+			name: "a key of the join that the controller's config removes does not count",
+			reg: func() job.AgentRegistration {
+				return s.signed(labeled(map[string]string{"group": "web", "track": "t26"}))
+			},
+			setupStore: joined(web),
+			config: signedConfig("machine-001", job.AgentConfig{
+				Version: 2, Labels: map[string]string{"track": "t26"},
+				RemovedLabels: []string{"group"},
+			}, testControllerPriv),
+			validateFunc: func(a job.AgentInfo) {
+				s.Equal(map[string]string{"track": "t26"}, a.Labels)
+				s.Equal(web, a.ReportedLabels)
+			},
+		},
+		{
 			name:       "when the controller's config does not read, no label counts",
 			reg:        func() job.AgentRegistration { return s.signed(labeled(web)) },
 			setupStore: joined(web),

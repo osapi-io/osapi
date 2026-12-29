@@ -58,27 +58,30 @@ func (s *TypesPublicTestSuite) TestLabelsOf() {
 	tests := []struct {
 		name         string
 		machineID    string
-		validateFunc func(map[string]string)
+		validateFunc func(map[string]string, bool)
 	}{
 		{
 			name:      "when the spec has the machine, they are the labels of its host",
 			machineID: "a",
-			validateFunc: func(got map[string]string) {
+			validateFunc: func(got map[string]string, in bool) {
 				s.Equal(map[string]string{"group": "web"}, got)
+				s.True(in)
 			},
 		},
 		{
-			name:      "when its host has no labels, there are none",
+			name:      "when its host has no labels, there are none, and the spec has it",
 			machineID: "b",
-			validateFunc: func(got map[string]string) {
+			validateFunc: func(got map[string]string, in bool) {
 				s.Empty(got)
+				s.True(in)
 			},
 		},
 		{
 			name:      "when the spec does not have the machine, there are none",
 			machineID: "c",
-			validateFunc: func(got map[string]string) {
+			validateFunc: func(got map[string]string, in bool) {
 				s.Nil(got)
+				s.False(in)
 			},
 		},
 	}

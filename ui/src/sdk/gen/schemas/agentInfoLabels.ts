@@ -6,6 +6,6 @@
  */
 
 /**
- * The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none.
+ * The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none.
  */
 export type AgentInfoLabels = {[key: string]: string};

@@ -142,10 +142,11 @@ type AgentInfo struct {
 	LabelOwners map[string]types.LabelOwner `json:"label_owners,omitempty"`
 
 	// The labels that select the agent: the labels of its join token, then the
-	// labels of the controller's config of the agent over them. They select the
-	// hosts of a label target, the agents that open the secrets of a job, and the
-	// hosts of the scope of a token or a vault. A registration that the admitted
-	// key of the agent did not sign has none.
+	// labels of the controller's config of the agent over them, less each key of
+	// the join token that the config removes. They select the hosts of a label
+	// target, the agents that open the secrets of a job, and the hosts of the
+	// scope of a token or a vault. A registration that the admitted key of the
+	// agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
 
 	// The system load averages for 1, 5, and 15 minutes.

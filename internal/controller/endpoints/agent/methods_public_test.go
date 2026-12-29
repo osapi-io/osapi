@@ -1344,6 +1344,84 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		})
 		s.Require().NoError(err)
 	})
+	// joined is the store of a spec with hosts, and the admission records of
+	// m-1, whose join token had joinLabels, or err.
+	joined := func(
+		hosts []clusterspec.Host,
+		joinLabels map[string]string,
+		err error,
+	) agent.Deps {
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{Hosts: hosts}, uint64(4), nil)
+		recs := mocks.NewMockAdmissions(s.ctrl)
+		recs.EXPECT().Get(gomock.Any(), "m-1").
+			Return(admission.Record{JoinLabels: joinLabels}, err).AnyTimes()
+		d := s.deps()
+		d.Spec, d.Admissions = spec, recs
+
+		return d
+	}
+	s.Run("update: on a host of the spec, a key of the join that nobody sets goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{
+				Labels:        map[string]string{"distro": "ubuntu", "team": "a"},
+				RemovedLabels: []string{"group", "zone"},
+			}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{
+			{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+		}, map[string]string{"distro": "ubuntu", "group": "web", "team": "b", "zone": "a"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{
+			Hostname: "server1",
+			Body:     agent.ConfigRequest{Labels: map[string]string{"team": "a"}},
+		})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host of the spec with no labels, each key of the join goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{RemovedLabels: []string{"group"}}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, map[string]string{"group": "web"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host that is not in the spec, the join keeps its labels", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-2"}}, map[string]string{"group": "web"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host of the spec with no admission record, nothing goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, nil, admission.ErrNotFound)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: an admission record that cannot be read writes no config", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, nil, errBoom)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.ErrorIs(err, errBoom)
+		s.ErrorContains(err, "read the admission record of m-1")
+	})
 	s.Run("update: a spec that cannot be read writes no config", func() {
 		// A mock with no default read of the config.
 		s.jobs = mocks.NewMockJobs(s.ctrl)
