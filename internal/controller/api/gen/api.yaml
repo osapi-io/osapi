@@ -14518,6 +14518,11 @@ components:
         key_stored:
           description: Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement.
           type: boolean
+        label_owners:
+          additionalProperties:
+            $ref: '#/components/schemas/LabelOwner'
+          description: 'The owner of each label of labels: file, a key that the stored Cluster spec declares for the host of the agent, which osapi cluster apply changes, or hand, a key that a person sets with osapi client agent config update. Absent when the controller cannot read the spec.'
+          type: object
         labels:
           additionalProperties:
             type: string
@@ -14891,6 +14896,12 @@ components:
       required:
         - controller_public_key
       type: object
+    LabelOwner:
+      description: 'LabelOwner is who owns a label key of an agent, one of its Values. The stored Cluster spec is the record: a key that the spec declares for the host of the agent is of the cluster file, and each other key is of a person.'
+      enum:
+        - file
+        - hand
+      type: string
     ListAgentsResponse:
       properties:
         items:

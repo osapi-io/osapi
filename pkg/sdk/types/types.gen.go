@@ -92,6 +92,11 @@ func (JobStatus) Doc() string {
 	return "JobStatus is the status of a job: what the controller computes from the status events of each agent that the job went to. It is one of Values."
 }
 
+// Doc is what LabelOwner is, from its doc comment.
+func (LabelOwner) Doc() string {
+	return "LabelOwner is who owns a label key of an agent, one of its Values. The stored Cluster spec is the record: a key that the spec declares for the host of the agent is of the cluster file, and each other key is of a person."
+}
+
 // Doc is what Lock is, from its doc comment.
 func (Lock) Doc() string {
 	return "Lock is whether a user account refuses logins with its password."
@@ -631,6 +636,10 @@ func All() []TypeSpec {
 		Doc:    JobStatus("").Doc(),
 		Name:   "JobStatus",
 		Values: names(JobStatus("").Values()),
+	}, {
+		Doc:    LabelOwner("").Doc(),
+		Name:   "LabelOwner",
+		Values: names(LabelOwner("").Values()),
 	}, {
 		Doc:    Lock("").Doc(),
 		Name:   "Lock",

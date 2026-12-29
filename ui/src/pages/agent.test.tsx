@@ -126,6 +126,7 @@ const base: AgentInfo = {
   state: AgentState.Ready,
   machine_id: "0123456789abcdef",
   labels: { distro: "ubuntu" },
+  label_owners: { distro: "file" },
   reported_labels: { env: "dev" },
   os_info: { distribution: "Ubuntu", version: "24.04", family: "debian" },
   registered_at: "2026-12-20T09:30:00Z",
@@ -180,6 +181,10 @@ describe("AgentPage", () => {
       () => {
         expect(screen.getByText("0123456789abcdef")).toBeTruthy();
         expect(screen.getByText("distro:ubuntu").className).toContain("border");
+        // The owner of the label comes from the API.
+        expect(
+          screen.getByText("Labels:").nextElementSibling!.textContent,
+        ).toBe("distro:ubuntu · file");
         expect(
           screen.getByText("Reported labels:").nextElementSibling!.textContent,
         ).toBe("env:dev");

@@ -75,7 +75,9 @@ the host. `osapi cluster apply` changes them, and an update keeps them. An
 update refuses such a key with a 400 that names the key and the cluster file.
 Change the key in the cluster file, then run `osapi cluster apply`. Each other
 key is yours: an update sets it, and an update without it removes it.
-`osapi cluster apply` keeps it.
+`osapi cluster apply` keeps it. `osapi client agent get` shows the owner of each
+label as `Label owners`: `file` or `hand`, `label_owners` in its JSON. The UI
+shows the owner in the chip of each label.
 
 The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.

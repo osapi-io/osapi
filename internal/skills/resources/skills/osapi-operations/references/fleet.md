@@ -21,6 +21,8 @@ a vault. `reported_labels` are the labels that the agent reports and that the
 controller does not count, such as a label of its `agent.labels` with a key that
 neither sets.
 
+`label_owners` gives the owner of each label of `labels`: `file`, a key that the
+stored Cluster spec declares for the host, or `hand`, a key that a person set.
 On a host of the Cluster spec, `agent config update --labels` sets only the
 labels of a person. The labels that the cluster file sets for the host stay, and
 a key of them is a 400 that names the key and the cluster file: change it in the

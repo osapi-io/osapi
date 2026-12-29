@@ -219,7 +219,8 @@ var Group = endpoint.Register(endpoint.Define(
 				"token gets the labels of the token.\n\n"+
 				"For a host of the Cluster spec, the labels that the cluster file sets for\n"+
 				"the host stay, and the command refuses such a key: change it in the\n"+
-				"cluster file, then run `osapi cluster apply`.").
+				"cluster file, then run `osapi cluster apply`. `agent get` shows the\n"+
+				"owner of each label: file or hand.").
 		Example("--hostname web-01 --labels group=web --labels dc=east --max-jobs 4 --log-level debug --facts-interval 5m").
 		Prints(sampleConfig).
 		Check("client agent config get", "--hostname web-01",

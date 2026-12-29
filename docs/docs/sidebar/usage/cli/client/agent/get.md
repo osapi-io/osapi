@@ -27,6 +27,7 @@ $ osapi client agent get --hostname web-01
   [38;2;176;48;176mMachine ID:[0m         d530664edc1c431eb5ef1e9dfd6617a5
   [38;2;176;48;176mState:[0m              [38;2;103;234;147mReady[0m
   [38;2;176;48;176mLabels:[0m             group:web
+  [38;2;176;48;176mLabel owners:[0m       group:file
   [38;2;176;48;176mReported labels:[0m    env:dev
   [38;2;176;48;176mAge:[0m                2d 3h
   [38;2;176;48;176mVersion:[0m            v1.4.0
@@ -114,6 +115,9 @@ With `--json`, the API's response:
   "state": "Ready",
   "labels": {
     "group": "web"
+  },
+  "label_owners": {
+    "group": "file"
   },
   "reported_labels": {
     "env": "dev"

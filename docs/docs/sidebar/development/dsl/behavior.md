@@ -2176,6 +2176,17 @@ Use: A field that takes one of these values: types.JobStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.LabelOwner`
+
+LabelOwner is who owns a label key of an agent, one of its Values. The stored
+Cluster spec is the record: a key that the spec declares for the host of the
+agent is of the cluster file, and each other key is of a person. Values: file,
+hand.
+
+Use: A field that takes one of these values: types.LabelOwner with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.Lock`
 
 Lock is whether a user account refuses logins with its password. Values: locked,

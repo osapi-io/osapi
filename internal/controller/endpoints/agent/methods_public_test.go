@@ -1365,3 +1365,70 @@ func (s *MethodsPublicTestSuite) TestRefuseFileLabels() {
 		})
 	}
 }
+
+func (s *MethodsPublicTestSuite) TestLabelOwners() {
+	labeled := job.AgentInfo{
+		MachineID: "m-1", Hostname: "server1",
+		Labels: map[string]string{"distro": "ubuntu", "team": "a"},
+	}
+	file := clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+	}}
+	tests := []struct {
+		name  string
+		agent job.AgentInfo
+		// spec is the answer of the store, and none is a controller with no store.
+		spec    *clusterspec.Spec
+		specErr error
+		want    map[string]types.LabelOwner
+	}{
+		{
+			name:  "when the spec declares a key for the host, it is of the file, and each other of a person",
+			agent: labeled,
+			spec:  &file,
+			want: map[string]types.LabelOwner{
+				"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
+			},
+		},
+		{
+			name:  "when the controller keeps no spec, each label is of a person",
+			agent: labeled,
+			want: map[string]types.LabelOwner{
+				"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
+			},
+		},
+		{
+			name:    "when the spec cannot be read, the owners are left out",
+			agent:   labeled,
+			spec:    &clusterspec.Spec{},
+			specErr: errBoom,
+		},
+		{
+			name:  "when the agent has no label, there is no owner",
+			agent: job.AgentInfo{MachineID: "m-1", Hostname: "server1"},
+			spec:  &file,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			d := s.deps()
+			if tc.spec != nil {
+				spec := mocks.NewMockSpec(s.ctrl)
+				// List and Get each read the spec one time.
+				spec.EXPECT().Get(gomock.Any()).Return(*tc.spec, uint64(4), tc.specErr).Times(2)
+				d.Spec = spec
+			}
+			s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(&tc.agent, nil)
+			s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{tc.agent}, nil)
+
+			one, err := agent.Get(s.ctx, d, agent.GetInput{Hostname: "server1"})
+			s.Require().NoError(err)
+			list, err := agent.List(s.ctx, d, agent.ListInput{})
+			s.Require().NoError(err)
+
+			s.Equal(tc.want, one.LabelOwners)
+			s.Equal(tc.want, list.Items[0].LabelOwners)
+		})
+	}
+}

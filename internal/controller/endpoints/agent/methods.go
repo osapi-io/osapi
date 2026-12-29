@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
@@ -58,14 +59,15 @@ func List(
 	}
 	reached := reaches(agents, in.Target)
 
+	spec, read := storedSpec(ctx, d)
 	infos := make([]Info, 0, len(agents))
 	for i := range agents {
 		if !authtoken.Sees(ctx, agents[i].Hostname) ||
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		infos = append(infos,
-			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions))
+		infos = append(infos, withOwners(
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read))
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
@@ -108,7 +110,52 @@ func Get(
 		return Info{}, err
 	}
 
-	return withController(ctx, d, buildAgentInfo(info), info.Extensions), nil
+	spec, read := storedSpec(ctx, d)
+
+	return withOwners(
+		withController(ctx, d, buildAgentInfo(info), info.Extensions),
+		spec,
+		read,
+	), nil
+}
+
+// storedSpec is the stored Cluster spec, and whether it read. A controller
+// that keeps no spec has an empty one, so each label belongs to a person.
+func storedSpec(
+	ctx context.Context,
+	d Deps,
+) (clusterspec.Spec, bool) {
+	if d.Spec == nil {
+		return clusterspec.Spec{}, true
+	}
+	spec, _, err := d.Spec.Get(ctx)
+
+	return spec, err == nil
+}
+
+// withOwners is info with the owner of each of its labels: file for a key
+// that spec declares for the host of the agent, and hand for each other key.
+// The API gives the owner, so the CLI and the UI show the same. A spec that
+// did not read leaves the owners out: the agent itself is what was asked
+// for.
+func withOwners(
+	info Info,
+	spec clusterspec.Spec,
+	read bool,
+) Info {
+	if !read || len(info.Labels) == 0 {
+		return info
+	}
+	file := spec.LabelsOf(info.MachineID)
+	info.LabelOwners = make(map[string]types.LabelOwner, len(info.Labels))
+	for k := range info.Labels {
+		info.LabelOwners[k] = types.LabelOwnerHand
+		if _, owned := file[k]; owned {
+			info.LabelOwners[k] = types.LabelOwnerFile
+		}
+	}
+
+	return info
 }
 
 // withController is info with what the controller knows of the agent: its

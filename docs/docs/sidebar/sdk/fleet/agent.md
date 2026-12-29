@@ -282,6 +282,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `Interfaces`        | `[]NetworkInterfaceResponse` |                                                                                                                                                                                                                                                                                                                                                   |
 | `KernelVersion`     | `string`                     | OS kernel version.                                                                                                                                                                                                                                                                                                                                |
 | `KeyStored`         | `bool`                       | Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement.                                                                                                                     |
+| `LabelOwners`       | `map[string]LabelOwner`      | The owner of each label of labels: file, a key that the stored Cluster spec declares for the host of the agent, which osapi cluster apply changes, or hand, a key that a person sets with osapi client agent config update. Absent when the controller cannot read the spec.                                                                      |
 | `Labels`            | `map[string]string`          | The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. |
 | `LoadAverage`       | `LoadAverageResponse`        | The system load averages for 1, 5, and 15 minutes.                                                                                                                                                                                                                                                                                                |
 | `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                                                                                                                                                 |
@@ -434,6 +435,14 @@ A `string`, one of `off`, `on`, `only`.
 | Field                 | Type     | Description                                                                                                        |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
 | `ControllerPublicKey` | `string` | The controller's public signing key, with its suite ID, in base64, which the agent keeps and checks each job with. |
+
+### LabelOwner
+
+LabelOwner is who owns a label key of an agent, one of its Values. The stored
+Cluster spec is the record: a key that the spec declares for the host of the
+agent is of the cluster file, and each other key is of a person.
+
+A `string`, one of `file`, `hand`.
 
 ### ListAgentsResponse
 

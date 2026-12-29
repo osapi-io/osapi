@@ -135,6 +135,12 @@ type AgentInfo struct {
 	// key store existed, which is what to re-enrol before enabling enforcement.
 	KeyStored bool `json:"key_stored,omitempty"`
 
+	// The owner of each label of labels: file, a key that the stored Cluster spec
+	// declares for the host of the agent, which osapi cluster apply changes, or
+	// hand, a key that a person sets with osapi client agent config update. Absent
+	// when the controller cannot read the spec.
+	LabelOwners map[string]types.LabelOwner `json:"label_owners,omitempty"`
+
 	// The labels that select the agent: the labels of its join token, then the
 	// labels of the controller's config of the agent over them. They select the
 	// hosts of a label target, the agents that open the secrets of a job, and the

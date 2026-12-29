@@ -10,7 +10,8 @@ a join token gets the labels of the token.
 
 For a host of the Cluster spec, the labels that the cluster file sets for the
 host stay, and the command refuses such a key: change it in the cluster file,
-then run `osapi cluster apply`.
+then run `osapi cluster apply`. `agent get` shows the owner of each label: file
+or hand.
 
 ```bash
 osapi client agent config update [flags]
