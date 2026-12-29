@@ -204,6 +204,7 @@ command.Table.Empty string	boundary	what the output prints, derived from the str
 command.Table.Headers []string	boundary	what the output prints, derived from the struct tags
 command.Table.Title string	boundary	what the output prints, derived from the struct tags
 command.UsageError.Msg string	free text	prose for a page or a message
+command.Values(pairs map[string]string)	boundary	the pairs of a flag of a map[string]any field, each value read as YAML
 endpoint.Answered.Doc string	free text	prose for a page or a message
 endpoint.CommandLong(text string)	free text	prose for a page or a message
 endpoint.CommandNotes(text string)	free text	prose for a page or a message
