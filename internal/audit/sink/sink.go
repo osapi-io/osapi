@@ -59,6 +59,10 @@ const group = "sink"
 // consumerPrefix starts the name of the consumer of each sink.
 const consumerPrefix = "sink-"
 
+// holdWait is how long the pull of hold waits. That pull keeps the pin, so
+// it takes only the entries that NATS has at once.
+const holdWait = 10 * time.Millisecond
+
 // The actions of the audit entries of the consumer of a sink.
 const (
 	actionCreate = "audit_sink.create"
@@ -324,8 +328,10 @@ func consumerName(
 // that the stream keeps, with one batch on its way at a time, and one
 // controller that pulls at a time. NATS gives a batch again when the
 // controller does not tell for two times the timeout of a delivery that it
-// still has it, and the pin of a controller ends when no pull comes for
-// that time.
+// still has it. The pin of a controller ends when no pull comes for three
+// times the timeout: thus the batch of a controller that stopped is free
+// before NATS pins a different controller, which gets that batch before the
+// entries after it.
 func (r *Runner) consumerConfig(
 	s *sink,
 ) jetstream.ConsumerConfig {
@@ -340,7 +346,7 @@ func (r *Runner) consumerConfig(
 		FilterSubject:  r.opts.Subject + ".>",
 		PriorityPolicy: jetstream.PriorityPolicyPinned,
 		PriorityGroups: []string{group},
-		PinnedTTL:      2 * r.timeout,
+		PinnedTTL:      3 * r.timeout,
 	}
 }
 
@@ -485,7 +491,7 @@ func (r *Runner) follow(
 			continue
 		}
 		if len(msgs) > 0 {
-			r.deliver(ctx, s, msgs)
+			r.deliver(ctx, cons, s, msgs)
 		}
 	}
 }
@@ -510,20 +516,31 @@ func (r *Runner) pull(
 	return msgs, nil
 }
 
-// deliver sends msgs to s until the sink takes them, then acks the batch.
-// A delivery that fails is tried again after a wait that doubles. The
-// controller keeps the batch while it waits, so no later batch goes to the
-// sink first, and it tells NATS that the batch is still on its way, so NATS
-// gives it to no other controller. When ctx ends, NATS gives the batch again
-// after its ack wait.
+// deliver sends msgs, which cons gave, to s until the sink takes them, then
+// acks the batch. A delivery that fails is tried again after a wait that
+// doubles. The controller keeps the batch while it waits, so no later batch
+// goes to the sink first. It holds the batch and the pin at each try and at
+// each part of the wait, so NATS gives the batch and the entries after it to
+// no other controller. When ctx ends, NATS gives the batch again after its
+// ack wait.
 func (r *Runner) deliver(
 	ctx context.Context,
+	cons jetstream.Consumer,
 	s *sink,
 	msgs []jetstream.Msg,
 ) {
 	items, first, last := r.items(s, msgs)
+	// hold adds the entries of its pull to the batch: they come after it.
+	hold := func() {
+		more := r.hold(cons, msgs, last)
+		if len(more) == 0 {
+			return
+		}
+		add, _, end := r.items(s, more)
+		msgs, items, last = append(msgs, more...), append(items, add...), end
+	}
 	for attempt := 1; ; attempt++ {
-		r.hold(msgs)
+		hold()
 		err := r.attempt(ctx, s, items, first, last, attempt)
 		if ctx.Err() != nil {
 			return
@@ -545,26 +562,45 @@ func (r *Runner) deliver(
 		r.log.Warn("a delivery to an audit sink failed",
 			slog.String("sink", s.name), slog.String("error", err.Error()),
 			slog.Duration("retry_in", delay))
-		// Each part of the wait is at most the timeout, so the ack wait of
-		// two times the timeout does not end.
+		// Each part of the wait is at most the timeout, so neither the ack
+		// wait of two times the timeout nor the pin of three times it ends.
 		for delay > 0 && ctx.Err() == nil {
 			part := min(delay, r.timeout)
-			r.hold(msgs)
+			hold()
 			sleep(ctx, part)
 			delay -= part
 		}
 	}
 }
 
-// hold tells NATS that msgs are still on their way: their ack wait starts
-// again.
+// hold tells NATS that msgs are still on their way, so their ack wait starts
+// again. It also pulls from cons once, because NATS moves the pin only when
+// no pull comes: a controller that only waited would lose the pin, and the
+// next controller would send the entries after msgs first. The pull gives
+// the entries after last, at most batch with msgs (max_ack_pending).
 func (r *Runner) hold(
+	cons jetstream.Consumer,
 	msgs []jetstream.Msg,
-) {
+	last uint64,
+) []jetstream.Msg {
 	for _, m := range msgs {
 		//nolint:errcheck // a mark that fails ends at the ack wait: NATS gives the batch again
 		_ = m.InProgress()
 	}
+	batch, err := cons.Fetch(max(r.batch-len(msgs), 1),
+		jetstream.FetchMaxWait(holdWait), jetstream.FetchPriorityGroup(group))
+	if err != nil {
+		return nil
+	}
+	var more []jetstream.Msg
+	for m := range batch.Messages() {
+		// An entry at or before last is one of msgs that NATS gave again.
+		if meta, err := m.Metadata(); err == nil && meta.Sequence.Stream > last {
+			more = append(more, m)
+		}
+	}
+
+	return more
 }
 
 // attempt is one delivery of items to s, in its own span, within the

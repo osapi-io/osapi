@@ -249,7 +249,7 @@ secret that is not a reference, and a syslog sink with no address.
 | `controller.audit.sinks`                            | list   | none: each sink that the controller pushes the log to; empty pushes none           | `OSAPI_CONTROLLER_AUDIT_SINKS`     | The sinks that the controller pushes each audit entry to, each with name, type (webhook or syslog), url or address, secret and tls.                              |
 | `controller.audit.batch`                            | int    | `100`                                                                              | `OSAPI_CONTROLLER_AUDIT_BATCH`     | The most audit entries in one delivery to a sink.                                                                                                                |
 | `controller.audit.wait`                             | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_WAIT`      | How long one read of the audit stream for a sink waits for a new entry (Go duration).                                                                            |
-| `controller.audit.timeout`                          | string | `10s`                                                                              | `OSAPI_CONTROLLER_AUDIT_TIMEOUT`   | The longest time of one delivery to a sink (Go duration). NATS gives a batch again after two times this.                                                         |
+| `controller.audit.timeout`                          | string | `10s`                                                                              | `OSAPI_CONTROLLER_AUDIT_TIMEOUT`   | The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this.         |
 | `controller.audit.retry_min`                        | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MIN` | The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure.                                                            |
 | `controller.audit.retry_max`                        | string | `5m`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MAX` | The longest wait after a delivery to a sink that failed (Go duration).                                                                                           |
 | `controller.audit.behind`                           | int    | `1000`                                                                             | `OSAPI_CONTROLLER_AUDIT_BEHIND`    | The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind.                                                                   |
@@ -278,9 +278,13 @@ once, in the order of the log. A new sink starts at the oldest entry that the
 stream keeps.
 
 With more than one controller, each one reads the same consumer. NATS gives the
-entries to one controller at a time. When that controller stops, another one
-continues from the position of the sink. Thus each entry goes to a sink once,
-except after a failure. A receiver drops an entry that it got again by its `id`.
+entries to one controller at a time, and keeps them with that controller while
+it pulls. A controller that has a batch pulls at each try and during each wait,
+and adds the new entries to the batch. When that controller stops, another one
+continues after three times `controller.audit.timeout`. It gets the batch that
+was on its way first, then the entries after it. Thus each entry goes to a sink
+once, except after a failure. A receiver drops an entry that it got again by its
+`id`.
 
 The log never waits for a sink. A sink that is down or slow only falls behind.
 Its backlog grows to the limits of the stream at most, `nats.audit.max_age` and

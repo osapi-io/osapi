@@ -463,7 +463,7 @@ type ControllerAudit struct {
 	// entry.
 	Wait string `mapstructure:"wait" validate:"go_duration" doc:"How long one read of the audit stream for a sink waits for a new entry (Go duration)."`
 	// Timeout is the longest time of one delivery.
-	Timeout string `mapstructure:"timeout" validate:"go_duration" doc:"The longest time of one delivery to a sink (Go duration). NATS gives a batch again after two times this."`
+	Timeout string `mapstructure:"timeout" validate:"go_duration" doc:"The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this."`
 	// RetryMin and RetryMax are the first and the longest wait after a
 	// delivery that failed. The wait doubles after each failure.
 	RetryMin string `mapstructure:"retry_min" validate:"go_duration" doc:"The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure."`

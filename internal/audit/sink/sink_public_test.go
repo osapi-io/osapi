@@ -30,6 +30,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -164,6 +165,17 @@ func settings(
 		Sinks: sinks, Batch: 10, Wait: "100ms", Timeout: "2s",
 		RetryMin: "50ms", RetryMax: "200ms", Behind: 3,
 	}
+}
+
+// pinSettings is settings with a pin that ends after 300ms with no pull,
+// and waits after a failure that pass it.
+func pinSettings(
+	sinks ...config.AuditSink,
+) config.ControllerAudit {
+	c := settings(sinks...)
+	c.Timeout, c.Wait, c.RetryMin, c.RetryMax = "100ms", "50ms", "300ms", "3s"
+
+	return c
 }
 
 // runner is a runner of c on the server of the row, with w as its audit
@@ -345,6 +357,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 				s.Equal(jetstream.DeliverAllPolicy, c.DeliverPolicy)
 				s.Equal(10, c.MaxAckPending)
 				s.Equal(4*time.Second, c.AckWait)
+				s.Equal(6*time.Second, c.PinnedTTL)
 				s.NotNil(s.consumer("logs"))
 			},
 		},
@@ -576,6 +589,105 @@ func (s *SinkPublicTestSuite) TestStart() {
 				)
 				time.Sleep(300 * time.Millisecond)
 				s.Equal(counting(50), h.seqs())
+			},
+		},
+		{
+			name: "when a sink is down for longer than the pin two controllers still send in order",
+			run: func(*gomock.Controller) {
+				var down atomic.Bool
+				down.Store(true)
+				h := newHookServer(s.T(), func(int) int {
+					if down.Load() {
+						return http.StatusServiceUnavailable
+					}
+					return http.StatusOK
+				})
+				// The pin ends after 300ms with no pull. The waits after a
+				// failure are 300ms, 600ms and 1.2s.
+				c := pinSettings(h.spec("siem"))
+				a, b := s.runner(c, nil, nil, nil), s.runner(c, nil, nil, nil)
+				s.Require().NoError(a.Start(context.Background()))
+				defer a.Stop()
+				s.Require().NoError(b.Start(context.Background()))
+				defer b.Stop()
+				s.publish(1)
+				s.Eventually(
+					func() bool { return len(h.taken()) >= 1 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				time.Sleep(600 * time.Millisecond)
+				s.publish(3)
+				time.Sleep(600 * time.Millisecond)
+				down.Store(false)
+
+				s.Eventually(
+					func() bool { return len(h.seqs()) >= 4 },
+					15*time.Second,
+					20*time.Millisecond,
+				)
+				time.Sleep(300 * time.Millisecond)
+				s.Equal(counting(4), h.seqs())
+			},
+		},
+		{
+			name: "when the controller that holds a batch stops the next one sends that batch first",
+			run: func(*gomock.Controller) {
+				var down atomic.Bool
+				down.Store(true)
+				h := newHookServer(s.T(), func(int) int {
+					if down.Load() {
+						return http.StatusServiceUnavailable
+					}
+					return http.StatusOK
+				})
+				c := pinSettings(h.spec("siem"))
+				a := s.runner(c, nil, nil, nil)
+				s.Require().NoError(a.Start(context.Background()))
+				s.publish(1)
+				s.Eventually(
+					func() bool { return len(h.taken()) >= 1 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				a.Stop()
+				b := s.runner(c, nil, nil, nil)
+				s.Require().NoError(b.Start(context.Background()))
+				defer b.Stop()
+				down.Store(false)
+				s.publish(3)
+
+				s.Eventually(
+					func() bool { return len(h.seqs()) >= 4 },
+					15*time.Second,
+					20*time.Millisecond,
+				)
+				time.Sleep(300 * time.Millisecond)
+				s.Equal(counting(4), h.seqs())
+			},
+		},
+		{
+			name: "when NATS goes away during a retry the runner keeps the batch until Stop",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), func(int) int { return http.StatusServiceUnavailable })
+				nc := s.client("osapi")
+				r := s.runnerOn(nc, "", settings(h.spec("siem")), nil, nil, nil)
+				s.publish(1)
+				s.Require().NoError(r.Start(context.Background()))
+				s.Eventually(
+					func() bool { return len(h.taken()) >= 1 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				nc.Close()
+				n := len(h.taken())
+
+				s.Eventually(
+					func() bool { return len(h.taken()) >= n+2 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				r.Stop()
 			},
 		},
 		{

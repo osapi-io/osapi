@@ -65,6 +65,8 @@ type hookRequest struct {
 	signature string
 	kind      string
 	body      []byte
+	// code is the status that the server answered.
+	code int
 }
 
 // hookServer is a webhook receiver over TLS, with the CA file that trusts
@@ -112,13 +114,12 @@ func newHookServer(
 			}
 		}
 		h.mu.Lock()
-		n := len(h.requests)
+		code := h.answer(len(h.requests))
 		h.requests = append(h.requests, hookRequest{
 			at: time.Now(), signature: r.Header.Get(sink.SignatureHeader),
-			kind: r.Header.Get("Content-Type"), body: body,
+			kind: r.Header.Get("Content-Type"), body: body, code: code,
 		})
 		h.mu.Unlock()
-		code := h.answer(n)
 		if code >= 300 && code < 400 {
 			w.Header().Set("Location", "/elsewhere")
 		}
@@ -159,8 +160,8 @@ func (h *hookServer) taken() []hookRequest {
 // with 2xx, in the order that it got them.
 func (h *hookServer) seqs() []uint64 {
 	var out []uint64
-	for i, r := range h.taken() {
-		if code := h.answer(i); code < 200 || code > 299 {
+	for _, r := range h.taken() {
+		if r.code < 200 || r.code > 299 {
 			continue
 		}
 		var b struct {
