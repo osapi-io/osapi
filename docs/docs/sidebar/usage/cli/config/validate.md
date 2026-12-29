@@ -36,6 +36,13 @@ The rules:
   the vault that the message names. osapi config get --key
   controller.secrets.vaults describes a vault, and the message names the types
   and the settings that there are.
+- `sink`: Each sink of controller.audit.sinks has its own name and an audit log
+  to push, nats.audit.stream. A webhook has an https:// URL with no user and a
+  secret that is a reference, secret://&lt;vault&gt;/&lt;key&gt;. A syslog sink
+  has an address, host:port, and no URL and no secret. Fix: Correct the sink
+  that the message names. osapi config get --key controller.audit.sinks
+  describes a sink. Put the key of a webhook in a vault with osapi client secret
+  create, and give its reference.
 - `reference`: Each reference, secret://&lt;vault&gt;/&lt;key&gt;, is in a
   secret field that can take one, and names a vault of controller.secrets.vaults
   and a key of 1 to 128 letters, digits, - or _. A NATS password cannot be a

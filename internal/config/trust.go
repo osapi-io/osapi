@@ -42,7 +42,7 @@ func TrustLocal(
 ) Config {
 	agentLocal := !IsNATSJoin(c.Agent.Join)
 	if u, err := url.Parse(c.Controller.Client.URL); err == nil &&
-		u.Scheme == "https" && isLocal(u.Hostname()) &&
+		u.Scheme == schemeHTTPS && isLocal(u.Hostname()) &&
 		c.Controller.Client.TLS.CAFile == "" && c.Controller.Client.TLS.Fingerprint == "" &&
 		c.Controller.API.TLS.CertFile == "" {
 		c.Controller.Client.TLS.CAFile, _ = SelfSignedFiles(c.Controller.PKI.KeyDir, "api")

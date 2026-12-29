@@ -61,6 +61,7 @@ func referenceConfig() config.Config {
 	c.Agent.NATS.URLs = []string{"nats://localhost:4222"}
 	c.Agent.MaxJobs = 1
 	c.Agent.Consumer.MaxWaiting = 1
+	c.Controller.Audit = testAudit
 	c.Agent.Conditions = config.AgentConditions{
 		MemoryPressureThreshold: 90, HighLoadMultiplier: 2, DiskPressureThreshold: 90,
 	}

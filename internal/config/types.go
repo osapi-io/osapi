@@ -426,6 +426,8 @@ type Controller struct {
 	// Reconcilers holds the resync and the workers of each reconciler of
 	// the controller whose definition sets none.
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
+	// Audit holds the sinks that the controller pushes the audit log to.
+	Audit ControllerAudit `mapstructure:"audit,omitempty"`
 }
 
 // Reconcilers holds the resync and the workers of each reconciler of a
@@ -445,6 +447,58 @@ type ControllerExtensions struct {
 	// SeparateApprover refuses an approval by the person who asked for the
 	// signature of the build. Off, for a fleet with one admin.
 	SeparateApprover bool `mapstructure:"separate_approver" doc:"Refuse an approval of an extension by the subject that asked for the signature of the build, so that a second admin approves it. Off by default, because a fleet with one admin cannot then sign a build with an extension."`
+}
+
+// ControllerAudit holds the sinks of the audit log and the settings of their
+// delivery. Each sink has its own durable consumer of the audit stream, so a
+// sink that is down or slow keeps its own position and never holds back the
+// writer of the log.
+type ControllerAudit struct {
+	// Sinks are the sinks, each with its name, type and destination.
+	Sinks []AuditSink `mapstructure:"sinks" validate:"dive" doc:"The sinks that the controller pushes each audit entry to, each with name, type (webhook or syslog), url or address, secret and tls." choice:"each sink that the controller pushes the log to; empty pushes none"`
+	// Batch is the most entries in one delivery, and the most entries that
+	// a sink has on its way at one time.
+	Batch int `mapstructure:"batch" validate:"min=1,max=1000" doc:"The most audit entries in one delivery to a sink."`
+	// Wait is how long one read of the consumer of a sink waits for an
+	// entry.
+	Wait string `mapstructure:"wait" validate:"go_duration" doc:"How long one read of the audit stream for a sink waits for a new entry (Go duration)."`
+	// Timeout is the longest time of one delivery.
+	Timeout string `mapstructure:"timeout" validate:"go_duration" doc:"The longest time of one delivery to a sink (Go duration). NATS gives a batch again after two times this."`
+	// RetryMin and RetryMax are the first and the longest wait after a
+	// delivery that failed. The wait doubles after each failure.
+	RetryMin string `mapstructure:"retry_min" validate:"go_duration" doc:"The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure."`
+	RetryMax string `mapstructure:"retry_max" validate:"go_duration" doc:"The longest wait after a delivery to a sink that failed (Go duration)."`
+	// Behind is the backlog of a sink at which the controller sets the
+	// condition AuditSinkBehind.
+	Behind int `mapstructure:"behind" validate:"min=1" doc:"The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind."`
+}
+
+// The types of an audit sink.
+const (
+	// AuditSinkWebhook posts each batch to an HTTPS URL, signed with the
+	// secret.
+	AuditSinkWebhook = "webhook"
+	// AuditSinkSyslog sends each entry to a syslog server, as RFC 5424 over
+	// TCP, or TLS with tls.enabled.
+	AuditSinkSyslog = "syslog"
+)
+
+// AuditSink is one sink of controller.audit.sinks.
+type AuditSink struct {
+	// Name names the sink and its consumer of the audit stream.
+	Name string `mapstructure:"name" validate:"required,nats_name" doc:"The name of the sink, which also names its consumer of the audit stream."`
+	// Type is webhook or syslog.
+	Type string `mapstructure:"type" validate:"required,oneof=webhook syslog" doc:"The type of the sink: webhook or syslog."`
+	// URL is the HTTPS URL that a webhook posts to.
+	URL string `mapstructure:"url" validate:"omitempty,http_url" doc:"The HTTPS URL that a webhook posts each batch to." choice:"set for a webhook"`
+	// Address is the host and the port of a syslog server.
+	Address string `mapstructure:"address" validate:"omitempty,hostname_port" doc:"The host and the port of a syslog server, such as syslog.example.com:6514." choice:"set for a syslog sink"`
+	// Secret signs each batch of a webhook. It is a reference,
+	// secret://<vault>/<key>, and never the secret itself.
+	Secret string `mapstructure:"secret" mask:"password" doc:"The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch of a webhook, which the header X-Osapi-Signature carries." choice:"set for a webhook"`
+	// TLS is the TLS of the connection. A webhook always uses TLS; a syslog
+	// sink uses it with enabled.
+	TLS ClientTLS `mapstructure:"tls" doc:"The TLS of the connection to the sink. A webhook always uses TLS. A syslog sink uses TLS with enabled."`
 }
 
 // ControllerJoin is the join of an agent over NATS: where the agent reaches

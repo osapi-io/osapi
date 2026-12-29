@@ -43,6 +43,8 @@ const (
 	RuleBucket  = "bucket"
 	RuleURLs    = "urls"
 	RuleVault   = "vault"
+	// RuleSink is the rule of a sink of the audit log.
+	RuleSink = "sink"
 	// RuleReference is the rule of a reference, secret://<vault>/<key>, in
 	// a secret field of the config.
 	RuleReference = "reference"
@@ -90,6 +92,11 @@ var Checks = guide.Checks{
 		Rule:     RuleVault,
 		Requires: "Each vault of controller.secrets.vaults has its own name and its own key_file, a type of vault that osapi knows, a config block that its type takes, and what its type needs, such as the key of a nats vault.",
 		Fix:      "Correct the vault that the message names. osapi config get --key controller.secrets.vaults describes a vault, and the message names the types and the settings that there are.",
+	},
+	{
+		Rule:     RuleSink,
+		Requires: "Each sink of controller.audit.sinks has its own name and an audit log to push, nats.audit.stream. A webhook has an https:// URL with no user and a secret that is a reference, secret://<vault>/<key>. A syslog sink has an address, host:port, and no URL and no secret.",
+		Fix:      "Correct the sink that the message names. osapi config get --key controller.audit.sinks describes a sink. Put the key of a webhook in a vault with osapi client secret create, and give its reference.",
 	},
 	{
 		Rule:     RuleReference,
