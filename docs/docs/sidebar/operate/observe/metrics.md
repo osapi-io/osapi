@@ -168,6 +168,27 @@ Set `enabled: false` to disable the metrics endpoint for a component. See the
 [Configuration](../plan.md#the-config-file) reference for the full list of
 settings and environment variable overrides.
 
+## Profiles of the NATS process
+
+`nats.server.pprof.enabled`, or `osapi nats start --nats-server-pprof-enabled`,
+serves the Go profiles of the NATS process at `/debug/pprof/`, on `127.0.0.1`
+only. Each user of the host can read them. Read the heap on the host, and show
+what holds it:
+
+```bash
+curl -s http://127.0.0.1:6060/debug/pprof/heap > heap.pb.gz
+go tool pprof -top heap.pb.gz
+```
+
+<!-- osapi:config nats.server.pprof -->
+
+| Key                         | Type | Default | Environment                       | Description                                                                                                                          |
+| --------------------------- | ---- | ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `nats.server.pprof.enabled` | bool | `false` | `OSAPI_NATS_SERVER_PPROF_ENABLED` | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them. |
+| `nats.server.pprof.port`    | int  | `6060`  | `OSAPI_NATS_SERVER_PPROF_PORT`    | Port of the pprof listener on 127.0.0.1.                                                                                             |
+
+<!-- /osapi:config -->
+
 ## Related
 
 - [Health Checks](health-checks.md): liveness, readiness, and status probes

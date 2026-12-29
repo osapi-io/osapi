@@ -8,7 +8,7 @@ section of the config sets the host, the port and the authentication. Refer to
 [2. NATS](../../../operate/nats.md).
 
 ```bash
-osapi nats start
+osapi nats start [flags]
 ```
 
 ## Examples
@@ -39,6 +39,13 @@ With `--json`, the command prints:
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"http(s) server started","component":"nats","subsystem":"metrics","address":"[::]:9092"}
 {"time":"2026-01-15T10:00:00Z","level":"INFO","msg":"registered in component registry","component":"nats","subsystem":"nats.heartbeat","hostname":"web-03","type":"nats","key":"nats.web-03"}
 ```
+
+## Flags
+
+| Flag                          | Description                                                                                                                                                     | Default |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--nats-server-pprof-enabled` | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them (nats.server.pprof.enabled) |         |
+| `--nats-server-pprof-port`    | Port of the pprof listener on 127.0.0.1 (nats.server.pprof.port)                                                                                                | `6060`  |
 
 ## Global flags
 

@@ -39,6 +39,7 @@ var Group = command.Register(command.Define(
 			"`nats.server` section of the config sets the host, the port and the\n"+
 			"authentication. Refer to [2. NATS](../../../operate/nats.md).").
 		Example("").
+		Flag("nats.server.pprof.enabled", "nats.server.pprof.port").
 		Logs(StartLogs...).
 		Setup(Start),
 ))

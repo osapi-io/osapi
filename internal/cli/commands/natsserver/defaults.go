@@ -47,6 +47,8 @@ var Defaults = config.NATS{
 		// TLS on, with a self-signed certificate made at the first start
 		// (osapi-io/osapi#1413).
 		TLS: config.ServerTLS{Enabled: true},
+		// No profiles, but on the port that a person sets enabled for.
+		Pprof: config.NATSServerPprof{Port: 6060},
 	},
 	Stream: config.NATSStream{
 		Name: "JOBS", Subjects: "jobs.>", MaxAge: "24h", MaxMsgs: 10000,

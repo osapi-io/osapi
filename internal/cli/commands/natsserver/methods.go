@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
+	"github.com/osapi-io/osapi/internal/telemetry/profiling"
 )
 
 // Start warns of each key of the file that osapi does not have. Then it
@@ -87,8 +88,9 @@ func Start(
 	return command.Then(r, func(ctx context.Context) { _ = stop(ctx) }), nil
 }
 
-// Components makes the NATS server, and its metrics server when the config
-// turns it on. ctx is the command's
+// Components makes the NATS server, its metrics server when the config
+// turns it on, and its pprof listener on 127.0.0.1 when the config turns it
+// on. ctx is the command's
 // context: the loops of the server run until it ends.
 func Components(
 	ctx context.Context,
@@ -125,6 +127,9 @@ func Components(
 			return server.SubComponents(n.Server)
 		}))
 		components = append(components, ms)
+	}
+	if n.Server.Pprof.Enabled {
+		components = append(components, profiling.New(n.Server.Pprof.Port, log))
 	}
 
 	return command.Running{Components: components}, nil

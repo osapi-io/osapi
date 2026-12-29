@@ -288,6 +288,18 @@ type NATSServer struct {
 	Metrics MetricsServer  `mapstructure:"metrics"`
 	// TLS makes the server serve TLS: each client then connects with tls://.
 	TLS ServerTLS `mapstructure:"tls"`
+	// Pprof serves the Go profiles of the NATS process on 127.0.0.1.
+	Pprof NATSServerPprof `mapstructure:"pprof"`
+}
+
+// NATSServerPprof is the listener of the Go profiles of the NATS process,
+// net/http/pprof, on 127.0.0.1 only. A heap profile shows what holds the
+// memory of the process.
+type NATSServerPprof struct {
+	// Enabled starts the listener.
+	Enabled bool `mapstructure:"enabled" doc:"Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them."`
+	// Port is the port of the listener on 127.0.0.1.
+	Port int `mapstructure:"port" doc:"Port of the pprof listener on 127.0.0.1." validate:"required_if=Enabled true,omitempty,min=1,max=65535"`
 }
 
 // NATSServerJetStream is the encryption of the JetStream store of the
