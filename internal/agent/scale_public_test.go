@@ -72,11 +72,17 @@ func (s *ScalePublicTestSuite) TestScale() {
 		name   string
 		agents int
 		labels map[string]string
+		// validateFunc gets the number of hosts that ran the job of each
+		// target.
+		validateFunc func(ran map[string]int)
 	}{
 		{
 			name:   "when agents with three labels consume from one NATS server",
 			agents: *scaleAgents,
 			labels: map[string]string{"group": "web", "env": "prod", "zone": "a"},
+			validateFunc: func(ran map[string]int) {
+				s.Equal(map[string]int{"one host": 1, "_any": 1, "_all": *scaleAgents}, ran)
+			},
 		},
 	}
 
@@ -165,6 +171,7 @@ func (s *ScalePublicTestSuite) TestScale() {
 			s.T().Logf("goroutines of the process %d, of the NATS server %d",
 				after.goroutines-before.goroutines, after.natsGoroutines-before.natsGoroutines)
 
+			ran := map[string]int{}
 			for _, target := range []struct {
 				name    string
 				subject string
@@ -175,19 +182,18 @@ func (s *ScalePublicTestSuite) TestScale() {
 				{name: "_all", subject: "jobs.query._all", want: tt.agents},
 			} {
 				took := make([]time.Duration, 0, scaleRuns)
-				var ran int
 				for run := range scaleRuns {
 					d, n := s.sendJob(ctx, controller.NATS, fmt.Sprintf("%s-%d", target.name, run),
 						target.subject, target.want)
 					took = append(took, d)
-					ran = max(ran, n)
+					ran[target.name] = max(ran[target.name], n)
 				}
 				slices.Sort(took)
 				s.T().Logf("%s: p50 %s, max %s, hosts that ran it %d", target.name,
 					took[len(took)/2].Round(time.Millisecond),
-					took[len(took)-1].Round(time.Millisecond), ran)
-				s.Equal(target.want, ran)
+					took[len(took)-1].Round(time.Millisecond), ran[target.name])
 			}
+			tt.validateFunc(ran)
 		})
 	}
 }

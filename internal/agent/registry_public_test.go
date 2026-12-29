@@ -40,23 +40,30 @@ func (s *RegistryPublicTestSuite) TestTakes() {
 	refused := errors.New("not on this platform")
 
 	tests := []struct {
-		name     string
-		category string
-		wantErr  string
+		name         string
+		category     string
+		validateFunc func(err error)
 	}{
 		{
 			name:     "when the category has a processor and no takes, the agent takes the job",
 			category: "node",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
 		},
 		{
 			name:     "when the takes of the category refuses the job, it gives the reason",
 			category: "behavior",
-			wantErr:  "not on this platform",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, refused)
+			},
 		},
 		{
 			name:     "when no processor has the category, the agent does not take the job",
 			category: "acme",
-			wantErr:  "unsupported job category: acme",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "unsupported job category: acme")
+			},
 		},
 	}
 
@@ -67,14 +74,7 @@ func (s *RegistryPublicTestSuite) TestTakes() {
 	r.RegisterTakes("behavior", func(job.Request) error { return refused })
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			err := r.Takes(job.Request{Category: tt.category})
-
-			if tt.wantErr != "" {
-				s.ErrorContains(err, tt.wantErr)
-
-				return
-			}
-			s.NoError(err)
+			tt.validateFunc(r.Takes(job.Request{Category: tt.category}))
 		})
 	}
 }
