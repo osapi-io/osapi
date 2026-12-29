@@ -1,0 +1,59 @@
+---
+id: get-audit-sinks
+title: "List the sinks of the audit log"
+description: "Returns each sink of controller.audit.sinks, in the order of the config, with its position in the audit stream, its backlog, its last delivery and its last error. The position and the backlog come from the consumer of the sink, so each controller answers the same state."
+sidebar_label: "List the sinks of the audit log"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the sinks of the audit log"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/audit/sinks"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns each sink of controller.audit.sinks, in the order of the config, with its position in the audit stream, its backlog, its last delivery and its last error. The position and the backlog come from the consumer of the sink, so each controller answers the same state.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-audit-sinks.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-audit-sinks.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

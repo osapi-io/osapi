@@ -29,6 +29,12 @@ func Routes(
 		},
 		{
 			Method:     http.MethodGet,
+			Path:       "/api/audit/sinks",
+			Permission: "audit:read",
+			Handler:    server.Serve(s, endpoint.Lookup("audit"), "sinks", audit.Sinks, decodeSinks),
+		},
+		{
+			Method:     http.MethodGet,
 			Path:       "/api/audit/:id",
 			Permission: "audit:read",
 			Handler:    server.Serve(s, endpoint.Lookup("audit"), "get", audit.Get, decodeGet),

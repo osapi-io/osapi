@@ -142,6 +142,7 @@ func (s *AuditPublicTestSuite) TestNewSinks() {
 			s.Require().NoError(err)
 			s.Equal(tc.wantRunner, r != nil)
 			s.Equal(tc.wantRunner, controller.ExportSinkConditions(r) != nil)
+			s.Equal(!tc.wantRunner, controller.ExportSinkStatus(r))
 		})
 	}
 }

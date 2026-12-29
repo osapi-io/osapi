@@ -659,6 +659,15 @@ Use: For the audit, job and reconciler groups, whose responses give the hostname
 next to each machine ID, and the timeline group, whose events give it in place
 of the machine ID.
 
+### `Sinks`
+
+The runner of the sinks of the audit log, internal/audit/sink: the position and
+the backlog of each sink from its consumer of the audit stream, and its last
+delivery and its last error from the state bucket. handlers.go gives it, or nil
+when the controller keeps no audit log. The tests give the mockgen mock.
+
+Use: For the audit group's sink list. A group checks for nil, and answers 503.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token

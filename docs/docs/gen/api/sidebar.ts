@@ -1400,6 +1400,13 @@ const sidebar: SidebarsConfig = {
               className: "api-method get",
               key: "audit-audit-log-api-audit-gen-api-get-audit-export",
             },
+            {
+              type: "doc",
+              id: "gen/api/get-audit-sinks",
+              label: "List the sinks of the audit log",
+              className: "api-method get",
+              key: "audit-audit-log-api-audit-gen-api-get-audit-sinks",
+            },
           ],
         },
       ],

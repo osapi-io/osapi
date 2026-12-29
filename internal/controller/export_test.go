@@ -122,6 +122,13 @@ func ExportNewSinks(
 	return newSinks(slog.Default(), nil, "ns", "state", cfg, store, nil, "controller-01", nil)
 }
 
+// ExportSinkStatus calls sinkStatus, and tells whether its answer is nil.
+func ExportSinkStatus(
+	sinks *sink.Runner,
+) bool {
+	return sinkStatus(sinks) == nil
+}
+
 // ExportSinkConditions calls sinkConditions.
 func ExportSinkConditions(
 	sinks *sink.Runner,

@@ -514,6 +514,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Sinks",
+			Does: "The runner of the sinks of the audit log, internal/audit/sink: the position and the backlog of each sink from its consumer of the audit stream, and its last delivery and its last error from the state bucket. handlers.go gives it, or nil when the controller keeps no audit log. The tests give the mockgen mock.",
+			When: "For the audit group's sink list. A group checks for nil, and answers 503.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Joiner",
 			Does: "The admission watcher, which admits the machine of a join request whose token admits, and gives the controller's public key.",
 			When: "For the agent group's join. A controller with no watcher gives none, and join answers 503.",

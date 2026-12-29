@@ -127,6 +127,20 @@ func (s *AuditService) Export(
 	return send[ExportAuditResponse](ctx, s.client, http.MethodGet, "/api/audit/export", q, nil)
 }
 
+// Sinks is the operation GetAuditSinks: list the sinks of the audit log.
+//
+// Returns each sink of controller.audit.sinks, in the order of the config,
+// with its position in the audit stream, its backlog, its last delivery and
+// its last error. The position and the backlog come from the consumer of the
+// sink, so each controller answers the same state.
+//
+// It sends GET /api/audit/sinks, and needs the permission audit:read.
+func (s *AuditService) Sinks(
+	ctx context.Context,
+) (*Response[SinksResponse], error) {
+	return send[SinksResponse](ctx, s.client, http.MethodGet, "/api/audit/sinks", nil, nil)
+}
+
 // Get is the operation GetAuditLogByID: get a single audit log entry.
 //
 // Returns a single audit log entry by ID. An entry of a request to a target

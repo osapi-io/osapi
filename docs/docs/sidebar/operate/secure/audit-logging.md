@@ -333,6 +333,23 @@ host is the host of the controller, the app is `osapi` and the message ID is
 
 Syslog has no answer. Thus a batch that the TCP connection takes is delivered.
 
+### The status of each sink
+
+`osapi client audit sink list` shows each sink: where it sends, its position
+(the `seq` of the last entry that it took), its backlog, and its last delivery
+and its last error. The audit page of the UI shows the same fields under the
+table. Each controller answers the same status, because the position and the
+backlog come from the consumer, and the controller that delivers writes the rest
+to the state bucket.
+
+```bash
+osapi client audit sink list --json
+```
+
+Refer to [sink list](../../usage/cli/client/audit/sink/list.md) for the output.
+
+### Audit and spans
+
 Each delivery is a span, `audit.sink.deliver`, with the sink, its type, the
 number of entries, the first and the last `seq` and the attempt. The span and
 the log have no secret and no query of a URL. A delivery writes no audit entry,
@@ -375,6 +392,6 @@ permission of each method.
 ## Related
 
 - [CLI Reference](../../usage/cli/client/audit/audit.mdx): audit commands (list,
-  get, export)
+  get, export, sink list)
 - [API Reference](/gen/api/audit-log-api-audit): REST API documentation
 - [Configuration](../plan.md#the-config-file): full configuration reference

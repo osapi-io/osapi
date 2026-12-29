@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
+	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
@@ -297,6 +298,7 @@ func newController(
 		cluster:         clusterStore,
 		buildKey:        buildKey,
 		controllerKey:   enrolled.keys,
+		sinks:           sinkStatus(sinks),
 	}))
 	// A route whose deps the controller did not give is reported when the
 	// routes are made. The controller stops before it serves.
@@ -324,6 +326,19 @@ func newController(
 		heartbeat:     hb,
 		sinks:         sinks,
 	}, nil
+}
+
+// sinkStatus is the state of sinks for the audit group, or nil when the
+// controller keeps no audit log: a nil runner in the interface would not be
+// nil.
+func sinkStatus(
+	sinks *sink.Runner,
+) auditEndpoint.SinkStatus {
+	if sinks == nil {
+		return nil
+	}
+
+	return sinks
 }
 
 // sinkConditions are the conditions of sinks, or none when the controller

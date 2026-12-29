@@ -49,6 +49,7 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Title("Audit Log API"),
 	endpoint.Tag("audit", "Audit", "Audit log endpoints for viewing API activity."),
 	endpoint.Uses[Deps](),
+	endpoint.SubDoc("sink", "Read the sinks of the audit log"),
 	endpoint.Example[Entry](
 		"request_summary",
 		`{"command":"systemctl","args":["restart","nginx"]}`,
@@ -126,6 +127,29 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleExport).
 		Example("--json").
 		Example("--limit 100").
+		Errors(notConfigured503),
+	endpoint.Get[SinksInput, SinksResponse]("sinks").
+		AdminOnly().
+		Handle(Sinks).
+		Sub("sinks").
+		CommandSub("sink").
+		Use("list").
+		ID("GetAuditSinks").
+		Describe("List the sinks of the audit log").
+		Explain("Returns each sink of controller.audit.sinks, in the order of the config, "+
+			"with its position in the audit stream, its backlog, its last delivery and "+
+			"its last error. The position and the backlog come from the consumer of the "+
+			"sink, so each controller answers the same state.").
+		Returns("The sinks of the audit log.").
+		Command("List the sinks of the audit log",
+			"The list shows each sink of controller.audit.sinks: its type, where it\n"+
+				"sends, the seq of the last entry that it took, the entries that it did\n"+
+				"not take yet, and its last delivery and its last error. A sink with a\n"+
+				"backlog of controller.audit.behind or more sets the condition\n"+
+				"AuditSinkBehind of the controller.").
+		Example("").
+		Prints(sampleSinks).
+		Example("--json").
 		Errors(notConfigured503),
 	endpoint.Get[GetInput, EntryResponse]("get").
 		AdminOnly().

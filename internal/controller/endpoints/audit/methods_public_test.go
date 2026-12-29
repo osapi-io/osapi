@@ -37,6 +37,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/audit"
@@ -92,11 +93,13 @@ type MethodsPublicTestSuite struct {
 
 	ctrl  *gomock.Controller
 	store *mocks.MockStore
+	sinks *mocks.MockSinkStatus
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.store = mocks.NewMockStore(s.ctrl)
+	s.sinks = mocks.NewMockSinkStatus(s.ctrl)
 }
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
@@ -110,9 +113,13 @@ func (s *MethodsPublicTestSuite) deps(
 		return audit.Deps{}
 	}
 
-	return audit.Deps{Store: s.store, Hostnames: func(context.Context) map[string]string {
-		return map[string]string{"d530664edc1c431e": "web-01"}
-	}}
+	return audit.Deps{
+		Store: s.store,
+		Sinks: s.sinks,
+		Hostnames: func(context.Context) map[string]string {
+			return map[string]string{"d530664edc1c431e": "web-01"}
+		},
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
@@ -667,6 +674,89 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	}
 }
 
+func (s *MethodsPublicTestSuite) TestSinks() {
+	delivered := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name         string
+		noStore      bool
+		setup        func()
+		validateFunc func(audit.SinksResponse, error)
+	}{
+		{
+			name: "when the controller has sinks, it answers each with its state, in order",
+			setup: func() {
+				s.sinks.EXPECT().Status(gomock.Any()).Return([]sink.Status{
+					{
+						Name:        "siem",
+						Type:        "webhook",
+						Destination: "https://siem.example.com/osapi",
+						Position:    12,
+						DeliveredAt: delivered,
+					},
+					{
+						Name:        "logs",
+						Type:        "syslog",
+						Destination: "syslog.example.com:6514",
+						Backlog:     7,
+						Error:       "connect to syslog.example.com:6514: refused",
+						ErrorAt:     delivered,
+					},
+				}, nil)
+			},
+			validateFunc: func(got audit.SinksResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, got.TotalItems)
+				s.Equal(audit.Sink{
+					Name:        "siem",
+					Type:        audit.SinkWebhook,
+					Destination: "https://siem.example.com/osapi",
+					Position:    12,
+					DeliveredAt: delivered,
+				}, got.Items[0])
+				s.Equal(audit.SinkSyslog, got.Items[1].Type)
+				s.Equal(uint64(7), got.Items[1].Backlog)
+				s.Equal("connect to syslog.example.com:6514: refused", got.Items[1].Error)
+				s.Equal(delivered, got.Items[1].ErrorAt)
+			},
+		},
+		{
+			name: "when the controller has no sink, it answers an empty list",
+			setup: func() {
+				s.sinks.EXPECT().Status(gomock.Any()).Return(nil, nil)
+			},
+			validateFunc: func(got audit.SinksResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(audit.SinksResponse{Items: []audit.Sink{}}, got)
+			},
+		},
+		{
+			name: "when a consumer does not read, it is the error",
+			setup: func() {
+				s.sinks.EXPECT().Status(gomock.Any()).Return(nil, errors.New("read the consumer"))
+			},
+			validateFunc: func(_ audit.SinksResponse, err error) {
+				s.EqualError(err, "read the consumer")
+			},
+		},
+		{
+			name:    "when the controller keeps no audit log, it is ErrNotConfigured",
+			noStore: true,
+			setup:   func() {},
+			validateFunc: func(_ audit.SinksResponse, err error) {
+				s.ErrorIs(err, audit.ErrNotConfigured)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			tc.validateFunc(
+				audit.Sinks(context.Background(), s.deps(!tc.noStore), audit.SinksInput{}),
+			)
+		})
+	}
+}
+
 func token(
 	perms ...string,
 ) string {
@@ -763,6 +853,39 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:    token("agent:read"),
 			setup:    func() {},
 			wantCode: http.StatusForbidden,
+		},
+		{
+			name:  "when the token has audit:read, sinks is a 200",
+			path:  "/api/audit/sinks",
+			token: token("audit:read"),
+			setup: func() {
+				s.sinks.EXPECT().Status(gomock.Any()).Return([]sink.Status{
+					{
+						Name:        "logs",
+						Type:        "syslog",
+						Destination: "syslog.example.com:6514",
+						Position:    3,
+					},
+				}, nil)
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"total_items":1,"items":[{"name":"logs","type":"syslog",` +
+				`"destination":"syslog.example.com:6514","position":3,"backlog":0}]}`,
+		},
+		{
+			name:     "when the token lacks audit:read, sinks is a 403",
+			path:     "/api/audit/sinks",
+			token:    token("agent:read"),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
+			name:     "when the controller keeps no audit log, sinks is a 503",
+			path:     "/api/audit/sinks",
+			token:    token("audit:read"),
+			noStore:  true,
+			setup:    func() {},
+			wantCode: http.StatusServiceUnavailable,
 		},
 		{
 			name:  "when the token has audit:read, export is a 200",

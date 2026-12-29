@@ -20,29 +20,84 @@
 
 package integration_test
 
-import "time"
+import (
+	"io"
+	"net"
+	"sync"
+	"time"
+)
 
 // downSink is an address where nothing listens: a sink there cannot take an
 // entry.
 const downSink = "127.0.0.1:1"
 
-// auditSinkScenarios push the audit log of a fixture to its sinks.
+// syslogReceiver is the address of a syslog server of the suite, which takes
+// each connection and reads each message that comes. It starts once.
+var syslogReceiver = sync.OnceValue(func() string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return downSink
+	}
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer func() { _ = conn.Close() }()
+				//nolint:errcheck // the receiver keeps nothing: the sink's status tells the delivery
+				_, _ = io.Copy(io.Discard, conn)
+			}()
+		}
+	}()
+
+	return l.Addr().String()
+})
+
+// auditSinkScenarios push the audit log of a fixture to its sinks: one that
+// takes each entry, and one that is down.
 func auditSinkScenarios() []scenario {
 	return []scenario{
 		{
-			name:             "a sink that is down sets AuditSinkBehind on the controller",
+			name:             "the controller pushes its audit log to its sinks",
 			fixture:          true,
 			fixtureAutoAdmit: true,
 			// Each entry that the start writes is one to send.
 			fixtureController: map[string]any{"audit": map[string]any{
 				"behind": 1,
-				"sinks": []any{map[string]any{
-					"name": "int-down", "type": "syslog", "address": downSink,
-				}},
+				"sinks": []any{
+					map[string]any{
+						"name":    "int-syslog",
+						"type":    "syslog",
+						"address": syslogReceiver(),
+					},
+					map[string]any{"name": "int-down", "type": "syslog", "address": downSink},
+				},
 			}},
 			steps: []step{
 				{
-					name: "health status has the condition of the controller",
+					name: "the sink that takes the log has a position, and the one that is down an error",
+					on:   onFixture,
+					cli:  []string{"client", "audit", "sink", "list", "--json"},
+					checks: []check{
+						{path: "items[name=int-syslog].type", op: "==", want: "syslog"},
+						{path: "items[name=int-syslog].delivered_at", op: "nonempty"},
+						{path: "items[name=int-syslog].position", op: "!=", want: "0"},
+						{
+							path: "items[name=int-down].error",
+							op:   "contains",
+							want: "connect to " + downSink,
+						},
+						{path: "items[name=int-down].error_at", op: "nonempty"},
+						{path: "items[name=int-down].backlog", op: "!=", want: "0"},
+						{path: "total_items", op: "==", want: "2"},
+					},
+					wait:  time.Minute,
+					pause: 2 * time.Second,
+				},
+				{
+					name: "health status has the condition of the sink that is down",
 					on:   onFixture,
 					cli:  []string{"client", "health", "status", "--json"},
 					checks: []check{

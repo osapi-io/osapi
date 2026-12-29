@@ -628,6 +628,7 @@ components:
             - GetAuditExport
             - GetAuditLogByID
             - GetAuditLogs
+            - GetAuditSinks
             - GetBuildSignature
             - GetCatalog
             - GetCluster

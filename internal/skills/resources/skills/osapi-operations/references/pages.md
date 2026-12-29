@@ -26,6 +26,7 @@ the flags of this build.
 - [`osapi client audit export`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/audit/export)
 - [`osapi client audit get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/audit/get)
 - [`osapi client audit list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/audit/list)
+- [`osapi client audit sink list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/audit/sink/list)
 - [`osapi client build key create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/create)
 - [`osapi client build key list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/list)
 - [`osapi client build key revoke`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/build/key/revoke)

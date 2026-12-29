@@ -58,7 +58,8 @@ with the numbers that tripped them. The thresholds are under `agent.conditions`.
 `FactsIncomplete` names each gohai extension whose fact failed, is partial or is
 over 64 KiB, with its status and its error. The controller reports
 `AuditSinkBehind` while a sink of the audit log has `controller.audit.behind`
-entries or more to send.
+entries or more to send: `audit sink list --json` gives the backlog and the last
+error of each sink.
 
 Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
 `agent get --json`, `.registry[].nats` of `health status --json` for each

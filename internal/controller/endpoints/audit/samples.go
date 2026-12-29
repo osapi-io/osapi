@@ -30,6 +30,24 @@ import (
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
+	sampleSinks = SinksResponse{
+		TotalItems: 2,
+		Items: []Sink{
+			{
+				Name: "siem", Type: SinkWebhook, Destination: "https://siem.example.com/osapi",
+				Position: 1287, Backlog: 0,
+				DeliveredAt: time.Date(2026, time.January, 15, 9, 58, 13, 0, time.UTC),
+			},
+			{
+				Name: "logs", Type: SinkSyslog, Destination: "syslog.example.com:6514",
+				Position: 1040, Backlog: 247,
+				DeliveredAt: time.Date(2026, time.January, 15, 9, 41, 2, 0, time.UTC),
+				Error:       "connect to syslog.example.com:6514: connection refused",
+				ErrorAt:     time.Date(2026, time.January, 15, 9, 58, 10, 0, time.UTC),
+			},
+		},
+	}
+
 	sampleEntry = Entry{
 		ID:           "550e8400-e29b-41d4-a716-446655440000",
 		Timestamp:    time.Date(2026, time.January, 15, 9, 58, 12, 0, time.UTC),

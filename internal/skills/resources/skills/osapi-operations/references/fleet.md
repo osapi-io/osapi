@@ -161,7 +161,13 @@ osapi client audit list --target <name> --json  # the entries of one thing: its 
 osapi client job list --json                    # each job, with operation.words
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
+osapi client audit sink list --json             # each sink: position, backlog, last error
 ```
+
+The controller pushes each entry to the sinks of `controller.audit.sinks`, a
+webhook or a syslog server. `audit sink list` gives the position, the backlog
+and the last error of each sink. A sink with `controller.audit.behind` entries
+or more to send sets the condition `AuditSinkBehind` of the controller.
 
 ## The timeline
 

@@ -66,6 +66,15 @@ func decodeExport(
 	return in, "", true
 }
 
+// decodeSinks reads the sinks method's input from the request.
+func decodeSinks(
+	c *echo.Context,
+) (audit.SinksInput, string, bool) {
+	var in audit.SinksInput
+
+	return in, "", true
+}
+
 // decodeGet reads the get method's input from the request.
 func decodeGet(
 	c *echo.Context,
