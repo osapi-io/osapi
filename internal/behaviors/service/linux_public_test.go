@@ -909,7 +909,7 @@ func (s *LinuxPublicTestSuite) TestServices() {
 	}
 }
 
-// TestSettle: a start or a restart of a service watches it for the settle
+// TestAct: a start or a restart of a service watches it for the settle
 // time. A service that dies at once, or that systemd restarts after its
 // process ended, fails the action with its state and the newest lines of
 // its journal. A service that stays up, or that fails only after the settle
@@ -917,7 +917,7 @@ func (s *LinuxPublicTestSuite) TestServices() {
 // error and reads no journal. A timer is not watched. reads are what
 // systemctl list-units prints for the unit, one read each: before the
 // action, each read of the watch, then the read of its result.
-func (s *LinuxPublicTestSuite) TestSettle() {
+func (s *LinuxPublicTestSuite) TestAct() {
 	const (
 		dead    = "osapi-app.service loaded inactive dead App\n"
 		running = "osapi-app.service loaded active running App\n"
