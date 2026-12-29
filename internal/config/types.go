@@ -583,7 +583,6 @@ type APIServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// JobTimeout is how long the controller waits for agent responses
 	// before returning partial results. Uses Go duration format.
-	// Defaults to 30s when empty.
 	JobTimeout string `mapstructure:"job_timeout" doc:"How long to wait for agent responses before returning partial results. Go duration format." validate:"positive_duration"`
 }
 
@@ -783,7 +782,7 @@ type ControllerPKI struct {
 	// RetiredKeyLifetime is how long a controller key that a switch before
 	// the last one replaced still verifies the jobs that it signed. Uses Go
 	// duration format.
-	RetiredKeyLifetime string `mapstructure:"retired_key_lifetime" doc:"How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format." validate:"positive_duration"`
+	RetiredKeyLifetime string `mapstructure:"retired_key_lifetime" doc:"How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Go duration format." validate:"positive_duration"`
 	// DeleteAfter deletes an admitted machine that has not reported for
 	// this long. Empty is never. Uses Go duration format.
 	DeleteAfter string `mapstructure:"delete_after" doc:"Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format." validate:"omitempty,go_duration" choice:"empty keeps a machine that stops reporting"`
