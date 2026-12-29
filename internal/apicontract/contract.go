@@ -190,7 +190,7 @@ func schema(
 // sig is a schema in short form: a $ref by its name; an array as [items]; a
 // map as map[values], or map[any] when its values are free; an object in place as {name:sig, ...}, with ! on what
 // is required; anything else as its type, its format after a slash, and its
-// enum in parentheses.
+// enum in parentheses, then the schemas of its anyOf.
 func sig(
 	s map[string]any,
 ) string {
@@ -233,6 +233,15 @@ func sig(
 			values = append(values, fmt.Sprint(v))
 		}
 		out += "(" + strings.Join(values, "|") + ")"
+	}
+	// A set that an extension adds to, such as the permissions, has its
+	// values in an anyOf.
+	if alts := list(s["anyOf"]); len(alts) > 0 {
+		parts := make([]string, 0, len(alts))
+		for _, a := range alts {
+			parts = append(parts, sig(obj(a)))
+		}
+		out += " anyOf(" + strings.Join(parts, ", ") + ")"
 	}
 
 	return out

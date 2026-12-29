@@ -25,5 +25,15 @@ package types
 // "command:execute").
 type Permission string
 
+// ExtensionPermission is the form of the permission of a part of an
+// extension, <vendor>.<name>:<verb>, such as acme.hello:read. Values does not
+// list it, because the extensions of a build are not known when osapi is
+// built.
+const ExtensionPermission = `^[a-z][a-z0-9]*\.[a-z][a-z0-9]*:[a-z]+$`
+
+// Pattern is ExtensionPermission: the spec takes a value of Values, or a
+// permission of an extension.
+func (Permission) Pattern() string { return ExtensionPermission }
+
 // Role represents a built-in RBAC role name.
 type Role string

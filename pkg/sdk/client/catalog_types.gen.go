@@ -118,7 +118,8 @@ type CatalogControllerMethod struct {
 	// An operationId of an operation that needs a permission.
 	Operation OperationID `json:"operation"`
 
-	// A permission that osapi knows, as resource:verb.
+	// A permission, as resource:verb: one of osapi, or one of an extension, as
+	// <vendor>.<name>:<verb>.
 	Permission types.Permission `json:"permission"`
 }
 
@@ -169,7 +170,8 @@ type CatalogEndpointMethod struct {
 	// The path of its route.
 	Path string `json:"path"`
 
-	// A permission that osapi knows, as resource:verb.
+	// A permission, as resource:verb: one of osapi, or one of an extension, as
+	// <vendor>.<name>:<verb>.
 	Permission types.Permission `json:"permission,omitzero"`
 }
 
@@ -268,7 +270,8 @@ type CatalogMethod struct {
 	// The path of the route.
 	Path string `json:"path,omitempty"`
 
-	// A permission that osapi knows, as resource:verb.
+	// A permission, as resource:verb: one of osapi, or one of an extension, as
+	// <vendor>.<name>:<verb>.
 	Permission types.Permission `json:"permission,omitzero"`
 
 	// The platforms that the method runs on: those that its On limits it to, else
@@ -285,7 +288,8 @@ type CatalogOperation struct {
 	// An operationId of an operation that needs a permission.
 	ID OperationID `json:"id"`
 
-	// A permission that osapi knows, as resource:verb.
+	// A permission, as resource:verb: one of osapi, or one of an extension, as
+	// <vendor>.<name>:<verb>.
 	Permission types.Permission `json:"permission"`
 }
 

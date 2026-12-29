@@ -42,7 +42,10 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Tag("catalog", "Catalog",
 		"The behaviors, the permissions and the roles that the controller serves, for the UI."),
 	endpoint.Uses[Deps](),
-	endpoint.Doc[types.Permission]("A permission that osapi knows, as resource:verb."),
+	endpoint.Doc[types.Permission](
+		"A permission, as resource:verb: one of osapi, or one of an extension, as "+
+			"<vendor>.<name>:<verb>.",
+	),
 	endpoint.Doc[OperationID]("An operationId of an operation that needs a permission."),
 	endpoint.Doc[types.MethodKind](
 		"What a method does to a host, by the verb of its permission: read, write or action.",

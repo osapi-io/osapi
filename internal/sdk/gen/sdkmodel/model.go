@@ -850,7 +850,13 @@ func (b *builder) named(
 	b.types[name] = t
 	if s.Type != nil && s.Type.Is(openapi3.TypeString) {
 		t.Scalar = "string"
-		for _, e := range s.Enum {
+		// A set that an extension adds to, such as the permissions, has its
+		// values in a schema of its anyOf.
+		enum := s.Enum
+		for _, a := range s.AnyOf {
+			enum = append(enum, a.Value.Enum...)
+		}
+		for _, e := range enum {
 			t.Enum = append(t.Enum, fmt.Sprint(e))
 		}
 

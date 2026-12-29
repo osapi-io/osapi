@@ -197,6 +197,10 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 
 	enum := func(name string) []string {
 		values := doc.Components.Schemas[name].Value.Enum
+		// A set that an extension adds to has its values in its anyOf.
+		if alts := doc.Components.Schemas[name].Value.AnyOf; len(alts) > 0 {
+			values = alts[0].Value.Enum
+		}
 		out := make([]string, 0, len(values))
 		for _, v := range values {
 			out = append(out, v.(string))
@@ -205,6 +209,9 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 		return out
 	}
 	s.Equal(authtoken.Strings(authtoken.AllPermissions()), enum("Permission"))
+	// The catalog of a build with an extension has its permissions too.
+	s.NoError(doc.Components.Schemas["Permission"].Value.VisitJSON("acme.hello:read"))
+	s.Error(doc.Components.Schemas["Permission"].Value.VisitJSON("helth:read"))
 	ids := enum("OperationID")
 	s.Len(ids, len(authtoken.Operations()))
 	s.Contains(ids, "GetCatalog")

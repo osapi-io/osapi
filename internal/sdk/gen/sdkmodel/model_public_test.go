@@ -217,7 +217,7 @@ func (s *ModelPublicTestSuite) TestNew() {
 					types = append(types, t.Name)
 				}
 				s.Equal([]string{
-					"DnsEntry", "DnsEntryStatus", "DnsKind", "ErrorResponse",
+					"DnsEntry", "DnsEntryStatus", "DnsKind", "DnsSource", "ErrorResponse",
 					"FileUploadResponse", "GetJobsState", "JobList", "JobListTimelineItem",
 				}, types)
 			},
@@ -254,6 +254,7 @@ func (s *ModelPublicTestSuite) TestNew() {
 				enums := map[string][]string{
 					"DnsKind":        {"static", "dhcp"},
 					"DnsEntryStatus": {"ok", "failed"},
+					"DnsSource":      {"config", "dhcp"},
 					"GetJobsState":   {"queued", "done"},
 				}
 				for _, t := range m.Types {

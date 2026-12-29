@@ -911,6 +911,59 @@ type tinted struct {
 	Tint tint `json:"tint" validate:"required,enum"`
 }
 
+// grant is a set that an extension adds to, as the permissions are: a
+// closed set with a Pattern.
+type grant string
+
+func (grant) Values() []grant { return []grant{"disk:read"} }
+
+func (g grant) Valid() bool { return g == "disk:read" }
+
+func (grant) Pattern() string { return `^[a-z]+\.[a-z]+:[a-z]+$` }
+
+// granted holds a grant.
+type granted struct {
+	Grant grant `json:"grant" doc:"The grant."`
+}
+
+// TestOpenEnum makes a set that an extension adds to a schema that takes a
+// value of its Values, or a value that matches its Pattern.
+func (s *EndpointPublicTestSuite) TestOpenEnum() {
+	doc, err := endpoint.OpenAPI(endpoint.Define("grants", "The grants",
+		endpoint.Doc[grant]("A grant."),
+		endpoint.Get[noInput, granted]("get"),
+	))
+	s.Require().NoError(err)
+	g := doc.Components.Schemas["grant"].Value
+
+	tests := []struct {
+		name    string
+		value   string
+		wantErr bool
+	}{
+		{name: "when the value is one of its Values", value: "disk:read"},
+		{name: "when the value is that of an extension", value: "acme.hello:read"},
+		{name: "when the value is neither", value: "helth:read", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal("A grant.", g.Description)
+			s.True(g.Type.Is("string"))
+			s.Empty(g.Enum)
+			s.Equal([]any{"disk:read"}, g.AnyOf[0].Value.Enum)
+
+			err := g.VisitJSON(tc.value)
+			if tc.wantErr {
+				s.Error(err)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
+}
+
 // TestBodyValidateTags holds a body field to its whole validate tag: the
 // items of an array, a pattern from startswith, and the tag in the extension.
 // TestPrefix puts a group under a prefix whose {field} is a shared path
