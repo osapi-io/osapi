@@ -54,6 +54,12 @@ const StopGrace = 10 * time.Second
 // agent may connect to it, and no other.
 const Socket = "/run/osapi/privileged.sock"
 
+// Streams is the directory of the runtime directory of each broker: systemd
+// makes /run/osapi/privileged/<instance> for the RuntimeDirectory= of its
+// unit, and the broker puts the standard input, output and error of each
+// transient unit there.
+const Streams = "/run/osapi/privileged"
+
 // EnabledPath is the list of the behaviors that the broker runs calls and
 // steps for, one name on each line. Only root may write it.
 const EnabledPath = "/etc/osapi/privileged/enabled"

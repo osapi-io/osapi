@@ -62,7 +62,17 @@ const (
 	Bus Access = "bus"
 	// Watch is an inotify watch of a directory.
 	Watch Access = "watch"
+	// Capability is a capability of Linux that a program of a unit of a
+	// call uses, by its name, such as CAP_CHOWN.
+	Capability Access = "capability"
+	// Manage is a start and a stop of each unit of systemd, as systemctl
+	// does as root.
+	Manage Access = "manage"
 )
+
+// AnyPath is the target of Read for each file that the unit of a call shows
+// its program.
+const AnyPath = "*"
 
 // busSocket is the socket of the system bus of D-Bus. Each Bus rule
 // connects to it.
@@ -86,6 +96,10 @@ type Rule struct {
 // rescues, and the output of each check of a new config. The install gives
 // them, so that this package does not hold a second copy of its paths. An
 // empty path is no rule.
+//
+// Streams is the directory of the runtime directory of each root broker,
+// where the broker puts the standard input, output and error of each unit
+// of a call. The domain of a unit reads and writes them.
 type Agent struct {
 	Config  string
 	State   string
@@ -93,6 +107,7 @@ type Agent struct {
 	Enabled string
 	Rescue  string
 	Check   string
+	Streams string
 }
 
 // The platforms of each policy: SELinux enforces by default on the RHEL

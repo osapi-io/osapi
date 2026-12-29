@@ -52,11 +52,12 @@ var apparmorLinks = map[string][]string{
 // apparmorNetwork are the network rules of each family of Network and of
 // Listen. An ICMP socket that pings with no root is a datagram socket.
 var apparmorNetwork = map[string][]string{
-	"tcp":     {"network inet stream,", "network inet6 stream,"},
-	"udp":     {"network inet dgram,", "network inet6 dgram,"},
-	"icmp":    {"network inet dgram,", "network inet6 dgram,"},
-	"unix":    {"network unix dgram,", "network unix stream,"},
-	"netlink": {"network netlink raw,"},
+	"tcp":           {"network inet stream,", "network inet6 stream,"},
+	"udp":           {"network inet dgram,", "network inet6 dgram,"},
+	"icmp":          {"network inet dgram,", "network inet6 dgram,"},
+	"unix":          {"network unix dgram,", "network unix stream,"},
+	"netlink":       {"network netlink raw,"},
+	"netlink-admin": {"network netlink raw,"},
 }
 
 // apparmorPath is p in a profile: /proc is @{PROC}, and the /proc/self of
@@ -107,13 +108,17 @@ func tree(
 // apparmorTarget reports whether the profile can have the target of r: no
 // white space, no !, no \ and no character of a pattern, a path that is
 // clean and absolute, or below a directory of homePathLabels in a home for a
-// read, and a program by its name. One bad path stops apparmor_parser for the
-// whole profile.
+// read, and a program by its name. A write can be a path.Match pattern, as
+// a call declares it, with *, ? and a class: AppArmor reads them as
+// path.Match does. One bad path stops apparmor_parser for the whole profile.
 func apparmorTarget(
 	r Rule,
 ) bool {
-	if strings.ContainsFunc(r.Target, unicode.IsSpace) ||
-		strings.ContainsAny(r.Target, "\"{}[]*?^,!\\") {
+	bad := "\"{}[]*?^,!\\"
+	if r.Access == Write {
+		bad = "\"{}^,!\\"
+	}
+	if strings.ContainsFunc(r.Target, unicode.IsSpace) || strings.ContainsAny(r.Target, bad) {
 		return false
 	}
 	clean := path.Clean(r.Target) == r.Target
@@ -140,9 +145,26 @@ func apparmorTarget(
 func apparmorAgent(
 	rules []Rule,
 ) ([]string, []Rule, error) {
+	return apparmorRules(rules, false)
+}
+
+// apparmorRules are the rules of a profile for rules, sorted, and the rules
+// that it wrote. The profile of a unit of a call lets each method of a
+// service of D-Bus that it calls: the program asks as root, such as
+// timedatectl set-timezone. The agent calls only the methods of busMethods.
+func apparmorRules(
+	rules []Rule,
+	unit bool,
+) ([]string, []Rule, error) {
 	var lines []string
 	var wrote []Rule
 	for _, r := range rules {
+		if r.Access == Read && r.Target == AnyPath {
+			lines = appendNew(lines, "/** r,")
+			wrote = append(wrote, r)
+
+			continue
+		}
 		if r.Access == Run && r.Target == AnyProgram {
 			// A child of the agent stays in the profile, so the profile
 			// still limits what it reads and writes.
@@ -192,15 +214,24 @@ func apparmorAgent(
 			// dbus-strict lets a client say hello to the bus. A reply to a
 			// call that the profile allows needs no rule.
 			add = []string{"include <abstractions/dbus-strict>"}
+			if unit {
+				add = append(add, fmt.Sprintf("dbus send bus=system peer=(name=%s),", r.Target))
+
+				break
+			}
 			for _, m := range append([]string{readProperties}, busMethods[r.Target]...) {
 				add = append(add, fmt.Sprintf(
 					"dbus send bus=system %s peer=(name=%s),", m, r.Target,
 				))
 			}
-		case Statfs, Process:
-			// AppArmor does not mediate the size of a filesystem or the
-			// process group of a process. A process can drop a capability
-			// with no rule.
+		case Capability:
+			add = []string{
+				"capability " + strings.ToLower(strings.TrimPrefix(r.Target, "CAP_")) + ",",
+			}
+		case Statfs, Process, Manage:
+			// AppArmor does not mediate the size of a filesystem, the
+			// process group of a process, or what systemd lets a caller do
+			// to a unit. A process can drop a capability with no rule.
 		default:
 			return nil, nil, fmt.Errorf("%s has no AppArmor rule in securitypolicy", r.Access)
 		}

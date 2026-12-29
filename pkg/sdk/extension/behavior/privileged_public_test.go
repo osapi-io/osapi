@@ -107,6 +107,14 @@ func (s *PrivilegedPublicTestSuite) TestPrivileged() {
 			},
 		},
 		{
+			name: "when a step writes nothing",
+			step: behavior.Privileged("signal", write).WritesNothing(),
+			validateFunc: func(st *internalbehavior.PrivilegedStep) {
+				s.True(st.NoWrites)
+				s.Empty(st.WritePaths)
+			},
+		},
+		{
 			name: "when a step reads",
 			step: behavior.Privileged("read", write).Read(),
 			validateFunc: func(st *internalbehavior.PrivilegedStep) {

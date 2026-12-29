@@ -65,7 +65,10 @@ var (
 		Sum: sampleSum, SumStatus: types.SumVerified, Privileged: true,
 		Powers: types.ExtensionPowers{
 			ReadsFiles: []string{"/etc/hello.conf"}, RunsAsRoot: []string{"systemctl"},
-			Groups:      []string{"systemd-journal"},
+			Groups: []string{"systemd-journal"},
+			Confined: []string{
+				"systemctl: osapi_call_acme_hello_systemctl_t, osapi-call-acme.hello-systemctl",
+			},
 			Routes:      []string{"GET /api/node/{hostname}/" + sampleName},
 			Permissions: []string{sampleName + ":read"},
 		},

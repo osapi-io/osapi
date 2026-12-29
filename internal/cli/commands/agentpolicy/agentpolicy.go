@@ -40,15 +40,20 @@ var Group = command.Register(command.Define(
 		"the agent lets it do the same things. osapi writes both from the reads of\n"+
 		"its collectors and the programs of its behaviors. Both are in enforce\n"+
 		"mode: the kernel refuses each access that they do not allow, and\n"+
-		"records it.\n"+
+		"records it.\n\n"+
+		"The module and the file of the profile also have a domain and a profile\n"+
+		"for the unit of each declared call that is not RootEquivalent, such as\n"+
+		"osapi_call_timezone_timedatectl_t and osapi-call-timezone-timedatectl.\n"+
+		"osapi writes them from what the call declares: the files that it writes,\n"+
+		"its program and its capabilities. The broker starts the unit in them.\n"+
 		"[The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi) tells more."),
 	command.Under(command.ParentAgent),
 	command.Uses[Deps](),
 	command.Method[GetInput, GetOutput]("get").
-		Short("Print the SELinux module that osapi install loads, or the AppArmor profile of the agent").
+		Short("Print the SELinux module that osapi install loads, or the AppArmor profiles of osapi").
 		Long("It prints the module in CIL, as install writes it. semodule -i loads it\n"+
-			"with no compiler. With --kind apparmor, it prints the profile of the agent,\n"+
-			"which apparmor_parser loads.").
+			"with no compiler. With --kind apparmor, it prints the profile of the agent\n"+
+			"and the profile of each confined call, which apparmor_parser loads.").
 		Example("").
 		Prints(sampleGet).
 		Example("--kind apparmor").

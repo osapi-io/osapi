@@ -486,15 +486,18 @@ func (m *Method) Limited(
 }
 
 // Root declares a call that only this method runs as root, in the shape
-// of behavior.Root, such as hostnamectl set-hostname for a hostname update.
-// The behavior's Root is for calls every method can run. A read never runs
-// a program as root.
+// of behavior.Root, such as timedatectl set-timezone for a timezone update.
+// The call has its shape and nothing else, so it writes no file itself, as
+// WritesNothing declares. The behavior's Root is for calls every method can
+// run, and RootCall takes a call that needs more than its shape. A read
+// never runs a program as root.
 func (m *Method) Root(
 	program string,
 	args ...any,
 ) *Method {
 	c := newRootCall("", program, args)
 	c.Method = m.Name
+	c.NoWrites = true
 	m.RootCalls = append(m.RootCalls, c)
 
 	return m

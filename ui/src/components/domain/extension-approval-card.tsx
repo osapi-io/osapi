@@ -32,6 +32,7 @@ const powers: [keyof ExtensionPowers, string][] = [
   ["groups", "Groups"],
   ["privileged_steps", "Privileged steps"],
   ["root_equivalent", "Root equivalent"],
+  ["confined", "Confined"],
   ["routes", "Routes"],
   ["permissions", "Permissions"],
 ];
@@ -125,7 +126,8 @@ export function ExtensionApprovalCard({
         <Text variant="muted" as="p">
           An approval covers this module at this version with its hash, and
           these powers. On a host, the policy of the agent holds the code to
-          them. Relaxes and Root equivalent let the code do more than its files
+          them, and the domain and the profile of each Confined call hold that
+          call. Relaxes and Root equivalent let the code do more than its files
           and programs.
         </Text>
 

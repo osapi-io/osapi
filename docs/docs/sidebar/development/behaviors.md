@@ -96,7 +96,7 @@ var Behavior = behavior.Register(behavior.Define(
 | `.Example(doc, in, out)`         | A sample call. Its command line goes in the examples of the command, under a comment with `doc`. The tests send it and check `out`.                                     |
 | `behavior.Config(v)`             | The behavior's own settings, with `v` as their defaults. See below.                                                                                                     |
 | `behavior.Platform(p, f)`        | How the provider is built on platform `p`: `debian`, `suse`, or `linux` for every Linux host without a provider of its own. On any other, the methods report `skipped`. |
-| `behavior.Root("prog", args...)` | A program the provider runs as root through the root broker, with the exact shape of its arguments. The broker runs only a command line that the shape matches.         |
+| `behavior.Root("prog", args...)` | A program the provider runs as root through the broker, with the exact shape of its arguments, and `.Writes(...)` or `.WritesNothing()`.                                |
 | `behavior.Runs("prog")`          | A program the provider runs as the agent's user. The agent warns when it is missing, at startup or at a later heartbeat.                                                |
 | `behavior.Writes("...")`         | The paths the provider writes, removes or changes the mode of, as patterns. `"*"` is any path. The examples fail on a path that is not declared.                        |
 | `behavior.KeepsState`            | The provider keeps a record in the `file-state` bucket. The examples fail on a record without it.                                                                       |

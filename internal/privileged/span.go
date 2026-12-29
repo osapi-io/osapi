@@ -35,9 +35,10 @@ import (
 
 // startSpan opens a span for one request to the broker, named for what it
 // runs: privileged.ping, privileged.call or privileged.step. Its attributes
-// name the behaviors, the step, and the index and the program of the call.
-// The arguments and the input stay out of the span, because they can hold
-// a secret.
+// name the behaviors, the step, and the index and the program of the call,
+// with the SELinux domain of its unit when the policy confines it. The
+// arguments and the input stay out of the span, because they can hold a
+// secret.
 func (c *Client) startSpan(
 	ctx context.Context,
 	req Request,
@@ -54,8 +55,12 @@ func (c *Client) startSpan(
 		if r := behavior.Lookup(req.Requester); r != nil {
 			calls := r.GrantedCalls(c.Platform)
 			if *req.Call >= 0 && *req.Call < len(calls) {
-				attrs = append(attrs, attribute.String("process.executable.name",
-					calls[*req.Call].Call.Program))
+				g := calls[*req.Call]
+				attrs = append(attrs, attribute.String("process.executable.name", g.Call.Program))
+				if g.From.Confines(g.Call) {
+					attrs = append(attrs, attribute.String("osapi.privileged.domain",
+						behavior.ConfinementOf(g.Owner, g.Call.Program).Domain))
+				}
 			}
 		}
 	case req.Step != "":

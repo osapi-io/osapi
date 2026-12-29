@@ -110,8 +110,9 @@ func (m *Method) Runs(
 }
 
 // Root declares a program that the method runs as root, and the exact shape
-// of its arguments: each one a string, a Segment or an Arg. The root broker
-// of the agent runs the program only with arguments of that shape:
+// of its arguments: each one a string, a Segment or an Arg. The call writes
+// no file itself; RootCall takes a call that writes. The root broker of the
+// agent runs the program only with arguments of that shape:
 //
 //	Root("timedatectl", "set-timezone", behavior.Arg(
 //		behavior.Class("[A-Za-z0-9_+]", 1), behavior.Class("[A-Za-z0-9_+/-]", 0, 31)))

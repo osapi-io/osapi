@@ -475,7 +475,7 @@ func All() []TypeSpec {
 		}},
 		Name: "ExtensionPart",
 	}, {
-		Doc: "ExtensionPowers are what the definition of an extension declares that it does: on a host, the policy of the agent and the root broker let it do only these things, and the controller serves its routes with its permissions. A part that relaxes the sandbox or is root-equivalent can do more than its lists of files and programs, and its powers say so.",
+		Doc: "ExtensionPowers are what the definition of an extension declares that it does: on a host, the policy of the agent and the root broker let it do only these things, and the controller serves its routes with its permissions. A part that relaxes the sandbox or is root-equivalent can do more than its lists of files and programs, and its powers say so. A root call that is not root-equivalent runs in a domain and a profile of its own.",
 		Fields: []FieldSpec{{
 			Doc:  "ReadsFiles are the files that it reads as the agent.",
 			JSON: "reads_files",
@@ -520,6 +520,11 @@ func All() []TypeSpec {
 			Doc:  "RootEquivalent are its root calls, by program, and its steps that no check makes safe.",
 			JSON: "root_equivalent",
 			Name: "RootEquivalent",
+			Type: "[]string",
+		}, {
+			Doc:  "Confined are its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, which the policy makes from what the call declares.",
+			JSON: "confined",
+			Name: "Confined",
 			Type: "[]string",
 		}, {
 			Doc:  "Routes are the routes that it serves, such as GET /api/acme/backup.",

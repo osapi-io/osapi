@@ -87,6 +87,7 @@ func partsFail(
 		{"groups", func(p *types.ExtensionPowers) *[]string { return &p.Groups }},
 		{"privileged_steps", func(p *types.ExtensionPowers) *[]string { return &p.PrivilegedSteps }},
 		{"root_equivalent", func(p *types.ExtensionPowers) *[]string { return &p.RootEquivalent }},
+		{"confined", func(p *types.ExtensionPowers) *[]string { return &p.Confined }},
 		{"routes", func(p *types.ExtensionPowers) *[]string { return &p.Routes }},
 		{"permissions", func(p *types.ExtensionPowers) *[]string { return &p.Permissions }},
 	} {

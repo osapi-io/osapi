@@ -64,6 +64,9 @@ type PrivilegedStep struct {
 	// WritePaths are the paths that the step may write, as path.Match
 	// patterns. The step writes nothing else.
 	WritePaths []string
+	// NoWrites marks a write step that writes no file, set with
+	// WritesNothing, such as a signal of a process.
+	NoWrites bool
 	// RunsPrograms are the programs that the step runs, as root.
 	RunsPrograms []string
 	// Caps are the capabilities that the step needs as root, such as
@@ -192,6 +195,16 @@ func (s *PrivilegedStep) Writes(
 	paths ...string,
 ) *PrivilegedStep {
 	s.WritePaths = append(s.WritePaths, paths...)
+
+	return s
+}
+
+// WritesNothing declares that the step writes no file, such as a signal of
+// a process. Each step that is not a read step declares what it writes:
+// Writes, WritesNothing, or Relaxes(ProtectSystem), which lets it write each
+// file.
+func (s *PrivilegedStep) WritesNothing() *PrivilegedStep {
+	s.NoWrites = true
 
 	return s
 }

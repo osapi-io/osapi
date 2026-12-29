@@ -265,7 +265,8 @@ func (b *Behavior) Unit(
 //
 // unmountable reports a path that systemd cannot hide on the host: SELinux
 // refuses a mount over a file of some types, and the unit would fail. The
-// unit leaves such a path open. Nil is no such path.
+// unit leaves such a path open. Nil is no such path. A call that b Confines
+// runs in its SELinux domain and its AppArmor profile, ConfinementOf.
 func (b *Behavior) CallUnit(
 	c *RootCall,
 	unmountable func(path string) bool,
@@ -288,6 +289,9 @@ func (b *Behavior) CallUnit(
 	}
 	if len(hidden) > 0 {
 		lines = append(lines, "InaccessiblePaths="+strings.Join(hidden, " "))
+	}
+	if b.Confines(c) {
+		lines = append(lines, ConfinementOf(b.Name, c.Program).Unit()...)
 	}
 
 	return lines
@@ -401,12 +405,6 @@ func systemdProblems(
 			if !capRE.MatchString(c) {
 				out = append(out, fmt.Sprintf("the call %s needs %q, which is not a "+
 					"capability name such as CAP_KILL", sc.Program, c))
-			}
-		}
-		for _, p := range sc.WritePaths {
-			if !strings.HasPrefix(p, "/") {
-				out = append(out, fmt.Sprintf("the call %s writes %q, which is not an "+
-					"absolute path", sc.Program, p))
 			}
 		}
 	}

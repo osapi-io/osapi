@@ -69,6 +69,8 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				"RuntimeMaxSec=300000ms",
 				"StandardInput=file:/run/in", "StandardOutput=file:/run/out",
 				"StandardError=file:/run/err",
+				"SELinuxContext=-system_u:system_r:osapi_call_ntp_systemctl_t:s0",
+				"AppArmorProfile=osapi-call-ntp-systemctl",
 			),
 			validateFunc: func(unit string, props []privileged.Property, err error) {
 				s.Require().NoError(err)
@@ -111,6 +113,10 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 					privileged.Property{Name: "StandardInputFile", Value: "/run/in"},
 					privileged.Property{Name: "StandardOutputFile", Value: "/run/out"},
 					privileged.Property{Name: "StandardErrorFile", Value: "/run/err"},
+					privileged.Property{Name: "SELinuxContext", Value: privileged.Label(true,
+						"system_u:system_r:osapi_call_ntp_systemctl_t:s0")},
+					privileged.Property{Name: "AppArmorProfile", Value: privileged.Label(false,
+						"osapi-call-ntp-systemctl")},
 				), props)
 			},
 		},

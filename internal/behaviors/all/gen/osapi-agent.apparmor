@@ -269,3 +269,123 @@ profile osapi-agent flags=(attach_disconnected) {
   network unix dgram,
   network unix stream,
 }
+
+# The profile of each unit of a declared call of the root broker: the
+# calls of one behavior that run one program share it.
+
+profile osapi-call-netconfig-ip flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-netconfig-ip//&unconfined,
+
+  /** r,
+  /run/osapi/privileged{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/ip ix,
+  @{PROC}/sys{,/**} rwk,
+  capability net_admin,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-netconfig-netplan flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-netconfig-netplan//&unconfined,
+
+  /** r,
+  /run/NetworkManager/*{,/**} rwk,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/netplan/*{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /run/systemd/netif/io.systemd.Network{,/**} rw,
+  /run/systemd/network/*{,/**} rwk,
+  /run/systemd/private{,/**} rw,
+  /run/udev/control{,/**} rw,
+  /run/udev/rules.d/*{,/**} rwk,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /usr/share/netplan/netplan.script ix,
+  /{,usr/,usr/local/}{,s}bin/busctl ix,
+  /{,usr/,usr/local/}{,s}bin/netplan ix,
+  /{,usr/,usr/local/}{,s}bin/networkctl ix,
+  /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  /{,usr/,usr/local/}{,s}bin/udevadm ix,
+  @{PROC}/sys{,/**} rwk,
+  capability chown,
+  capability net_admin,
+  dbus send bus=system peer=(name=org.freedesktop.network1),
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-netconfig-systemctl flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-netconfig-systemctl//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /run/systemd/private{,/**} rw,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  @{PROC}/sys{,/**} rwk,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-ntp-chronyc flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-ntp-chronyc//&unconfined,
+
+  /** r,
+  /run/chrony/*{,/**} rwk,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/chronyc ix,
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-sysctl-systemctl flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-sysctl-systemctl//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /run/systemd/private{,/**} rw,
+  /sys{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/systemctl ix,
+  @{PROC}/sys{,/**} rwk,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}
+
+profile osapi-call-timezone-timedatectl flags=(attach_disconnected) {
+  include <abstractions/base>
+  signal (send) peer=osapi-call-timezone-timedatectl//&unconfined,
+
+  /** r,
+  /run/dbus/system_bus_socket{,/**} rw,
+  /run/osapi/privileged{,/**} rwk,
+  /tmp{,/**} rwk,
+  /{,usr/,usr/local/}{,s}bin/timedatectl ix,
+  dbus send bus=system peer=(name=org.freedesktop.timedate1),
+  include <abstractions/dbus-strict>
+  network netlink raw,
+  network unix dgram,
+  network unix stream,
+}

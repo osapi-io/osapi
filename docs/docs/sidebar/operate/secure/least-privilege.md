@@ -361,8 +361,8 @@ zypper refresh
 A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
-the agent, so the list does not have them. The
-[sandbox of a call](#the-sandbox-of-a-call) limits them.
+the agent, so the list does not have them.
+[The policy of a call](#the-policy-of-a-call) has their rules.
 
 The two policies are in enforce mode: the kernel refuses each access that the
 policy does not allow. It records most refusals. SELinux does not record some
@@ -389,6 +389,50 @@ the kernel has the profile. To read a record of the profile, run
 `ausearch -m AVC -c osapi` as root. Each record is an access that the kernel
 refused, because a declaration does not have it. Add it to the declaration, not
 to the policy, so that the two policies get it.
+
+### The policy of a call
+
+The policy also has a domain and a profile for the unit of each declared call.
+The broker starts the unit in them, with `SELinuxContext=-` and
+`AppArmorProfile=-`, as the unit of the agent does. Thus the kernel limits a
+call a second time, under the [sandbox of its unit](#the-sandbox-of-a-call).
+Each name has the behavior that declares the call and the program, such as
+`osapi_call_ntp_systemctl_t` and `osapi-call-ntp-systemctl`. The calls of one
+behavior that run one program share them.
+
+osapi writes the domain and the profile from what the calls declare:
+
+| Declaration                    | Rules of the policy                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.Writes(...)` of the call     | a write of each path, and of each path below it                                                                                |
+| `.WritesNothing()`             | no write                                                                                                                       |
+| `.Needs(...)` of the call      | each capability, as the bounding set of the unit has it                                                                        |
+| The program of the call        | a run of the program, and what it needs as root, such as the private socket of systemd for `systemctl` and the bus for `nmcli` |
+| `Relaxes(...)` of the behavior | a write of the trees that the setting opens, such as `/proc/sys` and `/sys` for `ProtectKernelTunables`                        |
+
+Each unit also reads each file that its sandbox shows it, writes its private
+`/tmp` and the files of its standard input, output and error, and has Unix and
+netlink sockets. The domain does not limit a read: a call declares only the
+files that it reads as input, and its program reads more, such as its libraries.
+The allowlist of `/etc` keeps the secrets of `/etc` out of the unit.
+
+On SELinux, a write is a write of a type, such as `etc_t` for `/etc/netplan/*`.
+Thus the domain can write each file of that type that the unit shows it. The
+unit keeps each other path read-only.
+
+A call that is `RootEquivalent()` gets no domain and no profile. Only such a
+call can write each file, with `Writes("*")` or `Relaxes(ProtectSystem)`, and
+`osapi dsl behavior validate` refuses each other case. It can do what root can
+do by design, so a domain gives it no new limit. The calls of `install` and
+`package` are such, and so are those of `docker`, `service` and `updates`. Their
+units run in `init_t` on SELinux and with no profile on AppArmor. A privileged
+step gets no domain either: it runs the code of osapi, which can use a socket
+and a service of D-Bus that no declaration names.
+
+`osapi dsl behavior validate` reports each rule of a call that a policy cannot
+have, such as a write of a path with no SELinux label. To read a record of the
+policy of a call, run `journalctl -k | grep osapi-call-` or
+`ausearch -m AVC | grep osapi_call_` as root.
 
 ## Enable a behavior
 

@@ -83,13 +83,16 @@ obey it:
 
 - A behavior: `go tool osapi dsl behavior spec get --json`. Give each method
   examples, which are its tests. Declare each program that a method runs as
-  root, with the `Root` or the `Privileged` part. Declare each file that a
-  provider reads with `ReadsFiles`: the policy of the agent lets it read only
-  the files that the behavior declares, and a test does not find a read that it
-  does not declare. Give each field a `json` tag and a `doc` tag. Before a
-  provider does generic work, such as a write of a file, read the chains part. A
-  behavior can require a behavior of the kit, such as `managedfile`, and call it
-  with its types.
+  root, with the `Root` or the `Privileged` part, and what it writes, with
+  `.Writes(...)` or `.WritesNothing()`. The policy of osapi confines each `Root`
+  call that is not `RootEquivalent()` in a domain and a profile of its own,
+  which it makes from these declarations: the call can write only what it
+  declares. Declare each file that a provider reads with `ReadsFiles`: the
+  policy of the agent lets it read only the files that the behavior declares,
+  and a test does not find a read that it does not declare. Give each field a
+  `json` tag and a `doc` tag. Before a provider does generic work, such as a
+  write of a file, read the chains part. A behavior can require a behavior of
+  the kit, such as `managedfile`, and call it with its types.
 - An endpoint group: `go tool osapi dsl endpoint spec get --json`. A group runs
   in the controller, with the credentials of the controller.
 - A reconciler: `go tool osapi dsl reconciler spec get --json`. A reconciler of
@@ -158,10 +161,11 @@ osapi client extension approval deny --id <id> --reason "<why>" --json
 
 Then run the `xbuild --sign` again. The approval covers the module at the
 version with the hash, and the powers that it declares. It does not cover the
-code: on a host, the policy of the agent holds the code to its declarations. A
-relaxed setting or a root-equivalent call or step lets the code do more than its
-files and programs. A module of a directory, `<package>=<dir>`, has no hash, and
-no approval covers it: install such a build with `--allow-unsigned`. The
+code: on a host, the policy of the agent holds the code to its declarations, and
+`confined` names the domain and the profile that hold each root call. A relaxed
+setting or a root-equivalent call or step lets the code do more than its files
+and programs. A module of a directory, `<package>=<dir>`, has no hash, and no
+approval covers it: install such a build with `--allow-unsigned`. The
 `osapi-operations` skill, `references/fleet.md`, has the approval list.
 
 ## 5. Put the build on the hosts

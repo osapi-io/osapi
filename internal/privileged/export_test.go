@@ -186,6 +186,14 @@ func Families(
 	return families{Allow: allow, Families: names}
 }
 
+// Label is the D-Bus value of SELinuxContext or AppArmorProfile.
+func Label(
+	ignore bool,
+	name string,
+) label {
+	return label{Ignore: ignore, Name: name}
+}
+
 func Tmpfs(
 	pairs ...string,
 ) []tmpfsMount {

@@ -91,6 +91,7 @@ func steps() []behavior.Option {
 			Refuses(refused...).
 			Runs("sysctl").
 			Needs(applyCaps...).
+			WritesNothing().
 			RootEquivalent(),
 		behavior.Privileged("reload", reloadStep).
 			Describe("Set each kernel parameter from the files again with sysctl --system").
@@ -100,6 +101,7 @@ func steps() []behavior.Option {
 			// CAP_SYS_RAWIO, and PrivateDevices=yes takes that capability
 			// from the unit. The other steps keep the private /dev.
 			Relaxes(behavior.PrivateDevices).
+			WritesNothing().
 			RootEquivalent(),
 	)
 }

@@ -64,6 +64,9 @@ With `--json`, the API's response:
             "relaxes": ["PrivateDevices"],
             "privileged_steps": ["snapshot"],
             "root_equivalent": ["snapshot"],
+            "confined": [
+              "mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount"
+            ],
             "routes": ["POST /api/node/{hostname}/acme.backup/run"],
             "permissions": ["acme.backup:execute"]
           }

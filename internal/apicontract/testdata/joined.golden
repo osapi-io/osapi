@@ -743,6 +743,7 @@ schema ExtensionPart.module = string
 schema ExtensionPart.name! = string
 schema ExtensionPart.powers! = ExtensionPowers
 schema ExtensionPowers.capabilities = [string]
+schema ExtensionPowers.confined = [string]
 schema ExtensionPowers.groups = [string]
 schema ExtensionPowers.permissions = [string]
 schema ExtensionPowers.privileged_steps = [string]

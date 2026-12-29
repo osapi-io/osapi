@@ -48,6 +48,9 @@ type RootCall struct {
 	// through a daemon, set with Writes. The transient unit of the call
 	// opens their directories in its read-only view of the host.
 	WritePaths []string
+	// NoWrites marks a call that writes no file itself, set with
+	// WritesNothing, such as systemctl, which asks systemd to write.
+	NoWrites bool
 	// Caps are the capabilities that the root program needs, set with
 	// Needs. They are the bounding set of the transient unit of the call.
 	Caps []string
@@ -236,6 +239,16 @@ func (c *RootCall) Writes(
 	paths ...string,
 ) *RootCall {
 	c.WritePaths = append(c.WritePaths, paths...)
+
+	return c
+}
+
+// WritesNothing declares that the root program writes no file itself, such
+// as systemctl, which asks systemd to write. Each call declares what it
+// writes: Writes, WritesNothing, or Relaxes(ProtectSystem), which lets it
+// write each file. The domain of the call lets it write only these files.
+func (c *RootCall) WritesNothing() *RootCall {
+	c.NoWrites = true
 
 	return c
 }

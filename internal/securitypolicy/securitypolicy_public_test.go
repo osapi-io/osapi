@@ -110,6 +110,24 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			wantErr: "/etc/ssh/sshd_config has no SELinux label in securitypolicy: add it to etcLabels",
 		},
 		{
+			name: "a call that writes a path with no label is an error",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("rsync", "-a").Writes("/mnt/backup/*")),
+			},
+			wantErr: "call a rsync: /mnt/backup/* has no SELinux label in securitypolicy: " +
+				"add it to pathLabels",
+		},
+		{
+			name: "a call that the policy confines gets a domain of its own",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				";; The domain of each unit of a declared call of the root broker: the\n",
+				"(type osapi_call_a_timedatectl_t)\n",
+			},
+		},
+		{
 			name: "a root-equivalent call binds nothing",
 			behaviors: []*behavior.Behavior{
 				probe(
@@ -212,8 +230,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 		specs   func() []collectors.Spec
 		files   securitypolicy.Agent
 		want    []string
+		wantNot []string
 		wantErr string
 	}{
+		{
+			name:    "with no call, the file has the profile of the agent only",
+			wantNot: []string{"# The profile of each unit", "profile osapi-call-"},
+		},
 		{
 			name: "the files of the agent and its network",
 			want: []string{
@@ -264,6 +287,25 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 			},
 		},
 		{
+			name: "a call that the policy confines gets a profile of its own",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing()),
+			},
+			want: []string{
+				"# The profile of each unit of a declared call of the root broker: the\n",
+				"profile osapi-call-a-timedatectl flags=(attach_disconnected) {\n" +
+					"  include <abstractions/base>\n" +
+					"  signal (send) peer=osapi-call-a-timedatectl//&unconfined,\n\n",
+			},
+		},
+		{
+			name: "a call that writes a path that cannot be a path of a profile",
+			behaviors: []*behavior.Behavior{
+				probe("a", behavior.Root("rsync", "-a").Writes("/srv/{a,b}")),
+			},
+			wantErr: "call a rsync: write /srv/{a,b} cannot be a path of the AppArmor profile",
+		},
+		{
 			name:    "a file of the agent that cannot be a path of the profile",
 			files:   securitypolicy.Agent{Config: "/etc/osapi/a b", State: "/s", Socket: "/r"},
 			wantErr: "read /etc/osapi/a b cannot be a path of the AppArmor profile",
@@ -288,6 +330,9 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 			s.Require().NoError(err)
 			for _, w := range tc.want {
 				s.Contains(got, w)
+			}
+			for _, w := range tc.wantNot {
+				s.NotContains(got, w)
 			}
 		})
 	}
@@ -551,9 +596,10 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 		}}, nil
 	}
 	tests := []struct {
-		name string
-		list func() ([]collectors.Spec, error)
-		want []string
+		name      string
+		behaviors []*behavior.Behavior
+		list      func() ([]collectors.Spec, error)
+		want      []string
 	}{
 		{
 			name: "when each read of each extension of the binary has a rule, there is no problem",
@@ -572,6 +618,30 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 			},
 		},
 		{
+			name: "when a call writes a path that a domain or a profile cannot have",
+			behaviors: []*behavior.Behavior{
+				probe("acme", behavior.Root("rsync", "-a").Writes("/mnt/{a,b}")),
+			},
+			list: collectors.List,
+			want: []string{
+				"call acme rsync: /mnt/{a,b} has no SELinux label in securitypolicy: " +
+					"add it to pathLabels",
+				"call acme rsync: write /mnt/{a,b} cannot be a path of the AppArmor profile",
+			},
+		},
+		{
+			name: "when two behaviors give one domain",
+			behaviors: []*behavior.Behavior{
+				probe("a.b", behavior.Root("ip", "link").WritesNothing()),
+				probe("a_b", behavior.Root("ip", "link").WritesNothing()),
+			},
+			list: collectors.List,
+			want: []string{
+				"the calls of ip by a.b and of ip by a_b have the domain osapi_call_a_b_ip_t: " +
+					"rename one",
+			},
+		},
+		{
 			name: "when the list of the collectors fails",
 			list: func() ([]collectors.Spec, error) { return nil, errors.New("no catalog") },
 			want: []string{"list the collectors: no catalog"},
@@ -581,7 +651,7 @@ func (s *SecurityPolicyPublicTestSuite) TestProblems() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got []string
-			for _, p := range securitypolicy.Problems(nil, tc.list, agent) {
+			for _, p := range securitypolicy.Problems(tc.behaviors, tc.list, agent) {
 				s.Equal(behavior.RulePolicy, p.Rule)
 				s.Equal(behavior.Checks.Fix(behavior.RulePolicy), p.Fix)
 				got = append(got, p.Message)

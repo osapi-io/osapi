@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	internalbehavior "github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
@@ -71,6 +72,38 @@ func (s *RootPublicTestSuite) TestRoot() {
 				s.True(c.ReadsStdin)
 				s.Equal([]internalbehavior.Relax{internalbehavior.ProtectKernelTunables}, c.Relaxed)
 				s.True(c.RootEq)
+			},
+		},
+		{
+			name: "when a call writes nothing itself",
+			opts: []behavior.Option{behavior.Root("systemctl", "daemon-reload").WritesNothing()},
+			validateFunc: func(def *internalbehavior.Behavior) {
+				s.Require().Len(def.RootCalls, 1)
+				s.True(def.RootCalls[0].NoWrites)
+				s.Empty(def.RootCalls[0].WritePaths)
+			},
+		},
+		{
+			name: "when the policy is made, the call of the extension gets its domain and profile",
+			opts: []behavior.Option{
+				behavior.Root("rsync", "-a").Writes("/srv/backup/*").Needs("CAP_CHOWN"),
+			},
+			validateFunc: func(def *internalbehavior.Behavior) {
+				defs := []*internalbehavior.Behavior{def}
+				module, err := securitypolicy.SELinux(defs, nil, securitypolicy.Agent{})
+				s.Require().NoError(err)
+				s.Contains(module, "(type osapi_call_acme_options_rsync_t)")
+				s.Contains(
+					module,
+					"(allow osapi_call_acme_options_rsync_t self (capability (chown)))",
+				)
+				profile, err := securitypolicy.AppArmor(defs, nil, securitypolicy.Agent{})
+				s.Require().NoError(err)
+				s.Contains(
+					profile,
+					"profile osapi-call-acme.options-rsync flags=(attach_disconnected) {",
+				)
+				s.Contains(profile, "  /srv/backup/*{,/**} rwk,")
 			},
 		},
 		{

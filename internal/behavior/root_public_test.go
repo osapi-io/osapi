@@ -371,83 +371,111 @@ func (s *RootPublicTestSuite) TestProblems() {
 		{
 			name: "when each call keeps the rule",
 			b: rootBehavior(
-				behavior.Root("netplan", "apply"),
-				behavior.Root("systemctl", "start", unit),
+				behavior.Root("netplan", "apply").WritesNothing(),
+				behavior.Root("systemctl", "start", unit).WritesNothing(),
 				behavior.Root("ip", "link", "delete", behavior.Arg(
-					behavior.Class("[a-z]", 1), behavior.Class("[a-z0-9.-]", 0, 14))),
-				behavior.Root("shutdown", behavior.OneOf("-r", "-h"), "now"),
-				behavior.Root("docker", "ps").RootEquivalent(),
-				behavior.Root("update-ca-trust", behavior.NoArgs).Reads("/etc/pki/ca-trust"),
+					behavior.Class("[a-z]", 1), behavior.Class("[a-z0-9.-]", 0, 14))).
+					WritesNothing(),
+				behavior.Root("shutdown", behavior.OneOf("-r", "-h"), "now").WritesNothing(),
+				behavior.Root("docker", "ps").WritesNothing().RootEquivalent(),
+				behavior.Root("update-ca-trust", behavior.NoArgs).
+					WritesNothing().
+					Reads("/etc/pki/ca-trust"),
 			),
 		},
 		{
+			name: "when a call declares no writes, or Writes and WritesNothing",
+			b: rootBehavior(
+				behavior.Root("netplan", "apply"),
+				behavior.Root("netplan", "generate").Writes("/run/netplan/*").WritesNothing(),
+			),
+			want: []string{
+				"netplan: it declares no writes; name each file that it writes itself with " +
+					".Writes(paths...), or declare .WritesNothing()",
+				"netplan: it declares Writes and WritesNothing; keep one",
+			},
+		},
+		{
+			name: "when a call or its behavior relaxes ProtectSystem, it writes each file",
+			b: rootBehavior(
+				behavior.Root("apt-get", "update").RootEquivalent().
+					Relaxes(behavior.ProtectSystem),
+			),
+		},
+		{
+			name: "when a call of a method has its shape only, it writes nothing",
+			b: behavior.Define("probe", "Probe", behavior.Node, onDebian,
+				behavior.Write("update", set).Describe("Set").AdminOnly().
+					Root("netplan", "apply")),
+		},
+		{
 			name: "when osapi has no path for the program",
-			b:    rootBehavior(behavior.Root("motdctl", "apply")),
+			b:    rootBehavior(behavior.Root("motdctl", "apply").WritesNothing()),
 			want: []string{"motdctl: osapi has no path for it; add it to internal/rootpath"},
 		},
 		{
 			name: "when the program is on the denylist",
-			b:    rootBehavior(behavior.Root("chown", "root", "/x")),
+			b:    rootBehavior(behavior.Root("chown", "root", "/x").WritesNothing()),
 			want: []string{"chown: it is on the denylist; run it in a privileged step, " +
 				"or mark the call RootEquivalent()"},
 		},
 		{
 			name: "when an argument is not a string, a Segment or a RootArg",
-			b:    rootBehavior(behavior.Root("ip", "link", 1)),
+			b:    rootBehavior(behavior.Root("ip", "link", 1).WritesNothing()),
 			want: []string{"ip: argument 2 is not a string, a Segment or a RootArg, but int"},
 		},
 		{
 			name: "when the call declares no shape",
-			b:    rootBehavior(behavior.Root("netplan")),
+			b:    rootBehavior(behavior.Root("netplan").WritesNothing()),
 			want: []string{"netplan: it declares no arguments; give the exact shape of its " +
 				"arguments, or NoArgs, or run it in a privileged step that builds its arguments"},
 		},
 		{
 			name: "when a call that is RootEquivalent declares no shape",
-			b:    rootBehavior(behavior.Root("docker").RootEquivalent()),
+			b:    rootBehavior(behavior.Root("docker").WritesNothing().RootEquivalent()),
 			want: []string{"docker: it declares no arguments; give the exact shape of its " +
 				"arguments, or NoArgs, or run it in a privileged step that builds its arguments"},
 		},
 		{
 			name: "when NoArgs is not the whole list",
-			b:    rootBehavior(behavior.Root("netplan", "apply", behavior.NoArgs)),
+			b:    rootBehavior(behavior.Root("netplan", "apply", behavior.NoArgs).WritesNothing()),
 			want: []string{"netplan: NoArgs is the whole argument list, not argument 2"},
 		},
 		{
 			name: "when an argument is empty",
-			b:    rootBehavior(behavior.Root("ip", behavior.Arg())),
+			b:    rootBehavior(behavior.Root("ip", behavior.Arg()).WritesNothing()),
 			want: []string{"ip: argument 1 is empty"},
 		},
 		{
 			name: "when a class is not a bracket class",
-			b:    rootBehavior(behavior.Root("ip", behavior.Class("a-z", 1))),
+			b:    rootBehavior(behavior.Root("ip", behavior.Class("a-z", 1)).WritesNothing()),
 			want: []string{
 				"ip: argument 1: the class \"a-z\" is not a bracket class such as [0-9a-f]",
 			},
 		},
 		{
 			name: "when the first class holds -",
-			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z-]", 1))),
+			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z-]", 1)).WritesNothing()),
 			want: []string{"ip: argument 1 starts with the class [a-z-], which holds -, so " +
 				"the argument can be an option"},
 		},
 		{
 			name: "when a class holds $, which systemd expands",
-			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z$]", 1))),
+			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z$]", 1)).WritesNothing()),
 			want: []string{"ip: argument 1: the class [a-z$] holds '$', which an argument " +
 				"must not hold"},
 		},
 		{
 			name: "when a class has no length",
-			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z]", 0))),
+			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z]", 0)).WritesNothing()),
 			want: []string{"ip: argument 1: the class [a-z] needs a length of at least 1, or " +
 				"0 after the first segment"},
 		},
 		{
 			name: "when a OneOf has no value, or a value with syntax",
 			b: rootBehavior(
-				behavior.Root("ip", behavior.OneOf()),
-				behavior.Root("ip", behavior.OneOf("a\nb")),
+				behavior.Root("ip", behavior.OneOf()).WritesNothing(),
+				behavior.Root("ip", behavior.OneOf("a\nb")).WritesNothing(),
 			),
 			want: []string{
 				"ip: argument 1: OneOf has no value",
@@ -456,19 +484,19 @@ func (s *RootPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when a literal is not UTF-8",
-			b:    rootBehavior(behavior.Root("ip", "a\xff")),
+			b:    rootBehavior(behavior.Root("ip", "a\xff").WritesNothing()),
 			want: []string{"ip: argument 1: the literal \"a\\xff\" is not UTF-8"},
 		},
 		{
 			name: "when a literal is empty",
-			b:    rootBehavior(behavior.Root("ip", "")),
+			b:    rootBehavior(behavior.Root("ip", "").WritesNothing()),
 			want: []string{"ip: argument 1 has an empty literal"},
 		},
 		{
 			name: "when a declared read path is one that the behavior writes",
 			b: rootBehavior(
 				behavior.Writes("/usr/local/share/ca-certificates/osapi-*.crt"),
-				behavior.Root("update-ca-certificates", behavior.NoArgs).
+				behavior.Root("update-ca-certificates", behavior.NoArgs).WritesNothing().
 					Reads("/usr/local/share/ca-certificates"),
 			),
 			want: []string{"update-ca-certificates: it reads /usr/local/share/ca-certificates, " +
@@ -478,7 +506,7 @@ func (s *RootPublicTestSuite) TestProblems() {
 			name: "when a pattern that the behavior writes matches a declared read path",
 			b: rootBehavior(
 				behavior.Writes("/etc/pki/*/osapi.pem"),
-				behavior.Root("update-ca-trust", behavior.NoArgs).
+				behavior.Root("update-ca-trust", behavior.NoArgs).WritesNothing().
 					Reads("/etc/pki/anchors/osapi.pem"),
 			),
 			want: []string{"update-ca-trust: it reads /etc/pki/anchors/osapi.pem, " +
@@ -488,7 +516,7 @@ func (s *RootPublicTestSuite) TestProblems() {
 			name: "when the program has no path on a platform, it has no rule there",
 			b: behavior.Define("probe", "Probe", behavior.Node,
 				behavior.Write("update", set).Describe("Set").AdminOnly(),
-				behavior.Root("netplan", "apply")),
+				behavior.Root("netplan", "apply").WritesNothing()),
 		},
 		{
 			name: "when a read runs a program as root",
@@ -498,7 +526,9 @@ func (s *RootPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when a probe gets past a shape",
-			b:    rootBehavior(behavior.Root("ip", behavior.Class("[a-z/.]", 1, 3))),
+			b: rootBehavior(
+				behavior.Root("ip", behavior.Class("[a-z/.]", 1, 3)).WritesNothing(),
+			),
 			want: []string{"ip on debian: the probe parent-path (\"/usr/sbin/ip ../\") " +
 				"matches its shape"},
 		},

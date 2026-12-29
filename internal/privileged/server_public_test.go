@@ -45,8 +45,8 @@ import (
 
 // calls is the behavior of the tests with declared calls: netplan apply,
 // netplan get, which reads standard input, netplan with no argument,
-// netplan try, whose runtime is 1ms, and motdctl, whose path osapi does not
-// know.
+// netplan try, whose runtime is 1ms, motdctl, whose path osapi does not
+// know, and docker ps, which is RootEquivalent.
 var calls = behavior.Register(behavior.Define("privcall", "Declared calls",
 	behavior.Node, behavior.Internal,
 	behavior.Root("netplan", "apply").Named("apply").Writes("/run/netplan/x").
@@ -55,6 +55,7 @@ var calls = behavior.Register(behavior.Define("privcall", "Declared calls",
 	behavior.Root("netplan", behavior.NoArgs).Named("bare"),
 	behavior.Root("netplan", "try").Named("try").MaxRuntime(time.Millisecond),
 	behavior.Root("motdctl", "show").Named("unknown"),
+	behavior.Root("docker", "ps").Named("docker").RootEquivalent(),
 ))
 
 // privstep is a behavior with a privileged step whose runtime is 1ms.
