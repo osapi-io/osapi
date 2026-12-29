@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Package | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/software/package"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Package | OSAPI"><meta data-rh="true" name="description" content="c.Package calls the API&#x27;s Package group. The packages installed on the host."><meta data-rh="true" property="og:description" content="c.Package calls the API&#x27;s Package group. The packages installed on the host."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/software/package"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/software/package" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/software/package" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Package","item":"https://osapi-io.github.io/osapi/sidebar/sdk/software/package"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.eb2feb84.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.39799620.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -73,7 +73,10 @@ package that installs has the name that the call gives: zypper takes it as a
 name with --name, and an install that leaves no package of that name, such as an
 install of a name that a package of another name provides, fails and names both.
 zypper and dnf do not wait for a lock that another process holds: the install
-then fails at once, and says that the package manager is busy.</p>
+then fails at once, and says that the package manager is busy. packages is each
+package that the install changed, its dependencies too: its name, its
+architecture, and its version before and after, from a read of the package
+database before and after the install.</p>
 <p>It sends <code>POST /api/node/{hostname}/package</code>, and needs the permission
 <code>package:write</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>
@@ -96,7 +99,8 @@ found.</p>
 SUSE, and dnf remove on Fedora and the RHEL family. A package that is not
 installed does not change and reports changed: false. A package that the host
 needs for its services or its network is refused: NetworkManager, netplan.io,
-network-manager, systemd.</p>
+network-manager, systemd. packages is each package that the removal changed, its
+dependencies too, as for an install.</p>
 <p>It sends <code>DELETE /api/node/{hostname}/package/{name}</code>, and needs the permission
 <code>package:write</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>
@@ -104,6 +108,38 @@ network-manager, systemd.</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Package</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Delete</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> target</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;tree&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">PackageDeleteParams</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="types">Types<a href="#types" class="hash-link" aria-label="Direct link to Types" title="Direct link to Types" translate="no">​</a></h2>
 <p>The fields of each type are the properties of its schema in the API&#x27;s spec.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="change">Change<a href="#change" class="hash-link" aria-label="Direct link to Change" title="Direct link to Change" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Architecture</code></td><td><code>string</code></td><td>The architecture it is built for, such as amd64.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The package.</td></tr><tr><td><code>NewVersion</code></td><td><code>string</code></td><td>Its version after the write; none for a package that the write removed.</td></tr><tr><td><code>OldVersion</code></td><td><code>string</code></td><td>Its version before the write; none for a package that the write installed.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="packagecreateinput">PackageCreateInput<a href="#packagecreateinput" class="hash-link" aria-label="Direct link to PackageCreateInput" title="Direct link to PackageCreateInput" translate="no">​</a></h3>
 
 
@@ -229,7 +265,12 @@ network-manager, systemd.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Changed</code></td><td><code>bool</code></td><td>Whether the host changed.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The package.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Changed</code></td><td><code>bool</code></td><td>Whether the host changed.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The package.</td></tr><tr><td><code>Packages</code></td><td><code>[]Change</code></td><td>Each package that the write installed, removed or moved to another version, its dependencies too.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rowstatus">RowStatus<a href="#rowstatus" class="hash-link" aria-label="Direct link to RowStatus" title="Direct link to RowStatus" translate="no">​</a></h3>
 <p>What happened on the host. ok: it ran and succeeded. failed: it ran and did not
 succeed. skipped: the OS family of the host does not support it. not_found: a
@@ -239,6 +280,6 @@ waits for the confirm of the controller.</p>
 <p>A <code>string</code>, one of <code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>not_found</code>, <code>timeout</code>, <code>pending</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/package.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/package.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/software/install"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Install</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/software/package_updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">PackageUpdates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#create" class="table-of-contents__link toc-highlight">Create</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#packagecreateinput" class="table-of-contents__link toc-highlight">PackageCreateInput</a></li><li><a href="#packageinstalled" class="table-of-contents__link toc-highlight">PackageInstalled</a></li><li><a href="#packageresult" class="table-of-contents__link toc-highlight">PackageResult</a></li><li><a href="#rowstatus" class="table-of-contents__link toc-highlight">RowStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/software/install"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Install</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/software/package_updates"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">PackageUpdates</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#create" class="table-of-contents__link toc-highlight">Create</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#change" class="table-of-contents__link toc-highlight">Change</a></li><li><a href="#packagecreateinput" class="table-of-contents__link toc-highlight">PackageCreateInput</a></li><li><a href="#packageinstalled" class="table-of-contents__link toc-highlight">PackageInstalled</a></li><li><a href="#packageresult" class="table-of-contents__link toc-highlight">PackageResult</a></li><li><a href="#rowstatus" class="table-of-contents__link toc-highlight">RowStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
