@@ -22,10 +22,12 @@ package catalog_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/area"
@@ -185,6 +187,28 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		}
 		s.Contains(names, "later")
 	})
+
+	// The integration suite checks each answer against the full spec.
+	s.Run("when the build has an extension the answer agrees with the full spec", func() {
+		doc, err := openapi3.NewLoader().LoadFromFile("../../api/gen/api.yaml")
+		s.Require().NoError(err)
+		g := greet()
+		endpoint.Register(g)
+		defer endpoint.Unregister(g.Name)
+
+		got, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		data, err := json.Marshal(got)
+		s.Require().NoError(err)
+		var body any
+		s.Require().NoError(json.Unmarshal(data, &body))
+
+		s.Contains(string(data), `"GetAcmeGreetList"`)
+		s.Contains(string(data), `"acme.greet:read"`)
+		s.NoError(
+			doc.Components.Schemas["CatalogResponse"].Value.VisitJSON(body, openapi3.MultiErrors()),
+		)
+	})
 }
 
 // TestSpecEnums: the spec's Permission is each permission, and its
@@ -197,6 +221,10 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 
 	enum := func(name string) []string {
 		values := doc.Components.Schemas[name].Value.Enum
+		// A set that an extension adds to has its values in its anyOf.
+		if alts := doc.Components.Schemas[name].Value.AnyOf; len(alts) > 0 {
+			values = alts[0].Value.Enum
+		}
 		out := make([]string, 0, len(values))
 		for _, v := range values {
 			out = append(out, v.(string))
@@ -205,7 +233,13 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 		return out
 	}
 	s.Equal(authtoken.Strings(authtoken.AllPermissions()), enum("Permission"))
+	// The catalog of a build with an extension has its permissions too.
+	s.NoError(doc.Components.Schemas["Permission"].Value.VisitJSON("acme.hello:read"))
+	s.Error(doc.Components.Schemas["Permission"].Value.VisitJSON("helth:read"))
 	ids := enum("OperationID")
+	// And the operations of an extension, which are in Pascal case too.
+	s.NoError(doc.Components.Schemas["OperationID"].Value.VisitJSON("GetAcmeGreetList"))
+	s.Error(doc.Components.Schemas["OperationID"].Value.VisitJSON("get-catalog"))
 	s.Len(ids, len(authtoken.Operations()))
 	s.Contains(ids, "GetCatalog")
 	s.True(slices.IsSorted(ids))

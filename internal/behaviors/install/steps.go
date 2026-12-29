@@ -84,7 +84,7 @@ func steps() []behavior.Option {
 			Arg("components", "nats|controller|agent").
 			Arg("binary", `/[A-Za-z0-9._/-]+`).
 			Data("join", 8192).Secret().
-			Arg("privileged", `[a-z][a-z0-9_-]{0,63}`).
+			Arg("privileged", `[a-z][a-z0-9_-]{0,63}(\.[a-z][a-z0-9]{0,63})?`).
 			Data("labels", 4096).
 			Arg("restart", "true|false").
 			Data("url", 2048).
@@ -109,7 +109,7 @@ func steps() []behavior.Option {
 		behavior.Privileged(stepPlan, planStep).
 			Describe("Read each step that the install would take, as root").
 			Arg("components", "nats|controller|agent").
-			Arg("privileged", `[a-z][a-z0-9_-]{0,63}`).
+			Arg("privileged", `[a-z][a-z0-9_-]{0,63}(\.[a-z][a-z0-9]{0,63})?`).
 			Arg("restart", "true|false").
 			Data("url", 2048).
 			Runs(behavior.AnyProgram).

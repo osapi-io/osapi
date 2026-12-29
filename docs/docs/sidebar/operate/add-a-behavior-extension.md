@@ -86,8 +86,11 @@ Change the definition, the types and the provider to yours.
 field tag ([Behavior DSL](../development/dsl/behavior.md)). Each example is a
 test: `extensiontest.Check` runs it on a fake host, with the provider of each
 platform. Declare each program that a method runs as root, with `Root` or
-`Privileged`. A behavior can require a behavior of the kit, such as
-`managedfile`, and call it with its types.
+`Privileged`. Declare each file that a provider reads with `ReadsFiles`. The
+policy of the agent lets it read only the files that the behavior declares, and
+the fake host does not find a read that the behavior does not declare. A
+behavior can require a behavior of the kit, such as `managedfile`, and call it
+with its types.
 
 ## Generate the code and test it
 

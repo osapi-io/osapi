@@ -216,10 +216,19 @@ components:
           type: string
           enum: [ok, failed]
         kind: {$ref: '#/components/schemas/DnsKind'}
+        source: {$ref: '#/components/schemas/DnsSource'}
     DnsKind:
       type: string
       description: The kind of a resolver
       enum: [static, dhcp]
+    DnsSource:
+      type: string
+      description: Where a resolver comes from, a built-in or an extension
+      anyOf:
+        - type: string
+          enum: [config, dhcp]
+        - type: string
+          pattern: '^[a-z]+\.[a-z]+$'
     DnsUpdateRequest:
       type: object
       properties:

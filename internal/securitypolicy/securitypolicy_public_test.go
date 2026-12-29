@@ -776,6 +776,20 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"(file (getattr open read map ioctl))))",
 		},
 		{
+			name:   "SELinux: /etc/hostname has its own type",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/etc/hostname"),
+			want: "(optional osapi_agent_read_hostname_etc_t_file (allow osapi_agent_t hostname_etc_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:   "SELinux: the defaults of GRUB have the type of the boot loader",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/etc/default/grub"),
+			want: "(optional osapi_agent_read_bootloader_etc_t_file (allow osapi_agent_t bootloader_etc_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
 			name:   "SELinux: the module store of SELinux has its own type",
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Read, "/var/lib/selinux"),

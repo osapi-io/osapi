@@ -258,6 +258,14 @@ extension-generate-check:
     for dsl in behavior endpoint reconciler; do
         "$tmp/osapi" dsl "$dsl" validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     done
+    # The read of the behavior that create writes is in the policy of the
+    # build, so an enforcing host lets the agent read its file. The SELinux
+    # module names the label of a path, so only the profile names the file.
+    "$tmp/osapi" agent policy get --kind apparmor >"$tmp/policy.out"
+    grep -qF '/etc/acme/motd' "$tmp/policy.out" || {
+        echo "the AppArmor profile of the build does not let the agent read /etc/acme/motd" >&2
+        exit 1
+    }
     "$tmp/osapi" extension validate >"$tmp/validate.out" || { cat "$tmp/validate.out"; exit 1; }
     # The three parts of acme and the three that create wrote.
     "$tmp/osapi" extension list --json >"$tmp/list.out"

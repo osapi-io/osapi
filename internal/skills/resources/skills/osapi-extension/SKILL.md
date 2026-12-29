@@ -83,10 +83,13 @@ obey it:
 
 - A behavior: `go tool osapi dsl behavior spec get --json`. Give each method
   examples, which are its tests. Declare each program that a method runs as
-  root, with the `Root` or the `Privileged` part. Give each field a `json` tag
-  and a `doc` tag. Before a provider does generic work, such as a write of a
-  file, read the chains part. A behavior can require a behavior of the kit, such
-  as `managedfile`, and call it with its types.
+  root, with the `Root` or the `Privileged` part. Declare each file that a
+  provider reads with `ReadsFiles`: the policy of the agent lets it read only
+  the files that the behavior declares, and a test does not find a read that it
+  does not declare. Give each field a `json` tag and a `doc` tag. Before a
+  provider does generic work, such as a write of a file, read the chains part. A
+  behavior can require a behavior of the kit, such as `managedfile`, and call it
+  with its types.
 - An endpoint group: `go tool osapi dsl endpoint spec get --json`. A group runs
   in the controller, with the credentials of the controller.
 - A reconciler: `go tool osapi dsl reconciler spec get --json`. A reconciler of

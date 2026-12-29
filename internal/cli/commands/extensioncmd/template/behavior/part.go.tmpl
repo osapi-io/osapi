@@ -13,7 +13,8 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// path is the file that the behavior reads.
+// path is the file that the behavior reads. ReadsFiles declares it, so that
+// the SELinux and the AppArmor policy of the agent let the agent read it.
 const path = "/etc/{{.Vendor}}/{{.Package}}"
 
 // Behavior is the definition of {{.Name}}.
@@ -24,6 +25,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Area(types.AreaConfig),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.ReadsFiles(path),
 	behavior.Read("get", Get).
 		Describe("Get the {{.Package}} of the host").
 		Example("A host with a {{.Package}}", GetInput{}, Entry{Text: "hello\n"},

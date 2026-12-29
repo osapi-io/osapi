@@ -2193,6 +2193,18 @@ telemetry:
 			},
 		},
 		{
+			name: "when a host lists a behavior of an extension in privileged, the spec has it",
+			file: "url: https://ops.example.com\n" +
+				"ssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: 192.0.2.11, roles: [agent], privileged: [acme.hello]}\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"install", "acme.hello"}, s.api.spec.Hosts[1].Enabled)
+			},
+		},
+		{
 			name: "when the hosts have two platforms, the spec has the binary of each",
 			hosts: map[string]*fakeHost{"192.0.2.11": {
 				answers: map[string]sshexec.Result{"uname -sm": arm},

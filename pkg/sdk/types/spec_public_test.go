@@ -21,6 +21,7 @@
 package types_test
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -42,6 +43,40 @@ func (s *SpecPublicTestSuite) TestDoc() {
 			name: "a type that describes itself in the spec says what it is",
 			validateFunc: func() {
 				s.Contains(types.ContentRaw.Doc(), "how a deploy treats a file")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// TestPattern: the permission of an extension has the form
+// <vendor>.<name>:<verb>, and a permission of osapi does not.
+func (s *SpecPublicTestSuite) TestPattern() {
+	re := regexp.MustCompile(types.Permission("").Pattern())
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a permission is that of an extension it matches",
+			validateFunc: func() {
+				s.True(re.MatchString("acme.hello:read"))
+			},
+		},
+		{
+			name: "when a permission is one of osapi it does not match",
+			validateFunc: func() {
+				s.False(re.MatchString(string(types.PermFileRead)))
+			},
+		},
+		{
+			name: "when a permission has no verb it does not match",
+			validateFunc: func() {
+				s.False(re.MatchString("acme.hello"))
 			},
 		},
 	}

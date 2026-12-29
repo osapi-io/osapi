@@ -452,7 +452,9 @@ func exportedPkg(
 }
 
 // enum is a $ref to the schema of t, a closed set, which it adds the first
-// time, with the values of its Values.
+// time, with the values of its Values. A set that an extension adds to has a
+// Pattern too, such as the permissions: its schema takes a value of Values,
+// or a value that matches the pattern.
 func (b *builder) enum(
 	t reflect.Type,
 	values []string,
@@ -468,6 +470,14 @@ func (b *builder) enum(
 		}
 		for _, v := range values {
 			s.Enum = append(s.Enum, v)
+		}
+		if p, ok := reflect.Zero(t).Interface().(interface{ Pattern() string }); ok {
+			closed := openapi3.NewStringSchema()
+			closed.Enum, s.Enum = s.Enum, nil
+			s.AnyOf = openapi3.SchemaRefs{
+				openapi3.NewSchemaRef("", closed),
+				openapi3.NewSchemaRef("", openapi3.NewStringSchema().WithPattern(p.Pattern())),
+			}
 		}
 		b.schemas[t.Name()] = openapi3.NewSchemaRef("", s)
 	}

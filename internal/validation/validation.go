@@ -125,6 +125,12 @@ var resourceNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
 var extensionNamePattern = pattern.New(`^(?:` +
 	strings.Trim(collector.ExtensionPattern, "^$") + `|[a-z][a-z0-9]*\.[a-z][a-z0-9-]*)$`)
 
+// behaviorNamePattern is the name of a behavior: a built-in, which has the
+// form of resource_name, or a behavior of an extension, <vendor>.<name>, as
+// the behavior DSL takes it.
+var behaviorNamePattern = pattern.New(`^(?:` + strings.Trim(resourceNamePattern.String(), "^$") +
+	`|[a-z][a-z0-9]*\.[a-z][a-z0-9]*)$`)
+
 // dirModePattern is the mode of a directory: three or four octal digits,
 // with no setuid or sticky bit, so the first of four is 0 or 2.
 var dirModePattern = pattern.New(`^[02]?[0-7]{3}$`)
@@ -405,6 +411,12 @@ func init() {
 		return extensionNamePattern.MatchString(fl.Field().String())
 	}))
 
+	// behavior_name is the name of a behavior of the binary: a built-in name,
+	// or the name of an extension, <vendor>.<name>.
+	register(instance.RegisterValidation("behavior_name", func(fl validator.FieldLevel) bool {
+		return behaviorNamePattern.MatchString(fl.Field().String())
+	}))
+
 	// sha256_hex validates a SHA-256 in hex, as sha256sum prints it: the
 	// binary of an install, and a build that the fleet signs.
 	register(instance.RegisterValidation("sha256_hex", func(fl validator.FieldLevel) bool {
@@ -544,6 +556,7 @@ func init() {
 	rule.Register("http_url", rule.Format("uri"))
 	rule.Register("resource_name", rule.Pattern(resourceNamePattern.String()))
 	rule.Register("extension_name", rule.Pattern(extensionNamePattern.String()))
+	rule.Register("behavior_name", rule.Pattern(behaviorNamePattern.String()))
 	rule.Register("nats_name", rule.Pattern(natsNamePattern.String()))
 	rule.Register("sha256_hex", rule.Pattern(sha256Pattern.String()))
 	rule.Register("container_id", rule.Pattern(containerIDPattern.String()))
@@ -794,6 +807,13 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	"extension_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is not the name of an extension, <vendor>.<name>, such as acme.hello",
+			fe.Value(),
+		)
+	},
+	"behavior_name": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q is not the name of a behavior: a built-in, such as sysctl, or an extension, "+
+				"<vendor>.<name>, such as acme.hello",
 			fe.Value(),
 		)
 	},

@@ -1322,6 +1322,31 @@ func (s *ValidationPublicTestSuite) TestInputRules() {
 				s.Contains(msg, "is not a SHA-256: 64 digits and lowercase letters from a to f")
 			},
 		},
+		{
+			name:  "when a name is a built-in, behavior_name takes it",
+			tag:   "behavior_name",
+			field: "sysctl",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a name is an extension, behavior_name takes it",
+			tag:   "behavior_name",
+			field: "acme.hello",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a name is a path, behavior_name refuses it, and says why",
+			tag:   "behavior_name",
+			field: "../hello",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"../hello" is not the name of a behavior: a built-in`)
+			},
+		},
 	}
 
 	for _, tt := range tests {
