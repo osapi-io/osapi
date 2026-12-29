@@ -30,8 +30,8 @@ The binary that wrote this skill has these flags.
 | Read a package            | `osapi client node package get --target web-01 --name curl --json`                      |
 | Read the status of a host | `osapi client node status get --target web-01 --json`                                   |
 
-Before a change, read the item first (rule 3). For each other task, ask the
-binary first (rule 1).
+Before an update or a delete, read the item first (rule 3). For each other task,
+ask the binary first (rule 1).
 
 ## Rules
 
