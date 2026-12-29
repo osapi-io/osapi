@@ -29,15 +29,19 @@ package main
 import (
 	"io"
 	"os"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/osfs"
 )
 
-// exit ends the process, and out is where the findings go. A test replaces
-// them.
+// exit ends the process, out is where the findings go, and hostFS is what
+// the files are read from. A test replaces them.
 var (
-	exit           = os.Exit
-	out  io.Writer = os.Stdout
+	exit             = os.Exit
+	out    io.Writer = os.Stdout
+	hostFS avfs.VFS  = osfs.NewWithNoIdm()
 )
 
 func main() {
-	exit(run(".", out))
+	exit(run(hostFS, ".", out))
 }

@@ -27,9 +27,10 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/pattern"
 )
@@ -80,14 +81,15 @@ func (f finding) String() string {
 	return fmt.Sprintf("%s: %s: %s", f.pos, f.rule, f.what)
 }
 
-// run checks each Go file under root that is not a test or generated, and
-// writes each finding to w. It returns 0 when it finds nothing, and 1 when
-// it finds a default or cannot read the tree.
+// run checks each Go file of vfs under root that is not a test or
+// generated, and writes each finding to w. It returns 0 when it finds
+// nothing, and 1 when it finds a default or cannot read the tree.
 func run(
+	vfs avfs.VFS,
 	root string,
 	w io.Writer,
 ) int {
-	found, err := check(root)
+	found, err := check(vfs, root)
 	if err != nil {
 		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, "hiddendefault:", err)
@@ -113,23 +115,28 @@ func run(
 	return 1
 }
 
-// check is each finding of the Go files under root.
+// check is each finding of the Go files of vfs under root.
 func check(
+	vfs avfs.VFS,
 	root string,
 ) ([]finding, error) {
 	var found []finding
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := vfs.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return err
 		case d.IsDir() && path != root && slices.Contains(skipped, d.Name()):
-			return filepath.SkipDir
+			return fs.SkipDir
 		case d.IsDir() || !strings.HasSuffix(path, ".go") ||
 			strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go"):
 			return nil
 		}
-		f, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		src, err := avfs.ReadFile(vfs, path)
+		if err != nil {
+			return err
+		}
+		f, err := parser.ParseFile(fset, path, src, parser.ParseComments)
 		if err != nil {
 			return err
 		}

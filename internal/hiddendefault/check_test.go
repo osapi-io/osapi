@@ -22,18 +22,50 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
+	"path"
 	"strings"
 	"testing"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 )
 
 type CheckTestSuite struct {
 	suite.Suite
+}
+
+// tree is a file system in memory with files under /r, each file a path and
+// its text. When failRead is true, each open of a Go file fails.
+func (s *CheckTestSuite) tree(
+	files map[string]string,
+	failRead bool,
+) avfs.VFS {
+	vfs := memfs.New()
+	for name, data := range files {
+		p := path.Join("/r", name)
+		s.Require().NoError(vfs.MkdirAll(path.Dir(p), 0o755))
+		s.Require().NoError(avfs.WriteFile(vfs, p, []byte(data), 0o600))
+	}
+	if !failRead {
+		return vfs
+	}
+	fail := failfs.New(vfs)
+	//nolint:errcheck // SetFailFunc always returns nil
+	_ = fail.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
+		if fn == avfs.FnOpenFile && strings.HasSuffix(fp.Path, ".go") {
+			return errors.New("permission denied")
+		}
+
+		return nil
+	})
+
+	return fail
 }
 
 // findings is each finding of src, a file of the package p, as rule and
@@ -189,6 +221,7 @@ func (s *CheckTestSuite) TestCheck() {
 		name         string
 		files        map[string]string
 		root         string
+		failRead     bool
 		validateFunc func(got []string, err error)
 	}{
 		{
@@ -219,6 +252,14 @@ func (s *CheckTestSuite) TestCheck() {
 			},
 		},
 		{
+			name:     "when a file cannot be read, it is the error",
+			files:    map[string]string{"a.go": "package a\n"},
+			failRead: true,
+			validateFunc: func(_ []string, err error) {
+				s.ErrorContains(err, "permission denied")
+			},
+		},
+		{
 			name: "when the root is not there, it is the error",
 			root: "nothere",
 			validateFunc: func(_ []string, err error) {
@@ -229,16 +270,11 @@ func (s *CheckTestSuite) TestCheck() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			dir := s.T().TempDir()
-			for name, data := range tt.files {
-				path := filepath.Join(dir, name)
-				s.Require().NoError(os.MkdirAll(filepath.Dir(path), 0o755))
-				s.Require().NoError(os.WriteFile(path, []byte(data), 0o600))
-			}
-			found, err := check(filepath.Join(dir, tt.root))
+			vfs := s.tree(tt.files, tt.failRead)
+			found, err := check(vfs, path.Join("/r", tt.root))
 			got := make([]string, 0, len(found))
 			for _, f := range found {
-				got = append(got, strings.TrimPrefix(f.String(), dir+"/"))
+				got = append(got, strings.TrimPrefix(f.String(), "/r/"))
 			}
 			tt.validateFunc(got, err)
 		})
@@ -248,19 +284,22 @@ func (s *CheckTestSuite) TestCheck() {
 func (s *CheckTestSuite) TestRun() {
 	tests := []struct {
 		name         string
+		vfs          avfs.VFS
 		root         string
 		src          string
 		validateFunc func(code int, out string)
 	}{
 		{
 			name: "when the repository has no hidden default, it exits 0",
+			vfs:  osfs.NewWithNoIdm(),
 			root: "../..",
-			validateFunc: func(code int, out string) {
+			validateFunc: func(code int, _ string) {
 				s.Equal(0, code)
 			},
 		},
 		{
 			name: "when a file has a default, it prints it and the fix, and exits 1",
+			root: "/r",
 			src:  "package a\n\nconst DefaultLimit = 100\n",
 			validateFunc: func(code int, out string) {
 				s.Equal(1, code)
@@ -275,24 +314,22 @@ func (s *CheckTestSuite) TestRun() {
 			root: "nothere",
 			validateFunc: func(code int, out string) {
 				s.Equal(1, code)
-				s.Contains(out, "hiddendefault: lstat nothere")
+				s.Contains(out, "hiddendefault: lstat nothere: no such file or directory")
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			root := tt.root
-			if tt.src != "" {
-				root = s.T().TempDir()
-				s.Require().
-					NoError(os.WriteFile(filepath.Join(root, "a.go"), []byte(tt.src), 0o600))
+			vfs := tt.vfs
+			if vfs == nil {
+				vfs = s.tree(map[string]string{"a.go": tt.src}, false)
 			}
 			var out bytes.Buffer
 
-			code := run(root, &out)
+			code := run(vfs, tt.root, &out)
 
-			tt.validateFunc(code, strings.ReplaceAll(out.String(), root+"/", ""))
+			tt.validateFunc(code, strings.ReplaceAll(out.String(), "/r/", ""))
 		})
 	}
 }
