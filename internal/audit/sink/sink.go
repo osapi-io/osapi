@@ -363,6 +363,7 @@ func (r *Runner) Start(
 	if err := r.ensure(ctx, js); err != nil {
 		return err
 	}
+	// The deliveries outlive the ctx of the start: only Stop ends them.
 	run, stop := context.WithCancel(context.WithoutCancel(ctx))
 	r.stop = stop
 	for _, s := range r.sinks {
