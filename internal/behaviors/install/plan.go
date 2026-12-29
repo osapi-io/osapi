@@ -287,7 +287,8 @@ func (r *run) planAgent(
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, internalbehavior.GroupsOf(names)))
+		agentUnits(bin, internalbehavior.GroupsOf(names),
+			brokerRuntime(r.l.agentConfigOf("", nil, tracing{}).body)))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -622,7 +623,7 @@ func (r *run) remove(
 		units, files = controllerUnits("", false), []string{ControllerConfig}
 		states = []string{ControllerDir, SignerDir}
 	case Agent:
-		units = agentUnits("", nil)
+		units = agentUnits("", nil, "")
 		files = []string{AgentConfig, privileged.EnabledPath}
 		states = []string{
 			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),

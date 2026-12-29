@@ -167,7 +167,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 			name: "when the mode, the workers and the resync are wrong, it is each rule",
 			def: valid(func(d *reconciler.Definition) {
 				d.Mode = reconciler.Mode("all")
-			}, reconciler.Workers(0), reconciler.Resync(time.Second)),
+			}, reconciler.Workers(-1), reconciler.Resync(time.Second)),
 			wantRules: []string{reconciler.RuleMode, reconciler.RuleWorkers, reconciler.RuleResync},
 		},
 		{

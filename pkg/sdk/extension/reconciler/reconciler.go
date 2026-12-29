@@ -153,6 +153,8 @@ func Once() Option {
 
 // Resync puts each key that the reconciler saw in the queue again at
 // interval, so that a missed event does not stay missed. Zero is no resync.
+// With no Resync, it is the reconcilers.resync key of the process, such as
+// agent.reconcilers.resync.
 func Resync(
 	interval time.Duration,
 ) Option {
@@ -190,6 +192,7 @@ func NoPause() Option {
 }
 
 // Workers is how many keys the reconciler reconciles at the same time.
+// With no Workers, it is the reconcilers.workers key of the process.
 func Workers(
 	n int,
 ) Option {

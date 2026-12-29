@@ -65,5 +65,6 @@ var Defaults = config.Controller{
 	},
 	// The vault that secret://default/<key> names. The signer makes its key
 	// at the first start of the controller.
-	Secrets: config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
+	Secrets:     config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
+	Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 }

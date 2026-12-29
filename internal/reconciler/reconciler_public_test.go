@@ -61,13 +61,14 @@ func (s *ReconcilerPublicTestSuite) TestDefine() {
 		validateFunc func(d *reconciler.Definition)
 	}{
 		{
-			name: "when it has no option, it has the defaults",
+			name: "when it has no option, the keys of its process give its workers and its resync",
 			validateFunc: func(d *reconciler.Definition) {
 				s.Equal("web", d.Name)
 				s.Equal("Does a thing.", d.Does)
 				s.Equal(reconciler.ModeLeader, d.Mode)
-				s.Equal(reconciler.DefaultWorkers, d.Workers)
-				s.Equal(reconciler.DefaultResync, d.Resync)
+				s.Zero(d.Workers)
+				s.Zero(d.Resync)
+				s.False(d.OwnResync)
 				s.Empty(d.Sources)
 			},
 		},
@@ -89,6 +90,7 @@ func (s *ReconcilerPublicTestSuite) TestDefine() {
 					{Every: time.Minute},
 				}, d.Sources)
 				s.Equal(time.Hour, d.Resync)
+				s.True(d.OwnResync)
 				s.Equal(reconciler.ModeEach, d.Mode)
 				s.Equal(4, d.Workers)
 				s.Equal([]types.Permission{"hostname:write"}, d.Allows)

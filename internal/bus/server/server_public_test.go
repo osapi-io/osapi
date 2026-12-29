@@ -1068,13 +1068,16 @@ func (s *ServerPublicTestSuite) TestStop() {
 			var buf lockedBuffer
 			log := slog.New(slog.NewTextHandler(&buf, nil))
 			cfg := serverNATS(s.T())
+			cfg.Server.Reconcilers = config.Reconcilers{Resync: "7m", Workers: 3}
 			srv, err := server.New(context.Background(), log, cfg, sdkmetric.NewMeterProvider())
 			s.Require().NoError(err)
 			if tt.loops {
+				var made reconciler.Config
 				// nats-follow logs when the stop ends its ctx.
 				server.SetNewManagerFn(func(
 					cfg reconciler.Config, steps map[*reconciler.Definition]reconciler.Step,
 				) (*reconciler.Manager, error) {
+					made = cfg
 					steps[reconciler.Lookup(natsfollow.Reconciler.Name())] = func(ctx context.Context) error {
 						log.Info("loop runs")
 						<-ctx.Done()
@@ -1095,6 +1098,10 @@ func (s *ServerPublicTestSuite) TestStop() {
 					return strings.Contains(buf.String(), "registered in component registry") &&
 						strings.Contains(buf.String(), "loop runs")
 				}, 5*time.Second, 20*time.Millisecond)
+				// The keys of the server give each reconciler with no value of
+				// its own its resync and its workers.
+				s.Equal(7*time.Minute, made.Resync)
+				s.Equal(3, made.Workers)
 			}
 
 			srv.Stop(context.Background())

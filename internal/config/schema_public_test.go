@@ -781,7 +781,8 @@ func validated(
 }
 
 // withKeys is c with a value of each key that has no zero value, as the
-// defaults give it: the durations that the code waits on, and the suite.
+// defaults give it: the durations that the code waits on, the workers of
+// the reconcilers, and the suite.
 func withKeys(
 	c config.Config,
 ) config.Config {
@@ -798,7 +799,16 @@ func withKeys(
 	set(&c.Agent.Facts.Interval, "60s")
 	set(&c.Agent.Pending.RescueAfter, "90s")
 	set(&c.Agent.Exec.Timeout, "10m")
+	set(&c.Agent.Broker.Runtime, "5m")
 	set(&c.Crypto.Suite, "hybrid")
+	for _, r := range []*config.Reconcilers{
+		&c.Controller.Reconcilers, &c.Agent.Reconcilers, &c.NATS.Server.Reconcilers,
+	} {
+		set(&r.Resync, "10m")
+		if r.Workers == 0 {
+			r.Workers = 1
+		}
+	}
 
 	return c
 }

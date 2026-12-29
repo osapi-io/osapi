@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/nats-io/nats.go"
 
@@ -80,7 +81,11 @@ func (s *Server) StartLoops(
 			s.nc.Refusal,
 		).Check
 	}
+	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	resync, _ := time.ParseDuration(s.cfg.Reconcilers.Resync)
 	loops, err := newManagerFn(reconciler.Config{
+		Resync:  resync,
+		Workers: s.cfg.Reconcilers.Workers,
 		Process: reconciler.ProcessNATS,
 		KV:      s.nc,
 		Buckets: map[reconciler.Bucket]string{reconciler.BucketState: s.certs.Bucket},

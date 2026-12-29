@@ -31,10 +31,12 @@ The rules:
   InNATS() with Each(), and remove Allows.
 - `mode`: The mode is leader or each. Fix: Leave the default, leader, or add
   Each().
-- `workers`: Workers is one or more. Fix: Remove Workers for one worker, or give
-  it a count above zero.
+- `workers`: Workers is one or more, or no Workers for the reconcilers.workers
+  key of the process. Fix: Remove Workers for the key, or give it a count above
+  zero.
 - `resync`: Resync is zero, which is no resync, or one minute or more. Fix:
-  Remove Resync for the default of ten minutes, or give it one minute or more.
+  Remove Resync for the reconcilers.resync key of the process, or give it one
+  minute or more.
 - `deadline`: Deadline is zero, which is no deadline, or one second or more.
   Fix: Remove Deadline for no deadline, or give it one second or more, such as
   10\*time.Second.

@@ -53,7 +53,8 @@ type PrivilegedStep struct {
 	// Name is the name of the step, which a request to the broker names.
 	Name string
 	// Runtime is the longest that the step runs, set with MaxRuntime. Zero
-	// is DefaultRuntime. The transient unit of the step stops after it.
+	// is agent.broker.runtime. The transient unit of the step stops after
+	// it.
 	Runtime time.Duration
 	// Description says what the step does, for behavior get.
 	Description string
@@ -244,23 +245,6 @@ func (s *PrivilegedStep) RootEquivalent() *PrivilegedStep {
 	s.RootEq = true
 
 	return s
-}
-
-// DefaultRuntime is the longest that a call or a step runs when it does
-// not set MaxRuntime.
-//
-//hiddendefault:allow a default of the behavior DSL, which a definition replaces with MaxRuntime
-const DefaultRuntime = 5 * time.Minute
-
-// RuntimeOf is d, or DefaultRuntime when d is zero.
-func RuntimeOf(
-	d time.Duration,
-) time.Duration {
-	if d <= 0 {
-		return DefaultRuntime
-	}
-
-	return d
 }
 
 // MaxRuntime sets the longest that the step runs. The transient unit of

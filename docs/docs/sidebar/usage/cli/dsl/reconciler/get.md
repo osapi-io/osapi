@@ -26,8 +26,8 @@ $ osapi dsl reconciler get --name hostname
   [38;2;10;143;176mKind:[0m       AgentHostname
   [38;2;10;143;176mProcess:[0m    controller
   [38;2;10;143;176mMode:[0m       leader
-  [38;2;10;143;176mWorkers:[0m    1
-  [38;2;10;143;176mResync:[0m     10m0s
+  [38;2;10;143;176mWorkers:[0m    controller.reconcilers.workers
+  [38;2;10;143;176mResync:[0m     controller.reconcilers.resync
   [38;2;10;143;176mDeadline:[0m   none
   [38;2;10;143;176mNo pause:[0m   no
   [38;2;10;143;176mSources:[0m    watch registry agents.>
@@ -44,8 +44,8 @@ With `--json`, the command prints:
   "kind": "AgentHostname",
   "process": "controller",
   "mode": "leader",
-  "workers": 1,
-  "resync": "10m0s",
+  "workers": "controller.reconcilers.workers",
+  "resync": "controller.reconcilers.resync",
   "no_pause": false,
   "sources": ["watch registry agents.\u003e"],
   "allows": [],

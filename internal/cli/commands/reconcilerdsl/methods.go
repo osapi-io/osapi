@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/extensions"
@@ -63,9 +64,16 @@ func Get(
 		}
 		out := GetOutput{
 			Name: r.Name, Does: r.Does, Kind: r.Kind, Process: string(r.Process),
-			Mode: string(r.Mode), Workers: r.Workers, Resync: r.Resync.String(),
+			Mode: string(r.Mode), Workers: keyOf(r.Process, "workers"),
+			Resync:  keyOf(r.Process, "resync"),
 			NoPause: r.NoPause, Sources: sources(r),
 			Allows: []string{}, Principal: r.Principal(),
+		}
+		if r.Workers > 0 {
+			out.Workers = strconv.Itoa(r.Workers)
+		}
+		if r.OwnResync {
+			out.Resync = r.Resync.String()
 		}
 		if r.Deadline > 0 {
 			out.Deadline = r.Deadline.String()
@@ -82,6 +90,21 @@ func Get(
 		ErrNotFound,
 		in.Name,
 	)
+}
+
+// keyOf is the key of process p that gives a reconciler with no value of
+// its own the setting name, such as controller.reconcilers.resync.
+func keyOf(
+	p reconciler.Process,
+	name string,
+) string {
+	section := map[reconciler.Process]string{
+		reconciler.ProcessController: "controller",
+		reconciler.ProcessAgent:      "agent",
+		reconciler.ProcessNATS:       "nats.server",
+	}[p]
+
+	return section + ".reconcilers." + name
 }
 
 // Create writes a new reconciler into the checkout of d.Dir.

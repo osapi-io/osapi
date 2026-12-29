@@ -109,13 +109,13 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleWorkers,
-		Requires: "Workers is one or more.",
-		Fix:      "Remove Workers for one worker, or give it a count above zero.",
+		Requires: "Workers is one or more, or no Workers for the reconcilers.workers key of the process.",
+		Fix:      "Remove Workers for the key, or give it a count above zero.",
 	},
 	{
 		Rule:     RuleResync,
 		Requires: "Resync is zero, which is no resync, or one minute or more.",
-		Fix:      "Remove Resync for the default of ten minutes, or give it one minute or more.",
+		Fix:      "Remove Resync for the reconcilers.resync key of the process, or give it one minute or more.",
 	},
 	{
 		Rule:     RuleDeadline,
@@ -204,7 +204,7 @@ func Validate(
 	case d.Process != ProcessController && len(d.Allows) > 0:
 		add(RuleProcess, "%s runs in %s and allows %v", d.Name, d.Process, d.Allows)
 	}
-	if d.Workers < 1 {
+	if d.Workers < 0 {
 		add(RuleWorkers, "%s has %d workers", d.Name, d.Workers)
 	}
 	if d.Resync != 0 && d.Resync < minResync {

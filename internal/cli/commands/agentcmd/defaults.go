@@ -46,6 +46,7 @@ var Defaults = config.AgentConfig{
 	Facts:   config.AgentFacts{Interval: "60s"},
 	Pending: config.AgentPending{RescueAfter: "90s"},
 	Exec:    config.AgentExec{Timeout: "10m"},
+	Broker:  config.AgentBroker{Runtime: "5m"},
 	Conditions: config.AgentConditions{
 		MemoryPressureThreshold: 90,
 		HighLoadMultiplier:      2.0,
@@ -57,5 +58,6 @@ var Defaults = config.AgentConfig{
 	// The agent writes its keys under the state directory of its unit,
 	// apart from the controller's and the NATS server's. It only reads
 	// /etc/osapi.
-	PKI: config.AgentPKI{KeyDir: "/var/lib/osapi/agent/pki"},
+	PKI:         config.AgentPKI{KeyDir: "/var/lib/osapi/agent/pki"},
+	Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 }

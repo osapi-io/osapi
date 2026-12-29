@@ -822,7 +822,8 @@ func (r *run) agent(
 		}
 	}
 
-	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, internalbehavior.GroupsOf(names)))
+	return r.component(ctx, agentUnit, cfg,
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), brokerRuntime(cfg.body)))
 }
 
 // managed is f, the config of component c that a new install writes, as a

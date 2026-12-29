@@ -310,6 +310,9 @@ type NATSServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// Pprof serves the Go profiles of the NATS process on 127.0.0.1.
 	Pprof NATSServerPprof `mapstructure:"pprof"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the NATS server whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
 }
 
 // NATSServerPprof is the listener of the Go profiles of the NATS process,
@@ -420,6 +423,20 @@ type Controller struct {
 	// Extensions holds the rules of the approval of the extensions of a
 	// build.
 	Extensions ControllerExtensions `mapstructure:"extensions,omitempty"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the controller whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
+}
+
+// Reconcilers holds the resync and the workers of each reconciler of a
+// process whose definition sets none of its own. Resync or Workers of a
+// definition replaces them for that reconciler.
+type Reconcilers struct {
+	// Resync puts each key that a reconciler saw in its queue again at this
+	// interval, so that a missed event does not stay missed.
+	Resync string `mapstructure:"resync" validate:"positive_duration" doc:"How often a reconciler whose definition sets no Resync puts each key that it saw in its queue again, so that a missed event does not stay missed, as a Go duration of one minute or more."`
+	// Workers is how many keys a reconciler reconciles at the same time.
+	Workers int `mapstructure:"workers" validate:"min=1" doc:"How many keys a reconciler whose definition sets no Workers reconciles at the same time."`
 }
 
 // ControllerExtensions holds the rules of the approval of the extensions of
@@ -705,6 +722,14 @@ type AgentPending struct {
 	RescueAfter string `mapstructure:"rescue_after" doc:"How long a change that can cut the agent off, such as a netplan change, stays pending before the rescue on the host rolls it back, unless the controller confirms it. Go duration format." validate:"positive_duration"`
 }
 
+// AgentBroker configures the root broker of the agent. The broker reads no
+// config, so the install writes these keys into its unit.
+type AgentBroker struct {
+	// Runtime bounds a privileged call or step whose definition sets no
+	// MaxRuntime. The transient unit of the run stops after it.
+	Runtime string `mapstructure:"runtime" validate:"positive_duration" doc:"The longest that a privileged call or step of a behavior runs when its definition sets no MaxRuntime, as a Go duration. The transient unit of the run stops after it. The broker reads no config, so the install writes it into the unit of the broker."`
+}
+
 // AgentExec configures the commands that osapi runs on a host.
 type AgentExec struct {
 	// Timeout bounds a command whose caller gave no deadline of its own.
@@ -778,6 +803,9 @@ type AgentConfig struct {
 	Pending AgentPending `mapstructure:"pending,omitempty"`
 	// Exec settings for the commands that the agent runs.
 	Exec AgentExec `mapstructure:"exec,omitempty"`
+	// Broker settings for the root broker, which the install writes into
+	// its unit.
+	Broker AgentBroker `mapstructure:"broker,omitempty"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
 	// MaxJobs is the most jobs of each kind, reads or changes, that the
@@ -796,4 +824,7 @@ type AgentConfig struct {
 	// PKI holds PKI enrollment and signing settings.
 	PKI     AgentPKI      `mapstructure:"pki,omitempty"`
 	Metrics MetricsServer `mapstructure:"metrics"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the agent whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
 }

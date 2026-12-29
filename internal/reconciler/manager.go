@@ -117,6 +117,12 @@ type Config struct {
 	// as an extension that a person disabled in the fleet, or nothing. Nil
 	// refuses none.
 	Refusal func(ctx context.Context, name string) (string, error)
+	// Resync is the resync of each reconciler whose definition sets none:
+	// the reconcilers.resync key of the process. Zero is no resync.
+	Resync time.Duration
+	// Workers is the workers of each reconciler whose definition sets none:
+	// the reconcilers.workers key of the process.
+	Workers int
 }
 
 // Manager runs the reconcilers of one process. In the controller it also
@@ -560,11 +566,15 @@ func (r *runner) term(
 			go r.every(ctx, src.Every, func() { q.add(Tick) })
 		}
 	}
-	if r.def.Resync > 0 {
-		go r.every(ctx, r.def.Resync, func() { r.requeue(q) })
+	resync := r.m.cfg.Resync
+	if r.def.OwnResync {
+		resync = r.def.Resync
+	}
+	if resync > 0 {
+		go r.every(ctx, resync, func() { r.requeue(q) })
 	}
 	var wg sync.WaitGroup
-	for range max(r.def.Workers, 1) {
+	for range max(cmp.Or(r.def.Workers, r.m.cfg.Workers), 1) {
 		wg.Go(func() { r.work(ctx, q, leader) })
 	}
 	r.writeStatus(ctx, leader)

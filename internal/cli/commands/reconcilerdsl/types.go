@@ -57,7 +57,7 @@ type GetOutput struct {
 	Kind      string   `                   json:"kind"`
 	Process   string   `                   json:"process"`
 	Mode      string   `                   json:"mode"`
-	Workers   int      `                   json:"workers"`
+	Workers   string   `                   json:"workers"`
 	Resync    string   `                   json:"resync"`
 	Deadline  string   `                   json:"deadline,omitempty" none:"none"`
 	NoPause   bool     `                   json:"no_pause"`

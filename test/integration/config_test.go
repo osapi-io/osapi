@@ -120,6 +120,26 @@ func (s *ConfigSuite) TestDefaults() {
 			key:     "crypto.suite",
 			wantOut: `"hybrid"`,
 		},
+		{
+			name:    "when no file sets it, the runtime of a root call is its default",
+			key:     "agent.broker.runtime",
+			wantOut: `"5m"`,
+		},
+		{
+			name:    "when no file sets it, the resync of a reconciler of the controller is its default",
+			key:     "controller.reconcilers.resync",
+			wantOut: `"10m"`,
+		},
+		{
+			name:    "when no file sets it, the workers of a reconciler of the agent are its default",
+			key:     "agent.reconcilers.workers",
+			wantOut: `1`,
+		},
+		{
+			name:    "when no file sets it, the resync of a reconciler of NATS is its default",
+			key:     "nats.server.reconcilers.resync",
+			wantOut: `"10m"`,
+		},
 	}
 
 	for _, tt := range tests {

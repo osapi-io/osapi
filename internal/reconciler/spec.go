@@ -91,7 +91,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Resync(interval)",
-			Does: "Puts each key that the sources saw in the queue again at the interval, so that a missed event does not stay missed. The default is ten minutes. Zero is no resync.",
+			Does: "Puts each key that the sources saw in the queue again at the interval, so that a missed event does not stay missed. Zero is no resync. With no Resync, the interval is the reconcilers.resync key of the process, such as controller.reconcilers.resync.",
 			When: "When a state can change with no event in a bucket, such as a state on a host.",
 		},
 		{
@@ -127,7 +127,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Workers(n)",
-			Does: "Reconciles n keys at the same time. The default is one. A key never runs in two workers.",
+			Does: "Reconciles n keys at the same time. A key never runs in two workers. With no Workers, n is the reconcilers.workers key of the process, such as controller.reconcilers.workers.",
 			When: "When a reconcile waits for an agent, and the reconciler has many keys.",
 		},
 		{

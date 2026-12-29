@@ -172,6 +172,7 @@ func (s *ServerPublicTestSuite) server(
 		Record:      func(e privileged.Entry) { s.entries = append(s.entries, e) },
 		Grace:       time.Millisecond,
 		ReadTimeout: privileged.RequestTimeout,
+		Runtime:     5 * time.Minute,
 	}
 }
 

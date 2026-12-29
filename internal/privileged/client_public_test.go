@@ -81,6 +81,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	srv := &privileged.Server{
 		ReadTimeout: privileged.RequestTimeout,
 		Grace:       privileged.StopGrace,
+		Runtime:     5 * time.Minute,
 		Platform:    behavior.PlatformDebian,
 		AgentUID:    uint32(os.Getuid()),
 		Enabled:     s.enabled,
