@@ -489,12 +489,12 @@ func (r *Runner) follow(
 	}
 }
 
-// deliver sends msgs to s until the sink takes them, then acks the batch. A delivery that fails is tried again after a wait that
-// doubles. The controller keeps the batch while it waits, so no later batch
-// goes to the sink first. It holds the batch and the pin at each try and at
-// each part of the wait, so NATS gives the batch and the entries after it to
-// no other controller. When ctx ends, NATS gives the batch again after its
-// ack wait.
+// deliver sends msgs to s until the sink takes them, then acks the batch. A
+// delivery that fails is tried again after a wait that doubles. The
+// controller keeps the batch while it waits, so no later batch goes to the
+// sink first. It holds the batch and the pin at each try and at each part of
+// the wait, so NATS gives the batch and the entries after it to no other
+// controller. When ctx ends, NATS gives the batch again after its ack wait.
 func (r *Runner) deliver(
 	ctx context.Context,
 	s *sink,
