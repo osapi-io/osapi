@@ -39,7 +39,6 @@ Install osapi on the hosts of a cluster file over SSH.
 | ----------- | ------------------------------------------------------- |
 | Method      | validate                                                |
 | Description | Check a cluster file before osapi cluster apply runs it |
-| Refuses     | no cluster file                                         |
 
 ### Flags (1)
 

@@ -235,7 +235,6 @@ var Group = command.Register(command.Define(
 		Example("--file osapi-cluster.yaml --json", "A file whose config of a host breaks two rules "+
 			"exits 1.").
 		Prints(sampleInvalid).
-		Fails("no cluster file", ValidateInput{File: "missing.yaml"}).
 		Handle(Validate),
 	command.Method[ResetInput, ResetOutput]("reset").
 		Short("Remove osapi from each host of a cluster file").
