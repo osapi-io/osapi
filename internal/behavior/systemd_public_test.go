@@ -428,14 +428,14 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		{
 			name: "when the groups, settings and capabilities are valid",
 			b: rootBehavior(behavior.Groups("systemd-journal"),
-				behavior.Root("docker", "ps").RootEquivalent(),
+				behavior.Root("docker", "ps").WritesNothing().RootEquivalent(),
 				behavior.Relaxes(behavior.ProtectHome),
 				signalStep()),
 		},
 		{
 			name: "when a group gives root",
 			b: rootBehavior(behavior.Groups("docker"),
-				behavior.Root("docker", "ps").RootEquivalent()),
+				behavior.Root("docker", "ps").WritesNothing().RootEquivalent()),
 			want: []string{"the group docker gives root without the broker"},
 		},
 		{
@@ -461,7 +461,7 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		{
 			name: "when NoNewPrivileges is off on a RootEquivalent behavior",
 			b: rootBehavior(behavior.Relaxes(behavior.NoNewPrivileges),
-				behavior.Root("docker", "ps").RootEquivalent()),
+				behavior.Root("docker", "ps").WritesNothing().RootEquivalent()),
 		},
 		{
 			name: "when a step relaxes a setting of the sandbox",
@@ -489,47 +489,59 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when a call that is not RootEquivalent relaxes NoNewPrivileges",
-			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
-				Relaxes(behavior.NoNewPrivileges)),
+			b: rootBehavior(
+				behavior.Root("ip", "link", "show").WritesNothing().Needs("CAP_NET_ADMIN").
+					Relaxes(behavior.NoNewPrivileges),
+			),
 			want: []string{
 				"ip: it relaxes NoNewPrivileges, which only a RootEquivalent call",
 			},
 		},
 		{
 			name: "when a RootEquivalent call relaxes NoNewPrivileges",
-			b: rootBehavior(behavior.Root("docker", "ps").RootEquivalent().
+			b: rootBehavior(behavior.Root("docker", "ps").WritesNothing().RootEquivalent().
 				Relaxes(behavior.NoNewPrivileges)),
 		},
 		{
 			name: "when a call relaxes a setting that a transient unit does not turn off",
-			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
-				Relaxes("ProtectProc")),
+			b: rootBehavior(
+				behavior.Root("ip", "link", "show").WritesNothing().Needs("CAP_NET_ADMIN").
+					Relaxes("ProtectProc"),
+			),
 			want: []string{`ip: it relaxes "ProtectProc", which is not a setting`},
 		},
 		{
 			name: "when a call that is not RootEquivalent relaxes ProtectSystem",
-			b: rootBehavior(behavior.Root("ip", "link", "show").Needs("CAP_NET_ADMIN").
-				Relaxes(behavior.ProtectSystem)),
+			b: rootBehavior(
+				behavior.Root("ip", "link", "show").WritesNothing().Needs("CAP_NET_ADMIN").
+					Relaxes(behavior.ProtectSystem),
+			),
 			want: []string{"ip: it relaxes ProtectSystem, which only a RootEquivalent call"},
 		},
 		{
 			name: "when a call runs as a user of the host",
-			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("_chrony")),
+			b: rootBehavior(
+				behavior.Root("chronyc", "reload", "sources").WritesNothing().As("_chrony"),
+			),
 		},
 		{
 			name: "when a call runs as root by name",
-			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("root")),
+			b: rootBehavior(
+				behavior.Root("chronyc", "reload", "sources").WritesNothing().As("root"),
+			),
 			want: []string{`chronyc: As("root") is the default; remove it`},
 		},
 		{
 			name: "when a call runs as a user that is not a user name",
-			b:    rootBehavior(behavior.Root("chronyc", "reload", "sources").As("Chrony!")),
+			b: rootBehavior(
+				behavior.Root("chronyc", "reload", "sources").WritesNothing().As("Chrony!"),
+			),
 			want: []string{`chronyc: the user "Chrony!" is not a user name`},
 		},
 		{
 			name: "when a call needs a capability that is not a capability name",
 			b: rootBehavior(
-				behavior.Root("useradd", "x").RootEquivalent().Needs("chown"),
+				behavior.Root("useradd", "x").WritesNothing().RootEquivalent().Needs("chown"),
 			),
 			want: []string{`the call useradd needs "chown", which is not a capability name`},
 		},
@@ -538,7 +550,8 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 			b: rootBehavior(
 				behavior.Root("useradd", "x").RootEquivalent().Writes("etc/passwd"),
 			),
-			want: []string{`the call useradd writes "etc/passwd", which is not an absolute path`},
+			want: []string{`useradd: it writes "etc/passwd", which is not "*" or an absolute ` +
+				`path.Match pattern`},
 		},
 		{
 			name: "when a capability is not a capability name",
@@ -586,8 +599,8 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when two calls have one name",
-			b: rootBehavior(behavior.Root("netplan", "apply").Named("apply"),
-				behavior.Root("netplan", "generate").Named("apply")),
+			b: rootBehavior(behavior.Root("netplan", "apply").WritesNothing().Named("apply"),
+				behavior.Root("netplan", "generate").WritesNothing().Named("apply")),
 			want: []string{"two calls are named apply"},
 		},
 	}
@@ -609,7 +622,7 @@ func (s *SystemdPublicTestSuite) TestProblems() {
 
 func (s *SystemdPublicTestSuite) TestAdminProblems() {
 	rooted := behavior.Define("rooted", "Rooted", behavior.Node, onLinux,
-		behavior.Root("netplan", "apply"))
+		behavior.Root("netplan", "apply").WritesNothing())
 	user := func(opts ...behavior.Option) *behavior.Behavior {
 		return behavior.Define("user", "User", append([]behavior.Option{
 			behavior.Node, onLinux, behavior.Requires(rooted),
@@ -651,7 +664,7 @@ func (s *SystemdPublicTestSuite) TestAdminProblems() {
 		{
 			name: "when the behavior is internal, the behaviors that use it carry the mark",
 			b: behavior.Define("inner", "Inner", behavior.Node, behavior.Internal, onLinux,
-				behavior.Root("netplan", "apply"),
+				behavior.Root("netplan", "apply").WritesNothing(),
 				behavior.Write("update", set).Describe("Set")),
 		},
 		{
@@ -694,8 +707,8 @@ func cycle() *behavior.Behavior {
 // root-equivalent call, run, which a behavior can use.
 var rootSteps = behavior.Define("rootsteps", "Root steps", behavior.Node, behavior.Internal,
 	onLinux,
-	behavior.Privileged("set", signal).RootEquivalent(),
-	behavior.Root("docker", "ps").Named("run").RootEquivalent())
+	behavior.Privileged("set", signal).WritesNothing().RootEquivalent(),
+	behavior.Root("docker", "ps").WritesNothing().Named("run").RootEquivalent())
 
 // rootRead is a behavior with a root-equivalent read step, which each
 // behavior that requires it is granted.
@@ -709,7 +722,7 @@ var usedFiles = behavior.Define("usedfiles", "Used files", behavior.Node, behavi
 	onLinux,
 	behavior.Privileged("write", signal).Writes("/etc/x"),
 	behavior.Privileged("list", signal).Read(),
-	behavior.Root("netplan", "apply").Named("apply"))
+	behavior.Root("netplan", "apply").WritesNothing().Named("apply"))
 
 func (s *SystemdPublicTestSuite) TestRequester() {
 	tests := []struct {

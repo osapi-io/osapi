@@ -1209,8 +1209,13 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 		},
 		{
 			name: "when RootOnPlatform names a platform that is not known",
-			b: behavior.Define("sysctl", "x", behavior.Node, onLinux,
-				behavior.RootOnPlatform("debain", "update-ca-certificates", behavior.NoArgs),
+			b: behavior.Define(
+				"sysctl",
+				"x",
+				behavior.Node,
+				onLinux,
+				behavior.RootOnPlatform("debain", "update-ca-certificates", behavior.NoArgs).
+					WritesNothing(),
 				behavior.Read("get", get).Describe("Get"),
 			),
 			wantRules: []string{behavior.RulePlatform},

@@ -403,12 +403,6 @@ func systemdProblems(
 					"capability name such as CAP_KILL", sc.Program, c))
 			}
 		}
-		for _, p := range sc.WritePaths {
-			if !strings.HasPrefix(p, "/") {
-				out = append(out, fmt.Sprintf("the call %s writes %q, which is not an "+
-					"absolute path", sc.Program, p))
-			}
-		}
 	}
 
 	out = append(out, nameProblems(b)...)

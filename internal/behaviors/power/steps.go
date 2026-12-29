@@ -53,7 +53,8 @@ func step() *behavior.PrivilegedStep {
 		Arg("minutes", `[0-9]{1,5}`).
 		// After --, so shutdown never reads it as an option.
 		Data("message", MaxMessage).
-		Runs("shutdown")
+		Runs("shutdown").
+		WritesNothing()
 }
 
 // shutdownStep runs shutdown as root. -- ends the options, so a message

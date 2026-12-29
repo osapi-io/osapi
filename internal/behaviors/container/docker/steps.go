@@ -130,6 +130,7 @@ func steps() []behavior.Option {
 			// docker create pulls an image that the host does not have, and a
 			// large image on a slow link takes more than 5 minutes.
 			MaxRuntime(30 * time.Minute).
+			WritesNothing().
 			RootEquivalent(),
 		behavior.Privileged("exec", execStep).
 			Describe("Run a command in a container with docker exec").
@@ -138,6 +139,7 @@ func steps() []behavior.Option {
 			Data("command", maxWord).
 			Data("env", maxEnv).Secret().
 			Runs("docker").
+			WritesNothing().
 			RootEquivalent(),
 	}
 }

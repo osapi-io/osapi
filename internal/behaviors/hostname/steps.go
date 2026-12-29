@@ -39,7 +39,8 @@ func step() *behavior.PrivilegedStep {
 	return behavior.Privileged("set", setStep).
 		Describe("Set the static hostname with hostnamectl set-hostname").
 		Arg("name", `[A-Za-z0-9][A-Za-z0-9.-]{0,252}`).
-		Runs("hostnamectl")
+		Runs("hostnamectl").
+		WritesNothing()
 }
 
 // setStep sets the static hostname, as root.

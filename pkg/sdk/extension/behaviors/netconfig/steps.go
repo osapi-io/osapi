@@ -100,7 +100,8 @@ const jobPattern = `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 func checkpointStep() behavior.Option {
 	return behavior.Privileged(rescue.CheckpointStep, destroyCheckpoint).
 		Describe("Destroy the checkpoint of NetworkManager of a confirmed change").
-		Arg("job", jobPattern)
+		Arg("job", jobPattern).
+		WritesNothing()
 }
 
 // destroyCheckpoint destroys the checkpoint of the change of in.Job, as root.

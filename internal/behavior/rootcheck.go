@@ -99,6 +99,10 @@ func rootProblems(
 		for _, msg := range c.problems() {
 			add(c.Method, "%s: %s", c.Program, msg)
 		}
+		all := slices.Contains(slices.Concat(b.Relaxed, c.Relaxed), ProtectSystem)
+		for _, msg := range writeProblems(c.WritePaths, c.NoWrites, all) {
+			add(c.Method, "%s: %s", c.Program, msg)
+		}
 		for _, p := range c.ReadPaths {
 			if writes(b.Writes, p) {
 				add(c.Method, "%s: it reads %s, which the behavior writes; root would then "+
@@ -119,9 +123,43 @@ func rootProblems(
 		for _, msg := range s.problems() {
 			add("", "the step %s: %s", s.Name, msg)
 		}
+		if s.ReadOnly {
+			continue
+		}
+		all := slices.Contains(slices.Concat(b.Relaxed, s.Relaxed), ProtectSystem)
+		for _, msg := range writeProblems(s.WritePaths, s.NoWrites, all) {
+			add("", "the step %s: %s", s.Name, msg)
+		}
 	}
 
 	return problems
+}
+
+// writeProblems are the problems of what a call or a write step declares
+// that it writes: patterns of Writes, none with WritesNothing, or each file
+// with all, Relaxes(ProtectSystem). The domain of a call is made from it, so
+// a call that declares nothing is an error, not a call that writes nothing.
+func writeProblems(
+	patterns []string,
+	none bool,
+	all bool,
+) []string {
+	var out []string
+	switch {
+	case len(patterns) == 0 && !none && !all:
+		out = append(out, "it declares no writes; name each file that it writes itself "+
+			"with .Writes(paths...), or declare .WritesNothing()")
+	case len(patterns) > 0 && none:
+		out = append(out, "it declares Writes and WritesNothing; keep one")
+	}
+	for _, p := range patterns {
+		if _, err := path.Match(p, "/"); p != "*" && (err != nil || !strings.HasPrefix(p, "/")) {
+			out = append(out, fmt.Sprintf("it writes %q, which is not \"*\" or an absolute "+
+				"path.Match pattern", p))
+		}
+	}
+
+	return out
 }
 
 // writes reports whether one of patterns covers path or a path under it.

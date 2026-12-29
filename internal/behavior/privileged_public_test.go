@@ -460,8 +460,10 @@ func (s *PrivilegedPublicTestSuite) TestProblems() {
 		{name: "when each step keeps the rule", b: rootBehavior(signalStep())},
 		{
 			name: "when a field is a list",
-			b: rootBehavior(behavior.Privileged("exec",
-				func(context.Context, string, listIn) (int, error) { return 0, nil }).
+			b: rootBehavior(behavior.Privileged(
+				"exec",
+				func(context.Context, string, listIn) (int, error) { return 0, nil },
+			).WritesNothing().
 				Arg("words", `[a-z]{1,4}`).Data("env", 8)),
 		},
 		{
@@ -484,7 +486,11 @@ func (s *PrivilegedPublicTestSuite) TestProblems() {
 		},
 		{
 			name: "when two steps have one name, and a name is not a word",
-			b:    rootBehavior(signalStep(), signalStep(), behavior.Privileged("Bad_Name", signal)),
+			b: rootBehavior(
+				signalStep(),
+				signalStep(),
+				behavior.Privileged("Bad_Name", signal).WritesNothing(),
+			),
 			want: []string{
 				"the step signal is declared twice",
 				"the step Bad_Name: the field Plain has no Arg, so root does not check it",
@@ -497,11 +503,35 @@ func (s *PrivilegedPublicTestSuite) TestProblems() {
 			},
 		},
 		{
+			name: "when a write step declares no writes, both, or a path that is not absolute",
+			b: rootBehavior(
+				behavior.Privileged("none", signal).Arg("pid", `[0-9]+`).Arg("signal", `TERM`).
+					Arg("body", `x`).Arg("hash", `x`).Arg("Plain", `x`),
+				behavior.Privileged("both", signal).Arg("pid", `[0-9]+`).Arg("signal", `TERM`).
+					Arg("body", `x`).Arg("hash", `x`).Arg("Plain", `x`).
+					Writes("/run/x").WritesNothing(),
+				behavior.Privileged("rel", signal).Arg("pid", `[0-9]+`).Arg("signal", `TERM`).
+					Arg("body", `x`).Arg("hash", `x`).Arg("Plain", `x`).Writes("run/x", "/[x"),
+				behavior.Privileged("all", signal).Arg("pid", `[0-9]+`).Arg("signal", `TERM`).
+					Arg("body", `x`).Arg("hash", `x`).Arg("Plain", `x`).
+					Relaxes(behavior.ProtectSystem).RootEquivalent(),
+			),
+			want: []string{
+				"the step none: it declares no writes; name each file that it writes itself " +
+					"with .Writes(paths...), or declare .WritesNothing()",
+				"the step both: it declares Writes and WritesNothing; keep one",
+				`the step rel: it writes "run/x", which is not "*" or an absolute path.Match ` +
+					`pattern`,
+				`the step rel: it writes "/[x", which is not "*" or an absolute path.Match ` +
+					`pattern`,
+			},
+		},
+		{
 			name: "when the input is not a struct",
 			b: rootBehavior(
 				behavior.Privileged("n", func(context.Context, string, int) (int, error) {
 					return 0, nil
-				}),
+				}).WritesNothing(),
 			),
 			want: []string{"the step n: the input is a int, not a struct"},
 		},
@@ -510,7 +540,7 @@ func (s *PrivilegedPublicTestSuite) TestProblems() {
 			b: rootBehavior(
 				behavior.Privileged("m", func(context.Context, string, mapIn) (int, error) {
 					return 0, nil
-				}).Arg("m", "(").Arg("x", "").Refuses("["),
+				}).WritesNothing().Arg("m", "(").Arg("x", "").Refuses("["),
 			),
 			want: []string{
 				"the step m: the Arg m: error parsing regexp: missing closing ): `(`",

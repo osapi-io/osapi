@@ -103,6 +103,16 @@ func (c *RootCall) Writes(
 	return c
 }
 
+// WritesNothing declares that the program writes no file itself, such as
+// systemctl, which asks systemd to write. Each call declares Writes,
+// WritesNothing or Relaxes(ProtectSystem): the domain of the call on the
+// host lets it write only what it declares.
+func (c *RootCall) WritesNothing() *RootCall {
+	c.c.WritesNothing()
+
+	return c
+}
+
 // Needs declares the capabilities that the call needs as root, such as
 // CAP_KILL.
 func (c *RootCall) Needs(

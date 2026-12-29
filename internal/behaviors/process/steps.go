@@ -64,7 +64,8 @@ func step() *behavior.PrivilegedStep {
 			"process of the host, such as sshd, journald or dbus").
 		Arg("pid", `[0-9]{1,10}`).
 		Arg("signal", `TERM|KILL|HUP|INT|USR1|USR2`).
-		Needs("CAP_KILL")
+		Needs("CAP_KILL").
+		WritesNothing()
 }
 
 // signalStep sends the signal as root. It refuses each PID below 2 on each

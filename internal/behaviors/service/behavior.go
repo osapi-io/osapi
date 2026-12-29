@@ -175,13 +175,17 @@ var Behavior = behavior.Register(behavior.Define(
 	// Each call acts on a service that osapi deployed only: a unit named
 	// osapi-<name>.service. A service runs as root, so each call is root
 	// equivalent.
-	behavior.Root("systemctl", "daemon-reload").Named("daemon-reload").RootEquivalent(),
-	behavior.Root("systemctl", "disable", "--now", unitArg).Named("disable").RootEquivalent(),
+	behavior.Root("systemctl", "daemon-reload").Named("daemon-reload").RootEquivalent().
+		WritesNothing(),
+	behavior.Root("systemctl", "disable", "--now", unitArg).Named("disable").RootEquivalent().
+		WritesNothing(),
 	behavior.Root("systemctl",
 		behavior.OneOf("start", "stop", "restart", "enable", "disable"), unitArg).
 		Named("action").
-		RootEquivalent(),
-	behavior.Root("systemctl", "stop", instanceArg).Named("stop-instance").RootEquivalent(),
+		RootEquivalent().
+		WritesNothing(),
+	behavior.Root("systemctl", "stop", instanceArg).Named("stop-instance").RootEquivalent().
+		WritesNothing(),
 	behavior.Read("list", List).
 		Describe("List the services of the host").
 		Explain("Lists each service of the host, with its state, whether it "+

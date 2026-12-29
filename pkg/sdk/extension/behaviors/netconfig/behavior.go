@@ -234,20 +234,24 @@ var Behavior = behavior.Register(behavior.Define(
 	// The rescue of a pending change runs in a unit of root that osapi
 	// install writes. The agent starts and stops the instance of one job,
 	// named by its lowercase UUID.
-	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start"),
-	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop"),
+	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start").
+		WritesNothing(),
+	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop").
+		WritesNothing(),
 	// The check of a new config runs in a unit of root too.
 	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "start", rescue.UnitArg(rescue.CheckTemplate)).
-		Named("check"),
+		Named("check").
+		WritesNothing(),
 	// netplan apply leaves the link of a dummy after its config goes.
 	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(ifaceArg...)).
 		Named("link-delete").
-		Needs("CAP_NET_ADMIN"),
+		Needs("CAP_NET_ADMIN").
+		WritesNothing(),
 	// nmcli talks to NetworkManager on the system bus, which makes each
 	// change: load reads one keyfile of osapi, and up activates its profile.
 	behavior.RootOnPlatform(behavior.PlatformLinux, "nmcli", "connection", "load",
 		behavior.Arg(append(append([]behavior.Segment{behavior.Lit(NetworkManagerDir + "/osapi-")},
-			ifaceArg...), behavior.Lit(".nmconnection"))...)).Named("load"),
+			ifaceArg...), behavior.Lit(".nmconnection"))...)).Named("load").WritesNothing(),
 	behavior.RootOnPlatform(
 		behavior.PlatformLinux,
 		"nmcli",
@@ -256,7 +260,7 @@ var Behavior = behavior.Register(behavior.Define(
 		"id",
 		behavior.Arg(
 			append([]behavior.Segment{behavior.Lit("osapi-")}, ifaceArg...)...),
-	).Named("up"),
+	).Named("up").WritesNothing(),
 	behavior.Relaxes(behavior.ProtectKernelTunables),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "netplan"),
 	behavior.RunsOnPlatform(behavior.PlatformLinux, "nmcli"),

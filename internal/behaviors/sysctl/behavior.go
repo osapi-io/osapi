@@ -119,8 +119,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// A write of a network parameter that can cut the host off is a pending
 	// change, as a change of netconfig is: the agent starts the rescue unit
 	// of its job, and the confirm stops it.
-	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start"),
-	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop"),
+	behavior.Root("systemctl", "start", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-start").
+		WritesNothing(),
+	behavior.Root("systemctl", "stop", rescue.UnitArg(rescue.TemplateUnit)).Named("rescue-stop").
+		WritesNothing(),
 	behavior.API,
 	behavior.Area(types.AreaConfig),
 	behavior.CLI,

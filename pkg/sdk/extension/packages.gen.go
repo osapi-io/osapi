@@ -474,7 +474,7 @@ func Packages() []PackageSpec {
 			Name: "Method.ReadsNothing",
 		}, {
 			Decl: "func (*Method).Root(program string, args ...any) *Method",
-			Doc:  "Root declares a program that the method runs as root, and the exact shape of its arguments: each one a string, a Segment or an Arg. The root broker of the agent runs the program only with arguments of that shape: Root(\"timedatectl\", \"set-timezone\", behavior.Arg( behavior.Class(\"[A-Za-z0-9_+]\", 1), behavior.Class(\"[A-Za-z0-9_+/-]\", 0, 31)))",
+			Doc:  "Root declares a program that the method runs as root, and the exact shape of its arguments: each one a string, a Segment or an Arg. The call writes no file itself; RootCall takes a call that writes. The root broker of the agent runs the program only with arguments of that shape: Root(\"timedatectl\", \"set-timezone\", behavior.Arg( behavior.Class(\"[A-Za-z0-9_+]\", 1), behavior.Class(\"[A-Za-z0-9_+/-]\", 0, 31)))",
 			Kind: "method",
 			Name: "Method.Root",
 		}, {
@@ -713,6 +713,11 @@ func Packages() []PackageSpec {
 			Kind: "method",
 			Name: "PrivilegedStep.Writes",
 		}, {
+			Decl: "func (*PrivilegedStep).WritesNothing() *PrivilegedStep",
+			Doc:  "WritesNothing declares that the step writes no file, such as a signal of a process. Each step that is not a read step declares Writes, WritesNothing or Relaxes(ProtectSystem).",
+			Kind: "method",
+			Name: "PrivilegedStep.WritesNothing",
+		}, {
 			Decl: "type Relax string",
 			Doc:  "Relax is a setting of the sandbox of the agent that a behavior turns off for each of its calls and steps. The privileges page names the cost of each.",
 			Kind: "type",
@@ -827,6 +832,11 @@ func Packages() []PackageSpec {
 			Doc:  "Writes declares the files that the program writes itself, such as /etc/passwd for useradd. The unit of the call keeps each other path read-only, also for root.",
 			Kind: "method",
 			Name: "RootCall.Writes",
+		}, {
+			Decl: "func (*RootCall).WritesNothing() *RootCall",
+			Doc:  "WritesNothing declares that the program writes no file itself, such as systemctl, which asks systemd to write. Each call declares Writes, WritesNothing or Relaxes(ProtectSystem): the domain of the call on the host lets it write only what it declares.",
+			Kind: "method",
+			Name: "RootCall.WritesNothing",
 		}, {
 			Decl: "type RootRunner interface {\n\tRunRoot(\n\t\tctx context.Context,\n\t\tbehavior string,\n\t\tprogram string,\n\t\targs []string,\n\t\tstdin string,\n\t) (stdout string, stderr string, exitCode int, err error)\n}",
 			Doc:  "RootRunner runs one call of a behavior as root, that Root declares.",

@@ -121,10 +121,14 @@ var Behavior = behavior.Register(behavior.Define(
 	// The docker command changes its SELinux domain to reach the socket of
 	// the daemon on Fedora and openSUSE, which NoNewPrivileges=yes stops.
 	behavior.Relaxes(behavior.NoNewPrivileges),
-	behavior.Root("docker", "rm", "-f", shapeName).RootEquivalent(),
-	behavior.Root("docker", "start", shapeName).RootEquivalent(),
-	behavior.Root("docker", "stop", shapeName).RootEquivalent(),
-	behavior.Root("docker", "stop", "-t", shapeTimeout, shapeName).RootEquivalent(),
+	behavior.Root("docker", "rm", "-f", shapeName).RootEquivalent().
+		WritesNothing(),
+	behavior.Root("docker", "start", shapeName).RootEquivalent().
+		WritesNothing(),
+	behavior.Root("docker", "stop", shapeName).RootEquivalent().
+		WritesNothing(),
+	behavior.Root("docker", "stop", "-t", shapeTimeout, shapeName).RootEquivalent().
+		WritesNothing(),
 	behavior.Runs("docker"),
 	behavior.Options(steps()...),
 	behavior.Read("list", List).

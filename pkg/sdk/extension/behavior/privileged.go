@@ -125,6 +125,15 @@ func (s *PrivilegedStep) Writes(
 	return s
 }
 
+// WritesNothing declares that the step writes no file, such as a signal of
+// a process. Each step that is not a read step declares Writes,
+// WritesNothing or Relaxes(ProtectSystem).
+func (s *PrivilegedStep) WritesNothing() *PrivilegedStep {
+	s.s.WritesNothing()
+
+	return s
+}
+
 // Runs declares the programs that the step runs as root.
 func (s *PrivilegedStep) Runs(
 	programs ...string,

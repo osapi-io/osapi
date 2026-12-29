@@ -124,10 +124,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Writes("/run/chrony/*"),
 	// chronyc reload sources reads a directory of sources only. On SUSE and
 	// the RHEL family, chrony reads confDir at its start only.
-	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "reset-failed", "chronyd"),
-	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "reset-failed", "chronyd"),
-	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "restart", "chronyd"),
-	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "restart", "chronyd"),
+	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "reset-failed", "chronyd").
+		WritesNothing(),
+	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "reset-failed", "chronyd").
+		WritesNothing(),
+	behavior.RootOnPlatform(behavior.PlatformSUSE, "systemctl", "restart", "chronyd").
+		WritesNothing(),
+	behavior.RootOnPlatform(behavior.PlatformLinux, "systemctl", "restart", "chronyd").
+		WritesNothing(),
 	behavior.Writes(debSourcesFile, confFile, chronyConf),
 	// Root adds the confdir line to the config of the RHEL family.
 	confdirStep(),

@@ -74,6 +74,15 @@ func (s *RootPublicTestSuite) TestRoot() {
 			},
 		},
 		{
+			name: "when a call writes nothing itself",
+			opts: []behavior.Option{behavior.Root("systemctl", "daemon-reload").WritesNothing()},
+			validateFunc: func(def *internalbehavior.Behavior) {
+				s.Require().Len(def.RootCalls, 1)
+				s.True(def.RootCalls[0].NoWrites)
+				s.Empty(def.RootCalls[0].WritePaths)
+			},
+		},
+		{
 			name: "when a call is for one platform",
 			opts: []behavior.Option{behavior.RootOnPlatform(behavior.PlatformDebian,
 				"update-ca-certificates")},

@@ -89,12 +89,14 @@ func steps() []behavior.Option {
 			Runs("docker").
 			// A large image on a slow link takes more than 5 minutes.
 			MaxRuntime(30 * time.Minute).
+			WritesNothing().
 			RootEquivalent(),
 		behavior.Privileged("remove", removeStep).
 			Describe("Remove an image with docker rmi, with -f when force is set").
 			Arg("image", stepImage).
 			Arg("force", `true|false`).
 			Runs("docker").
+			WritesNothing().
 			RootEquivalent(),
 	}
 }
