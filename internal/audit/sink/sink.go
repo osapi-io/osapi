@@ -560,9 +560,12 @@ func (r *Runner) hold(
 		//nolint:errcheck // a mark that fails ends at the ack wait: NATS gives the batch again
 		_ = m.InProgress()
 	}
-	//nolint:errcheck // a pull that fails gives no entry: the next hold pulls again
-	pulled, _ := r.opts.NATS.ConsumerFetch(ctx, r.opts.Stream, consumerName(s.name),
+	pulled, err := r.opts.NATS.ConsumerFetch(ctx, r.opts.Stream, consumerName(s.name),
 		max(r.batch-len(msgs), 1), holdWait, group)
+	if err != nil {
+		r.log.Debug("a pull of an audit sink that holds a batch failed",
+			slog.String("sink", s.name), slog.String("error", err.Error()))
+	}
 	var more []jetstream.Msg
 	for _, m := range pulled {
 		// An entry at or before last is one of msgs that NATS gave again.

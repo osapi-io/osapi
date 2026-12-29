@@ -694,7 +694,8 @@ func (s *SinkPublicTestSuite) TestStart() {
 			run: func(*gomock.Controller) {
 				h := newHookServer(s.T(), func(int) int { return http.StatusServiceUnavailable })
 				nc := s.client("osapi")
-				r := s.runnerOn(nc, "", settings(h.spec("siem")), nil, nil, nil)
+				var log lockedBuffer
+				r := s.runnerOn(nc, "", settings(h.spec("siem")), nil, &log, nil)
 				s.publish(1)
 				s.Require().NoError(r.Start(context.Background()))
 				s.Eventually(
@@ -711,6 +712,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 					20*time.Millisecond,
 				)
 				r.Stop()
+				s.Contains(log.String(), "a pull of an audit sink that holds a batch failed")
 			},
 		},
 		{
