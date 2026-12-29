@@ -62,7 +62,7 @@ describe("DeadLetterPage", () => {
     expect(getDeadLetter.mock.calls[0][0]).toBe(654);
     expect(screen.getByText("_any")).toBeTruthy();
     expect(screen.getByText("agent did not answer")).toBeTruthy();
-    expect(screen.getByText("gone")).toBeTruthy();
+    expect(screen.getByText("-")).toBeTruthy();
     // The job store does not have the job, so it is no link.
     expect(screen.queryByRole("link", { name: new RegExp(jobID) })).toBeNull();
     expect(

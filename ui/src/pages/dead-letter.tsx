@@ -112,7 +112,7 @@ function DeadLetterView({ dl }: { dl: DeadLetter }) {
           ],
           ["Error", dl.error || "-"],
           ["Job", job],
-          ["Job status", dl.job_status || "gone"],
+          ["Job status", dl.job_status || "-"],
           ["Deliveries", String(dl.deliveries)],
           ["Consumer", dl.consumer],
           ["Time", formatTime(dl.time)],
