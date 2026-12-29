@@ -913,9 +913,10 @@ func (s *LinuxPublicTestSuite) TestServices() {
 // time. A service that dies at once, or that systemd restarts after its
 // process ended, fails the action with its state and the newest lines of
 // its journal. A service that stays up, or that fails only after the settle
-// time, passes. A timer is not watched. reads are what systemctl
-// list-units prints for the unit, one read each: before the action, each
-// read of the watch, then the read of its result.
+// time, passes. A job that is cancelled during the watch stops with its
+// error and reads no journal. A timer is not watched. reads are what
+// systemctl list-units prints for the unit, one read each: before the
+// action, each read of the watch, then the read of its result.
 func (s *LinuxPublicTestSuite) TestSettle() {
 	const (
 		dead    = "osapi-app.service loaded inactive dead App\n"
@@ -932,6 +933,7 @@ func (s *LinuxPublicTestSuite) TestSettle() {
 		settle       string
 		reads        []string
 		journalErr   error
+		cancelled    bool
 		validateFunc func(changed bool, err error, journalRead bool)
 	}{
 		{
@@ -992,6 +994,19 @@ func (s *LinuxPublicTestSuite) TestSettle() {
 				s.EqualError(err, "osapi-app.service did not stay up: it is failed, "+
 					"and its journal: exit status 1")
 				s.True(journalRead)
+			},
+		},
+		{
+			name:      "when the job is cancelled during the watch, the start stops",
+			action:    "start",
+			settle:    "300ms",
+			cancelled: true,
+			// The read before the action: the watch stops before its first read.
+			reads: []string{dead},
+			validateFunc: func(changed bool, err error, journalRead bool) {
+				s.ErrorIs(err, context.Canceled)
+				s.False(changed)
+				s.False(journalRead)
 			},
 		},
 		{
@@ -1065,7 +1080,12 @@ func (s *LinuxPublicTestSuite) TestSettle() {
 				})
 			s.Require().NoError(err)
 
-			changed, err := p.(service.Provider).Act(context.Background(), tc.action, name)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.cancelled {
+				cancel()
+			}
+			changed, err := p.(service.Provider).Act(ctx, tc.action, name)
 
 			tc.validateFunc(changed, err, journalRead)
 		})
