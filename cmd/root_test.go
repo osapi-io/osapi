@@ -744,6 +744,8 @@ func (binary) Command(
 		}
 		words = append(words, a)
 	}
+	// Cobra adds help when the tree runs, and Command does not run it.
+	rootCmd.InitDefaultHelpCmd()
 	c, rest, err := rootCmd.Find(words)
 	if err != nil {
 		return "", err
@@ -754,11 +756,15 @@ func (binary) Command(
 	if err := c.ValidateArgs(rest); err != nil {
 		return "", err
 	}
-	// Command does not run help, so it checks the topic of help itself.
-	if c.CommandPath() == "osapi help" {
-		if t, left, err := rootCmd.Find(rest); err != nil || len(left) > 0 || t == rootCmd {
+	path := c.CommandPath()
+	// help gives the page of a command, so the agent must know the command
+	// first. Command does not run help, so it checks the topic itself.
+	if path == "osapi help" && len(rest) > 0 {
+		t, left, err := rootCmd.Find(rest)
+		if err != nil || len(left) > 0 {
 			return "", fmt.Errorf("help has no topic %s", strings.Join(rest, " "))
 		}
+		path = t.CommandPath()
 	}
 	for i, a := range args {
 		// A - alone is the value of the flag before it: standard input.
@@ -781,7 +787,7 @@ func (binary) Command(
 		}
 	}
 
-	return c.CommandPath(), nil
+	return path, nil
 }
 
 // TestSkillsKeepTheirBudget: each skill that a user installs costs an agent
@@ -830,6 +836,21 @@ func (s *RootTestSuite) TestBinaryCommand() {
 			validateFunc: func(_ string, err error) {
 				s.EqualError(err, "osapi controller token validate --token takes "+
 					"a reference or -, not example-token")
+			},
+		},
+		{
+			name: "when help names a command it gives the command of the topic",
+			args: "help client node --json",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi client node", got)
+			},
+		},
+		{
+			name: "when help names no command it fails",
+			args: "help token generate --json",
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, "help has no topic token generate")
 			},
 		},
 		{

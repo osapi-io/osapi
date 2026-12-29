@@ -15,8 +15,10 @@
 #
 # A path starts with read: SKILL.md. Each later step uses only what the
 # agent already has: a file that an earlier step links, or a command that an
-# earlier file or output names. A path has each step that the rules of the
-# skill ask for: the check cannot read the rules, so a review does.
+# earlier file or output names. The command of an ask of help is its topic:
+# the agent asks for the page of a command that it knows. A path has each
+# step that the rules of the skill ask for: the check cannot read the rules,
+# so a review does.
 osapi:
   skill: 7000
   references: 17800
