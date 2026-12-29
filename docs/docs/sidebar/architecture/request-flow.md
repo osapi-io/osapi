@@ -94,8 +94,8 @@ had no threshold gets it.
 A new consumer gets only the jobs that come after NATS makes it. Thus a new host
 does not run the jobs that the stream kept from before. An agent that starts
 again with the same consumer gets the jobs that came while it was gone. Keep the
-threshold at or above `nats.stream.max_age`. Then the consumer of an agent that
-was gone stays while the stream keeps a job for it.
+threshold at or above `nats.kv.ttl`. Then the consumer of an agent that was gone
+stays while the stream keeps a job for it.
 
 A change of the filters keeps the position of the consumer. Thus a label that an
 agent gets while it runs takes only the jobs that come after the change. The
@@ -126,6 +126,12 @@ stream carries only a notification that points to the job. Reads and changes go
 on different subjects, `jobs.query.*` and `jobs.modify.*`. Thus an agent can
 process them differently. The controller signs the job. The agent checks the
 signature before it runs the job.
+
+The job and its notification go together, at `nats.kv.ttl`, one hour by default.
+That one setting is the TTL of the job in the KV bucket and the maximum age of
+its notification in the stream. An agent that gets a notification whose job is
+gone, such as a job that a person deleted, ends the notification at once. It
+does not come again, and it does not become a dead letter.
 
 The agent records each step as a status event on the job. Then it runs the
 operation and writes its result to the response bucket. osapi does not store the

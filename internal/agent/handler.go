@@ -411,10 +411,16 @@ func (a *Agent) handleJobMessage(
 	// Get the immutable job data
 	jobDataKey := "jobs." + jobKey
 	jobDataBytes, err := a.jobClient.GetJobData(ctx, jobDataKey)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		// The store removed the job at nats.kv.ttl, or a person deleted it:
+		// no delivery can run it, so it does not come again, and it does not
+		// become a dead letter.
+		return a.terminateMessage(msg, "job record is gone",
+			fmt.Errorf("job not found: %s: %w", jobKey, err))
+	}
 	if err != nil {
-		// Redelivery can help here: the job's KV write and this
-		// notification are not transactional, so a very early delivery
-		// may briefly race the write.
+		// Redelivery can help here: a NATS that does not answer now can
+		// answer at the next delivery.
 		return fmt.Errorf("job not found: %s: %w", jobKey, err)
 	}
 

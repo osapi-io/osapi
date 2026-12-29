@@ -1786,6 +1786,57 @@ func natsCertScenarios() []scenario {
 func deadLetterScenarios() []scenario {
 	return []scenario{
 		{
+			name:             "a job whose record is gone ends at once, and is no dead letter",
+			writeOp:          "JOB_RECORD_GONE",
+			fixture:          true,
+			fixtureAutoAdmit: true,
+			// Each failed delivery goes again at once, and after two NATS
+			// gives up: a message that the agent gave back would be a dead
+			// letter in a few seconds.
+			fixtureConsumer: map[string]any{
+				"ack_wait":    "3s",
+				"max_deliver": 2,
+				"back_off":    []string{"1s"},
+			},
+			steps: []step{
+				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
+				ready("the agent is Ready"),
+				{name: "stop the agent", kill: "agent"},
+				{
+					name: "send a job that waits for the agent",
+					on:   onFixture,
+					cli: []string{
+						"client", "node", "hostname", "get", "--target", "{host}",
+						"--no-wait", "--json",
+					},
+					checks:  []check{{path: "job_id", op: "nonempty"}},
+					capture: map[string]string{"job": "job_id"},
+				},
+				{
+					name: "delete the job, so its message has no record",
+					on:   onFixture,
+					cli:  []string{"client", "job", "delete", "--id", "{job}"},
+				},
+				{
+					name: "start the agent again, which gets the message", start: "again",
+					keyDir: "{dir:agent}",
+				},
+				ready("the agent is Ready again"),
+				{
+					name:  "the message ended at once, so it is no dead letter",
+					on:    onFixture,
+					pause: 10 * time.Second,
+					cli:   []string{"client", "job", "deadletter", "list", "--json"},
+				},
+				{
+					name:   "the dead letter list is empty",
+					on:     onFixture,
+					cli:    []string{"client", "job", "deadletter", "list", "--json"},
+					checks: []check{{path: "total_items", op: "==", want: "0"}},
+				},
+			},
+		},
+		{
 			name:             "a job that its agent never acks becomes a dead letter, which retry runs again",
 			writeOp:          "DEAD_LETTER",
 			fixture:          true,
