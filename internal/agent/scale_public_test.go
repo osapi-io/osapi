@@ -113,8 +113,6 @@ func (s *ScalePublicTestSuite) TestScale() {
 			controller, err := client.Connect(ctx, quiet, conn, bus.RoleController,
 				cfg.NATS, time.Minute, nil, nil)
 			s.Require().NoError(err)
-			js, err := controller.NATS.JetStream()
-			s.Require().NoError(err)
 			stream := cfg.NATS.Stream.Name
 			before := measure()
 
@@ -151,11 +149,7 @@ func (s *ScalePublicTestSuite) TestScale() {
 				}
 			}
 			s.Require().Eventually(func() bool {
-				info, err := js.Stream(ctx, stream)
-				if err != nil {
-					return false
-				}
-				st, err := info.Info(ctx)
+				st, err := controller.NATS.StreamInfo(ctx, stream)
 
 				return err == nil && st.State.Consumers == len(names)
 			}, 10*time.Minute, 100*time.Millisecond)
