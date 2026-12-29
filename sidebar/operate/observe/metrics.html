@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Metrics | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/observe/metrics"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Metrics | OSAPI"><meta data-rh="true" name="description" content="Each osapi component has a /metrics endpoint for Prometheus, on its own port."><meta data-rh="true" property="og:description" content="Each osapi component has a /metrics endpoint for Prometheus, on its own port."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/metrics"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/metrics" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/metrics" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Metrics","item":"https://osapi-io.github.io/osapi/sidebar/operate/observe/metrics"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.6e9f4324.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.2ff2b55b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fad729c5.js" defer="defer"></script>
 </head>
 <body>
@@ -378,11 +378,44 @@ it is not. Use this to gate traffic until the component has fully started.</p>
 <p>Set <code>enabled: false</code> to disable the metrics endpoint for a component. See the
 <a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a> reference for the full list of
 settings and environment variable overrides.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="profiles-of-the-nats-process">Profiles of the NATS process<a href="#profiles-of-the-nats-process" class="hash-link" aria-label="Direct link to Profiles of the NATS process" title="Direct link to Profiles of the NATS process" translate="no">​</a></h2>
+<p><code>nats.server.pprof.enabled</code>, or <code>osapi nats start --nats-server-pprof-enabled</code>,
+serves the Go profiles of the NATS process at <code>/debug/pprof/</code>, on <code>127.0.0.1</code>
+only. Each user of the host can read them. Read the heap on the host, and show
+what holds it:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">curl</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-s</span><span class="token plain"> http://127.0.0.1:6060/debug/pprof/heap </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> heap.pb.gz</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">go tool pprof </span><span class="token parameter variable" style="color:#6b5cff">-top</span><span class="token plain"> heap.pb.gz</span><br></div></code></pre></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>nats.server.pprof.enabled</code></td><td>bool</td><td><code>false</code></td><td><code>OSAPI_NATS_SERVER_PPROF_ENABLED</code></td><td>Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them.</td></tr><tr><td><code>nats.server.pprof.port</code></td><td>int</td><td><code>6060</code></td><td><code>OSAPI_NATS_SERVER_PPROF_PORT</code></td><td>Port of the pprof listener on 127.0.0.1.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
 <ul>
 <li class=""><a class="" href="/osapi/sidebar/operate/observe/health-checks">Health Checks</a>: liveness, readiness, and status probes</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/observe/distributed-tracing">Distributed Tracing</a>: OpenTelemetry tracing</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/plan#the-config-file">Configuration</a>: full configuration reference</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/observe/health-checks"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Health checks</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/notifications"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Notifications</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#endpoints" class="table-of-contents__link toc-highlight">Endpoints</a></li><li><a href="#application-metrics-reference" class="table-of-contents__link toc-highlight">Application metrics reference</a></li><li><a href="#health-probes" class="table-of-contents__link toc-highlight">Health probes</a><ul><li><a href="#liveness-health" class="table-of-contents__link toc-highlight">Liveness (<code>/health</code>)</a></li><li><a href="#readiness-healthready" class="table-of-contents__link toc-highlight">Readiness (<code>/health/ready</code>)</a></li><li><a href="#kubernetes-example" class="table-of-contents__link toc-highlight">Kubernetes example</a></li></ul></li><li><a href="#integration" class="table-of-contents__link toc-highlight">Integration</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/observe/health-checks"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Health checks</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/notifications"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Notifications</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#endpoints" class="table-of-contents__link toc-highlight">Endpoints</a></li><li><a href="#application-metrics-reference" class="table-of-contents__link toc-highlight">Application metrics reference</a></li><li><a href="#health-probes" class="table-of-contents__link toc-highlight">Health probes</a><ul><li><a href="#liveness-health" class="table-of-contents__link toc-highlight">Liveness (<code>/health</code>)</a></li><li><a href="#readiness-healthready" class="table-of-contents__link toc-highlight">Readiness (<code>/health/ready</code>)</a></li><li><a href="#kubernetes-example" class="table-of-contents__link toc-highlight">Kubernetes example</a></li></ul></li><li><a href="#integration" class="table-of-contents__link toc-highlight">Integration</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#profiles-of-the-nats-process" class="table-of-contents__link toc-highlight">Profiles of the NATS process</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
