@@ -13,12 +13,53 @@ import (
 	context "context"
 	reflect "reflect"
 
+	clusterspec "github.com/osapi-io/osapi/internal/clusterspec"
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	job "github.com/osapi-io/osapi/internal/job"
 	pki "github.com/osapi-io/osapi/internal/pki"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockSpec is a mock of Spec interface.
+type MockSpec struct {
+	ctrl     *gomock.Controller
+	recorder *MockSpecMockRecorder
+	isgomock struct{}
+}
+
+// MockSpecMockRecorder is the mock recorder for MockSpec.
+type MockSpecMockRecorder struct {
+	mock *MockSpec
+}
+
+// NewMockSpec creates a new mock instance.
+func NewMockSpec(ctrl *gomock.Controller) *MockSpec {
+	mock := &MockSpec{ctrl: ctrl}
+	mock.recorder = &MockSpecMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockSpec) EXPECT() *MockSpecMockRecorder {
+	return m.recorder
+}
+
+// Get mocks base method.
+func (m *MockSpec) Get(ctx context.Context) (clusterspec.Spec, uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx)
+	ret0, _ := ret[0].(clusterspec.Spec)
+	ret1, _ := ret[1].(uint64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockSpecMockRecorder) Get(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockSpec)(nil).Get), ctx)
+}
 
 // MockExtensions is a mock of Extensions interface.
 type MockExtensions struct {

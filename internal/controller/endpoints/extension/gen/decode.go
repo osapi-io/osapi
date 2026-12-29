@@ -87,8 +87,8 @@ func decodeApproval(
 // decodeApprove reads the approve method's input from the request.
 func decodeApprove(
 	c *echo.Context,
-) (extension.ApprovalInput, string, bool) {
-	var in extension.ApprovalInput
+) (extension.ApproveInput, string, bool) {
+	var in extension.ApproveInput
 	if msg, ok := server.Param(c, "id", &in.ID); !ok {
 		return in, msg, false
 	}

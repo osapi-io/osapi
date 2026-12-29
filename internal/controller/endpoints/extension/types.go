@@ -94,6 +94,13 @@ type ApprovalInput struct {
 	ID string `json:"id" in:"path" validate:"required,max=64" doc:"The ID of the entry, as osapi client extension approval list and the answer of a signature give it." example:"3f2a9c1d0b7e4a56"`
 }
 
+// ApproveInput names the pending entry that an admin approves. With
+// controller.extensions.separate_approver, the admin is not the subject that
+// asked for the signature of the build.
+type ApproveInput struct {
+	ID string `json:"id" in:"path" validate:"required,max=64,separate_approver" doc:"The ID of the entry, as osapi client extension approval list and the answer of a signature give it." example:"3f2a9c1d0b7e4a56"`
+}
+
 // DenyInput names a pending entry, and why an admin denies it.
 type DenyInput struct {
 	ID   string      `json:"id"   in:"path" validate:"required,max=64" doc:"The ID of the entry, as osapi client extension approval list and the answer of a signature give it." example:"3f2a9c1d0b7e4a56"`

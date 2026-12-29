@@ -49,7 +49,8 @@ const ConfigVersionFile = "config.version"
 // took, which it keeps in ConfigVersionFile, so the version that it applies
 // only goes up, also after a restart. At its start, the agent applies the
 // version that it took before again. Its labels replace the labels of the agent's
-// config file with the same keys, and its max jobs replaces the file's
+// config file and of its join token with the same keys, each key that it
+// removes goes away, and its max jobs replaces the file's
 // when it is set, as its log level replaces the level of the file. A
 // change of labels or of max jobs restarts the job
 // consumers, on the subjects of the labels and with max jobs in flight,
@@ -86,6 +87,9 @@ func (a *Agent) applyConfig(
 		labels = map[string]string{}
 	}
 	maps.Copy(labels, cfg.Labels)
+	for _, k := range cfg.RemovedLabels {
+		delete(labels, k)
+	}
 	maxJobs := a.fileMaxJobs
 	if cfg.MaxJobs > 0 {
 		maxJobs = cfg.MaxJobs

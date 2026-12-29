@@ -51,25 +51,27 @@ does not read it. Such a cluster needs a new install: run osapi cluster reset
 with the file, then osapi cluster apply. On each other host it runs osapi
 install --agent with a join token of one use, with the labels of the host, which
 goes on the standard input of the session, never in a file or an argument. Each
-install gets the labels and the privileged behaviors of its host, and the
-tracing of the file, with its TLS. With tls in the file, it first writes
-osapi-cluster.conf, a drop-in of the unit of NATS and of the controller, which
-loads the cert_file and the key_file of tls.nats and tls.api on that host as
-credentials, and the install gets --tls-credentials, which names them in the TLS
-of each config. The controller loads those of NATS when NATS is on its host, and
-connects to NATS at the host of the url, which the certificate names. A unit
-that runs starts again after the install when a file of tls differs from the
-copy that the unit loaded, such as a renewed certificate. tls.api needs an https
-url. On a host that has the config of an agent, it runs the install again with
-no join token. Thus a second run gives each host the build of this run and the
-labels of the file, and the install restarts each component whose binary or
-config changed. Such a host is updated in the output, or unchanged when the run
-changed nothing on it: its build, its configs, its units, its drop-ins and its
-labels had the values of the run. A spec that is the one of the controller gets
-no new revision, and the output has the revision of the controller. It then
-reads the config that the controller keeps for the agent of each such host, and
-sets the labels of the file there when they differ: the agent applies them at
-once, with no restart. Each host names its agent with hostname: two hosts with
+install gets the privileged behaviors of its host, and the tracing of the file,
+with its TLS. With tls in the file, it first writes osapi-cluster.conf, a
+drop-in of the unit of NATS and of the controller, which loads the cert_file and
+the key_file of tls.nats and tls.api on that host as credentials, and the
+install gets --tls-credentials, which names them in the TLS of each config. The
+controller loads those of NATS when NATS is on its host, and connects to NATS at
+the host of the url, which the certificate names. A unit that runs starts again
+after the install when a file of tls differs from the copy that the unit loaded,
+such as a renewed certificate. tls.api needs an https url. On a host that has
+the config of an agent, it runs the install again with no join token. Thus a
+second run gives each host the build of this run and the labels of the file, and
+the install restarts each component whose binary or config changed. Such a host
+is updated in the output, or unchanged when the run changed nothing on it: its
+build, its configs, its units, its drop-ins and its labels had the values of the
+run. A spec that is the one of the controller gets no new revision, and the
+output has the revision of the controller. After the spec, it reads the config
+that the controller keeps for the agent of each such host, and sets the labels
+of the file there when they differ: the agent applies them at once, with no
+restart. A label that a person set with osapi client agent config update stays,
+and a label that only the earlier spec had goes away. The config file of an
+agent gets no labels. Each host names its agent with hostname: two hosts with
 one name stop the run, and so does an agent that has neither the name nor an
 address of its host. For an https URL, it trusts only the certificate whose
 fingerprint the host of the controller reports, so a self-signed one works. Then

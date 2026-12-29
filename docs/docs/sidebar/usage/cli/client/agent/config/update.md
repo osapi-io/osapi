@@ -8,6 +8,11 @@ the facts interval its agent.facts.interval; with none, the agent keeps the
 file's. The agent applies them at once, with no restart. A host that joins with
 a join token gets the labels of the token.
 
+For a host of the Cluster spec, the labels that the cluster file sets for the
+host stay, and the command refuses such a key: change it in the cluster file,
+then run `osapi cluster apply`. `agent get` shows the owner of each label: file
+or hand.
+
 ```bash
 osapi client agent config update [flags]
 ```
@@ -58,13 +63,13 @@ shows what a role grants.
 
 ## Flags
 
-| Flag               | Description                                                                                                                               | Default |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--facts-interval` | How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file                  |         |
-| `--hostname`       | The hostname of the agent (required)                                                                                                      |         |
-| `--labels`         | The labels of the agent, as key=value. They replace the labels of the agent's config file with the same keys. Empty removes each          |         |
-| `--log-level`      | The level that the agent logs at: debug, info, warn or error. Empty keeps the level of the agent's config file (debug, info, warn, error) |         |
-| `--max-jobs`       | The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's               |         |
+| Flag               | Description                                                                                                                                                                                                                                                                                                                                                                                                            | Default |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--facts-interval` | How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file                                                                                                                                                                                                                                                                                               |         |
+| `--hostname`       | The hostname of the agent (required)                                                                                                                                                                                                                                                                                                                                                                                   |         |
+| `--labels`         | The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away |         |
+| `--log-level`      | The level that the agent logs at: debug, info, warn or error. Empty keeps the level of the agent's config file (debug, info, warn, error)                                                                                                                                                                                                                                                                              |         |
+| `--max-jobs`       | The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's                                                                                                                                                                                                                                                                                            |         |
 
 ## Global flags
 

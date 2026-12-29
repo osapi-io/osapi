@@ -308,6 +308,17 @@ func ExportClusterDeps(
 	return clusterDeps(handlerDeps{log: log, cluster: store})
 }
 
+// ExportExtensionDeps calls extensionDeps with jobs, with
+// controller.extensions.separate_approver set to separate.
+func ExportExtensionDeps(
+	jobs jobclient.JobClient,
+	separate bool,
+) {
+	d := handlerDeps{log: slog.New(slog.DiscardHandler), jobs: jobs}
+	d.cfg.Controller.Extensions.SeparateApprover = separate
+	extensionDeps(d)
+}
+
 // ExportBinarySHA256 is binarySHA256.
 func ExportBinarySHA256() string {
 	return binarySHA256()

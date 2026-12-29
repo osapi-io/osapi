@@ -154,7 +154,6 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, install.UpdateInput{
 				Components: []install.Part{install.Agent},
 				Binary:     install.Binary,
-				Labels:     map[string]string{"group": "web"},
 				Privileged: []string{"package", "install"},
 				Managed:    true,
 				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
@@ -250,7 +249,6 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, install.UpdateInput{
 					Components: []install.Part{install.Agent},
 					Binary:     install.Binary,
-					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
@@ -674,7 +672,6 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				s.Equal(install.UpdateInput{
 					Components: []install.Part{install.Agent},
 					Binary:     install.Binary,
-					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
@@ -691,7 +688,6 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				s.Equal(install.UpdateInput{
 					Components: []install.Part{install.Agent},
 					Binary:     install.Binary,
-					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
@@ -708,7 +704,6 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				s.Equal(install.UpdateInput{
 					Components: []install.Part{install.Agent},
 					Binary:     install.Binary,
-					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
@@ -723,7 +718,6 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				s.Equal(install.UpdateInput{
 					Components: []install.Part{install.Agent},
 					Binary:     install.Binary,
-					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},

@@ -265,6 +265,10 @@ func newControllerAPI() *controllerAPI {
 			if !ok {
 				info = client.AgentInfo{Hostname: name}
 			}
+			if info.Labels == nil {
+				// With no join token, the labels that count are of the config.
+				info.Labels = a.configs[name].Labels
+			}
 			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(info)
 
@@ -526,8 +530,7 @@ const (
 	installNATS = "sudo -n /usr/local/bin/osapi install --json --nats " +
 		"--nats-url tls://192.0.2.10:4222"
 	installController = "sudo -n /usr/local/bin/osapi install --json --controller " +
-		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth - " +
-		"--labels group=web"
+		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth -"
 	copyKey = `sudo -n -u osapi-nats sh -c 'umask 022 && cat > "$1.new" && ` +
 		`mv -f "$1.new" "$1"' sh ` + natsTrusts
 )
@@ -706,6 +709,27 @@ type fakeHost struct {
 	on func(cmd string)
 	// same is a host whose install changes nothing.
 	same bool
+}
+
+// ownLabels gives the agent of 192.0.2.11, the agent host of clusterFile,
+// its machine ID and the labels of its config, and gives the spec of the
+// controller that host with before, the labels of the earlier run.
+func ownLabels(
+	a *controllerAPI,
+	before map[string]string,
+	config map[string]string,
+) {
+	id := machineID("192.0.2.11")
+	a.agents["192.0.2.11"] = client.AgentInfo{Hostname: "192.0.2.11", MachineID: id}
+	a.configs["192.0.2.11"] = client.AgentConfigResponse{Version: 3, Labels: config}
+	a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+		{
+			Address:   "192.0.2.11",
+			MachineID: id,
+			Roles:     []clusterspec.HostRole{clusterspec.RoleAgent},
+			Labels:    before,
+		},
+	}}
 }
 
 // machineID is the machine ID of the agent of the host at address.
@@ -1051,7 +1075,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml "+
 					"controller join token create --uses 1 --expires 10m --json --labels group=web")
 				s.Empty(s.api.puts)
-				install := "sudo -n /usr/local/bin/osapi install --json --agent --join - --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent --join -"
 				s.Contains(agent.got, install)
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
 				s.Equal("osapi binary", ctrl.stdin[upload])
@@ -2378,7 +2402,7 @@ telemetry:
 				)
 				s.Contains(
 					agent.got,
-					"sudo -n /usr/local/bin/osapi install --json --agent --labels group=web",
+					"sudo -n /usr/local/bin/osapi install --json --agent",
 				)
 				for _, cmd := range ctrl.got {
 					s.NotContains(cmd, "join token create")
@@ -2401,7 +2425,7 @@ telemetry:
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
-				install := "sudo -n /usr/local/bin/osapi install --json --agent --labels group=web"
+				install := "sudo -n /usr/local/bin/osapi install --json --agent"
 				s.Contains(agent.got, install)
 				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, copySig))
 				s.Less(slices.Index(agent.got, copySig), slices.Index(agent.got, install))
@@ -2638,10 +2662,12 @@ telemetry:
 			},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
+				// The key of the file is not in the write: the controller adds
+				// the labels of the spec that the run wrote.
 				s.Equal(map[string]client.AgentSetconfigInput{"192.0.2.11": {
-					Labels: map[string]string{"group": "web"}, MaxJobs: 4,
-					LogLevel: types.LogDebug, FactsInterval: "5m",
+					MaxJobs: 4, LogLevel: types.LogDebug, FactsInterval: "5m",
 				}}, s.api.puts)
+				s.Equal(map[string]string{"group": "web"}, s.api.spec.Hosts[1].Labels)
 				var attrs []string
 				for _, sp := range s.recorder.Ended() {
 					if sp.Name() != "cluster.agent.labels" {
@@ -2655,6 +2681,122 @@ telemetry:
 				s.Contains(attrs, "osapi.changed=true")
 				s.Contains(attrs, "osapi.changed=false")
 				s.NotContains(strings.Join(attrs, " "), adminToken)
+			},
+		},
+		{
+			name: "when the file adds a key, apply writes the config with the key of a person, which stays",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, nil, map[string]string{"team": "a"})
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+			},
+		},
+		{
+			name: "when the file changes a key, apply writes the config with the keys of a person",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "db"},
+					map[string]string{"group": "db", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+			},
+		},
+		{
+			name: "when the earlier spec had a key that the file does not have, apply removes it",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web", "rack": "r1"},
+					map[string]string{"group": "web", "rack": "r1", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"team": "a"}, s.api.puts["192.0.2.11"].Labels)
+			},
+		},
+		{
+			name: "when the host joined with a key that the file no longer has, apply writes the config, " +
+				"and the controller removes the key",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web", "rack": "r1"},
+					map[string]string{"group": "web"})
+				info := a.agents["192.0.2.11"]
+				// The join token had rack, and the config has the labels of the file.
+				info.Labels = map[string]string{"group": "web", "rack": "r1"}
+				a.agents["192.0.2.11"] = info
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "192.0.2.11")
+				s.Empty(s.api.puts["192.0.2.11"].Labels)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+			},
+		},
+		{
+			name: "when the host joined with a key of a person, apply keeps it and writes no config",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web"}, map[string]string{"group": "web"})
+				info := a.agents["192.0.2.11"]
+				info.Labels = map[string]string{"group": "web", "env": "prod"}
+				a.agents["192.0.2.11"] = info
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.puts)
+			},
+		},
+		{
+			name: "when the file changes a key and the host joined with a key of a person, apply keeps the key",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "db"}, map[string]string{"group": "db"})
+				info := a.agents["192.0.2.11"]
+				info.Labels = map[string]string{"group": "db", "env": "prod"}
+				a.agents["192.0.2.11"] = info
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]string{"env": "prod"}, s.api.puts["192.0.2.11"].Labels)
+			},
+		},
+		{
+			name: "when the config has the labels of the file and a key of a person, apply writes no config",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				ownLabels(a, map[string]string{"group": "web"},
+					map[string]string{"group": "web", "team": "a"})
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.puts)
 			},
 		},
 		{

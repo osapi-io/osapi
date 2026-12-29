@@ -21,6 +21,17 @@ a vault. `reported_labels` are the labels that the agent reports and that the
 controller does not count, such as a label of its `agent.labels` with a key that
 neither sets.
 
+`label_owners` gives the owner of each label of `labels`: `file`, a key that the
+stored Cluster spec declares for the host, or `hand`, a key that a person set.
+On a host of the Cluster spec, `agent config update --labels` sets only the
+labels of a person. The labels that the cluster file sets for the host stay, and
+a key of them is a 400 that names the key and the cluster file: change it in the
+cluster file, then run `osapi cluster apply`. An update without a key of a
+person removes it, and `osapi cluster apply` keeps it. This includes a key of
+the join token: the config removes a key of the join token that neither the
+cluster file nor the update has. Thus a key that the host joined with goes away
+when the cluster file stops setting it.
+
 `agent get --json` has `gohai_version` and `extensions`: each extension of the
 binary of the agent, as `osapi extension list --json` gives it, with
 `sum_status`. The API compares the list with the list of the controller that
@@ -90,7 +101,10 @@ each extension declares, which `xbuild` keeps in the build information of the
 binary. A module with no entry gets a pending entry, and the signature is a 409
 that names the ID of the request. After the approval, run `xbuild --sign` or
 `cluster apply` again. A module of a directory has no hash, and no approval
-covers it: install such a build with `--allow-unsigned`.
+covers it: install such a build with `--allow-unsigned`. With
+`controller.extensions.separate_approver: true`, `approve` by the subject in
+`requested_by` is a 400 that names it and the setting: another admin approves
+the entry. It is off by default, for a fleet with one admin.
 
 `list` gives `total_items`, `state_counts` of each state of the whole list, and
 `items`: pending first, then approved, then denied. An entry has `id`, `state`,

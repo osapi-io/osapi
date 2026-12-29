@@ -205,7 +205,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Explain("Sets the labels, the max jobs, the log level and the facts interval of the agent "+
 			"as the next version of its config. The agent applies them at once: it takes the jobs of the "+
 			"new labels, runs at most max jobs at the same time, logs at the level, collects "+
-			"its facts at the interval, and no restart is necessary.").
+			"its facts at the interval, and no restart is necessary. The labels are the labels that a "+
+			"person sets. For a host of the Cluster spec, the config keeps the labels that the stored "+
+			"spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi "+
+			"cluster apply changes it.").
 		Returns("The config of the agent after the change.").
 		Command("Set the labels, the max jobs, the log level and the facts interval of an agent",
 			"The labels replace the labels of the agent's config file with the same\n"+
@@ -213,7 +216,11 @@ var Group = endpoint.Register(endpoint.Define(
 				"setting, and the facts interval its agent.facts.interval; with none, the\n"+
 				"agent keeps the file's. The agent\n"+
 				"applies them at once, with no restart. A host that joins with a join\n"+
-				"token gets the labels of the token.").
+				"token gets the labels of the token.\n\n"+
+				"For a host of the Cluster spec, the labels that the cluster file sets for\n"+
+				"the host stay, and the command refuses such a key: change it in the\n"+
+				"cluster file, then run `osapi cluster apply`. `agent get` shows the\n"+
+				"owner of each label: file or hand.").
 		Example("--hostname web-01 --labels group=web --labels dc=east --max-jobs 4 --log-level debug --facts-interval 5m").
 		Prints(sampleConfig).
 		Check("client agent config get", "--hostname web-01",

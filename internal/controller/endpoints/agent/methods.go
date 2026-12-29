@@ -23,19 +23,26 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"time"
 
+	"github.com/go-playground/validator/v10"
+
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/buildkey"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -53,14 +60,15 @@ func List(
 	}
 	reached := reaches(agents, in.Target)
 
+	spec, read := storedSpec(ctx, d)
 	infos := make([]Info, 0, len(agents))
 	for i := range agents {
 		if !authtoken.Sees(ctx, agents[i].Hostname) ||
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		infos = append(infos,
-			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions))
+		infos = append(infos, withOwners(
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read))
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
@@ -103,7 +111,52 @@ func Get(
 		return Info{}, err
 	}
 
-	return withController(ctx, d, buildAgentInfo(info), info.Extensions), nil
+	spec, read := storedSpec(ctx, d)
+
+	return withOwners(
+		withController(ctx, d, buildAgentInfo(info), info.Extensions),
+		spec,
+		read,
+	), nil
+}
+
+// storedSpec is the stored Cluster spec, and whether it read. A controller
+// that keeps no spec has an empty one, so each label belongs to a person.
+func storedSpec(
+	ctx context.Context,
+	d Deps,
+) (clusterspec.Spec, bool) {
+	if d.Spec == nil {
+		return clusterspec.Spec{}, true
+	}
+	spec, _, err := d.Spec.Get(ctx)
+
+	return spec, err == nil
+}
+
+// withOwners is info with the owner of each of its labels: file for a key
+// that spec declares for the host of the agent, and hand for each other key.
+// The API gives the owner, so the CLI and the UI show the same. A spec that
+// did not read leaves the owners out: the agent itself is what was asked
+// for.
+func withOwners(
+	info Info,
+	spec clusterspec.Spec,
+	read bool,
+) Info {
+	if !read || len(info.Labels) == 0 {
+		return info
+	}
+	file, _ := spec.LabelsOf(info.MachineID)
+	info.LabelOwners = make(map[string]types.LabelOwner, len(info.Labels))
+	for k := range info.Labels {
+		info.LabelOwners[k] = types.LabelOwnerHand
+		if _, owned := file[k]; owned {
+			info.LabelOwners[k] = types.LabelOwnerFile
+		}
+	}
+
+	return info
 }
 
 // withController is info with what the controller knows of the agent: its
@@ -493,9 +546,13 @@ func GetConfig(
 }
 
 // SetConfig sets the labels, the max jobs and the log level of the agent, as the next
-// version of its config. The agent applies them at once, and writes it to
-// its timeline. The write, with the version that it gave the config, is a
-// step of the audit entry of the request.
+// version of its config. The labels of the request are the labels of a
+// person: the config also gets the labels that the stored Cluster spec has
+// for the host of the agent, which the cluster file owns. For a host of the
+// spec, the config removes each key of the join token that neither has, so
+// a key that the spec no longer declares stops counting. The agent applies
+// them at once, and writes it to its timeline. The write, with the version
+// that it gave the config, is a step of the audit entry of the request.
 func SetConfig(
 	ctx context.Context,
 	d Deps,
@@ -505,10 +562,26 @@ func SetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
+	file, inSpec, err := fileLabels(ctx, d, info.MachineID)
+	if err != nil {
+		return ConfigResponse{}, err
+	}
+	labels := in.Body.Labels
+	if len(file) > 0 {
+		labels = map[string]string{}
+		maps.Copy(labels, in.Body.Labels)
+		maps.Copy(labels, file)
+	}
+	var removed []string
+	if inSpec {
+		if removed, err = removedLabels(ctx, d, info.MachineID, labels); err != nil {
+			return ConfigResponse{}, err
+		}
+	}
 	start := time.Now()
 	cfg, err := d.Jobs.SetAgentConfig(ctx, info.MachineID, job.AgentConfig{
-		Labels: in.Body.Labels, MaxJobs: in.Body.MaxJobs, LogLevel: in.Body.LogLevel,
-		FactsInterval: in.Body.FactsInterval,
+		Labels: labels, RemovedLabels: removed, MaxJobs: in.Body.MaxJobs,
+		LogLevel: in.Body.LogLevel, FactsInterval: in.Body.FactsInterval,
 	})
 	step := types.Step{
 		Behavior: "agent", Method: "config.set", DurationMS: time.Since(start).Milliseconds(),
@@ -524,6 +597,89 @@ func SetConfig(
 	audit.RecordStep(ctx, info.Hostname, step)
 
 	return toConfig(cfg), nil
+}
+
+// fileLabels are the labels that the stored Cluster spec has for the host
+// of the agent machineID, the keys that the cluster file owns, and whether
+// the spec has the host. A controller that keeps no spec has none.
+func fileLabels(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+) (map[string]string, bool, error) {
+	if d.Spec == nil {
+		return nil, false, nil
+	}
+	spec, _, err := d.Spec.Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	labels, in := spec.LabelsOf(machineID)
+
+	return labels, in, nil
+}
+
+// removedLabels are the keys of the join token of the agent machineID that
+// labels, the labels of its next config, do not have, in order. A
+// controller that reads no admission records, and a machine with no record,
+// have none.
+func removedLabels(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+	labels map[string]string,
+) ([]string, error) {
+	if d.Admissions == nil {
+		return nil, nil
+	}
+	rec, err := d.Admissions.Get(ctx, machineID)
+	if errors.Is(err, admission.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the admission record of %s: %w", machineID, err)
+	}
+	var removed []string
+	for _, k := range slices.Sorted(maps.Keys(rec.JoinLabels)) {
+		if _, kept := labels[k]; !kept {
+			removed = append(removed, k)
+		}
+	}
+
+	return removed, nil
+}
+
+// RefuseFileLabels is the lookup of the rule hand_labels of the labels of a
+// config: the first key, in order, that the stored Cluster spec declares for
+// the host of the agent, which the cluster file owns. An agent that is not
+// there passes, and the handler answers 404.
+func RefuseFileLabels(
+	d Deps,
+) validation.Lookup {
+	return func(ctx context.Context, _ string, fl validator.FieldLevel) (string, error) {
+		// The rule is on the labels of ConfigRequest; omitempty skips an empty map.
+		in, _ := reflect.Indirect(fl.Top()).Interface().(ConfigSetInput)
+		labels, _ := fl.Field().Interface().(map[string]string)
+		info, err := d.Jobs.GetAgent(ctx, in.Hostname)
+		if apierr.IsMissing(err) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		file, _, err := fileLabels(ctx, d, info.MachineID)
+		if err != nil {
+			return "", err
+		}
+		for _, k := range slices.Sorted(maps.Keys(labels)) {
+			if _, owned := file[k]; owned {
+				return fmt.Sprintf("the cluster file sets the label %s of %s: change it in the "+
+					"cluster file, then run osapi cluster apply", k, in.Hostname), nil
+			}
+		}
+
+		return "", nil
+	}
 }
 
 // toConfig is cfg in the response.

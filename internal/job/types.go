@@ -498,8 +498,9 @@ type AgentInfo struct {
 	// Hostname is the hostname of the agent.
 	Hostname string `json:"hostname"`
 	// Labels are the labels that select the agent: the labels of its join
-	// token, then the labels of the controller's signed config over them. A
-	// registration that the admitted key of the agent did not sign has none.
+	// token, then the labels of the controller's signed config over them,
+	// less the keys that the config removes. A registration that the
+	// admitted key of the agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
 	// ReportedLabels are the labels that the agent reports and that are not
 	// in Labels: a key that neither its join token nor the controller's
@@ -639,6 +640,10 @@ type AgentConfig struct {
 	// Labels replace the labels of the agent's config file with the same
 	// keys.
 	Labels map[string]string `json:"labels,omitempty"`
+	// RemovedLabels are the keys of the join token of a host of the Cluster
+	// spec that neither the spec nor a person sets: they do not count, and
+	// the agent does not take the jobs of their labels.
+	RemovedLabels []string `json:"removed_labels,omitempty"`
 	// MaxJobs replaces the max_jobs of the agent's config file, and 0 keeps
 	// it.
 	MaxJobs int `json:"max_jobs,omitempty"`

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AgentInfoFacts } from './agentInfoFacts';
+import type { AgentInfoLabelOwners } from './agentInfoLabelOwners';
 import type { AgentInfoLabels } from './agentInfoLabels';
 import type { AgentInfoReportedLabels } from './agentInfoReportedLabels';
 import type { AgentState } from './agentState';
@@ -68,7 +69,9 @@ export interface AgentInfo {
   kernel_version?: string;
   /** Whether the controller holds this agent's public key, recorded when its enrollment was accepted. False for an agent that has not enrolled since the key store existed, which is what to re-enrol before enabling enforcement. */
   key_stored?: boolean;
-  /** The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. */
+  /** The owner of each label of labels: file, a key that the stored Cluster spec declares for the host of the agent, which osapi cluster apply changes, or hand, a key that a person sets with osapi client agent config update. Absent when the controller cannot read the spec. */
+  label_owners?: AgentInfoLabelOwners;
+  /** The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. */
   labels?: AgentInfoLabels;
   load_average?: LoadAverageResponse;
   /** The permanent machine identifier. */

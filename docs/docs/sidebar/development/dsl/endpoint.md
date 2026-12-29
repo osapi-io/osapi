@@ -558,6 +558,16 @@ agents, or the entries of the audit log.
 Use: For the group that owns the records. A Store can be nil when the controller
 has no bucket for it; the group answers that the feature is off.
 
+### `Spec`
+
+Reads the stored Cluster spec, the record of the owner of each label key of an
+agent. handlers.go gives the clusterspec.Store, or no Spec when the controller
+has no bucket for the spec. The tests give the mockgen mock.
+
+Use: For the agent group: the keys of the spec for the host stay in a write of
+the config, the rule hand_labels refuses one of them, and agent get and list
+give label_owners.
+
 ### `Objects, States`
 
 The Object Store, which holds the files that osapi client file upload stores,
@@ -1204,6 +1214,17 @@ events of each agent that the job went to. It is one of Values. Values:
 submitted, processing, completed, failed, partial_failure, skipped, not_found.
 
 Use: A field that takes one of these values: types.JobStatus with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
+### `types.LabelOwner`
+
+LabelOwner is who owns a label key of an agent, one of its Values. The stored
+Cluster spec is the record: a key that the spec declares for the host of the
+agent is of the cluster file, and each other key is of a person. Values: file,
+hand.
+
+Use: A field that takes one of these values: types.LabelOwner with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 

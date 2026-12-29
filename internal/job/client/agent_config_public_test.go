@@ -242,6 +242,7 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 				s.Require().NoError(err)
 				s.Equal(version, got.Version)
 				s.Equal(labels, got.Labels)
+				s.Equal([]string{"env"}, got.RemovedLabels)
 				s.Equal(4, got.MaxJobs)
 				s.Equal(types.LogDebug, got.LogLevel)
 				s.Equal("5m", got.FactsInterval)
@@ -251,7 +252,8 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 			})
 	}
 	set := job.AgentConfig{
-		Labels: labels, MaxJobs: 4, LogLevel: types.LogDebug, FactsInterval: "5m", Version: 9,
+		Labels: labels, RemovedLabels: []string{"env"}, MaxJobs: 4, LogLevel: types.LogDebug,
+		FactsInterval: "5m", Version: 9,
 	}
 	tests := []struct {
 		name     string

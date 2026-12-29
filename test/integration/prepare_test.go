@@ -69,7 +69,15 @@ func prepareWrites() bool {
 func cli(
 	args ...string,
 ) ([]map[string]any, error) {
-	args = append(args, "--target", target, "--json")
+	return cliOn(target, args...)
+}
+
+// cliOn is cli against the host or the target on.
+func cliOn(
+	on string,
+	args ...string,
+) ([]map[string]any, error) {
+	args = append(args, "--target", on, "--json")
 	stdout, stderr, code := runCLI(args...)
 	if code != 0 {
 		return nil, fmt.Errorf("%s: exit %d: %s", strings.Join(args, " "), code, stderr)
@@ -90,12 +98,15 @@ func cli(
 	return body.Results, nil
 }
 
-// prepare gives the target what the tests need, through osapi: the ping
-// parameter for the ping examples, chrony for the ntp examples, and dummy
-// for the dns, interface and route examples. Each call changes nothing when
-// the target has it. TestPrograms then waits for a heartbeat that finds
-// chrony.
+// prepare gives the target what the tests need, through osapi: no container
+// of an earlier run, the ping parameter for the ping examples, chrony for
+// the ntp examples, and dummy for the dns, interface and route examples.
+// Each call changes nothing when the target has it. TestPrograms then waits
+// for a heartbeat that finds chrony.
 func prepare() error {
+	if err := dropLeftovers(); err != nil {
+		return err
+	}
 	if err := setPing(); err != nil {
 		return err
 	}
@@ -104,6 +115,30 @@ func prepare() error {
 	}
 
 	return makeDummy()
+}
+
+// dropLeftovers removes each container of a scenario that an earlier run
+// left on its host, as a run that was killed before its cleanup leaves it.
+// A container, also a stopped one, holds its image, and each image example
+// removes its image first: docker rmi then fails. A host with no docker
+// reports skipped, with no container.
+func dropLeftovers() error {
+	rows, err := cli("client", "node", "docker", "list")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		name, _ := r["name"].(string)
+		host, _ := r["hostname"].(string)
+		if !strings.HasPrefix(name, leftover) {
+			continue
+		}
+		if _, err := cliOn(host, "client", "node", "docker", "delete", "--name", name); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // setPing sets pingKey to pingRange, and keeps the value that it had.

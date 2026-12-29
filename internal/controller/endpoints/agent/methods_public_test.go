@@ -29,6 +29,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -36,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors/collectorstest"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -50,6 +55,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -86,6 +92,33 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 func (s *MethodsPublicTestSuite) deps() agent.Deps {
 	return agent.Deps{Jobs: s.jobs}
 }
+
+// storedSpec is a store that answers spec and err to one read, or nil, a
+// controller that keeps no spec, when spec is nil.
+func (s *MethodsPublicTestSuite) storedSpec(
+	spec *clusterspec.Spec,
+	err error,
+) agent.Spec {
+	if spec == nil {
+		return nil
+	}
+	store := mocks.NewMockSpec(s.ctrl)
+	store.EXPECT().Get(gomock.Any()).Return(*spec, uint64(4), err)
+
+	return store
+}
+
+// labeled is an agent of server9 with two labels, and file is a spec that
+// declares one of them for its host.
+var (
+	labeled = job.AgentInfo{
+		MachineID: "m-1", Hostname: "server9",
+		Labels: map[string]string{"distro": "ubuntu", "team": "a"},
+	}
+	file = clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+	}}
+)
 
 var errBoom = errors.New("nats: timeout")
 
@@ -213,7 +246,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 		target string
 		// extensions are the extensions of the controller, or nil when the
 		// controller gives none.
-		extensions   []types.Extension
+		extensions []types.Extension
+		// spec is the answer of the store, and nil is a controller with no store.
+		spec         *clusterspec.Spec
+		specErr      error
 		setup        func()
 		validateFunc func(agent.ListAgentsResponse, error)
 	}{
@@ -429,6 +465,56 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the spec declares a label key of the host, it is of the file, and each other of a person",
+			spec: &file,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
+				}, got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name: "when the controller keeps no spec, each label is of a person",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
+				}, got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name:    "when the spec cannot be read, the owners are left out, and the agents are there",
+			spec:    &clusterspec.Spec{},
+			specErr: errBoom,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(labeled.Labels, got.Items[0].Labels)
+				s.Nil(got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name: "when the agent has no label, it has no owner",
+			spec: &file,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).
+					Return([]job.AgentInfo{{MachineID: "m-1", Hostname: "server9"}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.Items[0].LabelOwners)
+			},
+		},
+		{
 			name: "when no agents report, the list is empty, not null",
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
@@ -456,6 +542,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			ctx := authtoken.WithTargets(s.ctx, tc.scope)
 			d := s.deps()
 			d.Extensions = s.binary(tc.extensions)
+			d.Spec = s.storedSpec(tc.spec, tc.specErr)
 			tc.validateFunc(agent.List(ctx, d, agent.ListInput{Target: tc.target}))
 		})
 	}
@@ -700,9 +787,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		}
 	}
 	tests := []struct {
-		name         string
-		info         *job.AgentInfo
-		err          error
+		name string
+		info *job.AgentInfo
+		err  error
+		// spec is the answer of the store, and nil is a controller with no store.
+		spec         *clusterspec.Spec
+		specErr      error
 		setup        func()
 		validateFunc func(agent.Info, error)
 	}{
@@ -767,6 +857,47 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the spec declares a label key of the host, it is of the file, and each other of a person",
+			info: &labeled,
+			spec: &file,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
+				}, got.LabelOwners)
+			},
+		},
+		{
+			name: "when the controller keeps no spec, each label is of a person",
+			info: &labeled,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
+				}, got.LabelOwners)
+			},
+		},
+		{
+			name:    "when the spec cannot be read, the owners are left out, and the agent is there",
+			info:    &labeled,
+			spec:    &clusterspec.Spec{},
+			specErr: errBoom,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(labeled.Labels, got.Labels)
+				s.Nil(got.LabelOwners)
+			},
+		},
+		{
+			name: "when the agent has no label, it has no owner",
+			info: &job.AgentInfo{MachineID: "m-1", Hostname: "server9"},
+			spec: &file,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.LabelOwners)
+			},
+		},
+		{
 			name: "when the registry has no such agent, it is ErrNotFound",
 			err:  missing(),
 			validateFunc: func(_ agent.Info, err error) {
@@ -792,6 +923,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			}
 			d := s.deps()
 			d.Extensions = s.binary([]types.Extension{ext("acme.backup", "v0.5.0")})
+			d.Spec = s.storedSpec(tc.spec, tc.specErr)
 
 			tc.validateFunc(agent.Get(s.ctx, d, agent.GetInput{Hostname: "server9"}))
 		})
@@ -1191,6 +1323,116 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.Equal(types.LogWarn, got.LogLevel)
 		s.Equal("5m", got.FactsInterval)
 	})
+	s.Run("update: the labels of the spec of the host stay, with the labels of a person", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{Hosts: []clusterspec.Host{
+			{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+		}}, uint64(4), nil)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{
+				Labels: map[string]string{"distro": "ubuntu", "team": "a"},
+			}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := s.deps()
+		d.Spec = spec
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{
+			Hostname: "server1",
+			Body:     agent.ConfigRequest{Labels: map[string]string{"team": "a"}},
+		})
+		s.Require().NoError(err)
+	})
+	// joined is the store of a spec with hosts, and the admission records of
+	// m-1, whose join token had joinLabels, or err.
+	joined := func(
+		hosts []clusterspec.Host,
+		joinLabels map[string]string,
+		err error,
+	) agent.Deps {
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{Hosts: hosts}, uint64(4), nil)
+		recs := mocks.NewMockAdmissions(s.ctrl)
+		recs.EXPECT().Get(gomock.Any(), "m-1").
+			Return(admission.Record{JoinLabels: joinLabels}, err).AnyTimes()
+		d := s.deps()
+		d.Spec, d.Admissions = spec, recs
+
+		return d
+	}
+	s.Run("update: on a host of the spec, a key of the join that nobody sets goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{
+				Labels:        map[string]string{"distro": "ubuntu", "team": "a"},
+				RemovedLabels: []string{"group", "zone"},
+			}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{
+			{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+		}, map[string]string{"distro": "ubuntu", "group": "web", "team": "b", "zone": "a"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{
+			Hostname: "server1",
+			Body:     agent.ConfigRequest{Labels: map[string]string{"team": "a"}},
+		})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host of the spec with no labels, each key of the join goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{RemovedLabels: []string{"group"}}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, map[string]string{"group": "web"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host that is not in the spec, the join keeps its labels", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-2"}}, map[string]string{"group": "web"}, nil)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: on a host of the spec with no admission record, nothing goes", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		s.jobs.EXPECT().
+			SetAgentConfig(gomock.Any(), "m-1", job.AgentConfig{}).
+			Return(job.AgentConfig{Version: 3}, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, nil, admission.ErrNotFound)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.Require().NoError(err)
+	})
+	s.Run("update: an admission record that cannot be read writes no config", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		d := joined([]clusterspec.Host{{MachineID: "m-1"}}, nil, errBoom)
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.ErrorIs(err, errBoom)
+		s.ErrorContains(err, "read the admission record of m-1")
+	})
+	s.Run("update: a spec that cannot be read writes no config", func() {
+		// A mock with no default read of the config.
+		s.jobs = mocks.NewMockJobs(s.ctrl)
+		spec := mocks.NewMockSpec(s.ctrl)
+		spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), errBoom)
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(host, nil)
+		d := s.deps()
+		d.Spec = spec
+		_, err := agent.SetConfig(ctx, d, agent.ConfigSetInput{Hostname: "server1"})
+		s.ErrorIs(err, errBoom)
+	})
 	s.Run("update: an agent that is not there", func() {
 		// A mock with no default read of the config.
 		s.jobs = mocks.NewMockJobs(s.ctrl)
@@ -1212,4 +1454,118 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.Require().Len(steps, 1)
 		s.Equal("agent config.set (failed)", types.FormatSteps(steps[0].Steps))
 	})
+}
+
+func (s *MethodsPublicTestSuite) TestRefuseFileLabels() {
+	file := clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+	}}
+	agentOf := func() {
+		s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").
+			Return(&job.AgentInfo{MachineID: "m-1", Hostname: "server1"}, nil)
+	}
+	tests := []struct {
+		name   string
+		labels map[string]string
+		setup  func(spec *mocks.MockSpec)
+		// status is the status of the span of the check; none is no check.
+		status       codes.Code
+		validateFunc func(error)
+	}{
+		{
+			name:   "when each key is of a person, it passes",
+			labels: map[string]string{"team": "a"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(file, uint64(4), nil)
+			},
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when a key is of the cluster file, it is refused, with the key and the file",
+			labels: map[string]string{"team": "a", "distro": "debian"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(file, uint64(4), nil)
+			},
+			status: codes.Unset,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the cluster file sets the label distro of server1: change "+
+					"it in the cluster file, then run osapi cluster apply (rule hand_labels)")
+			},
+		},
+		{
+			name:         "when the request has no labels, it passes with no read",
+			setup:        func(*mocks.MockSpec) {},
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when the agent is not there, it passes, and the handler answers 404",
+			labels: map[string]string{"distro": "debian"},
+			setup: func(*mocks.MockSpec) {
+				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, missing())
+			},
+			status:       codes.Unset,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when the agent cannot be read, it is refused",
+			labels: map[string]string{"team": "a"},
+			setup: func(*mocks.MockSpec) {
+				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, errBoom)
+			},
+			status: codes.Error,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the controller could not read the agent or the Cluster spec")
+			},
+		},
+		{
+			name:   "when the spec cannot be read, it is refused",
+			labels: map[string]string{"team": "a"},
+			setup: func(spec *mocks.MockSpec) {
+				agentOf()
+				spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), errBoom)
+			},
+			status: codes.Error,
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "the controller could not read the agent or the Cluster spec")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			spec := mocks.NewMockSpec(s.ctrl)
+			tc.setup(spec)
+			d := s.deps()
+			d.Spec = spec
+			validation.RegisterLookup(validation.RuleHandLabels, agent.RefuseFileLabels(d))
+			defer validation.RegisterLookup(validation.RuleHandLabels, nil)
+			previous, recorder := otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+
+			// The check is a child span of the request.
+			request, _ := otel.Tracer("test").Start(s.ctx, "request")
+			err := validation.Check(request, agent.ConfigSetInput{
+				Hostname: "server1", Body: agent.ConfigRequest{Labels: tc.labels},
+			})
+
+			tc.validateFunc(err)
+			var checks []sdktrace.ReadOnlySpan
+			for _, sp := range recorder.Ended() {
+				if sp.Name() == "validate.hand_labels" {
+					checks = append(checks, sp)
+				}
+			}
+			if tc.labels == nil {
+				s.Empty(checks)
+
+				return
+			}
+			s.Require().Len(checks, 1)
+			s.Equal(tc.status, checks[0].Status().Code)
+		})
+	}
 }

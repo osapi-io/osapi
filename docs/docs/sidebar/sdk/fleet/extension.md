@@ -135,7 +135,9 @@ Approve a module of an extension.
 Approves the pending entry: the controller signs a build with the module at its
 version with its go.sum hash from then on. It needs extension:approve, which
 only the admin role has. Sign the build again after the approval: run osapi
-xbuild --sign or osapi cluster apply again.
+xbuild --sign or osapi cluster apply again. With
+controller.extensions.separate_approver, an approval by the subject that asked
+for the signature of the build is a 400: another admin approves it.
 
 It sends `POST /api/extension/approval/{id}/approve`, and needs the permission
 `extension:approve`.

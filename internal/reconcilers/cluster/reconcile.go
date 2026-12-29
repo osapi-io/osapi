@@ -58,9 +58,9 @@ const (
 )
 
 // Reconcile runs install update on the host of the spec whose machine ID is
-// r.Key, with its roles, its labels, its enabled list and the binary of its
-// platform. The install changes only what differs, so a run that changes
-// nothing is a job with changed false. When the update restarts the agent,
+// r.Key, with its roles, its enabled list and the binary of its platform.
+// The install changes only what differs, so a run that changes nothing is
+// a job with changed false. When the update restarts the agent,
 // the host is done only when the registry has the new process of the agent.
 // A machine ID that the spec does not name goes from the resync, and its host
 // keeps osapi: only remove takes a host out.
@@ -276,8 +276,10 @@ func Input(
 	a job.AgentInfo,
 ) install.UpdateInput {
 	// The host is of the spec, so the file of each component is its NATS
-	// settings and the keys of the spec.
-	in := install.UpdateInput{Binary: install.Binary, Labels: h.Labels, Managed: true}
+	// settings and the keys of the spec. The file has no labels: the signed
+	// config has them, and a label of the file that the spec no longer has
+	// would get the jobs of a label that the controller does not count.
+	in := install.UpdateInput{Binary: install.Binary, Managed: true}
 	for _, p := range install.Part("").Values() {
 		if !slices.Contains(h.Roles, clusterspec.HostRole(p)) {
 			continue

@@ -238,6 +238,13 @@ function Overview({ agent }: { agent: AgentInfo }) {
           {Object.entries(agent.labels).map(([k, v]) => (
             <Chip key={k}>
               {k}:{v}
+              {/* The API gives the owner: the cluster file or a person. */}
+              {agent.label_owners?.[k] && (
+                <span className="text-text-muted">
+                  {" "}
+                  · {agent.label_owners[k]}
+                </span>
+              )}
             </Chip>
           ))}
         </span>

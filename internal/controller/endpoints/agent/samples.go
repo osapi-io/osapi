@@ -28,8 +28,12 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// sampleHostname is the agent of the samples.
-const sampleHostname = "web-01"
+// sampleHostname is the agent of the samples, and sampleLabel the key of
+// its label that the cluster file owns.
+const (
+	sampleHostname = "web-01"
+	sampleLabel    = "group"
+)
 
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them. Their times are relative to the time that
@@ -42,7 +46,8 @@ var (
 		Hostname:       sampleHostname,
 		MachineID:      "d530664edc1c431eb5ef1e9dfd6617a5",
 		State:          types.AgentReady,
-		Labels:         map[string]string{"group": "web"},
+		Labels:         map[string]string{sampleLabel: "web"},
+		LabelOwners:    map[string]types.LabelOwner{sampleLabel: types.LabelOwnerFile},
 		ReportedLabels: map[string]string{"env": "dev"},
 		StartedAt:      sampleStarted,
 		RegisteredAt:   sampleSeen,
@@ -140,7 +145,7 @@ var sampleExtensions = []types.Extension{
 // sampleConfig is the config of an agent, as the CLI prints it.
 var sampleConfig = ConfigResponse{
 	Version:       2,
-	Labels:        map[string]string{"group": "web", "dc": "east"},
+	Labels:        map[string]string{sampleLabel: "web", "dc": "east"},
 	MaxJobs:       4,
 	LogLevel:      types.LogDebug,
 	FactsInterval: "5m",

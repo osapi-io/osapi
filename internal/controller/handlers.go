@@ -138,7 +138,7 @@ func handlers(
 			},
 			// The routes of an extension that a person disabled are refused.
 			endpointserver.Gate{Refusal: extensionRefusal(d.jobs)},
-			extension.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}},
+			extensionDeps(d),
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),
@@ -190,9 +190,29 @@ func traceReader(
 	return traces.NewJaeger(cfg.URL, &http.Client{Timeout: 10 * time.Second, Transport: t})
 }
 
-// agentDeps is what the agent group uses: the job client, and the
-// admission watcher as the joiner. A controller with no watcher gives no
-// joiner, not an interface that holds a nil pointer.
+// extensionDeps is what the extension group uses: the job client, and the
+// extensions of the binary. With controller.extensions.separate_approver, it
+// gives the rule separate_approver its lookup, which refuses an approval by
+// the requester of the build; else the rule passes.
+func extensionDeps(
+	d handlerDeps,
+) extension.Deps {
+	deps := extension.Deps{Jobs: d.jobs, Extensions: extensions.Binary{}}
+	if !d.cfg.Controller.Extensions.SeparateApprover {
+		validation.RegisterLookup(validation.RuleSeparateApprover, nil)
+
+		return deps
+	}
+	registerLookup(d.log, validation.RuleSeparateApprover, extension.RefuseRequester(deps))
+
+	return deps
+}
+
+// agentDeps is what the agent group uses: the job client, the admission
+// watcher as the joiner, and the store of the Cluster spec, the record of the
+// owner of each label. A controller with no watcher gives no joiner, and one
+// with no bucket for the spec no store, not an interface that holds a nil
+// pointer.
 func agentDeps(
 	d handlerDeps,
 ) agent.Deps {
@@ -200,6 +220,10 @@ func agentDeps(
 	if d.admission != nil {
 		deps.Joiner = d.admission
 		deps.Admissions = d.admission
+	}
+	if d.cluster != nil {
+		deps.Spec = d.cluster
+		registerLookup(d.log, validation.RuleHandLabels, agent.RefuseFileLabels(deps))
 	}
 
 	return deps

@@ -56,6 +56,31 @@ describe("BehaviorList", () => {
     );
   });
 
+  test.each<[string, string, string[]]>([
+    [
+      "a behavior with a title shows the title, then the name",
+      "DNS",
+      ["DNS", "dns"],
+    ],
+    [
+      "a behavior whose title is its name shows the name one time",
+      "dns",
+      ["dns"],
+    ],
+  ])("%s", (_, title, texts) => {
+    render(
+      <MemoryRouter>
+        <BehaviorList
+          label="Area"
+          behaviors={[{ ...behavior, name: "dns", title, source: undefined }]}
+          allowed={() => true}
+        />
+      </MemoryRouter>,
+    );
+    const cell = screen.getByRole("link").firstElementChild!;
+    expect(Array.from(cell.children).map((c) => c.textContent)).toEqual(texts);
+  });
+
   test("a behavior of an extension keeps its name, and its tag shrinks inside the cell", () => {
     render(
       <MemoryRouter>
@@ -65,6 +90,7 @@ describe("BehaviorList", () => {
             {
               ...behavior,
               name: "acme.grub",
+              title: "acme.grub",
               source: "acme github.com/acme/osapi-ext@v0.1.0-lab-c3a7c4d5684f",
             },
           ]}
@@ -73,6 +99,7 @@ describe("BehaviorList", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("acme.grub").className).toContain("shrink-0");
+    expect(screen.getByText("acme.grub").className).not.toContain("truncate");
     const tag = screen.getByTitle(/^From the extension/);
     expect(tag.className).toContain("min-w-0");
     expect(tag.className).not.toContain("shrink-0");

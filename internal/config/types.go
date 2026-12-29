@@ -398,6 +398,17 @@ type Controller struct {
 	Secrets ControllerSecrets `mapstructure:"secrets,omitempty"`
 	// Join is the join of an agent over NATS.
 	Join ControllerJoin `mapstructure:"join,omitempty"`
+	// Extensions holds the rules of the approval of the extensions of a
+	// build.
+	Extensions ControllerExtensions `mapstructure:"extensions,omitempty"`
+}
+
+// ControllerExtensions holds the rules of the approval of the extensions of
+// a build.
+type ControllerExtensions struct {
+	// SeparateApprover refuses an approval by the person who asked for the
+	// signature of the build. Off, for a fleet with one admin.
+	SeparateApprover bool `mapstructure:"separate_approver" doc:"Refuse an approval of an extension by the subject that asked for the signature of the build, so that a second admin approves it. Off by default, because a fleet with one admin cannot then sign a build with an extension."`
 }
 
 // ControllerJoin is the join of an agent over NATS: where the agent reaches

@@ -118,6 +118,8 @@ func (s *SpecPublicTestSuite) TestValid() {
 		},
 		{name: "when a log level is listed", valid: types.LogWarn.Valid, want: true},
 		{name: "when a log level is not listed", valid: types.LogLevel("verbose").Valid},
+		{name: "when a label owner is listed", valid: types.LabelOwnerFile.Valid, want: true},
+		{name: "when a label owner is not listed", valid: types.LabelOwner("agent").Valid},
 		{name: "when a FIPS mode is listed", valid: types.FIPSOnly.Valid, want: true},
 		{name: "when a FIPS mode is not listed", valid: types.FIPSMode("strict").Valid},
 		{name: "when a Signal is listed", valid: types.SignalTerm.Valid, want: true},

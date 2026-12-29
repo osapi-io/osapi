@@ -1031,8 +1031,13 @@ func keyRotationScenarios() []scenario {
 	}
 }
 
+// leftover is the start of the name of each container that a scenario
+// makes, such as osapi-int-sealed-<stamp>. prepare removes each one that an
+// earlier run left.
+const leftover = "osapi-int-"
+
 func sealScenarios() []scenario {
-	name := "osapi-int-sealed-{stamp}"
+	name := leftover + "sealed-{stamp}"
 	key := "int-sealed-{stamp}"
 	value := "sealed-value-{stamp}"
 	auditKey := "int-audit-{stamp}"

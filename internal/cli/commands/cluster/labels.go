@@ -43,16 +43,18 @@ type joined struct {
 }
 
 // setLabels gives the agent of each host of hosts the labels of the file,
-// in the config that the controller keeps for the agent and signs. The
-// agent applies it at once, with no restart, also when its build is the
-// same. Each host names its agent; two hosts with one name are an error,
-// and the agent of the name must have the address of its host. It reads
-// the config of each agent, and writes it only when its labels differ. It
-// gives the address of each host whose labels it wrote.
+// in the config that the controller keeps for the agent and signs, after the
+// run wrote the spec. The agent applies it at once, with no restart, also
+// when its build is the same. Each host names its agent; two hosts with one
+// name are an error, and the agent of the name must have the address of its
+// host. old are the hosts of the spec before the run. It reads the config of
+// each agent, and writes it only when its labels differ. It gives the
+// address of each host whose labels it wrote.
 func setLabels(
 	ctx context.Context,
 	c *client.Client,
 	hosts []joined,
+	old []client.ClusterHost,
 ) ([]string, error) {
 	names := make([]string, 0, len(hosts))
 	by := map[string]string{}
@@ -71,7 +73,7 @@ func setLabels(
 	}
 	var wrote []string
 	for i, h := range hosts {
-		changed, err := setLabel(ctx, c, h, names[i])
+		changed, err := setLabel(ctx, c, h, names[i], old)
 		if err != nil {
 			return nil, err
 		}
@@ -83,15 +85,22 @@ func setLabels(
 	return wrote, nil
 }
 
-// setLabel gives the agent name of h the labels of h, when its config has
-// others, and keeps the other keys of the config. The agent must have the
-// address of h. Its span has the host, the agent and whether the labels
-// changed, and it gives whether they changed.
+// setLabel gives the agent name of h the labels of h, when the labels that
+// count for it are others, and keeps its other keys. Each label key has one
+// owner, and the stored spec is the record: a key of h in old, the spec
+// before the run, or in the file is of the file, and each other key is of
+// a person, and stays. A key of a person can be of the join token or of the
+// config. The write sends only the labels of a person, and the controller
+// adds the labels of h from the spec that the run wrote, and removes each
+// other key of the join token. The agent must have the address of h. Its
+// span has the host, the agent and whether the labels changed, and it gives
+// whether they changed.
 func setLabel(
 	ctx context.Context,
 	c *client.Client,
 	h joined,
 	name string,
+	old []client.ClusterHost,
 ) (changed bool, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.agent.labels",
 		attribute.String("osapi.host", h.Address), attribute.String("osapi.agent", name))
@@ -121,13 +130,32 @@ func setLabel(
 		return false, fmt.Errorf("read the config of the agent %s: %w", name, err)
 	}
 	cfg := r.Data
-	changed = !maps.Equal(cfg.Labels, h.Labels)
+	var before map[string]string
+	if i := slices.IndexFunc(old, func(o client.ClusterHost) bool {
+		return o.MachineID == info.MachineID
+	}); i >= 0 {
+		before = old[i].Labels
+	}
+	// The labels that count are of the join token and of the config. The
+	// config also gives its keys when the controller could not count them.
+	hand := map[string]string{}
+	maps.Copy(hand, info.Labels)
+	maps.Copy(hand, cfg.Labels)
+	maps.DeleteFunc(hand, func(k, _ string) bool {
+		_, was := before[k]
+		_, is := h.Labels[k]
+
+		return was || is
+	})
+	want := maps.Clone(hand)
+	maps.Copy(want, h.Labels)
+	changed = !maps.Equal(info.Labels, want)
 	span.SetAttributes(attribute.Bool("osapi.changed", changed))
 	if !changed {
 		return false, nil
 	}
 	if _, err := c.Agent.Setconfig(ctx, name, client.AgentSetconfigInput{
-		Labels: h.Labels, MaxJobs: cfg.MaxJobs, LogLevel: cfg.LogLevel,
+		Labels: hand, MaxJobs: cfg.MaxJobs, LogLevel: cfg.LogLevel,
 		FactsInterval: cfg.FactsInterval,
 	}); err != nil {
 		return false, fmt.Errorf("set the labels of the agent %s: %w", name, err)

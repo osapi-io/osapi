@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -43,6 +44,15 @@ type Deps struct {
 	// Extensions are the extensions of the binary of the controller, which
 	// the extensions of each agent are compared with. Nil compares none.
 	Extensions Extensions
+	// Spec is the stored Cluster spec, the record of the owner of each label
+	// key of an agent. Nil is a controller that keeps no spec: each key
+	// belongs to a person.
+	Spec Spec
+}
+
+// Spec reads the stored Cluster spec.
+type Spec interface {
+	Get(ctx context.Context) (clusterspec.Spec, uint64, error)
 }
 
 // Extensions are the extensions of the binary of the controller, and what

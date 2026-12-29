@@ -619,8 +619,9 @@ func (c *Client) withLabels(
 
 // labelsOf are the labels of the machine of record that count: the labels
 // of its join token, then the labels of the controller's signed config over
-// them. A config that does not read gives none, so a label that the config
-// changed does not come back from the join.
+// them, less the keys that the config removes. A config that does not read
+// gives none, so a label that the config changed or removed does not come
+// back from the join.
 func (c *Client) labelsOf(
 	ctx context.Context,
 	record *AgentKey,
@@ -636,6 +637,9 @@ func (c *Client) labelsOf(
 	labels := map[string]string{}
 	maps.Copy(labels, record.JoinLabels)
 	maps.Copy(labels, cfg.Labels)
+	for _, k := range cfg.RemovedLabels {
+		delete(labels, k)
+	}
 	if len(labels) == 0 {
 		return nil
 	}

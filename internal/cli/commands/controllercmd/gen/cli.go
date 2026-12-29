@@ -22,6 +22,6 @@ var controllerStartCmd = &cobra.Command{
 }
 
 func init() {
-	command.BindFlags(controllerStartCmd.Flags(), "controller.api.port")
+	command.BindFlags(controllerStartCmd.Flags(), "controller.api.port", "controller.extensions.separate_approver")
 	command.AddCommands(controllercmd.Group, controllerStartCmd)
 }
