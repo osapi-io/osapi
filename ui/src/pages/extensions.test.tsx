@@ -81,8 +81,10 @@ void mock.module(path, () => ({
     enabled.push([name, body]);
     return enableAnswer;
   },
+  // The page reads the whole list, as osapi client extension approval
+  // list does.
   listExtensionApprovals: (params: unknown) => {
-    expect(params).toEqual({ state: "pending" });
+    expect(params).toBeUndefined();
     return approvals();
   },
   approveExtension: async (id: string) => {
@@ -112,14 +114,32 @@ const admin = [
   "ApproveExtension",
 ];
 
+const decidedEntry: ExtensionApproval = {
+  id: "a81c0f3e9d2b4c67",
+  state: "denied",
+  module: "github.com/acme/gohai-raid",
+  module_version: "v1.2.0",
+  requested_by: "alice",
+  requested_at: "2026-01-10T09:00:00Z",
+  decided_by: "bob",
+  decided_at: "2026-01-11T09:00:00Z",
+  reason: "it reads the keys of the agent",
+  parts: [{ name: "acme.raid", kind: "collector", powers: {} }],
+};
+
 function Path() {
   const l = useLocation();
-  return <p data-testid="path">{l.pathname}</p>;
+  return (
+    <p data-testid="path">
+      {l.pathname}
+      {l.search}
+    </p>
+  );
 }
 
-function renderPage(ops = admin) {
+function renderPage(ops = admin, at = "/extensions") {
   render(
-    <MemoryRouter initialEntries={["/extensions"]}>
+    <MemoryRouter initialEntries={[at]}>
       <AuthContext.Provider value={auth(ops)}>
         <CatalogContext.Provider value={catalog}>
           <Routes>
@@ -351,6 +371,67 @@ describe("Extensions", () => {
       await screen.findByText(/the approval list does not read/),
     ).toBeTruthy();
     await rowOf("v0.5.0");
+  });
+
+  test("the tab Approvals lists each entry, pending and decided, with who decided and why", async () => {
+    approvals = async () => ({
+      status: 200,
+      data: {
+        items: [pendingEntry, decidedEntry],
+        total_items: 2,
+        state_counts: { pending: 1, denied: 1 },
+      },
+    });
+    renderPage(admin, "/extensions?view=approvals");
+    const r = await rowOf("github.com/acme/gohai-raid");
+    const cells = within(r).getAllByRole("cell");
+    expect(cells[0].textContent).toBe("Denied");
+    expect(r.textContent).toContain("v1.2.0");
+    expect(r.textContent).toContain("acme.raid");
+    expect(r.textContent).toContain("bob");
+    expect(r.textContent).toContain("it reads the keys of the agent");
+    expect(
+      within(await rowOf("github.com/acme/osapi-backup")).getAllByRole(
+        "cell",
+      )[0].textContent,
+    ).toBe("Pending");
+    expect(
+      screen.getByRole("region", { name: "Waiting for approval" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("acme.backup behavior")).toBeNull();
+  });
+
+  test("a chip of a state shows only the entries in it", async () => {
+    approvals = async () => ({
+      status: 200,
+      data: {
+        items: [pendingEntry, decidedEntry],
+        total_items: 2,
+        state_counts: { pending: 1, denied: 1 },
+      },
+    });
+    renderPage(admin, "/extensions?view=approvals&status=denied");
+    await rowOf("github.com/acme/gohai-raid");
+    expect(
+      screen
+        .getAllByRole("row")
+        .filter((row) => row.textContent?.includes("osapi-backup")),
+    ).toEqual([]);
+  });
+
+  test("the tab Approvals opens from the tab of the extensions", async () => {
+    renderPage();
+    await rowOf("v0.5.0");
+    fireEvent.click(screen.getByRole("tab", { name: /Approvals/ }));
+    expect(screen.getByTestId("path").textContent).toBe(
+      "/extensions?view=approvals",
+    );
+  });
+
+  test("a role that cannot list the approvals has no tab of them", async () => {
+    renderPage(["GetExtensions"], "/extensions?view=approvals");
+    await rowOf("v0.5.0");
+    expect(screen.queryByRole("tab", { name: /Approvals/ })).toBeNull();
   });
 
   test("a fleet with no extension says so", async () => {

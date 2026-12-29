@@ -204,7 +204,7 @@ export function Dashboard() {
     },
     approvals !== null && {
       label: "Pending approval",
-      to: "/extensions",
+      to: "/extensions?view=approvals",
       n: approvals,
       detail: "extensions to sign",
       tone: "warn" as const,

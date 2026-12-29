@@ -182,7 +182,7 @@ describe("Dashboard", () => {
 
   test.each<[string, string, string]>([
     ["Pending admission", "/admission?status=pending", "text-status-pending"],
-    ["Pending approval", "/extensions", "text-status-pending"],
+    ["Pending approval", "/extensions?view=approvals", "text-status-pending"],
     ["Failed jobs", "/jobs?status=failed", "text-status-error"],
     ["Dead letters", "/jobs?view=deadletters", "text-status-error"],
   ])("Needs you: the %s tile is one link, to %s", (label, href, color) => {
