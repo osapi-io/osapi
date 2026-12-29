@@ -51,6 +51,21 @@ func decodeDeadletters(
 	return in, "", true
 }
 
+// decodeDeadletter reads the deadletter method's input from the request.
+func decodeDeadletter(
+	c *echo.Context,
+) (job.DeadLetterGetInput, string, bool) {
+	var in job.DeadLetterGetInput
+	if msg, ok := server.Param(c, "seq", &in.Seq); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
 // decodeGet reads the get method's input from the request.
 func decodeGet(
 	c *echo.Context,

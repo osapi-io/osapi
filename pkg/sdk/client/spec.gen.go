@@ -793,6 +793,13 @@ func Services() []ServiceSpec {
 			Permission: "job:read",
 			Result:     "DeadLetterList",
 		}, {
+			Doc:        "Get a dead letter",
+			Examples:   1,
+			HTTP:       "GET /api/job/deadletter/{seq}",
+			Name:       "Deadletter",
+			Permission: "job:read",
+			Result:     "DeadLetter",
+		}, {
 			Doc:        "Get job detail",
 			Examples:   1,
 			HTTP:       "GET /api/job/{id}",

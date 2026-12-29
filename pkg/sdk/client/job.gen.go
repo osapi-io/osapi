@@ -102,6 +102,22 @@ func (s *JobService) Deadletters(
 	return send[DeadLetterList](ctx, s.client, http.MethodGet, "/api/job/deadletter", q, nil)
 }
 
+// Deadletter is the operation GetDeadLetter: get a dead letter.
+//
+// Reads one dead letter by its sequence in the dead letter stream, with its
+// job's operation, target and error, also when the job is gone: the controller
+// keeps a record of the job of each dead letter while the job is in the store.
+// job_status is the status of the job while the store has it. A dead letter
+// whose target is outside the target scope of the token is not found.
+//
+// It sends GET /api/job/deadletter/{seq}, and needs the permission job:read.
+func (s *JobService) Deadletter(
+	ctx context.Context,
+	seq int,
+) (*Response[DeadLetter], error) {
+	return send[DeadLetter](ctx, s.client, http.MethodGet, "/api/job/deadletter/"+strconv.Itoa(seq), nil, nil)
+}
+
 // Get is the operation GetJobByID: get job detail.
 //
 // Retrieve details of a specific job by its ID. A job whose target is outside

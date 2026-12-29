@@ -178,7 +178,15 @@ advisory of the job goes to the dead-letter stream, `JOBS-DLQ`.
 `osapi client job deadletter list` shows the newest, each with the operation,
 the target and the error of its job, and the UI shows them on the Jobs page.
 `osapi client job retry --id` sends the job back to the queue as a new job. A
-dead letter stays in the stream until `nats.dlq.max_age`.
+dead letter stays in the stream until `nats.dlq.max_age`, seven days by default.
+
+The job goes at `nats.kv.ttl`, before its dead letter. Thus the `dead-letters`
+reconciler of each controller keeps a record of the job of each new dead letter,
+while the job is in the store: its ID, its target, the type of its operation and
+its error. The record has no data of the operation, so it has no secret.
+`osapi client job deadletter get --seq` and the page of the dead letter in the
+UI show it, also when the job is gone. `job_status` is set while the store has
+the job.
 
 ## The result
 

@@ -72,6 +72,21 @@ func (mr *MockJobsMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobs)(nil).ExtensionDenials), ctx)
 }
 
+// GetDeadLetter mocks base method.
+func (m *MockJobs) GetDeadLetter(ctx context.Context, seq uint64) (job.DeadLetter, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeadLetter", ctx, seq)
+	ret0, _ := ret[0].(job.DeadLetter)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeadLetter indicates an expected call of GetDeadLetter.
+func (mr *MockJobsMockRecorder) GetDeadLetter(ctx, seq any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeadLetter", reflect.TypeOf((*MockJobs)(nil).GetDeadLetter), ctx, seq)
+}
+
 // GetJobStatus mocks base method.
 func (m *MockJobs) GetJobStatus(ctx context.Context, jobID string) (*job.QueuedJob, error) {
 	m.ctrl.T.Helper()

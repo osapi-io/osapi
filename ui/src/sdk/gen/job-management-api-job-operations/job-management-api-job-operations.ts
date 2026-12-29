@@ -6,6 +6,7 @@
  */
 import type {
   CreateJobResponse,
+  DeadLetter,
   DeadLetterList,
   ErrorResponse,
   GetJobsParams,
@@ -353,6 +354,69 @@ export const getListDeadLettersUrl = (params?: ListDeadLettersParams,) => {
 export const listDeadLetters = async (params?: ListDeadLettersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listDeadLettersResponse> => {
 
   return apiFetch<listDeadLettersResponse>(getListDeadLettersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getDeadLetterResponse200 = {
+  data: DeadLetter
+  status: 200
+}
+
+export type getDeadLetterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getDeadLetterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getDeadLetterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getDeadLetterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getDeadLetterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getDeadLetterResponseSuccess = (getDeadLetterResponse200) & {
+  headers: Headers;
+};
+export type getDeadLetterResponseError = (getDeadLetterResponse400 | getDeadLetterResponse401 | getDeadLetterResponse403 | getDeadLetterResponse404 | getDeadLetterResponse500) & {
+  headers: Headers;
+};
+
+export type getDeadLetterResponse = (getDeadLetterResponseSuccess | getDeadLetterResponseError)
+
+export const getGetDeadLetterUrl = (seq: number,) => {
+
+
+
+
+  return `/api/job/deadletter/${seq}`
+}
+
+/**
+ * Reads one dead letter by its sequence in the dead letter stream, with its job's operation, target and error, also when the job is gone: the controller keeps a record of the job of each dead letter while the job is in the store. job_status is the status of the job while the store has it. A dead letter whose target is outside the target scope of the token is not found.
+ * @summary Get a dead letter
+ */
+export const getDeadLetter = async (seq: number, options?: Parameters<typeof apiFetch>[1]): Promise<getDeadLetterResponse> => {
+
+  return apiFetch<getDeadLetterResponse>(getGetDeadLetterUrl(seq),
   {
     ...options,
     method: 'GET'

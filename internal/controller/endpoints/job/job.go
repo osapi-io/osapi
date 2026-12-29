@@ -119,6 +119,30 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleDeadLetters).
 		Example("--limit 5").
 		Example("--limit 5 --offset 5"),
+	endpoint.Get[DeadLetterGetInput, DeadLetter]("deadletter").
+		Fails("no sequence", DeadLetterGetInput{Seq: 0}).
+		Fails("a negative sequence", DeadLetterGetInput{Seq: -1}).
+		Handle(DeadLetterGet).
+		Sub("deadletter").
+		Use("get").
+		ID("GetDeadLetter").
+		Describe("Get a dead letter").
+		Explain("Reads one dead letter by its sequence in the dead letter stream, with its job's "+
+			"operation, target and error, also when the job is gone: the controller keeps a "+
+			"record of the job of each dead letter while the job is in the store. job_status "+
+			"is the status of the job while the store has it. A dead letter whose target is "+
+			"outside the target scope of the token is not found.").
+		Returns("The dead letter.").
+		Command("Get a dead letter",
+			"Shows one dead letter, by the sequence that osapi client job deadletter list\n"+
+				"gives it, with the operation, the target and the error of its job, also\n"+
+				"when the job is gone. While the job is in the store, job_status has its\n"+
+				"status, and osapi client job get --id shows it.").
+		Example("--seq 654").
+		Prints(sampleDeadLetters.Items[0]).
+		Errors(endpoint.NotFound(ErrNotFound,
+			"The dead letter stream does not have the sequence, or the target of its job is "+
+				"outside the token's target scope.")),
 	endpoint.Get[GetInput, DetailResponse]("get").
 		Fails("an ID that is not a UUID", GetInput{ID: invalidID}).
 		Handle(Get).

@@ -54,6 +54,7 @@ type Jobs interface {
 		limit int,
 		offset int,
 	) ([]job.DeadLetter, int, error)
+	GetDeadLetter(ctx context.Context, seq uint64) (job.DeadLetter, error)
 	RetryJob(
 		ctx context.Context,
 		jobID string,

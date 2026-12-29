@@ -1893,7 +1893,23 @@ func deadLetterScenarios() []scenario {
 						{path: "items[0].job_id", op: "nonempty"},
 						{path: "items[0].consumer", op: "nonempty"},
 					},
-					capture: map[string]string{"dead": "items[0].job_id"},
+					capture: map[string]string{"dead": "items[0].job_id", "seq": "items[0].seq"},
+				},
+				// The dead-letters reconciler runs each 10 seconds, and keeps
+				// a record of the job while the store has it.
+				{
+					name:  "the dead letter has its job, while the store has the job",
+					on:    onFixture,
+					pause: 12 * time.Second,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "{seq}", "--json",
+					},
+					checks: []check{
+						{path: "job_id", op: "==", want: "{dead}"},
+						{path: "operation.words", op: "nonempty"},
+						{path: "target", op: "nonempty"},
+						{path: "job_status", op: "nonempty"},
+					},
 				},
 				ready("the agent is Ready for the retry"),
 				{
@@ -1917,6 +1933,29 @@ func deadLetterScenarios() []scenario {
 					on:    onFixture,
 					fails: true,
 					cli:   []string{"client", "job", "get", "--id", "{dead}", "--json"},
+				},
+				{
+					name: "the dead letter keeps its job from its record after the job is gone",
+					on:   onFixture,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "{seq}", "--json",
+					},
+					checks: []check{
+						{path: "job_id", op: "==", want: "{dead}"},
+						{path: "operation.words", op: "nonempty"},
+						{path: "target", op: "nonempty"},
+						// The store does not have the job any more.
+						{path: "", op: "absent", want: "job_status"},
+					},
+				},
+				{
+					name:  "a dead letter that the stream does not have is not found",
+					on:    onFixture,
+					fails: true,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "999999", "--json",
+					},
+					checks: []check{{path: "!stderr", op: "contains", want: "not found"}},
 				},
 			},
 		},

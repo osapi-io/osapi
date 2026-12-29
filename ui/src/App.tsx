@@ -22,6 +22,7 @@ import { Traces } from "./pages/traces";
 import { TracePage } from "./pages/trace";
 import { Jobs } from "./pages/jobs";
 import { JobPage } from "./pages/job";
+import { DeadLetterPage } from "./pages/dead-letter";
 import { Admission } from "./pages/admission";
 import { MachinePage } from "./pages/machine";
 import { ProcessPage } from "./pages/process";
@@ -87,6 +88,7 @@ function AuthenticatedPages() {
             <Route path="/audit/:id" element={<AuditEntryPage />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/jobs/:id" element={<JobPage />} />
+            <Route path="/deadletters/:seq" element={<DeadLetterPage />} />
             <Route path="/traces" element={<Traces />} />
             <Route path="/traces/:id" element={<TracePage />} />
             <Route path="/roles" element={<Roles />} />

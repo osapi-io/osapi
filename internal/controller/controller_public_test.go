@@ -61,6 +61,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
+	"github.com/osapi-io/osapi/internal/reconcilers/deadletters"
 	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/reconcilers/jobindex"
@@ -726,11 +727,12 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				reconciler.Lookup(joinrequests.Reconciler.Name()),
 				reconciler.Lookup(rotaterequests.Reconciler.Name()),
 			}, tc.wantHandlers...)
-			// The health metrics, the index of the jobs and the heartbeat are
-			// steps of each controller.
-			s.Len(got.Steps, len(handlers)+3)
+			// The health metrics, the index of the jobs, the records of the
+			// dead letters and the heartbeat are steps of each controller.
+			s.Len(got.Steps, len(handlers)+4)
 			s.Contains(got.Steps, reconciler.Lookup(healthmetrics.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(jobindex.Reconciler.Name()))
+			s.Contains(got.Steps, reconciler.Lookup(deadletters.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(controllerheartbeat.Reconciler.Name()))
 			for _, d := range handlers {
 				s.Require().Contains(got.Steps, d)

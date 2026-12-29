@@ -41,6 +41,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
+	"github.com/osapi-io/osapi/internal/reconcilers/deadletters"
 	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -237,6 +238,7 @@ func newController(
 		map[*reconciler.Definition]reconciler.Step{
 			reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
 			reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
+			reconciler.Lookup(deadletters.Reconciler.Name()):         conn.Jobs.RecordDeadLetters,
 			reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
 		},
 		hb.Event,

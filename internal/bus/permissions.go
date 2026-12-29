@@ -430,6 +430,11 @@ const (
 	BuildSignaturePrefix = "build-signature."
 )
 
+// DeadLetterPrefix is the start of the key of the record of the job of a dead
+// letter in the reconcile bucket, before the sequence of the dead letter in
+// the dead letter stream. Only the controller reads and writes it.
+const DeadLetterPrefix = "deadletters."
+
 // readKeys lets the role read the keys of bucket under prefix, such as
 // agent-config.>, by a direct get, and nothing else of it.
 func (p perms) readKeys(

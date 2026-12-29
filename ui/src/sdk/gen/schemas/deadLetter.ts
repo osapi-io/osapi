@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { DeadLetterOperation } from './deadLetterOperation';
+import type { JobStatus } from './jobStatus';
 
 export interface DeadLetter {
   /** The consumer of the agents that the delivery was for. */
@@ -13,9 +14,10 @@ export interface DeadLetter {
   deliveries: number;
   /** The error of the job, when it has one. */
   error?: string;
-  /** The job that the delivery carried, or empty when the job stream no longer has it. */
+  /** The job that the delivery carried, from the record that the controller kept of it, or empty when the controller kept none and the job stream no longer has it. */
   job_id?: string;
-  /** What the job asked for, with each secret masked. */
+  job_status?: JobStatus;
+  /** What the job asked for: the type of its operation, and its words. */
   operation?: DeadLetterOperation;
   /** The dead letter's sequence in the dead letter stream. */
   seq: number;

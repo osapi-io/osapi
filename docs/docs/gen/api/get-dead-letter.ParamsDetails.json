@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The sequence of the dead letter in the dead letter stream, as the dead letter list gives it.","in":"path","name":"seq","required":true,"schema":{"example":654,"minimum":1,"type":"integer"},"x-oapi-codegen-extra-tags":{"validate":"required,min=1"}}]}

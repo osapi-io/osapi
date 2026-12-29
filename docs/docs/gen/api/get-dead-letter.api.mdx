@@ -1,0 +1,69 @@
+---
+id: get-dead-letter
+title: "Get a dead letter"
+description: "Reads one dead letter by its sequence in the dead letter stream, with its job's operation, target and error, also when the job is gone: the controller keeps a record of the job of each dead letter while the job is in the store. job_status is the status of the job while the store has it. A dead letter whose target is outside the target scope of the token is not found."
+sidebar_label: "Get a dead letter"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get a dead letter"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/job/deadletter/{seq}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Reads one dead letter by its sequence in the dead letter stream, with its job's operation, target and error, also when the job is gone: the controller keeps a record of the job of each dead letter while the job is in the store. job_status is the status of the job while the store has it. A dead letter whose target is outside the target scope of the token is not found.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-dead-letter.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-dead-letter.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-dead-letter.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

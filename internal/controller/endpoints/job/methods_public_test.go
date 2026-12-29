@@ -1009,6 +1009,38 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			},
 		},
 		{
+			name: "a dead letter with a record has the job of its record, and the status " +
+				"of the job while the store has it",
+			setup: func() {
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 20, 0).Return([]job.DeadLetter{
+					{Seq: 2, JobID: "job-web", Record: &job.DeadLetterRecord{
+						JobID: "job-web", Target: "_any", Operation: "behavior.hostname.update",
+						Error: "boom",
+					}},
+					{Seq: 1, JobID: "job-db", Record: &job.DeadLetterRecord{JobID: "job-db"}},
+				}, 2, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-web").Return(&job.QueuedJob{
+					ID: "job-web", Status: types.JobStatusSubmitted, Target: "web-01",
+					Operation: map[string]interface{}{"type": "node.hostname.get"},
+				}, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-db").
+					Return(nil, errors.New("not found"))
+			},
+			validateFunc: func(got jobgroup.DeadLetterList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 2)
+				s.Equal("_any", got.Items[0].Target, "the record, not the job")
+				s.Equal(&jobgroup.Operation{
+					Type: "behavior.hostname.update", Words: "hostname · update",
+				}, got.Items[0].Operation)
+				s.Equal("boom", got.Items[0].Error)
+				s.Equal(types.JobStatusSubmitted, got.Items[0].JobStatus)
+				s.Equal("job-db", got.Items[1].JobID)
+				s.Nil(got.Items[1].Operation, "a record of a job that was gone has no operation")
+				s.Empty(got.Items[1].JobStatus, "the job is gone")
+			},
+		},
+		{
 			name: "an offset reads the page after it",
 			in:   jobgroup.DeadLetterListInput{Limit: 2, Offset: 1},
 			setup: func() {
@@ -1143,6 +1175,95 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
 			tc.validateFunc(jobgroup.DeadLetters(ctx, s.deps(), tc.in))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestDeadLetterGet() {
+	recorded := job.DeadLetter{
+		Seq: 7, JobID: "job-web", Deliveries: 5, Consumer: "jobs-agent_modify_any",
+		Record: &job.DeadLetterRecord{
+			JobID: "job-web", Target: "web-01", Operation: "behavior.hostname.update",
+		},
+	}
+	tests := []struct {
+		name         string
+		scope        []string
+		setup        func()
+		validateFunc func(jobgroup.DeadLetter, error)
+	}{
+		{
+			name: "a dead letter whose job is gone has the job of its record",
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).Return(recorded, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-web").
+					Return(nil, job.ErrNotFound)
+			},
+			validateFunc: func(got jobgroup.DeadLetter, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(7), got.Seq)
+				s.Equal("job-web", got.JobID)
+				s.Equal("web-01", got.Target)
+				s.Equal("hostname · update", got.Operation.Words)
+				s.Equal(uint64(5), got.Deliveries)
+				s.Empty(got.JobStatus)
+			},
+		},
+		{
+			name:  "a token whose scope has the target reads it",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).Return(recorded, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-web").Return(&job.QueuedJob{
+					ID: "job-web", Status: types.JobStatusSubmitted,
+				}, nil)
+			},
+			validateFunc: func(got jobgroup.DeadLetter, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.JobStatusSubmitted, got.JobStatus)
+			},
+		},
+		{
+			name:  "a dead letter outside the scope of the token is not found",
+			scope: []string{"db-01"},
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).Return(recorded, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-web").
+					Return(nil, job.ErrNotFound)
+			},
+			validateFunc: func(_ jobgroup.DeadLetter, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotFound)
+			},
+		},
+		{
+			name: "a sequence that the stream does not have is not found",
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).
+					Return(job.DeadLetter{}, fmt.Errorf("dead letter 7: %w", job.ErrNotFound))
+			},
+			validateFunc: func(_ jobgroup.DeadLetter, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotFound)
+				s.ErrorContains(err, "dead letter 7 not found")
+			},
+		},
+		{
+			name: "a stream that cannot be read is a 500",
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).
+					Return(job.DeadLetter{}, errors.New("nats down"))
+			},
+			validateFunc: func(_ jobgroup.DeadLetter, err error) {
+				s.ErrorContains(err, "failed to read the dead letter")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			tc.validateFunc(
+				jobgroup.DeadLetterGet(ctx, s.deps(), jobgroup.DeadLetterGetInput{Seq: 7}),
+			)
 		})
 	}
 }

@@ -35,7 +35,7 @@ var jobListCmd = &cobra.Command{
 var jobDeadlettersCmd = &cobra.Command{
 	Annotations: map[string]string{
 		command.Permission: "job:read",
-		command.Result:     "The command prints:\n\n```ansi\n$ osapi client job deadletter list\n\x1b[1;38;2;0;213;255mDead letters (1 of 654):\x1b[0m\n  \x1b[38;2;10;143;176mSEQ  \x1b[0m\x1b[38;2;10;143;176mTIME                 \x1b[0m\x1b[38;2;10;143;176mJOB ID                                \x1b[0m\x1b[38;2;10;143;176mOPERATION       \x1b[0m\x1b[38;2;10;143;176mTARGET  \x1b[0m\x1b[38;2;10;143;176mERROR                 \x1b[0m\x1b[38;2;10;143;176mDELIVERIES\x1b[0m\n  654  2026-11-26 10:00:00  \x1b[38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000\x1b[0m  hostname · get  _all    agent did not answer  5\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"total_items\": 654,\n  \"items\": [\n    {\n      \"seq\": 654,\n      \"time\": \"2026-11-26T10:00:00Z\",\n      \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"operation\": {\n        \"type\": \"behavior.hostname.get\",\n        \"words\": \"hostname · get\"\n      },\n      \"target\": \"_all\",\n      \"error\": \"agent did not answer\",\n      \"deliveries\": 5,\n      \"consumer\": \"jobs-agent\"\n    }\n  ]\n}\n```",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client job deadletter list\n\x1b[1;38;2;0;213;255mDead letters (1 of 654):\x1b[0m\n  \x1b[38;2;10;143;176mSEQ  \x1b[0m\x1b[38;2;10;143;176mTIME                 \x1b[0m\x1b[38;2;10;143;176mJOB ID                                \x1b[0m\x1b[38;2;10;143;176mOPERATION       \x1b[0m\x1b[38;2;10;143;176mTARGET  \x1b[0m\x1b[38;2;10;143;176mERROR                 \x1b[0m\x1b[38;2;10;143;176mDELIVERIES\x1b[0m\n  654  2026-11-26 10:00:00  \x1b[38;2;138;138;138m550e8400-e29b-41d4-a716-446655440000\x1b[0m  hostname · get  _all    agent did not answer  5\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"total_items\": 654,\n  \"items\": [\n    {\n      \"seq\": 654,\n      \"time\": \"2026-11-26T10:00:00Z\",\n      \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"job_status\": \"submitted\",\n      \"operation\": {\n        \"type\": \"behavior.hostname.get\",\n        \"words\": \"hostname · get\"\n      },\n      \"target\": \"_all\",\n      \"error\": \"agent did not answer\",\n      \"deliveries\": 5,\n      \"consumer\": \"jobs-agent\"\n    }\n  ]\n}\n```",
 		command.SubKey:     "deadletter",
 	},
 	Args:    cobra.NoArgs,
@@ -49,6 +49,24 @@ var jobDeadlettersCmd = &cobra.Command{
 	},
 	Short: "List the dead letters",
 	Use:   "list",
+}
+
+var jobDeadletterCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "job:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client job deadletter get --seq 654\n\x1b[1;38;2;0;213;255mDead letter:\x1b[0m\n  \x1b[38;2;176;48;176mSeq:\x1b[0m         654\n  \x1b[38;2;176;48;176mTime:\x1b[0m        2026-11-26 10:00:00\n  \x1b[38;2;176;48;176mJob ID:\x1b[0m      550e8400-e29b-41d4-a716-446655440000\n  \x1b[38;2;176;48;176mJob status:\x1b[0m  submitted\n  \x1b[38;2;176;48;176mTarget:\x1b[0m      _all\n  \x1b[38;2;176;48;176mError:\x1b[0m       agent did not answer\n  \x1b[38;2;176;48;176mDeliveries:\x1b[0m  5\n  \x1b[38;2;176;48;176mConsumer:\x1b[0m    jobs-agent\n\n\x1b[1;38;2;255;0;255mOperation:\x1b[0m\n  \x1b[38;2;176;48;176mType:\x1b[0m   behavior.hostname.get\n  \x1b[38;2;176;48;176mWords:\x1b[0m  hostname · get\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"seq\": 654,\n  \"time\": \"2026-11-26T10:00:00Z\",\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"job_status\": \"submitted\",\n  \"operation\": {\n    \"type\": \"behavior.hostname.get\",\n    \"words\": \"hostname · get\"\n  },\n  \"target\": \"_all\",\n  \"error\": \"agent did not answer\",\n  \"deliveries\": 5,\n  \"consumer\": \"jobs-agent\"\n}\n```",
+		command.SubKey:     "deadletter",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client job deadletter get --seq 654",
+	Long:    "Shows one dead letter, by the sequence that osapi client job deadletter list\ngives it, with the operation, the target and the error of its job, also\nwhen the job is gone. While the job is in the store, job_status has its\nstatus, and osapi client job get --id shows it.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		seq, _ := cmd.Flags().GetInt("seq")
+
+		apicommand.Run(cmd, endpoint.Lookup("job"), "deadletter", job.DeadLetterGetInput{Seq: seq})
+	},
+	Short: "Get a dead letter",
+	Use:   "get",
 }
 
 var jobGetCmd = &cobra.Command{
@@ -110,6 +128,8 @@ func init() {
 	jobListCmd.Flags().Int("offset", 0, "Number of jobs to skip for pagination")
 	jobDeadlettersCmd.Flags().Int("limit", 20, "The most dead letters to list, the newest first (1-100)")
 	jobDeadlettersCmd.Flags().Int("offset", 0, "Number of dead letters to skip for pagination")
+	jobDeadletterCmd.Flags().Int("seq", 0, "The sequence of the dead letter in the dead letter stream, as the dead letter list gives it")
+	_ = jobDeadletterCmd.MarkFlagRequired("seq")
 	jobGetCmd.Flags().String("id", "", "UUID of the job to retrieve")
 	_ = jobGetCmd.MarkFlagRequired("id")
 	jobDeleteCmd.Flags().String("id", "", "UUID of the job to delete")
@@ -117,5 +137,5 @@ func init() {
 	jobRetryCmd.Flags().String("id", "", "UUID of the job to retry")
 	_ = jobRetryCmd.MarkFlagRequired("id")
 	jobRetryCmd.Flags().StringP("target", "T", "_any", "The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev")
-	command.AddCommands(endpoint.Lookup("job"), jobListCmd, jobDeadlettersCmd, jobGetCmd, jobDeleteCmd, jobRetryCmd)
+	command.AddCommands(endpoint.Lookup("job"), jobListCmd, jobDeadlettersCmd, jobDeadletterCmd, jobGetCmd, jobDeleteCmd, jobRetryCmd)
 }

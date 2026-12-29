@@ -38,11 +38,19 @@ type DeadLetter struct {
 	// The error of the job, when it has one.
 	Error string `json:"error,omitempty"`
 
-	// The job that the delivery carried, or empty when the job stream no longer
+	// The job that the delivery carried, from the record that the controller kept
+	// of it, or empty when the controller kept none and the job stream no longer
 	// has it.
 	JobID string `json:"job_id,omitempty"`
 
-	// What the job asked for, with each secret masked.
+	// The status of a job, which the controller computes from what each agent did.
+	// It is submitted, processing, completed, failed, partial_failure, skipped or
+	// not_found. partial_failure completed on some agents and failed on others.
+	// skipped is a job that each agent skipped. not_found is a read that found no
+	// item: an answer, not a failure.
+	JobStatus types.JobStatus `json:"job_status,omitzero"`
+
+	// What the job asked for: the type of its operation, and its words.
 	Operation DeadLetterOperation `json:"operation,omitzero"`
 
 	// The dead letter's sequence in the dead letter stream.
@@ -67,7 +75,8 @@ type DeadLetterList struct {
 	TotalItems int `json:"total_items"`
 }
 
-// DeadLetterOperation: What the job asked for, with each secret masked.
+// DeadLetterOperation: What the job asked for: the type of its operation, and
+// its words.
 type DeadLetterOperation struct {
 	// The data of the operation, with each secret masked.
 	Data any `json:"data,omitempty"`

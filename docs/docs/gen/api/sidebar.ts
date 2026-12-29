@@ -1781,6 +1781,13 @@ const sidebar: SidebarsConfig = {
               className: "api-method get",
               key: "fleet-job-management-api-job-operations-gen-api-list-dead-letters",
             },
+            {
+              type: "doc",
+              id: "gen/api/get-dead-letter",
+              label: "Get a dead letter",
+              className: "api-method get",
+              key: "fleet-job-management-api-job-operations-gen-api-get-dead-letter",
+            },
           ],
         },
         {

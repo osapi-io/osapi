@@ -15,6 +15,7 @@ the flags of this build.
 - [`osapi client audit get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/audit/get)
 - [`osapi client extension list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/list)
 - [`osapi client file upload`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/file/upload)
+- [`osapi client job deadletter get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/deadletter/get)
 - [`osapi client job deadletter list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/deadletter/list)
 - [`osapi client job get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/get)
 - [`osapi client node`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node)

@@ -33,7 +33,7 @@ function Operation({ op }: { op?: { type: string; words: string } }) {
  * Jobs is the job queue and its history, the writes and the dead letters as
  * tabs. A chip for each status, with its count, sets ?status=;
  * ?view=writes and ?view=deadletters open the tabs. A row opens the page of
- * the job, which has its actions.
+ * the job, which has its actions, or the page of the dead letter.
  */
 export function Jobs() {
   useVimScroll();
@@ -129,7 +129,7 @@ export function Jobs() {
         statusTitle={(dl) => dl.error}
         nameHeader="Operation"
         name={(dl) => <Operation op={dl.operation} />}
-        to={(dl) => (dl.job_id ? `/jobs/${dl.job_id}` : undefined)}
+        to={(dl) => `/deadletters/${dl.seq}`}
         empty="No dead letters: each job reached an agent."
         columns={[
           {
