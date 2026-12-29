@@ -264,6 +264,21 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 		wantErr  string
 	}{
 		{
+			name:   "when the signer does not sign the config, it is the error, and nothing is written",
+			bucket: "reconcile",
+			setup: func(c *client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					[]byte("1")).Return(uint64(1), nil)
+				signer := jobmocks.NewMockPKISigner(s.ctrl)
+				signer.EXPECT().SignContext(gomock.Any(), gomock.Any()).
+					Return(nil, errors.New("the signer does not answer"))
+				c.SetPKISigner(signer)
+			},
+			wantErr: "sign the config of m-1: the signer does not answer",
+		},
+		{
 			name:   "when the agent has no version, the config is version 1, signed",
 			bucket: "reconcile",
 			setup: func(*client.Client) {
@@ -493,6 +508,20 @@ func (s *AgentConfigPublicTestSuite) TestSignAgentConfigs() {
 				s.Require().NoError(err)
 				s.Equal(web, got)
 			},
+		},
+		{
+			name:   "when the signer does not sign a config, it is the error, and nothing is written",
+			bucket: "reconcile",
+			setup: func(c *client.Client) {
+				signer := jobmocks.NewMockPKISigner(s.ctrl)
+				signer.EXPECT().StoredRecordKeys().Return(ctl.StoredRecordKeys()).AnyTimes()
+				signer.EXPECT().SignContext(gomock.Any(), gomock.Any()).
+					Return(nil, errors.New("the signer does not answer"))
+				c.SetPKISigner(signer)
+				list("agent-config.m-1")
+				get("agent-config.m-1", byFirst)
+			},
+			wantErr: "sign the config of m-1: the signer does not answer",
 		},
 		{
 			name:   "a config that the current key signed is not written",

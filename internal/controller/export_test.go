@@ -524,7 +524,8 @@ func ExportExtensionRefusal(
 	return extensionRefusal(jobs)
 }
 
-// ExportStartBuildKey calls startBuildKey.
+// ExportStartBuildKey calls startBuildKey with the signer of cfg, which
+// writes the audit entry of each request to auditLog.
 func ExportStartBuildKey(
 	ctx context.Context,
 	cfg config.Config,
@@ -532,7 +533,9 @@ func ExportStartBuildKey(
 	hostname string,
 	auditLog audit.Writer,
 ) (*buildkey.Key, error) {
-	return startBuildKey(ctx, slog.New(slog.DiscardHandler), cfg, jobs, hostname, auditLog)
+	log := slog.New(slog.DiscardHandler)
+
+	return startBuildKey(ctx, log, cfg, jobs, hostname, newSigner(log, cfg, auditLog))
 }
 
 // ExportBuildDeps calls buildDeps with the job client jobs, the build key

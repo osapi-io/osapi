@@ -182,7 +182,10 @@ func (c *Client) signAgentConfigs(
 		}
 		// A signature of a suite is the same each time, so the current key
 		// signed a config whose signature does not change.
-		signature := c.pkiSigner.Sign(s.payload())
+		signature, err := c.pkiSigner.SignContext(ctx, s.payload())
+		if err != nil {
+			return signed, fmt.Errorf("sign the config of %s: %w", machineID, err)
+		}
 		if bytes.Equal(signature, s.Signature) {
 			continue
 		}
@@ -253,7 +256,11 @@ func (c *Client) setAgentConfig(
 		UpdatedAt:     time.Now().UTC(),
 	}
 	s := signedAgentConfig{MachineID: machineID, Config: cfg}
-	s.Signature = c.pkiSigner.Sign(s.payload())
+	signature, err := c.pkiSigner.SignContext(ctx, s.payload())
+	if err != nil {
+		return job.AgentConfig{}, fmt.Errorf("sign the config of %s: %w", machineID, err)
+	}
+	s.Signature = signature
 	data, err := c.JSONMarshalFn(s)
 	if err != nil {
 		return job.AgentConfig{}, fmt.Errorf("marshal the config of %s: %w", machineID, err)

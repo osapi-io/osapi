@@ -193,10 +193,10 @@ func (r *run) planControllerKey(
 	if _, err := r.l.fs.Stat(NATSKeyDir); err != nil {
 		return nil
 	}
-	if _, err := r.l.fs.Stat(filepath.Join(ControllerKeyDir, controllerPub)); err != nil {
+	if _, err := r.l.fs.Stat(filepath.Join(SignerDir, controllerPub)); err != nil {
 		return nil
 	}
-	data, err := readFile(ctx, ControllerKeyDir, controllerPub)
+	data, err := readFile(ctx, SignerDir, controllerPub)
 	if err != nil {
 		return err
 	}

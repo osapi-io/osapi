@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/signer/signertest"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -86,6 +87,16 @@ func (s *BuildKeyPublicTestSuite) secret(
 // recorded is an audit writer that keeps each entry.
 type recorded struct{ entries []audit.Entry }
 
+// actions are the actions of the entries, in their order.
+func (r *recorded) actions() []string {
+	out := make([]string, 0, len(r.entries))
+	for _, e := range r.entries {
+		out = append(out, e.Action)
+	}
+
+	return out
+}
+
 func (r *recorded) Write(
 	_ context.Context,
 	e audit.Entry,
@@ -104,30 +115,35 @@ func (s *BuildKeyPublicTestSuite) TestStartBuildKey() {
 		validateFunc func(dir string, key *buildkey.Key, list []types.BuildKey, log *recorded, err error)
 	}{
 		{
-			name:  "when the controller has no build key, it makes it, audits it, and enters it",
+			name: "when the controller has no build key, the signer makes it, each request is " +
+				"audited, and the key is entered",
 			setup: func(string) []types.BuildKey { return []types.BuildKey{other} },
 			validateFunc: func(dir string, key *buildkey.Key, list []types.BuildKey, log *recorded, err error) {
 				s.Require().NoError(err)
 				s.FileExists(filepath.Join(dir, "build.skey"))
-				s.Require().Len(log.entries, 1)
-				s.Equal("key.create", log.entries[0].Action)
-				s.Equal("build", log.entries[0].Target)
+				s.Equal([]string{"signer.resume_next", "signer.drop", "key.create"}, log.actions())
+				s.Equal("build", log.entries[2].Target)
 				s.Require().Len(list, 2)
 				s.Equal(5, list[1].Number)
 				s.Equal("ops-01", list[1].Controller)
 				s.Equal([]byte(key.PublicKey()), list[1].PublicKey)
-				// A rotation of the key writes its entry at once too.
+				// A rotation of the key, through the signer, writes its entries
+				// at once too.
 				made := s.secret(dir)
 				s.Require().NoError(key.Make(context.Background()))
-				s.Len(log.entries, 2)
+				s.Equal([]string{
+					"signer.resume_next", "signer.drop", "key.create",
+					"signer.resume_next", "signer.drop", "key.create", "signer.promote",
+				}, log.actions())
+				s.Equal("build.next", log.entries[5].Target)
 				s.NoFileExists(filepath.Join(dir, "audit.pending"))
-				var creates int
+				var loads int
 				for _, sp := range s.spans.Ended() {
-					if sp.Name() == "pki.key.create" {
-						creates++
+					if sp.Name() == "signer.load" {
+						loads++
 					}
 				}
-				s.Equal(2, creates)
+				s.Equal(2, loads)
 				// No entry and no span has the private key of the make or of the
 				// rotation.
 				s.Empty(audittest.Leaks(made+"\n"+s.secret(dir), log.entries, s.spans.Ended()))
@@ -144,7 +160,7 @@ func (s *BuildKeyPublicTestSuite) TestStartBuildKey() {
 			},
 			validateFunc: func(_ string, _ *buildkey.Key, list []types.BuildKey, log *recorded, err error) {
 				s.Require().NoError(err)
-				s.Empty(log.entries)
+				s.Equal([]string{"signer.resume_next", "signer.drop", "signer.load"}, log.actions())
 				s.Len(list, 2)
 			},
 		},
@@ -178,7 +194,8 @@ func (s *BuildKeyPublicTestSuite) TestStartBuildKey() {
 			dir := filepath.Join(s.T().TempDir(), "pki")
 			start := tc.setup(dir)
 			cfg := config.Config{}
-			cfg.Controller.PKI.KeyDir = dir
+			cfg.Signer = config.Signer{KeyDir: dir, Timeout: "5s"}
+			cfg.Signer.Socket = signertest.Start(s.T(), dir)
 			var list []types.BuildKey
 			s.jobs.EXPECT().ChangeBuildKeys(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, change func([]types.BuildKey) ([]types.BuildKey, error)) error {

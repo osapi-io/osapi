@@ -150,7 +150,7 @@ func (c *Client) WriteJobResponse(
 	responseJSON, _ := json.Marshal(response)
 
 	// Sign the response with the key of the agent.
-	kvPayload, err := c.sign(responseJSON)
+	kvPayload, err := c.sign(ctx, responseJSON)
 	if err != nil {
 		return fmt.Errorf("failed to sign response: %w", err)
 	}

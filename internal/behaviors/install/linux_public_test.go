@@ -542,10 +542,10 @@ const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 // natsCopyDirFile does the same for the copy of the controller.
 const natsCopyDirFile = "/var/lib/osapi/controller/nats-auth"
 
-// controllerKey is the public key that the controller makes at its first
-// start, and natsKey its copy for NATS.
+// controllerKey is the public key that the signer makes at the first start
+// of the controller, and natsKey its copy for NATS.
 const (
-	controllerKey = "/var/lib/osapi/controller/pki/controller.pub"
+	controllerKey = "/var/lib/osapi/signer/controller.pub"
 	natsKey       = "/var/lib/osapi/nats/pki/controller.pub"
 )
 
@@ -1197,7 +1197,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the key of the controller cannot be read, it is the error",
 			host: host{files: natsReady},
 			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
-				if dir == install.ControllerKeyDir {
+				if dir == install.SignerDir {
 					return nil, errBoom
 				}
 
@@ -2717,7 +2717,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when the key of the controller cannot be read, the plan fails",
 			host: host{files: natsReady},
 			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
-				if dir == install.ControllerKeyDir {
+				if dir == install.SignerDir {
 					return nil, errBoom
 				}
 

@@ -744,8 +744,8 @@ func remoteNATS(
 }
 
 // controllerKey copies the public key of the controller to the key
-// directory of NATS, owner osapi-nats and mode 0644, after the controller
-// made it at its first start: NATS takes a record of the rotation of its
+// directory of NATS, owner osapi-nats and mode 0644, after the signer made
+// it at the first start of the controller: NATS takes a record of the rotation of its
 // certificate only when a key that it trusts signed it
 // (osapi-io/osapi#2257). A host with no NATS has no key directory of NATS,
 // and gets no copy.
@@ -757,10 +757,10 @@ func (r *run) controllerKey(
 	if _, err := r.l.fs.Stat(NATSKeyDir); err != nil {
 		return nil
 	}
-	if !r.l.wait(ctx, filepath.Join(ControllerKeyDir, controllerPub)) {
+	if !r.l.wait(ctx, filepath.Join(SignerDir, controllerPub)) {
 		return ErrControllerNotReady
 	}
-	data, err := readFile(ctx, ControllerKeyDir, controllerPub)
+	data, err := readFile(ctx, SignerDir, controllerPub)
 	if err != nil {
 		return err
 	}

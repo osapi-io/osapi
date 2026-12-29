@@ -28,7 +28,6 @@ import (
 
 	"github.com/avfs/avfs/vfs/osfs"
 
-	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/build"
@@ -45,31 +44,22 @@ type buildKeys interface {
 	) error
 }
 
-// startBuildKey loads the build key of the controller from its key
-// directory, or makes it at the first start, and enters it in the build keys
-// of the fleet. osapi install starts the controller, so the install of a
-// controller makes its build key. Each key that it makes, also a later
-// rotation, writes the audit entry key.create at once.
+// startBuildKey loads the build key of the controller from the signer, which
+// makes it at the first start, and enters it in the build keys of the
+// fleet. osapi install starts the controller, so the install of a
+// controller makes its build key. Each key that the signer makes, also at a
+// later rotation, writes the audit entry key.create at once.
 func startBuildKey(
 	ctx context.Context,
 	log *slog.Logger,
 	cfg config.Config,
 	jobs buildKeys,
 	hostname string,
-	auditLog audit.Writer,
+	held pki.Holder,
 ) (*buildkey.Key, error) {
-	p := Pending(cfg, log)
-	made := func(
-		ctx context.Context,
-		name, path, action, target, summary string,
-		write func(ctx context.Context) error,
-	) error {
-		err := p.Make(ctx, name, path, action, target, summary, write)
-		p.Send(ctx, auditLog)
-
-		return err
-	}
-	key, err := buildkey.Load(ctx, osfs.New(), cfg.Controller.PKI.KeyDir, pki.WithMaker(made))
+	// The signer holds the private key, and a key that it makes has the
+	// audit entry key.create of the request.
+	key, err := buildkey.Load(ctx, osfs.New(), cfg.Signer.KeyDir, pki.WithHolder(held))
 	if err != nil {
 		return nil, fmt.Errorf("load or make the build key: %w", err)
 	}

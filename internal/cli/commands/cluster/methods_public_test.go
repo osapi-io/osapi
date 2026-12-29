@@ -524,8 +524,8 @@ const (
 	natsCert      = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsNext      = "/var/lib/osapi/nats/pki/tls/nats.next.crt"
 	natsTrusts    = "/var/lib/osapi/nats/pki/controller.pub"
-	controllerPub = "/var/lib/osapi/controller/pki/controller.pub"
-	controllerKey = "/var/lib/osapi/controller/pki/controller.skey"
+	controllerPub = "/var/lib/osapi/signer/controller.pub"
+	controllerKey = "/var/lib/osapi/signer/controller.skey"
 
 	installNATS = "sudo -n /usr/local/bin/osapi install --json --nats " +
 		"--nats-url tls://192.0.2.10:4222"
@@ -4214,6 +4214,27 @@ telemetry:
 						"on 192.0.2.10",
 				)
 				s.Empty(changes(hosts))
+			},
+		},
+		{
+			name: "when the controller has its key where an older install kept it, the key " +
+				"counts: its signer takes it at its next start",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {files: map[string]string{
+					natsAuth + "/operator.nk": "k", natsTrusts: "k",
+				}},
+				"192.0.2.11": {files: map[string]string{
+					"/var/lib/osapi/controller/pki/controller.skey": "k",
+				}},
+				"192.0.2.12": {},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				// The run goes on past the check of the keys, to a host of
+				// the test that answers no install.
+				s.Require().Error(err)
+				s.NotContains(err.Error(), "its controller is not on")
+				s.NotContains(err.Error(), "has the role controller")
 			},
 		},
 		{

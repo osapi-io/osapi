@@ -176,21 +176,20 @@ func startEnrollment(
 	namespace string,
 	cfg config.Config,
 	auditLog audit.Writer,
+	held pki.Holder,
 ) (enrollment, error) {
 	enrollmentCfg := bus.EnrollmentKV(namespace, cfg.NATS.Enrollment)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, enrollmentCfg); err != nil {
 		return enrollment{}, fmt.Errorf("create the enrollment KV bucket: %w", err)
 	}
 
-	// A key that the controller makes has the audit entry key.create, which
-	// waits in the pending file until the audit log has it.
-	p := Pending(cfg, log)
-	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, componentController,
-		pki.WithAdminRead(), pki.WithMaker(p.Make))
+	// The signer holds the private key (ADR 0044): the controller has the
+	// public key, and asks the signer for each signature. A key that the
+	// signer makes has the audit entry key.create of the request.
+	keys := pki.New(osfs.New(), cfg.Signer.KeyDir, componentController, pki.WithHolder(held))
 	if err := keys.LoadOrGenerate(ctx); err != nil {
 		return enrollment{}, fmt.Errorf("load or generate controller keypair: %w", err)
 	}
-	p.Send(ctx, auditLog)
 	// The controller verifies the job records that it signed with its own
 	// key: a reader refuses a record that it cannot verify.
 	keys.SetControllerPublicKey(keys.PublicKey())
@@ -198,7 +197,7 @@ func startEnrollment(
 	log.Info(
 		"controller PKI initialized",
 		slog.String("fingerprint", keys.Fingerprint()),
-		slog.String("key_dir", cfg.Controller.PKI.KeyDir),
+		slog.String("signer", cfg.Signer.Socket),
 	)
 
 	// The job client signs job payloads from now on, and verifies the

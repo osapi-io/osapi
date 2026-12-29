@@ -94,6 +94,18 @@ func stopping(
 	return stop
 }
 
+// errNoSign is the error of noSign.
+var errNoSign = errors.New("the signer does not answer")
+
+// noSign is a key that does not sign, such as one that the signer holds when
+// it does not answer.
+func noSign(
+	context.Context,
+	[]byte,
+) ([]byte, error) {
+	return nil, errNoSign
+}
+
 // restarted is the public key of the build key that the next start loads
 // from fs: build.pub has it, it verifies what the key signs, no new key of
 // a make is left, and a make works again.
@@ -106,7 +118,9 @@ func (s *BuildKeyPublicTestSuite) restarted(
 	data, err := fs.ReadFile("/keys/build.pub")
 	s.Require().NoError(err)
 	s.Equal(pki.PublicKeyPEM(pub), data)
-	s.True(pki.Verified(pub, []byte("data"), k.Sign([]byte("data"))))
+	sig, err := k.Sign(context.Background(), []byte("data"))
+	s.Require().NoError(err)
+	s.True(pki.Verified(pub, []byte("data"), sig))
 	for _, name := range []string{"/keys/build.next.skey", "/keys/build.next.pub"} {
 		_, err := fs.Stat(name)
 		s.ErrorIs(err, iofs.ErrNotExist)
@@ -229,12 +243,13 @@ func (s *BuildKeyPublicTestSuite) TestKeySign() {
 	tests := []struct {
 		name         string
 		data         []byte
-		validateFunc func(k *buildkey.Key, sig []byte)
+		validateFunc func(k *buildkey.Key, sig []byte, err error)
 	}{
 		{
 			name: "when it signs, the public key verifies the signature of the data",
 			data: []byte("data"),
-			validateFunc: func(k *buildkey.Key, sig []byte) {
+			validateFunc: func(k *buildkey.Key, sig []byte, err error) {
+				s.Require().NoError(err)
 				s.True(pki.Verified(k.PublicKey(), []byte("data"), sig))
 				s.False(pki.Verified(k.PublicKey(), []byte("other"), sig))
 			},
@@ -245,7 +260,9 @@ func (s *BuildKeyPublicTestSuite) TestKeySign() {
 		s.Run(tc.name, func() {
 			k, _ := s.loaded()
 
-			tc.validateFunc(k, k.Sign(tc.data))
+			sig, err := k.Sign(context.Background(), tc.data)
+
+			tc.validateFunc(k, sig, err)
 		})
 	}
 }
@@ -270,7 +287,9 @@ func (s *BuildKeyPublicTestSuite) TestMake() {
 				pub, err := fs.ReadFile("/keys/build.pub")
 				s.Require().NoError(err)
 				s.Equal(pki.PublicKeyPEM(k.PublicKey()), pub)
-				s.True(pki.Verified(k.PublicKey(), []byte("data"), k.Sign([]byte("data"))))
+				sig, err := k.Sign(context.Background(), []byte("data"))
+				s.Require().NoError(err)
+				s.True(pki.Verified(k.PublicKey(), []byte("data"), sig))
 				for _, name := range []string{"/keys/build.next.skey", "/keys/build.next.pub"} {
 					_, err := fs.Stat(name)
 					s.ErrorIs(err, iofs.ErrNotExist)
@@ -520,9 +539,17 @@ func (s *BuildKeyPublicTestSuite) TestSign() {
 		Module: "github.com/acme/osapi-backup", ModuleVersion: "v0.4.0", Sum: "h1:abc=",
 	}
 	tests := []struct {
-		name         string
-		in           types.BuildSignature
-		validateFunc func(in types.BuildSignature, got types.BuildSignature, pub pki.PublicKey)
+		name string
+		in   types.BuildSignature
+		// fail is a key that does not sign, such as a signer that does not
+		// answer.
+		fail         bool
+		validateFunc func(
+			in types.BuildSignature,
+			got types.BuildSignature,
+			err error,
+			pub pki.PublicKey,
+		)
 	}{
 		{
 			name: "when it signs, the extensions are by module, and the key verifies the statement",
@@ -530,7 +557,13 @@ func (s *BuildKeyPublicTestSuite) TestSign() {
 				Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at,
 				Extensions: []types.BuildModule{backup, raid},
 			},
-			validateFunc: func(in types.BuildSignature, got types.BuildSignature, pub pki.PublicKey) {
+			validateFunc: func(
+				in types.BuildSignature,
+				got types.BuildSignature,
+				err error,
+				pub pki.PublicKey,
+			) {
+				s.Require().NoError(err)
 				s.Equal([]types.BuildModule{raid, backup}, got.Extensions)
 				s.Equal([]types.BuildModule{backup, raid}, in.Extensions)
 				s.True(pki.Verified(pub, buildkey.Statement(got), got.Signature))
@@ -539,13 +572,33 @@ func (s *BuildKeyPublicTestSuite) TestSign() {
 				s.False(pki.Verified(pub, buildkey.Statement(other), got.Signature))
 			},
 		},
+		{
+			name: "when the key does not sign, the build has no signature and the error",
+			in:   types.BuildSignature{Key: 2, SHA256: "9b74"},
+			fail: true,
+			validateFunc: func(
+				_ types.BuildSignature,
+				got types.BuildSignature,
+				err error,
+				_ pki.PublicKey,
+			) {
+				s.ErrorIs(err, errNoSign)
+				s.Empty(got.Signature)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			k, _ := s.loaded()
+			sign := buildkey.SignFunc(k.Sign)
+			if tc.fail {
+				sign = noSign
+			}
 
-			tc.validateFunc(tc.in, buildkey.Sign(tc.in, k.Sign), k.PublicKey())
+			got, err := buildkey.Sign(context.Background(), tc.in, sign)
+
+			tc.validateFunc(tc.in, got, err, k.PublicKey())
 		})
 	}
 }
@@ -607,18 +660,43 @@ func (s *BuildKeyPublicTestSuite) TestStatement() {
 func (s *BuildKeyPublicTestSuite) TestEndorse() {
 	tests := []struct {
 		name         string
-		validateFunc func(got types.BuildSignature, k types.BuildKey, controller *buildkey.Key)
+		fail         bool
+		validateFunc func(
+			got types.BuildSignature,
+			err error,
+			k types.BuildKey,
+			controller *buildkey.Key,
+		)
 	}{
 		{
 			name: "when the controller key endorses the build key, it verifies the number and " +
 				"the public key",
-			validateFunc: func(got types.BuildSignature, k types.BuildKey, controller *buildkey.Key) {
+			validateFunc: func(
+				got types.BuildSignature,
+				err error,
+				k types.BuildKey,
+				controller *buildkey.Key,
+			) {
+				s.Require().NoError(err)
 				s.Equal(k.PublicKey, got.PublicKey)
 				s.Equal("9b74", got.SHA256)
 				s.True(pki.Verified(controller.PublicKey(),
 					buildkey.KeyStatement(2, k.PublicKey), got.Endorsement))
 				s.False(pki.Verified(controller.PublicKey(),
 					buildkey.KeyStatement(3, k.PublicKey), got.Endorsement))
+			},
+		},
+		{
+			name: "when the controller key does not sign, there is no endorsement and the error",
+			fail: true,
+			validateFunc: func(
+				got types.BuildSignature,
+				err error,
+				_ types.BuildKey,
+				_ *buildkey.Key,
+			) {
+				s.ErrorIs(err, errNoSign)
+				s.Empty(got.Endorsement)
 			},
 		},
 	}
@@ -629,13 +707,19 @@ func (s *BuildKeyPublicTestSuite) TestEndorse() {
 			build, _ := s.loaded()
 			k := types.BuildKey{Number: 2, PublicKey: build.PublicKey()}
 
-			got := buildkey.Endorse(
+			sign := buildkey.SignFunc(controller.Sign)
+			if tc.fail {
+				sign = noSign
+			}
+
+			got, err := buildkey.Endorse(
+				context.Background(),
 				types.BuildSignature{Key: 2, SHA256: "9b74"},
 				k,
-				controller.Sign,
+				sign,
 			)
 
-			tc.validateFunc(got, k, controller)
+			tc.validateFunc(got, err, k, controller)
 		})
 	}
 }
@@ -751,10 +835,11 @@ func (s *BuildKeyPublicTestSuite) TestCheck() {
 				{Number: 1, PublicKey: one.PublicKey()},
 				{Number: 2, PublicKey: two.PublicKey()},
 			}
-			sig := buildkey.Sign(types.BuildSignature{
+			sig, err := buildkey.Sign(context.Background(), types.BuildSignature{
 				Key: 2, SHA256: "9b74", SignedBy: "alice", SignedAt: at,
 				Extensions: []types.BuildModule{backup},
 			}, two.Sign)
+			s.Require().NoError(err)
 			if tc.change != nil {
 				tc.change(&sig, keys)
 			}
@@ -808,8 +893,9 @@ func (s *BuildKeyPublicTestSuite) TestEndorsed() {
 		s.Run(tc.name, func() {
 			controller, _ := s.loaded()
 			build, _ := s.loaded()
-			sig := buildkey.Endorse(types.BuildSignature{Key: 2},
+			sig, err := buildkey.Endorse(context.Background(), types.BuildSignature{Key: 2},
 				types.BuildKey{Number: 2, PublicKey: build.PublicKey()}, controller.Sign)
+			s.Require().NoError(err)
 			if tc.change != nil {
 				tc.change(&sig)
 			}

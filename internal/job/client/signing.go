@@ -48,11 +48,15 @@ var nowFn = time.Now
 // the signature against; it is empty for controller-signed payloads.
 // Returns the JSON-encoded envelope.
 func wrapInSignedEnvelope(
+	ctx context.Context,
 	signer PKISigner,
 	machineID string,
 	payload []byte,
 ) ([]byte, error) {
-	signature := signer.Sign(payload)
+	signature, err := signer.SignContext(ctx, payload)
+	if err != nil {
+		return nil, fmt.Errorf("sign the payload: %w", err)
+	}
 	envelope := job.SignedEnvelope{
 		Payload:     payload,
 		Signature:   signature,

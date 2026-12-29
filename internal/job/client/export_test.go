@@ -44,7 +44,7 @@ func ExportWrapInSignedEnvelope(
 	machineID string,
 	payload []byte,
 ) ([]byte, error) {
-	return wrapInSignedEnvelope(signer, machineID, payload)
+	return wrapInSignedEnvelope(context.Background(), signer, machineID, payload)
 }
 
 // ExportVerifyAgentResponse exposes the private verifyAgentResponse for

@@ -253,7 +253,7 @@ func unwrittenSwitch(
 	cfg config.Config,
 ) string {
 	ctx := context.Background()
-	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller", pki.WithAdminRead())
+	keys := pki.New(osfs.New(), cfg.Signer.KeyDir, "controller", pki.WithAdminRead())
 	require.NoError(t, keys.LoadOrGenerate(ctx))
 	next, err := keys.Next(ctx)
 	require.NoError(t, err)
@@ -639,25 +639,30 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "load the API's certificate: ",
 		},
 		{
-			name: "when the keypair does not load returns the error",
+			name: "when the signer has half of the controller key returns the error",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				blocked := filepath.Join(s.T().TempDir(), "file")
-				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-				cfg.Controller.PKI.KeyDir = filepath.Join(blocked, "keys")
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(cfg.Signer.KeyDir, "controller.skey"), []byte{1}, 0o600))
 				return cfg
 			},
 			wantErr: "load or generate controller keypair: ",
 		},
 		{
+			name: "when the signer does not answer, the controller does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Signer.Socket = filepath.Join(s.T().TempDir(), "none.sock")
+				return cfg
+			},
+			wantErr: "load or generate controller keypair: reach the signer on ",
+		},
+		{
 			name: "when the build key does not load returns the error",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				dir := filepath.Join(s.T().TempDir(), "pki")
-				s.Require().NoError(os.MkdirAll(dir, 0o700))
-				s.Require().
-					NoError(os.WriteFile(filepath.Join(dir, "build.skey"), []byte{1}, 0o600))
-				cfg.Controller.PKI.KeyDir = dir
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(cfg.Signer.KeyDir, "build.skey"), []byte{1}, 0o600))
 				return cfg
 			},
 			wantErr: "load or make the build key: ",

@@ -502,10 +502,11 @@ func (s *StepsTestSuite) TestServedInstall() {
 	key, err := buildkey.Load(context.Background(), memfs.New(), "/keys")
 	s.Require().NoError(err)
 	keys := []types.BuildKey{{Number: 2, PublicKey: key.PublicKey()}}
-	sig := buildkey.Sign(types.BuildSignature{
+	sig, err := buildkey.Sign(context.Background(), types.BuildSignature{
 		Key: 2, SHA256: in.SHA256, SignedBy: "alice", SignedAt: now,
 		Extensions: []types.BuildModule{},
 	}, key.Sign)
+	s.Require().NoError(err)
 	// fleet is the store of the fleet, with the signature of the object, the
 	// keys, and an error of each read.
 	fleet := func(got types.BuildSignature, sigErr error, list []types.BuildKey, keysErr error) func(*gomock.Controller) behavior.Builds {

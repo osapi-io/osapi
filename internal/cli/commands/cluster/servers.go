@@ -135,15 +135,20 @@ func storedClient(
 
 // natsKeys are the files that NATS makes at its first start, of which each
 // config makes one or more, natsTrusts is the key of the controller that NATS
-// trusts, and controllerKey is the key of the controller.
+// trusts, and controllerKeys are the key of the controller: in the key
+// directory of its signer, or in its own key directory, where an older
+// install kept it and from where the signer takes it at its next start.
 var (
 	natsKeys = []string{
 		filepath.Join(natsAuth, "operator.nk"),
 		filepath.Join(install.NATSKeyDir, "jetstream", "jetstream.key"),
 		filepath.Join(config.NATSTLSDir(install.NATSKeyDir), "nats.key"),
 	}
-	natsTrusts    = config.NATSControllerKey(install.NATSKeyDir)
-	controllerKey = filepath.Join(install.ControllerKeyDir, "controller.skey")
+	natsTrusts     = config.NATSControllerKey(install.NATSKeyDir)
+	controllerKeys = []string{
+		filepath.Join(install.SignerDir, "controller.skey"),
+		filepath.Join(install.ControllerKeyDir, "controller.skey"),
+	}
 
 	// oldKeys are the key files of an osapi from before the hybrid suite,
 	// which this build does not read.
@@ -181,7 +186,7 @@ func checkKeys(
 			continue
 		}
 		have, err := exist(ctx, sh, h.Address,
-			slices.Concat(natsKeys, []string{natsTrusts, controllerKey}, oldKeys)...)
+			slices.Concat(natsKeys, []string{natsTrusts}, controllerKeys, oldKeys)...)
 		if err != nil {
 			return err
 		}
@@ -194,12 +199,13 @@ func checkKeys(
 		if ofNATS && !h.has(RoleNATS) {
 			return moved(RoleNATS, h.Address, nats.Address)
 		}
-		if have[controllerKey] && !h.has(RoleController) {
+		ofController := slices.ContainsFunc(controllerKeys, func(k string) bool { return have[k] })
+		if ofController && !h.has(RoleController) {
 			return moved(RoleController, h.Address, controller.Address)
 		}
 		hasNATS = hasNATS || ofNATS
 		trusts = trusts || have[natsTrusts]
-		hasController = hasController || have[controllerKey]
+		hasController = hasController || ofController
 	}
 	if hasController && !hasNATS {
 		return fmt.Errorf("the host %s has the role controller, and its NATS is not on %s: %s",
@@ -406,18 +412,19 @@ var errNoAuth = errors.New("NATS has no nats-auth, such as with static users, so
 
 // trustKey copies controller.pub, the public key of the controller, to the
 // host of NATS when NATS does not have it, or has another: NATS reads the file
-// again and again, and takes the key with no restart. The controller makes its
-// key at its first start, after its install.
+// again and again, and takes the key with no restart. The signer makes the key
+// at the first start of the controller, after its install, and the user of
+// the signer reads it.
 func trustKey(
 	ctx context.Context,
 	nats *host,
 	controller *host,
 ) error {
-	asController := func(words ...string) []string {
-		return append([]string{sudoProgram, "-n", "-u", initsys.ControllerUser}, words...)
+	asSigner := func(words ...string) []string {
+		return append([]string{sudoProgram, "-n", "-u", initsys.SignerUser}, words...)
 	}
-	path := filepath.Join(install.ControllerKeyDir, "controller.pub")
-	key, err := waitRun(ctx, controller.sh, controller.address, asController(head(path)...))
+	path := filepath.Join(install.SignerDir, "controller.pub")
+	key, err := waitRun(ctx, controller.sh, controller.address, asSigner(head(path)...))
 	if err != nil {
 		return err
 	}
