@@ -56,22 +56,36 @@ func (s *TypesPublicTestSuite) TestLabelsOf() {
 		{MachineID: "b"},
 	}}
 	tests := []struct {
-		name      string
-		machineID string
-		want      map[string]string
+		name         string
+		machineID    string
+		validateFunc func(map[string]string)
 	}{
 		{
 			name:      "when the spec has the machine, they are the labels of its host",
 			machineID: "a",
-			want:      map[string]string{"group": "web"},
+			validateFunc: func(got map[string]string) {
+				s.Equal(map[string]string{"group": "web"}, got)
+			},
 		},
-		{name: "when its host has no labels, there are none", machineID: "b"},
-		{name: "when the spec does not have the machine, there are none", machineID: "c"},
+		{
+			name:      "when its host has no labels, there are none",
+			machineID: "b",
+			validateFunc: func(got map[string]string) {
+				s.Empty(got)
+			},
+		},
+		{
+			name:      "when the spec does not have the machine, there are none",
+			machineID: "c",
+			validateFunc: func(got map[string]string) {
+				s.Nil(got)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, spec.LabelsOf(tc.machineID))
+			tc.validateFunc(spec.LabelsOf(tc.machineID))
 		})
 	}
 }
