@@ -135,11 +135,12 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 	ctx := context.Background()
 	file := defaultKey
 
-	s.Run("when the vault has values rotates the key and each value", func() {
+	s.Run("when the vault has values rotates the key and each value, and keeps the owner", func() {
 		nc := startNATS(s.T())
 		fs := memfs.New()
 		old, err := natsvault.CreateKey(ctx, fs, file)
 		s.Require().NoError(err)
+		s.Require().NoError(fs.Chown(file, 42, 43))
 		keys := natsvault.Keys{FS: fs, Dir: keyDir}
 		v, err := natsvault.Open(ctx, nc, testBucket, "default", keys)
 		s.Require().NoError(err)
@@ -162,6 +163,12 @@ func (s *KeyPublicTestSuite) TestRotateKey() {
 			s.Require().NoError(err)
 			s.Equal("value-"+k, string(value))
 		}
+		info, err := fs.Stat(file)
+		s.Require().NoError(err)
+		s.Equal("-rw-r-----", info.Mode().Perm().String())
+		sys := fs.ToSysStat(info)
+		s.Equal(42, sys.Uid())
+		s.Equal(43, sys.Gid())
 	})
 
 	tests := []struct {

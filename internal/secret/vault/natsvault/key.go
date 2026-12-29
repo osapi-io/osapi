@@ -69,7 +69,9 @@ func CreateKey(
 // keyring, and how many values it encrypted again. The signer reads the file
 // at each call, so a controller that runs puts each new value under the new
 // key once the file has it. A rotation that stops leaves the old keys in
-// the file, and a second rotation completes it.
+// the file, and a second rotation completes it. Each write keeps the mode,
+// the owner and the group of the file, so the signer still reads it after
+// root rotates it.
 func RotateKey(
 	ctx context.Context,
 	v *Vault,
@@ -81,7 +83,7 @@ func RotateKey(
 	}
 	file := KeyFile(keys.Dir, v.name)
 	ring := NewKeyring(old)
-	if err := atomicfile.Write(ctx, keys.FS, file, ring.Marshal(), keyMode); err != nil {
+	if err := atomicfile.Replace(ctx, keys.FS, file, ring.Marshal()); err != nil {
 		return Keyring{}, 0, fmt.Errorf("write %s: %w", file, err)
 	}
 	changed, err := v.Rotate(ctx, ring)
@@ -92,7 +94,7 @@ func RotateKey(
 		)
 	}
 	current := ring.Current()
-	if err := atomicfile.Write(ctx, keys.FS, file, current.Marshal(), keyMode); err != nil {
+	if err := atomicfile.Replace(ctx, keys.FS, file, current.Marshal()); err != nil {
 		return Keyring{}, changed, fmt.Errorf("write %s: %w", file, err)
 	}
 
