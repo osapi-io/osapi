@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package eval measures the skills that osapi skill install writes: what
-// each one costs an agent.
+// each one costs an agent, and whether its description loads it.
 package eval
 
 import (

@@ -1,0 +1,38 @@
+# The prompts of just skill-trigger-eval, for each skill that osapi skill
+# install writes. Each prompt of load must load the skill, and each prompt of
+# skip must not. A skip prompt is best close to the skill: a request for a
+# different skill of osapi, or a near task that no skill of osapi covers. A
+# prompt that two skills name runs one time. Each prompt is one claude -p
+# session, which costs money: keep the list short.
+osapi:
+  load:
+    - What is vm.swappiness set to on web-01?
+    - Restart nginx on every host in group:web, and tell me which hosts changed.
+    - Which hosts in the fleet have package updates waiting?
+  skip:
+    - Start the osapi controller and the NATS server on this machine.
+    - Write a Go program that lists the agents of osapi through its SDK.
+    - Write a bash script that counts the lines of each file in a directory.
+osapi-extension:
+  load:
+    - Write an osapi extension that adds a behavior for motd files, and build osapi with it.
+    - Create a new osapi extension module with a reconciler.
+  skip:
+    - Read the motd file of web-01 through osapi.
+    - Write a Go program that lists the agents of osapi through its SDK.
+osapi-operations:
+  load:
+    - The osapi controller refuses my token with forbidden. Why?
+    - Check the osapi config before I start the controller.
+    - Is osapi healthy? One host is missing from the agent list.
+  skip:
+    - What is vm.swappiness set to on web-01?
+    - Create a new osapi extension module with a reconciler.
+    - Explain how a Kubernetes liveness probe works.
+osapi-sdk:
+  load:
+    - Write a Go program that lists the agents of osapi through its SDK.
+    - In Go, call the osapi client to restart a service on web-01 and wait for the job.
+  skip:
+    - Restart nginx on every host in group:web, and tell me which hosts changed.
+    - Write an osapi extension that adds a behavior for motd files, and build osapi with it.

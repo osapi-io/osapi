@@ -696,7 +696,8 @@ package next to the code that it tests. The tables have `validateFunc`
 callbacks. The integration suite in `test/integration/` is the exception: its
 files are `*_test.go` in package `integration_test`, and `go-test-name-check`
 skips the directory. `go-test-name-check` also skips the scale test,
-`internal/agent/scale_public_test.go`, which has no production file.
+`internal/agent/scale_public_test.go`, and the trigger eval of the skills,
+`internal/skills/eval/claude_public_test.go`, which have no production file.
 
 `just test-shape-check` (`internal/testshape`) finds these rules. Each rule has
 a name, which an exception uses:

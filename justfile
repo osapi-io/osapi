@@ -24,8 +24,9 @@ import? '.just/remote/react.just'
 
 # test/integration is the integration suite: it tests the whole system and
 # has no production file of its own, so go-test-name-check skips it. The
-# scale test of the job consumers has no production file of its own either.
-go_test_name_skip := "test/integration internal/agent/scale_public_test.go"
+# scale test of the job consumers and the trigger eval of the skills have no
+# production file of their own either.
+go_test_name_skip := "test/integration internal/agent/scale_public_test.go internal/skills/eval/claude_public_test.go"
 
 # --- Fetch ---
 
@@ -101,6 +102,21 @@ test: linux-tune
 # tag scale, so CI does not run it.
 scale-test agents="1000" jobs="100" *args="":
     go test -tags scale -count=1 -v -timeout 60m -run TestScalePublicTestSuite ./internal/agent/ -args -agents {{ agents }} -jobs {{ jobs }} {{ args }}
+
+# Measure if the description of each skill loads it, through claude -p
+#
+# It installs the skills of the build in a temporary directory, as osapi
+# skill install --tool claude does. It runs each prompt of
+# internal/skills/eval/prompts.yaml in one claude -p session there, with
+# only the Skill tool, no settings file of the user and no MCP server. It
+# reports each prompt with the skills that loaded, the pass rate of each
+# skill and the cost. Each session is a call of a model that the person pays
+# for, and its result can change between two runs: CI never runs it, and
+# the test has the build tag trigger. -budget is the most that one session
+# can cost, in US dollars, and -model is the model of the sessions, such as
+# `just skill-trigger-eval -model opus -budget 0.50`.
+skill-trigger-eval *args="":
+    go test -tags trigger -count=1 -v -timeout 60m -run TestClaudePublicTestSuite ./internal/skills/eval/ -args {{ args }}
 
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
