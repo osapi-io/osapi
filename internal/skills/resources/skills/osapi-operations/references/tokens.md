@@ -10,7 +10,7 @@ work on another, and a token stops when its key leaves the list.
 ```sh
 osapi controller token generate --roles admin --subject ops@example.com --json
 osapi controller token generate --roles read --subject ci --permissions status:read --json
-osapi controller token validate --token <jwt> --json
+osapi controller token validate --token - --json < token.txt
 ```
 
 Give each person or program the smallest role that does its work:
