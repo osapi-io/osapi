@@ -93,6 +93,33 @@ func (s *MethodsPublicTestSuite) deps() agent.Deps {
 	return agent.Deps{Jobs: s.jobs}
 }
 
+// storedSpec is a store that answers spec and err to one read, or nil, a
+// controller that keeps no spec, when spec is nil.
+func (s *MethodsPublicTestSuite) storedSpec(
+	spec *clusterspec.Spec,
+	err error,
+) agent.Spec {
+	if spec == nil {
+		return nil
+	}
+	store := mocks.NewMockSpec(s.ctrl)
+	store.EXPECT().Get(gomock.Any()).Return(*spec, uint64(4), err)
+
+	return store
+}
+
+// labeled is an agent of server9 with two labels, and file is a spec that
+// declares one of them for its host.
+var (
+	labeled = job.AgentInfo{
+		MachineID: "m-1", Hostname: "server9",
+		Labels: map[string]string{"distro": "ubuntu", "team": "a"},
+	}
+	file = clusterspec.Spec{Hosts: []clusterspec.Host{
+		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
+	}}
+)
+
 var errBoom = errors.New("nats: timeout")
 
 // missing is the registry's error for an agent it does not have.
@@ -219,7 +246,10 @@ func (s *MethodsPublicTestSuite) TestList() {
 		target string
 		// extensions are the extensions of the controller, or nil when the
 		// controller gives none.
-		extensions   []types.Extension
+		extensions []types.Extension
+		// spec is the answer of the store, and nil is a controller with no store.
+		spec         *clusterspec.Spec
+		specErr      error
 		setup        func()
 		validateFunc func(agent.ListAgentsResponse, error)
 	}{
@@ -435,6 +465,56 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the spec declares a label key of the host, it is of the file, and each other of a person",
+			spec: &file,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
+				}, got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name: "when the controller keeps no spec, each label is of a person",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
+				}, got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name:    "when the spec cannot be read, the owners are left out, and the agents are there",
+			spec:    &clusterspec.Spec{},
+			specErr: errBoom,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{labeled}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(labeled.Labels, got.Items[0].Labels)
+				s.Nil(got.Items[0].LabelOwners)
+			},
+		},
+		{
+			name: "when the agent has no label, it has no owner",
+			spec: &file,
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).
+					Return([]job.AgentInfo{{MachineID: "m-1", Hostname: "server9"}}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.Items[0].LabelOwners)
+			},
+		},
+		{
 			name: "when no agents report, the list is empty, not null",
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
@@ -462,6 +542,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			ctx := authtoken.WithTargets(s.ctx, tc.scope)
 			d := s.deps()
 			d.Extensions = s.binary(tc.extensions)
+			d.Spec = s.storedSpec(tc.spec, tc.specErr)
 			tc.validateFunc(agent.List(ctx, d, agent.ListInput{Target: tc.target}))
 		})
 	}
@@ -706,9 +787,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		}
 	}
 	tests := []struct {
-		name         string
-		info         *job.AgentInfo
-		err          error
+		name string
+		info *job.AgentInfo
+		err  error
+		// spec is the answer of the store, and nil is a controller with no store.
+		spec         *clusterspec.Spec
+		specErr      error
 		setup        func()
 		validateFunc func(agent.Info, error)
 	}{
@@ -773,6 +857,47 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the spec declares a label key of the host, it is of the file, and each other of a person",
+			info: &labeled,
+			spec: &file,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
+				}, got.LabelOwners)
+			},
+		},
+		{
+			name: "when the controller keeps no spec, each label is of a person",
+			info: &labeled,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]types.LabelOwner{
+					"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
+				}, got.LabelOwners)
+			},
+		},
+		{
+			name:    "when the spec cannot be read, the owners are left out, and the agent is there",
+			info:    &labeled,
+			spec:    &clusterspec.Spec{},
+			specErr: errBoom,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Equal(labeled.Labels, got.Labels)
+				s.Nil(got.LabelOwners)
+			},
+		},
+		{
+			name: "when the agent has no label, it has no owner",
+			info: &job.AgentInfo{MachineID: "m-1", Hostname: "server9"},
+			spec: &file,
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.LabelOwners)
+			},
+		},
+		{
 			name: "when the registry has no such agent, it is ErrNotFound",
 			err:  missing(),
 			validateFunc: func(_ agent.Info, err error) {
@@ -798,6 +923,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			}
 			d := s.deps()
 			d.Extensions = s.binary([]types.Extension{ext("acme.backup", "v0.5.0")})
+			d.Spec = s.storedSpec(tc.spec, tc.specErr)
 
 			tc.validateFunc(agent.Get(s.ctx, d, agent.GetInput{Hostname: "server9"}))
 		})
@@ -1362,73 +1488,6 @@ func (s *MethodsPublicTestSuite) TestRefuseFileLabels() {
 			}
 			s.Require().Len(checks, 1)
 			s.Equal(tc.status, checks[0].Status().Code)
-		})
-	}
-}
-
-func (s *MethodsPublicTestSuite) TestLabelOwners() {
-	labeled := job.AgentInfo{
-		MachineID: "m-1", Hostname: "server1",
-		Labels: map[string]string{"distro": "ubuntu", "team": "a"},
-	}
-	file := clusterspec.Spec{Hosts: []clusterspec.Host{
-		{MachineID: "m-1", Labels: map[string]string{"distro": "ubuntu"}},
-	}}
-	tests := []struct {
-		name  string
-		agent job.AgentInfo
-		// spec is the answer of the store, and none is a controller with no store.
-		spec    *clusterspec.Spec
-		specErr error
-		want    map[string]types.LabelOwner
-	}{
-		{
-			name:  "when the spec declares a key for the host, it is of the file, and each other of a person",
-			agent: labeled,
-			spec:  &file,
-			want: map[string]types.LabelOwner{
-				"distro": types.LabelOwnerFile, "team": types.LabelOwnerHand,
-			},
-		},
-		{
-			name:  "when the controller keeps no spec, each label is of a person",
-			agent: labeled,
-			want: map[string]types.LabelOwner{
-				"distro": types.LabelOwnerHand, "team": types.LabelOwnerHand,
-			},
-		},
-		{
-			name:    "when the spec cannot be read, the owners are left out",
-			agent:   labeled,
-			spec:    &clusterspec.Spec{},
-			specErr: errBoom,
-		},
-		{
-			name:  "when the agent has no label, there is no owner",
-			agent: job.AgentInfo{MachineID: "m-1", Hostname: "server1"},
-			spec:  &file,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			d := s.deps()
-			if tc.spec != nil {
-				spec := mocks.NewMockSpec(s.ctrl)
-				// List and Get each read the spec one time.
-				spec.EXPECT().Get(gomock.Any()).Return(*tc.spec, uint64(4), tc.specErr).Times(2)
-				d.Spec = spec
-			}
-			s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(&tc.agent, nil)
-			s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{tc.agent}, nil)
-
-			one, err := agent.Get(s.ctx, d, agent.GetInput{Hostname: "server1"})
-			s.Require().NoError(err)
-			list, err := agent.List(s.ctx, d, agent.ListInput{})
-			s.Require().NoError(err)
-
-			s.Equal(tc.want, one.LabelOwners)
-			s.Equal(tc.want, list.Items[0].LabelOwners)
 		})
 	}
 }
