@@ -268,6 +268,77 @@ secret that is not a reference, and a syslog sink with no address.
 
 <!-- /osapi:config -->
 
+### How a sink gets the log
+
+Each sink has its own durable consumer of the audit stream, `sink-<name>`. The
+consumer keeps the position of the sink. The controller sends each batch of at
+most `controller.audit.batch` entries, oldest first, and sends the next batch
+only after the sink took the one before it. Thus a sink gets each entry at least
+once, in the order of the log. A new sink starts at the oldest entry that the
+stream keeps.
+
+With more than one controller, each one reads the same consumer. NATS gives the
+entries to one controller at a time. When that controller stops, another one
+continues from the position of the sink. Thus each entry goes to a sink once,
+except after a failure. A receiver drops an entry that it got again by its `id`.
+
+The log never waits for a sink. A sink that is down or slow only falls behind.
+Its backlog grows to the limits of the stream at most, `nats.audit.max_age` and
+`nats.audit.max_bytes`: an entry that the stream removes is lost for each sink
+that did not get it. A delivery that fails is tried again after
+`controller.audit.retry_min`, then after twice as long each time, up to
+`controller.audit.retry_max`.
+
+The controller sets the condition `AuditSinkBehind` while a sink has
+`controller.audit.behind` entries or more to send. Its reason names each such
+sink. `osapi_audit_sink_backlog` is the backlog of each sink, and
+`osapi_audit_sink_failures_total` counts the deliveries that failed, each with
+the label `osapi_audit_sink`.
+
+A webhook posts each batch as one JSON document. Each entry is the entry that
+the stream keeps, with `seq`, its sequence in the stream. A gap in `seq` is an
+entry that the stream removed before the sink got it:
+
+```json
+{
+  "entries": [
+    {
+      "id": "0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39",
+      "timestamp": "2026-12-29T10:00:00Z",
+      "user": "ops@example.com",
+      "method": "POST",
+      "path": "/api/node/hostname",
+      "response_code": 200,
+      "seq": 1287
+    }
+  ]
+}
+```
+
+The header `X-Osapi-Signature` has `sha256=`, then the HMAC-SHA256 of the body
+with the secret, in hex. Check it before you trust the body. An answer of 2xx
+takes the batch. Any other answer, also a redirect, fails the delivery. The
+controller reads the secret from its vault for each batch, so a new value of the
+secret takes effect at the next batch.
+
+A syslog sink sends each entry as one RFC 5424 message, with its length before
+it (octet counting, RFC 6587). The facility is `log audit` and the severity is
+`informational`, so the priority is 110. The time is the time of the entry, the
+host is the host of the controller, the app is `osapi` and the message ID is
+`audit`. The message is the entry as JSON, the same as an entry of a webhook:
+
+```text
+<110>1 2026-12-29T10:00:00.000000Z controller-01 osapi - audit - {"id":"0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39",...,"seq":1287}
+```
+
+Syslog has no answer. Thus a batch that the TCP connection takes is delivered.
+
+Each delivery is a span, `audit.sink.deliver`, with the sink, its type, the
+number of entries, the first and the last `seq` and the attempt. The span and
+the log have no secret and no query of a URL. A delivery writes no audit entry,
+because each one would be a new entry to deliver. The make and the delete of the
+consumer of a sink write `audit_sink.create` and `audit_sink.delete`.
+
 ## Retention
 
 osapi stores audit entries in a NATS JetStream stream, with retention settings

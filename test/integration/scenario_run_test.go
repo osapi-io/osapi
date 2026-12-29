@@ -134,6 +134,10 @@ func (s *ScenarioSuite) runScenario(
 			for k, v := range sc.fixtureAgent {
 				agent[k] = v
 			}
+			controller, _ := cfg["controller"].(map[string]any)
+			for k, v := range sc.fixtureController {
+				controller[k] = v
+			}
 			if sc.fixtureOperator {
 				// With no auth of their own, the controller and the
 				// fixture's host agent connect with the credentials that the

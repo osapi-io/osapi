@@ -66,6 +66,7 @@ type Heartbeat struct {
 	prevConditions  []job.Condition
 	subComponents   func() map[string]job.SubComponentInfo
 	loops           func() []job.Loop
+	conditions      func(ctx context.Context) []job.Condition
 	crypto          *cryptoreport.Report
 	extensions      []types.Extension
 	gohaiVersion    string
@@ -111,6 +112,10 @@ type Options struct {
 	// Loops are the loops of the process, or nil for the controller, whose
 	// loops have their status in the reconcile bucket.
 	Loops func() []job.Loop
+	// Conditions are the conditions that the component sets itself, after
+	// the conditions of its process, such as AuditSinkBehind of the
+	// controller. Nil sets none.
+	Conditions func(ctx context.Context) []job.Condition
 	// Crypto is the crypto of the component's process.
 	Crypto *cryptoreport.Report
 	// StateBucket is the state bucket, which gets the events of the timeline
@@ -150,6 +155,7 @@ func New(
 		thresholds:      opts.Thresholds,
 		subComponents:   opts.SubComponents,
 		loops:           opts.Loops,
+		conditions:      opts.Conditions,
 		crypto:          opts.Crypto,
 		stateBucket:     opts.StateBucket,
 		extensions:      opts.Extensions,
@@ -195,6 +201,9 @@ func (h *Heartbeat) Write(
 		conditions := process.EvaluateProcessConditions(pm, h.thresholds, h.prevConditions)
 		h.prevConditions = conditions
 		reg.Conditions = conditions
+	}
+	if h.conditions != nil {
+		reg.Conditions = append(reg.Conditions, h.conditions(ctx)...)
 	}
 
 	data, err := heartbeatMarshalFn(reg)

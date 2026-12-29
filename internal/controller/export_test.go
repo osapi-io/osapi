@@ -36,6 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/buildkey"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
@@ -111,6 +112,21 @@ func ExportNewAuditStore(
 	cfg config.NATSAudit,
 ) (*audit.StreamStore, error) {
 	return newAuditStore(ctx, log, nc, namespace, cfg)
+}
+
+// ExportNewSinks calls newSinks with no NATS, no resolver and no meter.
+func ExportNewSinks(
+	cfg config.Config,
+	store *audit.StreamStore,
+) (*sink.Runner, error) {
+	return newSinks(slog.Default(), nil, "ns", "state", cfg, store, nil, "controller-01", nil)
+}
+
+// ExportSinkConditions calls sinkConditions.
+func ExportSinkConditions(
+	sinks *sink.Runner,
+) func(ctx context.Context) []job.Condition {
+	return sinkConditions(sinks)
 }
 
 // ExportOpenFileBuckets calls openFileBuckets.

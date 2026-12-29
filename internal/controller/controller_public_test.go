@@ -205,6 +205,9 @@ func startServer(
 	// the vault keys.
 	cfg.Signer = config.Signer{KeyDir: t.TempDir(), Timeout: "5s"}
 	cfg.Signer.Socket = signertest.Start(t, cfg.Signer.KeyDir)
+	cfg.Controller.Audit = config.ControllerAudit{
+		Batch: 100, Wait: "100ms", Timeout: "2s", RetryMin: "50ms", RetryMax: "1s", Behind: 1000,
+	}
 
 	return cfg
 }
@@ -621,6 +624,41 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "connect to NATS: ",
+		},
+		{
+			name: "when the config names a sink the controller makes its consumer, with its entry",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Sinks = []config.AuditSink{{
+					Name: "logs", Type: config.AuditSinkSyslog, Address: "127.0.0.1:1",
+				}}
+				return cfg
+			},
+			validateFunc: func(cfg config.Config) {
+				e := s.auditEntry(cfg, "audit_sink.create")
+				s.Equal("logs", e.Target)
+				s.Equal(audit.ActorSystem, e.Actor)
+			},
+		},
+		{
+			name: "when a wait of the audit sinks is not a duration returns the error",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Wait = "soon"
+				return cfg
+			},
+			wantErr: "controller.audit.wait: ",
+		},
+		{
+			name: "when the consumer of a sink cannot be made returns the error",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Sinks = []config.AuditSink{{
+					Name: "a.b", Type: config.AuditSinkSyslog, Address: "127.0.0.1:1",
+				}}
+				return cfg
+			},
+			wantErr: "make the consumer of the audit sink a.b: ",
 		},
 		{
 			name: "when the audit stream fails returns the error",

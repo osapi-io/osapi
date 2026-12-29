@@ -188,6 +188,10 @@ const (
 	// not have the full fact of a gohai extension: one that failed, is
 	// partial or is over 64 KiB. Its reason names each one with its status.
 	ConditionFactsIncomplete ConditionType = "FactsIncomplete"
+	// ConditionAuditSinkBehind is set by the controller, not the agent,
+	// while a sink of the audit log has controller.audit.behind entries or
+	// more that it did not get. Its reason names each such sink.
+	ConditionAuditSinkBehind ConditionType = "AuditSinkBehind"
 )
 
 // Values are each scheduling state of an agent.
@@ -206,7 +210,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionMemoryPressure, ConditionHighLoad, ConditionDiskPressure,
 		ConditionDrainStuck, ConditionConsumersUnavailable,
 		ConditionProcessMemoryPressure, ConditionProcessHighCPU, ConditionKeyMismatch,
-		ConditionFactsIncomplete,
+		ConditionFactsIncomplete, ConditionAuditSinkBehind,
 	}
 }
 

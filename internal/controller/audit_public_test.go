@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
@@ -92,6 +93,55 @@ func (s *AuditPublicTestSuite) TestNewAuditStore() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tc.wantStore, store != nil)
+		})
+	}
+}
+
+func (s *AuditPublicTestSuite) TestNewSinks() {
+	audits := config.ControllerAudit{
+		Batch: 100, Wait: "1s", Timeout: "10s", RetryMin: "1s", RetryMax: "5m", Behind: 1000,
+	}
+	tests := []struct {
+		name       string
+		store      *audit.StreamStore
+		audit      config.ControllerAudit
+		wantRunner bool
+		wantErr    string
+	}{
+		{
+			name: "when the controller keeps no audit log there is no runner",
+		},
+		{
+			name:       "when the controller keeps an audit log the runner pushes it",
+			store:      audit.NewStreamStore(slog.Default(), nil, "AUDIT", "audit"),
+			audit:      audits,
+			wantRunner: true,
+		},
+		{
+			name:  "when a wait is not a duration returns the error",
+			store: audit.NewStreamStore(slog.Default(), nil, "AUDIT", "audit"),
+			audit: func() config.ControllerAudit {
+				a := audits
+				a.Timeout = "soon"
+				return a
+			}(),
+			wantErr: "controller.audit.timeout",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var cfg config.Config
+			cfg.Controller.Audit = tc.audit
+			r, err := controller.ExportNewSinks(cfg, tc.store)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.wantRunner, r != nil)
+			s.Equal(tc.wantRunner, controller.ExportSinkConditions(r) != nil)
 		})
 	}
 }

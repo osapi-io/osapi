@@ -243,6 +243,7 @@ components:
         - ProcessHighCPU
         - KeyMismatch
         - FactsIncomplete
+        - AuditSinkBehind
       type: string
     CryptoAlgorithm:
       properties:

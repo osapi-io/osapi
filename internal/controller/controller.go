@@ -29,9 +29,11 @@ import (
 	"log/slog"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
@@ -59,6 +61,9 @@ type Controller struct {
 	vaults        *vault.Set
 	reconcilers   *reconciler.Manager
 	heartbeat     *heartbeat.Heartbeat
+	// sinks push the audit log to controller.audit.sinks, or are nil when
+	// the controller keeps no audit log.
+	sinks *sink.Runner
 }
 
 // Option changes how New makes the controller.
@@ -214,6 +219,15 @@ func newController(
 	}
 	checker := newHealthChecker(conn.NATS, conn.JobsBucket)
 	host := heartbeatHost(log)
+	var meter metric.Meter
+	if o.meterProvider != nil {
+		meter = o.meterProvider.Meter("osapi")
+	}
+	sinks, err := newSinks(log, conn.NATS, namespace, conn.StateBucket, cfg, auditStore,
+		vaults.Resolve, host, meter)
+	if err != nil {
+		return nil, err
+	}
 	metricsProvider := newMetricsProvider(
 		conn.NATS,
 		job.ApplyNamespaceToInfraName(namespace, cfg.NATS.Stream.Name),
@@ -232,7 +246,7 @@ func newController(
 	subs := func() map[string]job.SubComponentInfo {
 		return withLoops(subComponents(cfg), reconcilers.Loops())
 	}
-	hb := newHeartbeat(log, host, conn, o.version, subs, cfg)
+	hb := newHeartbeat(log, host, conn, o.version, subs, sinkConditions(sinks), cfg)
 	reconcilers, err = newReconcilers(
 		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
 		map[*reconciler.Definition]reconciler.Step{
@@ -290,6 +304,13 @@ func newController(
 		return nil, fmt.Errorf("the controller's routes are wired wrong: %w", err)
 	}
 
+	// Each sink starts at its own position in the audit stream.
+	if sinks != nil {
+		if err := sinks.Start(ctx); err != nil {
+			return nil, err
+		}
+	}
+
 	// Last, so that a controller that cannot start registers nothing.
 	reconcilers.Start(ctx)
 
@@ -301,7 +322,20 @@ func newController(
 		vaults:        vaults,
 		reconcilers:   reconcilers,
 		heartbeat:     hb,
+		sinks:         sinks,
 	}, nil
+}
+
+// sinkConditions are the conditions of sinks, or none when the controller
+// keeps no audit log.
+func sinkConditions(
+	sinks *sink.Runner,
+) func(ctx context.Context) []job.Condition {
+	if sinks == nil {
+		return nil
+	}
+
+	return sinks.Conditions
 }
 
 // Start serves the REST API without blocking. A listen that fails is the
@@ -312,13 +346,17 @@ func (c *Controller) Start() error {
 
 // Stop stops the reconcilers and deletes the registration of the controller, so
 // that no late heartbeat writes it again. Then it asks the REST API to stop,
-// and closes the NATS connection: nothing reads NATS after it closes.
+// stops the sinks of the audit log, and closes the NATS connection: nothing
+// reads NATS after it closes.
 func (c *Controller) Stop(
 	ctx context.Context,
 ) {
 	c.reconcilers.Stop(ctx)
 	c.heartbeat.Deregister(ctx)
 	c.api.Stop(ctx)
+	if c.sinks != nil {
+		c.sinks.Stop()
+	}
 	bus.Close(c.conn.NATS)
 }
 

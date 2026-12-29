@@ -134,6 +134,11 @@ func (s *WordsPublicTestSuite) TestWords() {
 			want:  "Made a certificate",
 		},
 		{
+			name:  "when an action deletes the consumer of a sink, it names an audit sink",
+			entry: audit.Entry{Actor: audit.ActorSystem, Action: "audit_sink.delete"},
+			want:  "Deleted an audit sink",
+		},
+		{
 			name:  "when an action has a known verb, it is the verb, then the thing",
 			entry: audit.Entry{Actor: audit.ActorAgent, Action: "agent.key.rotate"},
 			want:  "Rotated agent key",

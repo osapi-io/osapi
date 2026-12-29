@@ -69,6 +69,9 @@ const (
 	componentAll        = "all"
 )
 
+// labelAuditSink is the label of the name of an audit sink.
+const labelAuditSink = "osapi_audit_sink"
+
 // The labels of a call of a behavior.
 const (
 	labelBehaviorName   = "osapi_behavior_name"
@@ -101,6 +104,18 @@ var (
 		Unit:      "By",
 		Component: componentController,
 		Doc:       "The max_bytes of the jobs bucket: at this size the controller removes the oldest finished jobs.",
+	}
+	AuditSinkBacklog = Instrument{
+		Name: "audit_sink_backlog", Kind: KindGauge, Component: componentController,
+		Labels: []string{labelAuditSink},
+		Doc:    "Audit entries that a sink did not get yet, by sink.",
+	}
+	AuditSinkFailures = Instrument{
+		Name:      "audit_sink_failures_total",
+		Kind:      KindCounter,
+		Component: componentController,
+		Labels:    []string{labelAuditSink},
+		Doc:       "Deliveries to a sink that failed, by sink. NATS gives the batch again after a wait.",
 	}
 	JobsCreated = Instrument{
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
@@ -149,6 +164,7 @@ func All() []Instrument {
 	return []Instrument{
 		ComponentUp, SubsystemUp, HeartbeatAge,
 		JobStoreBytes, JobStoreMaxBytes,
+		AuditSinkBacklog, AuditSinkFailures,
 		JobsCreated, JobsProcessed, JobsActive, JobDuration,
 		BehaviorCalls, BehaviorDuration, BehaviorChanges,
 	}

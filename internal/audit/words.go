@@ -78,9 +78,10 @@ var routes = []struct{ prefix, words string }{
 // things are the words of the thing of an action or of a path, by its first
 // part, such as cert of cert.create or admission of /api/admission/<id>.
 var things = map[string]string{
-	"admission": "machine",
-	"cert":      "a certificate",
-	"key":       "a key",
+	"admission":  "machine",
+	"audit sink": "an audit sink",
+	"cert":       "a certificate",
+	"key":        "a key",
 }
 
 // Words is what e did, in plain words: from the method and the path of a

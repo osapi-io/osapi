@@ -21,6 +21,7 @@
 package controller
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"os"
@@ -82,8 +83,9 @@ func heartbeatHost(
 }
 
 // newHeartbeat is the writer of the registration of the controller on hostname
-// to the registry bucket of conn, with the state of its parts that subs gives,
-// and of the timeline of the controller to the state bucket. The
+// to the registry bucket of conn, with the state of its parts that subs gives
+// and the conditions that conditions gives, and of the timeline of the
+// controller to the state bucket. The
 // controller-heartbeat reconciler calls its Write. A host whose machine ID does
 // not read registers with none.
 func newHeartbeat(
@@ -92,6 +94,7 @@ func newHeartbeat(
 	conn *jobclient.Connection,
 	version string,
 	subs func() map[string]job.SubComponentInfo,
+	conditions func(ctx context.Context) []job.Condition,
 	cfg config.Config,
 ) *heartbeat.Heartbeat {
 	machineID := ""
@@ -116,6 +119,7 @@ func newHeartbeat(
 			HighCPUPercent:      cfg.Agent.ProcessConditions.HighCPUPercent,
 		},
 		SubComponents: subs,
+		Conditions:    conditions,
 		Crypto:        controllerCrypto(cfg),
 		Extensions:    extensions.List(),
 		GohaiVersion:  gohai.Version(),

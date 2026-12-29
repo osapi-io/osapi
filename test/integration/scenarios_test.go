@@ -56,6 +56,8 @@ func scenarios() []scenario {
 
 	out = append(out, liveWriteScenarios()...)
 
+	out = append(out, auditSinkScenarios()...)
+
 	return append(out, pendingScenarios()...)
 }
 

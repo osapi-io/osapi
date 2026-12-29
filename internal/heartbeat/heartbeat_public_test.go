@@ -127,6 +127,35 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 		validateFunc func(reg *job.ComponentRegistration)
 	}{
 		{
+			name: "when the component sets a condition of its own, it follows the conditions of the process",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "controller", Process: s.mockProcess, SubComponents: none,
+				Conditions: func(context.Context) []job.Condition {
+					return []job.Condition{
+						{
+							Type:   types.ConditionAuditSinkBehind,
+							Status: true,
+							Reason: "siem has 1500 entries to send",
+						},
+					}
+				},
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "controller.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Require().Len(reg.Conditions, 1)
+				s.Equal(types.ConditionAuditSinkBehind, reg.Conditions[0].Type)
+				s.True(reg.Conditions[0].Status)
+				s.Equal("siem has 1500 entries to send", reg.Conditions[0].Reason)
+			},
+		},
+		{
 			name: "when the heartbeat has a crypto report, the registration has it",
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
