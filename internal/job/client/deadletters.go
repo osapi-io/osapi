@@ -165,7 +165,8 @@ func (c *Client) unmarshalAdvisory(
 
 // deadLetter is the dead letter seq of the advisory a, with the record of its
 // job. With no record, the job's ID is the message of the job stream, and a
-// message that the stream no longer has leaves the ID empty.
+// message that the stream no longer has leaves the ID empty. Each other
+// error of the read is the error.
 func (c *Client) deadLetter(
 	ctx context.Context,
 	seq uint64,
@@ -184,8 +185,12 @@ func (c *Client) deadLetter(
 
 		return dl, nil
 	}
-	if orig, err := c.natsClient.StreamGetMsg(ctx, c.streamName, a.StreamSeq); err == nil {
+	orig, err := c.natsClient.StreamGetMsg(ctx, c.streamName, a.StreamSeq)
+	switch {
+	case err == nil:
 		dl.JobID = string(orig.Data)
+	case !errors.Is(err, jetstream.ErrMsgNotFound):
+		return job.DeadLetter{}, fmt.Errorf("read the job of dead letter %d: %w", seq, err)
 	}
 
 	return dl, nil

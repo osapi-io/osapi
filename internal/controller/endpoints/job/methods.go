@@ -391,7 +391,10 @@ func DeadLetterGet(
 	if err != nil {
 		return DeadLetter{}, endpoint.Internal("failed to read the dead letter", err)
 	}
-	item := deadLetterItem(ctx, d, dl, hostnames(ctx, d, 1))
+	item, err := deadLetterItem(ctx, d, dl, hostnames(ctx, d, 1))
+	if err != nil {
+		return DeadLetter{}, endpoint.Internal("failed to read the dead letter", err)
+	}
 	if len(authtoken.TargetsFrom(ctx)) > 0 &&
 		(item.Target == "" || !authtoken.Sees(ctx, item.Target)) {
 		return DeadLetter{}, endpoint.Errorf(ErrNotFound, "dead letter %d not found", in.Seq)
@@ -403,13 +406,14 @@ func DeadLetterGet(
 // deadLetterItem is the dead letter dl as the API gives it. The operation,
 // the target and the error come from the record that the controller kept of
 // the job, or from the job when it kept none. job_status is the status of
-// the job while the job store has it.
+// the job while the job store has it. A job store that does not answer is
+// the error, not a job that is gone.
 func deadLetterItem(
 	ctx context.Context,
 	d Deps,
 	dl job.DeadLetter,
 	names map[string]string,
-) DeadLetter {
+) (DeadLetter, error) {
 	item := DeadLetter{
 		Seq: dl.Seq, Time: dl.Time, JobID: dl.JobID,
 		Deliveries: dl.Deliveries, Consumer: dl.Consumer,
@@ -421,17 +425,21 @@ func deadLetterItem(
 		}
 	}
 	if dl.JobID != "" {
-		if qj, err := d.Jobs.GetJobStatus(ctx, dl.JobID); err == nil {
+		qj, err := d.Jobs.GetJobStatus(ctx, dl.JobID)
+		switch {
+		case err == nil:
 			item.JobStatus = qj.Status
 			if dl.Record == nil {
 				s := summary(qj)
 				item.Operation, item.Target, item.Error = s.Operation, s.Target, s.Error
 			}
+		case !errors.Is(err, job.ErrNotFound):
+			return DeadLetter{}, err
 		}
 	}
 	item.TargetHost = names[item.Target]
 
-	return item
+	return item, nil
 }
 
 // DeadLetters is a page of the dead letters, newest first, each with its
@@ -464,7 +472,10 @@ func DeadLetters(
 	out := DeadLetterList{TotalItems: total, Items: []DeadLetter{}}
 	names := hostnames(ctx, d, len(dls))
 	for _, dl := range dls {
-		item := deadLetterItem(ctx, d, dl, names)
+		item, err := deadLetterItem(ctx, d, dl, names)
+		if err != nil {
+			return DeadLetterList{}, endpoint.Internal("failed to list the dead letters", err)
+		}
 		if scoped && (item.Target == "" || !authtoken.Sees(ctx, item.Target)) {
 			continue
 		}

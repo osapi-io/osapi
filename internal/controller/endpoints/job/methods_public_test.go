@@ -982,7 +982,7 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			Operation: map[string]interface{}{"type": "node.hostname.get"},
 		}, nil).AnyTimes()
 		s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-db").
-			Return(nil, errors.New("not found")).AnyTimes()
+			Return(nil, job.ErrNotFound).AnyTimes()
 	}
 	tests := []struct {
 		name         string
@@ -1024,7 +1024,7 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 					Operation: map[string]interface{}{"type": "node.hostname.get"},
 				}, nil)
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-db").
-					Return(nil, errors.New("not found"))
+					Return(nil, job.ErrNotFound)
 			},
 			validateFunc: func(got jobgroup.DeadLetterList, err error) {
 				s.Require().NoError(err)
@@ -1159,6 +1159,17 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 			},
 		},
 		{
+			name: "a job store that does not answer is a 500, not a job that is gone",
+			setup: func() {
+				s.jobs.EXPECT().ListDeadLetters(gomock.Any(), 20, 0).Return(dls[1:2], 1, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-db").
+					Return(nil, errors.New("nats down"))
+			},
+			validateFunc: func(_ jobgroup.DeadLetterList, err error) {
+				s.ErrorContains(err, "failed to list the dead letters")
+			},
+		},
+		{
 			name: "a stream that cannot be read is a 500",
 			setup: func() {
 				s.jobs.EXPECT().
@@ -1244,6 +1255,17 @@ func (s *MethodsPublicTestSuite) TestDeadLetterGet() {
 			validateFunc: func(_ jobgroup.DeadLetter, err error) {
 				s.ErrorIs(err, jobgroup.ErrNotFound)
 				s.ErrorContains(err, "dead letter 7 not found")
+			},
+		},
+		{
+			name: "a job store that does not answer is a 500, not a job that is gone",
+			setup: func() {
+				s.jobs.EXPECT().GetDeadLetter(gomock.Any(), uint64(7)).Return(recorded, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "job-web").
+					Return(nil, errors.New("nats down"))
+			},
+			validateFunc: func(_ jobgroup.DeadLetter, err error) {
+				s.ErrorContains(err, "failed to read the dead letter")
 			},
 		},
 		{

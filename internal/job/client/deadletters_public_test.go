@@ -365,6 +365,17 @@ func (s *DeadLettersPublicTestSuite) TestGetDeadLetter() {
 				s.ErrorContains(err, "read the record of dead letter 7: timeout")
 			},
 		},
+		{
+			name: "a job message that does not read is the error, not a job that is gone",
+			validateFunc: func(ctx context.Context) {
+				s.advisory(7, 70)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(70)).
+					Return(nil, errors.New("timeout"))
+
+				_, err := s.jobs.GetDeadLetter(ctx, 7)
+				s.ErrorContains(err, "read the job of dead letter 7: timeout")
+			},
+		},
 	}
 
 	for _, tc := range tests {
