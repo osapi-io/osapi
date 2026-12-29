@@ -33,6 +33,20 @@ Install osapi on the hosts of a cluster file over SSH.
 | --wait-timeout   | string | go_duration,positive_duration | How long --wait waits for the agents to be Ready, as a Go duration such as 5m.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --allow-unsigned | bool   | omitempty                     | Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
+## [osapi cluster validate](../../usage/cli/cluster/validate.md)
+
+|             |                                                         |
+| ----------- | ------------------------------------------------------- |
+| Method      | validate                                                |
+| Description | Check a cluster file before osapi cluster apply runs it |
+| Refuses     | no cluster file                                         |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE  | HELP                                                                                                                  |
+| ------ | ------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| --file | string | omitempty | The cluster file of osapi cluster apply. The default is osapi-cluster.yaml in the directory of the osapi config file. |
+
 ## [osapi cluster reset](../../usage/cli/cluster/reset.md)
 
 |             |                                               |

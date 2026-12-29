@@ -70,6 +70,23 @@ type DroppedHost struct {
 	Line      string `json:"line"       label:"Line that removes it" doc:"The line that takes the host out of the cluster."`
 }
 
+// ValidateInput is the cluster file of osapi cluster validate.
+type ValidateInput struct {
+	File string `json:"file" validate:"omitempty" doc:"The cluster file of osapi cluster apply. The default is osapi-cluster.yaml in the directory of the osapi config file."`
+}
+
+// ValidateOutput is whether the cluster file is valid, each problem, and the
+// fix of each rule that a problem breaks, in the shape of osapi config
+// validate.
+type ValidateOutput struct {
+	_        struct{}              `title:"Cluster file"`
+	File     string                `                     json:"file"`
+	Valid    bool                  `                     json:"valid"`
+	Problems []clusterspec.Problem `                     json:"problems"`
+	// Fixes are the fix of each rule a problem breaks, by rule.
+	Fixes map[string]any `json:"fixes,omitempty"`
+}
+
 // ResetInput is the cluster file of osapi cluster reset.
 type ResetInput struct {
 	File string `json:"file" validate:"required" doc:"The cluster file of osapi cluster apply."`

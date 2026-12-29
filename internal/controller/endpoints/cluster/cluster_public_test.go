@@ -36,7 +36,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	// The owner of each section of the config, whose defaults the check of
+	// the config of each host of a spec applies.
 	"github.com/osapi-io/osapi/internal/authtoken"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"

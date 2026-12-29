@@ -590,6 +590,21 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			data: "agent: {max_jobs: [1, 2]}\n",
 			want: []config.Problem{{Rule: config.RuleParse}},
 		},
+		{
+			name: "when a setting of a behavior in the data breaks its rule, it is a problem of the data, not of the process",
+			data: "behaviors: {kv: {level: 9}}\n",
+			want: []config.Problem{{Rule: config.RuleSetting, Key: "behaviors.kv.level"}},
+		},
+		{
+			name: "when a setting of a behavior is not of its type, it is one problem",
+			data: "behaviors: {kv: {level: [1]}}\n",
+			want: []config.Problem{{Rule: config.RuleParse}},
+		},
+		{
+			name: "when the data has a key that osapi does not have, it is a problem of the rule key",
+			data: "agent: {nosuchkey: 1}\n",
+			want: []config.Problem{{Rule: config.RuleKey, Key: "agent.nosuchkey"}},
+		},
 	}
 
 	for _, tc := range tests {

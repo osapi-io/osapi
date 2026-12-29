@@ -503,7 +503,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			c := withKeys(tt.config)
-			tt.validateFunc(config.Validate(&c))
+			tt.validateFunc(validated(&c))
 		})
 	}
 
@@ -566,7 +566,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			tt.change(&n)
 			c := withKeys(s.validConfig(n))
 
-			err := config.Validate(&c)
+			err := validated(&c)
 			if tt.wantErr == "" {
 				s.NoError(err)
 				return
@@ -632,7 +632,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			}
 
 			k := withKeys(*c)
-			err := config.Validate(&k)
+			err := validated(&k)
 			tt.validateFunc(err)
 		})
 	}
@@ -750,7 +750,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			tt.set(&c)
 			c = withKeys(c)
 
-			err := config.Validate(&c)
+			err := validated(&c)
 
 			if tt.wantErr == "" {
 				s.NoError(err)
@@ -761,6 +761,23 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			s.Contains(err.Error(), tt.wantErr)
 		})
 	}
+}
+
+// validated is each problem of c, as config.Validate finds them, as one
+// error with the rule of the first, or nil.
+func validated(
+	c *config.Config,
+) error {
+	problems := config.Validate(context.Background(), c)
+	if len(problems) == 0 {
+		return nil
+	}
+	msgs := make([]string, 0, len(problems))
+	for _, p := range problems {
+		msgs = append(msgs, p.String())
+	}
+
+	return &config.Error{Rule: problems[0].Rule, Err: errors.New(strings.Join(msgs, "; "))}
 }
 
 // withKeys is c with a value of each key that has no zero value, as the

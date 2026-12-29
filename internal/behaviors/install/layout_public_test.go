@@ -253,7 +253,7 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 			var c config.Config
 			_, err := config.Read(viper.New(), path, &c)
 			s.Require().NoError(err)
-			s.Empty(config.Problems(context.Background(), &c))
+			s.Empty(config.Validate(context.Background(), &c))
 		})
 	}
 }

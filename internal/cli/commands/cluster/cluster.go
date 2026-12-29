@@ -22,7 +22,10 @@
 // install osapi on the hosts of a cluster file over SSH, and remove it.
 package cluster
 
-import "github.com/osapi-io/osapi/internal/cli/command"
+import (
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // Group is the cluster group's definition: osapi cluster apply and reset.
 var Group = command.Register(command.Define(
@@ -212,6 +215,28 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
+	command.Method[ValidateInput, ValidateOutput]("validate").
+		Short("Check a cluster file before osapi cluster apply runs it").
+		Long("Run this on your computer. It reads the cluster file and checks it with\n"+
+			"each rule that apply checks before it connects to a host, and changes\n"+
+			"nothing. For each host that stays and each of its components, it builds the\n"+
+			"config that the Cluster reconciler gives the host: the defaults, then the\n"+
+			"config of the file with the keys of tracing and of tls.api, then the config\n"+
+			"of the host. Then it checks each key, and runs the rules of osapi config\n"+
+			"validate on the config. The rule file is of the file on the host, so the\n"+
+			"install on the host checks it. The command exits 1 when the file is not\n"+
+			"valid, and lists each problem with its host, its component, its rule, its\n"+
+			"key and its message, then the fix of each rule. Each problem in `--json`\n"+
+			"has `host`, `component`, `rule`, `key` (when the problem is about one\n"+
+			"key), `message` and `fix`. With no --file, the file is osapi-cluster.yaml\n"+
+			"in the directory of the osapi config file.\n\nThe rules:\n\n"+clusterspec.Checks.Help()).
+		Example("--file osapi-cluster.yaml").
+		Prints(sampleValid).
+		Example("--file osapi-cluster.yaml --json", "A file whose config of a host breaks two rules "+
+			"exits 1.").
+		Prints(sampleInvalid).
+		Fails("no cluster file", ValidateInput{File: "missing.yaml"}).
+		Handle(Validate),
 	command.Method[ResetInput, ResetOutput]("reset").
 		Short("Remove osapi from each host of a cluster file").
 		Long("Run this on your computer, with the cluster file of osapi cluster\n"+

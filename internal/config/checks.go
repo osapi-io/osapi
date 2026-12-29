@@ -132,15 +132,11 @@ func RuleOf(
 	return ""
 }
 
-// broke is err with rule, or nil when err is nil.
+// broke is err with rule.
 func broke(
 	rule string,
 	err error,
 ) error {
-	if err == nil {
-		return nil
-	}
-
 	return &Error{Rule: rule, Err: err}
 }
 

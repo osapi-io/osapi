@@ -21,12 +21,16 @@
 package clusterspec_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	// The behaviors, so that an enabled list can name one.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
+	// The owner of each section of the config, whose defaults the check of
+	// the config of a host applies.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 )
 
@@ -239,6 +243,42 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			},
 		},
 		{
+			name: "when the config of a host breaks a rule of two keys, config.Validate refuses it for that host",
+			change: func(sp *clusterspec.Spec) {
+				sp.Config.Controller["controller.api.tls.cert_file"] = "/etc/tls/api.crt"
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.10: config.controller: controller.api.tls.key_file "+
+						`breaks its rule "required_with=CertFile"`,
+				)
+			},
+		},
+		{
+			name: "when the key of a host replaces a key of the spec that breaks a rule, the host is valid",
+			change: func(sp *clusterspec.Spec) {
+				sp.Config.Agent["agent.max_jobs"] = 0
+				sp.Hosts[0].Config = clusterspec.Config{Agent: map[string]any{"agent.max_jobs": 4}}
+				sp.Hosts[1].Config = clusterspec.Config{Agent: map[string]any{"agent.max_jobs": 4}}
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a host that leaves has a config that breaks a rule, it is not checked",
+			change: func(sp *clusterspec.Spec) {
+				sp.Hosts[1].Remove = true
+				sp.Hosts[1].Config = clusterspec.Config{
+					Agent: map[string]any{"agent.max_jobs": "many"},
+				}
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			name: "when the config has a key that cuts a host from the cluster",
 			change: func(sp *clusterspec.Spec) {
 				sp.Config = clusterspec.Config{
@@ -302,7 +342,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			sp := valid()
 			tc.change(&sp)
 
-			tc.validateFunc(clusterspec.Check(sp))
+			tc.validateFunc(clusterspec.Check(context.Background(), sp))
 		})
 	}
 }
@@ -367,6 +407,36 @@ func (s *CheckPublicTestSuite) TestKeyProblem() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, clusterspec.KeyProblem(tc.role, tc.key))
+		})
+	}
+}
+
+func (s *CheckPublicTestSuite) TestKeyProblems() {
+	tests := []struct {
+		name   string
+		role   clusterspec.HostRole
+		values map[string]any
+		want   []string
+	}{
+		{
+			name:   "when each key is of the role, of its type and of its rule, there is none",
+			role:   clusterspec.RoleAgent,
+			values: map[string]any{"agent.max_jobs": 8, "debug": true},
+		},
+		{
+			name:   "when keys break rules, each is a line with the role and the key, in the order of the keys",
+			role:   clusterspec.RoleAgent,
+			values: map[string]any{"agent.max_jobs": "8", "agent.hostname": "web"},
+			want: []string{
+				"config.agent: agent.hostname is the name of one host: each agent would get the same one",
+				"config.agent: agent.max_jobs is not of the type int",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, clusterspec.KeyProblems(tc.role, tc.values))
 		})
 	}
 }

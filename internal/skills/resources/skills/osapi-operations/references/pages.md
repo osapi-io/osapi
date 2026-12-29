@@ -79,6 +79,7 @@ the flags of this build.
 - [`osapi client timeline list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/timeline/list)
 - [`osapi cluster apply`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/apply)
 - [`osapi cluster reset`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/reset)
+- [`osapi cluster validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/cluster/validate)
 - [`osapi config default`](https://osapi-io.github.io/osapi/sidebar/usage/cli/config/default)
 - [`osapi config get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/config/get)
 - [`osapi config list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/config/list)

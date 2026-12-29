@@ -32,11 +32,13 @@ import (
 	"strings"
 
 	"github.com/avfs/avfs"
+	"go.opentelemetry.io/otel/attribute"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -47,12 +49,69 @@ import (
 const defaultFile = "osapi-cluster.yaml"
 
 // Load reads the cluster file at path, and checks it before the command
-// connects to a host: one host has NATS and one has the controller, the same
-// or two, each host has an agent, no address is in the file two times, the
-// hosts of NATS and of the controller have no remove, only a host with remove
-// has a machine ID, and the config obeys the rules of the Cluster spec. A file
-// with no url gets the one of defaultURL.
+// connects to a host, as osapi cluster validate does: the rules of the file,
+// then the config of each host. Each problem of the config is in the error.
 func Load(
+	ctx context.Context,
+	fs avfs.VFS,
+	path string,
+) (File, error) {
+	f, problems, err := check(ctx, fs, path)
+	if err != nil {
+		return File{}, err
+	}
+	if len(problems) > 0 {
+		msgs := make([]string, 0, len(problems))
+		for _, p := range problems {
+			msgs = append(msgs, p.String())
+		}
+
+		return File{}, fmt.Errorf("%s: %s", path, strings.Join(msgs, "; "))
+	}
+
+	return f, nil
+}
+
+// check is the cluster file at path, read and checked, with each problem of
+// the config of each host that stays, as the Cluster spec gives it to the
+// host: the config of the file with the keys of tracing and of tls.api, then
+// the config of the host over it, through clusterspec.HostProblems. A file
+// that breaks a rule of the file is the error. It makes the span
+// cluster.validate, with the count of the problems and no value of a key.
+func check(
+	ctx context.Context,
+	fs avfs.VFS,
+	path string,
+) (f File, problems []clusterspec.Problem, err error) {
+	ctx, span := opspan.Root(ctx, tracerName, "cluster.validate")
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.cluster.problems", len(problems)))
+		err = opspan.End(span, err)
+	}()
+	f, err = parse(ctx, fs, path)
+	if err != nil {
+		return File{}, nil, err
+	}
+	cluster := clusterspec.Spec{Config: specConfig(f)}
+	for _, h := range f.Hosts {
+		if h.Remove {
+			continue
+		}
+		host := clusterspec.Host{Config: h.Config}
+		problems = append(problems, clusterspec.HostProblems(ctx, h.Address, specRoles(h.Roles),
+			func(r clusterspec.HostRole) map[string]any { return cluster.KeysOf(host, r) })...)
+	}
+
+	return f, problems, nil
+}
+
+// parse reads the cluster file at path, and checks the rules of the file:
+// one host has NATS and one has the controller, the same or two, each host
+// has an agent, no address is in the file two times, the hosts of NATS and
+// of the controller have no remove, only a host with remove has a machine
+// ID, and each value of the config has one source. A file with no url gets
+// the one of defaultURL.
+func parse(
 	ctx context.Context,
 	fs avfs.VFS,
 	path string,
@@ -166,22 +225,19 @@ func (f File) natsURL() string {
 		strconv.Itoa(natsserver.Defaults.Server.Port))
 }
 
-// configProblems are the rules that the config of f and the config of each
-// host break: those of the Cluster spec, no key of the tracing when f has
-// tracing and no key of the TLS of the API when f has tls.api, so each value
-// has one source, and tls.api only with an https url, as http turns the TLS
-// of the API off.
+// configProblems are the rules of the file that the config of f and the
+// config of each host break: no key of the tracing when f has tracing and no
+// key of the TLS of the API when f has tls.api, so each value has one
+// source, and tls.api only with an https url, as http turns the TLS of the
+// API off.
 func (f File) configProblems() []string {
-	problems := f.Config.Problems()
+	var problems []string
 	api := f.TLS.API.CertFile != ""
 	if api && !strings.HasPrefix(f.URL, "https://") {
 		problems = append(problems, "tls.api needs an https url")
 	}
 	configs := map[string]clusterspec.Config{"config": f.Config}
 	for _, h := range f.Hosts {
-		for _, p := range h.Config.Problems() {
-			problems = append(problems, "hosts: "+h.Address+": "+p)
-		}
 		configs["the config of "+h.Address] = h.Config
 	}
 	for _, at := range slices.Sorted(maps.Keys(configs)) {

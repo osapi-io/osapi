@@ -37,6 +37,10 @@ type Config struct {
 	Crypto     Crypto      `mapstructure:"crypto"`
 	// Debug enable or disable debug option set from CLI.
 	Debug bool `mapstructure:"debug" doc:"Enable verbose logging."`
+	// settings are the settings of each behavior and endpoint group, by the
+	// key of its owner, as Read and Decode read them: the config, not the
+	// keys of a section.
+	settings map[string]any
 }
 
 // NotificationsConfig holds settings for the pluggable condition notification

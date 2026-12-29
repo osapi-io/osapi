@@ -27,6 +27,9 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
+	// The owner of each section of the config, whose defaults the check of
+	// the config of a host applies.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 )
@@ -106,19 +109,53 @@ func (s *FilePublicTestSuite) TestLoad() {
 		},
 		{
 			name: "when the config of a host breaks a rule, the error names the host",
-			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\n" +
-				"tracing: {otlp_endpoint: hub.example.com:4317}\nhosts:\n" +
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
 				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
 				"  - address: 192.0.2.11\n    roles: [agent]\n" +
-				"    config: {agent: {agent.max_jobs: many, telemetry.tracing.enabled: true}}\n",
+				"    config: {agent: {agent.max_jobs: many}}\n",
 			validateFunc: func(_ cluster.File, err error) {
 				s.ErrorContains(
 					err,
 					"hosts: 192.0.2.11: config.agent: agent.max_jobs is not of the type int",
 				)
+			},
+		},
+		{
+			name: "when the config of a host has a key of the tracing of the file, it is refused",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\n" +
+				"tracing: {otlp_endpoint: hub.example.com:4317}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {agent: {telemetry.tracing.enabled: true}}\n",
+			validateFunc: func(_ cluster.File, err error) {
 				s.ErrorContains(
 					err,
 					"the config of 192.0.2.11 has telemetry.tracing.enabled, and the file has tracing",
+				)
+			},
+		},
+		{
+			name: "when the config of the file breaks a rule of two keys, the config of osapi refuses it",
+			file: clusterFile + "config:\n" +
+				"  controller: {controller.api.tls.cert_file: /etc/tls/api.crt}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.10: config.controller: controller.api.tls.key_file "+
+						`breaks its rule "required_with=CertFile"`,
+				)
+			},
+		},
+		{
+			name: "when the config of a host breaks a rule of a setting of a behavior, it is refused",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {agent: {behaviors.sysctl.dir: sysctl.d}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.11: config.agent: behaviors.sysctl.dir breaks the rule",
 				)
 			},
 		},

@@ -253,13 +253,24 @@ hosts:
         agent.max_jobs: 16
 ```
 
-Apply checks the keys before it connects to a host, and puts them in `config` of
-the Cluster spec. The install does not set them: the Cluster reconciler writes
-them at the first reconcile of each host. Thus a key that NATS or the controller
-needs at its first start goes in `/etc/osapi/nats.yaml` or
-`/etc/osapi/controller.yaml` of its host before the first apply, and in `config`
-too. The install adds no key to a file that is there, other than the keys of
-`tls`, so give the file each other key that `osapi install` writes.
+Check the file before you apply it. `osapi cluster validate` builds the config
+of each component of each host: the defaults, then `config` of the file, then
+`config` of the host. It checks each key, then runs the rules of
+`osapi config validate` on the config, and changes nothing. Each problem has its
+host, its component, its rule, its key, its message and its fix:
+
+```bash
+osapi cluster validate --file osapi-cluster.yaml --json   # exit 1 on a problem
+```
+
+Apply runs the same check before it connects to a host, and stops on a problem.
+Then it puts the keys in `config` of the Cluster spec. The install does not set
+them: the Cluster reconciler writes them at the first reconcile of each host.
+Thus a key that NATS or the controller needs at its first start goes in
+`/etc/osapi/nats.yaml` or `/etc/osapi/controller.yaml` of its host before the
+first apply, and in `config` too. The install adds no key to a file that is
+there, other than the keys of `tls`, so give the file each other key that
+`osapi install` writes.
 
 `config` refuses a key that can cut a host from the cluster: its name, its port,
 its key directory, its NATS connection, and the names of the stream and the
