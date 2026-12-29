@@ -263,7 +263,7 @@ func (c *Client) apply(
 	if gen != x.gen {
 		return
 	}
-	j := x.job(parts[1])
+	j := x.entry(parts[1])
 	j.updated = max(j.updated, at)
 	if host == apiHost {
 		return
@@ -300,7 +300,7 @@ func (c *Client) putRecord(
 
 		return
 	}
-	j := x.job(id)
+	j := x.entry(id)
 	j.record, j.rev, j.written, j.ok = true, entry.Revision(), entry.Created(), verifyErr == nil
 	if verifyErr != nil {
 		return
@@ -315,9 +315,9 @@ func (c *Client) putRecord(
 	j.expected = len(expected)
 }
 
-// job is the entry of id, which it makes when the index has none. The
-// caller holds x.mu.
-func (x *jobIndex) job(
+// entry is the job of id in the index, which it makes when the index has
+// none. The caller holds x.mu.
+func (x *jobIndex) entry(
 	id string,
 ) *indexed {
 	j, ok := x.jobs[id]
