@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
+	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/skills"
 	"github.com/osapi-io/osapi/internal/skills/eval"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -759,10 +760,24 @@ func (binary) Command(
 			return "", fmt.Errorf("help has no topic %s", strings.Join(rest, " "))
 		}
 	}
-	for _, a := range args {
-		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
-		if strings.HasPrefix(a, "-") && c.Flag(name) == nil {
+	for i, a := range args {
+		// A - alone is the value of the flag before it: standard input.
+		if !strings.HasPrefix(a, "-") || a == command.Stdin {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		f := c.Flag(name)
+		if f == nil {
 			return "", fmt.Errorf("%s has no flag %s", c.CommandPath(), a)
+		}
+		if !ok && i+1 < len(args) {
+			value = args[i+1]
+		}
+		// The binary refuses a secret in a flag: the shell history keeps it.
+		if strings.HasSuffix(f.Usage, command.SecretHelp) && value != command.Stdin &&
+			!secret.Value(value).IsReference() {
+			return "", fmt.Errorf("%s --%s takes a reference or -, not %s",
+				c.CommandPath(), name, value)
 		}
 	}
 
@@ -781,6 +796,54 @@ func (s *RootTestSuite) TestSkillsKeepTheirBudget() {
 		s.Run(sk.Name, func() {
 			s.T().Log("\n" + strings.Join(sk.Lines, "\n"))
 			s.Empty(sk.Over)
+		})
+	}
+}
+
+// TestBinaryCommand: the cost check refuses what the binary refuses: a
+// command, a flag, or a value in a secret flag.
+func (s *RootTestSuite) TestBinaryCommand() {
+	tests := []struct {
+		name         string
+		args         string
+		validateFunc func(string, error)
+	}{
+		{
+			name: "when a secret flag reads standard input it gives the command",
+			args: "controller token validate --token - --json",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi controller token validate", got)
+			},
+		},
+		{
+			name: "when a secret flag gets a reference it gives the command",
+			args: "controller token validate --token=secret://default/token --json",
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi controller token validate", got)
+			},
+		},
+		{
+			name: "when a secret flag gets a value it fails",
+			args: "controller token validate --token example-token --json",
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, "osapi controller token validate --token takes "+
+					"a reference or -, not example-token")
+			},
+		},
+		{
+			name: "when the command has no such flag it fails",
+			args: "controller token validate --nope",
+			validateFunc: func(_ string, err error) {
+				s.EqualError(err, "osapi controller token validate has no flag --nope")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(binary{}.Command(strings.Fields(tc.args)))
 		})
 	}
 }

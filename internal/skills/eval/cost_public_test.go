@@ -56,6 +56,15 @@ var skill = fstest.MapFS{
 	"stray.txt":             {Data: []byte("not a skill\n")},
 }
 
+// tasks is a skill whose SKILL.md has a table of common tasks, and a table
+// after it that is not of common tasks.
+var tasks = fstest.MapFS{
+	"osapi/SKILL.md": {Data: []byte("# osapi\n\n## Common tasks\n\n" +
+		"| Task | Command |\n| --- | --- |\n" +
+		"| Read a kernel parameter | `osapi client node sysctl get --json` |\n\n" +
+		"## Route\n\n| Need | Read |\n| --- | --- |\n| The agents | `osapi client agent list` |\n")},
+}
+
 // budget is the text of a budget of skill with one task, and the most
 // bytes of the task.
 func budget(
@@ -156,6 +165,32 @@ func (s *CostPublicTestSuite) TestCost() {
 					"references: 35 bytes, budget 10",
 					"t: 1 steps, budget 0; 62 bytes, budget 1",
 				}, got[0].Over)
+			},
+		},
+		{
+			name:   "when the binary has the command of each common task, it gives the numbers",
+			src:    tasks,
+			budget: []byte("osapi:\n  skill: 300\n  references: 0\n"),
+			setup: func() {
+				s.bin.EXPECT().Command([]string{"client", "node", "sysctl", "get", "--json"}).
+					Return("osapi client node sysctl get", nil)
+			},
+			validateFunc: func(got []eval.Skill, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Empty(got[0].Over)
+			},
+		},
+		{
+			name:   "when the binary does not have the command of a common task, it fails",
+			src:    tasks,
+			budget: []byte("osapi: {}\n"),
+			setup: func() {
+				s.bin.EXPECT().Command(gomock.Any()).Return("", errors.New("no flag --json"))
+			},
+			validateFunc: func(_ []eval.Skill, err error) {
+				s.EqualError(err, "skill osapi: common task osapi client node sysctl get --json: "+
+					"no flag --json")
 			},
 		},
 		{

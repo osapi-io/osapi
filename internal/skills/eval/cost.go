@@ -98,7 +98,8 @@ type Skill struct {
 
 // Cost measures each skill of src, a directory of skills, against its
 // budget in budgetFile, the text of budget.yaml. The skills are sorted by
-// name.
+// name. It fails a command of a row of the table of common tasks of a
+// SKILL.md, or of a path, that the binary does not have.
 func Cost(
 	src fs.FS,
 	budgetFile []byte,
@@ -165,6 +166,12 @@ func cost(
 		}
 	}
 	sort.Strings(names)
+	// The table tells the agent to run its command with no help first.
+	for _, c := range commonTasks(string(files["SKILL.md"])) {
+		if _, err := bin.Command(strings.Fields(c)[1:]); err != nil {
+			return sk, fmt.Errorf("common task %s: %w", c, err)
+		}
+	}
 	sk.add(fmt.Sprintf("SKILL.md: %d bytes, budget %d", len(files["SKILL.md"]), b.Skill),
 		len(files["SKILL.md"]) > b.Skill)
 	sk.add(fmt.Sprintf("references: %d bytes, budget %d", refs, b.References), refs > b.References)
@@ -181,6 +188,25 @@ func cost(
 	}
 
 	return sk, nil
+}
+
+// commonTasks gives the command of each row of the table of common tasks
+// of skill, the text of a SKILL.md: the code span of the row that starts
+// with osapi.
+func commonTasks(
+	skill string,
+) []string {
+	_, table, _ := strings.Cut(skill, "\n## Common tasks\n")
+	table, _, _ = strings.Cut(table, "\n## ")
+	var out []string
+	for _, line := range strings.Split(table, "\n") {
+		if _, rest, ok := strings.Cut(line, "| `osapi "); ok {
+			c, _, _ := strings.Cut(rest, "`")
+			out = append(out, "osapi "+c)
+		}
+	}
+
+	return out
 }
 
 // add adds line to the lines of s, and to its over when over is true.
