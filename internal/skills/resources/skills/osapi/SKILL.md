@@ -43,9 +43,9 @@ ask the binary first (rule 1).
    the agents or the jobs, run `osapi dsl endpoint get --name <group> --json`.
    Flags and fields change between releases.
 2. **Always pass `--json`.** Output is the API's response body. On failure,
-   stderr is one document, `{"error", "code"}`. Match on `code`, never on the
-   message. Exit 2 means that the call was incorrect. Fix the call. Do not try
-   it again unchanged.
+   stderr is one document, `{"error", "reason"}`. Match on `reason`, never on
+   the message. Exit 2 means that the call was incorrect. Fix the call. Do not
+   try it again unchanged.
 3. **Read before you change.** Before an update or a delete, run the matching
    `get` or `list` on the same target. Make sure that the host is in the state
    that you expect.

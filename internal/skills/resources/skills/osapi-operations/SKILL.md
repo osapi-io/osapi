@@ -54,7 +54,7 @@ For each other task, ask the binary first (rule 1).
 4. **Never print a secret.** `config list` and `config get` mask passwords, keys
    and tokens. Do not read them out of the file or the environment to show
    anyone.
-5. **Pass `--json`** to every command, and match on a failure's `code`.
+5. **Pass `--json`** to every command, and match on a failure's `reason`.
 
 ## Route
 
