@@ -67,6 +67,14 @@ export function JobDetail({ jobId, inline, panel }: JobDetailProps) {
   return null;
 }
 
+// The sections of a job line up. Each list has a label column of at least
+// 6rem, which a longer label, such as a field of a result, makes wider. The
+// tables of hosts have the same widths of columns.
+const labels = "grid-cols-[minmax(6rem,max-content)_1fr]";
+const hostWidth = "w-1/4";
+const statusWidth = "w-1/5";
+const thirdWidth = "w-1/5";
+
 /** The fields of an object as key-value pairs, as the CLI's printObject prints them. */
 function ObjectKV({ v }: { v: unknown }) {
   const pairs: [string, string][] =
@@ -75,7 +83,7 @@ function ObjectKV({ v }: { v: unknown }) {
           .sort()
           .map((k) => [k, summarize((v as Record<string, unknown>)[k])])
       : [["Value", summarize(v)]];
-  return <KVList pairs={pairs} />;
+  return <KVList pairs={pairs} className={labels} />;
 }
 
 /**
@@ -102,6 +110,7 @@ export function JobView({
       <div>
         <SectionLabel>Job</SectionLabel>
         <KVList
+          className={labels}
           pairs={[
             ["Job ID", <span className="font-mono">{job.id}</span>],
             [
@@ -153,6 +162,7 @@ export function JobView({
             columns={[
               {
                 header: "Hostname",
+                className: hostWidth,
                 cell: (r) => (
                   <TextLink to={`/agents/${encodeURIComponent(r.hostname)}`}>
                     {r.hostname}
@@ -161,13 +171,18 @@ export function JobView({
               },
               {
                 header: "Status",
+                className: statusWidth,
                 cell: (r) => (
                   <Badge variant={statusColor.variant(r.status)}>
                     {r.status}
                   </Badge>
                 ),
               },
-              { header: "Data", cell: (r) => summarize(r.data) },
+              {
+                header: "Data",
+                className: thirdWidth,
+                cell: (r) => summarize(r.data),
+              },
               {
                 header: "Error",
                 cell: (r) => (
@@ -190,6 +205,7 @@ export function JobView({
             columns={[
               {
                 header: "Hostname",
+                className: hostWidth,
                 cell: (st) => (
                   <TextLink to={`/agents/${encodeURIComponent(st.hostname)}`}>
                     {st.hostname}
@@ -198,6 +214,7 @@ export function JobView({
               },
               {
                 header: "Status",
+                className: statusWidth,
                 cell: (st) => (
                   <Badge variant={statusColor.variant(st.status)}>
                     {st.status}
@@ -206,6 +223,7 @@ export function JobView({
               },
               {
                 header: "Duration",
+                className: thirdWidth,
                 cell: (st) => (
                   <span className="text-text-muted">
                     {formatDuration(st.duration)}
