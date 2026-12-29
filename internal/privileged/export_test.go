@@ -175,12 +175,6 @@ func ExecStart(
 	return []execCommand{{Path: argv[0], Argv: argv}}
 }
 
-// SuccessExitStatus is the SuccessExitStatus of each unit: each exit code
-// from 1 to 255, and no signal.
-func SuccessExitStatus() exitStatusSet {
-	return exitStatusSet{Status: exitCodes(), Signal: []int32{}}
-}
-
 func Families(
 	allow bool,
 	names ...string,

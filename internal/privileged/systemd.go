@@ -405,8 +405,8 @@ var pollTicks = func() (<-chan time.Time, func()) {
 // because systemd can still start it after the call ended. Thus no unit
 // runs after its agent went away (osapi-io/osapi#1971). A read of the
 // state that systemd does not answer in time is read again on the next
-// tick. A unit that systemd removed, as the stop of UnitRun or a signal
-// does, ended with exit 255.
+// tick. A unit that systemd removed, as the stop of UnitRun does,
+// ended with exit 255.
 func BusRun(
 	sd Systemd,
 ) Runner {
