@@ -55,26 +55,34 @@ func (s *SpecPublicTestSuite) TestDoc() {
 // TestPattern: the permission of an extension has the form
 // <vendor>.<name>:<verb>, and a permission of osapi does not.
 func (s *SpecPublicTestSuite) TestPattern() {
+	re := regexp.MustCompile(types.Permission("").Pattern())
+
 	tests := []struct {
-		name       string
-		permission string
-		want       bool
+		name         string
+		validateFunc func()
 	}{
 		{
-			name:       "when a permission is that of an extension",
-			permission: "acme.hello:read",
-			want:       true,
+			name: "when a permission is that of an extension it matches",
+			validateFunc: func() {
+				s.True(re.MatchString("acme.hello:read"))
+			},
 		},
-		{name: "when a permission is one of osapi", permission: string(types.PermFileRead)},
-		{name: "when a permission has no verb", permission: "acme.hello"},
+		{
+			name: "when a permission is one of osapi it does not match",
+			validateFunc: func() {
+				s.False(re.MatchString(string(types.PermFileRead)))
+			},
+		},
+		{
+			name: "when a permission has no verb it does not match",
+			validateFunc: func() {
+				s.False(re.MatchString("acme.hello"))
+			},
+		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			re := regexp.MustCompile(types.Permission("").Pattern())
-
-			s.Equal(tc.want, re.MatchString(tc.permission))
-		})
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 

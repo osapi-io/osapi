@@ -937,30 +937,40 @@ func (s *EndpointPublicTestSuite) TestOpenEnum() {
 	g := doc.Components.Schemas["grant"].Value
 
 	tests := []struct {
-		name    string
-		value   string
-		wantErr bool
+		name         string
+		validateFunc func()
 	}{
-		{name: "when the value is one of its Values", value: "disk:read"},
-		{name: "when the value is that of an extension", value: "acme.hello:read"},
-		{name: "when the value is neither", value: "helth:read", wantErr: true},
+		{
+			name: "the schema is a string with its doc, and its Values are in the anyOf",
+			validateFunc: func() {
+				s.Equal("A grant.", g.Description)
+				s.True(g.Type.Is("string"))
+				s.Empty(g.Enum)
+				s.Equal([]any{"disk:read"}, g.AnyOf[0].Value.Enum)
+			},
+		},
+		{
+			name: "when the value is one of its Values it passes",
+			validateFunc: func() {
+				s.NoError(g.VisitJSON("disk:read"))
+			},
+		},
+		{
+			name: "when the value is that of an extension it passes",
+			validateFunc: func() {
+				s.NoError(g.VisitJSON("acme.hello:read"))
+			},
+		},
+		{
+			name: "when the value is neither it fails",
+			validateFunc: func() {
+				s.Error(g.VisitJSON("helth:read"))
+			},
+		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal("A grant.", g.Description)
-			s.True(g.Type.Is("string"))
-			s.Empty(g.Enum)
-			s.Equal([]any{"disk:read"}, g.AnyOf[0].Value.Enum)
-
-			err := g.VisitJSON(tc.value)
-			if tc.wantErr {
-				s.Error(err)
-
-				return
-			}
-			s.NoError(err)
-		})
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
