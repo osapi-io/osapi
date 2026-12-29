@@ -41,10 +41,11 @@ func TestSinksPublicTestSuite(t *testing.T) {
 
 // sinkProblems are the problems of the sinks, and of the keys under
 // controller.audit, in a config with sinks, stream as its audit stream and
-// the vault default.
+// the vault default. audit, when it is set, changes controller.audit.
 func (s *SinksPublicTestSuite) sinkProblems(
 	sinks []config.AuditSink,
 	stream string,
+	audit func(a *config.ControllerAudit),
 ) []config.Problem {
 	var c config.Config
 	c.NATS.Audit.Stream = stream
@@ -53,6 +54,9 @@ func (s *SinksPublicTestSuite) sinkProblems(
 	}
 	c.Controller.Audit = testAudit
 	c.Controller.Audit.Sinks = sinks
+	if audit != nil {
+		audit(&c.Controller.Audit)
+	}
 
 	var out []config.Problem
 	for _, p := range config.Problems(context.Background(), &c) {
@@ -78,7 +82,9 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		name   string
 		sinks  []config.AuditSink
 		stream string
-		want   []config.Problem
+		// audit changes controller.audit.
+		audit func(a *config.ControllerAudit)
+		want  []config.Problem
 	}{
 		{
 			name:   "when each sink is valid there is no problem",
@@ -180,11 +186,53 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 				},
 			},
 		},
+		{
+			name:   "when a wait, the timeout and retry_min are 0 each is refused",
+			sinks:  []config.AuditSink{syslog},
+			stream: "AUDIT",
+			audit: func(a *config.ControllerAudit) {
+				a.Wait, a.Timeout, a.RetryMin = "0s", "0", "0ms"
+			},
+			want: []config.Problem{
+				{
+					Rule: config.RuleSink, Key: "controller.audit.wait",
+					Message: "is 0: a pull of the audit stream needs time to wait for an entry",
+				},
+				{
+					Rule: config.RuleSink, Key: "controller.audit.timeout",
+					Message: "is 0: each delivery to a sink would fail at once",
+				},
+				{
+					Rule: config.RuleSink, Key: "controller.audit.retry_min",
+					Message: "is 0: a sink that fails would get each batch again with no wait",
+				},
+			},
+		},
+		{
+			name:   "when retry_max is below retry_min it is refused",
+			sinks:  []config.AuditSink{syslog},
+			stream: "AUDIT",
+			audit: func(a *config.ControllerAudit) {
+				a.RetryMin, a.RetryMax = "1m", "30s"
+			},
+			want: []config.Problem{{
+				Rule: config.RuleSink, Key: "controller.audit.retry_max",
+				Message: "is 30s, below retry_min 1m: the wait after a failure only grows",
+			}},
+		},
+		{
+			name:   "when retry_max is retry_min there is no problem",
+			sinks:  []config.AuditSink{syslog},
+			stream: "AUDIT",
+			audit: func(a *config.ControllerAudit) {
+				a.RetryMin, a.RetryMax = "1s", "1s"
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, s.sinkProblems(tt.sinks, tt.stream))
+			s.Equal(tt.want, s.sinkProblems(tt.sinks, tt.stream, tt.audit))
 		})
 	}
 }

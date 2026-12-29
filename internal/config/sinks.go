@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/secret/vault"
 )
@@ -33,12 +34,13 @@ const sinksKey = "controller.audit.sinks"
 
 // sinkProblems are the problems of each sink of c: two sinks with one name,
 // a sink with no audit stream to read, a webhook that is not HTTPS or has
-// no secret from a vault, and a syslog sink with no address. The struct
-// check already refuses a name or a type that breaks its rule.
+// no secret from a vault, and a syslog sink with no address. They are also
+// the problems of the waits of the delivery. The struct check already
+// refuses a name or a type that breaks its rule.
 func sinkProblems(
 	c *Config,
 ) []Problem {
-	var problems []Problem
+	problems := waitProblems(c.Controller.Audit)
 	add := func(i int, suffix string, msg string) {
 		problems = append(problems, Problem{
 			Rule:    RuleSink,
@@ -77,6 +79,44 @@ func sinkProblems(
 				add(i, ".secret", "is set: only a webhook signs what it sends")
 			}
 		}
+	}
+
+	return problems
+}
+
+// waitProblems are the problems of the waits of the delivery to the sinks
+// of a: a wait, timeout or retry_min of 0, and a retry_max below retry_min.
+// The struct check already refuses a value that is not a duration.
+func waitProblems(
+	a ControllerAudit,
+) []Problem {
+	var problems []Problem
+	add := func(key string, msg string) {
+		problems = append(problems, Problem{
+			Rule: RuleSink, Key: "controller.audit." + key, Message: msg,
+		})
+	}
+	for _, d := range []struct {
+		key   string
+		value string
+		why   string
+	}{
+		{"wait", a.Wait, "a pull of the audit stream needs time to wait for an entry"},
+		{"timeout", a.Timeout, "each delivery to a sink would fail at once"},
+		{"retry_min", a.RetryMin, "a sink that fails would get each batch again with no wait"},
+	} {
+		if v, err := time.ParseDuration(d.value); err == nil && v == 0 {
+			add(d.key, "is 0: "+d.why)
+		}
+	}
+	lo, errMin := time.ParseDuration(a.RetryMin)
+	hi, errMax := time.ParseDuration(a.RetryMax)
+	if errMin == nil && errMax == nil && hi < lo {
+		add("retry_max", fmt.Sprintf(
+			"is %s, below retry_min %s: the wait after a failure only grows",
+			a.RetryMax,
+			a.RetryMin,
+		))
 	}
 
 	return problems

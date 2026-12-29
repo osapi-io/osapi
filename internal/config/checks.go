@@ -95,8 +95,8 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleSink,
-		Requires: "Each sink of controller.audit.sinks has its own name and an audit log to push, nats.audit.stream. A webhook has an https:// URL with no user and a secret that is a reference, secret://<vault>/<key>. A syslog sink has an address, host:port, and no URL and no secret.",
-		Fix:      "Correct the sink that the message names. osapi config get --key controller.audit.sinks describes a sink. Put the key of a webhook in a vault with osapi client secret create, and give its reference.",
+		Requires: "Each sink of controller.audit.sinks has its own name and an audit log to push, nats.audit.stream. A webhook has an https:// URL with no user and a secret that is a reference, secret://<vault>/<key>. A syslog sink has an address, host:port, and no URL and no secret. The waits of the delivery, controller.audit.wait, timeout and retry_min, are above 0, and retry_max is not below retry_min.",
+		Fix:      "Correct the sink or the key that the message names. osapi config get --key controller.audit.sinks describes a sink. Put the key of a webhook in a vault with osapi client secret create, and give its reference.",
 	},
 	{
 		Rule:     RuleReference,

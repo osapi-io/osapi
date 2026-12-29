@@ -240,7 +240,9 @@ controller:
 
 `osapi config validate` refuses a sink with no audit stream, two sinks with one
 name, a webhook with a URL that is not `https://` or that has a user, a webhook
-secret that is not a reference, and a syslog sink with no address.
+secret that is not a reference, and a syslog sink with no address. It also
+refuses a `wait`, `timeout` or `retry_min` of 0, and a `retry_max` below
+`retry_min`.
 
 <!-- osapi:config controller.audit -->
 
