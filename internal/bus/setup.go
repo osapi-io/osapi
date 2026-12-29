@@ -99,7 +99,6 @@ func checkDurations(
 	cfg config.NATS,
 ) error {
 	for _, d := range []struct{ name, value string }{
-		{"nats.stream.max_age", cfg.Stream.MaxAge},
 		{"nats.kv.ttl", cfg.KV.TTL},
 		{"nats.registry.ttl", cfg.Registry.TTL},
 		{"nats.facts.ttl", cfg.Facts.TTL},
@@ -130,8 +129,10 @@ func Setup(
 		return err
 	}
 	streamName := job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name)
+	// A message of the jobs stream lives as long as its job, so that no agent
+	// gets a message whose job the bucket removed.
 	//nolint:errcheck // checkDurations above parsed it
-	streamMaxAge, _ := time.ParseDuration(cfg.Stream.MaxAge)
+	streamMaxAge, _ := time.ParseDuration(cfg.KV.TTL)
 
 	discard := jetstream.DiscardOld
 	if cfg.Stream.Discard == "new" {

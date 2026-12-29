@@ -78,6 +78,8 @@ type Client struct {
 	// index is the index of the jobs of the jobs bucket, which the job
 	// list, the counts, the timeline and the eviction read.
 	index jobIndex
+	// deadLetters is what RecordDeadLetters keeps between its runs.
+	deadLetters deadLetters
 	// agentKeyStore verifies agent responses against the key recorded when
 	// the agent was accepted. Nil when the controller is not enforcing, in
 	// which case responses are handled exactly as they were before

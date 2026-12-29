@@ -6,7 +6,7 @@
  */
 
 /**
- * What the job asked for, with each secret masked.
+ * What the job asked for: the type of its operation, and its words.
  */
 export type DeadLetterOperation = {
   /** The data of the operation, with each secret masked. */

@@ -14,7 +14,7 @@ export interface AgentConfigRequest {
   labels?: AgentConfigRequestLabels;
   log_level?: LogLevel;
   /**
-     * The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
+     * The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
      * @minimum 1
      * @maximum 1000
      */

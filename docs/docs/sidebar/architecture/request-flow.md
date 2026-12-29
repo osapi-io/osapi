@@ -56,13 +56,17 @@ receive the job:
 | `group:web.dev` | Each agent whose `group` label is `web.dev` or starts with it |
 
 A job to `_any` goes to one agent. Each agent takes the jobs of `_any` from one
-consumer that all of the agents share, so NATS gives each job to one of them. An
-agent that is drained or cordoned, or whose platform or build does not have the
-operation, gives the job back at once. NATS then gives it to the next agent, up
-to `agent.consumer.max_deliver` times. A job that no agent takes is a dead
-letter, and its row is `timeout`. The shared consumer holds one pull request of
-each agent, and NATS refuses a pull request past `agent.consumer.max_waiting`,
-10000 by default. Set it above the number of agents.
+consumer that all of the agents share, so NATS gives each job to one of them.
+Before the job goes out, the controller reads the registry. When no ready agent
+runs the method on its platform, the request is a 400 on the target, which names
+the reasons, such as `1 agent is cordoned`. A ready agent is not drained, not
+cordoned and not pending. An agent that is drained after the check, or whose
+build does not have the operation, gives the job back at once. NATS then gives
+it to the next agent, up to `agent.consumer.max_deliver` times. A job that no
+agent takes is a dead letter, and its row is `timeout`. The shared consumer
+holds one pull request of each agent, and NATS refuses a pull request past
+`agent.consumer.max_waiting`, 10000 by default. Set it above the number of
+agents.
 
 The controller changes a hostname to the machine ID of the agent before it
 publishes. Thus an agent continues to receive its work when its hostname
@@ -79,6 +83,14 @@ on `_all`, on its machine ID and on each prefix of each label. When its labels
 change, the agent changes the filters of the consumer. Thus a fleet of 1000
 agents has 2002 consumers on the stream, whatever their labels.
 
+`agent.max_jobs` is the limit of each kind: the agent runs at most that number
+of reads and that number of changes at the same time. The two consumers of a
+kind share its limit, and the agent takes a job only when it has a free place of
+the kind. Thus a busy agent does not take a job of `_any`, and a different agent
+gets it. A read does not wait for a change. A consumer that waits for a job
+holds one place for at most 5 seconds. Thus with `agent.max_jobs` 1, a job can
+wait up to 5 seconds for its place.
+
 The consumer of an agent is durable, and its name has the machine ID of the
 agent. NATS removes a consumer that has no fetch for
 `agent.consumer.inactive_threshold`, 24 hours by default. Thus a host that gets
@@ -90,8 +102,8 @@ had no threshold gets it.
 A new consumer gets only the jobs that come after NATS makes it. Thus a new host
 does not run the jobs that the stream kept from before. An agent that starts
 again with the same consumer gets the jobs that came while it was gone. Keep the
-threshold at or above `nats.stream.max_age`. Then the consumer of an agent that
-was gone stays while the stream keeps a job for it.
+threshold at or above `nats.kv.ttl`. Then the consumer of an agent that was gone
+stays while the stream keeps a job for it.
 
 A change of the filters keeps the position of the consumer. Thus a label that an
 agent gets while it runs takes only the jobs that come after the change. The
@@ -122,6 +134,12 @@ stream carries only a notification that points to the job. Reads and changes go
 on different subjects, `jobs.query.*` and `jobs.modify.*`. Thus an agent can
 process them differently. The controller signs the job. The agent checks the
 signature before it runs the job.
+
+The job and its notification go together, at `nats.kv.ttl`, one hour by default.
+That one setting is the TTL of the job in the KV bucket and the maximum age of
+its notification in the stream. An agent that gets a notification whose job is
+gone, such as a job that a person deleted, ends the notification at once. It
+does not come again, and it does not become a dead letter.
 
 The agent records each step as a status event on the job. Then it runs the
 operation and writes its result to the response bucket. osapi does not store the
@@ -160,7 +178,15 @@ advisory of the job goes to the dead-letter stream, `JOBS-DLQ`.
 `osapi client job deadletter list` shows the newest, each with the operation,
 the target and the error of its job, and the UI shows them on the Jobs page.
 `osapi client job retry --id` sends the job back to the queue as a new job. A
-dead letter stays in the stream until `nats.dlq.max_age`.
+dead letter stays in the stream until `nats.dlq.max_age`, seven days by default.
+
+The job goes at `nats.kv.ttl`, before its dead letter. Thus the `dead-letters`
+reconciler of each controller keeps a record of the job of each new dead letter,
+while the job is in the store: its ID, its target, the type of its operation and
+its error. The record has no data of the operation, so it has no secret.
+`osapi client job deadletter get --seq` and the page of the dead letter in the
+UI show it, also when the job is gone. `job_status` is set while the store has
+the job.
 
 ## The result
 

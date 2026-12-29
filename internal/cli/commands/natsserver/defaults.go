@@ -51,7 +51,8 @@ var Defaults = config.NATS{
 		Pprof: config.NATSServerPprof{Port: 6060},
 	},
 	Stream: config.NATSStream{
-		Name: "JOBS", Subjects: "jobs.>", MaxAge: "24h", MaxMsgs: 10000,
+		// A message lives as long as its job: nats.kv.ttl.
+		Name: "JOBS", Subjects: "jobs.>", MaxMsgs: 10000,
 		// Two consumers for each agent of a fleet of 10000, with room.
 		MaxConsumers: 25000, Storage: storageFile, Discard: "old",
 	},

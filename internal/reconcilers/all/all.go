@@ -37,6 +37,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerkeyrequests"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/deadletters"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"

@@ -77,7 +77,6 @@ nats:
   stream:
     name: JOBS
     subjects: jobs.>
-    max_age: 24h
     max_msgs: 10000
     max_consumers: 25000
     storage: memory

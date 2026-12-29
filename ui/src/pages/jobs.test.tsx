@@ -29,7 +29,7 @@ const getJobs = mock(async (_params?: Record<string, unknown>) => ({
 }));
 const listDeadLetters = mock(async (_params?: Record<string, unknown>) => ({
   status: 200,
-  data: { items: [], total_items: 3 },
+  data: { items: [] as Record<string, unknown>[], total_items: 3 },
 }));
 const getJobByID = mock(async () => ({ status: 200, data: job }));
 void mock.module(jobsPath, () => ({
@@ -67,6 +67,7 @@ function renderAt(url: string) {
               }
             />
             <Route path="/jobs/:id" element={<p>job page</p>} />
+            <Route path="/deadletters/:seq" element={<p>dead letter page</p>} />
           </Routes>
         </WithCatalog>
       </AuthContext.Provider>
@@ -94,6 +95,32 @@ describe("Jobs", () => {
     renderAt(`/jobs${query}`);
     await waitFor(() => expect(getJobs).toHaveBeenCalled());
     expect(getJobs.mock.calls[0][0]).toEqual(want);
+  });
+
+  test("a dead letter whose job is gone opens the page of the dead letter", async () => {
+    listDeadLetters.mockImplementationOnce(async () => ({
+      status: 200,
+      data: {
+        items: [
+          {
+            seq: 654,
+            time: "2026-12-20T10:00:00Z",
+            job_id: "550e8400-e29b-41d4-a716-446655440000",
+            operation: {
+              type: "behavior.hostname.update",
+              words: "hostname · update",
+            },
+            target: "_any",
+            deliveries: 5,
+            consumer: "jobs-agent_modify_any",
+          },
+        ],
+        total_items: 1,
+      },
+    }));
+    renderAt("/jobs?view=deadletters");
+    fireEvent.click(await screen.findByText("hostname · update"));
+    expect(await screen.findByText("dead letter page")).toBeTruthy();
   });
 
   test("the dead letters read their page from the URL", async () => {

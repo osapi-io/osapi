@@ -103,7 +103,6 @@ func serverNATS(
 		Stream: config.NATSStream{
 			Name:     "JOBS",
 			Subjects: "jobs.>",
-			MaxAge:   "1h",
 			Storage:  "memory",
 			Replicas: 1,
 		},

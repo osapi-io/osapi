@@ -71,7 +71,9 @@ func (s *FlagsPublicTestSuite) TestBindFlags() {
 				s.NoError(wired)
 				s.Equal("int", f.Value.Type())
 				s.Equal("10", f.DefValue)
-				s.Equal("Maximum number of concurrent jobs to process (agent.max_jobs)", f.Usage)
+				s.Equal("The most jobs of each kind, reads or changes, that the agent runs at "+
+					"the same time. Its own job consumer and the consumer of _any that each agent "+
+					"shares take their jobs of a kind from one limit (agent.max_jobs)", f.Usage)
 			},
 		},
 		{

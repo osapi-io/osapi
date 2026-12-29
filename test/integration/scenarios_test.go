@@ -1673,6 +1673,24 @@ func jobScenarios() []scenario {
 				agentState("Cordoned"),
 				job("a job does not reach a drained agent", "timeout", 0),
 				{
+					name:  "a job to any agent is refused when no ready agent runs it",
+					on:    onFixture,
+					fails: true,
+					cli: []string{
+						"client",
+						"node",
+						"hostname",
+						"get",
+						"--target",
+						"_any",
+						"--json",
+					},
+					checks: []check{{
+						path: "!stderr", op: "contains",
+						want: "no ready agent runs hostname · get: 1 agent is cordoned",
+					}},
+				},
+				{
 					name: "undrain the agent",
 					on:   onFixture,
 					cli:  []string{"client", "agent", "undrain", "--hostname", "{host}"},
@@ -1768,6 +1786,54 @@ func natsCertScenarios() []scenario {
 func deadLetterScenarios() []scenario {
 	return []scenario{
 		{
+			name:             "a job whose record is gone ends at once, and is no dead letter",
+			writeOp:          "JOB_RECORD_GONE",
+			fixture:          true,
+			fixtureAutoAdmit: true,
+			// Each failed delivery goes again at once, and after two NATS
+			// gives up: a message that the agent gave back would be a dead
+			// letter in a few seconds.
+			fixtureConsumer: map[string]any{
+				"ack_wait":    "3s",
+				"max_deliver": 2,
+				"back_off":    []string{"1s"},
+			},
+			steps: []step{
+				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
+				ready("the agent is Ready"),
+				{name: "stop the agent", kill: "agent"},
+				{
+					name: "send a job that waits for the agent",
+					on:   onFixture,
+					cli: []string{
+						"client", "node", "hostname", "get", "--target", "{host}",
+						"--no-wait", "--json",
+					},
+					checks:  []check{{path: "job_id", op: "nonempty"}},
+					capture: map[string]string{"job": "job_id"},
+				},
+				{
+					name: "delete the job, so its message has no record",
+					on:   onFixture,
+					cli:  []string{"client", "job", "delete", "--id", "{job}"},
+				},
+				{
+					name: "start the agent again, which gets the message", start: "again",
+					keyDir: "{dir:agent}",
+					// A message that the agent gave back would be a dead
+					// letter in this time.
+					pause: 10 * time.Second,
+				},
+				ready("the agent is Ready again"),
+				{
+					name:   "the message ended at once, so the dead letter list is empty",
+					on:     onFixture,
+					cli:    []string{"client", "job", "deadletter", "list", "--json"},
+					checks: []check{{path: "total_items", op: "==", want: "0"}},
+				},
+			},
+		},
+		{
 			name:             "a job that its agent never acks becomes a dead letter, which retry runs again",
 			writeOp:          "DEAD_LETTER",
 			fixture:          true,
@@ -1824,7 +1890,23 @@ func deadLetterScenarios() []scenario {
 						{path: "items[0].job_id", op: "nonempty"},
 						{path: "items[0].consumer", op: "nonempty"},
 					},
-					capture: map[string]string{"dead": "items[0].job_id"},
+					capture: map[string]string{"dead": "items[0].job_id", "seq": "items[0].seq"},
+				},
+				// The dead-letters reconciler runs each 10 seconds, and keeps
+				// a record of the job while the store has it.
+				{
+					name:  "the dead letter has its job, while the store has the job",
+					on:    onFixture,
+					pause: 12 * time.Second,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "{seq}", "--json",
+					},
+					checks: []check{
+						{path: "job_id", op: "==", want: "{dead}"},
+						{path: "operation.words", op: "nonempty"},
+						{path: "target", op: "nonempty"},
+						{path: "job_status", op: "nonempty"},
+					},
 				},
 				ready("the agent is Ready for the retry"),
 				{
@@ -1848,6 +1930,29 @@ func deadLetterScenarios() []scenario {
 					on:    onFixture,
 					fails: true,
 					cli:   []string{"client", "job", "get", "--id", "{dead}", "--json"},
+				},
+				{
+					name: "the dead letter keeps its job from its record after the job is gone",
+					on:   onFixture,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "{seq}", "--json",
+					},
+					checks: []check{
+						{path: "job_id", op: "==", want: "{dead}"},
+						{path: "operation.words", op: "nonempty"},
+						{path: "target", op: "nonempty"},
+						// The store does not have the job any more.
+						{path: "", op: "absent", want: "job_status"},
+					},
+				},
+				{
+					name:  "a dead letter that the stream does not have is not found",
+					on:    onFixture,
+					fails: true,
+					cli: []string{
+						"client", "job", "deadletter", "get", "--seq", "999999", "--json",
+					},
+					checks: []check{{path: "!stderr", op: "contains", want: "not found"}},
 				},
 			},
 		},

@@ -106,7 +106,12 @@ var unread = map[string]string{
 	RuleHandLabels:      "the controller could not read the agent or the Cluster spec: try again",
 	RuleSeparateApprover: "the controller could not read the approval list of the extensions: " +
 		"try again",
+	// The check of a job to _any refuses under the tag of its rule.
+	tagValidTarget: "the controller could not read the agents: try again",
 }
+
+// tagValidTarget is the rule of a target of a job.
+const tagValidTarget = "valid_target"
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when
 // it has what the lookup reads, and a package whose type this package cannot

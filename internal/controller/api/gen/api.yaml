@@ -963,7 +963,7 @@ paths:
             hostname: web-01
       x-osapi-method: getconfig
     put:
-      description: 'Sets the labels, the max jobs, the log level and the facts interval of the agent as the next version of its config. The agent applies them at once: it takes the jobs of the new labels, runs at most max jobs at the same time, logs at the level, collects its facts at the interval, and no restart is necessary. The labels are the labels that a person sets. For a host of the Cluster spec, the config keeps the labels that the stored spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi cluster apply changes it.'
+      description: 'Sets the labels, the max jobs, the log level and the facts interval of the agent as the next version of its config. The agent applies them at once: it takes the jobs of the new labels, runs at most max jobs of each kind at the same time, logs at the level, collects its facts at the interval, and no restart is necessary. The labels are the labels that a person sets. For a host of the Cluster spec, the config keeps the labels that the stored spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi cluster apply changes it.'
       operationId: PutAgentConfig
       parameters:
         - description: The hostname of the agent.
@@ -3399,6 +3399,70 @@ paths:
             limit: 5
             offset: 5
       x-osapi-method: deadletters
+  /api/job/deadletter/{seq}:
+    get:
+      description: 'Reads one dead letter by its sequence in the dead letter stream, with its job''s operation, target and error, also when the job is gone: the controller keeps a record of the job of each dead letter while the job is in the store. job_status is the status of the job while the store has it. A dead letter whose target is outside the target scope of the token is not found.'
+      operationId: GetDeadLetter
+      parameters:
+        - description: The sequence of the dead letter in the dead letter stream, as the dead letter list gives it.
+          in: path
+          name: seq
+          required: true
+          schema:
+            example: 654
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetter'
+          description: The dead letter.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The dead letter stream does not have the sequence, or the target of its job is outside the token's target scope.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - job:read
+      summary: Get a dead letter
+      tags:
+        - Job_Management_API_job_operations
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Get a dead letter
+          input:
+            seq: 654
+      x-osapi-method: deadletter
   /api/pki/cert:
     get:
       description: Lists the certificates of the controller's host, the API's, the controller's metrics and the NATS server's, and the certificates that each agent reports in its registration, with their expiry. A certificate that a host has not made is not made.
@@ -14398,7 +14462,7 @@ components:
         log_level:
           $ref: '#/components/schemas/LogLevel'
         max_jobs:
-          description: The most jobs that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
+          description: The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's.
           maximum: 1000
           minimum: 1
           type: integer
@@ -14418,7 +14482,7 @@ components:
         log_level:
           $ref: '#/components/schemas/LogLevel'
         max_jobs:
-          description: The most jobs that the agent runs at the same time; empty keeps the agent's config file.
+          description: The most jobs of each kind, reads or changes, that the agent runs at the same time; empty keeps the agent's config file.
           type: integer
         updated_at:
           description: When the config last changed.
@@ -16225,6 +16289,7 @@ components:
             - GetBuildSignature
             - GetCatalog
             - GetCluster
+            - GetDeadLetter
             - GetExtensionApproval
             - GetExtensions
             - GetFileByName
@@ -17448,11 +17513,13 @@ components:
           description: The error of the job, when it has one.
           type: string
         job_id:
-          description: The job that the delivery carried, or empty when the job stream no longer has it.
+          description: The job that the delivery carried, from the record that the controller kept of it, or empty when the controller kept none and the job stream no longer has it.
           example: 550e8400-e29b-41d4-a716-446655440000
           type: string
+        job_status:
+          $ref: '#/components/schemas/JobStatus'
         operation:
-          description: What the job asked for, with each secret masked.
+          description: 'What the job asked for: the type of its operation, and its words.'
           properties:
             data:
               description: The data of the operation, with each secret masked.

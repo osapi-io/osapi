@@ -421,6 +421,7 @@ const (
 	OperationIDGetBuildSignature        OperationID = "GetBuildSignature"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
+	OperationIDGetDeadLetter            OperationID = "GetDeadLetter"
 	OperationIDGetExtensionApproval     OperationID = "GetExtensionApproval"
 	OperationIDGetExtensions            OperationID = "GetExtensions"
 	OperationIDGetFileByName            OperationID = "GetFileByName"

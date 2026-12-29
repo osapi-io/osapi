@@ -62,7 +62,7 @@ func (s *ServedCertPublicTestSuite) tlsServer() (config.NATSConnection, string) 
 			TLS: config.ServerTLS{Enabled: true},
 		},
 		Stream: config.NATSStream{
-			Name: "JOBS", Subjects: "jobs.>", MaxAge: "1h", Storage: "memory", Replicas: 1,
+			Name: "JOBS", Subjects: "jobs.>", Storage: "memory", Replicas: 1,
 		},
 		KV:  config.NATSKV{Bucket: "job-queue"},
 		DLQ: config.NATSDLQ{MaxAge: "24h", Storage: "memory", Replicas: 1},

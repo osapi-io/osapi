@@ -139,6 +139,11 @@ type DeadLetterListInput struct {
 	Offset int `json:"offset" in:"query" validate:"omitempty,min=0"         doc:"Number of dead letters to skip for pagination."           default:"0"`
 }
 
+// DeadLetterGetInput names one dead letter.
+type DeadLetterGetInput struct {
+	Seq int `json:"seq" in:"path" validate:"required,min=1" doc:"The sequence of the dead letter in the dead letter stream, as the dead letter list gives it." example:"654"`
+}
+
 // DeadLetterList is a page of the dead letters, with the count of them all.
 type DeadLetterList struct {
 	_          struct{}     `title:"Dead letters"`
@@ -148,13 +153,15 @@ type DeadLetterList struct {
 
 // DeadLetter is a job whose delivery to an agent used up its retries.
 type DeadLetter struct {
-	Seq        uint64     `json:"seq"                   doc:"The dead letter's sequence in the dead letter stream."                             example:"654"`
-	Time       time.Time  `json:"time"                  doc:"When NATS gave up on the delivery."`
-	JobID      string     `json:"job_id,omitempty"      doc:"The job that the delivery carried, or empty when the job stream no longer has it." example:"550e8400-e29b-41d4-a716-446655440000"`
-	Operation  *Operation `json:"operation,omitempty"   doc:"What the job asked for, with each secret masked."`
-	Target     string     `json:"target,omitempty"      doc:"The target of the job."                                                            example:"_all"`
-	TargetHost string     `json:"target_host,omitempty" doc:"The hostname of the target when the target is a machine ID that osapi knows."                                                     table:"-"`
-	Error      string     `json:"error,omitempty"       doc:"The error of the job, when it has one."`
-	Deliveries uint64     `json:"deliveries"            doc:"How often NATS delivered the job before it gave up."                               example:"5"`
-	Consumer   string     `json:"consumer"              doc:"The consumer of the agents that the delivery was for."                                                                            table:"-"`
+	_          struct{}        `title:"Dead letter"`
+	Seq        uint64          `                    json:"seq"                   doc:"The dead letter's sequence in the dead letter stream."                                                                                                          example:"654"`
+	Time       time.Time       `                    json:"time"                  doc:"When NATS gave up on the delivery."`
+	JobID      string          `                    json:"job_id,omitempty"      doc:"The job that the delivery carried, from the record that the controller kept of it, or empty when the controller kept none and the job stream no longer has it." example:"550e8400-e29b-41d4-a716-446655440000"`
+	JobStatus  types.JobStatus `                    json:"job_status,omitempty"  doc:"The status of the job while the job store has it, and empty when the job is gone."                                                                                                                             table:"-"`
+	Operation  *Operation      `                    json:"operation,omitempty"   doc:"What the job asked for: the type of its operation, and its words."`
+	Target     string          `                    json:"target,omitempty"      doc:"The target of the job."                                                                                                                                         example:"_all"`
+	TargetHost string          `                    json:"target_host,omitempty" doc:"The hostname of the target when the target is a machine ID that osapi knows."                                                                                                                                  table:"-"`
+	Error      string          `                    json:"error,omitempty"       doc:"The error of the job, when it has one."`
+	Deliveries uint64          `                    json:"deliveries"            doc:"How often NATS delivered the job before it gave up."                                                                                                            example:"5"`
+	Consumer   string          `                    json:"consumer"              doc:"The consumer of the agents that the delivery was for."                                                                                                                                                         table:"-"`
 }

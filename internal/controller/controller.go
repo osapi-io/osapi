@@ -41,6 +41,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
+	"github.com/osapi-io/osapi/internal/reconcilers/deadletters"
 	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/reconcilers/jobindex"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -237,6 +238,7 @@ func newController(
 		map[*reconciler.Definition]reconciler.Step{
 			reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
 			reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
+			reconciler.Lookup(deadletters.Reconciler.Name()):         conn.Jobs.RecordDeadLetters,
 			reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
 		},
 		hb.Event,
@@ -351,7 +353,7 @@ func registerTargetValidator(
 			}
 			targets := make([]validation.AgentTarget, 0, len(agents))
 			for _, a := range agents {
-				targets = append(targets, validation.AgentTarget{
+				t := validation.AgentTarget{
 					MachineID: a.MachineID,
 					Hostname:  a.Hostname,
 					State:     a.State,
@@ -359,7 +361,13 @@ func registerTargetValidator(
 					Verified:  a.Verified,
 					Signed:    a.Signed,
 					HeldBy:    a.HostnameHeldBy,
-				})
+				}
+				// A job of _any goes only when an agent runs it on its
+				// platform.
+				if a.OSInfo != nil {
+					t.Platform = a.OSInfo.Family
+				}
+				targets = append(targets, t)
 			}
 			return targets, nil
 		},

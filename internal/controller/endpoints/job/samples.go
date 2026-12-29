@@ -123,6 +123,7 @@ var sampleDeadLetters = DeadLetterList{
 		Seq: 654, Time: time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC),
 		JobID: "550e8400-e29b-41d4-a716-446655440000", Target: "_all",
 		Operation:  &Operation{Type: "behavior.hostname.get", Words: "hostname · get"},
+		JobStatus:  types.JobStatusSubmitted,
 		Error:      "agent did not answer",
 		Deliveries: 5, Consumer: "jobs-agent",
 	}},

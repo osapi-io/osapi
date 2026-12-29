@@ -35,6 +35,7 @@ var examples = []struct {
 	{"deadletters", "List the dead letters", runDeadletters},
 	{"deadletters-2", "List the dead letters, with --limit 5", runDeadletters2},
 	{"deadletters-3", "List the dead letters, with --limit 5 --offset 5", runDeadletters3},
+	{"deadletter", "Get a dead letter", runDeadletter},
 	{"get", "Get job detail", runGet},
 	{"delete", "Delete a job", runDelete},
 	{"retry", "Retry a job", runRetry},
@@ -117,6 +118,19 @@ func runDeadletters3(
 		Limit:  5,
 		Offset: 5,
 	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runDeadletter runs the example deadletter: get a dead letter.
+func runDeadletter(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Job.Deadletter(ctx, 654)
 	if err != nil {
 		return err
 	}

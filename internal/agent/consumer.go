@@ -47,13 +47,18 @@ import (
 // and jobs.<kind>.label.group.web.dev.us-east. A start after a change of the
 // labels updates the filters of the consumer. Direct targeting uses the
 // machine ID, which is permanent, not the hostname, which can change.
+//
+// The two consumers share agent.max_jobs: the agent runs at most that many
+// jobs of kind at once, its own and those of _any. Each kind has its own
+// limit, so a read does not wait for a change.
 func (a *Agent) consumeJobs(
 	ctx context.Context,
 	machineID string,
 	kind types.JobType,
 ) {
+	slots := natsclient.NewSlots(a.appConfig.Agent.MaxJobs)
 	for _, c := range a.jobConsumers(machineID, kind) {
-		a.startConsumer(ctx, a.streamName, c, kind)
+		a.startConsumer(ctx, a.streamName, c, kind, slots)
 	}
 }
 
@@ -112,18 +117,19 @@ var consumerRetryInterval = 10 * time.Second
 // ConsumersUnavailable condition, and the goroutine tries again each
 // consumerRetryInterval until it runs or ctx ends. Each try, the first
 // too, is in the goroutine: the caller can hold lifecycleMu, and a request
-// to a slow NATS must not hold State, a drain or a config apply.
+// to a slow NATS must not hold State, a drain or a config apply. The
+// consumer runs its jobs in the places of slots, which the other consumer of
+// kind shares.
 func (a *Agent) startConsumer(
 	ctx context.Context,
 	streamName string,
 	c consumerSpec,
 	kind types.JobType,
+	slots *natsclient.Slots,
 ) {
 	// The caller holds lifecycleMu, or no set runs yet.
 	gen := a.consumerGen
-	opts := &natsclient.ConsumeOptions{
-		MaxInFlight: a.appConfig.Agent.MaxJobs,
-	}
+	opts := &natsclient.ConsumeOptions{Slots: slots}
 	retry := consumerRetryInterval
 
 	a.consumerWg.Add(1)

@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -42,8 +43,21 @@ type TargetPublicTestSuite struct {
 	suite.Suite
 }
 
+// TearDownSubTest removes the MethodRuns that a row registered.
+func (s *TargetPublicTestSuite) TearDownSubTest() {
+	validation.RegisterMethodRuns(nil)
+}
+
 type targetInput struct {
 	Target string `validate:"required,valid_target"`
+}
+
+// linuxProbe is a method of the behavior probe that runs only on Linux, the
+// method of each request.
+func linuxProbe(
+	reflect.Type,
+) (string, func(string) bool) {
+	return "probe · get", func(platform string) bool { return platform != "darwin" }
 }
 
 func (s *TargetPublicTestSuite) TestValidTarget() {
@@ -115,6 +129,132 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			input:    targetInput{Target: "_any"},
 			wantOK:   false,
 			contains: []string{"all agents are pending PKI enrollment"},
+		},
+		{
+			name: "when target is _any and no ready agent runs the method, it says why",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", State: "Ready", Platform: "darwin"},
+							{Hostname: "mac-02", State: "Ready", Platform: "darwin"},
+							{Hostname: "web-01", State: "Draining", Platform: "debian"},
+							{Hostname: "web-02", State: "Cordoned", Platform: "debian"},
+							{Hostname: "web-03", State: "Pending", Platform: "debian"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: no ready agent runs probe · get: 1 agent is cordoned; " +
+					"1 agent is draining; 2 agents are on darwin, where the method does not run; " +
+					"1 agent is pending (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and a ready agent runs the method",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", State: "Ready", Platform: "darwin"},
+							{Hostname: "web-01", State: "Ready", Platform: "debian"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and the platform of a ready agent is not known",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{{Hostname: "web-01", State: "Ready"}}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and the registry has no agent",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return nil, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: no ready agent runs probe · get: the registry has no agent (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and the agents do not read, it is refused",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return nil, errors.New("nats down")
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: false,
+			contains: []string{
+				"Target: the controller could not read the agents: try again (rule valid_target)",
+			},
+		},
+		{
+			name: "when target is _any and the request is of no method, the agents are not checked",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", Platform: "darwin"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(func(reflect.Type) (string, func(string) bool) {
+					return "", nil
+				})
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _any and no lister reads the agents, as in a local command",
+			setupLister: func() {
+				validation.RegisterTargetValidator(nil)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_any"},
+			wantOK: true,
+		},
+		{
+			name: "when target is _all, the method is not checked",
+			setupLister: func() {
+				validation.RegisterTargetValidator(
+					func(_ context.Context) ([]validation.AgentTarget, error) {
+						return []validation.AgentTarget{
+							{Hostname: "mac-01", Platform: "darwin"},
+						}, nil
+					},
+				)
+				validation.RegisterMethodRuns(linuxProbe)
+			},
+			input:  targetInput{Target: "_all"},
+			wantOK: true,
 		},
 		{
 			name: "when target is _all and lister returns error",
@@ -759,18 +899,26 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 
 // TestLookupSpan checks that a registry read by a target check has a span
 // that says what it is for, with the target, so a trace tells it from the
-// agent.list of a job: validate.target for a rule, target.resolve for a
-// hostname. A read from the cache calls nothing, so it has no span.
+// agent.list of a job: validate.target for a rule, validate.any_agent for a
+// job of a method to _any, target.resolve for a hostname. A read from the
+// cache calls nothing, so it has no span.
 func (s *TargetPublicTestSuite) TestLookupSpan() {
 	type in struct {
 		Target string `validate:"valid_target"`
+	}
+	// method is the request of a method, whose target is its Hostname.
+	type method struct {
+		Hostname string `validate:"valid_target"`
 	}
 
 	tests := []struct {
 		name   string
 		cached bool
-		call   func(ctx context.Context)
-		want   string
+		// methodRuns is the MethodRuns of the row, or none.
+		methodRuns validation.MethodRuns
+		call       func(ctx context.Context)
+		// want is the names of the spans of the registry, in their order.
+		want   []string
 		target string
 	}{
 		{
@@ -778,7 +926,7 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 			call: func(ctx context.Context) {
 				_, _ = validation.Struct(ctx, in{Target: "web-01"})
 			},
-			want:   "validate.target",
+			want:   []string{"validate.target"},
 			target: "web-01",
 		},
 		{
@@ -786,15 +934,24 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 			call: func(ctx context.Context) {
 				_, _ = validation.Struct(ctx, in{Target: "_all"})
 			},
-			want:   "validate.target",
+			want:   []string{"validate.target"},
 			target: "_all",
+		},
+		{
+			name:       "when a rule validates _any for a method opens validate.any_agent",
+			methodRuns: linuxProbe,
+			call: func(ctx context.Context) {
+				_, _ = validation.Struct(ctx, method{Hostname: "_any"})
+			},
+			want:   []string{"validate.target", "validate.any_agent"},
+			target: "_any",
 		},
 		{
 			name: "when a hostname is resolved opens target.resolve",
 			call: func(ctx context.Context) {
 				_ = validation.ResolveTarget(ctx, "web-01")
 			},
-			want:   "target.resolve",
+			want:   []string{"target.resolve"},
 			target: "web-01",
 		},
 		{
@@ -813,6 +970,7 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 					return []validation.AgentTarget{{MachineID: "m1", Hostname: "web-01"}}, nil
 				},
 			)
+			validation.RegisterMethodRuns(tc.methodRuns)
 			if tc.cached {
 				_, _ = validation.Struct(context.Background(), in{Target: "web-01"})
 			}
@@ -832,14 +990,12 @@ func (s *TargetPublicTestSuite) TestLookupSpan() {
 					lookups = append(lookups, sp)
 				}
 			}
-			if tc.want == "" {
-				s.Empty(lookups)
-				return
+			s.Require().Len(lookups, len(tc.want))
+			for i, sp := range lookups {
+				s.Equal(tc.want[i], sp.Name())
+				s.Equal(request.SpanContext().SpanID(), sp.Parent().SpanID())
+				s.Contains(sp.Attributes(), attribute.String("osapi.target", tc.target))
 			}
-			s.Require().Len(lookups, 1)
-			s.Equal(tc.want, lookups[0].Name())
-			s.Equal(request.SpanContext().SpanID(), lookups[0].Parent().SpanID())
-			s.Contains(lookups[0].Attributes(), attribute.String("osapi.target", tc.target))
 		})
 	}
 }

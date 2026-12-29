@@ -17,22 +17,24 @@ same.
 | Description | Manage the jobs in the queue |
 | Area        | fleet                        |
 
-### Methods (5)
+### Methods (6)
 
-| NAME        | VERB   | PATH                          | PERMISSION | OPERATION ID    |
-| ----------- | ------ | ----------------------------- | ---------- | --------------- |
-| list        | GET    | /api/job                      | job:read   | GetJobs         |
-| deadletters | GET    | /api/job/deadletter           | job:read   | ListDeadLetters |
-| get         | GET    | /api/job/&#123;id&#125;       | job:read   | GetJobByID      |
-| delete      | DELETE | /api/job/&#123;id&#125;       | job:write  | DeleteJobByID   |
-| retry       | POST   | /api/job/&#123;id&#125;/retry | job:write  | RetryJobByID    |
+| NAME        | VERB   | PATH                                | PERMISSION | OPERATION ID    |
+| ----------- | ------ | ----------------------------------- | ---------- | --------------- |
+| list        | GET    | /api/job                            | job:read   | GetJobs         |
+| deadletters | GET    | /api/job/deadletter                 | job:read   | ListDeadLetters |
+| deadletter  | GET    | /api/job/deadletter/&#123;seq&#125; | job:read   | GetDeadLetter   |
+| get         | GET    | /api/job/&#123;id&#125;             | job:read   | GetJobByID      |
+| delete      | DELETE | /api/job/&#123;id&#125;             | job:write  | DeleteJobByID   |
+| retry       | POST   | /api/job/&#123;id&#125;/retry       | job:write  | RetryJobByID    |
 
-### Types (5)
+### Types (6)
 
 | NAME        | INPUT                                                 | OUTPUT                                                                                                                                                                                                            |
 | ----------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | list        | ListInput &#123; status, writes, limit, offset &#125; | ListJobsResponse &#123; total_items, status_counts, items &#125;                                                                                                                                                  |
 | deadletters | DeadLetterListInput &#123; limit, offset &#125;       | DeadLetterList &#123; total_items, items &#125;                                                                                                                                                                   |
+| deadletter  | DeadLetterGetInput &#123; seq\* &#125;                | DeadLetter &#123; seq, time, job_id, job_status, operation, target, target_host, error, deliveries, consumer &#125;                                                                                               |
 | get         | GetInput &#123; id &#125;                             | DetailResponse &#123; id, status, created, target, target_host, operation, hosts_done, hosts_expected, hostname, updated_at, changed, error, dead_letter, result, responses, chain, agent_states, timeline &#125; |
 | delete      | DeleteInput &#123; id &#125;                          |                                                                                                                                                                                                                   |
 | retry       | RetryInput &#123; id &#125;                           | CreateJobResponse &#123; job_id, status, revision, timestamp &#125;                                                                                                                                               |

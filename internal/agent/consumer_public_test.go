@@ -23,6 +23,9 @@ package agent_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,6 +39,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
@@ -139,19 +144,26 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 
 	tests := []struct {
 		name      string
-		kind      types.JobType
+		kinds     []types.JobType
 		machineID string
 		labels    map[string]string
 		// create answers the n-th create, from 0.
-		create       func(n int) error
-		validateFunc func(created map[string][]string, consumes int)
+		create func(n int) error
+		// A row with subjects runs the consumers on a NATS server with
+		// nats-client and maxJobs. It publishes three jobs to each subject,
+		// and counts the jobs that run at once: each job holds its place in
+		// HasJobResponse until the row releases it.
+		maxJobs  int
+		subjects []string
+		// most is the most jobs of each kind that ran at once.
+		validateFunc func(created map[string][]string, consumes int, most map[string]int)
 	}{
 		{
 			name:      "when the kind is query it consumes the jobs of _any, _all and its machine ID",
-			kind:      types.JobTypeQuery,
+			kinds:     []types.JobType{types.JobTypeQuery},
 			machineID: "test-agent",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				// Each agent shares the consumer of _any, so its name has no
 				// machine ID. The agent's own has only the machine ID.
 				s.Equal(map[string][]string{
@@ -163,10 +175,10 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		},
 		{
 			name:      "when the kind is modify it consumes the modify jobs",
-			kind:      types.JobTypeModify,
+			kinds:     []types.JobType{types.JobTypeModify},
 			machineID: "test-agent",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Equal(map[string][]string{
 					"modify_any":        {"jobs.modify._any"},
 					"modify_test_agent": {"jobs.modify._all", "jobs.modify.host.test_agent"},
@@ -176,10 +188,10 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		},
 		{
 			name:      "when the machine ID is empty it still consumes the jobs of _any, _all and its host",
-			kind:      types.JobTypeQuery,
+			kinds:     []types.JobType{types.JobTypeQuery},
 			machineID: "",
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Len(created, 2)
 				s.Equal([]string{"jobs.query._all", "jobs.query.host."}, created["query_"])
 				s.Equal(2, consumes)
@@ -187,11 +199,11 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		},
 		{
 			name:      "when a label has three segments it filters on each prefix",
-			kind:      types.JobTypeQuery,
+			kinds:     []types.JobType{types.JobTypeQuery},
 			machineID: "test-agent",
 			labels:    map[string]string{"group": "web.dev.us-east"},
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Len(created, 2)
 				s.Equal([]string{
 					"jobs.query._all",
@@ -205,11 +217,11 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		},
 		{
 			name:      "when two labels sanitize to the same text it filters on each, by key",
-			kind:      types.JobTypeModify,
+			kinds:     []types.JobType{types.JobTypeModify},
 			machineID: "test-agent",
 			labels:    map[string]string{"b": "web-dev", "a": "web.dev"},
 			create:    func(int) error { return nil },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Equal([]string{
 					"jobs.modify._all",
 					"jobs.modify.host.test_agent",
@@ -222,17 +234,17 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 		},
 		{
 			name:      "when each create fails it consumes nothing",
-			kind:      types.JobTypeQuery,
+			kinds:     []types.JobType{types.JobTypeQuery},
 			machineID: "test-agent",
 			create:    func(int) error { return createFailed },
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Len(created, 2)
 				s.Zero(consumes)
 			},
 		},
 		{
 			name:      "when one create succeeds it consumes only that consumer",
-			kind:      types.JobTypeQuery,
+			kinds:     []types.JobType{types.JobTypeQuery},
 			machineID: "test-agent",
 			create: func(n int) error {
 				if n == 0 {
@@ -241,15 +253,66 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 
 				return createFailed
 			},
-			validateFunc: func(created map[string][]string, consumes int) {
+			validateFunc: func(created map[string][]string, consumes int, _ map[string]int) {
 				s.Len(created, 2)
 				s.Equal(1, consumes)
+			},
+		},
+		{
+			name: "when jobs of _any and of the agent come at once, the agent runs " +
+				"max_jobs of them",
+			kinds:     []types.JobType{types.JobTypeQuery},
+			machineID: "test-agent",
+			maxJobs:   2,
+			subjects:  []string{"jobs.query._any", "jobs.query.host.test_agent"},
+			validateFunc: func(_ map[string][]string, _ int, most map[string]int) {
+				s.Equal(map[string]int{"query": 2}, most)
+			},
+		},
+		{
+			name: "when the reads use each place, a change still runs: each kind has " +
+				"its own limit",
+			kinds:     []types.JobType{types.JobTypeQuery, types.JobTypeModify},
+			machineID: "test-agent",
+			maxJobs:   1,
+			subjects: []string{
+				"jobs.query._any", "jobs.query.host.test_agent",
+				"jobs.modify._any", "jobs.modify.host.test_agent",
+			},
+			validateFunc: func(_ map[string][]string, _ int, most map[string]int) {
+				s.Equal(map[string]int{"query": 1, "modify": 1}, most)
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			var nc *natsclient.Client
+			if tt.subjects != nil {
+				port := freePort(s.T())
+				srv, err := server.New(context.Background(), slog.New(slog.DiscardHandler),
+					config.NATS{
+						Server: config.NATSServer{
+							Host: "127.0.0.1", Port: port, StoreDir: s.T().TempDir(),
+							Auth: config.NATSServerAuth{Type: "none"},
+						},
+						Stream: config.NATSStream{
+							Name: "test-stream", Subjects: "jobs.>", Storage: "memory", Replicas: 1,
+						},
+						KV:  config.NATSKV{Bucket: "job-queue"},
+						DLQ: config.NATSDLQ{Storage: "memory", Replicas: 1},
+					}, nil)
+				s.Require().NoError(err)
+				defer srv.Stop(context.Background())
+				nc, err = bus.Dial(context.Background(), slog.New(slog.DiscardHandler),
+					&natsclient.Options{
+						URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
+						Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+					})
+				s.Require().NoError(err)
+				defer bus.Close(nc)
+			}
+
 			ctx, cancel := context.WithCancel(context.Background())
 			// Each row has its own mocks: the AnyTimes of one row would
 			// answer the next.
@@ -258,18 +321,26 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 			a := s.newAgent(ctrl, jobClient)
 			cfg := agent.GetAgentAppConfig(a)
 			cfg.Agent.Labels = tt.labels
+			if tt.maxJobs > 0 {
+				cfg.Agent.MaxJobs = tt.maxJobs
+			}
 			agent.SetAgentAppConfig(a, cfg)
 
 			var mu sync.Mutex
 			created := make(map[string][]string)
 			var consumes int
+			running, most := map[string]int{}, map[string]int{}
+			release := make(chan struct{})
 			jobClient.EXPECT().
 				CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
-				DoAndReturn(func(_ context.Context, _ string, c jetstream.ConsumerConfig) error {
+				DoAndReturn(func(ctx context.Context, stream string, c jetstream.ConsumerConfig) error {
 					mu.Lock()
-					defer mu.Unlock()
 					n := len(created)
 					created[c.Durable] = c.FilterSubjects
+					mu.Unlock()
+					if nc != nil {
+						return nc.ConsumerCreateOrUpdate(ctx, stream, c)
+					}
 
 					return tt.create(n)
 				}).
@@ -278,33 +349,87 @@ func (s *ConsumerPublicTestSuite) TestConsumeJobs() {
 				ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 				DoAndReturn(func(
 					ctx context.Context,
-					_, _ string,
-					_ natsclient.JetStreamMessageHandler,
-					_ *natsclient.ConsumeOptions,
+					stream, consumer string,
+					handler natsclient.JetStreamMessageHandler,
+					opts *natsclient.ConsumeOptions,
 				) error {
 					mu.Lock()
 					consumes++
 					mu.Unlock()
+					if nc != nil {
+						return nc.Consume(ctx, stream, consumer, handler, opts)
+					}
 					<-ctx.Done()
 
 					return ctx.Err()
 				}).
 				AnyTimes()
+			jobClient.EXPECT().
+				HasJobResponse(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, key string, _ string) (bool, error) {
+					kind, _, _ := strings.Cut(key, "-")
+					mu.Lock()
+					running[kind]++
+					most[kind] = max(most[kind], running[kind])
+					mu.Unlock()
+					<-release
+					mu.Lock()
+					running[kind]--
+					mu.Unlock()
 
-			agent.ExportConsumeJobs(ctx, a, tt.machineID, tt.kind)
+					// An answered job runs nothing more.
+					return true, nil
+				}).
+				AnyTimes()
+
+			want := 0
+			for _, kind := range tt.kinds {
+				agent.ExportConsumeJobs(ctx, a, tt.machineID, kind)
+				want += len(agent.ExportJobConsumers(a, tt.machineID, kind))
+			}
 			// Each first create runs in its goroutine. A consume starts
 			// after its create, and returns at the cancel.
-			want := len(agent.ExportJobConsumers(a, tt.machineID, tt.kind))
 			s.Eventually(func() bool {
 				mu.Lock()
 				defer mu.Unlock()
 
 				return len(created) == want
 			}, 2*time.Second, 5*time.Millisecond)
+			if nc != nil {
+				// A consumer takes only the jobs that come after it.
+				s.Eventually(func() bool {
+					info, err := nc.StreamInfo(context.Background(), "test-stream")
+					return err == nil && info.State.Consumers == want
+				}, 5*time.Second, 10*time.Millisecond)
+				for _, subject := range tt.subjects {
+					kind := strings.Split(subject, ".")[1]
+					for i := range 3 {
+						s.Require().NoError(nc.Publish(context.Background(), subject,
+							fmt.Appendf(nil, "%s-%s-%d", kind, subject, i)))
+					}
+				}
+				s.Eventually(func() bool {
+					mu.Lock()
+					defer mu.Unlock()
+					for _, kind := range tt.kinds {
+						if running[string(kind)] < tt.maxJobs {
+							return false
+						}
+					}
+
+					return true
+				}, 5*time.Second, 10*time.Millisecond)
+				// No job more starts while the places are in use.
+				time.Sleep(300 * time.Millisecond)
+			}
+			mu.Lock()
+			got := maps.Clone(most)
+			mu.Unlock()
+			close(release)
 			cancel()
 			agent.ExportWaitConsumers(a)
 
-			tt.validateFunc(created, consumes)
+			tt.validateFunc(created, consumes, got)
 		})
 	}
 }

@@ -330,9 +330,8 @@ type NATSStream struct {
 	// Name is the JetStream stream name.
 	Name string `mapstructure:"name" validate:"required,nats_name" doc:"JetStream stream name for job notifications."`
 	// Subjects is the subject filter for the stream.
-	Subjects string `mapstructure:"subjects" validate:"required"              doc:"Subject filter for the stream."`
-	MaxAge   string `mapstructure:"max_age"  validate:"omitempty,go_duration" doc:"Maximum age of messages in the stream (Go duration)."` // e.g. "24h", "1h30m"
-	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"                doc:"Maximum number of messages retained."`
+	Subjects string `mapstructure:"subjects" validate:"required" doc:"Subject filter for the stream."`
+	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"   doc:"Maximum number of messages retained."`
 	// MaxConsumers is the most consumers of the stream: two for each agent,
 	// and the two that each agent shares.
 	MaxConsumers int    `mapstructure:"max_consumers" validate:"omitempty,min=1"             doc:"Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default."`
@@ -346,10 +345,10 @@ type NATSKV struct {
 	// Bucket is the KV bucket name for job definitions, status events and
 	// agent results.
 	Bucket   string `mapstructure:"bucket"    validate:"required,nats_name"          doc:"KV bucket for job definitions, status events and each agent's result."`
-	TTL      string `mapstructure:"ttl"       validate:"omitempty,go_duration"       doc:"How long a job's definition, status events and results stay in the bucket (Go duration), as nats setup sets it. Empty keeps them until max_bytes."` // e.g. "24h"
+	TTL      string `mapstructure:"ttl"       validate:"omitempty,go_duration"       doc:"How long a job stays (Go duration), as nats setup sets it: its definition, status events and results in the bucket, and its message in the jobs stream, so that no agent gets a message whose job is gone. Empty keeps them until max_bytes and nats.stream.max_msgs."` // e.g. "24h"
 	MaxBytes int64  `mapstructure:"max_bytes" validate:"min=-1"                      doc:"Maximum total size of the bucket in bytes."`
 	Storage  string `mapstructure:"storage"   validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                                                                            choice:"empty is nats.replicas"`
+	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                                                                                                                                                                                                choice:"empty is nats.replicas"`
 }
 
 // KVBucketInfo holds a KV bucket's human-readable name and its configured
@@ -764,8 +763,9 @@ type AgentConfig struct {
 	Pending AgentPending `mapstructure:"pending,omitempty"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
-	// MaxJobs maximum number of concurrent jobs to process.
-	MaxJobs int `mapstructure:"max_jobs" doc:"Maximum number of concurrent jobs to process." validate:"min=1"`
+	// MaxJobs is the most jobs of each kind, reads or changes, that the
+	// agent runs at the same time.
+	MaxJobs int `mapstructure:"max_jobs" doc:"The most jobs of each kind, reads or changes, that the agent runs at the same time. Its own job consumer and the consumer of _any that each agent shares take their jobs of a kind from one limit." validate:"min=1"`
 	// Labels are key-value pairs for label-based routing (e.g., role: web, env: prod).
 	// Maximum 5 labels per agent. Each label creates multiple NATS consumers
 	// for hierarchical prefix matching. A label of the join token wins for

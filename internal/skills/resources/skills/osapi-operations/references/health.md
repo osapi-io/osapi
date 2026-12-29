@@ -86,8 +86,14 @@ its retries. List them, newest first, and send one back to the queue:
 ```sh
 osapi client job deadletter list --json                       # each with its job, target and error
 osapi client job deadletter list --limit 5 --offset 5 --json  # the next page; total_items counts them all
+osapi client job deadletter get --seq <seq> --json            # one dead letter, also when its job is gone
 osapi client job retry --id <job> --json                      # a new job with the same operation
 ```
+
+The controller keeps a record of the job of each dead letter while the job is in
+the store, so a dead letter has its job ID, operation, target and error after
+the job is gone. `job_status` is set only while the store has the job: then
+`job retry` can send it again.
 
 `dead_letter` of `osapi client job get --id <job> --json` is true when a dead
 letter carries the job.

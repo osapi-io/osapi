@@ -50,15 +50,15 @@ The agent reads its config each 10 seconds. Thus the change applies in 10
 seconds. The labels of the config replace the labels of `agent.labels` with the
 same keys. The agent then consumes jobs on the subjects of its new labels, and
 writes `config_applied` to its timeline. Max jobs, from 1 to 1000, replaces
-`agent.max_jobs`: the agent then runs at most that number of jobs at the same
-time. The log level, debug, info, warn or error, replaces the level of `--debug`
-or `debug`: the agent logs at it at once, with no restart. The facts interval, a
-Go duration such as `5m`, replaces `agent.facts.interval`: the agent collects
-its facts at it from then on. A setting that an update does not give takes the
-value of the agent's config file again. Each update sets all of the config, so
-give the labels again when you change only a setting. Each update increments the
-version of the config. `agent list` shows the version that each agent applied,
-as `config_version`.
+`agent.max_jobs`: the agent then runs at most that number of reads and that
+number of changes at the same time. The log level, debug, info, warn or error,
+replaces the level of `--debug` or `debug`: the agent logs at it at once, with
+no restart. The facts interval, a Go duration such as `5m`, replaces
+`agent.facts.interval`: the agent collects its facts at it from then on. A
+setting that an update does not give takes the value of the agent's config file
+again. Each update sets all of the config, so give the labels again when you
+change only a setting. Each update increments the version of the config.
+`agent list` shows the version that each agent applied, as `config_version`.
 
 The controller counts only the labels of the join token of the agent, and the
 labels of this config over them. These labels select the hosts of a label

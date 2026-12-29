@@ -377,6 +377,71 @@ func decode(
 	return v
 }
 
+// DeadLetterGet is one dead letter, with its job. A dead letter whose target
+// is outside the scope of the token is not found.
+func DeadLetterGet(
+	ctx context.Context,
+	d Deps,
+	in DeadLetterGetInput,
+) (DeadLetter, error) {
+	dl, err := d.Jobs.GetDeadLetter(ctx, uint64(in.Seq))
+	if errors.Is(err, job.ErrNotFound) {
+		return DeadLetter{}, endpoint.Errorf(ErrNotFound, "dead letter %d not found", in.Seq)
+	}
+	if err != nil {
+		return DeadLetter{}, endpoint.Internal("failed to read the dead letter", err)
+	}
+	item, err := deadLetterItem(ctx, d, dl, hostnames(ctx, d, 1))
+	if err != nil {
+		return DeadLetter{}, endpoint.Internal("failed to read the dead letter", err)
+	}
+	if len(authtoken.TargetsFrom(ctx)) > 0 &&
+		(item.Target == "" || !authtoken.Sees(ctx, item.Target)) {
+		return DeadLetter{}, endpoint.Errorf(ErrNotFound, "dead letter %d not found", in.Seq)
+	}
+
+	return item, nil
+}
+
+// deadLetterItem is the dead letter dl as the API gives it. The operation,
+// the target and the error come from the record that the controller kept of
+// the job, or from the job when it kept none. job_status is the status of
+// the job while the job store has it. A job store that does not answer is
+// the error, not a job that is gone.
+func deadLetterItem(
+	ctx context.Context,
+	d Deps,
+	dl job.DeadLetter,
+	names map[string]string,
+) (DeadLetter, error) {
+	item := DeadLetter{
+		Seq: dl.Seq, Time: dl.Time, JobID: dl.JobID,
+		Deliveries: dl.Deliveries, Consumer: dl.Consumer,
+	}
+	if r := dl.Record; r != nil {
+		item.Target, item.Error = r.Target, r.Error
+		if r.Operation != "" {
+			item.Operation = operation(map[string]any{"type": r.Operation})
+		}
+	}
+	if dl.JobID != "" {
+		qj, err := d.Jobs.GetJobStatus(ctx, dl.JobID)
+		switch {
+		case err == nil:
+			item.JobStatus = qj.Status
+			if dl.Record == nil {
+				s := summary(qj)
+				item.Operation, item.Target, item.Error = s.Operation, s.Target, s.Error
+			}
+		case !errors.Is(err, job.ErrNotFound):
+			return DeadLetter{}, err
+		}
+	}
+	item.TargetHost = names[item.Target]
+
+	return item, nil
+}
+
 // DeadLetters is a page of the dead letters, newest first, each with its
 // job. A scoped token sees only the dead letters of the jobs whose target
 // is in its scope, and the total counts only those.
@@ -407,16 +472,9 @@ func DeadLetters(
 	out := DeadLetterList{TotalItems: total, Items: []DeadLetter{}}
 	names := hostnames(ctx, d, len(dls))
 	for _, dl := range dls {
-		item := DeadLetter{
-			Seq: dl.Seq, Time: dl.Time, JobID: dl.JobID,
-			Deliveries: dl.Deliveries, Consumer: dl.Consumer,
-		}
-		if dl.JobID != "" {
-			if qj, err := d.Jobs.GetJobStatus(ctx, dl.JobID); err == nil {
-				s := summary(qj)
-				item.Operation, item.Target, item.Error = s.Operation, s.Target, s.Error
-				item.TargetHost = names[item.Target]
-			}
+		item, err := deadLetterItem(ctx, d, dl, names)
+		if err != nil {
+			return DeadLetterList{}, endpoint.Internal("failed to list the dead letters", err)
 		}
 		if scoped && (item.Target == "" || !authtoken.Sees(ctx, item.Target)) {
 			continue

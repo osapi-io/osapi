@@ -41,6 +41,7 @@ With `--json`, the API's response:
       "seq": 654,
       "time": "2026-11-26T10:00:00Z",
       "job_id": "550e8400-e29b-41d4-a716-446655440000",
+      "job_status": "submitted",
       "operation": {
         "type": "behavior.hostname.get",
         "words": "hostname · get"

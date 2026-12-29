@@ -29,6 +29,12 @@ func Routes(
 		},
 		{
 			Method:     http.MethodGet,
+			Path:       "/api/job/deadletter/:seq",
+			Permission: "job:read",
+			Handler:    server.Serve(s, endpoint.Lookup("job"), "deadletter", job.DeadLetterGet, decodeDeadletter),
+		},
+		{
+			Method:     http.MethodGet,
 			Path:       "/api/job/:id",
 			Permission: "job:read",
 			Handler:    server.Serve(s, endpoint.Lookup("job"), "get", job.Get, decodeGet),

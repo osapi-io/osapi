@@ -620,8 +620,8 @@ type DeadLetter struct {
 	Seq uint64 `json:"seq"`
 	// Time is when NATS gave up on the delivery.
 	Time time.Time `json:"time"`
-	// JobID is the job that the delivery carried, or empty when the job
-	// stream no longer has its message.
+	// JobID is the job that the delivery carried, from its record or from
+	// the message of the job stream, or empty when neither has it.
 	JobID string `json:"job_id,omitempty"`
 	// Consumer is the consumer of the agents that the delivery was for.
 	Consumer string `json:"consumer"`
@@ -629,6 +629,25 @@ type DeadLetter struct {
 	Deliveries uint64 `json:"deliveries"`
 	// StreamSeq is the sequence of the job's message in the job stream.
 	StreamSeq uint64 `json:"stream_seq"`
+	// Record is what the controller kept of the job, or nil when it kept
+	// nothing.
+	Record *DeadLetterRecord `json:"record,omitempty"`
+}
+
+// DeadLetterRecord is what the controller keeps of the job of a dead letter
+// while the job is in the store, so that the dead letter shows its job after
+// the job is gone: the job, its target, the type of its operation and its
+// error. It has no data of the operation, so it has no secret.
+type DeadLetterRecord struct {
+	// JobID is the job that the delivery carried.
+	JobID string `json:"job_id"`
+	// Target is the target of the job, or empty when the job was gone.
+	Target string `json:"target,omitempty"`
+	// Operation is the type of the operation of the job, such as
+	// behavior.hostname.get.
+	Operation string `json:"operation,omitempty"`
+	// Error is the error of the job, when it has one.
+	Error string `json:"error,omitempty"`
 }
 
 // AgentConfig is the config of an agent that the controller holds, under

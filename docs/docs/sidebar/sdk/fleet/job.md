@@ -14,6 +14,7 @@ title: Job
 | ------------------------------------------ | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`List(ctx, params)`](#list)               | `*Response[ListJobsResponse]`  | `job:read`  | List jobs.                                                                                                                                                          |
 | [`Deadletters(ctx, params)`](#deadletters) | `*Response[DeadLetterList]`    | `job:read`  | List the dead letters.                                                                                                                                              |
+| [`Deadletter(ctx, seq)`](#deadletter)      | `*Response[DeadLetter]`        | `job:read`  | Get a dead letter.                                                                                                                                                  |
 | [`Get(ctx, id)`](#get)                     | `*Response[JobDetailResponse]` | `job:read`  | Get job detail.                                                                                                                                                     |
 | [`Delete(ctx, id)`](#delete)               | `error`                        | `job:write` | Delete a job.                                                                                                                                                       |
 | [`Retry(ctx, input)`](#retry)              | `*Response[CreateJobResponse]` | `job:write` | Retry a job.                                                                                                                                                        |
@@ -103,6 +104,33 @@ resp, err := c.Job.Deadletters(ctx, client.JobDeadlettersParams{
 	Limit:  5,
 	Offset: 5,
 })
+```
+
+### Deadletter
+
+```go
+func (s *JobService) Deadletter(
+	ctx context.Context,
+	seq int,
+) (*Response[DeadLetter], error)
+```
+
+Get a dead letter.
+
+Reads one dead letter by its sequence in the dead letter stream, with its job's
+operation, target and error, also when the job is gone: the controller keeps a
+record of the job of each dead letter while the job is in the store. job_status
+is the status of the job while the store has it. A dead letter whose target is
+outside the target scope of the token is not found.
+
+It sends `GET /api/job/deadletter/{seq}`, and needs the permission `job:read`.
+
+The examples of the method's definition:
+
+Get a dead letter, `go run job.go deadletter`:
+
+```go
+resp, err := c.Job.Deadletter(ctx, 654)
 ```
 
 ### Get
@@ -220,17 +248,18 @@ A `string`, one of `submitted`, `acknowledged`, `started`, `pending`,
 
 ### DeadLetter
 
-| Field        | Type                  | Description                                                                       |
-| ------------ | --------------------- | --------------------------------------------------------------------------------- |
-| `Consumer`   | `string`              | The consumer of the agents that the delivery was for.                             |
-| `Deliveries` | `int`                 | How often NATS delivered the job before it gave up.                               |
-| `Error`      | `string`              | The error of the job, when it has one.                                            |
-| `JobID`      | `string`              | The job that the delivery carried, or empty when the job stream no longer has it. |
-| `Operation`  | `DeadLetterOperation` | What the job asked for, with each secret masked.                                  |
-| `Seq`        | `int`                 | The dead letter's sequence in the dead letter stream.                             |
-| `Target`     | `string`              | The target of the job.                                                            |
-| `TargetHost` | `string`              | The hostname of the target when the target is a machine ID that osapi knows.      |
-| `Time`       | `time.Time`           | When NATS gave up on the delivery.                                                |
+| Field        | Type                  | Description                                                                                                                                                                                                                                                                                                                                    |
+| ------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Consumer`   | `string`              | The consumer of the agents that the delivery was for.                                                                                                                                                                                                                                                                                          |
+| `Deliveries` | `int`                 | How often NATS delivered the job before it gave up.                                                                                                                                                                                                                                                                                            |
+| `Error`      | `string`              | The error of the job, when it has one.                                                                                                                                                                                                                                                                                                         |
+| `JobID`      | `string`              | The job that the delivery carried, from the record that the controller kept of it, or empty when the controller kept none and the job stream no longer has it.                                                                                                                                                                                 |
+| `JobStatus`  | `JobStatus`           | The status of a job, which the controller computes from what each agent did. It is submitted, processing, completed, failed, partial_failure, skipped or not_found. partial_failure completed on some agents and failed on others. skipped is a job that each agent skipped. not_found is a read that found no item: an answer, not a failure. |
+| `Operation`  | `DeadLetterOperation` | What the job asked for: the type of its operation, and its words.                                                                                                                                                                                                                                                                              |
+| `Seq`        | `int`                 | The dead letter's sequence in the dead letter stream.                                                                                                                                                                                                                                                                                          |
+| `Target`     | `string`              | The target of the job.                                                                                                                                                                                                                                                                                                                         |
+| `TargetHost` | `string`              | The hostname of the target when the target is a machine ID that osapi knows.                                                                                                                                                                                                                                                                   |
+| `Time`       | `time.Time`           | When NATS gave up on the delivery.                                                                                                                                                                                                                                                                                                             |
 
 ### DeadLetterList
 
@@ -241,7 +270,7 @@ A `string`, one of `submitted`, `acknowledged`, `started`, `pending`,
 
 ### DeadLetterOperation
 
-What the job asked for, with each secret masked.
+What the job asked for: the type of its operation, and its words.
 
 | Field   | Type     | Description                                                               |
 | ------- | -------- | ------------------------------------------------------------------------- |

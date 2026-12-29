@@ -55,13 +55,12 @@ func fullNATS() config.NATS {
 		Stream: config.NATSStream{
 			Name:         "JOBS",
 			Subjects:     "jobs.>",
-			MaxAge:       "1h",
 			MaxConsumers: 25000,
 			Storage:      "memory",
 			Replicas:     1,
 			Discard:      "new",
 		},
-		KV:        config.NATSKV{Bucket: "job-queue"},
+		KV:        config.NATSKV{Bucket: "job-queue", TTL: "1h"},
 		DLQ:       config.NATSDLQ{MaxAge: "24h", Storage: "memory", Replicas: 1},
 		Audit:     config.NATSAudit{Stream: "AUDIT", Subject: "audit"},
 		Registry:  config.NATSRegistry{Bucket: "agent-registry"},
@@ -87,7 +86,9 @@ func (s *SetupPublicTestSuite) TestSetup() {
 		wantObjects int
 		// wantMaxConsumers is the MaxConsumers of the jobs stream.
 		wantMaxConsumers int
-		wantErr          string
+		// wantMaxAge is the MaxAge of the jobs stream: the TTL of the jobs.
+		wantMaxAge time.Duration
+		wantErr    string
 	}{
 		{
 			name:        "when each bucket has a name makes each stream and bucket",
@@ -99,6 +100,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			},
 			wantObjects:      1,
 			wantMaxConsumers: 25000,
+			wantMaxAge:       time.Hour,
 		},
 		{
 			name: "when the stream has no max of consumers it has the limit of the server",
@@ -113,6 +115,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				"ns-agent-facts", "ns-agent-state", "ns-file-state", "ns-secrets",
 			},
 			wantObjects: 1,
+			wantMaxAge:  time.Hour,
 		},
 		{
 			name: "when only the required buckets have a name makes only those",
@@ -131,6 +134,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantStreams:      []string{"ns-JOBS", "ns-JOBS-DLQ"},
 			wantKVs:          []string{"ns-job-queue"},
 			wantMaxConsumers: 25000,
+			wantMaxAge:       time.Hour,
 		},
 		{
 			name:       "when the JOBS stream fails returns the error",
@@ -166,7 +170,6 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			name: "when a duration is empty makes each stream and bucket with no limit",
 			cfg: func() config.NATS {
 				c := fullNATS()
-				c.Stream.MaxAge = ""
 				c.KV.TTL = ""
 				c.DLQ.MaxAge = ""
 				return c
@@ -180,13 +183,13 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantMaxConsumers: 25000,
 		},
 		{
-			name: "when the stream max age does not parse returns the error",
+			name: "when the job TTL does not parse returns the error",
 			cfg: func() config.NATS {
 				c := fullNATS()
-				c.Stream.MaxAge = "7d"
+				c.KV.TTL = "7d"
 				return c
 			},
-			wantErr: `nats.stream.max_age: time: unknown unit "d" in duration "7d"`,
+			wantErr: `nats.kv.ttl: time: unknown unit "d" in duration "7d"`,
 		},
 		{
 			name: "when the facts TTL does not parse returns the error",
@@ -206,6 +209,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 
 			var streams, kvs []string
 			objects, maxConsumers := 0, 0
+			var maxAge time.Duration
 			js.EXPECT().
 				StreamCreateOrUpdate(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, c jetstream.StreamConfig) error {
@@ -214,7 +218,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 					}
 					streams = append(streams, c.Name)
 					if c.Name == "ns-JOBS" {
-						maxConsumers = c.MaxConsumers
+						maxConsumers, maxAge = c.MaxConsumers, c.MaxAge
 					}
 					return nil
 				}).
@@ -251,6 +255,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			s.Equal(tc.wantKVs, kvs)
 			s.Equal(tc.wantObjects, objects)
 			s.Equal(tc.wantMaxConsumers, maxConsumers)
+			s.Equal(tc.wantMaxAge, maxAge)
 		})
 	}
 }

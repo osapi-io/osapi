@@ -341,6 +341,21 @@ func (mr *MockJobClientMockRecorder) GetAgentTimeline(ctx, machineID, hostname a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAgentTimeline", reflect.TypeOf((*MockJobClient)(nil).GetAgentTimeline), ctx, machineID, hostname)
 }
 
+// GetDeadLetter mocks base method.
+func (m *MockJobClient) GetDeadLetter(ctx context.Context, seq uint64) (job.DeadLetter, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeadLetter", ctx, seq)
+	ret0, _ := ret[0].(job.DeadLetter)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeadLetter indicates an expected call of GetDeadLetter.
+func (mr *MockJobClientMockRecorder) GetDeadLetter(ctx, seq any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeadLetter", reflect.TypeOf((*MockJobClient)(nil).GetDeadLetter), ctx, seq)
+}
+
 // GetJobData mocks base method.
 func (m *MockJobClient) GetJobData(ctx context.Context, jobKey string) ([]byte, error) {
 	m.ctrl.T.Helper()
@@ -569,6 +584,20 @@ func (m *MockJobClient) QueryBroadcast(ctx context.Context, target, category str
 func (mr *MockJobClientMockRecorder) QueryBroadcast(ctx, target, category, operation, data any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryBroadcast", reflect.TypeOf((*MockJobClient)(nil).QueryBroadcast), ctx, target, category, operation, data)
+}
+
+// RecordDeadLetters mocks base method.
+func (m *MockJobClient) RecordDeadLetters(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecordDeadLetters", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecordDeadLetters indicates an expected call of RecordDeadLetters.
+func (mr *MockJobClientMockRecorder) RecordDeadLetters(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordDeadLetters", reflect.TypeOf((*MockJobClient)(nil).RecordDeadLetters), ctx)
 }
 
 // RequestExtensionApprovals mocks base method.

@@ -22,6 +22,9 @@ package validation
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,6 +60,9 @@ type AgentTarget struct {
 	// HeldBy is the machine ID of the different admitted machine that has
 	// Hostname, or empty.
 	HeldBy string
+	// Platform is the platform of the host as gohai's family.Detect names
+	// it, such as debian or darwin, or empty when it is not known.
+	Platform string
 }
 
 // AgentLister returns active agents with their hostnames and labels.
@@ -309,7 +315,14 @@ func validTarget(
 	target := fl.Field().String()
 
 	if target == types.TargetAny || target == types.TargetAll {
-		return !allAgentsPending(ctx, target)
+		if allAgentsPending(ctx, target) {
+			return false
+		}
+		if target == types.TargetAll {
+			return true
+		}
+
+		return anyAgentRuns(ctx, fl)
 	}
 
 	if lister() == nil {
@@ -328,6 +341,114 @@ func validTarget(
 
 	// Direct hostname target: check against active agents.
 	return matchesHostname(ctx, target)
+}
+
+// MethodRuns is the method of the request type in, in words such as
+// hostname · get, and whether it runs on a platform. runs is nil for a type
+// that is not the request of a method of a behavior.
+type MethodRuns func(in reflect.Type) (words string, runs func(platform string) bool)
+
+// methodRuns is the MethodRuns that RegisterMethodRuns set.
+var methodRuns atomic.Pointer[MethodRuns]
+
+// RegisterMethodRuns sets the MethodRuns that valid_target asks for a job to
+// _any. Package behavior gives it at its start; nil removes it.
+func RegisterMethodRuns(
+	fn MethodRuns,
+) {
+	if fn == nil {
+		methodRuns.Store(nil)
+
+		return
+	}
+	methodRuns.Store(&fn)
+}
+
+// spanAnyAgent is the span of the check that a ready agent runs a job of _any.
+const spanAnyAgent = "validate.any_agent"
+
+// anyAgentRuns reports whether a ready agent runs the method of the request of
+// fl, a job to _any, in the span validate.any_agent. NATS gives a job of _any
+// to the agents at random, and each one that cannot run it gives it back: a
+// job that no ready agent runs uses up its deliveries, and the caller gets a
+// timeout. A request that is not of a method of a behavior passes, and so does
+// each request with no AgentLister, as in a local command. Agents that cannot
+// be read are a refusal, so that no job of _any goes out unchecked.
+func anyAgentRuns(
+	ctx context.Context,
+	fl validator.FieldLevel,
+) bool {
+	fn := methodRuns.Load()
+	if fn == nil || lister() == nil {
+		return true
+	}
+	words, runs := (*fn)(reflect.Indirect(fl.Top()).Type())
+	if runs == nil {
+		return true
+	}
+
+	return lookUp(ctx, fl, spanAnyAgent,
+		func(ctx context.Context, _ string, _ validator.FieldLevel) (string, error) {
+			agents, cached, err := agentsFor(ctx, spanValidate, types.TargetAny, false)
+			// An agent that became ready after the cache was filled is found.
+			if err == nil && cached && noAgentRuns(words, agents.list, runs) != "" {
+				agents, _, err = agentsFor(ctx, spanValidate, types.TargetAny, true)
+			}
+			if err != nil {
+				return "", err
+			}
+
+			return noAgentRuns(words, agents.list, runs), nil
+		})
+}
+
+// noAgentRuns says why no agent of list runs the method words, with a count
+// of the agents of each reason, or nothing when one runs it.
+func noAgentRuns(
+	words string,
+	list []AgentTarget,
+	runs func(platform string) bool,
+) string {
+	if len(list) == 0 {
+		return "no ready agent runs " + words + ": the registry has no agent"
+	}
+	counts := map[string]int{}
+	for _, a := range list {
+		why := cannotRun(a, runs)
+		if why == "" {
+			return ""
+		}
+		counts[why]++
+	}
+	parts := make([]string, 0, len(counts))
+	for _, why := range slices.Sorted(maps.Keys(counts)) {
+		noun, verb := "agents", "are"
+		if counts[why] == 1 {
+			noun, verb = "agent", "is"
+		}
+		parts = append(parts, fmt.Sprintf("%d %s %s %s", counts[why], noun, verb, why))
+	}
+
+	return "no ready agent runs " + words + ": " + strings.Join(parts, "; ")
+}
+
+// cannotRun is why the agent a cannot run a method that runs on the
+// platforms of runs, or nothing when it can: it is drained, cordoned or
+// pending, or it is on a platform where the method does not run. An agent
+// whose platform is not known can run it.
+func cannotRun(
+	a AgentTarget,
+	runs func(platform string) bool,
+) string {
+	switch a.State {
+	case types.AgentDraining, types.AgentCordoned, types.AgentPending:
+		return strings.ToLower(string(a.State))
+	}
+	if a.Platform != "" && !runs(a.Platform) {
+		return "on " + a.Platform + ", where the method does not run"
+	}
+
+	return ""
 }
 
 // LabelKey reports whether key can be the key of a label: one NATS

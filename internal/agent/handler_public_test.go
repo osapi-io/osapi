@@ -617,21 +617,41 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
-			name: "when job not found",
+			name: "when the job data does not read, NATS delivers it again",
 			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
-				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("nonexistent-job"))
+				// No TermWithReason: the message is not terminated.
+				m := agentmocks.NewMockMsg(ctrl)
+				m.EXPECT().Subject().Return("jobs.query.host.test-agent").AnyTimes()
+				m.EXPECT().Data().Return([]byte("nonexistent-job")).AnyTimes()
+
+				return m
 			},
 			setupMocks: func() {
 				s.expectNotAnswered("nonexistent-job")
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.nonexistent-job").
-					Return(nil, errors.New("job not found"))
+					Return(nil, errors.New("nats: timeout"))
 			},
 			validateFunc: func(err error) {
-				s.Error(err)
-				if "job not found" != "" {
-					s.Contains(err.Error(), "job not found")
-				}
+				s.ErrorContains(err, "job not found")
+			},
+		},
+		{
+			name: "when the job record is gone, the message ends at once with no status event",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return refusedMsg(ctrl, "jobs.query.host.test-agent", "expired-job",
+					"job record is gone")
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("expired-job")
+				// No WriteStatusEvent: the job store has no job to write it to.
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.expired-job").
+					Return(nil, fmt.Errorf("failed to get job data for key jobs.expired-job: %w",
+						jetstream.ErrKeyNotFound))
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, jetstream.ErrKeyNotFound)
 			},
 		},
 		{

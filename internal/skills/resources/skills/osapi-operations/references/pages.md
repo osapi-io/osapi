@@ -49,6 +49,7 @@ the flags of this build.
 - [`osapi client health ready`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/ready)
 - [`osapi client health status`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/status)
 - [`osapi client health timeline list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/health/timeline/list)
+- [`osapi client job deadletter get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/deadletter/get)
 - [`osapi client job deadletter list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/deadletter/list)
 - [`osapi client job get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/get)
 - [`osapi client job list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/list)

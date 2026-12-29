@@ -528,6 +528,12 @@ and its changes in the audit log; and **Raw**. The result of a step on the Plans
 page links to it. The header of the page has Retry, for a job that failed or a
 dead letter, and Delete, for a job that failed. Each asks first.
 
+A row of **Dead letters** (`?view=deadletters`) opens `/deadletters/<seq>`, the
+page of the dead letter, as `osapi client job deadletter get` prints it, also
+when its job is gone. **Overview** has the operation, the target, the error, the
+job, the status of the job, the deliveries, the consumer and the time. The job
+links to its page while the job store has it.
+
 ### Secrets (`/secrets`)
 
 The keys of the vaults of the controller. The page writes a value, and it never

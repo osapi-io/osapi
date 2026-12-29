@@ -204,7 +204,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Describe("Set the config of an agent").
 		Explain("Sets the labels, the max jobs, the log level and the facts interval of the agent "+
 			"as the next version of its config. The agent applies them at once: it takes the jobs of the "+
-			"new labels, runs at most max jobs at the same time, logs at the level, collects "+
+			"new labels, runs at most max jobs of each kind at the same time, logs at the level, collects "+
 			"its facts at the interval, and no restart is necessary. The labels are the labels that a "+
 			"person sets. For a host of the Cluster spec, the config keeps the labels that the stored "+
 			"spec has for the host, and a key of them is a 400: the cluster file owns it, and osapi "+
