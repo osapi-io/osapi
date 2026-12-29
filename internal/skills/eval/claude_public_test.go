@@ -74,7 +74,7 @@ func (s *ClaudePublicTestSuite) TestTrigger() {
 		skills.Installed(),
 		eval.PromptsFile,
 		func(prompt string) (eval.Session, error) {
-			c := exec.Command("claude", "-p", prompt,
+			c := exec.CommandContext(s.T().Context(), "claude", "-p", prompt,
 				"--model", *sessionModel,
 				"--max-budget-usd", *sessionBudget,
 				"--output-format", "stream-json", "--verbose",
