@@ -753,7 +753,7 @@ func (binary) Command(
 	if err := c.ValidateArgs(rest); err != nil {
 		return "", err
 	}
-	// help prints a page for each topic, also one that names no command.
+	// Command does not run help, so it checks the topic of help itself.
 	if c.CommandPath() == "osapi help" {
 		if t, left, err := rootCmd.Find(rest); err != nil || len(left) > 0 || t == rootCmd {
 			return "", fmt.Errorf("help has no topic %s", strings.Join(rest, " "))
