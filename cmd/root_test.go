@@ -20,6 +20,7 @@
 package cmd
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -36,12 +37,14 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/sdk/sdkspec"
 	"github.com/osapi-io/osapi/internal/skills"
+	"github.com/osapi-io/osapi/internal/skills/eval"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -707,6 +710,77 @@ func (s *RootTestSuite) TestSkillsLinkTheirCommands() {
 				}
 			}
 			s.Empty(unlinked)
+		})
+	}
+}
+
+// binary runs the commands of a path of the cost check in this binary.
+type binary struct{}
+
+// Ask runs args in the process, and gives what the command printed.
+func (binary) Ask(
+	args []string,
+) ([]byte, error) {
+	rootCmd.SetArgs(args)
+	var err error
+	out := cli.Capture(func() { err = rootCmd.Execute() })
+	rootCmd.SetArgs(nil)
+	// --json binds to a variable, which the next command reads.
+	jsonOutput = false
+
+	return []byte(out), err
+}
+
+// Command gives the path of the command of args, and an error when the
+// binary has no such command or the command has no such flag.
+func (binary) Command(
+	args []string,
+) (string, error) {
+	var words []string
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			break
+		}
+		words = append(words, a)
+	}
+	c, rest, err := rootCmd.Find(words)
+	if err != nil {
+		return "", err
+	}
+	if !c.Runnable() {
+		return "", fmt.Errorf("%s is not a command", strings.Join(words, " "))
+	}
+	if err := c.ValidateArgs(rest); err != nil {
+		return "", err
+	}
+	// help prints a page for each topic, also one that names no command.
+	if c.CommandPath() == "osapi help" {
+		if t, left, err := rootCmd.Find(rest); err != nil || len(left) > 0 || t == rootCmd {
+			return "", fmt.Errorf("help has no topic %s", strings.Join(rest, " "))
+		}
+	}
+	for _, a := range args {
+		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if strings.HasPrefix(a, "-") && c.Flag(name) == nil {
+			return "", fmt.Errorf("%s has no flag %s", c.CommandPath(), a)
+		}
+	}
+
+	return c.CommandPath(), nil
+}
+
+// TestSkillsKeepTheirBudget: each skill that a user installs costs an agent
+// no more than its budget in eval.BudgetFile: the bytes of SKILL.md and of
+// its references, and the steps and the bytes of each common task. Run it
+// with -v for the numbers.
+func (s *RootTestSuite) TestSkillsKeepTheirBudget() {
+	measured, err := eval.Cost(skills.Installed(), eval.BudgetFile, binary{})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(measured)
+	for _, sk := range measured {
+		s.Run(sk.Name, func() {
+			s.T().Log("\n" + strings.Join(sk.Lines, "\n"))
+			s.Empty(sk.Over)
 		})
 	}
 }

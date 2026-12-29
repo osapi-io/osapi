@@ -96,8 +96,21 @@ agents do not find the skill. Thus run `just md-fmt`, not mdformat alone.
 
 ## Measure a skill
 
-The evals of a skill are in its `evals/` directory. Each eval is a request that
-`run.sh` gives to a new agent session, in a scratch copy of the checkout.
+`TestSkillsKeepTheirBudget` in `cmd/` measures what each skill in `skills/`
+costs an agent: the bytes of its `SKILL.md` and of its references, and the steps
+and the bytes of the path of each common task.
+`internal/skills/eval/budget.yaml` has the budget of each skill and the path of
+each task. Its comment tells the kinds of step. The test fails with the numbers
+of each part that costs more than its budget. A change that makes a skill cost
+more changes its budget in the same pull request, and the description tells why.
+Run it with `-v` for the numbers:
+
+```bash
+mise exec -- go test -v -run 'TestRootTestSuite/TestSkillsKeepTheirBudget' ./cmd/
+```
+
+The evals of a dev skill are in its `evals/` directory. Each eval is a request
+that `run.sh` gives to a new agent session, in a scratch copy of the checkout.
 Commands check the result. Nobody reads the result to check it.
 
 ```bash
