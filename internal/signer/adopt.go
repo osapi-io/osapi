@@ -26,10 +26,14 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 
 	"github.com/avfs/avfs"
+	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // Move is a key file that Adopt moves from the state of the controller to
@@ -86,14 +90,32 @@ func Moves(
 // the controller. A stop between a move and its owner leaves the file to the
 // next start, which gives it its owner. A file that is in both places stops
 // it: the controller can read the copy in its own state.
+//
+// It has the span signer.adopt, and writes with record the audit entry
+// signer.adopt, which names the files that moved: a move of none writes no
+// entry, and a failure writes the entry of the failure with the files that
+// moved before it.
 func Adopt(
-	_ context.Context,
+	ctx context.Context,
 	vfs avfs.VFS,
 	moves []Move,
 	uid int,
 	gid int,
-) ([]string, error) {
-	var moved []string
+	record audit.Recorder,
+) (moved []string, err error) {
+	ctx, span := opspan.Root(ctx, tracerName, "signer.adopt")
+	defer func() {
+		span.SetAttributes(attribute.Int(AttrMoved, len(moved)))
+		//nolint:errcheck // End gives back err, which Adopt returns
+		_ = opspan.End(span, err)
+		summary := "files=" + strings.Join(moved, ",")
+		switch {
+		case err != nil:
+			audit.RecordLocalFailure(ctx, record, "signer.adopt", "signer", summary, err)
+		case len(moved) > 0:
+			audit.RecordLocal(ctx, record, "signer.adopt", "signer", summary)
+		}
+	}()
 	for _, m := range moves {
 		from, err := there(vfs, m.From)
 		if err != nil {

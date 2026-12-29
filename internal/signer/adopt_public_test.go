@@ -22,6 +22,7 @@ package signer_test
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,7 +30,14 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/signer"
 )
 
@@ -41,6 +49,10 @@ type AdoptPublicTestSuite struct {
 	controller string
 	keys       string
 	dir        string
+	// entries are the audit entries that Adopt wrote, and spans its spans.
+	entries  []audit.Entry
+	spans    *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
 
 func TestAdoptPublicTestSuite(t *testing.T) { suite.Run(t, new(AdoptPublicTestSuite)) }
@@ -53,6 +65,33 @@ func (s *AdoptPublicTestSuite) SetupSubTest() {
 	for _, d := range []string{s.keys, s.dir} {
 		s.Require().NoError(os.MkdirAll(d, 0o700))
 	}
+	s.entries = nil
+	s.spans = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
+}
+
+func (s *AdoptPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
+}
+
+// record is the audit log of the suite: it keeps each entry.
+func (s *AdoptPublicTestSuite) record(
+	_ context.Context,
+	e audit.Entry,
+) error {
+	s.entries = append(s.entries, e)
+
+	return nil
+}
+
+// adoptSpan is the one span that Adopt ended.
+func (s *AdoptPublicTestSuite) adoptSpan() sdktrace.ReadOnlySpan {
+	ended := s.spans.Ended()
+	s.Require().Len(ended, 1)
+	s.Equal("signer.adopt", ended[0].Name())
+
+	return ended[0]
 }
 
 // write writes a file at path, with its path as its content.
@@ -99,7 +138,8 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 		validateFunc func(moved []string, err error)
 	}{
 		{
-			name: "when the controller kept its keys, they move to the signer, with nothing left",
+			name: "when the controller kept its keys, they move to the signer, with nothing left, " +
+				"in a span and an entry",
 			setup: func() {
 				s.write(filepath.Join(s.keys, "controller.skey"))
 				s.write(filepath.Join(s.keys, "controller.pub"))
@@ -117,16 +157,28 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 				data, err := os.ReadFile(filepath.Join(s.dir, "controller.skey"))
 				s.Require().NoError(err)
 				s.Equal(filepath.Join(s.keys, "controller.skey"), string(data))
+				s.Require().Len(s.entries, 1)
+				s.Equal("signer.adopt", s.entries[0].Action)
+				s.Equal("signer", s.entries[0].Target)
+				s.Equal(http.StatusOK, s.entries[0].ResponseCode)
+				s.Equal("files="+filepath.Join(s.dir, "controller.skey")+","+
+					filepath.Join(s.dir, "controller.pub")+","+
+					filepath.Join(s.dir, "vault-default.key"), s.entries[0].RequestSummary)
+				span := s.adoptSpan()
+				s.Equal(codes.Unset, span.Status().Code)
+				s.Contains(span.Attributes(), attribute.Int(signer.AttrMoved, 3))
 			},
 		},
 		{
-			name: "when the signer has each key, nothing moves",
+			name: "when the signer has each key, nothing moves, and no entry is written",
 			setup: func() {
 				s.write(filepath.Join(s.dir, "controller.skey"))
 			},
 			validateFunc: func(moved []string, err error) {
 				s.Require().NoError(err)
 				s.Empty(moved)
+				s.Empty(s.entries)
+				s.Contains(s.adoptSpan().Attributes(), attribute.Int(signer.AttrMoved, 0))
 			},
 		},
 		{
@@ -138,6 +190,9 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 			validateFunc: func(_ []string, err error) {
 				s.ErrorContains(err, "are both there: remove the one that is not the key")
 				s.FileExists(filepath.Join(s.keys, "build.skey"))
+				s.Require().Len(s.entries, 1)
+				s.Equal(http.StatusInternalServerError, s.entries[0].ResponseCode)
+				s.Contains(s.entries[0].RequestSummary, "files= error=")
 			},
 		},
 		{
@@ -170,7 +225,8 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 			},
 		},
 		{
-			name: "when the signer cannot get a key that moved, it is the error, and the move counts",
+			name: "when the signer cannot get a key that moved, it is the error, and the move " +
+				"counts in the entry of the failure",
 			setup: func() {
 				s.write(filepath.Join(s.keys, "controller.skey"))
 			},
@@ -181,6 +237,14 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 					"give "+filepath.Join(s.dir, "controller.skey")+" to the signer",
 				)
 				s.Equal([]string{filepath.Join(s.dir, "controller.skey")}, moved)
+				s.Require().Len(s.entries, 1)
+				s.Equal("signer.adopt", s.entries[0].Action)
+				s.Equal(http.StatusInternalServerError, s.entries[0].ResponseCode)
+				s.Contains(s.entries[0].RequestSummary,
+					"files="+filepath.Join(s.dir, "controller.skey")+" error=give ")
+				span := s.adoptSpan()
+				s.Equal(codes.Error, span.Status().Code)
+				s.Contains(span.Attributes(), attribute.Int(signer.AttrMoved, 1))
 			},
 		},
 	}
@@ -194,7 +258,7 @@ func (s *AdoptPublicTestSuite) TestAdopt() {
 			}
 
 			moved, err := signer.Adopt(context.Background(), vfs,
-				signer.Moves(s.controller, s.keys, s.dir), os.Getuid(), os.Getgid())
+				signer.Moves(s.controller, s.keys, s.dir), os.Getuid(), os.Getgid(), s.record)
 
 			tc.validateFunc(moved, err)
 		})

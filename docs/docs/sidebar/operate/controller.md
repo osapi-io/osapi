@@ -162,7 +162,9 @@ the controller does not start, and a job fails with `reach the signer`.
 Before each start of the signer, root moves the keys that an older install kept
 in the state of the controller to `signer.key_dir`, and gives them to
 `osapi-signer`. Thus an upgrade keeps the keys, and no agent needs a new
-admission. The audit entry `signer.adopt` names the files that moved.
+admission. The audit entry `signer.adopt` names the files that moved, and the
+span `signer.adopt` has their count. A move that fails writes the entry with the
+code 500, the error and the files that moved before it.
 `osapi client pki key rotate` and `osapi client build key rotate` rotate the
 controller key and the build key through the signer.
 

@@ -25,13 +25,11 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
@@ -92,11 +90,7 @@ var controllerSignerAdoptCmd = &cobra.Command{
 		}
 		keyDir := appConfig.Controller.PKI.KeyDir
 		moves := signer.Moves(filepath.Dir(keyDir), keyDir, appConfig.Signer.KeyDir)
-		moved, err := signer.Adopt(cmd.Context(), osfs.New(), moves, int(owner), gid)
-		if len(moved) > 0 {
-			audit.RecordLocal(cmd.Context(), localAudit, "signer.adopt", "signer",
-				"files="+strings.Join(moved, ","))
-		}
+		_, err = signer.Adopt(cmd.Context(), osfs.New(), moves, int(owner), gid, localAudit)
 
 		return err
 	},

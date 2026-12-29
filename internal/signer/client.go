@@ -40,12 +40,14 @@ import (
 // tracerName is the tracer of the spans of the client.
 const tracerName = "osapi-signer"
 
-// The attributes of the span of a request. None holds a key or data.
+// The attributes of the span of a request, and of signer.adopt. None holds
+// a key or data.
 const (
 	AttrOp      = "osapi.signer.op"
 	AttrKey     = "osapi.signer.key"
 	AttrCode    = "osapi.signer.code"
 	AttrPeerUID = "osapi.signer.peer_uid"
+	AttrMoved   = "osapi.signer.moved"
 )
 
 // Client asks the signer on Socket. It is the pki.Holder of the
