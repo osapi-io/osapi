@@ -199,9 +199,9 @@ stops it.
 
 Most operations accept a `target` parameter:
 
-| Target      | Behavior                                    |
-| ----------- | ------------------------------------------- |
-| `_any`      | Send to any available agent (load balanced) |
-| `_all`      | Broadcast to every agent                    |
-| `hostname`  | Send to a specific host                     |
-| `key:value` | Send to agents matching a label             |
+| Target      | Behavior                                          |
+| ----------- | ------------------------------------------------- |
+| `_any`      | Send to one agent: the first that can run the job |
+| `_all`      | Broadcast to every agent                          |
+| `hostname`  | Send to a specific host                           |
+| `key:value` | Send to agents matching a label                   |
