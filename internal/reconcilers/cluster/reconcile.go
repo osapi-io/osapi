@@ -58,8 +58,9 @@ const (
 )
 
 // Reconcile runs install update on the host of the spec whose machine ID is
-// r.Key, with its roles, its enabled list and the binary of its platform. The install changes only what differs, so a run that changes
-// nothing is a job with changed false. When the update restarts the agent,
+// r.Key, with its roles, its enabled list and the binary of its platform.
+// The install changes only what differs, so a run that changes nothing is
+// a job with changed false. When the update restarts the agent,
 // the host is done only when the registry has the new process of the agent.
 // A machine ID that the spec does not name goes from the resync, and its host
 // keeps osapi: only remove takes a host out.
