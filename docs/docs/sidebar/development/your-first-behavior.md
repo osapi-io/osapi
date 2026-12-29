@@ -252,10 +252,12 @@ file that the agent does not own goes through a step.
 A provider declares each program that it runs. Use
 `behavior.Root("program", args...)` for a program that it runs as root, with the
 exact shape of its arguments. The root broker runs only a command line that the
-shape matches. Use `behavior.Runs("program")` for a program that it runs as the
-agent's user. The tests fail when a program runs without its declaration.
-`osapi dsl behavior spec get` has each of them, under "Root", "Privileged",
-"Writes" and "UsesSteps".
+shape matches. The call declares the files that the program writes itself with
+`.Writes(paths...)`, or `.WritesNothing()` for a program that asks a daemon to
+write, such as `systemctl`. Use `behavior.Runs("program")` for a program that it
+runs as the agent's user. The tests fail when a program runs without its
+declaration. `osapi dsl behavior spec get` has each of them, under "Root",
+"Privileged", "Writes" and "UsesSteps".
 
 ## The examples
 

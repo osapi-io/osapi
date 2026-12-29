@@ -382,12 +382,15 @@ write example with none of them.
    no root. The root broker runs only what the behavior declares. Use the first
    of these that works: work in Go as the agent, such as the ICMP socket of
    `connectivity` in place of `ping`; a declared call; a privileged step;
-   `RootEquivalent()`. Declare each call, step and path there. Then run
-   `go run . dsl behavior validate`. A behavior that writes a file the agent
-   does not own, such as one under `/etc`, requires `managedfile`. It declares
-   its own steps with `behavior.Options(managedfile.Steps(false, paths...)...)`
-   (`true` when a write to the path gives root, such as a unit file). Its
-   builder makes the provider with
+   `RootEquivalent()`. Declare each call, step and path there. Each call and
+   each write step declares what it writes: `.Writes(paths...)`,
+   `.WritesNothing()`, or `Relaxes(ProtectSystem)` when it is
+   `RootEquivalent()`. Then run `go run . dsl behavior validate`. A behavior
+   that writes a file the agent does not own, such as one under `/etc`, requires
+   `managedfile`. It declares its own steps with
+   `behavior.Options(managedfile.Steps(false, paths...)...)` (`true` when a
+   write to the path gives root, such as a unit file). Its builder makes the
+   provider with
    `managedfile.Through(behavior.Require[managedfile.Provider](h, managedfile.Behavior), h, Name)`.
    `UsesSteps` is for the steps of another behavior that this one calls, as
    `schedule` uses the `write` and `remove` steps of `service`. The tutorial
