@@ -270,12 +270,13 @@ describe("Audit", () => {
 });
 
 describe("Audit sinks", () => {
-  test("each sink shows its destination, position, backlog and last error", async () => {
+  test("each sink shows its destination, its reconciler, position, backlog and last error", async () => {
     sinks = [
       {
         name: "siem",
         type: "webhook",
         destination: "https://siem.example.com/osapi",
+        reconciler: "audit-sink-siem",
         position: 1287,
         backlog: 0,
         delivered_at: at,
@@ -284,6 +285,7 @@ describe("Audit sinks", () => {
         name: "logs",
         type: "syslog",
         destination: "syslog.example.com:6514",
+        reconciler: "audit-sink-logs",
         position: 1040,
         backlog: 247,
         error: "connect to syslog.example.com:6514: connection refused",
@@ -295,6 +297,9 @@ describe("Audit sinks", () => {
       await screen.findByText("https://siem.example.com/osapi"),
     ).toBeTruthy();
     expect(screen.getByText("syslog.example.com:6514")).toBeTruthy();
+    expect(
+      screen.getByText("audit-sink-siem").closest("a")?.getAttribute("href"),
+    ).toBe("/reconcilers/audit-sink-siem");
     expect(screen.getByText("1287")).toBeTruthy();
     expect(screen.getByText("247")).toBeTruthy();
     expect(

@@ -116,8 +116,8 @@ type AuditSink struct {
 	// When the sink took its last delivery. Absent before its first.
 	DeliveredAt time.Time `json:"delivered_at,omitzero"`
 
-	// Where the sink sends: the URL of a webhook with no user and no query, or the
-	// address of a syslog server.
+	// Where the sink sends, from its type, with no secret and no query, such as
+	// the URL of a webhook.
 	Destination string `json:"destination"`
 
 	// The error of the last delivery to the sink that failed. Absent when none
@@ -134,8 +134,13 @@ type AuditSink struct {
 	// its first.
 	Position int `json:"position"`
 
-	// Type is the property type.
-	Type SinkType `json:"type"`
+	// The reconciler of the sink, audit-sink-<name>, which osapi client reconciler
+	// get shows with its loop.
+	Reconciler string `json:"reconciler"`
+
+	// The type of the sink: webhook, syslog, otlp, or the type of an extension,
+	// such as acme.relay.
+	Type string `json:"type"`
 }
 
 // ExportAuditResponse is the ExportAuditResponse of the spec.
@@ -168,15 +173,6 @@ type ListAuditResponse struct {
 	// match each filter but writes.
 	Writes int `json:"writes"`
 }
-
-// SinkType is the SinkType of the spec.
-type SinkType string
-
-// The values of SinkType.
-const (
-	SinkTypeWebhook SinkType = "webhook"
-	SinkTypeSyslog  SinkType = "syslog"
-)
 
 // SinksResponse is the SinksResponse of the spec.
 type SinksResponse struct {

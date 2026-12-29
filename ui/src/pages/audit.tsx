@@ -287,8 +287,9 @@ export function Audit() {
 
 /**
  * Sinks is each sink of controller.audit.sinks, as osapi client audit sink
- * list shows it: where it sends, the seq of the last entry that it took,
- * the entries that it did not take yet, and its last delivery and error.
+ * list shows it: where it sends, its reconciler, which opens the page of its
+ * loop, the seq of the last entry that it took, the entries that it did not
+ * take yet, and its last delivery and error.
  */
 function Sinks() {
   const sinks = usePolling(
@@ -320,6 +321,14 @@ function Sinks() {
             header: "Destination",
             cell: (s) => (
               <span className="font-mono text-code">{s.destination}</span>
+            ),
+          },
+          {
+            header: "Reconciler",
+            cell: (s) => (
+              <TextLink to={`/reconcilers/${encodeURIComponent(s.reconciler)}`}>
+                {s.reconciler}
+              </TextLink>
             ),
           },
           { header: "Position", cell: (s) => s.position },

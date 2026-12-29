@@ -305,6 +305,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		// wantHandlers are the request handlers that only the config of the
 		// row has.
 		wantHandlers []*reconciler.Definition
+		// wantSinks are the reconcilers of the audit sinks, which are steps
+		// of each controller too.
+		wantSinks []string
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -634,6 +637,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				}}
 				return cfg
 			},
+			wantSinks: []string{"audit-sink-logs"},
 			validateFunc: func(cfg config.Config) {
 				e := s.auditEntry(cfg, "audit_sink.create")
 				s.Equal("logs", e.Target)
@@ -767,7 +771,14 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			}, tc.wantHandlers...)
 			// The health metrics, the index of the jobs, the records of the
 			// dead letters and the heartbeat are steps of each controller.
-			s.Len(got.Steps, len(handlers)+4)
+			s.Len(got.Steps, len(handlers)+4+len(tc.wantSinks))
+			var sinkSteps []string
+			for d := range got.Steps {
+				if strings.HasPrefix(d.Name, "audit-sink-") {
+					sinkSteps = append(sinkSteps, d.Name)
+				}
+			}
+			s.Equal(tc.wantSinks, sinkSteps)
 			s.Contains(got.Steps, reconciler.Lookup(healthmetrics.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(jobindex.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(deadletters.Reconciler.Name()))

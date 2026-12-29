@@ -26,9 +26,9 @@ The command prints:
 ```ansi
 $ osapi client audit sink list
 [1;38;2;0;213;255mAudit sinks (2):[0m
-  [38;2;10;143;176mNAME  [0m[38;2;10;143;176mTYPE     [0m[38;2;10;143;176mDESTINATION                     [0m[38;2;10;143;176mPOSITION  [0m[38;2;10;143;176mBACKLOG  [0m[38;2;10;143;176mDELIVERED AT         [0m[38;2;10;143;176mERROR                                                   [0m[38;2;10;143;176mERROR AT[0m
-  [1msiem[0m  [1mwebhook[0m  https://siem.example.com/osapi  1287      0        2026-01-15 09:58:13
-  [1mlogs[0m  [1msyslog[0m   syslog.example.com:6514         1040      247      2026-01-15 09:41:02  connect to syslog.example.com:6514: connection refused  2026-01-15 09:58:10
+  [38;2;10;143;176mNAME  [0m[38;2;10;143;176mTYPE     [0m[38;2;10;143;176mDESTINATION                     [0m[38;2;10;143;176mRECONCILER       [0m[38;2;10;143;176mPOSITION  [0m[38;2;10;143;176mBACKLOG  [0m[38;2;10;143;176mDELIVERED AT         [0m[38;2;10;143;176mERROR                                                   [0m[38;2;10;143;176mERROR AT[0m
+  [1msiem[0m  [1mwebhook[0m  https://siem.example.com/osapi  audit-sink-siem  1287      0        2026-01-15 09:58:13
+  [1mlogs[0m  [1msyslog[0m   syslog.example.com:6514         audit-sink-logs  1040      247      2026-01-15 09:41:02  connect to syslog.example.com:6514: connection refused  2026-01-15 09:58:10
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -42,6 +42,7 @@ With `--json`, the API's response:
       "name": "siem",
       "type": "webhook",
       "destination": "https://siem.example.com/osapi",
+      "reconciler": "audit-sink-siem",
       "position": 1287,
       "backlog": 0,
       "delivered_at": "2026-01-15T09:58:13Z"
@@ -50,6 +51,7 @@ With `--json`, the API's response:
       "name": "logs",
       "type": "syslog",
       "destination": "syslog.example.com:6514",
+      "reconciler": "audit-sink-logs",
       "position": 1040,
       "backlog": 247,
       "delivered_at": "2026-01-15T09:41:02Z",

@@ -215,16 +215,17 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### AuditSink
 
-| Field         | Type        | Description                                                                                              |
-| ------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `Backlog`     | `int`       | The entries of the audit stream that the sink did not take yet.                                          |
-| `DeliveredAt` | `time.Time` | When the sink took its last delivery. Absent before its first.                                           |
-| `Destination` | `string`    | Where the sink sends: the URL of a webhook with no user and no query, or the address of a syslog server. |
-| `Error`       | `string`    | The error of the last delivery to the sink that failed. Absent when none failed.                         |
-| `ErrorAt`     | `time.Time` | When the last delivery to the sink failed. Absent when none failed.                                      |
-| `Name`        | `string`    | The name of the sink, from controller.audit.sinks.                                                       |
-| `Position`    | `int`       | The seq of the last entry of the audit stream that the sink took, 0 before its first.                    |
-| `Type`        | `SinkType`  |                                                                                                          |
+| Field         | Type        | Description                                                                                           |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `Backlog`     | `int`       | The entries of the audit stream that the sink did not take yet.                                       |
+| `DeliveredAt` | `time.Time` | When the sink took its last delivery. Absent before its first.                                        |
+| `Destination` | `string`    | Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook.       |
+| `Error`       | `string`    | The error of the last delivery to the sink that failed. Absent when none failed.                      |
+| `ErrorAt`     | `time.Time` | When the last delivery to the sink failed. Absent when none failed.                                   |
+| `Name`        | `string`    | The name of the sink, from controller.audit.sinks.                                                    |
+| `Position`    | `int`       | The seq of the last entry of the audit stream that the sink took, 0 before its first.                 |
+| `Reconciler`  | `string`    | The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop. |
+| `Type`        | `string`    | The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay.         |
 
 ### ExportAuditResponse
 
@@ -242,10 +243,6 @@ The fields of each type are the properties of its schema in the API's spec.
 | `ResultCounts` | `map[string]int` | The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items. |
 | `TotalItems`   | `int`            | The number of audit entries that match each filter.                                                                                                              |
 | `Writes`       | `int`            | The number of requests that change something (each method but GET) that match each filter but writes.                                                            |
-
-### SinkType
-
-A `string`, one of `webhook`, `syslog`.
 
 ### SinksResponse
 

@@ -473,13 +473,19 @@ type ControllerAudit struct {
 	Behind int `mapstructure:"behind" validate:"min=1" doc:"The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind."`
 }
 
-// AuditSink is one sink of controller.audit.sinks: its name, its type, and
-// the config block of its type.
+// AuditSink is one sink of controller.audit.sinks: its name, its type,
+// where it starts, the actions that it gets, and the config block of its
+// type.
 type AuditSink struct {
-	// Name names the sink and its consumer of the audit stream.
-	Name string `mapstructure:"name" validate:"required,nats_name" doc:"The name of the sink, which also names its consumer of the audit stream."`
+	// Name names the sink, its consumer of the audit stream and its
+	// reconciler.
+	Name string `mapstructure:"name" validate:"required,max=53" doc:"The name of the sink: lower case letters, digits and hyphens, at most 53. It also names its consumer of the audit stream, sink-<name>, and its reconciler, audit-sink-<name>."`
 	// Type is a registered sink type, such as webhook.
 	Type string `mapstructure:"type" validate:"required" doc:"The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension."`
+	// Start is where a new sink starts in the audit stream.
+	Start string `mapstructure:"start" validate:"required,oneof=new all" doc:"Where a new sink starts: new, the entries after the controller makes its consumer, or all, each entry that the audit stream still keeps. The consumer keeps its start, so a change of start changes only a new sink." choice:"no default: a sink is an item of a list"`
+	// Actions are the prefixes of the actions that the sink gets.
+	Actions []string `mapstructure:"actions" validate:"dive,required,max=128" doc:"The prefixes of the actions that the sink gets, such as agent. or PutNode. The action of an entry is its action, or the operation ID of a request through the API." choice:"empty gets each entry"`
 	// Config is the config block of the type.
 	Config map[string]any `mapstructure:"config" doc:"The settings of the type. The struct of the type gives its keys."`
 }

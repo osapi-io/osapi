@@ -50,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/sinks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -77,6 +78,7 @@ var users = map[string][]string{
 	"osapi":    nil,
 	"nonames":  {"$JS.API.CONSUMER.NAMES." + stream},
 	"nodelete": {"$JS.API.CONSUMER.DELETE." + stream + ".>"},
+	"noinfo":   {"$JS.API.CONSUMER.INFO." + stream + ".>"},
 }
 
 func TestSinkPublicTestSuite(t *testing.T) {
@@ -232,6 +234,19 @@ func (s *SinkPublicTestSuite) publish(
 	for i := range n {
 		e := audit.Change(context.Background(), audit.ActorSystem, "controller",
 			"cert.create", fmt.Sprintf("cert-%d", i), http.StatusOK, "")
+		s.Require().NoError(s.store.Write(context.Background(), e))
+	}
+}
+
+// publishAction writes n entries to the audit log, each with action and
+// the target <action>-<i>.
+func (s *SinkPublicTestSuite) publishAction(
+	action string,
+	n int,
+) {
+	for i := range n {
+		e := audit.Change(context.Background(), audit.ActorSystem, "controller",
+			action, fmt.Sprintf("%s-%d", action, i), http.StatusOK, "")
 		s.Require().NoError(s.store.Write(context.Background(), e))
 	}
 }
@@ -457,6 +472,84 @@ func (s *SinkPublicTestSuite) TestStart() {
 				s.Require().NoError(second.Start(context.Background()))
 				second.Stop()
 				s.Equal(50, s.consumer("logs").MaxAckPending)
+			},
+		},
+		{
+			name: "when a sink starts at new it gets only the entries after its consumer is made",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), ok)
+				s.publish(5)
+				spec := h.spec("siem")
+				spec.Start = sinks.StartNew
+				r := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Equal(jetstream.DeliverNewPolicy, s.consumer("siem").DeliverPolicy)
+				s.publish(3)
+
+				s.Eventually(
+					func() bool { return len(h.seqs()) == 3 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				s.Equal([]uint64{6, 7, 8}, h.seqs())
+			},
+		},
+		{
+			name: "when the start of a sink with a consumer changes the consumer keeps its start",
+			run: func(*gomock.Controller) {
+				spec := newSyslogServer(s.T(), false).spec("logs")
+				spec.Start = sinks.StartAll
+				first := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(first.Start(context.Background()))
+				first.Stop()
+
+				spec.Start = sinks.StartNew
+				second := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(second.Start(context.Background()))
+				second.Stop()
+				s.Equal(jetstream.DeliverAllPolicy, s.consumer("logs").DeliverPolicy)
+			},
+		},
+		{
+			name: "when the consumer of a sink does not read Start fails",
+			run: func(*gomock.Controller) {
+				spec := newSyslogServer(s.T(), false).spec("logs")
+				first := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(first.Start(context.Background()))
+				first.Stop()
+
+				r := s.runnerOn(s.client("noinfo"), state, settings(spec), nil, nil, nil)
+				err := r.Start(context.Background())
+				s.Require().Error(err)
+				s.Contains(err.Error(), "make the consumer of the audit sink logs")
+			},
+		},
+		{
+			name: "when a sink filters by action it gets only those entries, and its position passes the others",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), ok)
+				spec := h.spec("siem")
+				spec.Actions = []string{"agent.", "jointoken.create"}
+				r := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.publish(2)
+				s.Eventually(func() bool {
+					status, err := r.Status(context.Background())
+					return err == nil && status[0].Position == 2
+				}, 10*time.Second, 20*time.Millisecond)
+				s.Empty(h.taken())
+
+				s.publishAction("agent.admit", 1)
+				s.publish(1)
+				s.publishAction("jointoken.create", 1)
+				s.Eventually(
+					func() bool { return len(h.seqs()) == 2 },
+					10*time.Second,
+					20*time.Millisecond,
+				)
+				s.Equal([]uint64{3, 5}, h.seqs())
 			},
 		},
 		{
@@ -921,6 +1014,124 @@ func failures(
 	return sum
 }
 
+func (s *SinkPublicTestSuite) TestSteps() {
+	tests := []struct {
+		name string
+		// run starts what the row needs, and checks it.
+		run func(ctrl *gomock.Controller)
+	}{
+		{
+			name: "when the config has sinks each is a reconciler in each controller, with no pause",
+			run: func(*gomock.Controller) {
+				r := s.runner(settings(newSyslogServer(s.T(), false).spec("logs"),
+					newHookServer(s.T(), ok).spec("siem")), nil, nil, nil)
+				steps := r.Steps()
+				names := make([]string, 0, len(steps))
+				for d := range steps {
+					names = append(names, d.Name)
+					s.Equal(reconciler.ModeEach, d.Mode)
+					s.Equal(reconciler.ProcessController, d.Process)
+					s.True(d.NoPause)
+					s.Equal("AuditSink", d.Kind)
+					s.Equal(10*time.Second, d.Deadline)
+				}
+				slices.Sort(names)
+				s.Equal([]string{"audit-sink-logs", "audit-sink-siem"}, names)
+			},
+		},
+		{
+			name: "when the consumer of a sink is gone its reconciler makes it again and writes audit_sink.create",
+			run: func(ctrl *gomock.Controller) {
+				w := mocks.NewMockWriter(ctrl)
+				w.EXPECT().
+					Write(gomock.Any(), audittest.Action("audit_sink.create")).
+					Times(2).
+					Return(nil)
+				r := s.runner(settings(newSyslogServer(s.T(), false).spec("logs")), w, nil, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Require().NoError(s.nc.ConsumerDelete(context.Background(), stream, "sink-logs"))
+
+				for _, step := range r.Steps() {
+					s.NoError(step(context.Background()))
+				}
+				s.NotNil(s.consumer("logs"))
+			},
+		},
+		{
+			name: "when a delivery failed the reconciler reports the entries and the tries, until one succeeds",
+			run: func(*gomock.Controller) {
+				var fail atomic.Bool
+				fail.Store(true)
+				h := newHookServer(s.T(), func(int) int {
+					if fail.Load() {
+						return http.StatusServiceUnavailable
+					}
+					return http.StatusOK
+				})
+				r := s.runner(settings(h.spec("siem")), nil, nil, nil)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.publish(1)
+				var step reconciler.Step
+				for _, st := range r.Steps() {
+					step = st
+				}
+				s.Eventually(func() bool {
+					err := step(context.Background())
+					return err != nil && strings.Contains(err.Error(),
+						"the delivery of entries 1 to 1 failed 2 times: post to")
+				}, 10*time.Second, 20*time.Millisecond)
+				s.ErrorContains(step(context.Background()), "503 Service Unavailable")
+
+				fail.Store(false)
+				s.Eventually(func() bool { return step(context.Background()) == nil },
+					10*time.Second, 20*time.Millisecond)
+			},
+		},
+		{
+			name: "when the consumer of a sink does not read its reconciler says so",
+			run: func(*gomock.Controller) {
+				spec := newSyslogServer(s.T(), false).spec("logs")
+				first := s.runner(settings(spec), nil, nil, nil)
+				s.Require().NoError(first.Start(context.Background()))
+				first.Stop()
+
+				r := s.runnerOn(s.client("noinfo"), state, settings(spec), nil, nil, nil)
+				for _, step := range r.Steps() {
+					s.ErrorContains(
+						step(context.Background()),
+						"the consumer of the audit sink logs",
+					)
+				}
+			},
+		},
+		{
+			name: "when the runner did not start its reconciler starts no delivery",
+			run: func(*gomock.Controller) {
+				h := newHookServer(s.T(), ok)
+				first := s.runner(settings(h.spec("siem")), nil, nil, nil)
+				s.Require().NoError(first.Start(context.Background()))
+				first.Stop()
+
+				r := s.runner(settings(h.spec("siem")), nil, nil, nil)
+				s.publish(1)
+				for _, step := range r.Steps() {
+					s.NoError(step(context.Background()))
+				}
+				time.Sleep(300 * time.Millisecond)
+				s.Empty(h.taken())
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.run(gomock.NewController(s.T()))
+		})
+	}
+}
+
 func (s *SinkPublicTestSuite) TestStatus() {
 	tests := []struct {
 		name string
@@ -949,6 +1160,7 @@ func (s *SinkPublicTestSuite) TestStatus() {
 				s.Require().NoError(err)
 				s.Equal("logs", status[0].Name)
 				s.Equal("syslog", status[0].Type)
+				s.Equal("audit-sink-logs", status[0].Reconciler)
 				s.Equal(spec.Config["address"], status[0].Destination)
 				s.Equal(uint64(0), status[0].Position)
 				s.Equal(uint64(4), status[0].Backlog)

@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -139,6 +141,8 @@ type Status struct {
 	// Destination is where the sink sends, from its type, such as the URL
 	// of a webhook with no query.
 	Destination string
+	// Reconciler is the reconciler of the sink, audit-sink-<name>.
+	Reconciler string
 	// Position is the stream sequence of the last entry that the sink took.
 	Position uint64
 	// Backlog is the number of entries that the sink did not take yet.
@@ -159,13 +163,80 @@ type record struct {
 	ErrorAt     time.Time `json:"error_at,omitzero"`
 }
 
-// delivery is one sink of the config: its name, its type, and the sender
-// that its type opened.
+// delivery is one sink of the config: its name, its type, where it starts,
+// the prefixes of the actions that it gets, and the sender that its type
+// opened. It also holds the error of its last try in this controller, which
+// its reconciler reports.
 type delivery struct {
 	name        string
 	typ         string
 	destination string
+	start       string
+	actions     []string
 	send        func(ctx context.Context, batch []sink.Entry) error
+
+	// once starts the delivery one time, from Start or the reconciler.
+	once sync.Once
+	// mu holds failed, the error of the last try, or nil after a try that
+	// the sink took.
+	mu     sync.Mutex
+	failed error
+}
+
+// fail records the result err of the n-th try of the entries first to last.
+func (s *delivery) fail(
+	first uint64,
+	last uint64,
+	n int,
+	err error,
+) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failed = nil
+	if err != nil {
+		s.failed = fmt.Errorf(
+			"the delivery of entries %d to %d failed %d times: %w",
+			first,
+			last,
+			n,
+			err,
+		)
+	}
+}
+
+// failure is the error of the last try, or nil.
+func (s *delivery) failure() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.failed
+}
+
+// wants is whether the sink gets an entry with action: each entry when it
+// has no prefix, else an action that starts with one of them.
+func (s *delivery) wants(
+	action string,
+) bool {
+	return len(s.actions) == 0 || slices.ContainsFunc(s.actions, func(p string) bool {
+		return strings.HasPrefix(action, p)
+	})
+}
+
+// The starts of a sink: the entries that come after its consumer is made,
+// or each entry that the audit stream keeps.
+const (
+	StartNew = "new"
+	StartAll = "all"
+)
+
+// reconcilerPrefix starts the name of the reconciler of each sink.
+const reconcilerPrefix = "audit-sink-"
+
+// ReconcilerName is the name of the reconciler of the sink name.
+func ReconcilerName(
+	name string,
+) string {
+	return reconcilerPrefix + name
 }
 
 // Runner delivers the audit log to each sink, from the consumer of the sink.
@@ -185,6 +256,9 @@ type Runner struct {
 	mu   sync.Mutex
 	prev []job.Condition
 
+	// run is the context of the deliveries, which Start makes and Stop
+	// ends.
+	run  context.Context
 	stop context.CancelFunc
 	done sync.WaitGroup
 }
@@ -252,10 +326,8 @@ func (r *Runner) sinkOf(
 	}
 
 	return &delivery{
-		name:        spec.Name,
-		typ:         spec.Type,
-		destination: out.Destination,
-		send:        out.Send,
+		name: spec.Name, typ: spec.Type, destination: out.Destination,
+		start: spec.Start, actions: spec.Actions, send: out.Send,
 	}, nil
 }
 
@@ -334,7 +406,7 @@ func (r *Runner) consumerConfig(
 	return jetstream.ConsumerConfig{
 		Durable:        consumerName(s.name),
 		Description:    "The position of the audit sink " + s.name,
-		DeliverPolicy:  jetstream.DeliverAllPolicy,
+		DeliverPolicy:  deliverPolicy(s.start),
 		AckPolicy:      jetstream.AckAllPolicy,
 		AckWait:        2 * r.timeout,
 		MaxDeliver:     -1,
@@ -344,6 +416,18 @@ func (r *Runner) consumerConfig(
 		PriorityGroups: []string{group},
 		PinnedTTL:      3 * r.timeout,
 	}
+}
+
+// deliverPolicy is the policy of a consumer of a sink that starts at start:
+// the entries after the consumer is made, or each entry of the stream.
+func deliverPolicy(
+	start string,
+) jetstream.DeliverPolicy {
+	if start == StartNew {
+		return jetstream.DeliverNewPolicy
+	}
+
+	return jetstream.DeliverAllPolicy
 }
 
 // Start makes or updates the consumer of each sink, deletes the consumer of
@@ -356,13 +440,79 @@ func (r *Runner) Start(
 		return err
 	}
 	// The deliveries outlive the ctx of the start: only Stop ends them.
-	run, stop := context.WithCancel(context.WithoutCancel(ctx))
-	r.stop = stop
+	r.run, r.stop = context.WithCancel(context.WithoutCancel(ctx))
 	for _, s := range r.sinks {
-		r.done.Go(func() { r.follow(run, s) })
+		r.begin(s)
 	}
 
 	return nil
+}
+
+// begin starts the delivery to s one time, after Start.
+func (r *Runner) begin(
+	s *delivery,
+) {
+	if r.run == nil {
+		return
+	}
+	s.once.Do(func() { r.done.Go(func() { r.follow(r.run, s) }) })
+}
+
+// Steps are the reconciler of each sink, audit-sink-<name>, with its step.
+// It runs in each controller, each 10 seconds: it makes the consumer of the
+// sink again when it is gone, starts the delivery in this controller, and
+// reports the error of the last try. A pause would stop no delivery, so the
+// reconciler has none.
+func (r *Runner) Steps() map[*reconciler.Definition]reconciler.Step {
+	out := make(map[*reconciler.Definition]reconciler.Step, len(r.sinks))
+	for _, s := range r.sinks {
+		d := reconciler.Define(
+			ReconcilerName(s.name),
+			"Keeps the consumer of the audit sink "+s.name+" and its delivery, and reports "+
+				"the error of its last try.",
+			reconciler.RunStep,
+			reconciler.Kind("AuditSink"),
+			reconciler.Every(10*time.Second),
+			reconciler.Each(),
+			reconciler.NoPause(),
+			reconciler.Deadline(10*time.Second),
+		)
+		out[d] = func(ctx context.Context) error { return r.keep(ctx, s) }
+	}
+
+	return out
+}
+
+// keep is one run of the reconciler of s: the consumer of s, made again
+// with its entry when it is gone, the delivery, and the error of its last
+// try.
+func (r *Runner) keep(
+	ctx context.Context,
+	s *delivery,
+) error {
+	_, err := r.opts.NATS.ConsumerInfo(ctx, r.opts.Stream, consumerName(s.name))
+	if errors.Is(err, jetstream.ErrConsumerNotFound) {
+		err = r.create(ctx, s)
+	}
+	if err != nil {
+		return fmt.Errorf("the consumer of the audit sink %s: %w", s.name, err)
+	}
+	r.begin(s)
+
+	return s.failure()
+}
+
+// create makes the consumer of s, with the entry audit_sink.create.
+func (r *Runner) create(
+	ctx context.Context,
+	s *delivery,
+) error {
+	err := r.opts.NATS.ConsumerCreateOrUpdate(ctx, r.opts.Stream, r.consumerConfig(s))
+	r.record(ctx, actionCreate, s.name, map[string]string{
+		"type": s.typ, "destination": s.destination,
+	}, err)
+
+	return err
 }
 
 // Stop ends each delivery, and returns when each has ended. NATS gives a
@@ -392,11 +542,11 @@ func (r *Runner) ensure(
 	}
 	for _, s := range r.sinks {
 		name := consumerName(s.name)
-		err := r.opts.NATS.ConsumerCreateOrUpdate(ctx, r.opts.Stream, r.consumerConfig(s))
-		if !existing[name] {
-			r.record(ctx, actionCreate, s.name, map[string]string{
-				"type": s.typ, "destination": s.destination,
-			}, err)
+		var err error
+		if existing[name] {
+			err = r.update(ctx, s)
+		} else {
+			err = r.create(ctx, s)
 		}
 		if err != nil {
 			return fmt.Errorf("make the consumer of the audit sink %s: %w", s.name, err)
@@ -412,6 +562,23 @@ func (r *Runner) ensure(
 	}
 
 	return nil
+}
+
+// update updates the consumer of s with its config. NATS refuses a change
+// of the start of a consumer, so the consumer keeps the start that it was
+// made with: start changes only a new sink.
+func (r *Runner) update(
+	ctx context.Context,
+	s *delivery,
+) error {
+	info, err := r.opts.NATS.ConsumerInfo(ctx, r.opts.Stream, consumerName(s.name))
+	if err != nil {
+		return err
+	}
+	cfg := r.consumerConfig(s)
+	cfg.DeliverPolicy = info.Config.DeliverPolicy
+
+	return r.opts.NATS.ConsumerCreateOrUpdate(ctx, r.opts.Stream, cfg)
 }
 
 // record writes the audit entry of action on the sink name, with summary
@@ -500,11 +667,17 @@ func (r *Runner) deliver(
 	}
 	for attempt := 1; ; attempt++ {
 		hold()
-		err := r.attempt(ctx, s, items, first, last, attempt)
-		if ctx.Err() != nil {
-			return
+		var err error
+		// A batch that the filter left empty sends nothing: its ack moves
+		// the position past it.
+		if len(items) > 0 {
+			err = r.attempt(ctx, s, items, first, last, attempt)
+			if ctx.Err() != nil {
+				return
+			}
+			s.fail(first, last, attempt, err)
+			r.note(ctx, s.name, err)
 		}
-		r.note(ctx, s.name, err)
 		if err == nil {
 			// With the ack policy all, the ack of the last entry acks the
 			// batch.
@@ -592,19 +765,17 @@ func (r *Runner) attempt(
 		), //nolint:gosec // a sequence fits an int64
 		attribute.Int("osapi.audit.attempt", n),
 	)
-	var err error
-	if len(items) > 0 {
-		ctx, cancel := context.WithTimeout(ctx, r.timeout)
-		err = s.send(ctx, items)
-		cancel()
-	}
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	err := s.send(ctx, items)
+	cancel()
 
 	return opspan.End(span, err)
 }
 
-// items are the entries of msgs as the sink gets them, with the stream
-// sequence of the first and the last. An entry that does not parse is
-// left out, with a warning: the ack of the batch covers it.
+// items are the entries of msgs that the filter of s lets through, as the
+// sink gets them, with the stream sequence of the first and the last of
+// msgs. An entry that the filter leaves out, or that does not parse, with a
+// warning, is not an item: the ack of the batch covers it.
 func (r *Runner) items(
 	s *delivery,
 	msgs []jetstream.Msg,
@@ -628,11 +799,13 @@ func (r *Runner) items(
 
 			continue
 		}
+		action := cmp.Or(e.Action, e.OperationID)
+		if !s.wants(action) {
+			continue
+		}
 		//nolint:errcheck // an entry that parsed marshals
 		data, _ := json.Marshal(wire{Entry: e, Seq: seq})
-		out = append(out, sink.Entry{
-			Seq: seq, Time: e.Timestamp, Action: cmp.Or(e.Action, e.OperationID), JSON: data,
-		})
+		out = append(out, sink.Entry{Seq: seq, Time: e.Timestamp, Action: action, JSON: data})
 	}
 
 	return out, first, last
@@ -739,7 +912,8 @@ func (r *Runner) Status(
 		}
 		out = append(out, Status{
 			Name: s.name, Type: s.typ, Destination: s.destination,
-			Position: info.AckFloor.Stream, Backlog: backlog(info),
+			Reconciler: ReconcilerName(s.name),
+			Position:   info.AckFloor.Stream, Backlog: backlog(info),
 			DeliveredAt: rec.DeliveredAt, Error: rec.Error, ErrorAt: rec.ErrorAt,
 		})
 	}

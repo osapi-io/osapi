@@ -220,7 +220,7 @@ func Sinks(
 	out := SinksResponse{Items: make([]Sink, 0, len(statuses)), TotalItems: len(statuses)}
 	for _, st := range statuses {
 		out.Items = append(out.Items, Sink{
-			Name: st.Name, Type: SinkType(st.Type), Destination: st.Destination,
+			Name: st.Name, Type: st.Type, Destination: st.Destination, Reconciler: st.Reconciler,
 			Position: st.Position, Backlog: st.Backlog,
 			DeliveredAt: st.DeliveredAt, Error: st.Error, ErrorAt: st.ErrorAt,
 		})

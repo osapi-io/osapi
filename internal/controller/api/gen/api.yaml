@@ -15386,7 +15386,7 @@ components:
           format: date-time
           type: string
         destination:
-          description: 'Where the sink sends: the URL of a webhook with no user and no query, or the address of a syslog server.'
+          description: Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook.
           example: https://siem.example.com/osapi
           type: string
         error:
@@ -15406,12 +15406,19 @@ components:
           description: The seq of the last entry of the audit stream that the sink took, 0 before its first.
           example: 1287
           type: integer
+        reconciler:
+          description: The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop.
+          example: audit-sink-siem
+          type: string
         type:
-          $ref: '#/components/schemas/SinkType'
+          description: 'The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay.'
+          example: webhook
+          type: string
       required:
         - name
         - type
         - destination
+        - reconciler
         - position
         - backlog
       type: object
@@ -15464,11 +15471,6 @@ components:
         - result_counts
         - items
       type: object
-    SinkType:
-      enum:
-        - webhook
-        - syslog
-      type: string
     SinksResponse:
       properties:
         items:

@@ -688,8 +688,9 @@ func (s *MethodsPublicTestSuite) TestSinks() {
 				s.sinks.EXPECT().Status(gomock.Any()).Return([]sinks.Status{
 					{
 						Name:        "siem",
-						Type:        "webhook",
+						Type:        "acme.relay",
 						Destination: "https://siem.example.com/osapi",
+						Reconciler:  "audit-sink-siem",
 						Position:    12,
 						DeliveredAt: delivered,
 					},
@@ -708,12 +709,13 @@ func (s *MethodsPublicTestSuite) TestSinks() {
 				s.Equal(2, got.TotalItems)
 				s.Equal(audit.Sink{
 					Name:        "siem",
-					Type:        audit.SinkWebhook,
+					Type:        "acme.relay",
 					Destination: "https://siem.example.com/osapi",
+					Reconciler:  "audit-sink-siem",
 					Position:    12,
 					DeliveredAt: delivered,
 				}, got.Items[0])
-				s.Equal(audit.SinkSyslog, got.Items[1].Type)
+				s.Equal("syslog", got.Items[1].Type)
 				s.Equal(uint64(7), got.Items[1].Backlog)
 				s.Equal("connect to syslog.example.com:6514: refused", got.Items[1].Error)
 				s.Equal(delivered, got.Items[1].ErrorAt)
@@ -864,13 +866,15 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 						Name:        "logs",
 						Type:        "syslog",
 						Destination: "syslog.example.com:6514",
+						Reconciler:  "audit-sink-logs",
 						Position:    3,
 					},
 				}, nil)
 			},
 			wantCode: http.StatusOK,
 			wantBody: `{"total_items":1,"items":[{"name":"logs","type":"syslog",` +
-				`"destination":"syslog.example.com:6514","position":3,"backlog":0}]}`,
+				`"destination":"syslog.example.com:6514","reconciler":"audit-sink-logs",` +
+				`"position":3,"backlog":0}]}`,
 		},
 		{
 			name:     "when the token lacks audit:read, sinks is a 403",

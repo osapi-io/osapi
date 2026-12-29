@@ -34,13 +34,15 @@ var (
 		TotalItems: 2,
 		Items: []Sink{
 			{
-				Name: "siem", Type: SinkWebhook, Destination: "https://siem.example.com/osapi",
-				Position: 1287, Backlog: 0,
+				Name: "siem", Type: "webhook", Destination: "https://siem.example.com/osapi",
+				Reconciler: "audit-sink-siem",
+				Position:   1287, Backlog: 0,
 				DeliveredAt: time.Date(2026, time.January, 15, 9, 58, 13, 0, time.UTC),
 			},
 			{
-				Name: "logs", Type: SinkSyslog, Destination: "syslog.example.com:6514",
-				Position: 1040, Backlog: 247,
+				Name: "logs", Type: "syslog", Destination: "syslog.example.com:6514",
+				Reconciler: "audit-sink-logs",
+				Position:   1040, Backlog: 247,
 				DeliveredAt: time.Date(2026, time.January, 15, 9, 41, 2, 0, time.UTC),
 				Error:       "connect to syslog.example.com:6514: connection refused",
 				ErrorAt:     time.Date(2026, time.January, 15, 9, 58, 10, 0, time.UTC),

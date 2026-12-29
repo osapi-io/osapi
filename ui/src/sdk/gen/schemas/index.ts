@@ -484,7 +484,6 @@ export * from './serviceUpdateResponse';
 export * from './signal';
 export * from './signatureRequest';
 export * from './sinksResponse';
-export * from './sinkType';
 export * from './spanStatus';
 export * from './staleDeployment';
 export * from './staleDeploymentsResponse';

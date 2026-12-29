@@ -94,16 +94,27 @@ func auditSinkScenarios() []scenario {
 					map[string]any{
 						"name":   "int-syslog",
 						"type":   "syslog",
+						"start":  "all",
 						"config": map[string]any{"address": syslogReceiver()},
 					},
 					map[string]any{
-						"name": "int-down", "type": "syslog",
+						"name": "int-down", "type": "syslog", "start": "all",
 						"config": map[string]any{"address": downSink},
+					},
+					// The filter leaves out each entry of the start but the
+					// make of the consumers, audit_sink.create.
+					map[string]any{
+						"name": "int-filter", "type": "syslog", "start": "all",
+						"actions": []any{"audit_sink."},
+						"config":  map[string]any{"address": syslogReceiver()},
 					},
 					func() map[string]any {
 						url, ca := otlpReceiver()
 						return map[string]any{
-							"name": "int-otlp", "type": "otlp", "config": map[string]any{
+							"name":  "int-otlp",
+							"type":  "otlp",
+							"start": "new",
+							"config": map[string]any{
 								"url": url, "protocol": "http",
 								"tls": map[string]any{"ca_file": ca},
 							},
@@ -130,10 +141,49 @@ func auditSinkScenarios() []scenario {
 						{path: "items[name=int-otlp].type", op: "==", want: "otlp"},
 						{path: "items[name=int-otlp].delivered_at", op: "nonempty"},
 						{path: "items[name=int-otlp].position", op: "!=", want: "0"},
-						{path: "total_items", op: "==", want: "3"},
+						{
+							path: "items[name=int-down].reconciler",
+							op:   "==",
+							want: "audit-sink-int-down",
+						},
+						{path: "items[name=int-filter].delivered_at", op: "nonempty"},
+						{path: "items[name=int-filter].backlog", op: "==", want: "0"},
+						{path: "total_items", op: "==", want: "4"},
 					},
 					wait:  time.Minute,
 					pause: 2 * time.Second,
+				},
+				{
+					name: "the reconciler of the sink that is down has the error of its delivery",
+					on:   onFixture,
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"audit-sink-int-down",
+						"--json",
+					},
+					checks: []check{
+						{path: "name", op: "==", want: "audit-sink-int-down"},
+						{path: "kind", op: "==", want: "AuditSink"},
+						{path: "last_error", op: "contains", want: "connect to " + downSink},
+					},
+					wait:  time.Minute,
+					pause: 2 * time.Second,
+				},
+				{
+					name: "the reconcilers list each sink",
+					on:   onFixture,
+					cli:  []string{"client", "reconciler", "list", "--json"},
+					checks: []check{
+						{
+							path: "items[name=audit-sink-int-syslog].kind",
+							op:   "==",
+							want: "AuditSink",
+						},
+						{path: "items[name=audit-sink-int-otlp].kind", op: "==", want: "AuditSink"},
+					},
 				},
 				{
 					name: "health status has the condition of the sink that is down",

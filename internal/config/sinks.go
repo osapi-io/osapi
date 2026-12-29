@@ -30,11 +30,20 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"github.com/osapi-io/osapi/internal/audit/sink"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 )
 
 // sinksKey is the config key of the sinks of the audit log.
 const sinksKey = "controller.audit.sinks"
+
+// sinkName is the name of a sink, which the name of its reconciler,
+// audit-sink-<name>, keeps.
+var sinkName = pattern.New(`^[a-z][a-z0-9-]*$`)
+
+// actionPrefix is a prefix of the action of an entry, such as agent. or
+// PutNode.
+var actionPrefix = pattern.New(`^[A-Za-z0-9._-]+$`)
 
 // sinkProblems are the problems of each sink of c: two sinks with one name,
 // a sink with no audit stream to read, a type that the build does not
@@ -61,6 +70,28 @@ func sinkProblems(
 	}
 	names := map[string]int{}
 	for i, s := range c.Controller.Audit.Sinks {
+		if s.Name != "" && !sinkName.MatchString(s.Name) {
+			add(i, ".name", fmt.Sprintf(
+				"is %q: a name is lower case letters, digits and hyphens, and starts with a letter, "+
+					"because it names the reconciler of the sink",
+				s.Name,
+			))
+		}
+		prefixes := map[string]bool{}
+		for k, p := range s.Actions {
+			switch {
+			case p != "" && !actionPrefix.MatchString(p):
+				add(i, fmt.Sprintf(".actions[%d]", k), fmt.Sprintf(
+					"is %q: a prefix of an action is letters, digits, ., _ and -", p))
+			case prefixes[p]:
+				add(
+					i,
+					fmt.Sprintf(".actions[%d]", k),
+					fmt.Sprintf("is %q again: give each prefix once", p),
+				)
+			}
+			prefixes[p] = true
+		}
 		if j, ok := names[s.Name]; ok {
 			add(
 				i,

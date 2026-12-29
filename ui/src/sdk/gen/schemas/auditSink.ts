@@ -4,14 +4,13 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
-import type { SinkType } from './sinkType';
 
 export interface AuditSink {
   /** The entries of the audit stream that the sink did not take yet. */
   backlog: number;
   /** When the sink took its last delivery. Absent before its first. */
   delivered_at?: string;
-  /** Where the sink sends: the URL of a webhook with no user and no query, or the address of a syslog server. */
+  /** Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook. */
   destination: string;
   /** The error of the last delivery to the sink that failed. Absent when none failed. */
   error?: string;
@@ -21,5 +20,8 @@ export interface AuditSink {
   name: string;
   /** The seq of the last entry of the audit stream that the sink took, 0 before its first. */
   position: number;
-  type: SinkType;
+  /** The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop. */
+  reconciler: string;
+  /** The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay. */
+  type: string;
 }

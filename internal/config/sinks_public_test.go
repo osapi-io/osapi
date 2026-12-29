@@ -73,13 +73,14 @@ func (s *SinksPublicTestSuite) sinkProblems(
 
 func (s *SinksPublicTestSuite) TestSinkProblems() {
 	webhook := func(cfg map[string]any) config.AuditSink {
-		return config.AuditSink{Name: "siem", Type: "webhook", Config: cfg}
+		return config.AuditSink{Name: "siem", Type: "webhook", Start: "new", Config: cfg}
 	}
 	hook := map[string]any{
 		"url": "https://siem.example.com/osapi", "secret": "secret://default/audit-hook",
 	}
 	syslog := config.AuditSink{
-		Name: "logs", Type: "syslog", Config: map[string]any{"address": "syslog.example.com:6514"},
+		Name: "logs", Type: "syslog", Start: "all",
+		Config: map[string]any{"address": "syslog.example.com:6514"},
 	}
 	key := func(suffix string) string { return "controller.audit.sinks[0]" + suffix }
 	tests := []struct {
@@ -117,7 +118,7 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		},
 		{
 			name:   "when a sink has a type that the build does not have it names the types",
-			sinks:  []config.AuditSink{{Name: "elk", Type: "acme.elk"}},
+			sinks:  []config.AuditSink{{Name: "elk", Type: "acme.elk", Start: "new"}},
 			stream: "AUDIT",
 			want: []config.Problem{
 				{
@@ -130,7 +131,7 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		{
 			name: "when a config block has a key that its type does not have it names the key",
 			sinks: []config.AuditSink{{
-				Name: "logs", Type: "syslog",
+				Name: "logs", Type: "syslog", Start: "new",
 				Config: map[string]any{"address": "syslog.example.com:6514", "url": "https://x"},
 			}},
 			stream: "AUDIT",
@@ -211,7 +212,7 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		{
 			name: "when a list of a config block has a reference to a vault that is not there it says so",
 			sinks: []config.AuditSink{{
-				Name: "logs", Type: "syslog", Config: map[string]any{
+				Name: "logs", Type: "syslog", Start: "new", Config: map[string]any{
 					"address": "syslog.example.com:6514", "extra": []any{"secret://other/x", 1},
 				},
 			}},
@@ -230,7 +231,7 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		},
 		{
 			name:   "when a sink has no type only the rule of the type says so",
-			sinks:  []config.AuditSink{{Name: "logs"}},
+			sinks:  []config.AuditSink{{Name: "logs", Start: "new"}},
 			stream: "AUDIT",
 			want: []config.Problem{{
 				Rule: config.RuleValue, Key: key(".type"), Message: `breaks its rule "required"`,
@@ -238,10 +239,12 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		},
 		{
 			name: "when an OTLP sink has a header that is a value and an HTTP URL each is refused",
-			sinks: []config.AuditSink{{Name: "otel", Type: "otlp", Config: map[string]any{
-				"url": "http://otel.example.com/v1/logs", "protocol": "http",
-				"headers": map[string]any{"authorization": "Bearer abc"},
-			}}},
+			sinks: []config.AuditSink{
+				{Name: "otel", Type: "otlp", Start: "new", Config: map[string]any{
+					"url": "http://otel.example.com/v1/logs", "protocol": "http",
+					"headers": map[string]any{"authorization": "Bearer abc"},
+				}},
+			},
 			stream: "AUDIT",
 			want: []config.Problem{
 				{
@@ -249,7 +252,8 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 					Message: "url is not an https:// URL: an OTLP sink sends the log only over TLS",
 				},
 				{
-					Rule: config.RuleSink, Key: key(".config"),
+					Rule: config.RuleSink,
+					Key:  key(".config"),
 					Message: "headers.authorization is not a reference: give secret://<vault>/<key>, " +
 						"so that the value is in a vault and not in the config file",
 				},
@@ -257,12 +261,71 @@ func (s *SinksPublicTestSuite) TestSinkProblems() {
 		},
 		{
 			name:   "when a syslog sink has no address the rule says so",
-			sinks:  []config.AuditSink{{Name: "logs", Type: "syslog"}},
+			sinks:  []config.AuditSink{{Name: "logs", Type: "syslog", Start: "new"}},
 			stream: "AUDIT",
 			want: []config.Problem{{
 				Rule: config.RuleSink, Key: key(".config.address"),
 				Message: `breaks its rule "required"`,
 			}},
+		},
+		{
+			name: "when a name has a capital and the start is not one, each is refused",
+			sinks: []config.AuditSink{func() config.AuditSink {
+				x := syslog
+				x.Name, x.Start = "Logs_1", "oldest"
+				return x
+			}()},
+			stream: "AUDIT",
+			want: []config.Problem{
+				{
+					Rule: config.RuleValue, Key: key(".start"),
+					Message: `breaks its rule "oneof=new all"`,
+				},
+				{
+					Rule: config.RuleSink,
+					Key:  key(".name"),
+					Message: `is "Logs_1": a name is lower case letters, digits and hyphens, and starts ` +
+						"with a letter, because it names the reconciler of the sink",
+				},
+			},
+		},
+		{
+			name: "when a sink has no start the rule says so",
+			sinks: []config.AuditSink{
+				func() config.AuditSink { x := syslog; x.Start = ""; return x }(),
+			},
+			stream: "AUDIT",
+			want: []config.Problem{{
+				Rule: config.RuleValue, Key: key(".start"), Message: `breaks its rule "required"`,
+			}},
+		},
+		{
+			name: "when a prefix of the actions is not one, or is there twice, each is refused",
+			sinks: []config.AuditSink{func() config.AuditSink {
+				x := syslog
+				x.Actions = []string{"agent.", "agent *", "agent."}
+				return x
+			}()},
+			stream: "AUDIT",
+			want: []config.Problem{
+				{
+					Rule: config.RuleSink, Key: key(".actions[1]"),
+					Message: `is "agent *": a prefix of an action is letters, digits, ., _ and -`,
+				},
+				{
+					Rule: config.RuleSink, Key: key(".actions[2]"),
+					Message: `is "agent." again: give each prefix once`,
+				},
+			},
+		},
+		{
+			name: "when the prefixes of the actions are valid there is no problem",
+			sinks: []config.AuditSink{func() config.AuditSink {
+				x := syslog
+				x.Actions = []string{"agent.", "PutNode", "jointoken.create"}
+				return x
+			}()},
+			stream: "AUDIT",
 		},
 		{
 			name:   "when a wait, the timeout and retry_min are 0 each is refused",
@@ -324,7 +387,7 @@ func (s *SinksPublicTestSuite) TestSinkKeys() {
 		{
 			name: "when a sink has a name its key is under the list",
 			key:  "controller.audit.sinks[].name",
-			want: "The name of the sink, which also names its consumer of the audit stream.",
+			want: "It also names its consumer of the audit stream, sink-<name>, and its reconciler",
 		},
 		{
 			name: "when a type has a TLS block its keys are under config, with the type",

@@ -95,7 +95,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleSink,
-		Requires: "Each sink of controller.audit.sinks has its own name, an audit log to push, nats.audit.stream, and a type of the build. Its config block has only the keys of its type, passes their rules and the check of the type, and each reference in it, secret://<vault>/<key>, names a vault of controller.secrets.vaults. A webhook has an https:// URL with no user and a secret that is a reference. The waits of the delivery, controller.audit.wait, timeout and retry_min, are above 0, and retry_max is not below retry_min.",
+		Requires: "Each sink of controller.audit.sinks has its own name of lower case letters, digits and hyphens, an audit log to push, nats.audit.stream, a type of the build, and a start, new or all. Each prefix of its actions is letters, digits, ., _ and -, once. Its config block has only the keys of its type, passes their rules and the check of the type, and each reference in it, secret://<vault>/<key>, names a vault of controller.secrets.vaults. A webhook has an https:// URL with no user and a secret that is a reference. The waits of the delivery, controller.audit.wait, timeout and retry_min, are above 0, and retry_max is not below retry_min.",
 		Fix:      "Correct the sink or the key that the message names. osapi config get --key controller.audit.sinks describes a sink and the config block of each type. Put a secret of a sink in a vault with osapi client secret create, and give its reference.",
 	},
 	{

@@ -164,10 +164,13 @@ osapi client audit export --json                # each entry, with no pages
 osapi client audit sink list --json             # each sink: position, backlog, last error
 ```
 
-The controller pushes each entry to the sinks of `controller.audit.sinks`, a
-webhook or a syslog server. `audit sink list` gives the position, the backlog
-and the last error of each sink. A sink with `controller.audit.behind` entries
-or more to send sets the condition `AuditSinkBehind` of the controller.
+The controller pushes each entry to the sinks of `controller.audit.sinks`: a
+webhook, a syslog server, an OTLP log receiver, or a sink type of an extension.
+`audit sink list` gives the position, the backlog, the last error and the
+reconciler of each sink. `reconciler get --name audit-sink-<name> --json` gives
+the loop of a sink, with its last error and its retries. A sink with
+`controller.audit.behind` entries or more to send sets the condition
+`AuditSinkBehind` of the controller.
 
 ## The timeline
 

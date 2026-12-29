@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -248,15 +249,18 @@ func newController(
 		return withLoops(subComponents(cfg), reconcilers.Loops())
 	}
 	hb := newHeartbeat(log, host, conn, o.version, subs, sinkConditions(sinks), cfg)
+	steps := map[*reconciler.Definition]reconciler.Step{
+		reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
+		reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
+		reconciler.Lookup(deadletters.Reconciler.Name()):         conn.Jobs.RecordDeadLetters,
+		reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
+	}
+	// Each sink of the audit log is a reconciler, audit-sink-<name>.
+	if sinks != nil {
+		maps.Copy(steps, sinks.Steps())
+	}
 	reconcilers, err = newReconcilers(
-		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
-		map[*reconciler.Definition]reconciler.Step{
-			reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
-			reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
-			reconciler.Lookup(deadletters.Reconciler.Name()):         conn.Jobs.RecordDeadLetters,
-			reconciler.Lookup(controllerheartbeat.Reconciler.Name()): hb.Write,
-		},
-		hb.Event,
+		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore, steps, hb.Event,
 	)
 	if err != nil {
 		return nil, err

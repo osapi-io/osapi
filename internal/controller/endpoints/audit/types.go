@@ -21,7 +21,6 @@
 package audit
 
 import (
-	"slices"
 	"time"
 
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -114,38 +113,18 @@ type HostSteps = struct {
 // SinksInput is the input of sinks, which has none.
 type SinksInput struct{}
 
-// SinkType is the type of a sink of the audit log.
-type SinkType string
-
-// The types of a sink.
-const (
-	// SinkWebhook posts each batch to an HTTPS URL, signed with its secret.
-	SinkWebhook SinkType = "webhook"
-	// SinkSyslog sends each entry to a syslog server as RFC 5424.
-	SinkSyslog SinkType = "syslog"
-)
-
-// Values are each type of a sink.
-func (SinkType) Values() []SinkType {
-	return []SinkType{SinkWebhook, SinkSyslog}
-}
-
-// Valid reports whether t is one of Values.
-func (t SinkType) Valid() bool {
-	return slices.Contains(t.Values(), t)
-}
-
 // Sink is the state of one sink of the audit log.
 type Sink struct {
 	_           struct{}  `title:"Audit sink" schema:"AuditSink"`
-	Name        string    `                                      json:"name"                  doc:"The name of the sink, from controller.audit.sinks."                                                       example:"siem"`
-	Type        SinkType  `                                      json:"type"                  doc:"The type of the sink: webhook or syslog."                                                                 example:"webhook"`
-	Destination string    `                                      json:"destination"           doc:"Where the sink sends: the URL of a webhook with no user and no query, or the address of a syslog server." example:"https://siem.example.com/osapi"`
-	Position    uint64    `                                      json:"position"              doc:"The seq of the last entry of the audit stream that the sink took, 0 before its first."                    example:"1287"`
-	Backlog     uint64    `                                      json:"backlog"               doc:"The entries of the audit stream that the sink did not take yet."                                          example:"0"`
-	DeliveredAt time.Time `                                      json:"delivered_at,omitzero" doc:"When the sink took its last delivery. Absent before its first."                                           example:"2026-12-29T10:00:00Z"`
-	Error       string    `                                      json:"error,omitempty"       doc:"The error of the last delivery to the sink that failed. Absent when none failed."                         example:"post to https://siem.example.com/osapi: the sink answered 503 Service Unavailable"`
-	ErrorAt     time.Time `                                      json:"error_at,omitzero"     doc:"When the last delivery to the sink failed. Absent when none failed."                                      example:"2026-12-29T09:58:00Z"`
+	Name        string    `                                      json:"name"                  doc:"The name of the sink, from controller.audit.sinks."                                                    example:"siem"`
+	Type        string    `                                      json:"type"                  doc:"The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay."         example:"webhook"`
+	Destination string    `                                      json:"destination"           doc:"Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook."       example:"https://siem.example.com/osapi"`
+	Reconciler  string    `                                      json:"reconciler"            doc:"The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop." example:"audit-sink-siem"`
+	Position    uint64    `                                      json:"position"              doc:"The seq of the last entry of the audit stream that the sink took, 0 before its first."                 example:"1287"`
+	Backlog     uint64    `                                      json:"backlog"               doc:"The entries of the audit stream that the sink did not take yet."                                       example:"0"`
+	DeliveredAt time.Time `                                      json:"delivered_at,omitzero" doc:"When the sink took its last delivery. Absent before its first."                                        example:"2026-12-29T10:00:00Z"`
+	Error       string    `                                      json:"error,omitempty"       doc:"The error of the last delivery to the sink that failed. Absent when none failed."                      example:"post to https://siem.example.com/osapi: the sink answered 503 Service Unavailable"`
+	ErrorAt     time.Time `                                      json:"error_at,omitzero"     doc:"When the last delivery to the sink failed. Absent when none failed."                                   example:"2026-12-29T09:58:00Z"`
 }
 
 // SinksResponse is each sink of the audit log, with its state.
