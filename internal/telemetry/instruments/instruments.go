@@ -115,7 +115,7 @@ var (
 		Kind:      KindCounter,
 		Component: componentController,
 		Labels:    []string{labelAuditSink},
-		Doc:       "Deliveries to a sink that failed, by sink. NATS gives the batch again after a wait.",
+		Doc:       "Deliveries to a sink that failed, by sink. The controller tries the batch again after a wait.",
 	}
 	JobsCreated = Instrument{
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
