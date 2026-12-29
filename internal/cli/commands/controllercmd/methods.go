@@ -27,14 +27,12 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
-// Start logs the config, with no secret in it, and warns of each key of the
-// file that osapi does not have. Then it starts the tracer, sets the
+// Start logs the config, with no secret in it. Then it starts the tracer, sets the
 // namespace of the job subjects and makes the components. The tracer stops
 // after them.
 func Start(
@@ -56,7 +54,6 @@ func Start(
 			strings.Join(c.API.Security.CORS.AllowOrigins, ","),
 		),
 	)
-	config.WarnUnknown(d.Logger, d.ConfigFile)
 
 	stop, err := d.Tracer(ctx, "osapi-controller")
 	if err != nil {

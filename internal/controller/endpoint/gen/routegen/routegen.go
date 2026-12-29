@@ -102,8 +102,10 @@ func Decoders(
 		body := []jen.Code{jen.Var().Id("in").Add(in.Clone())}
 		var path, query []reflect.StructField
 		var bodyField *reflect.StructField
-		hasBody, hasForm := false, false
+		hasBody, hasForm, hasDefault := false, false, false
 		for _, fld := range jsontag.Fields(m.In) {
+			_, d := fld.Tag.Lookup("default")
+			hasDefault = hasDefault || d && fld.Tag.Get("in") != "path"
 			switch fld.Tag.Get("in") {
 			case "path":
 				path = append(path, fld)
@@ -116,6 +118,9 @@ func Decoders(
 			default:
 				hasBody = true
 			}
+		}
+		if hasDefault {
+			body = append(body, check(jen.Qual(serverPath, "Defaults").Call(jen.Op("&").Id("in"))))
 		}
 		switch {
 		case hasForm:

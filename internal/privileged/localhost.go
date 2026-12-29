@@ -40,7 +40,7 @@ import (
 var getIdentity = identity.GetIdentity
 
 // localStateBucket is the bucket of the local state of the files that
-// LocalHost writes, in localstate.DefaultDir.
+// LocalHost writes, in localstate.Dir.
 const localStateBucket = "file-state"
 
 // LocalHost is this host for a command that runs as root before a broker
@@ -52,6 +52,7 @@ const localStateBucket = "file-state"
 // error: the records of the files need the key.
 func LocalHost(
 	log *slog.Logger,
+	execTimeout time.Duration,
 ) (host.Host, error) {
 	fs := osfs.NewWithNoIdm()
 	ident, err := getIdentity(fs, "")
@@ -66,8 +67,8 @@ func LocalHost(
 		MachineID:       func() string { return ident.MachineID },
 		Logger:          log,
 		FS:              fs,
-		Exec:            exec.New(log),
-		FileState:       localstate.New(fs, localstate.DefaultDir),
+		Exec:            exec.New(log, execTimeout),
+		FileState:       localstate.New(fs, localstate.Dir),
 		FileStateBucket: localStateBucket,
 		Now:             time.Now,
 	}

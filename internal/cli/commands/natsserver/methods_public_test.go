@@ -83,16 +83,6 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		validateFunc func(r startResult)
 	}{
 		{
-			name: "when the file has a key that osapi does not have, it warns of the key and starts",
-			validateFunc: func(r startResult) {
-				s.Require().NoError(r.err)
-				s.Equal(1, r.n)
-				s.Contains(r.log, "level=WARN")
-				s.Contains(r.log, "key=agent.nosuchkey")
-				s.Contains(r.log, "fix=\"Correct the name of the key, or remove it.")
-			},
-		},
-		{
 			name: "when it starts, systemd gets that NATS is ready",
 			validateFunc: func(r startResult) {
 				s.Require().NoError(r.err)

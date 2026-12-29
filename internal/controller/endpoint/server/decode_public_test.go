@@ -382,6 +382,47 @@ func (s *ServerPublicTestSuite) TestBody() {
 	}
 }
 
+func (s *ServerPublicTestSuite) TestDefaults() {
+	type page struct {
+		Key    string `json:"key"    in:"path"  default:"k"`
+		Limit  int    `json:"limit"  in:"query" default:"20"`
+		Offset int    `json:"offset" in:"query" default:"5"`
+		Kind   string `json:"kind"   in:"form"  default:"raw"`
+		Note   string `json:"note"`
+	}
+	type bad struct {
+		Limit int `json:"limit" in:"query" default:"many"`
+	}
+	tests := []struct {
+		name    string
+		in      any
+		want    any
+		wantMsg string
+	}{
+		{
+			name: "when a field is zero, it gets its default; a path, a given value and no tag stay",
+			in:   &page{Offset: 2},
+			want: &page{Limit: 20, Offset: 2, Kind: "raw"},
+		},
+		{
+			name:    "when a default is not the type of its field, it says why",
+			in:      &bad{},
+			want:    &bad{},
+			wantMsg: "invalid default of Limit",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			msg, ok := server.Defaults(tt.in)
+
+			s.Equal(tt.wantMsg == "", ok)
+			s.Contains(msg, tt.wantMsg)
+			s.Equal(tt.want, tt.in)
+		})
+	}
+}
+
 func (s *ServerPublicTestSuite) TestParam() {
 	tests := []struct {
 		name         string

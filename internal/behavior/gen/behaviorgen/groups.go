@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/layout"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/routegen"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/gen/specgen"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 )
 
 // groupsGenerated heads each file that Groups and Full write.
@@ -298,6 +299,10 @@ func requestOf(
 ) any {
 	in := reflect.ValueOf(input)
 	req := reflect.New(t).Elem()
+	// The flag of a field with a default tag sends its default, as the
+	// route then has it.
+	//nolint:errcheck // the DSL checks each default tag when the group registers
+	_, _ = server.Defaults(req.Addr().Interface())
 	req.FieldByName("Hostname").SetString(target)
 	from := func(dst reflect.Value, dt reflect.Type) {
 		for i := range dt.NumField() {

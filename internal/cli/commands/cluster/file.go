@@ -42,6 +42,8 @@ import (
 
 // defaultFile is the name of the cluster file when --file names none, in the
 // directory of the config file of osapi.
+//
+//hiddendefault:allow the name of the file beside the config file, which the doc of --file names
 const defaultFile = "osapi-cluster.yaml"
 
 // Load reads the cluster file at path, and checks it before the command

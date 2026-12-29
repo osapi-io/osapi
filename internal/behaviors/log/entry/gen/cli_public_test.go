@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "log", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/log",
+				Path:   "/api/node/server1/log?limit=100",
 				Body:   "",
 			},
 		},
@@ -37,7 +37,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "log", "list", "--target", "server1", "--unit", "nginx.service", "--since", "1 hour ago", "--priority", "info"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/log?priority=info&since=1+hour+ago&unit=nginx.service",
+				Path:   "/api/node/server1/log?limit=100&priority=info&since=1+hour+ago&unit=nginx.service",
 				Body:   "",
 			},
 		},

@@ -118,7 +118,7 @@ shows what a role grants.
 
 | Flag           | Description                                                                                                                  | Default |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--limit`      | The most items for each host; 100 when it is not set                                                                         |         |
+| `--limit`      | The most items for each host; 100 when it is not set                                                                         | `100`   |
 | `--match`      | Only the items whose name matches this pattern, such as nginx\*                                                              |         |
 | `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
 | `--state`      | Only the containers in this state: running, stopped or all, the default (running, stopped, all)                              |         |

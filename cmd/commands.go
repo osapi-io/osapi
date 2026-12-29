@@ -485,7 +485,7 @@ func pkiKeyDeps() pkikey.Deps {
 
 	return pkikey.Deps{
 		Unit: func(ctx context.Context, action string) error {
-			out, err := exec.New(logger).
+			out, err := exec.New(logger, execTimeout()).
 				RunCmd(ctx, "systemctl", []string{action, storekey.NATSUnit})
 			if err != nil {
 				return fmt.Errorf("systemctl %s %s: %w: %s", action, storekey.NATSUnit, err,

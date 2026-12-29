@@ -25,7 +25,7 @@ import "context"
 // Manager manager responsible for exec operations.
 //
 // Every method takes a context. A command with no deadline of its own is bounded
-// by DefaultCommandTimeout, and one still running when the agent shuts down is
+// by agent.exec.timeout, and one still running when the agent shuts down is
 // killed with it rather than outliving it.
 type Manager interface {
 	// RunCmd executes the provided command with arguments, using the current

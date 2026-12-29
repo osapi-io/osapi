@@ -51,7 +51,7 @@ func init() {
 	pendingListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingListCmd.MarkFlagRequired("target")
 	pendingListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
-	pendingListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	pendingListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	pendingGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingGetCmd.MarkFlagRequired("target")
 	pendingGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")

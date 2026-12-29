@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -74,7 +75,7 @@ func (s *ExecPublicTestSuite) TestRunCmdImpl() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			em := exec.New(s.logger)
+			em := exec.New(s.logger, 10*time.Minute)
 
 			tt.validateFunc(em.RunCmdImpl(context.Background(), tt.command, tt.args, tt.cwd))
 		})

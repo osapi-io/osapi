@@ -79,12 +79,12 @@ func (suite *ClientPublicTestSuite) TestNew() {
 			},
 		},
 		{
-			name: "when no timeout is given, a request has the default timeout",
+			name: "when no timeout is given, a request has no limit but its context",
 			opts: func() []client.Option {
 				return nil
 			},
 			validateFunc: func(c *client.Client) {
-				suite.Equal(client.DefaultTimeout, client.ExportTimeout(c))
+				suite.Zero(client.ExportTimeout(c))
 			},
 		},
 		{

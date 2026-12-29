@@ -125,9 +125,9 @@ On that host, nothing serves an object or the file-state bucket:
 
 - Take each file as content in a string field, not as the name of an object. The
   object store needs NATS.
-- The command gives the host
-  `FileState: localstate.New(fs, localstate.DefaultDir)`. `managedfile` then
-  keeps its records in files under `/var/lib/osapi/state`, not in the bucket.
+- The command gives the host `FileState: localstate.New(fs, localstate.Dir)`.
+  `managedfile` then keeps its records in files under `/var/lib/osapi/state`,
+  not in the bucket.
 
 The behavior calls the behaviors that it requires, such as `group`, `user`,
 `directory`, `file` and `service`, with `behavior.Call`, as a served behavior

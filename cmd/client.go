@@ -23,6 +23,7 @@ package cmd
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -111,6 +112,7 @@ var clientCmd = &cobra.Command{
 			appConfig.Controller.Client.Security.BearerToken,
 			client.WithLogger(logger),
 			client.WithHTTPTransport(cli.TraceTransport{Base: base}),
+			clientTimeout(),
 		)
 
 		return nil
@@ -119,6 +121,24 @@ var clientCmd = &cobra.Command{
 		// The trace of a result that had no summary line to carry it.
 		cli.FlushTraceID()
 	},
+}
+
+// clientTimeout is the timeout of each request of the CLI:
+// controller.client.timeout, which its rule makes a duration above zero.
+func clientTimeout() client.Option {
+	//nolint:errcheck // see above
+	d, _ := time.ParseDuration(appConfig.Controller.Client.Timeout)
+
+	return client.WithTimeout(d)
+}
+
+// execTimeout bounds a command of osapi whose caller gave no deadline:
+// agent.exec.timeout, which its rule makes a duration above zero.
+func execTimeout() time.Duration {
+	//nolint:errcheck // see above
+	d, _ := time.ParseDuration(appConfig.Agent.Exec.Timeout)
+
+	return d
 }
 
 func init() {

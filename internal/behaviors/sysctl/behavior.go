@@ -97,13 +97,13 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Relaxes(behavior.ProtectKernelTunables),
 	// The conf files, in the default directory. behaviors.sysctl.dir can
 	// move them.
-	behavior.Writes(DefaultDir+"/"+rescue.SysctlFiles),
+	behavior.Writes(ConfDir+"/"+rescue.SysctlFiles),
 	// sysctl has no command that loads a tree of files: the rescue puts the
 	// conf file back, or removes it, and sets the key to the value that the
 	// unit kept. behaviors.sysctl.dir moves the conf files, and the rescue
 	// moves with them.
 	behavior.Rescues(behavior.PlatformLinux, behavior.Rescue{
-		ConfigDir: DefaultDir,
+		ConfigDir: ConfDir,
 		Files:     rescue.SysctlFiles,
 		Key:       rescue.SysctlKeyOf,
 		Perm:      0o644,
@@ -313,7 +313,7 @@ var Behavior = behavior.Register(behavior.Define(
 func conf(
 	key string,
 ) string {
-	return DefaultDir + "/osapi-" + key + ".conf"
+	return ConfDir + "/osapi-" + key + ".conf"
 }
 
 // proc is the file the kernel shows a parameter in, for the examples.

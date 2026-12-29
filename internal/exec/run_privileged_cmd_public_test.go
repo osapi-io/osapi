@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -97,7 +98,7 @@ func (s *RunPrivilegedCmdPublicTestSuite) TestRunPrivilegedCmd() {
 		s.Run(tc.name, func() {
 			tc.setupMock()
 
-			em := exec.New(s.logger)
+			em := exec.New(s.logger, 10*time.Minute)
 			exec.SetExecutor(em, s.mockExecutor)
 
 			output, err := em.RunPrivilegedCmd(context.Background(), tc.command, tc.args)

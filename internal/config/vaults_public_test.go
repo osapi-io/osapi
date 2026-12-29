@@ -88,6 +88,7 @@ func (s *VaultsPublicTestSuite) vaultProblems(
 	c.NATS.KV.Bucket = "job-queue"
 	c.NATS.Registry.Bucket = "agent-registry"
 	c.Controller.Secrets.Vaults = specs
+	c = withKeys(c)
 
 	var out []config.Problem
 	for _, p := range config.Problems(context.Background(), &c) {

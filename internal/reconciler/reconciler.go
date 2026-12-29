@@ -40,7 +40,9 @@ const Tick = "tick"
 
 // The defaults and the limits of a definition.
 const (
-	DefaultResync  = 10 * time.Minute
+	//hiddendefault:allow a default of the reconciler DSL, which osapi dsl reconciler shows
+	DefaultResync = 10 * time.Minute
+	//hiddendefault:allow a default of the reconciler DSL, which osapi dsl reconciler shows
 	DefaultWorkers = 1
 	minEvery       = time.Second
 	minResync      = time.Minute

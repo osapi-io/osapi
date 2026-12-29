@@ -207,7 +207,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					"allow_origins holds a list",
 					"controller.nats.client_name is a key of the NATS connection",
 					"bearer_token is a secret: give a reference",
-					"controller.api.job_timeout breaks the rule omitempty,go_duration",
+					"controller.api.job_timeout breaks the rule positive_duration",
 					"controller.api.tls.enabled is not of the type bool",
 					"config.agent: agent.join is a secret, which a component resolves only in " +
 						"controller.client.security.bearer_token",

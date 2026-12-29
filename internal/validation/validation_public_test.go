@@ -994,6 +994,46 @@ func (s *ValidationPublicTestSuite) TestGoDuration() {
 	}
 }
 
+func (s *ValidationPublicTestSuite) TestPositiveDuration() {
+	tests := []struct {
+		name  string
+		field string
+		want  bool
+		hint  string
+	}{
+		{name: "when a duration above zero passes", field: "30s", want: true},
+		{
+			name:  "when a zero duration fails",
+			field: "0s",
+			hint:  "is not a duration of more than zero, such as 1h",
+		},
+		{
+			name:  "when a negative duration fails",
+			field: "-1m",
+			hint:  "is not a duration of more than zero, such as 1h",
+		},
+		{name: "when an empty duration fails", field: "", hint: "positive_duration"},
+		{
+			name:  "when text that is no duration fails",
+			field: "7d",
+			hint:  "is not a duration of more than zero, such as 1h",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			type durationReq struct {
+				Wait string `validate:"positive_duration"`
+			}
+
+			msg, ok := validation.Struct(context.Background(), durationReq{Wait: tt.field})
+
+			s.Equal(tt.want, ok)
+			s.Contains(msg, tt.hint)
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestPackageVersion() {
 	for version, want := range map[string]bool{
 		"8.5.0-2ubuntu10":  true,

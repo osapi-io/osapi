@@ -5085,6 +5085,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -6434,6 +6435,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -7336,6 +7338,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -7939,6 +7942,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -8512,6 +8516,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -9060,6 +9065,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -9421,6 +9427,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -9548,6 +9555,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -10150,6 +10158,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -10497,6 +10506,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -10665,6 +10675,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -11027,6 +11038,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -11296,6 +11308,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -11776,6 +11789,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -12779,6 +12793,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -13482,6 +13497,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -14136,6 +14152,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
@@ -14451,7 +14468,7 @@ components:
           description: How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file.
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,go_duration
+            validate: omitempty,positive_duration
         labels:
           additionalProperties:
             type: string

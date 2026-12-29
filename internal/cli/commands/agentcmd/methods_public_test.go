@@ -74,16 +74,6 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		validateFunc func(got result)
 	}{
 		{
-			name: "when the file has a key that osapi does not have, it warns of the key and starts",
-			validateFunc: func(got result) {
-				s.Require().NoError(got.err)
-				s.Equal(1, got.n)
-				s.Contains(got.log, "level=WARN")
-				s.Contains(got.log, "key=agent.nosuchkey")
-				s.Contains(got.log, "fix=\"Correct the name of the key, or remove it.")
-			},
-		},
-		{
 			name:       "when the metrics server makes its certificate, the agent keeps no audit entry",
 			metrics:    true,
 			metricsTLS: true,

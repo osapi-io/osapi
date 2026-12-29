@@ -54,7 +54,7 @@ func (s *CommandPublicTestSuite) TestTimeoutKill() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			exec.SetKillGroup(tc.kill, 100*time.Millisecond)
-			e := exec.New(slog.Default())
+			e := exec.New(slog.Default(), 10*time.Minute)
 
 			start := time.Now()
 			result, err := e.RunCmdFull(context.Background(), "sleep", []string{"30"}, "", 1)

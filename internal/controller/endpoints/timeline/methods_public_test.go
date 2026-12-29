@@ -38,6 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/mocks"
 	"github.com/osapi-io/osapi/internal/job"
@@ -947,6 +948,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 				d.Hostnames = func(context.Context) map[string]string { return tc.names }
 			}
 
+			// The input as the route decodes it, with the default of each field.
+			_, ok := server.Defaults(&tc.in)
+			s.Require().True(ok)
 			got, err := timeline.List(tc.ctx, d, tc.in)
 
 			if tc.wantErr != nil {
@@ -970,7 +974,10 @@ func (s *MethodsPublicTestSuite) TestSpan() {
 		s.timeline(0, job.TimelineEvent{Timestamp: at(1), Event: "started"})
 		ctx, request := tp.Tracer("test").Start(as(nil, each...), "request")
 
-		_, err := timeline.List(ctx, s.deps(), timeline.ListInput{Kind: types.EventAgent})
+		in := timeline.ListInput{Kind: types.EventAgent}
+		_, ok := server.Defaults(&in)
+		s.Require().True(ok)
+		_, err := timeline.List(ctx, s.deps(), in)
 		request.End()
 
 		s.Require().NoError(err)

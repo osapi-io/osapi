@@ -72,15 +72,10 @@ func (a *Agent) pendingJob(
 	if a.pending == nil {
 		return nil
 	}
-	delay := a.pendingDelay
-	if delay <= 0 {
-		delay = rescue.DefaultDelay
-	}
-
 	return &rescue.Job{
 		ID:       jobID,
 		Hostname: a.currentHostname(),
-		Delay:    delay,
+		Delay:    a.pendingDelay,
 		Store:    a.pending,
 		OnBegin:  onBegin,
 	}

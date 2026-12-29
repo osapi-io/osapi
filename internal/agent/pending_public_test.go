@@ -1199,10 +1199,10 @@ func (s *PendingPublicTestSuite) TestDelay() {
 		validateFunc func()
 	}{
 		{
-			name: "when no delay is set, a change waits the default",
+			name: "when a delay is set, a change waits it: agent.pending.rescue_after",
 			validateFunc: func() {
-				s.agent.SetPending(s.store, 0, s.state, "file-state")
-				s.Equal(rescue.DefaultDelay, agent.ExportPendingJob(s.agent, pendingJobID).Delay)
+				s.agent.SetPending(s.store, 90*time.Second, s.state, "file-state")
+				s.Equal(90*time.Second, agent.ExportPendingJob(s.agent, pendingJobID).Delay)
 			},
 		},
 	}

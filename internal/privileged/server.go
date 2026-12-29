@@ -79,11 +79,11 @@ type Server struct {
 	// Unmountable reports a path that systemd cannot hide in the unit of a
 	// call on this host, such as SELinuxRefuses. Nil is none.
 	Unmountable func(path string) bool
-	// ReadTimeout is the longest that it waits for the request. Zero is
+	// ReadTimeout is the longest that it waits for the request, such as
 	// RequestTimeout.
 	ReadTimeout time.Duration
 	// Grace is how long it waits past the runtime of a call or a step,
-	// before it stops the run. Zero is StopGrace.
+	// before it stops the run, such as StopGrace.
 	Grace time.Duration
 }
 
@@ -186,9 +186,6 @@ func (s *Server) readRequest(
 	br *bufio.Reader,
 ) (Request, error) {
 	timeout := s.ReadTimeout
-	if timeout <= 0 {
-		timeout = RequestTimeout
-	}
 	type line struct {
 		data []byte
 		err  error
@@ -413,9 +410,6 @@ func (s *Server) run(
 		"RuntimeMaxSec="+strconv.FormatInt(runtime.Milliseconds(), 10)+"ms")
 	argv = UnitArgv(unit, props, argv)
 	grace := s.Grace
-	if grace <= 0 {
-		grace = StopGrace
-	}
 	runCtx, cancel := context.WithTimeout(ctx, runtime+grace)
 	defer cancel()
 	runStart := time.Now()

@@ -77,6 +77,29 @@ func Query[T any](
 	return "", true
 }
 
+// Defaults sets each zero field of *in that has a default tag, but a path
+// parameter, to the value of its tag. A decoder runs it before the request
+// sets the fields that it gives. The tag is the one default of the field:
+// the spec, the flag of the CLI and the server read it. The DSL checks each
+// tag when the group registers.
+func Defaults(
+	in any,
+) (string, bool) {
+	v := reflect.ValueOf(in).Elem()
+	for i := range v.NumField() {
+		f := v.Type().Field(i)
+		d, ok := f.Tag.Lookup("default")
+		if !ok || f.Tag.Get("in") == "path" || !v.Field(i).IsZero() {
+			continue
+		}
+		if msg, ok := set(d, "default of "+f.Name, v.Field(i)); !ok {
+			return msg, false
+		}
+	}
+
+	return "", true
+}
+
 // maxBody is the most bytes of a JSON body that a route reads.
 const maxBody = 4 << 20
 

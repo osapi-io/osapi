@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dave/jennifer/jen"
@@ -300,7 +301,7 @@ func requestFields(
 		out = append(out, jen.Id("Limit").Int().Tag(map[string]string{
 			tagJSON: behavior.FieldLimit + ",omitempty", tagIn: inQuery,
 			tagValidate: fmt.Sprintf("omitempty,min=1,max=%d", behavior.MaxLimit),
-			tagDoc:      behavior.LimitDoc,
+			tagDoc:      behavior.LimitDoc, "default": strconv.Itoa(behavior.DefaultLimit),
 		}))
 	}
 

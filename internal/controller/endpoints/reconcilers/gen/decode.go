@@ -38,6 +38,9 @@ func decodeTimeline(
 	c *echo.Context,
 ) (reconcilers.TimelineInput, string, bool) {
 	var in reconcilers.TimelineInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Param(c, "name", &in.Name); !ok {
 		return in, msg, false
 	}

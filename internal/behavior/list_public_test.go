@@ -88,13 +88,13 @@ func (s *ListPublicTestSuite) TestCut() {
 			},
 		},
 		{
-			name:   "when the request gives no limit, the host keeps the first 100 and says truncated",
+			name:   "when the job gives no limit, the host keeps each item: the route gives the default",
 			method: behavior.Read("list", listNamed),
 			data:   items(many...),
 			validateFunc: func(out json.RawMessage, truncated bool, err error) {
 				s.Require().NoError(err)
-				s.JSONEq(string(items(many[:behavior.DefaultLimit]...)), string(out))
-				s.True(truncated)
+				s.JSONEq(string(items(many...)), string(out))
+				s.False(truncated)
 			},
 		},
 		{

@@ -51,8 +51,9 @@ const (
 
 // Load reads the config file at path into v and c, with every key's default
 // and environment variable applied, then checks it. It is what each
-// process runs: a missing file or a value that breaks a rule is an error, with the
-// rule of the first problem and the message of each.
+// process runs: a missing file, a key that osapi does not have or a value
+// that breaks a rule is an error, with the rule of the first problem and the
+// message of each.
 func Load(
 	v *viper.Viper,
 	path string,
@@ -62,7 +63,7 @@ func Load(
 		return err
 	}
 
-	return firstProblem(c)
+	return firstProblem(c, Unknown(path))
 }
 
 // LoadOptional is Load, but a missing file is the defaults, for a command
@@ -76,15 +77,17 @@ func LoadOptional(
 		return err
 	}
 
-	return firstProblem(c)
+	return firstProblem(c, Unknown(path))
 }
 
-// firstProblem is the rules that c breaks, as one error with the rule of the
-// first and the message of each, or nil.
+// firstProblem is unknown, the keys of the file that osapi does not have,
+// and the rules that c breaks, as one error with the rule of the first and
+// the message of each, or nil.
 func firstProblem(
 	c *Config,
+	unknown []Problem,
 ) error {
-	problems := Problems(context.Background(), c)
+	problems := append(unknown, Problems(context.Background(), c)...)
 	if len(problems) == 0 {
 		// Each key that the process makes from now on is of this suite.
 		return pki.UseSuite(c.Crypto.Suite)
@@ -94,9 +97,10 @@ func firstProblem(
 }
 
 // Check reads the config file at path into v and c as Load does, and returns
-// every problem, each with its rule and fix, not only the first. It is what
-// osapi config validate runs. A file that cannot be read or parsed is one
-// problem, because nothing after it can be checked.
+// every problem, each with its rule and fix, not only the first: each key of
+// the file that osapi does not have, then each rule that c breaks. It is
+// what osapi config validate runs. A file that cannot be read or parsed is
+// one problem, because nothing after it can be checked.
 func Check(
 	ctx context.Context,
 	v *viper.Viper,
@@ -107,7 +111,7 @@ func Check(
 		return withFixes([]Problem{{Rule: RuleOf(err), Message: err.Error()}})
 	}
 
-	return Problems(ctx, c)
+	return append(Unknown(path), Problems(ctx, c)...)
 }
 
 // CheckData is Check for data, the content of a config file of YAML that is
@@ -123,7 +127,7 @@ func CheckData(
 		return withFixes([]Problem{{Rule: RuleParse, Message: err.Error()}})
 	}
 
-	return Problems(ctx, &c)
+	return append(UnknownData(data), Problems(ctx, &c)...)
 }
 
 // Decode is the config of data, the content of a config file of YAML, with
@@ -150,6 +154,8 @@ func Decode(
 
 // DefaultFile is the config file that osapi reads when -f and
 // OSAPI_OSAPIFILE name none.
+//
+//hiddendefault:allow the default of the flag --osapi-file, which --help shows
 const DefaultFile = "/etc/osapi/osapi.yaml"
 
 // read is Read, with a missing file as an error, but the default file: a

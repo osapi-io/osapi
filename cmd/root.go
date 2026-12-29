@@ -139,9 +139,13 @@ func skipConfig() bool {
 // initConfig reads the config file into appConfig. A file that does not
 // load is a *cli.FatalError.
 func initConfig() error {
-	// Commands that don't need a config file.
+	// A command that needs no config file runs on the defaults of each key,
+	// with no file and no environment.
 	if skipConfig() {
-		return nil
+		c, err := config.Decode(nil)
+		appConfig = c
+
+		return err
 	}
 
 	load := config.Load

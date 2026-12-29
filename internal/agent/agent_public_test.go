@@ -231,6 +231,7 @@ func (s *AgentPublicTestSuite) SetupTest() {
 			Hostname: "test-agent",
 			MaxJobs:  5,
 			PKI:      config.AgentPKI{KeyDir: keyDir},
+			Facts:    config.AgentFacts{Interval: "60s"},
 			Consumer: config.AgentConsumer{
 				AckWait:       "30s",
 				BackOff:       []string{"1s", "2s", "5s"},

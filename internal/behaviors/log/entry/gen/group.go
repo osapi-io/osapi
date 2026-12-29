@@ -16,7 +16,7 @@ import (
 type ListRequest struct {
 	Hostname string         `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
 	NoWait   bool           `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
-	Limit    int            `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
+	Limit    int            `default:"100" doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Unit     string         `doc:"Only the entries of this systemd unit, such as nginx.service" in:"query" json:"unit,omitempty" validate:"omitempty,unit_name"`
 	Since    string         `doc:"Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago" in:"query" json:"since,omitempty" validate:"omitempty"`
 	Priority entry.Priority `doc:"Only the entries at this priority or above" in:"query" json:"priority,omitempty" validate:"omitempty,enum"`

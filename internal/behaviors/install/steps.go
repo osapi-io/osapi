@@ -349,7 +349,9 @@ func chain(
 	h behavior.Host,
 ) (*linux, error) {
 	if h.FileState == nil {
-		lh, err := localHost(h.Logger)
+		// The chain keeps the exec of h: it takes only the state of the
+		// local host, so the exec of lh has no timeout of its own.
+		lh, err := localHost(h.Logger, 0)
 		if err != nil {
 			return nil, err
 		}

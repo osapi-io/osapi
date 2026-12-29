@@ -32,7 +32,7 @@ import (
 
 // RunCmdFull executes the provided command with separate stdout and stderr
 // capture, an optional working directory, and a timeout in seconds.
-// A timeout of 0 is DefaultCommandTimeout. Each stream keeps at most
+// A timeout of 0 is the timeout of e, agent.exec.timeout. Each stream keeps at most
 // MaxCommandOutput bytes.
 func (e *Exec) RunCmdFull(
 	ctx context.Context,
@@ -54,14 +54,15 @@ func (e *Exec) runFull(
 	timeout int,
 	stdin string,
 ) (*CmdResult, error) {
-	if timeout <= 0 {
-		timeout = int(DefaultCommandTimeout / time.Second)
+	limit := e.timeout
+	if timeout > 0 {
+		limit = time.Duration(timeout) * time.Second
 	}
 
 	ctx, span := startSpan(ctx, name, args)
 	defer span.End()
 
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
 	cmd := newCommand(ctx, name, args)
@@ -87,7 +88,7 @@ func (e *Exec) runFull(
 		Stderr:     stderr.String(),
 		DurationMs: duration.Milliseconds(),
 	}
-	err = fullResult(ctx, result, err, timeout)
+	err = fullResult(ctx, result, err, int(limit/time.Second))
 	endSpan(span, cmd, err)
 
 	e.logger.Debug(

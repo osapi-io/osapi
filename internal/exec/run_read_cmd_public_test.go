@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -75,7 +76,7 @@ func (s *RunReadCmdPublicTestSuite) TestRunReadCmd() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			e := exec.New(slog.Default())
+			e := exec.New(slog.Default(), 10*time.Minute)
 
 			out, err := e.RunReadCmd(context.Background(), tc.cmd, tc.args)
 

@@ -47,6 +47,9 @@ func decodeTimeline(
 	c *echo.Context,
 ) (health.TimelineInput, string, bool) {
 	var in health.TimelineInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "component", &in.Component); !ok {
 		return in, msg, false
 	}

@@ -248,6 +248,8 @@ func (s *PrivilegedStep) RootEquivalent() *PrivilegedStep {
 
 // DefaultRuntime is the longest that a call or a step runs when it does
 // not set MaxRuntime.
+//
+//hiddendefault:allow a default of the behavior DSL, which a definition replaces with MaxRuntime
 const DefaultRuntime = 5 * time.Minute
 
 // RuntimeOf is d, or DefaultRuntime when d is zero.

@@ -112,7 +112,7 @@ func init() {
 	_ = certificateListCmd.MarkFlagRequired("target")
 	certificateListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
-	certificateListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	certificateListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	certificateGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateGetCmd.MarkFlagRequired("target")
 	certificateGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")

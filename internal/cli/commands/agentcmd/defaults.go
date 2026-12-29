@@ -45,6 +45,7 @@ var Defaults = config.AgentConfig{
 	MaxJobs: 10,
 	Facts:   config.AgentFacts{Interval: "60s"},
 	Pending: config.AgentPending{RescueAfter: "90s"},
+	Exec:    config.AgentExec{Timeout: "10m"},
 	Conditions: config.AgentConditions{
 		MemoryPressureThreshold: 90,
 		HighLoadMultiplier:      2.0,

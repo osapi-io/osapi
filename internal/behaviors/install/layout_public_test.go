@@ -33,6 +33,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	// The owner of the crypto section, whose suite each config has.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/privileged"

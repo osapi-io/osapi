@@ -170,7 +170,7 @@ func init() {
 	_ = dockerListCmd.MarkFlagRequired("target")
 	dockerListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
-	dockerListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	dockerListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	dockerListCmd.Flags().String("state", "", "Only the containers in this state: running, stopped or all, the default (running, stopped, all)")
 	dockerGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerGetCmd.MarkFlagRequired("target")

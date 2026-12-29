@@ -27,7 +27,6 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
-	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/signer"
 )
 
@@ -38,7 +37,6 @@ func Start(
 	d Deps,
 ) (command.Running, error) {
 	s := d.Config.Signer
-	config.WarnUnknown(d.Logger, d.ConfigFile)
 	// The config check refuses a timeout that does not parse.
 	//nolint:errcheck // a checked duration parses
 	timeout, _ := time.ParseDuration(s.Timeout)

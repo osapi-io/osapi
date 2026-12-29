@@ -697,7 +697,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
-						"labels: {group: db, rack: r1}, nats: {host: hub}}\n",
+						"labels: {group: db, rack: r1}, nats: {client_name: hub}}\n",
 				},
 				ping:     "0 2147483647",
 				deployed: deployed,
@@ -710,7 +710,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Equal("# Written by osapi install.\nagent:\n"+
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
-					"    nats:\n        host: hub\n", deployed[install.AgentConfig])
+					"    nats:\n        client_name: hub\n", deployed[install.AgentConfig])
 			},
 		},
 		{
@@ -1469,7 +1469,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
-						"labels: {group: db}, nats: {host: hub}, max_jobs: 2, mine: true}\n",
+						"labels: {group: db}, nats: {client_name: hub}, max_jobs: 2, mine: true}\n",
 				},
 				ping:     "0 2147483647",
 				deployed: deployed,
@@ -1486,7 +1486,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
 					"    max_jobs: 8\n"+
-					"    nats:\n        host: hub\n"+
+					"    nats:\n        client_name: hub\n"+
 					"    pki:\n        key_dir: /var/lib/osapi/agent/pki\n",
 					deployed[install.AgentConfig])
 			},
@@ -1518,7 +1518,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the controller is of the Cluster spec, its config keeps its NATS settings",
 			host: host{
 				files: withMap(natsReady, install.ControllerConfig,
-					"controller: {nats: {host: hub, auth: {type: user_pass, username: c}}, "+
+					"controller: {nats: {client_name: hub, auth: {type: user_pass, username: c}}, "+
 						"api: {port: 9090, host: 192.0.2.9}}\n"),
 				ping: "0 2147483647", deployed: deployed,
 			},
@@ -1530,7 +1530,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Require().NoError(err)
 				got := deployed[install.ControllerConfig]
 				s.Contains(got, "    nats:\n        auth:\n            type: user_pass\n"+
-					"            username: c\n        host: hub\n")
+					"            username: c\n        client_name: hub\n")
 				s.Contains(got, "        job_timeout: 5m\n")
 				s.Contains(got, "        port: 9090\n")
 				s.NotContains(got, "192.0.2.9")

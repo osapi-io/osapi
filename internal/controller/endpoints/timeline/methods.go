@@ -46,9 +46,6 @@ import (
 // tracerName names the spans of the timeline group in a trace.
 const tracerName = "osapi-timeline"
 
-// defaultLimit is the size of a page when the request names none.
-const defaultLimit = 100
-
 // The things whose timeline a list can be: the names of their filters.
 const (
 	thingAgent       = "agent"
@@ -138,7 +135,7 @@ func list(
 	d Deps,
 	in ListInput,
 ) (ListResponse, error) {
-	limit := cmp.Or(in.Limit, defaultLimit)
+	limit := in.Limit
 	at, seq, _ := strings.Cut(in.After, ".")
 	//nolint:errcheck // After is digits; past the int64 maximum it gives the maximum, the first page
 	before, _ := strconv.ParseInt(at, 10, 64)

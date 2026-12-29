@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -97,7 +98,7 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.SetupTest()
-			e := exec.New(slog.Default())
+			e := exec.New(slog.Default(), 10*time.Minute)
 
 			//nolint:errcheck // the row checks the span, with an error or with none
 			_, _ = e.RunCmd(context.Background(), tc.program, tc.args)

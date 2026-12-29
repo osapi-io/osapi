@@ -99,7 +99,9 @@ type Client struct {
 
 // Options configures the jobs client.
 type Options struct {
-	// Timeout for waiting for job responses. Zero is DefaultTimeout.
+	// Timeout is how long the client waits for job responses:
+	// controller.api.job_timeout. A client that only reads state, such as
+	// the record of the controller key, gives none.
 	Timeout time.Duration
 	// JobsBucket is the KV bucket of the jobs and their responses (required).
 	JobsBucket string
@@ -129,11 +131,6 @@ type Options struct {
 	Purger StorePurger
 }
 
-// DefaultTimeout is how long a job client waits for job responses when its
-// Options name no timeout. With no default, a zero timeout would end each
-// wait at once, and each job would time out.
-const DefaultTimeout = 30 * time.Second
-
 // New creates a new jobs client using an existing NATS client.
 func New(
 	logger *slog.Logger,
@@ -146,10 +143,6 @@ func New(
 	if opts.JobsBucket == "" {
 		return nil, fmt.Errorf("jobs bucket cannot be empty")
 	}
-	timeout := opts.Timeout
-	if timeout <= 0 {
-		timeout = DefaultTimeout
-	}
 
 	return &Client{
 		logger:         logger.With(slog.String("subsystem", "job.client")),
@@ -160,7 +153,7 @@ func New(
 		stateBucket:    opts.StateBucket,
 		configBucket:   opts.ConfigBucket,
 		streamName:     opts.StreamName,
-		timeout:        timeout,
+		timeout:        opts.Timeout,
 		JSONMarshalFn:  json.Marshal,
 		pkiSigner:      opts.PKISigner,
 		targetResolver: opts.TargetResolver,

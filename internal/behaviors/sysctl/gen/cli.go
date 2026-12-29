@@ -111,7 +111,7 @@ func init() {
 	_ = sysctlListCmd.MarkFlagRequired("target")
 	sysctlListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlListCmd.Flags().String("match", "", "Only the items whose key matches this pattern; * matches any text")
-	sysctlListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	sysctlListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	sysctlGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlGetCmd.MarkFlagRequired("target")
 	sysctlGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")

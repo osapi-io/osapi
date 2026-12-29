@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/stretchr/testify/suite"
@@ -107,7 +108,7 @@ func (s *LocalHostPublicTestSuite) TestLocalHost() {
 				return &identity.Identity{MachineID: "2d8f6b1e4a9c3e7f0b5d8a2c6e1f4b9d"}, nil
 			})
 
-			tc.validateFunc(privileged.LocalHost(log))
+			tc.validateFunc(privileged.LocalHost(log, time.Minute))
 		})
 	}
 }

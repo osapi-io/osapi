@@ -71,11 +71,6 @@ type Seen interface {
 	SignAgentConfigs(ctx context.Context) ([]string, error)
 }
 
-// DefaultRetiredKeyLifetime is how long a retired controller key verifies
-// the records that it signed when controller.pki.retired_key_lifetime is
-// empty.
-const DefaultRetiredKeyLifetime = 7 * 24 * time.Hour
-
 // Config is what a Rotation uses.
 type Config struct {
 	// KV and Bucket are the state bucket, which holds the record.
@@ -92,8 +87,8 @@ type Config struct {
 	// Grace is how long a rotation waits for the agents before it switches.
 	Grace time.Duration
 	// RetiredKeyLifetime is how long after a key retired it still verifies
-	// a record that the controller stored. Zero is
-	// DefaultRetiredKeyLifetime.
+	// a record that the controller stored:
+	// controller.pki.retired_key_lifetime.
 	RetiredKeyLifetime time.Duration
 	// Audit is the audit log, which has an entry for each switch and for each
 	// agent config that the rotation signed again, or nil.

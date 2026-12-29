@@ -95,12 +95,16 @@ func (s *KeyRotationPublicTestSuite) SetupTest() {
 		AnyTimes()
 }
 
+// retiredLifetime is the lifetime of a retired key in each Rotation of the
+// suite: controller.pki.retired_key_lifetime of the config.
+const retiredLifetime = 7 * 24 * time.Hour
+
 // rotation is a Rotation over the suite's doubles and keys.
 func (s *KeyRotationPublicTestSuite) rotation() *keyrotation.Rotation {
 	return keyrotation.New(keyrotation.Config{
 		KV: s.kv, Bucket: bucket, Keys: s.keys, Admitted: s.admitted, Seen: s.seen,
 		Grace: time.Hour, Audit: s.audit, Logger: slog.New(slog.DiscardHandler),
-		Now: func() time.Time { return s.now },
+		RetiredKeyLifetime: retiredLifetime, Now: func() time.Time { return s.now },
 	})
 }
 
@@ -479,7 +483,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 					Retired: []pki.RetiredKey{
 						{
 							Key:       expired,
-							RetiredAt: s.now.Add(-keyrotation.DefaultRetiredKeyLifetime),
+							RetiredAt: s.now.Add(-retiredLifetime),
 						},
 					},
 				}
@@ -1213,7 +1217,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			r := s.rotation()
 			if tc.noAudit {
 				r = keyrotation.New(keyrotation.Config{
-					KV: s.kv, Bucket: bucket, Keys: s.keys,
+					KV: s.kv, Bucket: bucket, Keys: s.keys, RetiredKeyLifetime: retiredLifetime,
 					Grace: time.Hour, Now: func() time.Time { return s.now },
 				})
 			}
@@ -1304,7 +1308,7 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 					Previous: old,
 					Retired: []pki.RetiredKey{{
 						Key:       expired,
-						RetiredAt: s.now.Add(-keyrotation.DefaultRetiredKeyLifetime - time.Minute),
+						RetiredAt: s.now.Add(-retiredLifetime - time.Minute),
 					}},
 				}
 				rec.Sign(s.keys.PrivateKey())

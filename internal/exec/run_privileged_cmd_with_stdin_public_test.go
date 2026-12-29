@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -110,7 +111,7 @@ func (s *RunPrivilegedCmdWithStdinPublicTestSuite) TestRunPrivilegedCmdWithStdin
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			em := exec.New(s.logger)
+			em := exec.New(s.logger, 10*time.Minute)
 			if tc.setupMock != nil {
 				tc.setupMock()
 				exec.SetExecutor(em, s.mockExecutor)

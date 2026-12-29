@@ -99,6 +99,8 @@ var agentPrivilegedServeCmd = &cobra.Command{
 			Stop:        stop,
 			Record:      privileged.Record,
 			Unmountable: privileged.SELinuxRefuses,
+			ReadTimeout: privileged.RequestTimeout,
+			Grace:       privileged.StopGrace,
 		}
 
 		return s.Serve(ctx, struct {
@@ -128,7 +130,7 @@ var agentPrivilegedRunCmd = &cobra.Command{
 				Logger:   log,
 				FS:       osfs.New(),
 				// The step runs as root, so it runs each program itself.
-				Exec: exec.New(log),
+				Exec: exec.New(log, execTimeout()),
 				Now:  time.Now,
 			})
 		if err == nil {

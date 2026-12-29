@@ -14,6 +14,9 @@ func decodeList(
 	c *echo.Context,
 ) (audit.ListInput, string, bool) {
 	var in audit.ListInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}
@@ -47,6 +50,9 @@ func decodeExport(
 	c *echo.Context,
 ) (audit.ExportInput, string, bool) {
 	var in audit.ExportInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "after", &in.After); !ok {
 		return in, msg, false
 	}

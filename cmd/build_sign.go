@@ -51,6 +51,7 @@ func signBuild(
 		appConfig.Controller.Client.Security.BearerToken,
 		client.WithLogger(logger),
 		client.WithHTTPTransport(cli.TraceTransport{Base: base}),
+		clientTimeout(),
 	)
 	resp, err := c.Build.Sign(ctx, client.BuildSignInput{
 		SHA256: sum, Extensions: modules, Parts: parts,

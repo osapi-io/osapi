@@ -59,10 +59,6 @@ import (
 // writes.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
 
-// defaultControllerKeyGrace is the overlap of a rotation of the
-// controller's key when controller.pki.rotation_grace_period is empty.
-const defaultControllerKeyGrace = 24 * time.Hour
-
 // enrollment is what startEnrollment made: the watcher, which the agent and
 // admission handlers list, accept and reject agents with, and the rotation of
 // the controller's key, which the pki handlers start and show.
@@ -230,15 +226,13 @@ func startEnrollment(
 	// A rotation replaces the key of an agent. The replaced key stays
 	// acceptable for the configured window, so that a message signed just
 	// before the rotation is not rejected for arriving late.
-	grace, err := time.ParseDuration(cfg.Controller.PKI.RotationGracePeriod)
-	if err == nil {
-		watcher.SetRotationGracePeriod(grace)
-	}
-	// With no grace period, a rotation of the controller's key would switch
-	// at once, and cut off each agent that does not have the next key yet.
-	if grace <= 0 {
-		grace = defaultControllerKeyGrace
-	}
+	// The rule positive_duration of rotation_grace_period makes it a
+	// duration above zero: with none, a rotation of the controller's key
+	// would switch at once, and cut off each agent that does not have the
+	// next key yet.
+	//nolint:errcheck // see above
+	grace, _ := time.ParseDuration(cfg.Controller.PKI.RotationGracePeriod)
+	watcher.SetRotationGracePeriod(grace)
 
 	// A join takes a use of a token in the same bucket that join token
 	// create writes.

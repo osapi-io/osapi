@@ -45,9 +45,10 @@ import (
 // and the rescue of the second would put back the change of the first.
 var holding sync.Mutex
 
-// DefaultDir is where osapi writes its kernel parameter files unless
-// behaviors.sysctl.dir says otherwise.
-const DefaultDir = "/etc/sysctl.d"
+// ConfDir is the directory of the drop-ins of sysctl: where the behavior
+// declares that it writes, and the value of behaviors.sysctl.dir in the
+// settings of the behavior.
+const ConfDir = "/etc/sysctl.d"
 
 // validKey matches sysctl parameter names: letters, digits, dots,
 // underscores, and hyphens. Dots separate namespace components (e.g.
@@ -93,7 +94,6 @@ func NewLinuxProvider(
 		fs:          fs,
 		execManager: execManager,
 		files:       files,
-		dir:         DefaultDir,
 	}
 }
 
@@ -107,13 +107,11 @@ func (d *Linux) WithHost(
 }
 
 // WithDir sets the directory the conf files are written to, from
-// behaviors.sysctl.dir. An empty dir keeps DefaultDir.
+// behaviors.sysctl.dir, which its rule makes an absolute path.
 func (d *Linux) WithDir(
 	dir string,
 ) *Linux {
-	if dir != "" {
-		d.dir = dir
-	}
+	d.dir = dir
 
 	return d
 }

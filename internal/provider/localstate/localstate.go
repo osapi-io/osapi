@@ -41,8 +41,8 @@ import (
 	"github.com/osapi-io/osapi/internal/provider"
 )
 
-// DefaultDir is the directory of the records on a host.
-const DefaultDir = "/var/lib/osapi/state"
+// Dir is the directory of the records on a host.
+const Dir = "/var/lib/osapi/state"
 
 // The modes of the directories and of each record: only root reads them.
 const (

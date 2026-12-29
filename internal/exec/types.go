@@ -26,15 +26,6 @@ import (
 	"time"
 )
 
-// DefaultCommandTimeout bounds a command whose caller supplied no deadline of
-// its own. It is a backstop rather than a budget: long enough for a package
-// installation over a slow mirror, short enough that a command waiting on a
-// prompt nobody will answer does not outlive the agent.
-//
-// A caller's own deadline still wins whenever it falls earlier, because the
-// deadline is derived from the context it passed.
-const DefaultCommandTimeout = 10 * time.Minute
-
 // MaxCommandOutput is the most of a command's output that the agent keeps,
 // for each stream of a command that gives them apart. The rest is counted on
 // a last line. A job's answer goes into a NATS message, which takes no more
@@ -71,6 +62,9 @@ type CommandExecutor interface {
 type Exec struct {
 	logger   *slog.Logger
 	executor CommandExecutor
+	// timeout bounds a command whose caller gave no deadline of its own:
+	// agent.exec.timeout.
+	timeout time.Duration
 }
 
 // CmdResult contains the full result of a command execution

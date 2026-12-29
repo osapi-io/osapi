@@ -78,7 +78,6 @@ func Validate(
 	file := d.File()
 	var c osapiconfig.Config
 	problems := osapiconfig.Check(ctx, viper.New(), file, &c)
-	problems = append(problems, osapiconfig.Unknown(file)...)
 	out := ValidateOutput{File: file, Valid: len(problems) == 0, Problems: problems}
 	if out.Problems == nil {
 		out.Problems = []osapiconfig.Problem{}

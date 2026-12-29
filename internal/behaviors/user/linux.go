@@ -33,6 +33,8 @@ import (
 // defaultHome is the directory under which useradd makes the home of a user
 // that names none, HOME of /etc/default/useradd as each supported Linux
 // ships it.
+//
+//hiddendefault:allow HOME of useradd on the host, a fact of the host that osapi does not set
 const defaultHome = "/home"
 
 // linux changes the users in the privileged steps of user, which run

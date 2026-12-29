@@ -147,7 +147,7 @@ func (s *StepsTestSuite) TestChain() {
 	tests := []struct {
 		name         string
 		h            behavior.Host
-		local        func(*slog.Logger) (host.Host, error)
+		local        func(*slog.Logger, time.Duration) (host.Host, error)
 		validateFunc func(l *linux, err error)
 	}{
 		{
@@ -157,14 +157,14 @@ func (s *StepsTestSuite) TestChain() {
 				FS:       memfs.New(),
 				Logger:   slog.Default(),
 			},
-			local: func(*slog.Logger) (host.Host, error) {
+			local: func(*slog.Logger, time.Duration) (host.Host, error) {
 				fs := memfs.New()
 
 				return host.Host{
 					MachineID: func() string { return "m-1" },
 					FileState: localstate.New(
 						fs,
-						localstate.DefaultDir,
+						localstate.Dir,
 					),
 					FileStateBucket: "file-state",
 				}, nil
@@ -182,7 +182,7 @@ func (s *StepsTestSuite) TestChain() {
 				FS:       memfs.New(),
 				Logger:   slog.Default(),
 			},
-			local: func(*slog.Logger) (host.Host, error) { return host.Host{}, errBoom },
+			local: func(*slog.Logger, time.Duration) (host.Host, error) { return host.Host{}, errBoom },
 			validateFunc: func(_ *linux, err error) {
 				s.ErrorIs(err, errBoom)
 			},
@@ -191,7 +191,7 @@ func (s *StepsTestSuite) TestChain() {
 			name: "when a behavior of the chain does not build, it is the error",
 			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
-				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+				FileState: localstate.New(memfs.New(), localstate.Dir),
 			},
 			validateFunc: func(_ *linux, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
@@ -288,7 +288,7 @@ func (s *StepsTestSuite) TestInstallStep() {
 			name: "when the chain does not build, it is the error and nothing runs",
 			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
-				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+				FileState: localstate.New(memfs.New(), localstate.Dir),
 			},
 			validateFunc: func(r Result, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
@@ -314,7 +314,7 @@ func (s *StepsTestSuite) TestPlanStep() {
 			name: "when the chain does not build, it is the error and nothing is read",
 			h: behavior.Host{
 				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
-				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+				FileState: localstate.New(memfs.New(), localstate.Dir),
 			},
 			validateFunc: func(r Result, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
@@ -384,7 +384,7 @@ func (s *StepsTestSuite) TestUninstallStep() {
 				})
 			r, err := uninstallStep(context.Background(), behavior.Host{
 				Platform: tc.platform, FS: memfs.New(), Logger: slog.Default(), Exec: exec,
-				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+				FileState: localstate.New(memfs.New(), localstate.Dir),
 			}, tc.in)
 			tc.validateFunc(r, stdin, err)
 		})
@@ -904,7 +904,7 @@ func (s *StepsTestSuite) TestServedInstall() {
 				FS: fs, Escalator: esc, Root: mocks.NewMockRootRunner(ctrl),
 				Now:      func() time.Time { return now },
 				Platform: tc.platform, Logger: slog.Default(),
-				FileState: localstate.New(fs, localstate.DefaultDir),
+				FileState: localstate.New(fs, localstate.Dir),
 			}
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
@@ -975,7 +975,7 @@ func (s *StepsTestSuite) TestServedPlan() {
 			}
 			_, err := served{h: behavior.Host{
 				FS: fs, Escalator: esc, Platform: tc.platform, Logger: slog.Default(),
-				FileState: localstate.New(fs, localstate.DefaultDir),
+				FileState: localstate.New(fs, localstate.Dir),
 			}}.Plan(context.Background(), tc.in)
 			tc.validateFunc(err)
 		})

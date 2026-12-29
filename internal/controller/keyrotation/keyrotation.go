@@ -59,9 +59,6 @@ func New(
 		cfg.Logger = slog.Default()
 	}
 	cfg.Logger = cfg.Logger.With(slog.String("subsystem", "controller.keyrotation"))
-	if cfg.RetiredKeyLifetime <= 0 {
-		cfg.RetiredKeyLifetime = DefaultRetiredKeyLifetime
-	}
 
 	return &Rotation{cfg: cfg}
 }

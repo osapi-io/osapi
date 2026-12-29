@@ -21,8 +21,6 @@
 package config_test
 
 import (
-	"bytes"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,9 +35,7 @@ type UnknownPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestWarnUnknown checks the keys that Unknown finds in a file, and that
-// WarnUnknown logs one warning for each, with its name and the fix.
-func (s *UnknownPublicTestSuite) TestWarnUnknown() {
+func (s *UnknownPublicTestSuite) TestUnknown() {
 	tests := []struct {
 		name string
 		// file is the content of the file, and none a path with no file.
@@ -48,11 +44,11 @@ func (s *UnknownPublicTestSuite) TestWarnUnknown() {
 		want []string
 	}{
 		{
-			name: "when osapi has each key, there is no warning",
+			name: "when osapi has each key, there is no problem",
 			file: "agent:\n  max_jobs: 2\n",
 		},
 		{
-			name: "when osapi does not have a key, its warning names it, in the order of the names",
+			name: "when osapi does not have a key, its problem names it, in the order of the names",
 			file: "nosuchsection:\n  a: 1\nagent:\n  nosuchkey: 1\n  max_job: 2\n",
 			want: []string{"agent.max_job", "agent.nosuchkey", "nosuchsection.a"},
 		},
@@ -65,11 +61,11 @@ func (s *UnknownPublicTestSuite) TestWarnUnknown() {
 			file: "agent:\n",
 		},
 		{
-			name: "when the file is not YAML, there is no warning: Check reports it",
+			name: "when the file is not YAML, there is no problem: Check reports it",
 			file: "agent: [",
 		},
 		{
-			name: "when there is no file, there is no warning",
+			name: "when there is no file, there is no problem",
 			none: true,
 		},
 	}
@@ -81,24 +77,51 @@ func (s *UnknownPublicTestSuite) TestWarnUnknown() {
 				path = filepath.Join(s.T().TempDir(), "osapi.yaml")
 				s.Require().NoError(os.WriteFile(path, []byte(tc.file), 0o600))
 			}
-			var log bytes.Buffer
 
-			config.WarnUnknown(slog.New(slog.NewTextHandler(&log, nil)), path)
-
-			got := config.Unknown(path)
-			s.Require().Len(got, len(tc.want))
-			for i, p := range got {
-				s.Equal(config.RuleKey, p.Rule)
-				s.Equal(tc.want[i], p.Key)
-				s.Equal("osapi has no key "+p.Key, p.Message)
-				s.Contains(
-					log.String(),
-					"key="+p.Key+" config_file="+path+" fix=\"Correct the name",
-				)
-			}
-			s.Equal(len(tc.want), strings.Count(log.String(), "level=WARN"))
+			s.Equal(tc.want, keysOf(config.Unknown(path)))
 		})
 	}
+}
+
+func (s *UnknownPublicTestSuite) TestUnknownData() {
+	tests := []struct {
+		name string
+		data string
+		want []string
+	}{
+		{name: "when osapi has each key, there is no problem", data: "agent:\n  max_jobs: 2\n"},
+		{
+			name: "when osapi does not have a key, its problem names it",
+			data: "agent:\n  max_job: 2\n",
+			want: []string{"agent.max_job"},
+		},
+		{
+			name: "when the data is not YAML, there is no problem: CheckData reports it",
+			data: "agent: [",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, keysOf(config.UnknownData([]byte(tc.data))))
+		})
+	}
+}
+
+// keysOf is the key of each problem, each of the rule key with its message
+// and fix, or nil.
+func keysOf(
+	problems []config.Problem,
+) []string {
+	var out []string
+	for _, p := range problems {
+		if p.Rule == config.RuleKey && p.Message == "osapi has no key "+p.Key &&
+			strings.HasPrefix(p.Fix, "Correct the name") {
+			out = append(out, p.Key)
+		}
+	}
+
+	return out
 }
 
 func TestUnknownPublicTestSuite(t *testing.T) {

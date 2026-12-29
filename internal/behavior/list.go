@@ -30,9 +30,11 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// The limit of the items of a list on each host. A request to _all gets at
-// most DefaultLimit rows from each host when it gives no limit.
+// The limit of the items of a list on each host. DefaultLimit is the
+// default tag of the limit of each list, which the generator writes: the
+// spec, the flag of the CLI and the decoder of the route read it.
 const (
+	//hiddendefault:allow the generator writes it as the default tag of the limit of each list
 	DefaultLimit = 100
 	MaxLimit     = 1000
 )
@@ -165,7 +167,8 @@ func fieldOf(
 // Cut is data, the answer of list m on one host, as the request asks for
 // it: the items whose MatchKey field matches match, as path.Match reads the
 // pattern, then the first limit of them, in the order of the method. A limit
-// of zero is DefaultLimit. truncated is true when the limit dropped an item
+// of zero keeps each item, for a job that no route decoded, as the route
+// gives the default of the limit. truncated is true when the limit dropped an item
 // that matched. A pattern that path.Match cannot read is ErrInvalid.
 func (m *Method) Cut(
 	data json.RawMessage,
@@ -176,11 +179,8 @@ func (m *Method) Cut(
 	if err := json.Unmarshal(data, &items); err != nil {
 		return nil, false, fmt.Errorf("the answer of %s is not a list: %w", m.Name, err)
 	}
-	if limit <= 0 {
-		limit = DefaultLimit
-	}
 	key := m.MatchKey()
-	kept := make([]json.RawMessage, 0, min(len(items), limit))
+	kept := make([]json.RawMessage, 0, len(items))
 	truncated := false
 	for _, item := range items {
 		if match != "" && key != "" {
@@ -197,7 +197,7 @@ func (m *Method) Cut(
 				continue
 			}
 		}
-		if len(kept) == limit {
+		if limit > 0 && len(kept) == limit {
 			truncated = true
 
 			break

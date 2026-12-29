@@ -34,7 +34,7 @@ import (
 )
 
 // The rules of the config, by the name that config validate reports. Load
-// checks each one but RuleKey.
+// checks each one.
 const (
 	RuleFile    = "file"
 	RuleParse   = "parse"
@@ -47,12 +47,12 @@ const (
 	// a secret field of the config.
 	RuleReference = "reference"
 	// RuleKey is the rule of a key of the file that osapi does not have,
-	// which Unknown checks, not Load.
+	// which Unknown checks.
 	RuleKey = "key"
 )
 
 // Checks are the rules that Load applies to a config file, in the order that
-// it applies them, and RuleKey, which a start only logs. config validate --help prints each one, and the problem
+// it applies them. config validate --help prints each one, and the problem
 // that config validate reports carries the fix of its rule. Each Rule
 // constant has one entry; a test fails on a rule without one.
 var Checks = guide.Checks{
@@ -99,7 +99,7 @@ var Checks = guide.Checks{
 	{
 		Rule: RuleKey,
 		Requires: "Each key of the file is a key of osapi, as osapi config list shows them. " +
-			"A misspelled key, or a key that a release removed, does nothing.",
+			"A misspelled key, or a key that a release removed, would do nothing, so a start refuses it.",
 		Fix: "Correct the name of the key, or remove it. osapi config list shows each key.",
 	},
 }

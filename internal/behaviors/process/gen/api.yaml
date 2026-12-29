@@ -242,6 +242,7 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer

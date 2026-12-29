@@ -23,6 +23,9 @@ func decodeUpdate(
 	c *echo.Context,
 ) (cluster.UpdateInput, string, bool) {
 	var in cluster.UpdateInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Form(c, &in); !ok {
 		return in, msg, false
 	}

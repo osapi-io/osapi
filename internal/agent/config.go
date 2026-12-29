@@ -102,9 +102,11 @@ func (a *Agent) applyConfig(
 		_ = level.UnmarshalText([]byte(string(cfg.LogLevel)))
 	}
 
+	// A config of the controller with no interval above zero keeps the
+	// file's.
 	facts := factsIntervalOf(a.fileFactsInterval)
-	if cfg.FactsInterval != "" {
-		facts = factsIntervalOf(cfg.FactsInterval)
+	if d := factsIntervalOf(cfg.FactsInterval); d > 0 {
+		facts = d
 	}
 
 	a.lifecycleMu.Lock()

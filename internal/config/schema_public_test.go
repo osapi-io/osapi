@@ -502,7 +502,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(config.Validate(&tt.config))
+			c := withKeys(tt.config)
+			tt.validateFunc(config.Validate(&c))
 		})
 	}
 
@@ -563,7 +564,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			n := base()
 			tt.change(&n)
-			c := s.validConfig(n)
+			c := withKeys(s.validConfig(n))
 
 			err := config.Validate(&c)
 			if tt.wantErr == "" {
@@ -630,7 +631,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 				},
 			}
 
-			err := config.Validate(c)
+			k := withKeys(*c)
+			err := config.Validate(&k)
 			tt.validateFunc(err)
 		})
 	}
@@ -746,6 +748,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			c := valid()
 			tt.set(&c)
+			c = withKeys(c)
 
 			err := config.Validate(&c)
 
@@ -758,6 +761,29 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			s.Contains(err.Error(), tt.wantErr)
 		})
 	}
+}
+
+// withKeys is c with a value of each key that has no zero value, as the
+// defaults give it: the durations that the code waits on, and the suite.
+func withKeys(
+	c config.Config,
+) config.Config {
+	set := func(v *string, d string) {
+		if *v == "" {
+			*v = d
+		}
+	}
+	set(&c.Controller.Client.Timeout, "10m")
+	set(&c.Controller.API.JobTimeout, "30s")
+	set(&c.Controller.PKI.RotationGracePeriod, "24h")
+	set(&c.Controller.PKI.RetiredKeyLifetime, "168h")
+	set(&c.Agent.Consumer.AckWait, "2m")
+	set(&c.Agent.Facts.Interval, "60s")
+	set(&c.Agent.Pending.RescueAfter, "90s")
+	set(&c.Agent.Exec.Timeout, "10m")
+	set(&c.Crypto.Suite, "hybrid")
+
+	return c
 }
 
 // validConfig returns a config that passes Validate, with nats replaced.

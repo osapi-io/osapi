@@ -37,9 +37,6 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// defaultLimit is the page size when the caller gives none.
-const defaultLimit = 20
-
 // List is a page of the audit log, newest first, with the counts of the
 // entries that match. The store pages by sequence, so it cannot skip or
 // count the entries that do not match: List reads the whole log, counts
@@ -55,9 +52,6 @@ func List(
 		return ListAuditResponse{}, notConfigured()
 	}
 	limit := in.Limit
-	if limit == 0 {
-		limit = defaultLimit
-	}
 
 	// The span of the request says what the audit.scan under it filters on.
 	trace.SpanFromContext(ctx).SetAttributes(
@@ -124,10 +118,6 @@ func (in ListInput) matches(
 	}
 }
 
-// exportLimit is the size of a page of the export when the request names
-// none.
-const exportLimit = 1000
-
 // Export is one page of the audit log, newest first: the entries older
 // than in.After, at most in.Limit of them. Next is the cursor of the page
 // after it, empty on the last page. A page holds only in.Limit entries, so
@@ -141,9 +131,6 @@ func Export(
 		return ExportAuditResponse{}, notConfigured()
 	}
 	limit := in.Limit
-	if limit == 0 {
-		limit = exportLimit
-	}
 	// The input rule makes After a number of at most 20 digits.
 	//nolint:errcheck // the input rule makes After a number of at most 20 digits
 	after, _ := strconv.ParseUint(in.After, 10, 64)

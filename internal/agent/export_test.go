@@ -400,18 +400,6 @@ func ResetUnmarshalJSON() {
 	unmarshalJSON = json.Unmarshal
 }
 
-// SetDefaultFactsInterval overrides the defaultFactsInterval for testing.
-func SetDefaultFactsInterval(
-	d time.Duration,
-) {
-	defaultFactsInterval = d
-}
-
-// ResetDefaultFactsInterval restores the default defaultFactsInterval.
-func ResetDefaultFactsInterval() {
-	defaultFactsInterval = 60 * time.Second
-}
-
 // SetInProgressInterval overrides the InProgress keepalive interval for
 // testing. Zero restores deriving it from the consumer's AckWait.
 func SetInProgressInterval(
@@ -804,7 +792,7 @@ func ExportProviders(
 	e := hostEnv{
 		log:             log,
 		fs:              memfs.New(),
-		exec:            exec.New(log),
+		exec:            exec.New(log, 10*time.Minute),
 		platform:        plat,
 		container:       container,
 		fileState:       fileState,
