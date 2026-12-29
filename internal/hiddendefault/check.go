@@ -28,9 +28,10 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // The rules, by the name that a finding reports.
@@ -50,7 +51,7 @@ const (
 const allow = "//hiddendefault:allow "
 
 // named is the name of a value that ruleName reads.
-var named = regexp.MustCompile(`^(?i)(default|fallback)`)
+var named = pattern.New(`^(?i)(default|fallback)`)
 
 // skipped are the directories that the check does not read: the modules of
 // their own, the generated code, the UI and the integration suite.

@@ -44,8 +44,9 @@ func (s *CheckTestSuite) findings(
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "p.go", "package p\n\n"+src, parser.ParseComments)
 	s.Require().NoError(err)
-	var out []string
-	for _, f := range checkFile(fset, f) {
+	found := checkFile(fset, f)
+	out := make([]string, 0, len(found))
+	for _, f := range found {
 		out = append(out, f.rule+" "+strings.TrimPrefix(f.String(), "p.go:"))
 	}
 
@@ -154,7 +155,7 @@ func (s *CheckTestSuite) TestCheckFile() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			s.Equal(tt.want, s.findings(tt.src))
+			s.Equal(append([]string{}, tt.want...), s.findings(tt.src))
 		})
 	}
 }
