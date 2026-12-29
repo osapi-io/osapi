@@ -136,7 +136,11 @@ func newHookServer(
 }
 
 // ok answers each request with 200.
-func ok(int) int { return http.StatusOK }
+func ok(
+	_ int,
+) int {
+	return http.StatusOK
+}
 
 // spec is a webhook sink of h, named name.
 func (h *hookServer) spec(
