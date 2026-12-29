@@ -27,7 +27,7 @@ examples make.
 | Root            | systemctl                                                                                                     |
 | Privileged      | write, remove                                                                                                 |
 | Root equivalent | yes                                                                                                           |
-| Runs            | systemctl                                                                                                     |
+| Runs            | systemctl, journalctl                                                                                         |
 | Writes          | /etc/systemd/system/osapi-\*.service, /etc/systemd/system/osapi-\*.socket, /etc/systemd/system/osapi-\*.timer |
 | Keeps state     | no                                                                                                            |
 | Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md)           |
@@ -63,19 +63,22 @@ examples make.
 | [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                                |
 | [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                                |
 
-### Settings (0)
+### Settings (2)
 
-None. Declare them with behavior.Config.
+| KEY                             | AGENT FLAG              | TYPE   | DEFAULT |
+| ------------------------------- | ----------------------- | ------ | ------- |
+| behaviors.service.settle        | --service-settle        | string | 2s      |
+| behaviors.service.journal_lines | --service-journal-lines | int    | 10      |
 
 ## Telemetry
 
-|                 |                                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.service.&lt;method&gt;                                                                                                          |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                          |
-| Recorded inputs | name (get, create, update, delete, start, stop, restart, enable, disable)                                                                |
+|                 |                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.service.&lt;method&gt;                                                                                                                           |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec systemctl, exec journalctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                 |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                           |
+| Recorded inputs | name (get, create, update, delete, start, stop, restart, enable, disable)                                                                                 |
 
 ## Method list
 
@@ -274,18 +277,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method start
 
-|             |                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| Name        | start                                                                                                      |
-| Verb        | write                                                                                                      |
-| Description | Start a service that osapi deployed                                                                        |
-| Detail      | Starts the service. A service that runs does not change. A service that osapi did not deploy is not found. |
-| HTTP        | POST                                                                                                       |
-| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start                                              |
-| Permission  | service:execute                                                                                            |
-| Command     | [osapi client node service start](../../../../usage/cli/client/node/service/start.md)                      |
-| Input type  | StartInput                                                                                                 |
-| Output type | Result                                                                                                     |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | start                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Description | Start a service that osapi deployed                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Detail      | Starts the service. A service that runs does not change. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/start                                                                                                                                                                                                                                                                                                                                                                            |
+| Permission  | service:execute                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Command     | [osapi client node service start](../../../../usage/cli/client/node/service/start.md)                                                                                                                                                                                                                                                                                                                                                    |
+| Input type  | StartInput                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ### Input (1)
 
@@ -342,18 +345,18 @@ None. The method takes no input; its command needs only --target.
 
 ## Method restart
 
-|             |                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| Name        | restart                                                                                             |
-| Verb        | write                                                                                               |
-| Description | Restart a service that osapi deployed                                                               |
-| Detail      | Restarts the service. It always changes the host. A service that osapi did not deploy is not found. |
-| HTTP        | POST                                                                                                |
-| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart                                     |
-| Permission  | service:execute                                                                                     |
-| Command     | [osapi client node service restart](../../../../usage/cli/client/node/service/restart.md)           |
-| Input type  | RestartInput                                                                                        |
-| Output type | Result                                                                                              |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | restart                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Description | Restart a service that osapi deployed                                                                                                                                                                                                                                                                                                                                                                                             |
+| Detail      | Restarts the service. It always changes the host. A service, not a socket or a timer, is watched for behaviors.service.settle after systemctl returns: when systemd shows it failed, or restarting after its process ended, the action fails with its state and the newest lines of its journal. A service whose process ended with success, such as a oneshot service, passes. A service that osapi did not deploy is not found. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Route       | /api/node/&#123;hostname&#125;/service/&#123;name&#125;/restart                                                                                                                                                                                                                                                                                                                                                                   |
+| Permission  | service:execute                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Command     | [osapi client node service restart](../../../../usage/cli/client/node/service/restart.md)                                                                                                                                                                                                                                                                                                                                         |
+| Input type  | RestartInput                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Input (1)
 

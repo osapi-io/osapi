@@ -49,13 +49,18 @@ const (
 	// show reads the description of each unit that systemd has not loaded.
 	show = "systemctl show --property=Id,Description --no-pager --"
 
-	sshUnit  = "ssh.service loaded active running OpenBSD Secure Shell server\n"
-	sshFile  = "ssh.service enabled enabled\n"
-	appDead  = "osapi-app.service loaded inactive dead Example app\n"
-	appUp    = "osapi-app.service loaded active running Example app\n"
-	appOff   = "osapi-app.service disabled enabled\n"
-	appOn    = "osapi-app.service enabled enabled\n"
-	unitText = "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n" +
+	sshUnit = "ssh.service loaded active running OpenBSD Secure Shell server\n"
+	sshFile = "ssh.service enabled enabled\n"
+	appDead = "osapi-app.service loaded inactive dead Example app\n"
+	// appFailed is the service after its process failed.
+	appFailed = "osapi-app.service loaded failed failed Example app\n"
+	// appJournal is the journal of the service, as journalctl
+	// --output=cat prints it.
+	appJournal = "app: starting\napp: cannot open /etc/app.conf\n"
+	appUp      = "osapi-app.service loaded active running Example app\n"
+	appOff     = "osapi-app.service disabled enabled\n"
+	appOn      = "osapi-app.service enabled enabled\n"
+	unitText   = "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n" +
 		"[Install]\nWantedBy=multi-user.target\n"
 	// staticText has no [Install] section, so systemd cannot enable it.
 	staticText = "[Unit]\nDescription=Example static\n\n[Service]\nExecStart=/bin/sleep infinity\n"
@@ -165,13 +170,17 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(types.AreaServices),
 	behavior.CLI,
+	behavior.Config(defaults),
 	behavior.Requires(object.Behavior),
 	behavior.Requires(managedfile.Behavior),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Writes(unitPaths...),
 	// Root writes the unit, through these steps. A service runs as root.
 	behavior.Options(managedfile.Steps(true, unitPaths...)...),
-	behavior.Runs("systemctl"),
+	// journalctl reads the journal of a service that a start or a restart
+	// watched, and that did not stay up, as a member of systemd-journal.
+	behavior.Runs("systemctl", "journalctl"),
+	behavior.Groups("systemd-journal"),
 	// Each call acts on a service that osapi deployed only: a unit named
 	// osapi-<name>.service. A service runs as root, so each call is root
 	// equivalent.
@@ -395,7 +404,7 @@ var Behavior = behavior.Register(behavior.Define(
 		"start",
 		Start,
 		"Start a service that osapi deployed",
-		"Starts the service. A service that runs does not change.",
+		"Starts the service. A service that runs does not change. "+watch,
 		StartInput{
 			Name: "app",
 		},
@@ -408,7 +417,17 @@ var Behavior = behavior.Register(behavior.Define(
 		StartInput{Name: "a b"},
 		StartInput{Name: "--now"},
 		StartInput{Name: long},
-	),
+	).
+		Fails("A service that does not stay up", StartInput{Name: "app"},
+			"osapi-app.service did not stay up: it is failed; the newest lines of its journal:\n"+
+				"app: starting\napp: cannot open /etc/app.conf",
+			stored, deployed,
+			booted,
+			behavior.Prints(units, appDead),
+			behavior.Prints(files, appOff),
+			behavior.PrintsAfter("systemctl start osapi-app.service", units, appFailed),
+			behavior.Prints("journalctl --unit=osapi-app.service --output=cat -n 10", appJournal),
+			behavior.NotLive("the unit of the examples stays up on a live host")),
 	action(
 		"stop",
 		Stop,
@@ -431,7 +450,7 @@ var Behavior = behavior.Register(behavior.Define(
 		"restart",
 		Restart,
 		"Restart a service that osapi deployed",
-		"Restarts the service. It always changes the host.",
+		"Restarts the service. It always changes the host. "+watch,
 		RestartInput{
 			Name: "app",
 		},
@@ -493,6 +512,13 @@ var Behavior = behavior.Register(behavior.Define(
 		DisableInput{Name: long},
 	),
 ))
+
+// watch is what a start and a restart of a service check after systemctl
+// returns.
+const watch = "A service, not a socket or a timer, is watched for behaviors.service.settle " +
+	"after systemctl returns: when systemd shows it failed, or restarting after its process " +
+	"ended, the action fails with its state and the newest lines of its journal. A service " +
+	"whose process ended with success, such as a oneshot service, passes."
 
 // action is one action on a service that osapi deployed. Its example runs on
 // a host where systemd prints unit and file, and unitAfter and fileAfter once

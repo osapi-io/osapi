@@ -59,13 +59,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                                 |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.schedule.&lt;method&gt;                                                                                                                                                                |
-| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                       |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                 |
-| Recorded inputs | name (get, create, update, delete)                                                                                                                                                              |
+|                 |                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.schedule.&lt;method&gt;                                                                                                                                                                                 |
+| Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, exec journalctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                        |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                  |
+| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                               |
 
 ## Method list
 

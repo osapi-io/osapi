@@ -2,8 +2,12 @@
 
 Start a service that osapi deployed.
 
-Starts the service. A service that runs does not change. A service that osapi
-did not deploy is not found.
+Starts the service. A service that runs does not change. A service, not a socket
+or a timer, is watched for behaviors.service.settle after systemctl returns:
+when systemd shows it failed, or restarting after its process ended, the action
+fails with its state and the newest lines of its journal. A service whose
+process ended with success, such as a oneshot service, passes. A service that
+osapi did not deploy is not found.
 
 ```bash
 osapi client node service start [flags]
@@ -68,13 +72,14 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                  | Flags                                                                                                                                                                                                                                                      | Fails with               |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| A service that osapi did not deploy   | `--name ssh`                                                                                                                                                                                                                                               | not found                |
-| A unit file that osapi did not deploy | `--name agent`                                                                                                                                                                                                                                             | not found                |
-| A name with a space                   | `--name 'a b'`                                                                                                                                                                                                                                             | name                     |
-| A name that is an option              | `--name --now`                                                                                                                                                                                                                                             | not a valid service name |
-| A name over 240 characters            | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max                      |
+| Call                                  | Flags                                                                                                                                                                                                                                                      | Fails with                                                                                                                       | Not live                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A service that osapi did not deploy   | `--name ssh`                                                                                                                                                                                                                                               | not found                                                                                                                        |                                                  |
+| A unit file that osapi did not deploy | `--name agent`                                                                                                                                                                                                                                             | not found                                                                                                                        |                                                  |
+| A name with a space                   | `--name 'a b'`                                                                                                                                                                                                                                             | name                                                                                                                             |                                                  |
+| A name that is an option              | `--name --now`                                                                                                                                                                                                                                             | not a valid service name                                                                                                         |                                                  |
+| A name over 240 characters            | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max                                                                                                                              |                                                  |
+| A service that does not stay up       | `--name app`                                                                                                                                                                                                                                               | osapi-app.service did not stay up: it is failed; the newest lines of its journal:\napp: starting\napp: cannot open /etc/app.conf | the unit of the examples stays up on a live host |
 
 ## Permission
 

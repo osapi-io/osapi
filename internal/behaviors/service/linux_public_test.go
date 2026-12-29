@@ -909,6 +909,169 @@ func (s *LinuxPublicTestSuite) TestServices() {
 	}
 }
 
+// TestSettle: a start or a restart of a service watches it for the settle
+// time. A service that dies at once, or that systemd restarts after its
+// process ended, fails the action with its state and the newest lines of
+// its journal. A service that stays up, or that fails only after the settle
+// time, passes. A timer is not watched. reads are what systemctl
+// list-units prints for the unit, one read each: before the action, each
+// read of the watch, then the read of its result.
+func (s *LinuxPublicTestSuite) TestSettle() {
+	const (
+		dead    = "osapi-app.service loaded inactive dead App\n"
+		running = "osapi-app.service loaded active running App\n"
+		failed  = "osapi-app.service loaded failed failed App\n"
+		restart = "osapi-app.service loaded activating auto-restart App\n"
+		journal = "app: starting\napp: cannot open /etc/app.conf\n"
+	)
+	tests := []struct {
+		name         string
+		action       string
+		service      string
+		unit         string
+		settle       string
+		reads        []string
+		journalErr   error
+		validateFunc func(changed bool, err error, journalRead bool)
+	}{
+		{
+			name:   "when the service stays up for the settle time, the start changes the host",
+			action: "start",
+			// 300 ms is two reads: at 250 ms and at 300 ms.
+			settle: "300ms",
+			reads:  []string{dead, running, running, running},
+			validateFunc: func(changed bool, err error, journalRead bool) {
+				s.NoError(err)
+				s.True(changed)
+				s.False(journalRead)
+			},
+		},
+		{
+			name:   "when the service dies at once, the start fails with its state and its journal",
+			action: "start",
+			settle: "300ms",
+			reads:  []string{dead, failed},
+			validateFunc: func(changed bool, err error, journalRead bool) {
+				s.EqualError(err, "osapi-app.service did not stay up: it is failed; "+
+					"the newest lines of its journal:\napp: starting\napp: cannot open /etc/app.conf")
+				s.False(changed)
+				s.True(journalRead)
+			},
+		},
+		{
+			name:   "when the service fails after the settle time, the start passes",
+			action: "start",
+			settle: "300ms",
+			// The read after the watch is the first that shows it failed.
+			reads: []string{dead, running, running, failed},
+			validateFunc: func(changed bool, err error, journalRead bool) {
+				s.NoError(err)
+				s.False(changed)
+				s.False(journalRead)
+			},
+		},
+		{
+			name:   "when systemd restarts the service in the settle time, the restart fails",
+			action: "restart",
+			settle: "300ms",
+			reads:  []string{running, running, restart},
+			validateFunc: func(changed bool, err error, journalRead bool) {
+				s.ErrorContains(err, "osapi-app.service did not stay up: it is auto-restart; "+
+					"the newest lines of its journal:\n")
+				s.False(changed)
+				s.True(journalRead)
+			},
+		},
+		{
+			name:       "when the journal cannot be read, the error says so",
+			action:     "start",
+			settle:     "300ms",
+			reads:      []string{dead, failed},
+			journalErr: errors.New("exit status 1"),
+			validateFunc: func(_ bool, err error, journalRead bool) {
+				s.EqualError(err, "osapi-app.service did not stay up: it is failed, "+
+					"and its journal: exit status 1")
+				s.True(journalRead)
+			},
+		},
+		{
+			name:   "when the settle is 0s, the start does not watch the service",
+			action: "start",
+			settle: "0s",
+			reads:  []string{dead, running},
+			validateFunc: func(changed bool, err error, _ bool) {
+				s.NoError(err)
+				s.True(changed)
+			},
+		},
+		{
+			name:    "when a timer starts, it is not watched",
+			action:  "start",
+			service: "app.timer",
+			unit:    "osapi-app.timer",
+			settle:  "300ms",
+			reads: []string{
+				"osapi-app.timer loaded inactive dead App timer\n",
+				"osapi-app.timer loaded active waiting App timer\n",
+			},
+			validateFunc: func(changed bool, err error, _ bool) {
+				s.NoError(err)
+				s.True(changed)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			name := cmp.Or(tc.service, "app")
+			unit := cmp.Or(tc.unit, "osapi-app.service")
+			path := "/etc/systemd/system/" + unit
+			s.Require().NoError(s.fs.MkdirAll("/run/systemd/system", 0o755))
+			s.files.EXPECT().Read(gomock.Any(), path).
+				Return(managedfile.Record{Path: path}, nil)
+			read := 0
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-units"
+				}),
+			).DoAndReturn(func(context.Context, string, []string) ([]byte, error) {
+				read++
+
+				return []byte(tc.reads[read-1]), nil
+			}).Times(len(tc.reads))
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "list-unit-files"
+				}),
+			).Return([]byte{}, nil).Times(len(tc.reads))
+			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{tc.action, unit}).
+				Return("", nil)
+			journalRead := false
+			s.exec.EXPECT().RunCmd(gomock.Any(), "journalctl",
+				[]string{"--unit=" + unit, "--output=cat", "-n", "2"}).
+				DoAndReturn(func(context.Context, string, []string) (string, error) {
+					journalRead = true
+
+					return journal, tc.journalErr
+				}).MaxTimes(1)
+			p, err := internalbehavior.Lookup(service.Behavior.Name()).
+				Provider(internalbehavior.PlatformLinux, behavior.Host{
+					FS:       s.fs,
+					Exec:     s.exec,
+					Settings: service.Settings{Settle: tc.settle, JournalLines: 2},
+					Required: map[string]any{
+						managedfile.Behavior.Name(): s.files,
+						object.Behavior.Name():      s.objects,
+					},
+				})
+			s.Require().NoError(err)
+
+			changed, err := p.(service.Provider).Act(context.Background(), tc.action, name)
+
+			tc.validateFunc(changed, err, journalRead)
+		})
+	}
+}
+
 func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

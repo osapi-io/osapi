@@ -26,7 +26,9 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/avfs/avfs"
 
@@ -85,11 +87,18 @@ const (
 	kindTimer   = "timer"
 )
 
-// The states of a unit that does not run.
+// The states of a unit that does not run. auto-restart is a service whose
+// process ended, which systemd starts again after RestartSec=.
 const (
-	stateDead   = "dead"
-	stateFailed = "failed"
+	stateDead        = "dead"
+	stateFailed      = "failed"
+	stateAutoRestart = "auto-restart"
 )
+
+// pollEvery is how often a start or a restart reads the state of the
+// service while it watches it: systemd needs 100 ms (RestartSec=) to put a
+// service that died in auto-restart, and longer to show it failed.
+const pollEvery = 250 * time.Millisecond
 
 // The actions on a unit, as systemctl takes them.
 const (
@@ -137,6 +146,11 @@ type linux struct {
 	// newLinux is service's, with no meta.
 	owner string
 	meta  map[string]string
+	// settle is how long a start or a restart watches the service, and
+	// lines is how many lines of its journal the error of a service that
+	// did not stay up has (Settings).
+	settle time.Duration
+	lines  int
 }
 
 // For is p for the behavior owner, which deploys units through service,
@@ -181,6 +195,9 @@ func newLinux(
 	if files == nil {
 		return newReader(h)
 	}
+	cfg := behavior.Settings[Settings](h)
+	//nolint:errcheck // config validate refuses a settle that is not a duration; a host with no settings, as a test builds, watches nothing
+	settle, _ := time.ParseDuration(cfg.Settle)
 
 	return &linux{
 		reader:  &reader{src: h.Sources()},
@@ -188,6 +205,8 @@ func newLinux(
 		files:   managedfile.Through(files, h, Name),
 		exec:    h.Exec,
 		fs:      h.FS,
+		settle:  settle,
+		lines:   cfg.JournalLines,
 	}, nil
 }
 
@@ -410,7 +429,9 @@ func (d *linux) stop(
 // Act runs action on the service, unless the service is already where the
 // action puts it. It reports changed when systemd says the service moved: an
 // enable of a unit with no [Install] section, which systemd calls static,
-// runs and changes nothing. restart always changes.
+// runs and changes nothing. restart always changes. A start or a restart of
+// a service, not of a socket or a timer, watches it for the settle time:
+// a service that fails in that time fails the action.
 func (d *linux) Act(
 	ctx context.Context,
 	action string,
@@ -430,8 +451,54 @@ func (d *linux) Act(
 	if err := d.run(ctx, initsys.SystemdAct(action, unit)); err != nil {
 		return false, err
 	}
+	if _, kind := split(name); kind == kindService && (action == actStart || action == actRestart) {
+		if err := d.settled(ctx, unit); err != nil {
+			return false, err
+		}
+	}
 
 	return action == actRestart || done(action, d.state(ctx, unit)), nil
+}
+
+// settled watches unit for the settle time after a start or a restart. A
+// service whose process failed, which systemd shows as failed or as
+// auto-restart, is an error with its state and the newest lines of its
+// journal. A service whose process ended with success, such as a oneshot
+// service, is dead, and passes.
+func (d *linux) settled(
+	ctx context.Context,
+	unit string,
+) error {
+	for waited := time.Duration(0); waited < d.settle; waited += pollEvery {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(min(pollEvery, d.settle-waited)):
+		}
+		if s := d.state(ctx, unit); s.State == stateFailed || s.State == stateAutoRestart {
+			return d.died(ctx, unit, s.State)
+		}
+	}
+
+	return nil
+}
+
+// died is the error of unit, which did not stay up: its state, and the
+// newest lines of its journal, the oldest of them first. A journal that
+// cannot be read is in the error too.
+func (d *linux) died(
+	ctx context.Context,
+	unit string,
+	state string,
+) error {
+	err := fmt.Errorf("%s did not stay up: it is %s", unit, state)
+	out, logErr := d.exec.RunCmd(ctx, "journalctl",
+		[]string{"--unit=" + unit, "--output=cat", "-n", strconv.Itoa(d.lines)})
+	if logErr != nil {
+		return fmt.Errorf("%w, and its journal: %w", err, logErr)
+	}
+
+	return fmt.Errorf("%w; the newest lines of its journal:\n%s", err, strings.TrimSpace(out))
 }
 
 // done reports whether the service s is where action puts it. restart is

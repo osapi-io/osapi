@@ -25,10 +25,11 @@ import "time"
 // liveWriteScenarios run the write methods that no example runs on a live
 // host: a signal to a process that the scenario starts, a command on an
 // agent that refuses commands, a timer of a schedule that runs its command,
-// and a reboot of a lab VM.
+// a start of a service that does not stay up, and a reboot of a lab VM.
 func liveWriteScenarios() []scenario {
 	return []scenario{
 		scheduleScenario(),
+		serviceSettleScenario(),
 		{
 			name: "a signal stops a process that a command started", writeOp: "PROCESS",
 			steps: []step{
@@ -139,6 +140,42 @@ func liveWriteScenarios() []scenario {
 				},
 			},
 		},
+	}
+}
+
+// serviceSettleScenario deploys a service whose process fails at once, and
+// starts it. systemctl start returns, and the start watches the service for
+// behaviors.service.settle: it fails with the state of the service and the
+// newest lines of its journal.
+func serviceSettleScenario() scenario {
+	name := "osapiintdies{stamp}"
+	service := func(verb string, flags ...string) []string {
+		return append([]string{
+			"client", "node", "service", verb, "--target", "{target}", "--name", name,
+		}, append(flags, "--json")...)
+	}
+
+	return scenario{
+		name:    "a start of a service that does not stay up fails with its journal",
+		writeOp: "SERVICE",
+		steps: []step{
+			{
+				name: "deploy a service that fails at once",
+				cli: service("create", "--content", "[Unit]\nDescription=osapi int dies\n\n"+
+					"[Service]\nExecStart=/bin/sh -c 'echo osapi-int cannot start; exit 1'\n"),
+				checks: []check{{path: "results[0].changed", op: "==", want: "true"}},
+			},
+			{
+				name:    "the start fails with the state and the journal of the service",
+				cli:     service("start"),
+				anyExit: true,
+				checks: []check{
+					{path: "!all", op: "contains", want: "did not stay up: it is failed"},
+					{path: "!all", op: "contains", want: "osapi-int cannot start"},
+				},
+			},
+		},
+		cleanup: []step{{name: "delete the service", cli: service("delete")}},
 	}
 }
 
