@@ -23,6 +23,7 @@ package client_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -30,8 +31,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // stored is an entry of a watch of the job store: value at key, or a
@@ -287,6 +290,123 @@ func (s *IndexPublicTestSuite) TestFollowJobs() {
 			}
 
 			tt.validateFunc(c, err)
+		})
+	}
+}
+
+func (s *IndexPublicTestSuite) TestFailedJobs() {
+	now := time.Now()
+	at := func(d time.Duration) string { return strconv.FormatInt(now.Add(d).UnixNano(), 10) }
+	records := []stored{
+		{
+			key:   "jobs.job-1",
+			value: `{"id":"job-1","target":"web-01","operation":{"type":"node.hostname.get"}}`,
+		},
+		{key: "jobs.job-2", value: `{"id":"job-2","target":"_all","expected":["web-01","web-02"]}`},
+		{key: "jobs.job-3", value: `{"id":"job-3","target":"web-01"}`},
+		{key: "jobs.job-4", value: `{"id":"job-4","target":"web-02"}`},
+		{key: "jobs.job-5", value: `not json`},
+	}
+	events := []stored{
+		{
+			key:   "status.job-1.failed.web-01." + at(-4*time.Minute),
+			value: `{"hostname":"web-01","data":{"error":"no such host"}}`,
+		},
+		{
+			key:   "status.job-2.completed.web-01." + at(-3*time.Minute),
+			value: `{"hostname":"web-01"}`,
+		},
+		{key: "status.job-2.failed.web-02." + at(-2*time.Minute), value: `{"hostname":"web-02"}`},
+		{key: "status.job-3.completed.web-01." + at(-time.Minute), value: `{"hostname":"web-01"}`},
+		{key: "status.job-4.failed.web-02." + at(0), value: `{"hostname":"web-02"}`},
+		{key: "status.job-5.failed.web-02." + at(0), value: `{}`},
+	}
+	tests := []struct {
+		name         string
+		before       int64
+		take         int
+		setupMocks   func()
+		validateFunc func(got []*job.QueuedJob, err error)
+	}{
+		{
+			name:   "gives each failed and partly failed job older than before, newest change first",
+			before: now.Add(-time.Second).UnixNano(),
+			take:   10,
+			setupMocks: func() {
+				watchStore(s.mockCtrl, s.nc, time.Hour, records, events)
+			},
+			validateFunc: func(got []*job.QueuedJob, err error) {
+				s.Require().NoError(err)
+				s.Require().
+					Len(got, 2, "job-3 completed, job-4 is not older, job-5 does not verify")
+				s.Equal("job-2", got[0].ID)
+				s.Equal(types.JobStatusPartialFailure, got[0].Status)
+				s.Equal(2, got[0].HostsDone)
+				s.Equal(2, got[0].HostsExpected)
+				s.Equal("job-1", got[1].ID)
+				s.Equal(types.JobStatusFailed, got[1].Status)
+				s.Equal("no such host", got[1].Error)
+				s.Equal("web-01", got[1].Hostname)
+				s.Equal("web-01", got[1].Target)
+				s.Equal("node.hostname.get", got[1].Operation["type"])
+				s.Equal(now.Add(-4*time.Minute).UTC().Format(time.RFC3339Nano), got[1].UpdatedAt)
+			},
+		},
+		{
+			name: "stops when fn takes no more",
+			take: 1,
+			setupMocks: func() {
+				watchStore(s.mockCtrl, s.nc, time.Hour, records, events)
+			},
+			validateFunc: func(got []*job.QueuedJob, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Equal("job-4", got[0].ID)
+			},
+		},
+		{
+			name: "when a watch ends before it gives each key, the read fails",
+			take: 10,
+			setupMocks: func() {
+				closed := make(chan jetstream.KeyValueEntry)
+				close(closed)
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(&jetstream.StreamInfo{}, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(closed, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").
+					Return(make(chan jetstream.KeyValueEntry), nil)
+			},
+			validateFunc: func(got []*job.QueuedJob, err error) {
+				s.ErrorContains(err, "the watch of the job store ended")
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when the index does not read, it is the error",
+			take: 10,
+			setupMocks: func() {
+				s.nc.EXPECT().
+					StreamInfo(gomock.Any(), "KV_jobs").
+					Return(nil, errors.New("nats down"))
+			},
+			validateFunc: func(got []*job.QueuedJob, err error) {
+				s.ErrorContains(err, "nats down")
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.setupMocks()
+			var got []*job.QueuedJob
+			err := s.newClient().FailedJobs(s.ctx, tt.before, func(qj *job.QueuedJob) bool {
+				got = append(got, qj)
+
+				return len(got) < tt.take
+			})
+
+			tt.validateFunc(got, err)
 		})
 	}
 }

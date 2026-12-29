@@ -456,3 +456,31 @@ func (c *Client) FollowJobs(
 
 	return opspan.End(span, err)
 }
+
+// FailedJobs gives fn each failed and partly failed job, at the time of
+// its newest event, newest first, until fn returns false: each job older
+// than before, in unix nanoseconds, or each job when before is 0. It reads
+// the index, not the store. It is a job.failed span.
+func (c *Client) FailedJobs(
+	ctx context.Context,
+	before int64,
+	fn func(*job.QueuedJob) bool,
+) error {
+	ctx, span := opspan.Start(ctx, tracerName, "job.failed")
+	jobs, err := c.jobs(ctx, func(s summary) bool {
+		return s.ok && (s.status == types.JobStatusFailed ||
+			s.status == types.JobStatusPartialFailure) &&
+			(before == 0 || s.updated < before)
+	})
+	if err != nil {
+		return opspan.End(span, err)
+	}
+	slices.SortStableFunc(jobs, func(a, b summary) int { return cmp.Compare(b.updated, a.updated) })
+	for _, s := range jobs {
+		if !fn(s.queued()) {
+			break
+		}
+	}
+
+	return opspan.End(span, nil)
+}

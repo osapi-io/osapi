@@ -37,7 +37,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/mocks"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -86,10 +85,7 @@ var auditor = token("timeline:read", "audit:read", "job:read")
 
 func (s *TimelinePublicTestSuite) TestRoutes() {
 	noJobs := func() {
-		s.jobs.EXPECT().
-			ListJobs(gomock.Any(), gomock.Any(), false, client.MaxPageSize, 0, gomock.Nil()).
-			Return(&client.ListJobsResult{}, nil).
-			Times(2)
+		s.jobs.EXPECT().FailedJobs(gomock.Any(), int64(0), gomock.Any()).Return(nil)
 	}
 
 	tests := []struct {

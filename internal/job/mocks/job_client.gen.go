@@ -282,6 +282,20 @@ func (mr *MockJobClientMockRecorder) ExtensionDenials(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExtensionDenials", reflect.TypeOf((*MockJobClient)(nil).ExtensionDenials), ctx)
 }
 
+// FailedJobs mocks base method.
+func (m *MockJobClient) FailedJobs(ctx context.Context, before int64, fn func(*job.QueuedJob) bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FailedJobs", ctx, before, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FailedJobs indicates an expected call of FailedJobs.
+func (mr *MockJobClientMockRecorder) FailedJobs(ctx, before, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FailedJobs", reflect.TypeOf((*MockJobClient)(nil).FailedJobs), ctx, before, fn)
+}
+
 // GetAgent mocks base method.
 func (m *MockJobClient) GetAgent(ctx context.Context, hostname string) (*job.AgentInfo, error) {
 	m.ctrl.T.Helper()

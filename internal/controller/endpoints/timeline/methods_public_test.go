@@ -21,9 +21,11 @@
 package timeline_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -39,7 +41,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/timeline/mocks"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -127,17 +128,33 @@ func (s *MethodsPublicTestSuite) timeline(
 		})
 }
 
-// failedJobs makes the job read give jobs as failed, and no partly failed
-// job.
+// failedJobs makes the job read give jobs as the failed jobs of the index:
+// each one older than before, at the time of its newest event, newest first.
 func (s *MethodsPublicTestSuite) failedJobs(
 	jobs ...*job.QueuedJob,
 ) {
+	at := func(qj *job.QueuedJob) time.Time {
+		//nolint:errcheck // a time that does not parse is the zero time
+		t, _ := time.Parse(time.RFC3339Nano, cmp.Or(qj.UpdatedAt, qj.Created))
+
+		return t
+	}
 	s.jobs.EXPECT().
-		ListJobs(gomock.Any(), types.JobStatusFailed, false, client.MaxPageSize, 0, gomock.Nil()).
-		Return(&client.ListJobsResult{Jobs: jobs}, nil)
-	s.jobs.EXPECT().
-		ListJobs(gomock.Any(), types.JobStatusPartialFailure, false, client.MaxPageSize, 0, gomock.Nil()).
-		Return(&client.ListJobsResult{}, nil)
+		FailedJobs(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, before int64, fn func(*job.QueuedJob) bool) error {
+			sorted := slices.Clone(jobs)
+			slices.SortStableFunc(
+				sorted,
+				func(a, b *job.QueuedJob) int { return at(b).Compare(at(a)) },
+			)
+			for _, qj := range sorted {
+				if (before == 0 || at(qj).UnixNano() < before) && !fn(qj) {
+					return nil
+				}
+			}
+
+			return nil
+		})
 }
 
 // audit makes the audit read below the sequence from give entries, newest
@@ -381,6 +398,19 @@ func (s *MethodsPublicTestSuite) TestList() {
 						Message: "Post node package", Object: "b0", Actor: ops,
 					},
 				}, got.Items)
+			},
+		},
+		{
+			name: "when a job has more events than the page, the page ends at the limit",
+			ctx:  as(nil, types.PermJobRead),
+			in:   timeline.ListInput{Kind: types.EventJob, Job: "j1", Limit: 1},
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), "j1").Return(queued, nil)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal("failed", got.Items[0].Reason)
+				s.Equal(strconv.FormatInt(at(3).UnixNano(), 10), got.Next)
 			},
 		},
 		{
@@ -840,8 +870,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			ctx:  as(nil, types.PermJobRead),
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatusFailed, false, client.MaxPageSize, 0, gomock.Nil()).
-					Return(nil, errBoom)
+					FailedJobs(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errBoom)
 			},
 			wantErr: errBoom,
 		},

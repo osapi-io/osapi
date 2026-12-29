@@ -321,6 +321,16 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when the failed jobs are read opens job.failed",
+			span: "job.failed",
+			call: func(c *client.Client, ctx context.Context) error {
+				return c.FailedJobs(ctx, 0, func(*job.QueuedJob) bool { return true })
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
 			name:    "when the index of the jobs does not start marks job.index as an error",
 			span:    "job.index",
 			keysErr: errKV,
