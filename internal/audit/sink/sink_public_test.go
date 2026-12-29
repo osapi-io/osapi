@@ -564,7 +564,7 @@ func (s *SinkPublicTestSuite) TestStart() {
 				r.Stop()
 				s.Contains(log.String(), "a pull of an audit sink failed")
 				s.Contains(log.String(), "the ack of a batch of an audit sink failed")
-				s.Contains(log.String(), "the status of an audit sink is not written")
+				s.Contains(log.String(), "the status of an audit sink is not read")
 			},
 		},
 		{
@@ -895,6 +895,54 @@ func (s *SinkPublicTestSuite) TestStatus() {
 				s.Equal(uint64(1), status[0].Backlog)
 				s.Empty(status[0].Error)
 				s.True(status[0].ErrorAt.IsZero())
+			},
+		},
+		{
+			name: "when the state bucket does not read the status fails, and a delivery writes no status",
+			run: func() {
+				var log lockedBuffer
+				r := s.runnerOn(s.nc, "none", settings(config.AuditSink{
+					Name: "logs", Type: config.AuditSinkSyslog, Address: closedAddress(s.T()),
+				}), nil, &log, nil)
+				s.publish(1)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Eventually(func() bool {
+					return strings.Contains(log.String(), "the status of an audit sink is not read")
+				}, 10*time.Second, 20*time.Millisecond)
+
+				_, err := r.Status(context.Background())
+				s.Require().Error(err)
+				s.Contains(err.Error(), "read the status of the audit sink logs")
+				s.ErrorIs(err, jetstream.ErrBucketNotFound)
+				s.NotContains(log.String(), "the status of an audit sink is not written")
+			},
+		},
+		{
+			name: "when the state bucket refuses a status the delivery logs it and the status is empty",
+			run: func() {
+				s.Require().
+					NoError(s.nc.KVCreateOrUpdate(context.Background(), jetstream.KeyValueConfig{
+						Bucket: "tiny", Storage: jetstream.MemoryStorage, MaxValueSize: 1,
+					}))
+				var log lockedBuffer
+				h := newHookServer(s.T(), ok)
+				r := s.runnerOn(s.nc, "tiny", settings(h.spec("siem")), nil, &log, nil)
+				s.publish(1)
+				s.Require().NoError(r.Start(context.Background()))
+				defer r.Stop()
+				s.Eventually(func() bool {
+					return strings.Contains(
+						log.String(),
+						"the status of an audit sink is not written",
+					)
+				}, 10*time.Second, 20*time.Millisecond)
+
+				status, err := r.Status(context.Background())
+				s.Require().NoError(err)
+				s.Equal(counting(1), h.seqs())
+				s.True(status[0].DeliveredAt.IsZero())
+				s.Empty(status[0].Error)
 			},
 		},
 		{

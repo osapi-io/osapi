@@ -695,7 +695,9 @@ func (r *Runner) backoff(
 }
 
 // note writes the result err of a delivery to the sink name to the state
-// bucket: the time of the delivery, or the error and its time.
+// bucket: the time of the delivery, or the error and its time. When the
+// status does not read, it writes nothing, so that the last delivery and
+// the last error stay.
 func (r *Runner) note(
 	ctx context.Context,
 	name string,
@@ -704,7 +706,13 @@ func (r *Runner) note(
 	if r.opts.StateBucket == "" {
 		return
 	}
-	rec := r.read(ctx, name)
+	rec, rerr := r.read(ctx, name)
+	if rerr != nil {
+		r.log.Warn("the status of an audit sink is not read, and not written",
+			slog.String("sink", name), slog.String("error", rerr.Error()))
+
+		return
+	}
 	now := time.Now()
 	if err == nil {
 		rec.DeliveredAt = now
@@ -718,22 +726,27 @@ func (r *Runner) note(
 	}
 }
 
-// read is the status of the sink name in the state bucket, or none.
+// read is the status of the sink name in the state bucket. A sink with no
+// status yet has an empty one. Each other error of the read is the error.
 func (r *Runner) read(
 	ctx context.Context,
 	name string,
-) record {
+) (record, error) {
 	var rec record
 	if r.opts.StateBucket == "" {
-		return rec
+		return rec, nil
 	}
 	entry, err := r.opts.NATS.KVGet(ctx, r.opts.StateBucket, StateKey(name))
-	if err == nil {
-		//nolint:errcheck // a status that does not parse is no status
-		_ = json.Unmarshal(entry.Value(), &rec)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return rec, nil
 	}
+	if err != nil {
+		return rec, fmt.Errorf("read the status of the audit sink %s: %w", name, err)
+	}
+	//nolint:errcheck // a status that does not parse is no status
+	_ = json.Unmarshal(entry.Value(), &rec)
 
-	return rec
+	return rec, nil
 }
 
 // backlog is the number of entries of the stream that the consumer of a
@@ -756,7 +769,10 @@ func (r *Runner) Status(
 		if err != nil {
 			return nil, fmt.Errorf("read the consumer of the audit sink %s: %w", s.name, err)
 		}
-		rec := r.read(ctx, s.name)
+		rec, err := r.read(ctx, s.name)
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, Status{
 			Name: s.name, Type: s.typ, Destination: s.destination,
 			Position: info.AckFloor.Stream, Backlog: backlog(info),
@@ -769,8 +785,8 @@ func (r *Runner) Status(
 
 // Conditions is AuditSinkBehind: true while a sink has controller.audit.behind
 // entries or more that it did not take, with each such sink in its reason.
-// A controller with no sink has no condition. When the consumers do not
-// read, the condition stays as it was.
+// A controller with no sink has no condition. When the status of a sink
+// does not read, the condition stays as it was.
 func (r *Runner) Conditions(
 	ctx context.Context,
 ) []job.Condition {
