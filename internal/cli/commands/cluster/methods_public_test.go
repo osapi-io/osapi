@@ -4432,6 +4432,23 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name: "when a host has config of a component that it does not run, it is a problem",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {nats: {nats.server.metrics.port: 9093}}\n",
+			in: cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.Equal([]clusterspec.Problem{{
+					Host: "192.0.2.11", Component: clusterspec.RoleNATS,
+					Rule:    clusterspec.RuleSpec,
+					Message: "the host does not run nats, so these keys have no effect",
+					Fix:     clusterspec.Checks.Fix(clusterspec.RuleSpec),
+				}}, out.Problems)
+			},
+		},
+		{
 			name: "when there is no file at the path, it is one problem of the rule cluster",
 			validateFunc: func(out cluster.ValidateOutput, err error) {
 				s.ErrorIs(err, command.FailedError{})

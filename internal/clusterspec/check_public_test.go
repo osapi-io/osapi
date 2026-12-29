@@ -95,6 +95,19 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			validateFunc: func(err error) { s.NoError(err) },
 		},
 		{
+			name: "when a host has config of a component that it does not run, it is a problem",
+			change: func(sp *clusterspec.Spec) {
+				sp.Hosts[1].Config.NATS = map[string]any{"nats.server.metrics.port": 9093}
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.11: config.nats: the host does not run nats, so these keys have no effect",
+				)
+			},
+		},
+		{
 			name: "when two hosts have one address, one machine ID and bad digits",
 			change: func(sp *clusterspec.Spec) {
 				sp.Hosts[1].Address = "192.0.2.10"

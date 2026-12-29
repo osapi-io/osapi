@@ -98,8 +98,13 @@ func check(
 			continue
 		}
 		host := clusterspec.Host{Config: h.Config}
-		problems = append(problems, clusterspec.HostProblems(ctx, h.Address, specRoles(h.Roles),
-			func(r clusterspec.HostRole) map[string]any { return cluster.KeysOf(host, r) })...)
+		problems = append(problems, clusterspec.HostProblems(
+			ctx,
+			h.Address,
+			specRoles(h.Roles),
+			h.Config,
+			func(r clusterspec.HostRole) map[string]any { return cluster.KeysOf(host, r) },
+		)...)
 	}
 
 	return f, problems, nil

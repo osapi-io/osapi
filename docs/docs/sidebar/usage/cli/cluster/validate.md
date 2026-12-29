@@ -24,9 +24,9 @@ The rules:
 - `spec`: Each key of config, of the file and of a host, is a key of the
   component, of the type of its key, and passes its rule. A key that can cut a
   host from the cluster stays in the file of the host, and a secret is a
-  reference, secret://&lt;vault&gt;/&lt;key&gt;. Fix: Correct or remove the key
-  that the message names. osapi config get --key &lt;key&gt; shows its type and
-  its rule.
+  reference, secret://&lt;vault&gt;/&lt;key&gt;. The config of a host has only
+  the components that the host runs. Fix: Correct or remove the key that the
+  message names. osapi config get --key &lt;key&gt; shows its type and its rule.
 - `parse`: The file is YAML, and each value has the type of its key. Fix:
   Correct the YAML at the line that the message names. osapi config list shows
   the type of each key.

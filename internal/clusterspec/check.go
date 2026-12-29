@@ -62,7 +62,8 @@ var Checks = append(guide.Checks{
 		Rule: RuleSpec,
 		Requires: "Each key of config, of the file and of a host, is a key of the component, of the type of " +
 			"its key, and passes its rule. A key that can cut a host from the cluster stays in the file " +
-			"of the host, and a secret is a reference, secret://<vault>/<key>.",
+			"of the host, and a secret is a reference, secret://<vault>/<key>. The config of a host " +
+			"has only the components that the host runs.",
 		Fix: "Correct or remove the key that the message names. osapi config get --key <key> shows its " +
 			"type and its rule.",
 	},
@@ -273,26 +274,37 @@ func (s Spec) Problems(
 		if h.Remove {
 			continue
 		}
-		out = append(out, HostProblems(ctx, h.Address, h.Roles, func(r HostRole) map[string]any {
-			return s.KeysOf(h, r)
-		})...)
+		out = append(out, HostProblems(ctx, h.Address, h.Roles, h.Config,
+			func(r HostRole) map[string]any { return s.KeysOf(h, r) })...)
 	}
 
 	return out
 }
 
 // HostProblems are the problems of the config of the host at address with
-// roles, whose keys of a role keys gives: for each component, each key that
-// the spec does not take, and, when it takes each key, each rule that
-// config.Validate finds in the config of the component, from the defaults
-// and the keys. Thus the spec and the config files have one set of rules.
+// roles, whose own config is own and whose keys of a role keys gives: the
+// config of own for a component that the host does not run, which has no
+// effect, then for each component, each key that the spec does not take,
+// and, when it takes each key, each rule that config.Validate finds in the
+// config of the component, from the defaults and the keys. Thus the spec
+// and the config files have one set of rules.
 func HostProblems(
 	ctx context.Context,
 	address string,
 	roles []HostRole,
+	own Config,
 	keys func(HostRole) map[string]any,
 ) []Problem {
 	var out []Problem
+	for _, role := range HostRole("").Values() {
+		if len(own.Of(role)) > 0 && !slices.Contains(roles, role) {
+			out = append(out, Problem{
+				Host: address, Component: role, Rule: RuleSpec,
+				Message: "the host does not run " + string(role) + ", so these keys have no effect",
+				Fix:     Checks.Fix(RuleSpec),
+			})
+		}
+	}
 	for _, role := range roles {
 		values := keys(role)
 		problems := keyIssues(role, values)
