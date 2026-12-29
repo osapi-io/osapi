@@ -272,6 +272,78 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 	}
 }
 
+func (s *ProcessorBehaviorPublicTestSuite) TestTakes() {
+	tests := []struct {
+		name         string
+		operation    string
+		validateFunc func(err error)
+	}{
+		{
+			name:      "when the behavior runs on the platform, the agent takes the job",
+			operation: "greeting.get",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the provider failed to build, the agent takes the job, which fails",
+			operation: "broken.get",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:      "when the binary does not have the behavior, it does not take the job",
+			operation: "nope.get",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "unknown behavior: nope")
+			},
+		},
+		{
+			name:      "when the binary does not have the method, it does not take the job",
+			operation: "greeting.nope",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "unknown method nope on behavior greeting")
+			},
+		},
+		{
+			name:      "when the operation has no method, it does not take the job",
+			operation: "greeting",
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "invalid behavior operation")
+			},
+		},
+		{
+			name:      "when the behavior has no provider on the platform, it does not take the job",
+			operation: "elsewhere.get",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, provider.ErrUnsupported)
+			},
+		},
+		{
+			name:      "when the method runs only on another platform, it does not take the job",
+			operation: "greeting.show",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, provider.ErrUnsupported)
+			},
+		},
+		{
+			name:      "when the provider declines the host, it does not take the job",
+			operation: "declined.get",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, provider.ErrUnsupported)
+			},
+		},
+	}
+
+	providers := agent.BuildBehaviorProviders(host.Host{Platform: "test"}, slog.Default())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(providers.Takes(job.Request{Operation: tc.operation}))
+		})
+	}
+}
+
 // TestSealedSecrets: the dispatch opens each sealed secret of the job with
 // the Opener of the job, before the provider runs.
 func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {

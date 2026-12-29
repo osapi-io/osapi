@@ -102,6 +102,10 @@ func ExportConsumeJobs(
 	a.consumeJobs(ctx, machineID, kind)
 }
 
+// ErrGivenBack is errGivenBack, the error of a job of _any that the agent
+// gives back.
+var ErrGivenBack = errGivenBack
+
 // ExportJobConsumers exposes the private jobConsumers method for testing.
 func ExportJobConsumers(
 	a *Agent,
@@ -123,9 +127,12 @@ func ExportCreateConsumer(
 	a *Agent,
 	streamName string,
 	consumerName string,
-	filterSubject string,
+	filterSubjects []string,
+	maxWaiting int,
 ) error {
-	return a.createConsumer(ctx, streamName, consumerName, filterSubject)
+	return a.createConsumer(ctx, streamName, consumerSpec{
+		name: consumerName, filters: filterSubjects, maxWaiting: maxWaiting,
+	})
 }
 
 // ExportConsumerNamePrefix exposes the private consumerNamePrefix method for testing.

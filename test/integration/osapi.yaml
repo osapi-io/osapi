@@ -79,6 +79,7 @@ nats:
     subjects: jobs.>
     max_age: 24h
     max_msgs: 10000
+    max_consumers: 25000
     storage: memory
     replicas: 1
     discard: old
@@ -147,6 +148,7 @@ agent:
     max_deliver: 5
     ack_wait: 2m
     max_ack_pending: 1000
+    max_waiting: 10000
     replay_policy: instant
     back_off:
       - 30s

@@ -483,6 +483,43 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				s.True(names["stream.consumer.delete"])
 			},
 		},
+		{
+			name: "when agents share a consumer with different max waiting it keeps the highest",
+			setup: func() (config.NATS, config.NATSConnection) {
+				return s.startServer()
+			},
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				ctx := context.Background()
+				s.Require().NoError(c.NATS.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{
+					Name:     "S",
+					Subjects: []string{"s.>"},
+					Storage:  jetstream.MemoryStorage,
+				}))
+				cfg := jetstream.ConsumerConfig{
+					Durable:       "c1",
+					DeliverPolicy: jetstream.DeliverNewPolicy,
+					MaxWaiting:    10000,
+				}
+				s.Require().NoError(c.Jobs.CreateOrUpdateConsumer(ctx, "S", cfg))
+				first, err := c.NATS.ConsumerInfo(ctx, "S", "c1")
+				s.Require().NoError(err)
+
+				cfg.MaxWaiting = 5000
+				s.Require().NoError(c.Jobs.CreateOrUpdateConsumer(ctx, "S", cfg))
+				kept, err := c.NATS.ConsumerInfo(ctx, "S", "c1")
+				s.Require().NoError(err)
+				s.Equal(10000, kept.Config.MaxWaiting)
+				s.Equal(first.Created, kept.Created)
+
+				cfg.MaxWaiting = 20000
+				s.Require().NoError(c.Jobs.CreateOrUpdateConsumer(ctx, "S", cfg))
+				made, err := c.NATS.ConsumerInfo(ctx, "S", "c1")
+				s.Require().NoError(err)
+				s.Equal(20000, made.Config.MaxWaiting)
+				s.NotEqual(first.Created, made.Created)
+			},
+		},
 	}
 
 	for _, tc := range tests {

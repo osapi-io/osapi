@@ -285,6 +285,14 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	notFound := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	failedWrite := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	cut := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
+	// givenBack has the spans of the row of a job of _any that the agent
+	// gives back.
+	givenBack := tracetest.NewSpanRecorder()
+	// state sets the state of the agent for the row, and puts it back after.
+	state := func(st types.AgentState) {
+		agent.SetAgentState(s.testAgent, st)
+		s.T().Cleanup(func() { agent.SetAgentState(s.testAgent, "") })
+	}
 
 	tests := []struct {
 		name       string
@@ -1781,6 +1789,91 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					"id": "machine-job",
 					"subject": "osapi.jobs.query.host.m_0001",
 					"target": "web-01",
+					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
+				}`)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			// No status event and no response: the consumer gives the job
+			// back, and NATS gives it to another agent.
+			name: "when a job of _any comes while the agent drains, it gives the job back, and its span has the reason",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query._any", []byte("any-drained"))
+			},
+			setupMocks: func() {
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(givenBack)),
+				)
+				s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
+				state(types.AgentDraining)
+				s.expectNotAnswered("any-drained")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.any-drained").
+					Return(signedJob(`{"id":"any-drained","subject":"jobs.query._any","operation":{"type":"network.ping.do","data":{"address":"192.0.2.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrGivenBack)
+				s.ErrorContains(err, "the agent is draining")
+				spans := givenBack.Ended()
+				s.Require().Len(spans, 1)
+				s.Equal(codes.Unset, spans[0].Status().Code)
+				s.Require().Len(spans[0].Events(), 1)
+				s.Equal("job.given_back", spans[0].Events()[0].Name)
+				s.Equal(
+					"the agent is draining",
+					attrs(spans[0].Events()[0].Attributes)["job.reason"],
+				)
+			},
+		},
+		{
+			name: "when a job of _any comes while the agent is cordoned, it gives the job back",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.modify._any", []byte("any-cordoned"))
+			},
+			setupMocks: func() {
+				state(types.AgentCordoned)
+				s.expectNotAnswered("any-cordoned")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.any-cordoned").
+					Return(signedJob(`{"id":"any-cordoned","subject":"jobs.modify._any","operation":{"type":"network.ping.do","data":{"address":"192.0.2.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrGivenBack)
+				s.ErrorContains(err, "the agent is cordoned")
+			},
+		},
+		{
+			name: "when a job of _any is of an operation that the agent does not have, it gives the job back",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query._any", []byte("any-unknown"))
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("any-unknown")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.any-unknown").
+					Return(signedJob(`{"id":"any-unknown","subject":"jobs.query._any","operation":{"type":"acme.hello.get","data":{}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrGivenBack)
+				s.ErrorContains(err, "unsupported job category: acme")
+			},
+		},
+		{
+			// The agent gives back only a job of _any: the job of its
+			// machine ID is for it, and waits for it.
+			name: "when the agent is cordoned, a job to its machine ID runs",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("direct-cordoned"))
+			},
+			setupMocks: func() {
+				state(types.AgentCordoned)
+				expectCompleted("direct-cordoned", `{
+					"id": "direct-cordoned",
+					"subject": "jobs.query.host.test-agent",
 					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
 				}`)
 			},

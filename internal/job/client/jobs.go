@@ -73,7 +73,7 @@ func (c *Client) CreateJob(
 		return nil, fmt.Errorf("invalid operation format: missing type field")
 	}
 
-	// Default to load-balanced routing if no specific hostname provided
+	// With no hostname, the job goes to one agent: the first that can run it.
 	if targetHostname == "" {
 		targetHostname = job.AnyHost
 	}

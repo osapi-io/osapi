@@ -23,8 +23,9 @@ import? '.just/remote/just.just'
 import? '.just/remote/react.just'
 
 # test/integration is the integration suite: it tests the whole system and
-# has no production file of its own, so go-test-name-check skips it.
-go_test_name_skip := "test/integration"
+# has no production file of its own, so go-test-name-check skips it. The
+# scale test of the job consumers has no production file of its own either.
+go_test_name_skip := "test/integration internal/agent/scale_public_test.go"
 
 # --- Fetch ---
 
@@ -85,6 +86,17 @@ test: linux-tune
     just react-build
     just go-test
     just md-fmt-check
+
+# Measure the job consumers of simulated agents on one NATS server
+#
+# It runs the number of agents that the agents argument gives, with the
+# consumer code of the agent, against one NATS server in the test process,
+# with no lab. It logs the consumers of the stream, the heap and the
+# goroutines of the process and of the NATS server, and the latency of a job
+# to one host, to _any and to _all. The test has the build tag scale, so CI
+# does not run it.
+scale-test agents="1000":
+    go test -tags scale -count=1 -v -timeout 60m -run TestScalePublicTestSuite ./internal/agent/ -args -agents {{ agents }}
 
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs

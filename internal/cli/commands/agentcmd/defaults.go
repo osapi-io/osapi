@@ -37,6 +37,7 @@ var Defaults = config.AgentConfig{
 		MaxDeliver:        5,
 		AckWait:           "2m",
 		MaxAckPending:     1000,
+		MaxWaiting:        10000,
 		ReplayPolicy:      "instant",
 		BackOff:           []string{"30s", "2m", "5m", "15m", "30m"},
 		InactiveThreshold: "24h",

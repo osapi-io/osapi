@@ -2,12 +2,17 @@
 
 Every `client node` command requires `--target` (`-T`). It has no default:
 
-| Value           | Means                             |
-| --------------- | --------------------------------- |
-| `web-01`        | that host                         |
-| `_any`          | one host, whichever answers first |
-| `_all`          | every host                        |
-| `group:web.dev` | every host whose label matches    |
+| Value           | Means                                        |
+| --------------- | -------------------------------------------- |
+| `web-01`        | that host                                    |
+| `_any`          | one host: the first free host that can do it |
+| `_all`          | every host                                   |
+| `group:web.dev` | every host whose label matches               |
+
+A job to `_any` runs on one host. A drained or a cordoned host does not take it,
+and a host whose platform or build does not have the operation gives it to
+another host. When no host can take it, the row is `timeout`, and
+`osapi client job deadletter list` has the job.
 
 A command against more than one host returns one result per host. Hosts that do
 not answer in time come back as `timeout`, and the command still succeeds. Check

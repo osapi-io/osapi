@@ -49,6 +49,7 @@ var Group = command.Register(command.Define(
 			"agent.consumer.max_deliver",
 			"agent.consumer.ack_wait",
 			"agent.consumer.max_ack_pending",
+			"agent.consumer.max_waiting",
 			"agent.consumer.replay_policy",
 			"agent.consumer.back_off",
 			"agent.consumer.inactive_threshold",

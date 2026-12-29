@@ -435,10 +435,10 @@ func TestDrainPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DrainPublicTestSuite))
 }
 
-// consumerSet is the number of consumers in the set of the test agent:
-// three for query jobs and three for modify jobs, and one of each for its
-// label group:web.
-const consumerSet = 8
+// consumerSet is the number of consumers in the set of the test agent: for
+// query jobs and for modify jobs, the one of _any and its own, which
+// filters on its label group:web too.
+const consumerSet = 4
 
 // wholeSet waits until each consumer of a set started. A set starts each
 // consumer on its own goroutine.

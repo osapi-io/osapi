@@ -22,6 +22,6 @@ var natsStartCmd = &cobra.Command{
 }
 
 func init() {
-	command.BindFlags(natsStartCmd.Flags(), "nats.server.pprof.enabled", "nats.server.pprof.port")
+	command.BindFlags(natsStartCmd.Flags(), "nats.server.pprof.enabled", "nats.server.pprof.port", "nats.stream.max_consumers")
 	command.AddCommands(natsserver.Group, natsStartCmd)
 }

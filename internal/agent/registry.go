@@ -32,15 +32,21 @@ import (
 // a JSON-encoded result.
 type ProcessorFunc func(context.Context, job.Request) (json.RawMessage, error)
 
+// TakesFunc is nil when the agent can run a job request, or else why it
+// cannot.
+type TakesFunc func(job.Request) error
+
 // ProviderRegistry maps job categories to processor functions.
 type ProviderRegistry struct {
 	processors map[string]ProcessorFunc
+	takes      map[string]TakesFunc
 }
 
 // NewProviderRegistry creates an empty ProviderRegistry.
 func NewProviderRegistry() *ProviderRegistry {
 	return &ProviderRegistry{
 		processors: make(map[string]ProcessorFunc),
+		takes:      make(map[string]TakesFunc),
 	}
 }
 
@@ -50,6 +56,30 @@ func (r *ProviderRegistry) Register(
 	processFn ProcessorFunc,
 ) {
 	r.processors[category] = processFn
+}
+
+// RegisterTakes sets the TakesFunc of category. A category with none takes
+// each job.
+func (r *ProviderRegistry) RegisterTakes(
+	category string,
+	takesFn TakesFunc,
+) {
+	r.takes[category] = takesFn
+}
+
+// Takes is nil when the agent can run req, or else why it cannot: no
+// processor has its category, or the TakesFunc of the category refuses it.
+func (r *ProviderRegistry) Takes(
+	req job.Request,
+) error {
+	if _, ok := r.processors[req.Category]; !ok {
+		return fmt.Errorf("unsupported job category: %s", req.Category)
+	}
+	if fn := r.takes[req.Category]; fn != nil {
+		return fn(req)
+	}
+
+	return nil
 }
 
 // Dispatch routes a job request to the registered processor for its category.

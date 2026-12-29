@@ -695,7 +695,8 @@ In this repository, an external test is a `*_public_test.go` in a `_test`
 package next to the code that it tests. The tables have `validateFunc`
 callbacks. The integration suite in `test/integration/` is the exception: its
 files are `*_test.go` in package `integration_test`, and `go-test-name-check`
-skips the directory.
+skips the directory. `go-test-name-check` also skips the scale test,
+`internal/agent/scale_public_test.go`, which has no production file.
 
 `just test-shape-check` (`internal/testshape`) finds these rules. Each rule has
 a name, which an exception uses:
@@ -751,6 +752,12 @@ orval generates in `ui/src/sdk/gen`.
   `osapi` binary and run CLI commands from end to end. A
   `//go:build integration` tag guards them. The harness selects random ports,
   generates a JWT and starts the server. Thus the tests need no external setup.
+- **The scale test** (`internal/agent/scale_public_test.go`). It runs simulated
+  agents, with the consumer code of the agent, against one NATS server in the
+  test process. A `//go:build scale` tag guards it, so CI does not run it.
+  `just scale-test 1000` runs it. It logs the consumers of the jobs stream, the
+  heap and the goroutines of NATS, and the latency of a job to one host, to
+  `_any` and to `_all`.
 
 Each command runs from its definition, so a new command needs no test of its
 own. `BehaviorSmokeSuite` runs each example of each behavior on the platform

@@ -24,14 +24,14 @@
 //
 // Routing Patterns:
 //   - Direct: jobs.query.host.<machineID> (specific host by machine ID)
-//   - Any: jobs.query._any (load-balanced across available agents)
+//   - Any: jobs.query._any (one agent, the first that can run it)
 //   - Broadcast: jobs.modify._all (all agents receive)
 //   - Label: jobs.query.label.group.web (broadcast to label group)
 //   - Hierarchical: jobs.query.label.group.web.dev.us-east (prefix matching)
 //
 // Agents subscribe to:
 //   - Their machine ID: jobs.*.host.<machineID> (permanent, never changes)
-//   - Load-balanced work: jobs.*._any (with queue group)
+//   - Work for one agent: jobs.*._any (one consumer that each agent shares)
 //   - Broadcast messages: jobs.*._all
 //   - Label prefixes: jobs.*.label.group.web, jobs.*.label.group.web.dev, etc.
 //
@@ -88,7 +88,7 @@ func Init(
 const (
 	// AllHosts is a wildcard for targeting all hosts.
 	AllHosts = "*"
-	// AnyHost is load-balanced across available hosts.
+	// AnyHost is one host: the first agent that can run the job.
 	AnyHost = types.TargetAny
 	// LocalHost targets the API server's host.
 	LocalHost = "_local"

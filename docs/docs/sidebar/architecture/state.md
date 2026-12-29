@@ -73,10 +73,13 @@ mix.
 
 ## Sizing
 
-Each agent makes JetStream consumers for its machine ID, for `_any`, for `_all`
-and for each prefix of each label, for reads and for changes. One label with
-three levels makes six consumers. Five such labels, plus the base subjects, make
-about thirty-six consumers for each agent.
+Each agent uses two JetStream consumers for reads and two for changes: the
+consumer of `_any`, which all of the agents share, and its own, which filters on
+`_all`, on its machine ID and on each prefix of each label. Thus the stream has
+two consumers for each agent and two more, whatever the labels: 2002 for 1000
+agents. NATS gives a stream with no limit of its own a limit of 1000 consumers.
+Thus `nats.stream.max_consumers` sets the limit of the jobs stream, 25000 by
+default.
 
 Use an external NATS cluster for a fleet of hundreds of hosts, or when the
 stores must continue to operate when a host stops. Set file storage and replicas

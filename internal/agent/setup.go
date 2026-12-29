@@ -309,6 +309,7 @@ func buildRegistry(
 	behaviorProviders := BuildBehaviorProviders(h, e.log)
 	r.Register(job.CategoryBehavior,
 		NewBehaviorProcessor(behaviorProviders, e.log, facts.refused))
+	r.RegisterTakes(job.CategoryBehavior, behaviorProviders.Takes)
 
 	return r
 }

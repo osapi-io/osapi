@@ -35,7 +35,7 @@ var JobTypes = []JobType{JobTypeQuery, JobTypeModify}
 
 // Target constants for job routing.
 const (
-	// TargetAny routes to any available agent (load-balanced).
+	// TargetAny routes to one agent: the first that can run the job.
 	TargetAny = "_any"
 	// TargetAll broadcasts to every agent.
 	TargetAll = "_all"

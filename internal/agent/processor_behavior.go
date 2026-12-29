@@ -85,6 +85,46 @@ func BuildBehaviorProviders(
 	return bp
 }
 
+// Takes is nil when the agent can run req, or else why it cannot: its
+// binary does not have the behavior or the method of req, or the method
+// does not run on its platform, which wraps provider.ErrUnsupported. A
+// provider that failed to build takes req, and the job fails with its
+// error.
+func (bp *BehaviorProviders) Takes(
+	req job.Request,
+) error {
+	_, _, err := bp.method(req)
+
+	return err
+}
+
+// method is the behavior and the method that req runs on the agent, or the
+// error of Takes.
+func (bp *BehaviorProviders) method(
+	req job.Request,
+) (*behavior.Behavior, *behavior.Method, error) {
+	name, method, ok := behavior.SplitOperation(req.Operation)
+	if !ok {
+		return nil, nil, fmt.Errorf("invalid behavior operation: %s", req.Operation)
+	}
+	b := behavior.Lookup(name)
+	if b == nil {
+		return nil, nil, fmt.Errorf("unknown behavior: %s", name)
+	}
+	m := b.Method(method)
+	if m == nil {
+		return nil, nil, fmt.Errorf("unknown method %s on behavior %s", method, name)
+	}
+	if bp.failed[name] != nil {
+		return b, m, nil
+	}
+	if _, ok := bp.built[name]; !ok || !b.RunsOnHost(m, bp.platform) {
+		return nil, nil, fmt.Errorf("%s on %q: %w", name, bp.platform, provider.ErrUnsupported)
+	}
+
+	return b, m, nil
+}
+
 // NewBehaviorProcessor returns a ProcessorFunc that runs any registered
 // behavior's method with the provider built for it, so a behavior needs no
 // wiring in the agent. It does not run a behavior that refused says why it
@@ -98,20 +138,11 @@ func NewBehaviorProcessor(
 	logger = logger.With(slog.String("subsystem", "agent.processor.behavior"))
 
 	return func(ctx context.Context, req job.Request) (json.RawMessage, error) {
-		name, method, ok := behavior.SplitOperation(req.Operation)
-		if !ok {
-			return nil, fmt.Errorf("invalid behavior operation: %s", req.Operation)
+		b, m, err := providers.method(req)
+		if err != nil {
+			return nil, err
 		}
-
-		b := behavior.Lookup(name)
-		if b == nil {
-			return nil, fmt.Errorf("unknown behavior: %s", name)
-		}
-
-		m := b.Method(method)
-		if m == nil {
-			return nil, fmt.Errorf("unknown method %s on behavior %s", method, name)
-		}
+		name := b.Name
 		if refused != nil {
 			if why := refused(name); why != "" {
 				return nil, errors.New(why)
@@ -121,15 +152,7 @@ func NewBehaviorProcessor(
 		if err := providers.failed[name]; err != nil {
 			return nil, err
 		}
-		p, ok := providers.built[name]
-		if !ok || !b.RunsOnHost(m, providers.platform) {
-			return nil, fmt.Errorf(
-				"%s on %q: %w",
-				name,
-				providers.platform,
-				provider.ErrUnsupported,
-			)
-		}
+		p := providers.built[name]
 
 		logger.Debug(
 			"executing behavior",
