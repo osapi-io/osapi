@@ -24,9 +24,12 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -144,6 +147,54 @@ func (s *ServiceUsersSuite) TestSignerKeys() {
 				s.Require().NoError(err)
 				s.Contains(string(out), "signer request")
 				s.Contains(string(out), "code=ok")
+			},
+		},
+		{
+			name: "when root rotates the key of the default vault, the signer still reads it",
+			validateFunc: func() {
+				_, stderr, code := runCLI("pki", "key", "rotate", "--name", "vault:default")
+				s.Require().NoError(exitError(code, stderr))
+
+				fi, err := os.Stat(filepath.Join(install.SignerDir, "vault-default.key"))
+				s.Require().NoError(err)
+				signerUser, err := lookupUser("osapi-signer")
+				s.Require().NoError(err)
+				s.Equal(signerUser.uid, int(fi.Sys().(*syscall.Stat_t).Uid))
+				s.Equal(os.FileMode(0o640), fi.Mode().Perm())
+
+				const key, value = "int-signer-rotate", "value-after-rotate"
+				defer func() {
+					_, _, _ = runCLI(
+						"client",
+						"secret",
+						"delete",
+						"--vault",
+						"default",
+						"--key",
+						key,
+					)
+				}()
+				_, stderr, code = runCLIStdin(
+					value,
+					"client",
+					"secret",
+					"create",
+					"--vault",
+					"default",
+					"--key",
+					key,
+					"--value",
+					"-",
+				)
+				s.Require().NoError(exitError(code, stderr))
+				out, stderr, code := runCLI(
+					"client", "secret", "reveal", "--vault", "default", "--key", key, "--json")
+				s.Require().NoError(exitError(code, stderr))
+				var got struct {
+					Value string `json:"value"`
+				}
+				s.Require().NoError(json.Unmarshal([]byte(out), &got))
+				s.Equal(value, got.Value)
 			},
 		},
 	}
