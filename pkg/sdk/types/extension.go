@@ -191,7 +191,8 @@ type ExtensionPart struct {
 // does: on a host, the policy of the agent and the root broker let it do
 // only these things, and the controller serves its routes with its
 // permissions. A part that relaxes the sandbox or is root-equivalent can do
-// more than its lists of files and programs, and its powers say so.
+// more than its lists of files and programs, and its powers say so. A root
+// call that is not root-equivalent runs in a domain and a profile of its own.
 type ExtensionPowers struct {
 	// ReadsFiles are the files that it reads as the agent.
 	ReadsFiles []string `json:"reads_files,omitempty" validate:"max=64,dive,max=512" doc:"The files that it reads as the agent." label:"Reads files"`
@@ -216,6 +217,10 @@ type ExtensionPowers struct {
 	// RootEquivalent are its root calls, by program, and its steps that no
 	// check makes safe.
 	RootEquivalent []string `json:"root_equivalent,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls, by program, and its privileged steps that no check makes safe: each one can do all that root can do." label:"Root equivalent"`
+	// Confined are its root calls that the policy of osapi confines, by
+	// program, each with its SELinux domain and its AppArmor profile, which
+	// the policy makes from what the call declares.
+	Confined []string `json:"confined,omitempty" validate:"max=64,dive,max=512" doc:"Its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call writes, its program and its capabilities."`
 	// Routes are the routes that it serves, such as GET /api/acme/backup.
 	Routes []string `json:"routes,omitempty" validate:"max=64,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
 	// Permissions are the permissions of its routes.

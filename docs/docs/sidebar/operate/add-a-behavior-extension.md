@@ -157,16 +157,17 @@ its version with its `go.sum` hash. The first `--sign` of `v0.1.0` fails with a
 the extension declares, which `xbuild` reads from the binary: the files that it
 reads and writes, the programs that it runs as the agent and as root, the
 capabilities, the settings of the sandbox that it turns off, the groups, the
-privileged steps, the calls and the steps that are root-equivalent, and its
-routes and permissions. The steps, the calls and the groups include those that
-the extension gets from the behaviors that it requires, such as
-`managedfile/write`, the root-equivalent `write` step of `managedfile`. The
-settings include those that a required behavior turns off for the steps and the
-calls that it grants. To read them, `xbuild` runs the code of the extension on
-this computer, before an admin approved it. That run gets `PATH`, a `HOME` of
-its own and `GOSUMDB=off`, and no other variable of your shell, such as a token
-of the CLI. Thus build only with a module that you trust. An admin reads the
-powers, then approves or denies the request:
+privileged steps, the calls and the steps that are root-equivalent, the domain
+and the profile of each other call, and its routes and permissions. The steps,
+the calls and the groups include those that the extension gets from the
+behaviors that it requires, such as `managedfile/write`, the root-equivalent
+`write` step of `managedfile`. The settings include those that a required
+behavior turns off for the steps and the calls that it grants. To read them,
+`xbuild` runs the code of the extension on this computer, before an admin
+approved it. That run gets `PATH`, a `HOME` of its own and `GOSUMDB=off`, and no
+other variable of your shell, such as a token of the CLI. Thus build only with a
+module that you trust. An admin reads the powers, then approves or denies the
+request:
 
 ```bash
 osapi client extension approval list --state pending
@@ -180,13 +181,17 @@ same requests, with Approve and Deny, and the dashboard counts them.
 
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code itself: the policy of the agent and the
-root broker hold the code to its declarations on each host. A relaxed setting or
-a root-equivalent call or step lets the code do more than its files and
-programs, so read those rows first. A new version, or a new hash of the same
-version, is a new request. A module of a directory has no hash, and no approval
-covers it: install such a build with `--allow-unsigned`. `deny` takes a reason,
-and the fleet disables the extensions of a denied module at the version, as the
-kill switch does.
+root broker hold the code to its declarations on each host. The policy makes the
+domain and the profile of each call that is not root-equivalent from the files
+that the call writes, its program and its capabilities, as for a built-in call
+([The policy of a call](secure/least-privilege.md#the-policy-of-a-call)). Thus
+`confined` names what holds each such call. A relaxed setting or a
+root-equivalent call or step lets the code do more than its files and programs,
+so read those rows first. A new version, or a new hash of the same version, is a
+new request. A module of a directory has no hash, and no approval covers it:
+install such a build with `--allow-unsigned`. `deny` takes a reason, and the
+fleet disables the extensions of a denied module at the version, as the kill
+switch does.
 
 ## Check the build
 

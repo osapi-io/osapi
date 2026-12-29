@@ -48,6 +48,7 @@ $ osapi client extension approval get --id 3f2a9c1d0b7e4a56
   [38;2;176;143;0mRelaxes:[0m           PrivateDevices
   [38;2;176;143;0mPrivileged steps:[0m  snapshot
   [38;2;176;143;0mRoot equivalent:[0m   snapshot
+  [38;2;176;143;0mConfined:[0m          mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount
   [38;2;176;143;0mRoutes:[0m            POST /api/node/{hostname}/acme.backup/run
   [38;2;176;143;0mPermissions:[0m       acme.backup:execute
 
@@ -76,6 +77,9 @@ With `--json`, the API's response:
         "relaxes": ["PrivateDevices"],
         "privileged_steps": ["snapshot"],
         "root_equivalent": ["snapshot"],
+        "confined": [
+          "mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount"
+        ],
         "routes": ["POST /api/node/{hostname}/acme.backup/run"],
         "permissions": ["acme.backup:execute"]
       }

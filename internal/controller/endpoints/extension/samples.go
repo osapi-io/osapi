@@ -86,8 +86,11 @@ var (
 				Relaxes:         []string{"PrivateDevices"},
 				PrivilegedSteps: []string{"snapshot"},
 				RootEquivalent:  []string{"snapshot"},
-				Routes:          []string{"POST /api/node/{hostname}/acme.backup/run"},
-				Permissions:     []string{"acme.backup:execute"},
+				Confined: []string{
+					"mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount",
+				},
+				Routes:      []string{"POST /api/node/{hostname}/acme.backup/run"},
+				Permissions: []string{"acme.backup:execute"},
 			},
 		}},
 		RequestedBy: sampleSubject,

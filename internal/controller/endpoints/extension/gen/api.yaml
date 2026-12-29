@@ -219,6 +219,15 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: max=64,dive,max=512
+        confined:
+          description: 'Its root calls that the policy of osapi confines, by program, each with its SELinux domain and its AppArmor profile, such as rsync: osapi_call_acme_backup_rsync_t, osapi-call-acme.backup-rsync. The policy makes them from the files that the call writes, its program and its capabilities.'
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
         groups:
           description: The groups that the agent joins for it, such as systemd-journal.
           items:

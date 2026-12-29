@@ -42,6 +42,9 @@ const entry: ExtensionApproval = {
         capabilities: ["CAP_SYS_ADMIN"],
         relaxes: ["ProtectSystem"],
         root_equivalent: ["mount"],
+        confined: [
+          "umount: osapi_call_acme_backup_umount_t, osapi-call-acme.backup-umount",
+        ],
       },
     },
     { name: "acme.raid", kind: "collector", powers: {} },
@@ -89,6 +92,9 @@ describe("ExtensionApprovalCard", () => {
     );
     expect(screen.getByText("Root equivalent").nextSibling?.textContent).toBe(
       "mount",
+    );
+    expect(screen.getByText("Confined").nextSibling?.textContent).toBe(
+      "umount: osapi_call_acme_backup_umount_t, osapi-call-acme.backup-umount",
     );
     expect(screen.queryByText("Writes")).toBeNull();
   });

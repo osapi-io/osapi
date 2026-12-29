@@ -417,10 +417,13 @@ func registerParts() func() {
 	backup.Runs = []string{"tar"}
 	backup.Relaxed = []behavior.Relax{behavior.PrivateDevices}
 	backup.GroupNames = []string{"backup"}
-	backup.RootCalls = []*behavior.RootCall{{
-		Program: "mount", WritePaths: []string{"/mnt/backup"}, Caps: []string{"CAP_SYS_ADMIN"},
-		Relaxed: []behavior.Relax{behavior.ProtectSystem}, RootEq: true,
-	}}
+	backup.RootCalls = []*behavior.RootCall{
+		{
+			Program: "mount", WritePaths: []string{"/mnt/backup"}, Caps: []string{"CAP_SYS_ADMIN"},
+			Relaxed: []behavior.Relax{behavior.ProtectSystem}, RootEq: true,
+		},
+		{Program: "fsfreeze", NoWrites: true},
+	}
 	backup.Steps = []*behavior.PrivilegedStep{{
 		Name: "snapshot", RunsPrograms: []string{"lvcreate"}, Caps: []string{"CAP_SYS_ADMIN"},
 		WritePaths: []string{"/dev/vg0/*"}, Relaxed: []behavior.Relax{behavior.ProtectHome},
@@ -549,7 +552,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the behavior declares powers, they are its files, its programs, its " +
+			name: "when the behavior declares powers, they are its files, its programs, the " +
+				"domain and the profile of a call that the policy confines, its " +
 				"capabilities, its relaxed settings, its groups, its steps, its root-equivalent " +
 				"calls and steps, and the route and the permission of each method",
 			in: "acme.backup",
@@ -565,12 +569,15 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					ReadsFiles:      []string{"/etc/backup.conf"},
 					Writes:          []string{"/dev/vg0/*", "/mnt/backup", "/var/backups/*"},
 					Runs:            []string{"tar"},
-					RunsAsRoot:      []string{"lvcreate", "mount"},
+					RunsAsRoot:      []string{"fsfreeze", "lvcreate", "mount"},
 					Capabilities:    []string{"CAP_SYS_ADMIN"},
 					Relaxes:         []string{"PrivateDevices", "ProtectHome", "ProtectSystem"},
 					Groups:          []string{"backup"},
 					PrivilegedSteps: []string{"snapshot"},
 					RootEquivalent:  []string{"mount", "snapshot"},
+					Confined: []string{
+						"fsfreeze: osapi_call_acme_backup_fsfreeze_t, osapi-call-acme.backup-fsfreeze",
+					},
 					Routes: []string{
 						"GET /api/node/{hostname}/acme.backup",
 						"POST /api/node/{hostname}/acme.backup/run",

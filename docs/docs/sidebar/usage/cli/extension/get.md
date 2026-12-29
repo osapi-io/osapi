@@ -47,6 +47,7 @@ $ osapi extension get --name acme.hello
   [38;2;176;48;176mReads files:[0m   /etc/hello.conf
   [38;2;176;48;176mRuns as root:[0m  systemctl
   [38;2;176;48;176mGroups:[0m        systemd-journal
+  [38;2;176;48;176mConfined:[0m      systemctl: osapi_call_acme_hello_systemctl_t, osapi-call-acme.hello-systemctl
   [38;2;176;48;176mRoutes:[0m        GET /api/node/{hostname}/acme.hello
   [38;2;176;48;176mPermissions:[0m   acme.hello:read
 
@@ -71,6 +72,9 @@ With `--json`, the command prints:
     "reads_files": ["/etc/hello.conf"],
     "runs_as_root": ["systemctl"],
     "groups": ["systemd-journal"],
+    "confined": [
+      "systemctl: osapi_call_acme_hello_systemctl_t, osapi-call-acme.hello-systemctl"
+    ],
     "routes": ["GET /api/node/{hostname}/acme.hello"],
     "permissions": ["acme.hello:read"]
   },

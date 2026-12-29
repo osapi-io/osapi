@@ -124,7 +124,8 @@ func collectorPowers(
 // granted, its own and those of a required behavior: the files, the programs
 // as root, the capabilities, the sandbox settings that it and its owner
 // relax, as the unit of the root broker has them, and whether it is
-// root-equivalent. Then the route and the permission of each method. A step
+// root-equivalent, or else the domain and the profile that confine it. Then
+// the route and the permission of each method. A step
 // of a required behavior has the name of its owner, such as
 // managedfile/write.
 func behaviorPowers(
@@ -144,6 +145,10 @@ func behaviorPowers(
 		p.Relaxes = append(p.Relaxes, relaxed(slices.Concat(g.From.Relaxed, c.Relaxed))...)
 		if c.RootEq {
 			p.RootEquivalent = append(p.RootEquivalent, c.Program)
+		}
+		if g.From.Confines(c) {
+			conf := behavior.ConfinementOf(g.Owner, c.Program)
+			p.Confined = append(p.Confined, c.Program+": "+conf.Domain+", "+conf.Profile)
 		}
 	}
 	for _, g := range b.GrantedSteps(behavior.EveryPlatform) {
@@ -202,7 +207,7 @@ func sortedPowers(
 ) types.ExtensionPowers {
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
-		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Routes,
+		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Confined, &p.Routes,
 		&p.Permissions,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
