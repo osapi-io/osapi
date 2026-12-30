@@ -116,8 +116,9 @@ func record(
 
 // send gives each kept entry of url in dir, the directory of the cluster
 // file, to c, the client of the controller of url, and keeps each entry of
-// a different cluster and each one that c does not take. A nil c, a controller that did not answer, keeps each entry. It
-// waits at most storedWait, also after ctx ended: the run made its change.
+// a different cluster and each one that c does not take. A nil c, a
+// controller that did not answer, keeps each entry. It waits at most
+// storedWait, also after ctx ended: the run made its change.
 func send(
 	ctx context.Context,
 	d Deps,
