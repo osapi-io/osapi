@@ -27,6 +27,9 @@ type ServiceEntry struct {
 	// a calendar.
 	Kind string `json:"kind,omitempty"`
 
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
+
 	// Whether service deployed it, so its writes and actions act on it.
 	Managed bool `json:"managed,omitempty"`
 

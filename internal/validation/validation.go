@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/collector"
 
 	"github.com/osapi-io/osapi/internal/facts"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -314,6 +315,9 @@ func init() {
 	// has_install refuses, in a request, an enabled list of the root broker
 	// without install: the host would then take no later update.
 	register(instance.RegisterValidationCtx(tagHasInstall, hasInstall))
+	// no_osapi_slice refuses a unit file that names a slice of osapi in
+	// Slice=: a workload runs outside them (ADR 0060).
+	register(instance.RegisterValidationCtx(tagNoOsapiSlice, noOsapiSlice))
 
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a fact key of one value. Fact references are resolved agent-side.
@@ -694,6 +698,8 @@ func init() {
 		rule.Describe("It is more than 0."),
 	))
 	rule.Register("limit_reserve", rule.Describe("It is at most the memory of the same limits."))
+	rule.Register(tagNoOsapiSlice, rule.Describe("Its Slice= is not osapi.slice or a slice "+
+		"whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi."))
 	for _, tag := range []string{tagSuiteSigningKey, tagSuiteEncryptionKey, tagSuiteSignature} {
 		rule.Register(tag, rule.Describe("It starts with the ID of a suite of the suite table, "+
 			"and has the size of a key or a signature of that suite."))
@@ -875,6 +881,11 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	"limit_cpus": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is not a count of CPUs of more than 0, such as 1.5, "+
 			"with at most two decimals", fe.Value())
+	},
+	tagNoOsapiSlice: func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("names Slice=%s: a unit that osapi deploys runs outside osapi.slice "+
+			"and the slices whose names start with osapi-, which only osapi install writes",
+			initsys.OsapiSlice(fmt.Sprint(fe.Value())))
 	},
 	"limit_reserve": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is more than the memory of the limits", fe.Value())

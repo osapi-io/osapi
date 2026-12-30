@@ -50,18 +50,18 @@ examples make.
 
 ### Types (10)
 
-| NAME                       | INPUT                                             | OUTPUT                                                                            |
-| -------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [list](#method-list)       | ListInput                                         | \[]Entry &#123; name, kind, state, enabled, description, managed, behavior &#125; |
-| [get](#method-get)         | GetInput &#123; name\* &#125;                     | Entry &#123; name, kind, state, enabled, description, managed, behavior &#125;    |
-| [create](#method-create)   | CreateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                                |
-| [update](#method-update)   | UpdateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                                |
-| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                                |
-| [start](#method-start)     | StartInput &#123; name\* &#125;                   | Result &#123; name, changed &#125;                                                |
-| [stop](#method-stop)       | StopInput &#123; name\* &#125;                    | Result &#123; name, changed &#125;                                                |
-| [restart](#method-restart) | RestartInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                                |
-| [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                                |
-| [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                                |
+| NAME                       | INPUT                                             | OUTPUT                                                                                    |
+| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [list](#method-list)       | ListInput                                         | \[]Entry &#123; name, kind, state, enabled, description, managed, behavior, limits &#125; |
+| [get](#method-get)         | GetInput &#123; name\* &#125;                     | Entry &#123; name, kind, state, enabled, description, managed, behavior, limits &#125;    |
+| [create](#method-create)   | CreateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                                        |
+| [update](#method-update)   | UpdateInput &#123; name\*, object, content &#125; | Result &#123; name, changed &#125;                                                        |
+| [delete](#method-delete)   | DeleteInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                                        |
+| [start](#method-start)     | StartInput &#123; name\* &#125;                   | Result &#123; name, changed &#125;                                                        |
+| [stop](#method-stop)       | StopInput &#123; name\* &#125;                    | Result &#123; name, changed &#125;                                                        |
+| [restart](#method-restart) | RestartInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                                        |
+| [enable](#method-enable)   | EnableInput &#123; name\* &#125;                  | Result &#123; name, changed &#125;                                                        |
+| [disable](#method-disable) | DisableInput &#123; name\* &#125;                 | Result &#123; name, changed &#125;                                                        |
 
 ### Settings (2)
 
@@ -99,7 +99,7 @@ examples make.
 
 None. The method takes no input; its command needs only --target.
 
-### Output (7)
+### Output (8)
 
 | FIELD       | TYPE    | DESCRIPTION                                                                                                                                                         |
 | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,13 +110,14 @@ None. The method takes no input; its command needs only --target.
 | description | string  | The Description= of its unit                                                                                                                                        |
 | managed     | boolean | Whether service deployed it, so its writes and actions act on it                                                                                                    |
 | behavior    | string  | The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule                                                          |
+| limits      | object  | The resource limits that the unit file of a unit that osapi deployed gives, such as MemoryMax=                                                                      |
 
 ### Examples (2)
 
-| EXAMPLE                                         | INPUT  | OUTPUT                                                                                                                                                                                                                       |
-| ----------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A service that osapi deployed reads by its name | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, managed=false, name=ssh, state=running] \[behavior=service, description=Example app, enabled=false, kind=service, managed=true, name=app, state=dead] |
-| A host with two services                        | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, managed=false, name=ssh, state=running] \[description=Example app, enabled=false, kind=service, managed=false, name=osapi-app, state=dead]            |
+| EXAMPLE                                         | INPUT  | OUTPUT                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A service that osapi deployed reads by its name | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, limits=map\[], managed=false, name=ssh, state=running] \[behavior=service, description=Example app, enabled=false, kind=service, limits=map\[], managed=true, name=app, state=dead] |
+| A host with two services                        | (none) | \[description=OpenBSD Secure Shell server, enabled=true, kind=service, limits=map\[], managed=false, name=ssh, state=running] \[description=Example app, enabled=false, kind=service, limits=map\[], managed=false, name=osapi-app, state=dead]            |
 
 ## Method get
 
@@ -139,7 +140,7 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | --------------------------- | --------------------------------------------------------------------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$ | The service, such as nginx, with .service or without it. It does not start with a dash. |
 
-### Output (7)
+### Output (8)
 
 | FIELD       | TYPE    | DESCRIPTION                                                                                                                                                         |
 | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -150,17 +151,18 @@ None. The method takes no input; its command needs only --target.
 | description | string  | The Description= of its unit                                                                                                                                        |
 | managed     | boolean | Whether service deployed it, so its writes and actions act on it                                                                                                    |
 | behavior    | string  | The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule                                                          |
+| limits      | object  | The resource limits that the unit file of a unit that osapi deployed gives, such as MemoryMax=                                                                      |
 
 ### Examples (6)
 
-| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                                               | NOT LIVE                                                 |
-| --------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| A running service                                               | name=ssh         | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |                                                          |
-| A name with .service                                            | name=ssh.service | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false          |                                                          |
-| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |                                                          |
-| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |                                                          |
-| A service that systemd has not loaded                           | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service           |                                                          |
-| A socket unit, by its name with .socket                         | name=ssh.socket  | name=ssh, kind=socket, state=listening, enabled=false, description=OpenBSD Secure Shell server socket, managed=false | the lab VMs and the runner of CI have no ssh.socket unit |
+| EXAMPLE                                                         | INPUT            | OUTPUT                                                                                                                              | NOT LIVE                                                 |
+| --------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| A running service                                               | name=ssh         | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false, limits=map\[]          |                                                          |
+| A name with .service                                            | name=ssh.service | name=ssh, kind=service, state=running, enabled=true, description=OpenBSD Secure Shell server, managed=false, limits=map\[]          |                                                          |
+| A service that osapi deployed, by the name it was deployed with | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service, limits=map\[]           |                                                          |
+| A service that osapi deployed, by its unit's name               | name=osapi-app   | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service, limits=map\[]           |                                                          |
+| A service that systemd has not loaded                           | name=app         | name=app, kind=service, state=dead, enabled=false, description=Example app, managed=true, behavior=service, limits=map\[]           |                                                          |
+| A socket unit, by its name with .socket                         | name=ssh.socket  | name=ssh, kind=socket, state=listening, enabled=false, description=OpenBSD Secure Shell server socket, managed=false, limits=map\[] | the lab VMs and the runner of CI have no ssh.socket unit |
 
 ## Method create
 
@@ -179,11 +181,11 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (3)
 
-| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
-| ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.         |
-| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
-| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
+| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                                                                                                                                                                                                                                   |
+| ------- | ------ | -------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.                                                                                                                                                                                                                |
+| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content                                                                                                                                                                                                        |
+| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi. |
 
 ### Output (2)
 
@@ -192,15 +194,16 @@ None. The method takes no input; its command needs only --target.
 | name    | string  | The service              |
 | changed | boolean | Whether the host changed |
 
-### Examples (5)
+### Examples (6)
 
-| EXAMPLE                                         | INPUT                                                                                                                                         | OUTPUT                        |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Deploy a unit file                              | name=app, object=app.service                                                                                                                  | name=app, changed=true        |
-| A unit file that has the content                | name=app, object=app.service                                                                                                                  | name=app, changed=false       |
-| Deploy a unit file from content, with no object | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target              | name=app, changed=true        |
-| Deploy a socket unit from content               | name=app.socket, content=\[Unit] Description=Example app socket \[Socket] ListenStream=/run/osapi-app.sock \[Install] WantedBy=sockets.target | name=app.socket, changed=true |
-| Deploy a timer unit from content                | name=app.timer, content=\[Unit] Description=Example app timer \[Timer] OnCalendar=daily \[Install] WantedBy=timers.target                     | name=app.timer, changed=true  |
+| EXAMPLE                                                | INPUT                                                                                                                                         | OUTPUT                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Deploy a unit file                                     | name=app, object=app.service                                                                                                                  | name=app, changed=true        |
+| A unit file that has the content                       | name=app, object=app.service                                                                                                                  | name=app, changed=false       |
+| Deploy a unit file from content, with no object        | name=app, content=\[Unit] Description=Example app \[Service] ExecStart=/bin/sleep infinity \[Install] WantedBy=multi-user.target              | name=app, changed=true        |
+| Deploy a socket unit from content                      | name=app.socket, content=\[Unit] Description=Example app socket \[Socket] ListenStream=/run/osapi-app.sock \[Install] WantedBy=sockets.target | name=app.socket, changed=true |
+| Deploy a timer unit from content                       | name=app.timer, content=\[Unit] Description=Example app timer \[Timer] OnCalendar=daily \[Install] WantedBy=timers.target                     | name=app.timer, changed=true  |
+| A unit file with resource limits, which the reads show | name=app, content=\[Service] ExecStart=/bin/sleep infinity MemoryMax=512M TasksMax=64                                                         | name=app, changed=true        |
 
 ## Method update
 
@@ -219,11 +222,11 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (3)
 
-| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                            |
-| ------- | ------ | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.         |
-| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content |
-| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object           |
+| FIELD   | TYPE   | REQUIRED | CONSTRAINTS                                 | DESCRIPTION                                                                                                                                                                                                                                                                                   |
+| ------- | ------ | -------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name    | string | yes      | pattern ^\[a-zA-Z0-9_@.-]+$, max length 240 | The service, such as app for osapi-app.service. It does not start with a dash.                                                                                                                                                                                                                |
+| object  | string | no       | min length 1, max length 255                | The object that holds the unit file, from osapi client file upload; give it or content                                                                                                                                                                                                        |
+| content | string | no       | max length 1048576                          | The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi. |
 
 ### Output (2)
 

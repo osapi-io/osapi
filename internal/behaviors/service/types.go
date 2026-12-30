@@ -20,6 +20,8 @@
 
 package service
 
+import "github.com/osapi-io/osapi/pkg/sdk/types"
+
 // ListInput takes nothing: list reads every service.
 type ListInput struct{}
 
@@ -32,9 +34,9 @@ type GetInput struct {
 // /etc/systemd/system/osapi-<name>.service has, and the object of the object
 // store that holds its content.
 type Unit struct {
-	Name    string `json:"name"              validate:"required,max=240,service_name"                                          doc:"The service, such as app for osapi-app.service"                                         telemetry:"attr"`
-	Object  string `json:"object,omitempty"  validate:"required_without=Content,excluded_with=Content,omitempty,min=1,max=255" doc:"The object that holds the unit file, from osapi client file upload; give it or content"`
-	Content string `json:"content,omitempty" validate:"required_without=Object,excluded_with=Object,omitempty,max=1048576"     doc:"The whole unit file, at most 1 MiB, in place of an object; give it or object"                            form:"text"`
+	Name    string `json:"name"              validate:"required,max=240,service_name"                                                     doc:"The service, such as app for osapi-app.service"                                                                                                           telemetry:"attr"`
+	Object  string `json:"object,omitempty"  validate:"required_without=Content,excluded_with=Content,omitempty,min=1,max=255"            doc:"The object that holds the unit file, from osapi client file upload; give it or content"`
+	Content string `json:"content,omitempty" validate:"required_without=Object,excluded_with=Object,omitempty,max=1048576,no_osapi_slice" doc:"The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service"                  form:"text"`
 }
 
 // CreateInput is a unit file for osapi to deploy.
@@ -68,13 +70,14 @@ type DisableInput Target
 
 // Entry is a service of the host.
 type Entry struct {
-	Name        string `json:"name"               doc:"The service, without .service or .socket"`
-	Kind        string `json:"kind"               doc:"The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar"`
-	State       string `json:"state"              doc:"What systemd says it does now, such as running, exited or dead"`
-	Enabled     bool   `json:"enabled"            doc:"Whether it starts at boot: the state of its unit file"`
-	Description string `json:"description"        doc:"The Description= of its unit"`
-	Managed     bool   `json:"managed"            doc:"Whether service deployed it, so its writes and actions act on it"`
-	Behavior    string `json:"behavior,omitempty" doc:"The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule"`
+	Name        string       `json:"name"               doc:"The service, without .service or .socket"`
+	Kind        string       `json:"kind"               doc:"The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar"`
+	State       string       `json:"state"              doc:"What systemd says it does now, such as running, exited or dead"`
+	Enabled     bool         `json:"enabled"            doc:"Whether it starts at boot: the state of its unit file"`
+	Description string       `json:"description"        doc:"The Description= of its unit"`
+	Managed     bool         `json:"managed"            doc:"Whether service deployed it, so its writes and actions act on it"`
+	Behavior    string       `json:"behavior,omitempty" doc:"The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule"`
+	Limits      types.Limits `json:"limits"             doc:"The resource limits that the unit file of a unit that osapi deployed gives, such as MemoryMax="                                                                      table:"-"`
 }
 
 // Result is a service after a write or an action.

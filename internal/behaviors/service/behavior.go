@@ -65,6 +65,10 @@ const (
 	// staticText has no [Install] section, so systemd cannot enable it.
 	staticText = "[Unit]\nDescription=Example static\n\n[Service]\nExecStart=/bin/sleep infinity\n"
 	appPath    = "/etc/systemd/system/osapi-app.service"
+	// limitedText has resource directives, the limits of the service.
+	limitedText = "[Service]\nExecStart=/bin/sleep infinity\nMemoryMax=512M\nTasksMax=64\n"
+	// slicedText names osapi.slice, which only osapi install writes.
+	slicedText = "[Service]\nExecStart=/bin/sleep infinity\nSlice=osapi.slice\n"
 
 	// A socket unit, which systemd starts the service of when a client
 	// connects.
@@ -323,6 +327,25 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "app.timer"},
 				Entry{Name: "app", Kind: "timer", Managed: true}),
 		).
+		Example("A unit file with resource limits, which the reads show",
+			CreateInput{Name: "app", Content: limitedText},
+			Result{Name: "app", Changed: true},
+			behavior.Wrote(appPath, limitedText),
+			behavior.Ran("systemctl", "daemon-reload"),
+			behavior.Reads(GetInput{Name: "app"}, Entry{
+				Name: "app", Managed: true, Limits: types.Limits{Memory: "512M", Tasks: 64},
+			}),
+		).
+		Fails("A unit file in osapi.slice, where only the units of osapi run",
+			CreateInput{Name: "app", Content: slicedText}, "no_osapi_slice").
+		Fails("A unit file in a slice whose name starts with osapi-",
+			CreateInput{
+				Name:    "app",
+				Content: strings.Replace(slicedText, "osapi.slice", "osapi-work.slice", 1),
+			}, "no_osapi_slice").
+		Fails("An object in osapi.slice, which the host refuses",
+			CreateInput{Name: "app", Object: "sliced.service"}, "no_osapi_slice",
+			behavior.Stored("sliced.service", slicedText, types.ContentRaw)).
 		Fails("An object the store does not have", CreateInput{Name: "app", Object: "nosuch"}, "not found").
 		Fails("An object and content",
 			CreateInput{Name: "app", Object: "app.service", Content: unitText}, "excluded_with").
@@ -367,6 +390,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A unit file that osapi did not deploy",
 			UpdateInput{Name: "agent", Object: "app.service"},
 			"not found", stored, agentUnit).
+		Fails("A unit file in osapi.slice, where only the units of osapi run",
+			UpdateInput{Name: "app", Content: slicedText}, "no_osapi_slice").
 		Fails("No object", UpdateInput{Name: "app"}, "object").
 		Fails("An object name over 255 characters",
 			UpdateInput{Name: "app", Object: strings.Repeat("a", 256)}, "object").

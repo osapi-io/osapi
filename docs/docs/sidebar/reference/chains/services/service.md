@@ -116,6 +116,14 @@ The behaviors that service calls, and each call that its examples make.
 | └─ managedfile status | path=/etc/systemd/system/osapi-app.timer                                     | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
 | └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.timer … | changed=true path=/etc/systemd/system/osapi-app.timer                       |
 
+## A unit file with resource limits, which the reads show (create)
+
+| CALL                  | SENDS                                                                        | GETS                                                                        |
+| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| service create        | content=&lt;4 lines&gt; name=app                                             | changed=true name=app                                                       |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service                                   | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os… |
+| └─ managedfile update | content=&lt;4 lines&gt; mode=0644 path=/etc/systemd/system/osapi-app.servic… | changed=true path=/etc/systemd/system/osapi-app.service                     |
+
 ## A new unit file (update)
 
 | CALL                  | SENDS                                                                                  | GETS                                                                                  |

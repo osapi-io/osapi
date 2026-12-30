@@ -34,6 +34,7 @@ var examples = []struct {
 	{"create-2", "Deploy a unit file from content, with no object", runCreate2},
 	{"create-3", "Deploy a socket unit from content", runCreate3},
 	{"create-4", "Deploy a timer unit from content", runCreate4},
+	{"create-5", "A unit file with resource limits, which the reads show", runCreate5},
 	{"get", "A running service", runGet},
 	{"get-2", "A name with .service", runGet2},
 	{"get-3", "A service that osapi deployed, by the name it was deployed with", runGet3},
@@ -125,6 +126,23 @@ func runCreate4(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Content: "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n[Install]\nWantedBy=timers.target\n",
 		Name:    "app.timer",
+	}, client.ServiceCreateParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runCreate5 runs the example create-5: a unit file with resource limits, which the reads show.
+func runCreate5(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+		Content: "[Service]\nExecStart=/bin/sleep infinity\nMemoryMax=512M\nTasksMax=64\n",
+		Name:    "app",
 	}, client.ServiceCreateParams{})
 	if err != nil {
 		return err

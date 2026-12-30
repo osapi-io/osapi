@@ -21,8 +21,9 @@
 package integration_test
 
 // workloadLimitsScenario deploys a schedule with limits, and reads them back
-// from the schedule and from systemd. The unit runs in system.slice, outside
-// the slices of osapi (ADR 0060).
+// from the schedule, from its unit through service, and from systemd. The
+// unit runs in system.slice, outside the slices of osapi. service refuses a
+// unit file in osapi.slice (ADR 0060).
 func workloadLimitsScenario() scenario {
 	object := "osapi-int-limits-{stamp}.cmd"
 	name := "osapiintlim{stamp}"
@@ -69,6 +70,17 @@ func workloadLimitsScenario() scenario {
 				},
 			},
 			{
+				name: "service reads the limits from the unit file",
+				cli: []string{
+					"client", "node", "service", "get", "--target", "{target}",
+					"--name", name, "--json",
+				},
+				checks: []check{
+					{path: "results[0].limits.memory", op: "==", want: "256M"},
+					{path: "results[0].limits.tasks", op: "==", want: "32"},
+				},
+			},
+			{
 				name:   "systemd has the memory limit",
 				cli:    show("MemoryMax"),
 				checks: []check{{path: "results[0].stdout", op: "contains", want: "268435456"}},
@@ -82,6 +94,16 @@ func workloadLimitsScenario() scenario {
 				name:   "the unit runs in system.slice, outside the slices of osapi",
 				cli:    show("Slice"),
 				checks: []check{{path: "results[0].stdout", op: "contains", want: "system.slice"}},
+			},
+			{
+				name: "service refuses a unit file in osapi.slice",
+				cli: []string{
+					"client", "node", "service", "create", "--target", "{target}",
+					"--name", name + "x", "--json",
+					"--content", "[Service]\nExecStart=/usr/bin/true\nSlice=osapi.slice\n",
+				},
+				anyExit: true,
+				checks:  []check{{path: "!all", op: "contains", want: "no_osapi_slice"}},
 			},
 			{
 				name: "delete the schedule",

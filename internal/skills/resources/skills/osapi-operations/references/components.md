@@ -53,6 +53,30 @@ reads each directive back with `systemctl show` after the restart: `.limits` of
 (`health status --json`), and each limit is a point of the gauge
 `osapi_resource_limit`.
 
+A workload that a behavior deploys runs outside these slices, with its own
+limits. These are the `limits` of a schedule and of a container: `memory`,
+`memory_reservation`, `cpus`, `cpu_weight`, `tasks` and `io_weight`, one flag
+each, such as `--limits-memory 512M --limits-cpus 1.5`. A schedule writes them
+as directives of its service unit, and a container gets them from the flags of
+`docker create`. A service takes the limits of its own unit file. `service`
+refuses a unit file whose `Slice=` is `osapi.slice` or starts with `osapi-`
+(rule `no_osapi_slice`). The reads show the limits, and a container shows
+`oom_killed`:
+
+```sh
+osapi client node schedule create --target web-01 --name backup \
+  --object backup.cmd --schedule daily --limits-memory 512M --limits-tasks 64 --json
+osapi client node docker create --target web-01 --name app --image alpine:3.20 \
+  --limits-memory 256M --limits-cpus 0.5 --json
+osapi client node docker get --target web-01 --name app --json
+```
+
+The pages are
+[schedule create](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/schedule/create),
+[docker create](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/create)
+and
+[service create](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/service/create).
+
 On systemd 245 or later, the agent, the controller, the signer and NATS log into
 the journal namespace `osapi`: read their logs with
 `journalctl --namespace osapi -u <unit>`, or with

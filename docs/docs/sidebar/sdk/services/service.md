@@ -119,6 +119,16 @@ resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 }, client.ServiceCreateParams{})
 ```
 
+A unit file with resource limits, which the reads show,
+`go run service.go create-5`:
+
+```go
+resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
+	Content: "[Service]\nExecStart=/bin/sleep infinity\nMemoryMax=512M\nTasksMax=64\n",
+	Name:    "app",
+}, client.ServiceCreateParams{})
+```
+
 ### Get
 
 ```go
@@ -402,6 +412,17 @@ resp, err := c.Service.Stop(ctx, target, "app", client.ServiceStopParams{})
 
 The fields of each type are the properties of its schema in the API's spec.
 
+### Limits
+
+| Field               | Type     | Description                                                                                                                                    |
+| ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CPUWeight`         | `int`    | The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100.                                         |
+| `Cpus`              | `string` | The most CPUs, such as 1.5, with at most two decimals. It is more than 0.                                                                      |
+| `IoWeight`          | `int`    | The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100.                                       |
+| `Memory`            | `string` | The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it.                                                      |
+| `MemoryReservation` | `string` | The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits. |
+| `Tasks`             | `int`    | The most processes and threads.                                                                                                                |
+
 ### RowStatus
 
 What happened on the host. ok: it ran and succeeded. failed: it ran and did not
@@ -414,11 +435,11 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### ServiceCreateInput
 
-| Field     | Type     | Description                                                                             |
-| --------- | -------- | --------------------------------------------------------------------------------------- |
-| `Content` | `string` | The whole unit file, at most 1 MiB, in place of an object; give it or object.           |
-| `Name`    | `string` | The service, such as app for osapi-app.service. It does not start with a dash.          |
-| `Object`  | `string` | The object that holds the unit file, from osapi client file upload; give it or content. |
+| Field     | Type     | Description                                                                                                                                                                                                                                                                                   |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content` | `string` | The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi. |
+| `Name`    | `string` | The service, such as app for osapi-app.service. It does not start with a dash.                                                                                                                                                                                                                |
+| `Object`  | `string` | The object that holds the unit file, from osapi client file upload; give it or content.                                                                                                                                                                                                       |
 
 ### ServiceEntry
 
@@ -430,6 +451,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | `Error`       | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
 | `Hostname`    | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
 | `Kind`        | `string`    | The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar.                                                                                                                                                                                                 |
+| `Limits`      | `Limits`    |                                                                                                                                                                                                                                                                                                                                                                      |
 | `Managed`     | `bool`      | Whether service deployed it, so its writes and actions act on it.                                                                                                                                                                                                                                                                                                    |
 | `Name`        | `string`    | The service, without .service or .socket.                                                                                                                                                                                                                                                                                                                            |
 | `State`       | `string`    | What systemd says it does now, such as running, exited or dead.                                                                                                                                                                                                                                                                                                      |
@@ -448,11 +470,11 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### ServiceUpdateInput
 
-| Field     | Type     | Description                                                                             |
-| --------- | -------- | --------------------------------------------------------------------------------------- |
-| `Name`    | `string` | The name of the path. The service, such as app for osapi-app.service.                   |
-| `Content` | `string` | The whole unit file, at most 1 MiB, in place of an object; give it or object.           |
-| `Object`  | `string` | The object that holds the unit file, from osapi client file upload; give it or content. |
+| Field     | Type     | Description                                                                                                                                                                                                                                                                                   |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`    | `string` | The name of the path. The service, such as app for osapi-app.service.                                                                                                                                                                                                                         |
+| `Content` | `string` | The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi. |
+| `Object`  | `string` | The object that holds the unit file, from osapi client file upload; give it or content.                                                                                                                                                                                                       |
 
 ## Example
 

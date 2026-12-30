@@ -54,6 +54,12 @@ service that osapi did not deploy is not found.
   because the stop of a template fails on systemd 253 and older. A service with
   no unit file reports `changed: false`.
 
+A service that osapi deploys runs outside the slices of osapi, with the limits
+that its own unit file gives, such as `MemoryMax=512M` or `TasksMax=64`. `list`
+and `get` show them in `limits`. Create and update refuse a unit file whose
+`Slice=` is `osapi.slice` or a slice whose name starts with `osapi-`: only
+`osapi install` writes such a unit. The error names the rule `no_osapi_slice`.
+
 When `systemctl daemon-reload` fails, a retry with the same input reloads
 systemd again. After a create or an update, the unit file stays, and its record
 has a mark that tells that the reload did not finish. After a delete, the unit

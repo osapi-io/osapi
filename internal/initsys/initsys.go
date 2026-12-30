@@ -86,6 +86,25 @@ const (
 // SliceLine is the line that puts a unit in Slice.
 const SliceLine = "Slice=" + Slice
 
+// OsapiSlice is the slice of osapi that a Slice= line of unit names: Slice,
+// or a slice whose name starts with osapi-, such as WorkSlice. It is ""
+// when unit names none. Only a unit of osapi runs in one: a workload that a
+// behavior deploys runs outside them, with its own limits (ADR 0060).
+func OsapiSlice(
+	unit string,
+) string {
+	for _, line := range strings.Split(unit, "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		value = strings.TrimSpace(value)
+		if ok && strings.TrimSpace(key) == "Slice" &&
+			(value == Slice || strings.HasPrefix(value, "osapi-")) {
+			return value
+		}
+	}
+
+	return ""
+}
+
 // Namespace is the namespace of the journal of the components of osapi,
 // which systemd 245 or later has (NamespaceSystemd). journald keeps the
 // logs of a namespace apart, with caps of their own, so the logs of osapi

@@ -12339,6 +12339,15 @@ paths:
               WantedBy=timers.target
             hostname: web-01
             name: app.timer
+        - doc: A unit file with resource limits, which the reads show
+          input:
+            content: |
+              [Service]
+              ExecStart=/bin/sleep infinity
+              MemoryMax=512M
+              TasksMax=64
+            hostname: web-01
+            name: app
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:
@@ -23047,11 +23056,11 @@ components:
     ServiceCreateRequest:
       properties:
         content:
-          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          description: 'The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi.'
           maxLength: 1048576
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576,no_osapi_slice
         name:
           description: The service, such as app for osapi-app.service. It does not start with a dash.
           maxLength: 240
@@ -23153,6 +23162,8 @@ components:
         kind:
           description: 'The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar'
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         managed:
           description: Whether service deployed it, so its writes and actions act on it
           type: boolean
@@ -23258,11 +23269,11 @@ components:
     ServiceUpdateRequest:
       properties:
         content:
-          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          description: 'The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi.'
           maxLength: 1048576
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576,no_osapi_slice
         object:
           description: The object that holds the unit file, from osapi client file upload; give it or content
           maxLength: 255

@@ -45,6 +45,41 @@ var svc = initsys.Service{
 	Header: []string{"Written by a test."},
 }
 
+func (s *InitsysPublicTestSuite) TestOsapiSlice() {
+	tests := []struct {
+		name         string
+		unit         string
+		validateFunc func(slice string)
+	}{
+		{
+			name:         "when a unit names osapi.slice, it is the slice",
+			unit:         "[Service]\nExecStart=/bin/app\nSlice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a unit names a slice that starts with osapi-, with spaces, it is the slice",
+			unit:         "[Service]\nSlice = osapi-work.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.WorkSlice, slice) },
+		},
+		{
+			name:         "when a unit names a slice of its own, it is none",
+			unit:         "[Service]\nSlice=app.slice\n",
+			validateFunc: func(slice string) { s.Empty(slice) },
+		},
+		{
+			name:         "when a unit has no Slice=, it is none",
+			unit:         "[Service]\nExecStart=/bin/app --slice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Empty(slice) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(initsys.OsapiSlice(tc.unit))
+		})
+	}
+}
+
 func (s *InitsysPublicTestSuite) TestSystemdPath() {
 	tests := []struct {
 		name         string

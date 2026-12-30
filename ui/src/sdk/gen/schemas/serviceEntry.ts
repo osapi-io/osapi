@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Limits } from './limits';
 import type { RowStatus } from './rowStatus';
 
 export interface ServiceEntry {
@@ -19,6 +20,7 @@ export interface ServiceEntry {
   hostname: string;
   /** The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar */
   kind?: string;
+  limits?: Limits;
   /** Whether service deployed it, so its writes and actions act on it */
   managed?: boolean;
   /** The service, without .service or .socket */

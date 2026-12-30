@@ -14988,6 +14988,50 @@
           "label": "Behavior",
           "doc": "The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits that the unit file of a unit that osapi deployed gives, such as MemoryMax=",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -15001,6 +15045,7 @@
                 "enabled": true,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15012,6 +15057,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15022,6 +15068,7 @@
                 "enabled": true,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15033,6 +15080,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15054,7 +15102,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15066,6 +15115,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15077,7 +15127,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ],
             [
               "web-02",
@@ -15088,6 +15139,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15099,7 +15151,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ]
           ],
           "errors": [
@@ -15120,6 +15173,7 @@
                 "enabled": true,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15130,6 +15184,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "osapi-app",
                 "state": "dead",
@@ -15140,6 +15195,7 @@
                 "enabled": true,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15150,6 +15206,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "osapi-app",
                 "state": "dead",
@@ -15171,7 +15228,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15183,6 +15241,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15194,6 +15253,7 @@
               "no",
               "Example app",
               "no",
+              "",
               ""
             ],
             [
@@ -15205,6 +15265,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15216,6 +15277,7 @@
               "no",
               "Example app",
               "no",
+              "",
               ""
             ]
           ],
@@ -15276,6 +15338,50 @@
           "label": "Behavior",
           "doc": "The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits that the unit file of a unit that osapi deployed gives, such as MemoryMax=",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -15289,6 +15395,7 @@
                 "enabled": true,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15299,6 +15406,7 @@
                 "enabled": true,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15320,7 +15428,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15332,6 +15441,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15343,6 +15453,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ]
           ],
@@ -15364,6 +15475,7 @@
                 "enabled": true,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15374,6 +15486,7 @@
                 "enabled": true,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "running",
@@ -15395,7 +15508,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15407,6 +15521,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ],
             [
@@ -15418,6 +15533,7 @@
               "yes",
               "OpenBSD Secure Shell server",
               "no",
+              "",
               ""
             ]
           ],
@@ -15440,6 +15556,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15451,6 +15568,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15472,7 +15590,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15484,7 +15603,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ],
             [
               "web-02",
@@ -15495,7 +15615,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ]
           ],
           "errors": [
@@ -15517,6 +15638,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15528,6 +15650,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15549,7 +15672,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15561,7 +15685,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ],
             [
               "web-02",
@@ -15572,7 +15697,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ]
           ],
           "errors": [
@@ -15594,6 +15720,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15605,6 +15732,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "service",
+                "limits": {},
                 "managed": true,
                 "name": "app",
                 "state": "dead",
@@ -15626,7 +15754,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15638,7 +15767,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ],
             [
               "web-02",
@@ -15649,7 +15779,8 @@
               "no",
               "Example app",
               "yes",
-              "service"
+              "service",
+              ""
             ]
           ],
           "errors": [
@@ -15670,6 +15801,7 @@
                 "enabled": false,
                 "hostname": "web-01",
                 "kind": "socket",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "listening",
@@ -15680,6 +15812,7 @@
                 "enabled": false,
                 "hostname": "web-02",
                 "kind": "socket",
+                "limits": {},
                 "managed": false,
                 "name": "ssh",
                 "state": "listening",
@@ -15701,7 +15834,8 @@
             "ENABLED",
             "DESCRIPTION",
             "MANAGED",
-            "BEHAVIOR"
+            "BEHAVIOR",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -15713,6 +15847,7 @@
               "no",
               "OpenBSD Secure Shell server socket",
               "no",
+              "",
               ""
             ],
             [
@@ -15724,6 +15859,7 @@
               "no",
               "OpenBSD Secure Shell server socket",
               "no",
+              "",
               ""
             ]
           ],
@@ -15992,6 +16128,55 @@
               "web-02",
               "changed",
               "app.timer"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A unit file with resource limits, which the reads show",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "name": "app",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "name": "app",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "app"
+            ],
+            [
+              "web-02",
+              "changed",
+              "app"
             ]
           ],
           "errors": [
