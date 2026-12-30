@@ -88,7 +88,7 @@ type Deps struct {
 	Client func(url string, token string, t http.RoundTripper) *client.Client
 	// Audit keeps the audit entry of a run on this computer, until a run
 	// gives it to the controller of its cluster: Keep, in production.
-	Audit audit.Recorder
+	Audit func(ctx context.Context, e audit.Entry) error
 	// Hostname is the name of this computer, which the entry of a run names.
 	Hostname func() (string, error)
 	// Tracer starts the tracer of the service name, and returns what stops
