@@ -112,6 +112,58 @@ The registration of each component has its limits. Its metrics have the gauge
 `osapi_resource_limit`, with the labels `unit` and `directive`: the value that
 the install read back.
 
+## See the limits of a host
+
+[`osapi client agent get`](../usage/cli/client/agent/get.md) shows the limits of
+the host, and the page of the agent in the UI has them in its Limits section.
+The API computes each value, so the CLI and the UI show the same rows. `--json`
+has them in `limits`:
+
+```bash
+osapi client agent get --hostname web-01 --json
+```
+
+- `directives` has each directive of each component on the host: the agent,
+  `osapi-work.slice` as the component `broker`, and each controller and NATS
+  server on the host. Each row has `set`, `read`, `differs` and `no_effect`.
+- `no_effect` tells why the kernel does nothing with a directive that systemd
+  takes:
+
+  | Directives                                              | No effect when                           |
+  | ------------------------------------------------------- | ---------------------------------------- |
+  | `MemoryMin`, `MemoryLow`, `MemoryHigh`, `MemorySwapMax` | the host has cgroup v1 or hybrid         |
+  | `IOWeight`, `StartupIOWeight`                           | a disk has a scheduler that is not `bfq` |
+
+  On cgroup v1, systemd applies `MemoryMax`, `CPUWeight` and `IOWeight` as
+  `MemoryLimit`, `CPUShares` and `BlockIOWeight`. osapi does not read `io.cost`,
+  so a disk with `io.cost` and no BFQ shows `IOWeight` with no effect.
+
+- `slice` is the use of `osapi.slice`: the memory now and at its peak, the CPU
+  time, and the bytes that it read and wrote. It counts each component.
+- `pressure` is the pressure stall information (PSI) of the host.
+- A host with no cgroups, such as macOS, has `applies` false and `reason`.
+
+The agent reads these facts with its other facts, each `agent.facts.interval`.
+The Agents page has a Limits chip, which lists the hosts with `LimitsDiffer` or
+`LimitsNear`.
+
+## A component near a cap
+
+The condition `LimitsNear` holds while a component is near a cap of its unit:
+
+| Check                                                                                   | Key, and its default                      |
+| --------------------------------------------------------------------------------------- | ----------------------------------------- |
+| the RSS of the process is at the percent or more of `MemoryHigh` or `MemoryMax`         | `<component>.resources.near_percent`: 90  |
+| for the agent, the PSI `some` of the last 60 seconds of a resource of the host is at it | `agent.conditions.pressure_threshold`: 20 |
+
+A value of 0 turns the check off. The check uses the RSS, not `memory.current`,
+because `memory.current` counts the page cache, which the kernel takes back
+first. `osapi client health status` and the agent page show the condition.
+
+The metrics of the agent have the use of each slice under the root of the
+cgroups and the PSI of the host:
+[Metrics](observe/metrics.md#application-metrics-reference).
+
 ## The memory and the disk of NATS
 
 The settings of JetStream do not cap the Go heap of NATS. `max_memory_store`

@@ -53,6 +53,18 @@ reads each directive back with `systemctl show` after the restart: `.limits` of
 (`health status --json`), and each limit is a point of the gauge
 `osapi_resource_limit`.
 
+[`osapi client agent get --hostname <host> --json`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/agent/get)
+has `.limits` of the host: each directive of each component on it, with `set`,
+`read`, `differs` and `no_effect`, the use of `osapi.slice` and the pressure of
+the host. `no_effect` says why the kernel does nothing with a directive, such as
+`MemoryHigh` on cgroup v1 or `IOWeight` on a disk with no BFQ. A host with no
+cgroups, such as macOS, has `.limits.applies` false and `.limits.reason`. The
+condition `LimitsNear` is set while the RSS of a component is
+`<component>.resources.near_percent` (90) or more of its `MemoryHigh` or
+`MemoryMax`, or while a PSI of the host is `agent.conditions.pressure_threshold`
+(20) or more. The fact keys `@fact.cgroup.version` and `@fact.systemd.version`
+give the cgroup version and the version of systemd of a host.
+
 On systemd 245 or later, the agent, the controller, the signer and NATS log into
 the journal namespace `osapi`: read their logs with
 `journalctl --namespace osapi -u <unit>`, or with

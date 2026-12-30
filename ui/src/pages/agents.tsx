@@ -13,16 +13,28 @@ import { useHealth } from "@/hooks/use-health";
 import { useTLS } from "@/hooks/use-tls";
 import { formatAgeSince, shortVersion } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
-import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
+import { AgentState, ConditionType, type AgentInfo } from "@/sdk/gen/schemas";
 
 const VIEW_KEY = "osapi.agents.view";
 const dash = <span className="text-text-muted">-</span>;
+
+// limitTypes are the conditions of the limits of a host, which the Limits
+// chip lists: a directive that systemd does not apply, and a cap that a
+// component nears.
+const limitTypes: string[] = [
+  ConditionType.LimitsDiffer,
+  ConditionType.LimitsNear,
+];
+const hasLimitCondition = (a: AgentInfo) =>
+  (a.conditions ?? []).some((c) => limitTypes.includes(c.type));
 
 /**
  * Agents is the agents of the fleet, as osapi client agent list prints
  * them: a table, which scales to many hosts, or cards, kept in local
  * storage. A chip for each state, with its count, sets ?status=, and a
- * label sets ?label=. Admission has the hosts that ask to join.
+ * label sets ?label=. The Limits chip sets ?limits=1: the hosts with a
+ * condition of the limits, from the conditions of the API. Admission has
+ * the hosts that ask to join.
  */
 export function Agents() {
   const { canCall } = useAuth();
@@ -40,6 +52,7 @@ export function Agents() {
 
   const state = params.get("status");
   const label = params.get("label");
+  const limits = params.get("limits") === "1";
   const toggleLabel = (l: string) =>
     setParams((p) => patchParams(p, { label: p.get("label") === l ? "" : l }));
   const pick = (v: string) => {
@@ -49,9 +62,11 @@ export function Agents() {
 
   const fleet = agents.filter((a) => a.state !== AgentState.Pending);
   const states = [...new Set(fleet.map((a) => a.state))];
+  const limited = fleet.filter(hasLimitCondition);
   const rows = fleet.filter(
     (a) =>
       (!state || a.state === state) &&
+      (!limits || hasLimitCondition(a)) &&
       (!label ||
         Object.entries(a.labels ?? {}).some(([k, v]) => `${k}:${v}` === label)),
   );
@@ -62,6 +77,14 @@ export function Agents() {
       description="The hosts of the fleet. Admission has the hosts that ask to join."
       actions={
         <>
+          <Chip
+            active={limits}
+            onClick={() =>
+              setParams((p) => patchParams(p, { limits: limits ? "" : "1" }))
+            }
+          >
+            Limits ({limited.length})
+          </Chip>
           {label && (
             <Chip active onClick={() => toggleLabel(label)}>
               {label} ✕

@@ -26,6 +26,13 @@ void mock.module(sdk, () => ({
           version: "v1.4.0",
           build: "release v1.4.0",
           extension_count: "2",
+          conditions: [
+            {
+              type: "LimitsNear",
+              reason: "osapi-nats.service: RSS 950 bytes is 95% of MemoryHigh",
+              last_transition_time: "2026-12-29T10:00:00Z",
+            },
+          ],
         },
         {
           hostname: "web-01",
@@ -118,6 +125,16 @@ describe("Agents", () => {
       "/agents?status=Draining",
     );
     expect(hosts()).toEqual(["web-02"]);
+  });
+
+  test("the Limits chip lists the hosts with a condition of the limits, in the URL", async () => {
+    allowed = ["GetAgents"];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Limits (1)" }));
+    expect(screen.getByTestId("where").textContent).toBe("/agents?limits=1");
+    expect(hosts()).toEqual(["web-02"]);
+    fireEvent.click(screen.getByRole("button", { name: "Limits (1)" }));
+    expect(hosts()).toEqual(["web-01", "web-02"]);
   });
 
   test("a label chip filters and does not open the agent", async () => {
