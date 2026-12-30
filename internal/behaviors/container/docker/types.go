@@ -46,6 +46,7 @@ type CreateInput struct {
 	Ports     []string                `json:"ports,omitempty"              validate:"omitempty,dive,port_mapping"          doc:"The published ports, each host:container, such as 8080:80"`
 	Volumes   []string                `json:"volumes,omitempty"            validate:"omitempty,dive,volume_mapping"        doc:"The bind mounts, each host:container, such as /srv/data:/data"`
 	AutoStart bool                    `json:"auto_start,omitempty"         validate:"omitempty"                            doc:"Start the container once it is created"`
+	Limits    types.Limits            `json:"limits,omitzero"              validate:"omitempty"                            doc:"The resource limits of the container, which docker create sets; none when empty"                      telemetry:"attr"`
 }
 
 // DeleteInput is delete's input.
@@ -74,24 +75,27 @@ type ExecInput struct {
 
 // Entry is one container, as list and get answer it.
 type Entry struct {
-	ID       string   `json:"id"                  doc:"The container's full ID"`
-	Name     string   `json:"name"                doc:"The container's name"`
-	Image    string   `json:"image"               doc:"The image it runs"`
-	State    string   `json:"state"               doc:"running, exited, created, paused or restarting"                                   render:"status"`
-	Summary  string   `json:"summary,omitempty"   doc:"What docker says of its state, such as Up 2 minutes"                                              table:"-"`
-	Created  string   `json:"created,omitempty"   doc:"When it was created, RFC 3339"                                                    render:"time"`
-	Health   string   `json:"health,omitempty"    doc:"The state of its health check: healthy, unhealthy or starting; empty without one"                 table:"-"`
-	Ports    []string `json:"ports,omitempty"     doc:"The published ports, host:port->container port"                                                   table:"-"`
-	Mounts   []string `json:"mounts,omitempty"    doc:"The mounts, source:destination, with :ro when read only"                                          table:"-"`
-	Networks []string `json:"networks,omitempty"  doc:"The networks, with the container's address and gateway on each"                                   table:"-"`
-	EnvNames []string `json:"env_names,omitempty" doc:"The names of its environment variables; osapi never reads their values"                           table:"-"`
+	ID        string       `json:"id"                  doc:"The container's full ID"`
+	Name      string       `json:"name"                doc:"The container's name"`
+	Image     string       `json:"image"               doc:"The image it runs"`
+	State     string       `json:"state"               doc:"running, exited, created, paused or restarting"                                                                          render:"status"`
+	Summary   string       `json:"summary,omitempty"   doc:"What docker says of its state, such as Up 2 minutes"                                                                                     table:"-"`
+	Created   string       `json:"created,omitempty"   doc:"When it was created, RFC 3339"                                                                                           render:"time"`
+	Health    string       `json:"health,omitempty"    doc:"The state of its health check: healthy, unhealthy or starting; empty without one"                                                        table:"-"`
+	Ports     []string     `json:"ports,omitempty"     doc:"The published ports, host:port->container port"                                                                                          table:"-"`
+	Mounts    []string     `json:"mounts,omitempty"    doc:"The mounts, source:destination, with :ro when read only"                                                                                 table:"-"`
+	Networks  []string     `json:"networks,omitempty"  doc:"The networks, with the container's address and gateway on each"                                                                          table:"-"`
+	EnvNames  []string     `json:"env_names,omitempty" doc:"The names of its environment variables; osapi never reads their values"                                                                  table:"-"`
+	Limits    types.Limits `json:"limits"              doc:"Its resource limits, from the HostConfig of docker inspect"                                                                              table:"-"`
+	OOMKilled bool         `json:"oom_killed"          doc:"Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped"                 table:"-"`
 }
 
 // Result is the output of create, delete, start and stop.
 type Result struct {
-	Name    string `json:"name"         doc:"The container"`
-	ID      string `json:"id,omitempty" doc:"The container's full ID, for create"`
-	Changed bool   `json:"changed"      doc:"Whether the host changed"`
+	Name    string       `json:"name"            doc:"The container"`
+	ID      string       `json:"id,omitempty"    doc:"The container's full ID, for create"`
+	Changed bool         `json:"changed"         doc:"Whether the host changed"`
+	Limits  types.Limits `json:"limits,omitzero" doc:"The resource limits that create gave the container" telemetry:"attr"`
 }
 
 // ExecResult is exec's output.

@@ -1748,8 +1748,8 @@ package.
 
 ### `cgroup`
 
-Returns version, controllers, systemd_version, pressure, slices. Read it with
-cgroup.Key.Collect(ctx, h.Sources(), nil).
+Returns version, controllers, systemd_version, pressure, slices, io_cost. Read
+it with cgroup.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/cgroups,
 /proc/pressure, /sys/fs/cgroup, /sys/fs/cgroup/cgroup.controllers,
@@ -1916,13 +1916,13 @@ Returns services. Read it with services.Key.Collect(ctx, h.Sources(), nil).
 Use: An example's fake host gives, on debian: Exists for /run/systemd/system,
 Prints for systemctl list-unit-files --type=service,socket,timer --no-legend
 --no-pager; systemctl list-units --type=service,socket,timer --all --no-pager
---plain; systemctl show --property=Id,Description --no-pager -- &lt;unit&gt;....
-On rhel: Exists for /run/systemd/system, Prints for systemctl list-unit-files
---type=service,socket,timer --no-legend --no-pager; systemctl list-units
---type=service,socket,timer --all --no-pager --plain; systemctl show
---property=Id,Description --no-pager -- &lt;unit&gt;.... With content, it reads
-more under those paths. osapi agent collector get --name services shows it in
-full; services is its package.
+--plain; systemctl show --property=Id,Description,Result --no-pager --
+&lt;unit&gt;.... On rhel: Exists for /run/systemd/system, Prints for systemctl
+list-unit-files --type=service,socket,timer --no-legend --no-pager; systemctl
+list-units --type=service,socket,timer --all --no-pager --plain; systemctl show
+--property=Id,Description,Result --no-pager -- &lt;unit&gt;.... With content, it
+reads more under those paths. osapi agent collector get --name services shows it
+in full; services is its package.
 
 ### `ssh`
 

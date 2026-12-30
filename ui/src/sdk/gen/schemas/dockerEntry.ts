@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Limits } from './limits';
 import type { RowStatus } from './rowStatus';
 
 export interface DockerEntry {
@@ -21,12 +22,15 @@ export interface DockerEntry {
   id?: string;
   /** The image it runs */
   image?: string;
+  limits?: Limits;
   /** The mounts, source:destination, with :ro when read only */
   mounts?: string[];
   /** The container's name */
   name?: string;
   /** The networks, with the container's address and gateway on each */
   networks?: string[];
+  /** Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped */
+  oom_killed?: boolean;
   /** The published ports, host:port->container port */
   ports?: string[];
   /** running, exited, created, paused or restarting */

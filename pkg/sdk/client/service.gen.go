@@ -73,7 +73,9 @@ type ServiceCreateParams struct {
 // path goes in the path, and each other field in the body.
 type ServiceCreateInput struct {
 	// The whole unit file, at most 1 MiB, in place of an object; give it or
-	// object.
+	// object. Its resource directives, such as MemoryMax=, are the limits of the
+	// service. Its Slice= is not osapi.slice or a slice whose name starts with
+	// osapi-: a unit that osapi deploys runs outside the slices of osapi.
 	Content string `json:"content,omitempty"`
 
 	// The service, such as app for osapi-app.service. It does not start with a
@@ -164,7 +166,9 @@ type ServiceUpdateInput struct {
 	Name string `json:"-"`
 
 	// The whole unit file, at most 1 MiB, in place of an object; give it or
-	// object.
+	// object. Its resource directives, such as MemoryMax=, are the limits of the
+	// service. Its Slice= is not osapi.slice or a slice whose name starts with
+	// osapi-: a unit that osapi deploys runs outside the slices of osapi.
 	Content string `json:"content,omitempty"`
 
 	// The object that holds the unit file, from osapi client file upload; give it

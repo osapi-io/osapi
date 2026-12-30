@@ -124,6 +124,23 @@ The behaviors that schedule calls, and each call that its examples make.
 | └─ service start        | name=osapitest.timer                                                              | changed=false name=osapitest.timer                                                         |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…           |
 
+## A schedule with resource limits, which its service unit has (create)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| schedule create         | limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"memory":"512M",…            | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
+| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ service create       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…           |
+| · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
+| └─ service create       | content=&lt;9 lines&gt; name=osapitest.timer                                           | changed=true name=osapitest.timer                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…           |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memory… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                           |
+| └─ service enable       | name=osapitest.timer                                                                   | changed=false name=osapitest.timer                                                    |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+| └─ service start        | name=osapitest.timer                                                                   | changed=false name=osapitest.timer                                                    |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+
 ## A schedule that has the content (create)
 
 | CALL                    | SENDS                                                                             | GETS                                                                             |
@@ -188,6 +205,38 @@ The behaviors that schedule calls, and each call that its examples make.
 | · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","object":"osapitest… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                      |
 | └─ service restart      | name=osapitest.timer                                                              | changed=true name=osapitest.timer                                                |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                    | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa… |
+
+## New resource limits (update)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| schedule update         | limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"memory":"512M",…            | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…      |
+| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ service update       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…      |
+| · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                           | changed=true name=osapitest.timer                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","object":"osa…      |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memory… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                           |
+| └─ service restart      | name=osapitest.timer                                                                   | changed=true name=osapitest.timer                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+
+## A new user, with the limits of the schedule (update)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| schedule update         | name=osapitest user=nobody                                                             | changed=true limits=&#123;"cpu_weight":200,"cpus":"1.5","io_weight":50,"me…           |
+| └─ managedfile status   | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+| └─ object get           | name=osapitest.cmd                                                                     | content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…                 |
+| └─ service update       | content=&lt;13 lines&gt; name=osapitest                                                | changed=true name=osapitest                                                           |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.service                                       | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+| · └─ managedfile update | content=&lt;13 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memor… | changed=true path=/etc/systemd/system/osapi-osapitest.service                         |
+| └─ service update       | content=&lt;9 lines&gt; name=osapitest.timer                                           | changed=true name=osapitest.timer                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
+| · └─ managedfile update | content=&lt;9 lines&gt; metadata=&#123;"behavior":"schedule","limits":"&#123;\"memory… | changed=true path=/etc/systemd/system/osapi-osapitest.timer                           |
+| └─ service restart      | name=osapitest.timer                                                                   | changed=true name=osapitest.timer                                                     |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-osapitest.timer                                         | deployed=true record=&#123;"metadata":&#123;"behavior":"schedule","limits":"&#123;\"… |
 
 ## A schedule that has the content (update)
 

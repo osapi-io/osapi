@@ -27,6 +27,8 @@ import (
 	"strings"
 
 	"github.com/go-playground/validator/v10"
+
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // The rules that hold only a request: each passes with InProcess.
@@ -36,6 +38,9 @@ const (
 	// tagHasInstall is the rule of the enabled list of the root broker that a
 	// request gives to a host.
 	tagHasInstall = "has_install"
+	// tagNoOsapiSlice is the rule of a unit file that a request gives to a
+	// host: it names no slice of osapi in Slice=.
+	tagNoOsapiSlice = "no_osapi_slice"
 )
 
 // osapiPaths are the paths of osapi on a host, as path.Match patterns: the
@@ -126,4 +131,14 @@ func hasInstall(
 	names, ok := fl.Field().Interface().([]string)
 
 	return inProcess(ctx) || ok && (len(names) == 0 || slices.Contains(names, "install"))
+}
+
+// noOsapiSlice checks that the unit file in the field names no slice of
+// osapi in Slice=. osapi install writes its own units, in osapi.slice,
+// through the same method, in process.
+func noOsapiSlice(
+	ctx context.Context,
+	fl validator.FieldLevel,
+) bool {
+	return inProcess(ctx) || initsys.OsapiSlice(fl.Field().String()) == ""
 }

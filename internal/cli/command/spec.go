@@ -410,8 +410,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindCheck,
 			Name: "Flaggable(type)",
-			Does: "Whether a flag holds a value of the type: string, bool, int, []string, map[string]string, []byte, a file, secret.Value, map[string]secret.Value, or a named string type of a closed set, such as Parent, which the command converts from its string flag. The command generator builds a flag of each, and dsl behavior validate asks it of each CLI behavior's input, so the two agree.",
+			Does: "Whether a flag holds a value of the type: string, bool, int, []string, map[string]string, []byte, a file, secret.Value, map[string]secret.Value, or a named string type of a closed set, such as Parent, which the command converts from its string flag. A struct whose fields each have one of those types, such as types.Limits, is a flag for each field, named for the field and the struct, such as --limits-memory (Flattened). The command generator builds a flag of each, and dsl behavior validate asks it of each CLI behavior's input, so the two agree.",
 			When: "Give an input field one of those types.",
+		},
+		{
+			Kind: KindCheck,
+			Name: "Flattened(type)",
+			Does: "Whether the type is a struct whose fields are a flag each, such as types.Limits: a field of the type is a flag for each of its fields, such as --limits-memory, and the command builds the struct from them. A struct in it, or a field that no flag holds, is not.",
+			When: "Give an input a group of values that belong together, such as the limits of a workload, as one struct field.",
 		},
 		{
 			Kind: KindCheck,

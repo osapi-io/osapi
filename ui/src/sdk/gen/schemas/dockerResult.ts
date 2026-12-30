@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Limits } from './limits';
 import type { RowStatus } from './rowStatus';
 
 export interface DockerResult {
@@ -15,6 +16,7 @@ export interface DockerResult {
   hostname: string;
   /** The container's full ID, for create */
   id?: string;
+  limits?: Limits;
   /** The container */
   name?: string;
   status: RowStatus;

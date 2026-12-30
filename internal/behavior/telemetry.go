@@ -27,6 +27,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -356,6 +357,19 @@ func InputAttributes(
 				continue
 			}
 			if a, ok := sliceAttr(key, fv); ok {
+				attrs = append(attrs, a)
+			}
+		case reflect.Struct:
+			// A struct, such as limits, is an attribute for each field
+			// that it gives, such as input.limits.memory.
+			var given []string
+			for _, inner := range jsontag.Fields(fv.Type()) {
+				if !fv.FieldByIndex(inner.Index).IsZero() {
+					given = append(given, jsontag.Name(inner))
+				}
+			}
+			for _, a := range InputAttributes(fv.Interface(), given) {
+				a.Key = key + attribute.Key("."+strings.TrimPrefix(string(a.Key), attrInput))
 				attrs = append(attrs, a)
 			}
 		}

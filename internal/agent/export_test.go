@@ -51,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/behavior"
 	behaviorHost "github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/facts"
@@ -847,9 +848,58 @@ func SetCollectFactsNamesFn(
 	collectFactsFn = fn
 }
 
-// ResetCollectFactsFn puts back the fake facts that agent tests collect.
+// ResetCollectFactsFn puts back the fake facts that agent tests collect,
+// and a host with no units.
 func ResetCollectFactsFn() {
 	SetCollectFactsFn(FakeFacts)
+	ResetCollectUnitsFn()
+}
+
+// defaultCollectUnitsFn is how the agent reads the units, kept before a
+// test replaces it.
+var defaultCollectUnitsFn = collectUnitsFn
+
+// noUnits is a host with no units.
+func noUnits(
+	context.Context,
+) (*gohai.Facts, error) {
+	return &gohai.Facts{}, nil
+}
+
+// SetCollectUnitsFn replaces how the agent reads the units.
+func SetCollectUnitsFn(
+	fn func(ctx context.Context) (*gohai.Facts, error),
+) {
+	collectUnitsFn = fn
+}
+
+// ResetCollectUnitsFn puts back the host with no units that agent tests
+// read: no agent test reads the units of the host it runs on.
+func ResetCollectUnitsFn() {
+	SetCollectUnitsFn(noUnits)
+}
+
+// ExportCollectUnits reads the units of this host with gohai.
+func ExportCollectUnits(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return defaultCollectUnitsFn(ctx)
+}
+
+// SetContainers gives a the provider of docker that reads its containers.
+func SetContainers(
+	a *Agent,
+	p docker.Provider,
+) {
+	a.containers = p
+}
+
+// ExportNoteWorkloads reads the workloads of a, and writes an event for
+// each OOM kill since the last read.
+func ExportNoteWorkloads(
+	a *Agent,
+) {
+	a.noteWorkloads(context.Background())
 }
 
 // ExportCollectFacts collects the facts of this host with gohai, less the
@@ -913,7 +963,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 }
 
 func init() {
-	SetCollectFactsFn(FakeFacts)
+	ResetCollectFactsFn()
 }
 
 // defaultDetectFn and defaultContainerFn are the functions that setup.go

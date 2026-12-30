@@ -106,5 +106,18 @@ Most operations on a host are not behaviors yet. Their commands are under
 take the same `--target` and return one result for each host, in the same way.
 When a domain moves to a behavior, `dsl behavior list` shows it.
 
+A schedule and a container take `limits`, one flag for each field, such as
+`--limits-memory 512M --limits-cpus 1.5`. Their reads show the limits, and
+[docker get](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/docker/get)
+shows `oom_killed`. Each OOM kill of a workload is an `oom_killed` event in the
+timeline of its host:
+
+```sh
+osapi client node docker get --target web-01 --name app --json
+```
+
+A workload runs outside the slices of osapi. `service` refuses a unit file whose
+`Slice=` names one, or has a specifier such as `%p` (rule `no_osapi_slice`).
+
 The operations of osapi itself, such as the agents and the jobs, are not on a
 host. [endpoints.md](endpoints.md) tells about them.

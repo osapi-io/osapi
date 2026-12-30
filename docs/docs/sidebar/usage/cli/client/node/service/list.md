@@ -29,7 +29,7 @@ A service that osapi deployed reads by its name, on one host:
 ```ansi
 $ osapi client node service list --target web-01
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
   [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead     no       Example app                  yes      service
 
@@ -41,7 +41,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service list --target _all
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME  [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
   [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mapp[0m   service  dead     no       Example app                  yes      service
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh[0m   service  running  yes      OpenBSD Secure Shell server  no
@@ -64,6 +64,7 @@ With `--json`, the API's response:
       "enabled": true,
       "hostname": "web-01",
       "kind": "service",
+      "limits": {},
       "managed": false,
       "name": "ssh",
       "state": "running",
@@ -75,6 +76,7 @@ With `--json`, the API's response:
       "enabled": false,
       "hostname": "web-01",
       "kind": "service",
+      "limits": {},
       "managed": true,
       "name": "app",
       "state": "dead",
@@ -89,7 +91,7 @@ A host with two services, on one host:
 ```ansi
 $ osapi client node service list --target web-01
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m        service  running  yes      OpenBSD Secure Shell server  no
   [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi-app[0m  service  dead     no       Example app                  no
 
@@ -101,7 +103,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node service list --target _all
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mKIND     [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mENABLED  [0m[38;2;10;143;176mDESCRIPTION                  [0m[38;2;10;143;176mMANAGED  [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mssh[0m        service  running  yes      OpenBSD Secure Shell server  no
   [38;2;138;138;138mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapi-app[0m  service  dead     no       Example app                  no
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mssh[0m        service  running  yes      OpenBSD Secure Shell server  no
@@ -124,6 +126,7 @@ With `--json`, the API's response:
       "enabled": true,
       "hostname": "web-01",
       "kind": "service",
+      "limits": {},
       "managed": false,
       "name": "ssh",
       "state": "running",
@@ -134,6 +137,7 @@ With `--json`, the API's response:
       "enabled": false,
       "hostname": "web-01",
       "kind": "service",
+      "limits": {},
       "managed": false,
       "name": "osapi-app",
       "state": "dead",

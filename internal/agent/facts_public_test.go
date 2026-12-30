@@ -36,6 +36,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/kernel"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/services"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
@@ -239,6 +240,37 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 			wantErr:     "marshal the facts: marshal failure",
 			wantLeftOut: "decode the facts: marshal failure",
+		},
+		{
+			name: "when a unit is stopped for memory after the last read, the timeline has the event",
+			setupMock: func() {
+				agent.ExportNoteWorkloads(s.testAgent)
+				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
+					return &gohai.Facts{Services: &services.Info{Services: []services.Service{
+						{Name: "osapi-app", Kind: "service", Result: "oom-kill"},
+					}}}, nil
+				})
+				s.mockJobClient.EXPECT().WriteAgentTimelineEvent(
+					gomock.Any(),
+					gomock.Any(), gomock.Any(), "oom_killed", "unit osapi-app.service",
+					job.Actor{Kind: job.ActorAgent, Name: "test-machine-id"},
+				).
+					Return(nil)
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
+		},
+		{
+			name: "when the read of the units fails, the facts are written with no event",
+			setupMock: func() {
+				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
+					return nil, errors.New("refused")
+				})
+				s.mockFactsKV.EXPECT().
+					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+					Return(uint64(1), nil)
+			},
 		},
 		{
 			name: "when the config disables a collector, the agent does not name it to gohai",

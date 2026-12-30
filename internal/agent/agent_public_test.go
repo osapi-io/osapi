@@ -288,6 +288,7 @@ func (s *AgentPublicTestSuite) TearDownSubTest() {
 	agent.ResetConsumerFirstWait()
 	agent.ResetGetAgentHostnameFn()
 	agent.ResetCollectFactsFn()
+	agent.ResetNewGohaiFn()
 	agent.ResetNewManagerFn()
 }
 

@@ -45,6 +45,96 @@ var svc = initsys.Service{
 	Header: []string{"Written by a test."},
 }
 
+func (s *InitsysPublicTestSuite) TestOsapiSlice() {
+	tests := []struct {
+		name         string
+		unit         string
+		validateFunc func(slice string)
+	}{
+		{
+			name:         "when a unit names osapi.slice, it is the slice",
+			unit:         "[Service]\nExecStart=/bin/app\nSlice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a unit names a slice that starts with osapi-, with spaces, it is the slice",
+			unit:         "[Service]\nSlice = osapi-work.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.WorkSlice, slice) },
+		},
+		{
+			name:         "when a unit names a slice with the specifier of its prefix, it is the slice",
+			unit:         "[Service]\nSlice=%p.slice\n",
+			validateFunc: func(slice string) { s.Equal("%p.slice", slice) },
+		},
+		{
+			name:         "when a unit names a slice with the specifier of its name, it is the slice",
+			unit:         "[Service]\nSlice=%N.slice\n",
+			validateFunc: func(slice string) { s.Equal("%N.slice", slice) },
+		},
+		{
+			name:         "when a unit continues the value of Slice= on the next line, it is the slice",
+			unit:         "[Service]\nSlice=\\\nosapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a unit continues the key Slice on the next line, it is the slice",
+			unit:         "[Service]\nSlice\\\n=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a unit with CRLF line ends continues Slice=, it is the slice",
+			unit:         "[Service]\r\nSlice=\\\r\nosapi.slice\r\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a comment is inside a continued Slice=, it is left out",
+			unit:         "[Service]\nSlice=\\\n# a comment\\\n; a comment\nosapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a carriage return ends the line before Slice=, it is the slice",
+			unit:         "[Service]\nSlice=app.slice\rSlice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a NUL ends the line before Slice=, it is the slice",
+			unit:         "[Service]\nExecStart=/bin/app\x00Slice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a line ends in two backslashes, the next line is its own",
+			unit:         "[Service]\nExecStart=/bin/app \\\\\nSlice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when the last line of a unit continues, it is a line",
+			unit:         "[Service]\nSlice=osapi.slice\\",
+			validateFunc: func(slice string) { s.Equal(initsys.Slice, slice) },
+		},
+		{
+			name:         "when a continued line joins ExecStart and Slice=, it is none",
+			unit:         "[Service]\nExecStart=/bin/app \\\nSlice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Empty(slice) },
+		},
+		{
+			name:         "when a unit names a slice of its own, it is none",
+			unit:         "[Service]\nSlice=app.slice\n",
+			validateFunc: func(slice string) { s.Empty(slice) },
+		},
+		{
+			name:         "when a unit has no Slice=, it is none",
+			unit:         "[Service]\nExecStart=/bin/app --slice=osapi.slice\n",
+			validateFunc: func(slice string) { s.Empty(slice) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(initsys.OsapiSlice(tc.unit))
+		})
+	}
+}
+
 func (s *InitsysPublicTestSuite) TestSystemdPath() {
 	tests := []struct {
 		name         string

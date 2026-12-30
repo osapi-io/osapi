@@ -103,6 +103,9 @@ func (s *HostPublicTestSuite) provider(
 			}
 			return strings.Replace(psLine, "%s", state, 1) + "\n", nil
 		case "inspect " + cid:
+			if state == "uninspected" {
+				return "", errors.New("no such object")
+			}
 			return inspect, nil
 		}
 		// gohai inspects each container of ps in one call.
@@ -161,6 +164,27 @@ func (s *HostPublicTestSuite) TestReads() {
 				s.Equal([]string{"api", "web"}, []string{got[0].Name, got[1].Name})
 			},
 		},
+		{
+			name: "a read in part, where docker inspect fails, lists with its warning and gets and finds each container",
+			validateFunc: func() {
+				p := s.provider("uninspected", true, nil)
+				got, err := p.List(context.Background(), "")
+				s.Require().Len(got, 1)
+				s.Equal("web", got[0].Name)
+				warnings, err := behavior.Split(err)
+				s.Require().NoError(err)
+				s.Equal([]string{"docker inspect: no such object"}, warnings)
+				e, err := p.Get(context.Background(), "web")
+				s.Require().NoError(err)
+				s.Equal(cid, e.ID)
+				r, err := p.Create(
+					context.Background(),
+					docker.CreateInput{Name: "web", Image: "nginx"},
+				)
+				s.Require().NoError(err)
+				s.Equal(docker.Result{Name: "web", ID: cid}, r)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -171,8 +195,12 @@ func (s *HostPublicTestSuite) TestReads() {
 // TestReadPaths: the agent reads through the read step, and a host with no
 // escalator reads through gohai itself.
 func (s *HostPublicTestSuite) TestReadPaths() {
-	// gohai answers as the agent's docker, with version's error.
-	agent := func(version error) docker.Provider {
+	// gohai answers as the agent's docker, with the errors of version and of
+	// inspect.
+	agent := func(
+		version error,
+		inspect error,
+	) docker.Provider {
 		ctrl := gomock.NewController(s.T())
 		m := hostmocks.NewMockExec(ctrl)
 		extensiontest.ReadsThroughRunCmd(m)
@@ -183,9 +211,14 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 					return "29.1.3\n", version
 				case "ps":
 					return strings.Replace(psLine, "%s", "running", 1) + "\n", nil
+				case "inspect":
+					if inspect != nil {
+						return "", inspect
+					}
+					return "[]", nil
 				}
 
-				return "[]", nil
+				return "", nil
 			}).AnyTimes()
 		p, err := docker.NewCLI(behavior.Host{Exec: m})
 		s.Require().NoError(err)
@@ -198,6 +231,8 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 		wantIs   error
 		wantErr  string
 		wantLen  int
+		// wantWarnings are the warnings of a read in part.
+		wantWarnings []string
 	}{
 		{
 			name:     "when the host has no docker command, it is skipped",
@@ -222,18 +257,28 @@ func (s *HostPublicTestSuite) TestReadPaths() {
 		},
 		{
 			name:     "when there is no escalator, the read runs gohai",
-			provider: func() docker.Provider { return agent(nil) },
+			provider: func() docker.Provider { return agent(nil, nil) },
 			wantLen:  1,
 		},
 		{
 			name:     "when there is no escalator and docker does not answer, it is skipped",
-			provider: func() docker.Provider { return agent(errors.New("no daemon")) },
+			provider: func() docker.Provider { return agent(errors.New("no daemon"), nil) },
 			wantIs:   behavior.ErrUnsupported,
+		},
+		{
+			name: "when there is no escalator and docker inspect fails, the read is in part",
+			provider: func() docker.Provider {
+				return agent(nil, errors.New("no such object"))
+			},
+			wantLen:      1,
+			wantWarnings: []string{"docker inspect: no such object"},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			got, err := tc.provider().List(context.Background(), "")
+			warnings, err := behavior.Split(err)
+			s.Equal(tc.wantWarnings, warnings)
 			switch {
 			case tc.wantIs != nil:
 				s.ErrorIs(err, tc.wantIs)

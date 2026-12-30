@@ -1254,7 +1254,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ScheduleEntry]",
 		}, {
 			Doc:        "Deploy a schedule that osapi deployed again",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "PUT /api/node/{hostname}/schedule/{name}",
 			Input:      "ScheduleUpdateInput",
 			Name:       "Update",
@@ -1338,7 +1338,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[ServiceEntry]",
 		}, {
 			Doc:        "Deploy a service",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "POST /api/node/{hostname}/service",
 			Input:      "ServiceCreateInput",
 			Name:       "Create",

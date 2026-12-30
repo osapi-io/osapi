@@ -212,7 +212,8 @@ func refusalArgs(
 	args := append(command.Args(r), bodyArgs(r)...)
 	v := reflect.ValueOf(r)
 	for _, f := range command.Flags(v.Type()) {
-		if v.Type().Field(f.Index).Tag.Get("default") == "" || !v.Field(f.Index).IsZero() {
+		if v.Type().FieldByIndex(f.Index).Tag.Get("default") == "" ||
+			!v.FieldByIndex(f.Index).IsZero() {
 			continue
 		}
 		switch f.Kind {

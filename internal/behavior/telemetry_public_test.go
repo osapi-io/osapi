@@ -467,6 +467,27 @@ func (s *TelemetryPublicTestSuite) TestInputAttributes() {
 			in:   (*tagged)(nil), fields: all, want: map[string]any{},
 		},
 		{
+			name: "when a struct is named, each field that it gives is recorded, and a secret is not",
+			in: struct {
+				Limits struct {
+					Memory   string       `json:"memory"`
+					Tasks    int          `json:"tasks"`
+					CPUs     string       `json:"cpus"`
+					Password secret.Value `json:"password"`
+				} `json:"limits"`
+			}{Limits: struct {
+				Memory   string       `json:"memory"`
+				Tasks    int          `json:"tasks"`
+				CPUs     string       `json:"cpus"`
+				Password secret.Value `json:"password"`
+			}{Memory: "512M", Tasks: 64, Password: "hunter2"}},
+			fields: []string{"limits"},
+			want: map[string]any{
+				"osapi.behavior.input.limits.memory": "512M",
+				"osapi.behavior.input.limits.tasks":  int64(64),
+			},
+		},
+		{
 			name:   "when a list of ints is set it is recorded, and an empty one is not",
 			in:     tagged{Key: "k", List: []int{1, 2}},
 			fields: []string{"key", "list", "on"},

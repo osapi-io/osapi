@@ -86,6 +86,55 @@ const (
 // SliceLine is the line that puts a unit in Slice.
 const SliceLine = "Slice=" + Slice
 
+// OsapiSlice is the slice of osapi that a Slice= line of unit names: Slice,
+// a slice whose name starts with osapi-, such as WorkSlice, or a value with
+// a specifier, such as %p.slice. systemd expands a specifier, and the units
+// of a behavior have names that start with osapi-, so it can name one. It
+// is "" when unit names none. Only a unit of osapi runs in one: a workload
+// that a behavior deploys runs outside them, with its own limits (ADR 0062).
+func OsapiSlice(
+	unit string,
+) string {
+	for _, line := range unitLines(unit) {
+		key, value, ok := strings.Cut(line, "=")
+		value = strings.TrimSpace(value)
+		if ok && strings.TrimSpace(key) == "Slice" &&
+			(value == Slice || strings.HasPrefix(value, "osapi-") || strings.Contains(value, "%")) {
+			return value
+		}
+	}
+
+	return ""
+}
+
+// unitLines are the lines of unit as systemd reads them (systemd.syntax(7)).
+// \n, \r\n, \r and NUL end a line. A comment line is left out, also inside
+// a continued line. A line that ends in an odd count of backslashes goes on
+// at the next line, with a space in place of the last backslash.
+func unitLines(
+	unit string,
+) []string {
+	unit = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\x00", "\n").Replace(unit)
+	var out []string
+	continued := ""
+	for _, line := range strings.Split(unit, "\n") {
+		if t := strings.TrimLeft(line, " \t"); t != "" && strings.ContainsAny(t[:1], "#;") {
+			continue
+		}
+		line = continued + line
+		continued = ""
+		if (len(line)-len(strings.TrimRight(line, `\`)))%2 == 1 {
+			continued = line[:len(line)-1] + " "
+
+			continue
+		}
+		out = append(out, line)
+	}
+
+	// systemd reads a line that continues at the end of unit, too.
+	return append(out, continued)
+}
+
 // Namespace is the namespace of the journal of the components of osapi,
 // which systemd 245 or later has (NamespaceSystemd). journald keeps the
 // logs of a namespace apart, with caps of their own, so the logs of osapi

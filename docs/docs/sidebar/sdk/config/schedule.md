@@ -210,7 +210,13 @@ resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 }, client.ScheduleUpdateParams{})
 ```
 
-A schedule that has the content, `go run schedule.go update-4`:
+New resource limits, `go run schedule.go update-4`:
+
+```go
+resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{Name: "osapitest"}, client.ScheduleUpdateParams{})
+```
+
+A schedule that has the content, `go run schedule.go update-5`:
 
 ```go
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
@@ -259,6 +265,17 @@ template renders it with Go text/template and the agent's facts.
 
 A `string`, one of `raw`, `template`.
 
+### Limits
+
+| Field               | Type     | Description                                                                                                                                    |
+| ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CPUWeight`         | `int`    | The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100.                                         |
+| `Cpus`              | `string` | The most CPUs, such as 1.5, with at most two decimals. It is more than 0.                                                                      |
+| `IoWeight`          | `int`    | The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100.                                       |
+| `Memory`            | `string` | The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it.                                                      |
+| `MemoryReservation` | `string` | The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits. |
+| `Tasks`             | `int`    | The most processes and threads.                                                                                                                |
+
 ### RowStatus
 
 What happened on the host. ok: it ran and succeeded. failed: it ran and did not
@@ -274,6 +291,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | Field         | Type                | Description                                                                                                                                                                        |
 | ------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts.                                      |
+| `Limits`      | `Limits`            |                                                                                                                                                                                    |
 | `Name`        | `string`            | The schedule, and the name of its units, such as backup for osapi-backup.timer.                                                                                                    |
 | `Object`      | `string`            | The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word. |
 | `Schedule`    | `string`            | A calendar of systemd OnCalendar=, such as _-_-* 02:00:00, Mon..Fri 08:00 or daily.                                                                                                |
@@ -286,6 +304,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Error`     | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
 | `Hostname`  | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Limits`    | `Limits`    |                                                                                                                                                                                                                                                                                                                                                                      |
 | `Name`      | `string`    | The schedule.                                                                                                                                                                                                                                                                                                                                                        |
 | `Object`    | `string`    | The object of its command.                                                                                                                                                                                                                                                                                                                                           |
 | `Schedule`  | `string`    | Its calendar, as systemd OnCalendar= takes it.                                                                                                                                                                                                                                                                                                                       |
@@ -300,6 +319,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                                                                                                                                                            |
 | `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
 | `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Limits`   | `Limits`    |                                                                                                                                                                                                                                                                                                                                                                      |
 | `Name`     | `string`    | The schedule.                                                                                                                                                                                                                                                                                                                                                        |
 | `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 
@@ -309,6 +329,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Name`        | `string`            | The name of the path. The schedule, such as backup.                                                                                                                        |
 | `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts.                              |
+| `Limits`      | `Limits`            |                                                                                                                                                                            |
 | `Object`      | `string`            | The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word. |
 | `Schedule`    | `string`            | A new calendar; the schedule's own when empty.                                                                                                                             |
 | `User`        | `string`            | The user the command runs as; the schedule's own when empty.                                                                                                               |

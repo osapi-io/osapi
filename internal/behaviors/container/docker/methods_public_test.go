@@ -30,6 +30,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/behaviors/container/docker/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -54,6 +55,16 @@ func (s *MethodsPublicTestSuite) TestMethods() {
 					List(gomock.Any(), types.ContainerRunning).
 					Return([]docker.Entry{{Name: "a"}}, nil)
 				return docker.List(context.Background(), m, docker.ListInput{State: "running"})
+			},
+			want: []docker.Entry{{Name: "a"}},
+		},
+		{
+			name: "list of a read in part has the containers that it read",
+			run: func(m *mocks.MockProvider) (any, error) {
+				m.EXPECT().
+					List(gomock.Any(), types.ContainerState("")).
+					Return([]docker.Entry{{Name: "a"}}, behavior.Partial(boom))
+				return docker.List(context.Background(), m, docker.ListInput{})
 			},
 			want: []docker.Entry{{Name: "a"}},
 		},

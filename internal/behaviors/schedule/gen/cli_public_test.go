@@ -96,6 +96,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A schedule with resource limits, which its service unit has\" is run",
+			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "*-*-* 02:00:00", "--limits-memory", "512M", "--limits-memory-reservation", "256M", "--limits-cpus", "1.5", "--limits-cpu-weight", "200", "--limits-tasks", "64", "--limits-io-weight", "50"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/schedule",
+				Body:   "{\"name\":\"osapitest\",\"object\":\"osapitest.cmd\",\"schedule\":\"*-*-* 02:00:00\",\"limits\":{\"memory\":\"512M\",\"memory_reservation\":\"256M\",\"cpus\":\"1.5\",\"cpu_weight\":200,\"tasks\":64,\"io_weight\":50}}",
+			},
+		},
+		{
 			name: "when the example \"A schedule that has the content\" is run",
 			args: []string{"node", "schedule", "create", "--target", "server1", "--name", "osapitest", "--object", "osapitest.cmd", "--schedule", "*-*-* 02:00:00"},
 			want: commandtest.Request{
@@ -124,6 +133,24 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"A new user\" is run",
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--user", "nobody"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/schedule/osapitest",
+				Body:   "{\"user\":\"nobody\"}",
+			},
+		},
+		{
+			name: "when the example \"New resource limits\" is run",
+			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--limits-memory", "512M", "--limits-memory-reservation", "256M", "--limits-cpus", "1.5", "--limits-cpu-weight", "200", "--limits-tasks", "64", "--limits-io-weight", "50"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/schedule/osapitest",
+				Body:   "{\"limits\":{\"memory\":\"512M\",\"memory_reservation\":\"256M\",\"cpus\":\"1.5\",\"cpu_weight\":200,\"tasks\":64,\"io_weight\":50}}",
+			},
+		},
+		{
+			name: "when the example \"A new user, with the limits of the schedule\" is run",
 			args: []string{"node", "schedule", "update", "--target", "server1", "--name", "osapitest", "--user", "nobody"},
 			want: commandtest.Request{
 				Method: "PUT",

@@ -207,6 +207,15 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the record has limits that are not JSON, the read fails",
+			metadata: map[string]string{
+				service.MetaBehavior: "schedule", "schedule": "daily", "limits": "{",
+			},
+			validateFunc: func(_ schedule.Entry, err error) {
+				s.ErrorContains(err, `the limits of schedule "nightly"`)
+			},
+		},
+		{
 			name:     "when the record of the timer has no behavior, it is not found",
 			metadata: map[string]string{"object": "nightly.timer"},
 			validateFunc: func(_ schedule.Entry, err error) {
@@ -320,12 +329,12 @@ func (s *LinuxPublicTestSuite) TestTemplate() {
 			// A rename after the build reaches the next create.
 			name = "web-02"
 
-			changed, err := p.Create(context.Background(), schedule.CreateInput{
+			result, err := p.Create(context.Background(), schedule.CreateInput{
 				Name: "t", Object: "t.tmpl", Schedule: "daily", Vars: map[string]string{"a": "x"},
 			})
 
 			s.NoError(err)
-			s.False(changed)
+			s.False(result.Changed)
 		})
 	}
 }

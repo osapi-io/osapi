@@ -77,6 +77,9 @@ type ScheduleCreateInput struct {
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
 
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
+
 	// The schedule, and the name of its units, such as backup for
 	// osapi-backup.timer.
 	Name string `json:"name"`
@@ -178,6 +181,9 @@ type ScheduleUpdateInput struct {
 	// ContentType is how a deploy treats a file: raw writes its bytes as they are;
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
+
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
 
 	// The object of the command; the schedule's own when empty. The object exists,
 	// and a raw one is one command line that starts with an absolute path, with no

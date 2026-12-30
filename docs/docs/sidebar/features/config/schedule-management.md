@@ -85,6 +85,29 @@ systemd runs the command with no shell:
 - An object of more than one line is refused. To run a script, deploy it with
   `osapi client node file deploy`, and schedule its path.
 
+### Resource limits
+
+A schedule runs its command outside the slices of osapi, so the limits of osapi
+do not cover it. Give the command limits of its own with the `--limits-*` flags:
+`--limits-memory`, `--limits-memory-reservation`, `--limits-cpus`,
+`--limits-cpu-weight`, `--limits-tasks` and `--limits-io-weight`. The agent
+writes them at the end of the `[Service]` section of the service unit:
+
+```ini
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/backup.sh --full
+MemoryMax=512M
+CPUQuota=150%
+TasksMax=64
+```
+
+`--limits-cpus 1.5` is `CPUQuota=150%`. A size takes K, M, G or T, and the
+reservation is at most the memory. The result, `list` and `get` show the limits.
+An update with limits replaces all of the limits of the schedule. An update with
+no limits keeps them.
+
 ### Units of service and of schedule
 
 The records of the two units have `behavior: schedule`. The `service` behavior

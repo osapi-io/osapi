@@ -20,15 +20,23 @@
 
 package docker
 
-import "context"
+import (
+	"context"
 
-// List reads the containers of the host.
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
+)
+
+// List reads the containers of the host. A read in part lists the
+// containers that it read: the list has no field for its warnings.
 func List(
 	ctx context.Context,
 	p Provider,
 	in ListInput,
 ) ([]Entry, error) {
-	return p.List(ctx, in.State)
+	list, err := p.List(ctx, in.State)
+	_, err = behavior.Split(err)
+
+	return list, err
 }
 
 // Get reads one container.

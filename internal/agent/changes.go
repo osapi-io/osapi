@@ -24,8 +24,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
+	"github.com/osapi-io/gohai/pkg/gohai"
+
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -40,6 +44,11 @@ type seenState struct {
 	conditions  map[string]bool
 	factsLoaded bool
 	address     string
+	// oomUnits and oomContainers are each unit and each container that the
+	// last read of its runtime found stopped for memory, or nil before the
+	// first read.
+	oomUnits      map[string]bool
+	oomContainers map[string]bool
 	// configVersion is the version of the agent's config at the last note:
 	// a change of the labels with a new version is config_applied's, not a
 	// labels_changed of its own.
@@ -185,4 +194,99 @@ func (a *Agent) noteFacts(
 		a.lifecycle(ctx, "address_changed", a.seen.address+" → "+now)
 	}
 	a.seen.address = now
+}
+
+// collectUnitsFn reads the units of systemd through gohai, which has the
+// services and the schedules that osapi deploys (injectable for testing).
+var collectUnitsFn = func(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return gohaiFacts(ctx, gohai.WithCollectors("services"))
+}
+
+// unitsKilled is each unit of f whose last run ended with the result
+// oom-kill, such as unit osapi-app.service, or nil when the read failed in
+// full or in part.
+func unitsKilled(
+	f *gohai.Facts,
+	err error,
+) map[string]bool {
+	if err != nil {
+		return nil
+	}
+	if st := f.Status["services"]; st == gohai.StatusFailed || st == gohai.StatusPartial {
+		return nil
+	}
+	out := map[string]bool{}
+	if f.Services != nil {
+		for _, u := range f.Services.Services {
+			if u.Result == "oom-kill" {
+				out["unit "+u.Name+"."+u.Kind] = true
+			}
+		}
+	}
+
+	return out
+}
+
+// containersKilled is each container of list that the kernel stopped for
+// memory the last time that it stopped, such as container web, or nil when
+// the read failed in full or in part: a host whose docker does not answer
+// has no comparison, and a docker inspect that fails gives no OOM kill.
+func containersKilled(
+	list []docker.Entry,
+	err error,
+) map[string]bool {
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, c := range list {
+		if c.OOMKilled {
+			out["container "+c.Name] = true
+		}
+	}
+
+	return out
+}
+
+// noteWorkloads writes a timeline event for each workload of the host that
+// the kernel stopped because it used more memory than it can have (an OOM
+// kill) since the last read. It compares each runtime on its own, so a read
+// of the units that fails keeps the containers, and the reverse.
+func (a *Agent) noteWorkloads(
+	ctx context.Context,
+) {
+	a.seen.oomUnits = a.noteOOM(ctx, a.seen.oomUnits, unitsKilled(collectUnitsFn(ctx)))
+	if a.containers != nil {
+		a.seen.oomContainers = a.noteOOM(
+			ctx,
+			a.seen.oomContainers,
+			containersKilled(a.containers.List(ctx, "")),
+		)
+	}
+}
+
+// noteOOM writes an oom_killed event for each workload of now that seen does
+// not have, and gives what the next read compares with. A nil seen is the
+// first read after a start, where the comparison starts. A nil now is a read
+// that failed, in full or in part, and is no comparison: a workload that it
+// left out would be a new kill at the next read.
+func (a *Agent) noteOOM(
+	ctx context.Context,
+	seen map[string]bool,
+	now map[string]bool,
+) map[string]bool {
+	if now == nil {
+		return seen
+	}
+	if seen != nil {
+		for _, w := range slices.Sorted(maps.Keys(now)) {
+			if !seen[w] {
+				a.lifecycle(ctx, "oom_killed", w)
+			}
+		}
+	}
+
+	return now
 }

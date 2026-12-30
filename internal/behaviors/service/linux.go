@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/managedfile"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behaviors/object"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // initsys.SystemdDir is where systemd reads the units of the administrator, and prefix
@@ -232,6 +233,7 @@ func (d *linux) Services(
 		if deployed {
 			list[i].Name, list[i].Behavior = name, behaviorOf(rec)
 			list[i].Managed = list[i].Behavior == d.self()
+			list[i].Limits = d.limits(unitPath(key(name, s.Kind)))
 		}
 	}
 
@@ -261,8 +263,23 @@ func (d *linux) Service(
 	}
 	s.Name, s.Behavior = strings.TrimPrefix(base, prefix), behaviorOf(rec)
 	s.Managed = s.Behavior == d.self()
+	s.Limits = d.limits(unitPath(bare))
 
 	return s, nil
+}
+
+// limits are the resource limits that the unit file at path gives. A file
+// that the agent cannot read gives none: the read of the service does not
+// fail for its limits.
+func (d *linux) limits(
+	path string,
+) types.Limits {
+	data, err := d.fs.ReadFile(path)
+	if err != nil {
+		return types.Limits{}
+	}
+
+	return types.SystemdLimits(string(data))
 }
 
 // Deploy writes the object of u, or its content, as the unit file, and
@@ -302,6 +319,13 @@ func (d *linux) Deploy(
 			object.GetInput{Name: u.Object})
 		if err != nil {
 			return false, err
+		}
+		// The rule no_osapi_slice checks the content of a request; an object
+		// comes from the store, so the agent checks it here.
+		if slice := initsys.OsapiSlice(obj.Content); slice != "" {
+			return false, fmt.Errorf("the object %s names Slice=%s: a unit that osapi deploys "+
+				"runs outside the slices of osapi (no_osapi_slice): %w",
+				u.Object, slice, behavior.ErrInvalid)
 		}
 		in.Content, in.ObjectSHA256, in.Object = obj.Content, obj.SHA256, u.Object
 		if in.Metadata == nil {

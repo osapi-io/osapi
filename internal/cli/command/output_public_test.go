@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // recorder is a Printer that writes what it is asked to print as text. It
@@ -197,6 +198,10 @@ type (
 		Name  string `json:"name"`
 		Conds []cond `json:"conds,omitempty" none:"-"`
 	}
+	workload struct {
+		Name   string       `json:"name"`
+		Limits types.Limits `json:"limits"`
+	}
 	node struct {
 		Name     string `json:"name"`
 		Status   string `json:"status"`
@@ -255,6 +260,7 @@ func (s *OutputPublicTestSuite) TestOutput() {
 		method("described", reflect.TypeFor[described]()),
 		method("nodes", reflect.TypeFor[[]node]()),
 		method("kept", reflect.TypeFor[[]kept]()),
+		method("workloads", reflect.TypeFor[[]workload]()),
 		keyed{method("delete", reflect.TypeFor[nothing]()), "machine_id"},
 		method("drain", reflect.TypeFor[nothing]()).Says("draining"),
 	}
@@ -392,6 +398,15 @@ func (s *OutputPublicTestSuite) TestOutput() {
 			want: "# Zzderives (2)\nNAME | OS | CONDS\n" +
 				"a | Ubuntu 24.04 2048B | HighLoad, DiskPressure\n" +
 				"b | text | text\n",
+		},
+		{
+			name:   "when a table cell is the limits of a workload, each limit has its name",
+			method: "workloads",
+			answer: `[{"name":"a","limits":{"memory":"512M","tasks":64}},` +
+				`{"name":"b","limits":{"cpus":"1.5","io_weight":50}}]`,
+			want: "# Zzderives (2)\nNAME | LIMITS\n" +
+				"a | memory=512M tasks=64\n" +
+				"b | cpus=1.5 io_weight=50\n",
 		},
 		{
 			name:   "when a column has a none tag, it stays with no value in any row",

@@ -22,15 +22,22 @@ package agent_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/services"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentMocks "github.com/osapi-io/osapi/internal/agent/mocks"
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
+	dockerMocks "github.com/osapi-io/osapi/internal/behaviors/container/docker/mocks"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -221,6 +228,194 @@ func (s *AgentPublicTestSuite) TestNoteFacts() {
 				agent.ExportNoteFacts(a, nc, tt.bucket, "m-1", f)
 			}
 			s.Equal(tt.want, *got)
+		})
+	}
+}
+
+// read is one read of the workloads of a host: the units that gohai gives
+// and the containers that the provider of docker gives, each with its error.
+type read struct {
+	units         *gohai.Facts
+	unitsErr      error
+	containers    []docker.Entry
+	containersErr error
+}
+
+// killed is a read of the container web and the unit osapi-app.service,
+// with each that kill names stopped for memory.
+func killed(
+	kill ...string,
+) read {
+	result := "exit-code"
+	if slices.Contains(kill, "osapi-app") {
+		result = "oom-kill"
+	}
+
+	return read{
+		units: &gohai.Facts{Services: &services.Info{Services: []services.Service{
+			{Name: "osapi-app", Kind: "service", State: "failed", Result: result},
+		}}},
+		containers: []docker.Entry{{Name: "web", OOMKilled: slices.Contains(kill, "web")}},
+	}
+}
+
+// failedUnits is r with a read of the units whose status is status.
+func failedUnits(
+	r read,
+	status gohai.Status,
+) read {
+	r.units = &gohai.Facts{Status: map[string]gohai.Status{"services": status}}
+
+	return r
+}
+
+// failedContainers is r with a read of the containers that failed.
+func failedContainers(
+	r read,
+) read {
+	r.containers, r.containersErr = nil, errors.New("docker does not answer on this host")
+
+	return r
+}
+
+func (s *AgentPublicTestSuite) TestNoteWorkloads() {
+	tests := []struct {
+		name string
+		// noDocker is a host with no provider of docker.
+		noDocker bool
+		reads    []read
+		want     []string
+	}{
+		{
+			name:  "the first read is where the comparison starts",
+			reads: []read{killed("web", "osapi-app")},
+		},
+		{
+			name:  "a container that the kernel stops for memory is an event",
+			reads: []read{killed(), killed("web")},
+			want:  []string{"oom_killed: container web"},
+		},
+		{
+			name:  "a unit whose run ends with oom-kill is an event",
+			reads: []read{killed(), killed("osapi-app")},
+			want:  []string{"oom_killed: unit osapi-app.service"},
+		},
+		{
+			name:  "a workload that stays stopped is one event",
+			reads: []read{killed(), killed("web", "osapi-app"), killed("web", "osapi-app")},
+			want:  []string{"oom_killed: unit osapi-app.service", "oom_killed: container web"},
+		},
+		{
+			name:  "a workload that runs again and is stopped again is two events",
+			reads: []read{killed(), killed("web"), killed(), killed("web")},
+			want:  []string{"oom_killed: container web", "oom_killed: container web"},
+		},
+		{
+			name: "a read of docker that failed is no comparison",
+			reads: []read{
+				killed(), killed("web"), failedContainers(killed()), killed("web"),
+			},
+			want: []string{"oom_killed: container web"},
+		},
+		{
+			name: "a read of docker in part, where docker inspect fails, is no comparison",
+			reads: []read{
+				killed(), killed("web"),
+				{
+					units:         killed().units,
+					containers:    killed().containers,
+					containersErr: behavior.Partial(errors.New("docker inspect: refused")),
+				},
+				killed("web"),
+			},
+			want: []string{"oom_killed: container web"},
+		},
+		{
+			name:  "a read of docker that failed keeps the units",
+			reads: []read{failedContainers(killed()), failedContainers(killed("osapi-app"))},
+			want:  []string{"oom_killed: unit osapi-app.service"},
+		},
+		{
+			name: "a read of the units that gave a part is no comparison",
+			reads: []read{
+				killed(), killed("osapi-app"), failedUnits(killed(), gohai.StatusPartial),
+				killed("osapi-app"),
+			},
+			want: []string{"oom_killed: unit osapi-app.service"},
+		},
+		{
+			name: "a read of the units that failed keeps the containers",
+			reads: []read{
+				failedUnits(killed(), gohai.StatusFailed),
+				failedUnits(killed("web"), gohai.StatusFailed),
+			},
+			want: []string{"oom_killed: container web"},
+		},
+		{
+			name: "a read of the units with an error is no comparison",
+			reads: []read{
+				killed(), killed("osapi-app"),
+				{unitsErr: errors.New("refused"), containers: killed().containers},
+				killed("osapi-app"),
+			},
+			want: []string{"oom_killed: unit osapi-app.service"},
+		},
+		{
+			name:     "a host with no provider of docker compares the units",
+			noDocker: true,
+			reads:    []read{killed(), killed("osapi-app")},
+			want:     []string{"oom_killed: unit osapi-app.service"},
+		},
+		{
+			name:  "a host with no containers and no units has no event",
+			reads: []read{{units: &gohai.Facts{}}, {units: &gohai.Facts{}}},
+		},
+	}
+	got := s.events()
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			*got = nil
+			a := s.buildAgent()
+			containers := dockerMocks.NewMockProvider(s.mockCtrl)
+			if !tt.noDocker {
+				agent.SetContainers(a, containers)
+			}
+			for _, r := range tt.reads {
+				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
+					return r.units, r.unitsErr
+				})
+				if !tt.noDocker {
+					containers.EXPECT().List(gomock.Any(), types.ContainerState("")).
+						Return(r.containers, r.containersErr)
+				}
+				agent.ExportNoteWorkloads(a)
+			}
+			s.Equal(tt.want, *got)
+		})
+	}
+}
+
+func (s *AgentPublicTestSuite) TestCollectUnits() {
+	tests := []struct {
+		name         string
+		newGohai     func(opts ...gohai.Option) (*gohai.Gohai, error)
+		validateFunc func(f *gohai.Facts, err error)
+	}{
+		{
+			name: "when gohai refuses its options, the read fails",
+			newGohai: func(...gohai.Option) (*gohai.Gohai, error) {
+				return nil, errors.New("refused")
+			},
+			validateFunc: func(f *gohai.Facts, err error) {
+				s.EqualError(err, "refused")
+				s.Nil(f)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			agent.SetNewGohaiFn(tt.newGohai)
+			tt.validateFunc(agent.ExportCollectUnits(context.Background()))
 		})
 	}
 }

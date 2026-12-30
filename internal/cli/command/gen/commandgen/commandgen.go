@@ -91,13 +91,40 @@ func Commands(
 		// flagFor reads fld from its flag, and declares the flag: named for
 		// the field's json name with _ as -, or its flag tag, with the
 		// shorthand of its short tag.
-		flagFor := func(fld reflect.StructField) jen.Code {
+		var flagFor func(fld reflect.StructField, parent string) jen.Code
+		flagFor = func(fld reflect.StructField, parent string) jen.Code {
 			flag := strings.ReplaceAll(jsontag.Name(fld), "_", "-")
 			if f := fld.Tag.Get("flag"); f != "" {
 				flag = f
 			}
+			// A struct of flags, such as limits, is a flag for each of its
+			// fields, such as --limits-memory, and the command builds the
+			// struct from them.
+			if fld.Type.Kind() == reflect.Struct && command.Flattened(fld.Type) {
+				fields := jsontag.Fields(fld.Type)
+				inner := make([]jen.Code, 0, len(fields))
+				for _, bf := range fields {
+					inner = append(inner, flagFor(bf, parent+flag+"-"))
+				}
+
+				return jen.Id(fld.Name).
+					Op(":").
+					Qual(fld.Type.PkgPath(), fld.Type.Name()).
+					Values(inner...)
+			}
+			flag = parent + flag
 			kind, zero := flagKind(fld.Type, fld.Tag)
 			local := lowerFirst(fld.Name)
+			if parent != "" {
+				// The local of --limits-memory is limitsMemory.
+				local = ""
+				for i, w := range strings.Split(flag, "-") {
+					if i > 0 {
+						w = upperFirst(w)
+					}
+					local += w
+				}
+			}
 			// A local that is a keyword, or the name of the group's package
 			// or of a package that the file calls, would hide it.
 			if token.IsKeyword(local) || local == g.GroupName() ||
@@ -191,14 +218,14 @@ func Commands(
 		var fields []jen.Code
 		for _, fld := range jsontag.Fields(m.Input()) {
 			if fld.Tag.Get("in") != "body" || fld.Type.Kind() != reflect.Struct {
-				fields = append(fields, flagFor(fld))
+				fields = append(fields, flagFor(fld, ""))
 
 				continue
 			}
 			// A named body is a flag for each of its fields.
 			var inner []jen.Code
 			for _, bf := range jsontag.Fields(fld.Type) {
-				inner = append(inner, flagFor(bf))
+				inner = append(inner, flagFor(bf, ""))
 			}
 			fields = append(fields, jen.Id(fld.Name).Op(":").
 				Qual(fld.Type.PkgPath(), fld.Type.Name()).Values(inner...))

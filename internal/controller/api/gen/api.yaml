@@ -12105,6 +12105,10 @@ paths:
             hostname: web-01
             name: osapitest
             user: nobody
+        - doc: New resource limits
+          input:
+            hostname: web-01
+            name: osapitest
         - doc: A schedule that has the content
           input:
             hostname: web-01
@@ -12335,6 +12339,15 @@ paths:
               WantedBy=timers.target
             hostname: web-01
             name: app.timer
+        - doc: A unit file with resource limits, which the reads show
+          input:
+            content: |
+              [Service]
+              ExecStart=/bin/sleep infinity
+              MemoryMax=512M
+              TasksMax=64
+            hostname: web-01
+            name: app
       x-osapi-method: create
   /api/node/{hostname}/service/{name}:
     delete:
@@ -20211,6 +20224,8 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,image_ref,max=512
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The container's name
           maxLength: 255
@@ -20297,6 +20312,8 @@ components:
         image:
           description: The image it runs
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         mounts:
           description: The mounts, source:destination, with :ro when read only
           items:
@@ -20310,6 +20327,9 @@ components:
           items:
             type: string
           type: array
+        oom_killed:
+          description: Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped
+          type: boolean
         ports:
           description: The published ports, host:port->container port
           items:
@@ -20433,6 +20453,8 @@ components:
         id:
           description: The container's full ID, for create
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The container
           type: string
@@ -20483,6 +20505,47 @@ components:
           type: array
       required:
         - results
+      type: object
+    Limits:
+      properties:
+        cpu_weight:
+          description: The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100
+          maximum: 10000
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=10000
+        cpus:
+          description: The most CPUs, such as 1.5, with at most two decimals. It is more than 0.
+          pattern: ^[0-9]{1,4}(\.[0-9]{1,2})?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_cpus
+        io_weight:
+          description: The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100
+          maximum: 10000
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=10000
+        memory:
+          description: The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it
+          pattern: ^[1-9][0-9]*[KMGT]?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_size
+        memory_reservation:
+          description: The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits.
+          pattern: ^[1-9][0-9]*[KMGT]?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_size,limit_reserve
+        tasks:
+          description: The most processes and threads
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1
       type: object
     FileDeleteRequest:
       properties:
@@ -22782,6 +22845,8 @@ components:
       properties:
         content_type:
           $ref: '#/components/schemas/ContentType'
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The schedule, and the name of its units, such as backup for osapi-backup.timer
           maxLength: 64
@@ -22861,6 +22926,8 @@ components:
         hostname:
           description: Hostname of the agent that produced this result.
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The schedule
           type: string
@@ -22909,6 +22976,8 @@ components:
         hostname:
           description: Hostname of the agent that produced this result.
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The schedule
           type: string
@@ -22922,6 +22991,8 @@ components:
       properties:
         content_type:
           $ref: '#/components/schemas/ContentType'
+        limits:
+          $ref: '#/components/schemas/Limits'
         object:
           description: The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
           maxLength: 255
@@ -22985,11 +23056,11 @@ components:
     ServiceCreateRequest:
       properties:
         content:
-          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          description: 'The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi.'
           maxLength: 1048576
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576,no_osapi_slice
         name:
           description: The service, such as app for osapi-app.service. It does not start with a dash.
           maxLength: 240
@@ -23091,6 +23162,8 @@ components:
         kind:
           description: 'The type of the unit: service, socket for a unit that systemd starts when a client connects, or timer for a unit that starts its service at the times of a calendar'
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         managed:
           description: Whether service deployed it, so its writes and actions act on it
           type: boolean
@@ -23196,11 +23269,11 @@ components:
     ServiceUpdateRequest:
       properties:
         content:
-          description: The whole unit file, at most 1 MiB, in place of an object; give it or object
+          description: 'The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi.'
           maxLength: 1048576
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576
+            validate: required_without=Object,excluded_with=Object,omitempty,max=1048576,no_osapi_slice
         object:
           description: The object that holds the unit file, from osapi client file upload; give it or content
           maxLength: 255

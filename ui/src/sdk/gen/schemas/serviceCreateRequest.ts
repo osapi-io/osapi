@@ -7,7 +7,7 @@
 
 export interface ServiceCreateRequest {
   /**
-     * The whole unit file, at most 1 MiB, in place of an object; give it or object
+     * The whole unit file, at most 1 MiB, in place of an object; give it or object. Its resource directives, such as MemoryMax=, are the limits of the service. Its Slice= is not osapi.slice or a slice whose name starts with osapi-: a unit that osapi deploys runs outside the slices of osapi.
      * @maxLength 1048576
      */
   content?: string;

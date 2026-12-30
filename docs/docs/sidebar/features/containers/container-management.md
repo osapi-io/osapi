@@ -61,6 +61,27 @@ Refer to the CLI reference of
 [docker](../../usage/cli/client/node/docker/docker.mdx) and
 [image](../../usage/cli/client/node/image/image.mdx) for usage and examples.
 
+### Resource limits
+
+A container runs in the cgroup that docker gives it, outside the slices of
+osapi. Give it limits with the `--limits-*` flags of create. The agent gives
+them to `docker create`:
+
+| Flag                          | docker create          |
+| ----------------------------- | ---------------------- |
+| `--limits-memory`             | `--memory`             |
+| `--limits-memory-reservation` | `--memory-reservation` |
+| `--limits-cpus`               | `--cpus`               |
+| `--limits-cpu-weight`         | `--cpu-shares`         |
+| `--limits-tasks`              | `--pids-limit`         |
+| `--limits-io-weight`          | `--blkio-weight`       |
+
+A weight is from 1 to 10000, as for a unit of systemd. docker takes the weights
+of cgroup v1, so a weight of 100 is 1024 CPU shares and a blkio weight of 500.
+`list` and `get` show the limits of each container from `docker inspect`, also
+of a container that osapi did not create. `oom_killed` is true when the kernel
+stopped the container because it used more memory than it can have.
+
 ## Configuration
 
 The behaviors need no section of their own in `osapi.yaml`. Enable `docker` and

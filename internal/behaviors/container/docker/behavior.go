@@ -59,6 +59,9 @@ const (
 	psCmd      = "docker ps -a --no-trunc --format {{json .}}"
 	inspectCmd = "docker inspect " + id
 	createCmd  = "docker create --name osapitest -- alpine:3.20 sleep 300"
+	// limitedCmd is the create of toLimit, with the flags of its limits.
+	limitedCmd = "docker create --name osapitest --memory=512M --memory-reservation=256M " +
+		"--cpus=1.5 --cpu-shares=2048 --pids-limit=64 --blkio-weight=250 -- alpine:3.20 sleep 300"
 )
 
 // ps is what docker ps prints for the container in state.
@@ -77,6 +80,29 @@ const inspected = `[{"Id":"` + id + `","Created":"2026-11-22T10:00:00Z","State":
 	`"NetworkSettings":{"Ports":{"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"8080"}]},` +
 	`"Networks":{"bridge":{"IPAddress":"198.51.100.2","Gateway":"198.51.100.1"}}}}]`
 
+// inspectedLimited is what docker inspect prints for the container of
+// toLimit: the HostConfig that the flags of its limits set.
+const inspectedLimited = `[{"Id":"` + id + `","Created":"2026-11-22T10:00:00Z","State":{},` +
+	`"Config":{"Env":[]},"HostConfig":{"Memory":536870912,"MemoryReservation":268435456,` +
+	`"NanoCpus":1500000000,"CpuShares":2048,"PidsLimit":64,"BlkioWeight":250}}]`
+
+// workloadLimits are the limits of the container of toLimit.
+var workloadLimits = types.Limits{
+	Memory:            "512M",
+	MemoryReservation: "256M",
+	CPUs:              "1.5",
+	CPUWeight:         200,
+	Tasks:             64,
+	IOWeight:          50,
+}
+
+// limited is a create of the container with l.
+func limited(
+	l types.Limits,
+) CreateInput {
+	return CreateInput{Name: name, Image: image, Limits: l}
+}
+
 // The host's docker, and the container's state on it.
 var (
 	answers = behavior.Prints(versionCmd, "29.1.3\n")
@@ -92,7 +118,13 @@ var (
 	)
 	removed  = behavior.PrintsAfter("docker rm -f osapitest", psCmd, "")
 	toCreate = CreateInput{Name: name, Image: image, Command: []string{"sleep", "300"}}
-	toRun    = CreateInput{
+	toLimit  = CreateInput{
+		Name:    name,
+		Image:   image,
+		Command: []string{"sleep", "300"},
+		Limits:  workloadLimits,
+	}
+	toRun = CreateInput{
 		Name:      name,
 		Image:     image,
 		Command:   []string{"sleep", "300"},
@@ -172,6 +204,15 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "create"),
 			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Image: "alpine:3.20"}),
 		).
+		Example("A container with resource limits, which docker inspect shows",
+			toLimit, Result{Name: name, ID: id, Changed: true, Limits: workloadLimits},
+			answers,
+			behavior.Prints(limitedCmd, id+"\n"),
+			behavior.PrintsAfter(limitedCmd, psCmd, ps("created", "Created")),
+			behavior.Prints(inspectCmd, inspectedLimited),
+			behavior.Ran("osapi", "agent", "privileged", "run", "docker", "create"),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: workloadLimits}),
+		).
 		Example("A container that the host has", toCreate, Result{Name: name, ID: id},
 			answers, made, created, details,
 			behavior.After(toCreate),
@@ -207,7 +248,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("No name", CreateInput{Image: image}, "required").
 		Fails("A name longer than 255 characters", CreateInput{Name: strings.Repeat("a", 256), Image: image}, "max").
 		Fails("An image longer than 512 characters",
-			CreateInput{Name: name, Image: strings.Repeat("a", 513)}, "max"),
+			CreateInput{Name: name, Image: strings.Repeat("a", 513)}, "max").
+		Fails("A memory that is not a size", limited(types.Limits{Memory: "512MB"}), "limit_size").
+		Fails("A memory reservation over the memory",
+			limited(types.Limits{Memory: "256M", MemoryReservation: "1G"}), "limit_reserve").
+		Fails("CPUs with three decimals", limited(types.Limits{CPUs: "0.125"}), "limit_cpus").
+		Fails("A CPU weight over 10000", limited(types.Limits{CPUWeight: 10001}), "max").
+		Fails("Tasks under 1", limited(types.Limits{Tasks: -1}), "min").
+		Fails("An IO weight under 1", limited(types.Limits{IOWeight: -1}), "min"),
 	behavior.Write("delete", Delete).Key("name").
 		AdminOnly().
 		Describe("Remove a container").

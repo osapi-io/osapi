@@ -211,6 +211,7 @@ decision of admission, and the agent writes its own start and stop:
 | `address_changed`      | agent      | the old and the new IPv4 address of the interface of the default route                         |
 | `condition_started`    | agent      | the condition and its reason, such as `MemoryPressure: 92% used`                               |
 | `condition_cleared`    | agent      | the condition                                                                                  |
+| `oom_killed`           | agent      | the workload that the kernel stopped for memory, such as `container web`                       |
 
 The agent compares each heartbeat and each facts report with the one before.
 After a start, the one before is the registration and the facts that the buckets
@@ -218,6 +219,18 @@ still hold, so a change while the agent was down, such as an OS upgrade, is an
 event. An agent with no report before has no change events: its first heartbeat
 is where the comparison starts. A change of the labels that the controller's
 config makes is in `config_applied`, so it has no `labels_changed` of its own.
+
+At each facts report, the agent also reads the units of systemd through gohai,
+and the containers of docker as root, through the read step `containers` of the
+docker behavior. The agent is in no group that reaches the socket of docker. A
+container with `oom_killed: true`, or a unit whose last run ended with the
+result `oom-kill`, such as `unit osapi-app.service`, is an `oom_killed` event
+when the read before did not have it. The first read after a start is where the
+comparison starts. A read that failed in full or in part, such as a
+`docker inspect` that fails, is no comparison. The agent compares each runtime
+on its own, so a failed read of docker keeps the units, and a failed read of the
+units keeps the containers. A workload that starts again before the next facts
+report has no event, because docker and systemd clear the kill when it starts.
 
 The state of the agent comes from the latest drain event (`drain`, `cordoned`,
 `undrain`). A lifecycle event after a drain does not end the drain.

@@ -101,6 +101,7 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 				Kind: reflect.String,
 				Usage: "The password (a secret: secret://<vault>/<key>, " +
 					"or - to read it from standard input)",
+				Index: []int{0},
 			}},
 		},
 		{
@@ -113,11 +114,17 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 					Kind:     reflect.String,
 					Usage:    "The key",
 					Required: true,
-					Index:    0,
+					Index:    []int{0},
 				},
-				{Name: "force", JSON: "force", Kind: reflect.Bool, Usage: "Force it", Index: 1},
-				{Name: "count", JSON: "count", Kind: reflect.Int, Index: 2},
-				{Name: "tags", JSON: "tags", Kind: reflect.Slice, Index: 4},
+				{
+					Name:  "force",
+					JSON:  "force",
+					Kind:  reflect.Bool,
+					Usage: "Force it",
+					Index: []int{1},
+				},
+				{Name: "count", JSON: "count", Kind: reflect.Int, Index: []int{2}},
+				{Name: "tags", JSON: "tags", Kind: reflect.Slice, Index: []int{4}},
 			},
 		},
 		{
@@ -127,7 +134,13 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 				Nums map[string]int    `json:"nums"`
 			}](),
 			want: []command.Flag{
-				{Name: "vars", JSON: "vars", Kind: reflect.Map, Usage: "Template vars", Index: 0},
+				{
+					Name:  "vars",
+					JSON:  "vars",
+					Kind:  reflect.Map,
+					Usage: "Template vars",
+					Index: []int{0},
+				},
 			},
 		},
 		{
@@ -140,6 +153,7 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 				JSON:  "token",
 				Kind:  reflect.String,
 				Usage: "The token" + clicommand.SecretHelp,
+				Index: []int{0},
 			}},
 		},
 		{
@@ -152,7 +166,23 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 				JSON:  "env",
 				Kind:  reflect.Map,
 				Usage: "The env" + clicommand.SecretsHelp,
+				Index: []int{0},
 			}},
+		},
+		{
+			name: "when a field is a struct of flags, it is a flag for each of its fields",
+			t:    reflect.TypeFor[limitsIn](),
+			want: []command.Flag{
+				{Name: "name", JSON: "name", Kind: reflect.String, Index: []int{0}},
+				{
+					Name:  "limits-memory",
+					JSON:  "limits.memory",
+					Kind:  reflect.String,
+					Usage: "The most memory",
+					Index: []int{1, 0},
+				},
+				{Name: "limits-tasks", JSON: "limits.tasks", Kind: reflect.Int, Index: []int{1, 1}},
+			},
 		},
 		{name: "when the input is not a struct", t: reflect.TypeFor[string]()},
 	}
@@ -162,6 +192,15 @@ func (s *BehaviorcmdPublicTestSuite) TestFlags() {
 			s.Equal(tc.want, command.Flags(tc.t))
 		})
 	}
+}
+
+// limitsIn has a struct of flags.
+type limitsIn struct {
+	Name   string `json:"name"`
+	Limits struct {
+		Memory string `json:"memory,omitempty" doc:"The most memory"`
+		Tasks  int    `json:"tasks,omitempty"`
+	} `json:"limits,omitempty"`
 }
 
 // secretsIn has a secret value, a secret reference and a map of secrets.
@@ -189,6 +228,18 @@ func (s *BehaviorcmdPublicTestSuite) TestArgs() {
 		{
 			name:         "when there is no input, there are no arguments",
 			validateFunc: func(args []string) { s.Nil(args) },
+		},
+		{
+			name: "when a struct of flags has fields, each is its flag, and a zero one is left out",
+			in: func() limitsIn {
+				in := limitsIn{Name: "web"}
+				in.Limits.Memory = "512M"
+
+				return in
+			}(),
+			validateFunc: func(args []string) {
+				s.Equal([]string{"--name", "web", "--limits-memory", "512M"}, args)
+			},
 		},
 		{
 			name: "when a list is of a named string type, it is the flag once each",

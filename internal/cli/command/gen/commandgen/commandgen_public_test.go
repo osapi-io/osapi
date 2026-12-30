@@ -42,6 +42,15 @@ type accentIn struct {
 	Ñame string `json:"name" doc:"The name."`
 }
 
+// limits is a struct of flags.
+type limits struct {
+	MemoryReservation string `json:"memory_reservation" doc:"The memory to keep."`
+}
+
+type limitsIn struct {
+	Limits limits `json:"limits"`
+}
+
 func (s *CommandgenPublicTestSuite) TestCommands() {
 	tests := []struct {
 		name  string
@@ -62,6 +71,15 @@ func (s *CommandgenPublicTestSuite) TestCommands() {
 			name:  "when the group is an extension's vendor.name, the variable has no dot",
 			group: command.Define("acme.hello", "Hello", command.Method[accentIn, node]("get")),
 			want:  []string{"var acmeHelloGetCmd = "},
+		},
+		{
+			name:  "when a field is a struct of flags, each field is a flag, and the struct is built from them",
+			group: command.Define("zzlimits", "Limits", command.Method[limitsIn, node]("set")),
+			want: []string{
+				`limitsMemoryReservation, _ := cmd.Flags().GetString("limits-memory-reservation")`,
+				`Limits: commandgentest.limits{MemoryReservation: limitsMemoryReservation}`,
+				`Flags().String("limits-memory-reservation", "", "The memory to keep")`,
+			},
 		},
 	}
 

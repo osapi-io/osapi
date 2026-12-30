@@ -322,6 +322,7 @@ export * from './joinRequest';
 export * from './joinResponse';
 export * from './kVBucketInfo';
 export * from './labelOwner';
+export * from './limits';
 export * from './listAdmissionResponse';
 export * from './listAdmissionResponseStateCounts';
 export * from './listAgentsResponse';

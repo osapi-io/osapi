@@ -40,17 +40,19 @@ type CreateInput struct {
 	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"                                doc:"The user the command runs as; root when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                        doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty"`
 	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak" doc:"The vars of a template, as key=value; a key or a value has no line breaks"`
+	Limits      types.Limits      `json:"limits,omitzero"        validate:"omitempty"                                             doc:"The resource limits of the command, which osapi writes in its service unit; none when empty"                          telemetry:"attr"`
 }
 
 // UpdateInput is a new object, or new settings, for a schedule that osapi
 // deployed. An empty field keeps what the schedule has.
 type UpdateInput struct {
-	Name        string            `json:"name"                   validate:"required,max=64,resource_name,no_option"               doc:"The schedule, such as backup"                                              telemetry:"attr"`
+	Name        string            `json:"name"                   validate:"required,max=64,resource_name,no_option"               doc:"The schedule, such as backup"                                                                             telemetry:"attr"`
 	Object      string            `json:"object,omitempty"       validate:"omitempty,min=1,max=255,schedule_command"              doc:"The object of the command; the schedule's own when empty"`
 	Schedule    string            `json:"schedule,omitempty"     validate:"omitempty,calendar"                                    doc:"A new calendar; the schedule's own when empty"`
 	User        string            `json:"user,omitempty"         validate:"omitempty,account_name"                                doc:"The user the command runs as; the schedule's own when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                        doc:"The content type, raw or template; the object's own when empty"`
 	Vars        map[string]string `json:"vars,omitempty"         validate:"omitempty,dive,keys,no_linebreak,endkeys,no_linebreak" doc:"The vars of a template, as key=value; a key or a value has no line breaks"`
+	Limits      types.Limits      `json:"limits,omitzero"        validate:"omitempty"                                             doc:"The resource limits of the command, in place of all of the schedule's own; the schedule's own when empty" telemetry:"attr"`
 }
 
 // DeleteInput names the schedule that osapi removes.
@@ -60,14 +62,16 @@ type DeleteInput struct {
 
 // Entry is a schedule that osapi deployed.
 type Entry struct {
-	Name     string `json:"name"     doc:"The schedule"`
-	Object   string `json:"object"   doc:"The object of its command"`
-	Schedule string `json:"schedule" doc:"Its calendar, as systemd OnCalendar= takes it"`
-	User     string `json:"user"     doc:"The user its command runs as"`
+	Name     string       `json:"name"     doc:"The schedule"`
+	Object   string       `json:"object"   doc:"The object of its command"`
+	Schedule string       `json:"schedule" doc:"Its calendar, as systemd OnCalendar= takes it"`
+	User     string       `json:"user"     doc:"The user its command runs as"`
+	Limits   types.Limits `json:"limits"   doc:"The resource limits of its command"`
 }
 
 // Result is a schedule after a write.
 type Result struct {
-	Name    string `json:"name"    doc:"The schedule"`
-	Changed bool   `json:"changed" doc:"Whether the host changed"`
+	Name    string       `json:"name"    doc:"The schedule"`
+	Changed bool         `json:"changed" doc:"Whether the host changed"`
+	Limits  types.Limits `json:"limits"  doc:"The resource limits of its command after the write"`
 }

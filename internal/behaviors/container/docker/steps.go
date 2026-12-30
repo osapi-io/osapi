@@ -50,6 +50,13 @@ const (
 	stepVolume = `/[^:\x00]*:/[^:\x00]*`
 	// stepWorkingDir is an absolute directory, or none.
 	stepWorkingDir = `(?:/[^\x00]*)?`
+	// stepSize is a size of memory, as limit_size has it, or none.
+	stepSize = `(?:[1-9][0-9]{0,19}[KMGT]?)?`
+	// stepCPUs is a count of CPUs, as limit_cpus has it, or none.
+	stepCPUs = `(?:[0-9]{1,4}(?:\.[0-9]{1,2})?)?`
+	// stepCount is a count of more than 0, or none: the CPU shares, the
+	// limit of tasks and the IO weight.
+	stepCount = `(?:[1-9][0-9]{0,9})?`
 )
 
 // The lengths of the data of the steps: a word of a command, and the env
@@ -70,6 +77,14 @@ type CreateStepInput struct {
 	Volumes  []string `json:"volumes"`
 	Command  []string `json:"command"`
 	Env      string   `json:"env"`
+	// The resource limits, as the values of their flags, such as 512M for
+	// --memory, or "" for no limit. dockerLimits writes them.
+	Memory            string `json:"memory"`
+	MemoryReservation string `json:"memory_reservation"`
+	CPUs              string `json:"cpus"`
+	CPUShares         string `json:"cpu_shares"`
+	PidsLimit         string `json:"pids_limit"`
+	BlkioWeight       string `json:"blkio_weight"`
 }
 
 // CreateStepResult is the ID of the container that the create step made.
@@ -93,7 +108,8 @@ type ReadInput struct{}
 // ContainersResult is the output of the read step containers: each
 // container as the reads show it, with the names of its environment
 // variables and never their values, or that docker does not answer and
-// why.
+// why. A read in part, such as a docker inspect that fails, is answered,
+// with the containers that docker ps gave and why it is a part.
 type ContainersResult struct {
 	Answered   bool    `json:"answered"`
 	Reason     string  `json:"reason"`
@@ -124,6 +140,12 @@ func steps() []behavior.Option {
 			Arg("dns", stepDNS).
 			Arg("ports", stepPort).
 			Arg("volumes", stepVolume).
+			Arg("memory", stepSize).
+			Arg("memory_reservation", stepSize).
+			Arg("cpus", stepCPUs).
+			Arg("cpu_shares", stepCount).
+			Arg("pids_limit", stepCount).
+			Arg("blkio_weight", stepCount).
 			Data("command", maxWord).
 			Data("env", maxEnv).Secret().
 			Runs("docker").
@@ -152,16 +174,15 @@ func containersStep(
 	_ ReadInput,
 ) (ContainersResult, error) {
 	info, err := collect(ctx, h.Sources())
-	if info == nil {
-		r := ContainersResult{}
-		if err != nil {
-			r.Reason = err.Error()
-		}
-
-		return r, nil
+	r := ContainersResult{Answered: info != nil}
+	if err != nil {
+		r.Reason = err.Error()
+	}
+	if info != nil {
+		r.Containers = entries(info)
 	}
 
-	return ContainersResult{Answered: true, Containers: entries(info)}, nil
+	return r, nil
 }
 
 // createStep runs docker create, as root. The env file goes on docker's
@@ -184,6 +205,18 @@ func createStep(
 	}
 	for _, v := range in.Volumes {
 		args = append(args, "-v", v)
+	}
+	for _, l := range []struct{ flag, value string }{
+		{"--memory", in.Memory},
+		{"--memory-reservation", in.MemoryReservation},
+		{"--cpus", in.CPUs},
+		{"--cpu-shares", in.CPUShares},
+		{"--pids-limit", in.PidsLimit},
+		{"--blkio-weight", in.BlkioWeight},
+	} {
+		if l.value != "" {
+			args = append(args, l.flag+"="+l.value)
+		}
 	}
 	var out string
 	var err error

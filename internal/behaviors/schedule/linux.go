@@ -22,6 +22,7 @@ package schedule
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -48,6 +49,7 @@ const (
 	metaObject   = "object"
 	metaSchedule = "schedule"
 	metaUser     = "user"
+	metaLimits   = "limits"
 )
 
 // linux deploys each schedule as two units of service: osapi-<name>.service,
@@ -145,14 +147,17 @@ func (d *linux) Get(
 func (d *linux) Create(
 	ctx context.Context,
 	in CreateInput,
-) (bool, error) {
-	return d.deploy(ctx, in.Name, true, settings{
+) (Result, error) {
+	changed, err := d.deploy(ctx, in.Name, true, settings{
 		object:      in.Object,
 		schedule:    in.Schedule,
 		user:        or(in.User, "root"),
 		contentType: types.ContentType(in.ContentType),
 		vars:        in.Vars,
+		limits:      in.Limits,
 	})
+
+	return Result{Name: in.Name, Changed: changed, Limits: in.Limits}, err
 }
 
 // Update deploys a schedule that osapi deployed again, with the fields that
@@ -161,19 +166,25 @@ func (d *linux) Create(
 func (d *linux) Update(
 	ctx context.Context,
 	in UpdateInput,
-) (bool, error) {
+) (Result, error) {
 	entry, err := d.Get(ctx, in.Name)
 	if err != nil {
-		return false, err
+		return Result{Name: in.Name}, err
 	}
-
-	return d.deploy(ctx, in.Name, false, settings{
+	limits := in.Limits
+	if limits == (types.Limits{}) {
+		limits = entry.Limits
+	}
+	changed, err := d.deploy(ctx, in.Name, false, settings{
 		object:      or(in.Object, entry.Object),
 		schedule:    or(in.Schedule, entry.Schedule),
 		user:        or(in.User, entry.User),
 		contentType: types.ContentType(in.ContentType),
 		vars:        in.Vars,
+		limits:      limits,
 	})
+
+	return Result{Name: in.Name, Changed: changed, Limits: limits}, err
 }
 
 // Delete stops and removes the timer of a schedule that osapi deployed,
@@ -204,6 +215,7 @@ type settings struct {
 	user        string
 	contentType types.ContentType
 	vars        map[string]string
+	limits      types.Limits
 }
 
 // deploy renders the command of s, checks the calendar, and writes the
@@ -222,12 +234,16 @@ func (d *linux) deploy(
 	if err != nil {
 		return false, err
 	}
-	units := service.For(d.services, Behavior.Name(), map[string]string{
-		metaObject: s.object, metaSchedule: s.schedule, metaUser: s.user,
-	})
+	meta := map[string]string{metaObject: s.object, metaSchedule: s.schedule, metaUser: s.user}
+	if s.limits != (types.Limits{}) {
+		//nolint:errcheck,errchkjson // a struct of strings and ints always marshals
+		b, _ := json.Marshal(s.limits)
+		meta[metaLimits] = string(b)
+	}
+	units := service.For(d.services, Behavior.Name(), meta)
 	changed := false
 	for _, u := range []service.Unit{
-		{Name: name, Content: serviceUnit(name, s.user, command)},
+		{Name: name, Content: serviceUnit(name, s.user, command, s.limits)},
 		{Name: name + ".timer", Content: timerUnit(name, s.schedule)},
 	} {
 		var result service.Result
@@ -368,14 +384,22 @@ func balanced(
 }
 
 // serviceUnit is the unit that runs command as user, one time each time
-// the timer starts it.
+// the timer starts it, with the resource directives of limits. The unit
+// names no Slice=, so systemd runs it in system.slice, outside the slices
+// of osapi (ADR 0062).
 func serviceUnit(
 	name string,
 	user string,
 	command string,
+	limits types.Limits,
 ) string {
-	return "[Unit]\nDescription=osapi schedule " + name + "\n\n" +
+	unit := "[Unit]\nDescription=osapi schedule " + name + "\n\n" +
 		"[Service]\nType=oneshot\nUser=" + user + "\nExecStart=" + command + "\n"
+	for _, line := range limits.Systemd() {
+		unit += line + "\n"
+	}
+
+	return unit
 }
 
 // timerUnit is the unit that starts the service of name at the times of
@@ -402,13 +426,19 @@ func (d *linux) entry(
 		return Entry{}, false, err
 	}
 	meta := st.Record.Metadata
-
-	return Entry{
+	entry := Entry{
 		Name:     name,
 		Object:   meta[metaObject],
 		Schedule: meta[metaSchedule],
 		User:     meta[metaUser],
-	}, true, nil
+	}
+	if l := meta[metaLimits]; l != "" {
+		if err := json.Unmarshal([]byte(l), &entry.Limits); err != nil {
+			return Entry{}, false, fmt.Errorf("the limits of schedule %q: %w", name, err)
+		}
+	}
+
+	return entry, true, nil
 }
 
 // or is a, or b when a is empty.

@@ -586,7 +586,7 @@ func SentEmpty(
 		if !slices.Contains(strings.Split(f.Tag.Get("validate"), ","), "omitempty") {
 			continue
 		}
-		if !jsontag.HasOption(f, "omitempty") {
+		if !jsontag.HasOption(f, "omitempty") && !jsontag.HasOption(f, "omitzero") {
 			out = append(out, name)
 		}
 	}

@@ -33,6 +33,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
@@ -109,6 +110,10 @@ type Agent struct {
 
 	// Process provider for self-metrics in heartbeat.
 	processProvider process.Provider
+
+	// containers is the provider of the docker behavior, which reads the
+	// containers as root for an OOM kill, or nil when it has none here.
+	containers docker.Provider
 
 	// registryBucket is the KV bucket of the heartbeat registration, or "".
 	registryBucket string

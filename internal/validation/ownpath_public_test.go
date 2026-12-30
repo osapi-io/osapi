@@ -158,6 +158,29 @@ func (s *OwnpathPublicTestSuite) TestInProcess() {
 			ctx:  context.Background(), in: []string{}, tag: "has_install",
 		},
 		{
+			name: "when a request gives a unit file in osapi.slice, it is refused",
+			ctx:  context.Background(), in: "[Service]\nSlice=osapi.slice\n", tag: "no_osapi_slice",
+			want: "names Slice=osapi.slice: a unit that osapi deploys runs outside osapi.slice " +
+				"and the slices whose names start with osapi-, which only osapi install writes, " +
+				"and names no specifier, which can expand to one (rule no_osapi_slice)",
+		},
+		{
+			name: "when a request gives a unit file with a specifier in Slice=, it is refused",
+			ctx:  context.Background(), in: "[Service]\nSlice=%p.slice\n", tag: "no_osapi_slice",
+			want: "names Slice=%p.slice: a unit that osapi deploys runs outside osapi.slice " +
+				"and the slices whose names start with osapi-, which only osapi install writes, " +
+				"and names no specifier, which can expand to one (rule no_osapi_slice)",
+		},
+		{
+			name: "when a request gives a unit file in a slice of its own, it passes",
+			ctx:  context.Background(), in: "[Service]\nSlice=app.slice\n", tag: "no_osapi_slice",
+		},
+		{
+			name: "when a call in the process gives a unit file in osapi.slice, it passes",
+			ctx:  validation.InProcess(context.Background()),
+			in:   "[Service]\nSlice=osapi.slice\n", tag: "no_osapi_slice",
+		},
+		{
 			name: "when a call in the process gives an enabled list without install, it passes",
 			ctx:  validation.InProcess(context.Background()), in: []string{"sysctl"},
 			tag: "has_install",

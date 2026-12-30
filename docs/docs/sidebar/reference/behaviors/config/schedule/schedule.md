@@ -45,13 +45,13 @@ that its examples make.
 
 ### Types (5)
 
-| NAME                     | INPUT                                                                            | OUTPUT                                              |
-| ------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [list](#method-list)     | ListInput                                                                        | \[]Entry &#123; name, object, schedule, user &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                                                    | Entry &#123; name, object, schedule, user &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, object\*, schedule\*, user, content_type, vars &#125; | Result &#123; name, changed &#125;                  |
-| [update](#method-update) | UpdateInput &#123; name\*, object, schedule, user, content_type, vars &#125;     | Result &#123; name, changed &#125;                  |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                 | Result &#123; name, changed &#125;                  |
+| NAME                     | INPUT                                                                                    | OUTPUT                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [list](#method-list)     | ListInput                                                                                | \[]Entry &#123; name, object, schedule, user, limits &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                                                            | Entry &#123; name, object, schedule, user, limits &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, object\*, schedule\*, user, content_type, vars, limits &#125; | Result &#123; name, changed, limits &#125;                  |
+| [update](#method-update) | UpdateInput &#123; name\*, object, schedule, user, content_type, vars, limits &#125;     | Result &#123; name, changed, limits &#125;                  |
+| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                         | Result &#123; name, changed, limits &#125;                  |
 
 ### Settings (0)
 
@@ -65,7 +65,7 @@ None. Declare them with behavior.Config.
 | Child spans     | behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, exec journalctl, file.write, file.remove, file.chmod, kv.get, kv.put |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                                        |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                                                  |
-| Recorded inputs | name (get, create, update, delete)                                                                                                                                                                               |
+| Recorded inputs | name (get, create, update, delete), limits (create, update)                                                                                                                                                      |
 
 ## Method list
 
@@ -86,7 +86,7 @@ None. Declare them with behavior.Config.
 
 None. The method takes no input; its command needs only --target.
 
-### Output (4)
+### Output (5)
 
 | FIELD    | TYPE   | DESCRIPTION                                   |
 | -------- | ------ | --------------------------------------------- |
@@ -94,13 +94,14 @@ None. The method takes no input; its command needs only --target.
 | object   | string | The object of its command                     |
 | schedule | string | Its calendar, as systemd OnCalendar= takes it |
 | user     | string | The user its command runs as                  |
+| limits   | object | The resource limits of its command            |
 
 ### Examples (2)
 
-| EXAMPLE                          | INPUT  | OUTPUT                                                                         |
-| -------------------------------- | ------ | ------------------------------------------------------------------------------ |
-| A schedule that osapi deployed   | (none) | \[name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root] |
-| A host where osapi deployed none | (none) |                                                                                |
+| EXAMPLE                          | INPUT  | OUTPUT                                                                                        |
+| -------------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| A schedule that osapi deployed   | (none) | \[limits=map\[], name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root] |
+| A host where osapi deployed none | (none) |                                                                                               |
 
 ## Method get
 
@@ -123,7 +124,7 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | ----------------------------- | ---------------------------- |
 | name  | string | yes      | pattern ^\[^-], max length 64 | The schedule, such as backup |
 
-### Output (4)
+### Output (5)
 
 | FIELD    | TYPE   | DESCRIPTION                                   |
 | -------- | ------ | --------------------------------------------- |
@@ -131,12 +132,13 @@ None. The method takes no input; its command needs only --target.
 | object   | string | The object of its command                     |
 | schedule | string | Its calendar, as systemd OnCalendar= takes it |
 | user     | string | The user its command runs as                  |
+| limits   | object | The resource limits of its command            |
 
 ### Examples (1)
 
-| EXAMPLE                        | INPUT          | OUTPUT                                                                      |
-| ------------------------------ | -------------- | --------------------------------------------------------------------------- |
-| A schedule that osapi deployed | name=osapitest | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root |
+| EXAMPLE                        | INPUT          | OUTPUT                                                                                     |
+| ------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
+| A schedule that osapi deployed | name=osapitest | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=root, limits=map\[] |
 
 ## Method create
 
@@ -153,7 +155,7 @@ None. The method takes no input; its command needs only --target.
 | Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-### Input (6)
+### Input (7)
 
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                                                                                                                                        |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,24 +165,27 @@ None. The method takes no input; its command needs only --target.
 | user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; root when empty                                                                                                                                      |
 | content_type | string | no       | one of raw template                                                     | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty                                                               |
 | vars         | object | no       |                                                                         | The vars of a template, as key=value; a key or a value has no line breaks                                                                                                          |
+| limits       | object | no       |                                                                         | The resource limits of the command, which osapi writes in its service unit; none when empty                                                                                        |
 
-### Output (2)
+### Output (3)
 
-| FIELD   | TYPE    | DESCRIPTION              |
-| ------- | ------- | ------------------------ |
-| name    | string  | The schedule             |
-| changed | boolean | Whether the host changed |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The schedule                                       |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits of its command after the write |
 
-### Examples (6)
+### Examples (7)
 
-| EXAMPLE                                                | INPUT                                                                                                            | OUTPUT                        |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| A schedule                                             | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=true  |
-| A schedule with a user                                 | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=nobody                                    | name=osapitest, changed=true  |
-| A calendar with a time zone                            | name=osapitest, object=osapitest.cmd, schedule=Mon..Fri 08:00 America/Los_Angeles                                | name=osapitest, changed=true  |
-| A command with % and $, which systemd runs as they are | name=osapitest, object=osapitest.date, schedule=\*-\*-\* 02:00:00                                                | name=osapitest, changed=true  |
-| A template, rendered with its vars                     | name=osapitest, object=osapitest.tmpl, schedule=\*-\*-\* 02:00:00, content_type=template, vars=map\[target:/srv] | name=osapitest, changed=true  |
-| A schedule that has the content                        | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                 | name=osapitest, changed=false |
+| EXAMPLE                                                     | INPUT                                                                                                                                                            | OUTPUT                                                                                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A schedule                                                  | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                                                                 | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A schedule with a user                                      | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, user=nobody                                                                                    | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A calendar with a time zone                                 | name=osapitest, object=osapitest.cmd, schedule=Mon..Fri 08:00 America/Los_Angeles                                                                                | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A command with % and $, which systemd runs as they are      | name=osapitest, object=osapitest.date, schedule=\*-\*-\* 02:00:00                                                                                                | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A template, rendered with its vars                          | name=osapitest, object=osapitest.tmpl, schedule=\*-\*-\* 02:00:00, content_type=template, vars=map\[target:/srv]                                                 | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A schedule with resource limits, which its service unit has | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] | name=osapitest, changed=true, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] |
+| A schedule that has the content                             | name=osapitest, object=osapitest.cmd, schedule=\*-\*-\* 02:00:00                                                                                                 | name=osapitest, changed=false, limits=map\[]                                                                                 |
 
 ## Method update
 
@@ -197,7 +202,7 @@ None. The method takes no input; its command needs only --target.
 | Input type  | UpdateInput                                                                                                                                                                                                                                                                                         |
 | Output type | Result                                                                                                                                                                                                                                                                                              |
 
-### Input (6)
+### Input (7)
 
 | FIELD        | TYPE   | REQUIRED | CONSTRAINTS                                                             | DESCRIPTION                                                                                                                                                                |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -207,22 +212,26 @@ None. The method takes no input; its command needs only --target.
 | user         | string | no       | pattern ^\[a-z_]\[a-z0-9_-]\*\$?$                                       | The user the command runs as; the schedule's own when empty                                                                                                                |
 | content_type | string | no       | one of raw template                                                     | The content type, raw or template; the object's own when empty                                                                                                             |
 | vars         | object | no       |                                                                         | The vars of a template, as key=value; a key or a value has no line breaks                                                                                                  |
+| limits       | object | no       |                                                                         | The resource limits of the command, in place of all of the schedule's own; the schedule's own when empty                                                                   |
 
-### Output (2)
+### Output (3)
 
-| FIELD   | TYPE    | DESCRIPTION              |
-| ------- | ------- | ------------------------ |
-| name    | string  | The schedule             |
-| changed | boolean | Whether the host changed |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The schedule                                       |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits of its command after the write |
 
-### Examples (4)
+### Examples (6)
 
-| EXAMPLE                              | INPUT                                   | OUTPUT                        |
-| ------------------------------------ | --------------------------------------- | ----------------------------- |
-| A new object                         | name=osapitest, object=osapitest-v2.cmd | name=osapitest, changed=true  |
-| A new calendar, with the same object | name=osapitest, schedule=Mon..Fri 08:00 | name=osapitest, changed=true  |
-| A new user                           | name=osapitest, user=nobody             | name=osapitest, changed=true  |
-| A schedule that has the content      | name=osapitest, object=osapitest.cmd    | name=osapitest, changed=false |
+| EXAMPLE                                     | INPUT                                                                                                          | OUTPUT                                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A new object                                | name=osapitest, object=osapitest-v2.cmd                                                                        | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A new calendar, with the same object        | name=osapitest, schedule=Mon..Fri 08:00                                                                        | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| A new user                                  | name=osapitest, user=nobody                                                                                    | name=osapitest, changed=true, limits=map\[]                                                                                  |
+| New resource limits                         | name=osapitest, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] | name=osapitest, changed=true, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] |
+| A new user, with the limits of the schedule | name=osapitest, user=nobody                                                                                    | name=osapitest, changed=true, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] |
+| A schedule that has the content             | name=osapitest, object=osapitest.cmd                                                                           | name=osapitest, changed=false, limits=map\[]                                                                                 |
 
 ## Method delete
 
@@ -245,16 +254,17 @@ None. The method takes no input; its command needs only --target.
 | ----- | ------ | -------- | ----------------------------- | ---------------------------- |
 | name  | string | yes      | pattern ^\[^-], max length 64 | The schedule, such as backup |
 
-### Output (2)
+### Output (3)
 
-| FIELD   | TYPE    | DESCRIPTION              |
-| ------- | ------- | ------------------------ |
-| name    | string  | The schedule             |
-| changed | boolean | Whether the host changed |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The schedule                                       |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits of its command after the write |
 
 ### Examples (2)
 
-| EXAMPLE                              | INPUT          | OUTPUT                        |
-| ------------------------------------ | -------------- | ----------------------------- |
-| Remove a schedule                    | name=osapitest | name=osapitest, changed=true  |
-| A schedule that osapi did not deploy | name=osapitest | name=osapitest, changed=false |
+| EXAMPLE                              | INPUT          | OUTPUT                                       |
+| ------------------------------------ | -------------- | -------------------------------------------- |
+| Remove a schedule                    | name=osapitest | name=osapitest, changed=true, limits=map\[]  |
+| A schedule that osapi did not deploy | name=osapitest | name=osapitest, changed=false, limits=map\[] |

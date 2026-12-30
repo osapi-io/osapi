@@ -316,7 +316,23 @@ func Flaggable(
 	t reflect.Type,
 ) bool {
 	return flagTypes[t] || NamedString(t) ||
-		t.Kind() == reflect.Slice && NamedString(t.Elem())
+		t.Kind() == reflect.Slice && NamedString(t.Elem()) || Flattened(t)
+}
+
+// Flattened reports whether t is a struct whose fields are a flag each,
+// such as types.Limits: its field limits is the flags --limits-memory and
+// --limits-cpus, and the command builds the struct from them.
+func Flattened(
+	t reflect.Type,
+) bool {
+	fields := jsontag.Fields(t)
+	for _, f := range fields {
+		if f.Type.Kind() == reflect.Struct || !Flaggable(f.Type) {
+			return false
+		}
+	}
+
+	return len(fields) > 0
 }
 
 // NamedString reports whether t is a named type of a closed set: a type

@@ -40,7 +40,8 @@ var examples = []struct {
 	{"update", "A new object", runUpdate},
 	{"update-2", "A new calendar, with the same object", runUpdate2},
 	{"update-3", "A new user", runUpdate3},
-	{"update-4", "A schedule that has the content", runUpdate4},
+	{"update-4", "New resource limits", runUpdate4},
+	{"update-5", "A schedule that has the content", runUpdate5},
 	{"delete", "Remove a schedule", runDelete},
 }
 
@@ -216,8 +217,22 @@ func runUpdate3(
 	return show(resp.Data)
 }
 
-// runUpdate4 runs the example update-4: a schedule that has the content.
+// runUpdate4 runs the example update-4: new resource limits.
 func runUpdate4(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{Name: "osapitest"}, client.ScheduleUpdateParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runUpdate5 runs the example update-5: a schedule that has the content.
+func runUpdate5(
 	ctx context.Context,
 	c *client.Client,
 	target string,

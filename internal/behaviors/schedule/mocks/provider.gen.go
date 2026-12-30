@@ -42,10 +42,10 @@ func (m *MockProvider) EXPECT() *MockProviderMockRecorder {
 }
 
 // Create mocks base method.
-func (m *MockProvider) Create(ctx context.Context, in schedule.CreateInput) (bool, error) {
+func (m *MockProvider) Create(ctx context.Context, in schedule.CreateInput) (schedule.Result, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Create", ctx, in)
-	ret0, _ := ret[0].(bool)
+	ret0, _ := ret[0].(schedule.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -102,10 +102,10 @@ func (mr *MockProviderMockRecorder) List(ctx any) *gomock.Call {
 }
 
 // Update mocks base method.
-func (m *MockProvider) Update(ctx context.Context, in schedule.UpdateInput) (bool, error) {
+func (m *MockProvider) Update(ctx context.Context, in schedule.UpdateInput) (schedule.Result, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Update", ctx, in)
-	ret0, _ := ret[0].(bool)
+	ret0, _ := ret[0].(schedule.Result)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

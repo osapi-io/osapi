@@ -5,10 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ContentType } from './contentType';
+import type { Limits } from './limits';
 import type { ScheduleCreateRequestVars } from './scheduleCreateRequestVars';
 
 export interface ScheduleCreateRequest {
   content_type?: ContentType;
+  limits?: Limits;
   /**
      * The schedule, and the name of its units, such as backup for osapi-backup.timer
      * @maxLength 64

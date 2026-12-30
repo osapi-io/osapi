@@ -39,18 +39,22 @@ type ValidatePublicTestSuite struct {
 
 func (s *ValidatePublicTestSuite) TestSentEmpty() {
 	type body struct {
-		Note   string `json:"note"           validate:"max=9,omitempty"`
-		Kept   string `json:"kept,omitempty" validate:"omitempty"`
-		Need   string `json:"need"           validate:"required"`
-		Hidden string `json:"-"              validate:"omitempty"`
-		NoName string `                      validate:"omitempty"`
+		Note   string          `json:"note"           validate:"max=9,omitempty"`
+		Kept   string          `json:"kept,omitempty" validate:"omitempty"`
+		Zero   struct{ N int } `json:"zero,omitzero"  validate:"omitempty"`
+		Need   string          `json:"need"           validate:"required"`
+		Hidden string          `json:"-"              validate:"omitempty"`
+		NoName string          `                      validate:"omitempty"`
 	}
-	fs := make([]reflect.StructField, 0, 5)
+	fs := make([]reflect.StructField, 0, 6)
 	for f := range reflect.TypeFor[body]().Fields() {
 		fs = append(fs, f)
 	}
-	s.Equal([]string{"note"}, endpoint.SentEmpty(fs),
-		"omitempty anywhere in validate, and no json name is not a body field")
+	s.Equal(
+		[]string{"note"},
+		endpoint.SentEmpty(fs),
+		"omitempty anywhere in validate, omitzero is omitempty, and no json name is not a body field",
+	)
 
 	g := endpoint.Define("node", "The nodes",
 		endpoint.SubDoc("one", "One node"),
