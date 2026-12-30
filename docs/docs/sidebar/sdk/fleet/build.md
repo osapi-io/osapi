@@ -239,7 +239,8 @@ The fields of each type are the properties of its schema in the API's spec.
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
 osapi.
 
-A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`.
+A `string`, one of `collector`, `behavior`, `endpoint`, `reconciler`, `sink`,
+`vault`.
 
 ### ExtensionPart
 

@@ -107,11 +107,14 @@ var Group = command.Register(command.Define(
 			"checkout of osapi, or --osapi-version for a release.\n\n"+
 			"A collector is a gohai extension, so gohai extension create writes its\n"+
 			"module, which pins gohai. A sink is a sink type of the audit log, which\n"+
-			"a sink of controller.audit.sinks names.").
+			"a sink of controller.audit.sinks names. A vault is a vault type, a\n"+
+			"backend of the secrets of the fleet, which a vault of\n"+
+			"controller.secrets.vaults names.").
 		Example("--name acme.hello --kind behavior").
 		Prints(sampleCreate).
 		Example("--name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json").
 		Example("--name acme.relay --kind sink --dir ./osapi-relay --json").
+		Example("--name acme.store --kind vault --dir ./osapi-store --json").
 		Fails("no name", CreateInput{Kind: kindBehavior}).
 		Fails("no kind", CreateInput{Name: sampleName}).
 		Fails("a kind that is not one", CreateInput{Name: sampleName, Kind: "loop"}).

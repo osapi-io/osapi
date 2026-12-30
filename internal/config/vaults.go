@@ -37,7 +37,7 @@ const vaultsKey = "controller.secrets.vaults"
 
 // vaultProblems are the problems of each vault of specs: two vaults with one
 // name, a type that is not registered, a config block that
-// its type does not take or whose values break their rules, and a spec that
+// its type does not take or whose values break their rules, and a block that
 // the check of its type refuses.
 func vaultProblems(
 	ctx context.Context,
@@ -79,8 +79,8 @@ func vaultProblems(
 				ctx, err, RuleVault, t.Config, fmt.Sprintf("%s[%d].config", vaultsKey, i),
 			)...)
 		}
-		if err := t.Check(spec); err != nil {
-			add(i, "", err.Error())
+		for _, err := range t.Check(cfg) {
+			add(i, ".config", err.Error())
 		}
 	}
 

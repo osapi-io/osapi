@@ -255,6 +255,27 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			},
 		},
 		{
+			name: "when the kind is vault, the package imports it, for it has no gen package",
+			in: extensioncmd.CreateInput{
+				Name: "acme.store", Kind: "vault", OSAPIVersion: "v1.3.0",
+			},
+			validateFunc: func(out extensioncmd.CreateOutput) {
+				s.Contains(
+					s.file("/work/acme-store/extension.go"),
+					`_ "example.com/acme/osapi-store/store"`,
+				)
+				s.Contains(
+					s.file("/work/acme-store/store/store.go"),
+					`vault.Register(vault.Define(`,
+				)
+				s.Contains(
+					s.file("/work/acme-store/store/store_public_test.go"),
+					"StorePublicTestSuite",
+				)
+				s.Contains(out.Files, "store/store.go")
+			},
+		},
+		{
 			name: "when the kind is collector, gohai writes its module, which pins gohai",
 			in:   extensioncmd.CreateInput{Name: "acme.raid", Kind: "collector"},
 			validateFunc: func(out extensioncmd.CreateOutput) {

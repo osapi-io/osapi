@@ -49,6 +49,7 @@ import (
 	// The built-in groups register, as each binary of osapi has them.
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	// The validators register, which the examples of a behavior check.
 	_ "github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -74,6 +75,7 @@ type Parts struct {
 	Groups      []string `json:"groups"`
 	Reconcilers []string `json:"reconcilers"`
 	Sinks       []string `json:"sinks"`
+	Vaults      []string `json:"vaults"`
 }
 
 // Main runs one pass of the generators on the parts of the module --module,
@@ -151,6 +153,7 @@ func partsOf(
 	}
 	out := Parts{
 		Behaviors: []string{}, Groups: []string{}, Reconcilers: []string{}, Sinks: []string{},
+		Vaults: []string{},
 	}
 	for _, b := range behavior.All() {
 		if len(b.Methods) > 0 && in(b.Methods[0].In.PkgPath()) {
@@ -170,6 +173,11 @@ func partsOf(
 	for _, t := range sink.Types() {
 		if in(sink.RegisteredBy(t.Name)) {
 			out.Sinks = append(out.Sinks, t.Name)
+		}
+	}
+	for _, t := range vault.Types() {
+		if in(vault.RegisteredBy(t.Name)) {
+			out.Vaults = append(out.Vaults, t.Name)
 		}
 	}
 

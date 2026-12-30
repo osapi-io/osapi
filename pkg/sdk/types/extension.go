@@ -42,13 +42,16 @@ const (
 	// ExtensionSink is a sink type of the audit log, which the controller
 	// pushes the log to.
 	ExtensionSink ExtensionKind = "sink"
+	// ExtensionVault is a vault type, a backend that keeps the secrets of
+	// the fleet, which the controller reads and writes.
+	ExtensionVault ExtensionKind = "vault"
 )
 
 // Values are the kinds of an extension.
 func (ExtensionKind) Values() []ExtensionKind {
 	return []ExtensionKind{
 		ExtensionCollector, ExtensionBehavior, ExtensionEndpoint, ExtensionReconciler,
-		ExtensionSink,
+		ExtensionSink, ExtensionVault,
 	}
 }
 
@@ -91,9 +94,9 @@ func (s SumStatus) Valid() bool {
 type Extension struct {
 	// Name is the name of the extension, <vendor>.<name>.
 	Name string `json:"name" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
-	// Kind is the kind of the extension: collector, behavior, endpoint or
-	// reconciler.
-	Kind ExtensionKind `json:"kind" doc:"The kind of the extension: collector, behavior, endpoint, reconciler or sink." example:"behavior"`
+	// Kind is the kind of the extension: collector, behavior, endpoint,
+	// reconciler, sink or vault.
+	Kind ExtensionKind `json:"kind" doc:"The kind of the extension: collector, behavior, endpoint, reconciler, sink or vault." example:"behavior"`
 	// Module is the Go module of the package of the extension, from the build
 	// information of the binary.
 	Module string `json:"module" doc:"The Go module of the package of the extension, from the build information of the binary." example:"github.com/acme/osapi-backup"`
@@ -183,7 +186,7 @@ type ExtensionPart struct {
 	Name string `json:"name" validate:"required,max=129" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
 	// Kind is the kind of the extension. It is empty on an entry of the
 	// kill switch.
-	Kind ExtensionKind `json:"kind,omitempty" validate:"omitempty,max=16" doc:"The kind of the extension: collector, behavior, endpoint, reconciler or sink." example:"behavior"`
+	Kind ExtensionKind `json:"kind,omitempty" validate:"omitempty,max=16" doc:"The kind of the extension: collector, behavior, endpoint, reconciler, sink or vault." example:"behavior"`
 	// Module is the Go module of the extension. A request for a signature
 	// gives it, and the entry of the module has it as its own.
 	Module string `json:"module,omitempty" validate:"omitempty,max=255" doc:"The Go module of the extension." example:"github.com/acme/osapi-backup" table:"-"`

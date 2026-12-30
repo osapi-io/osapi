@@ -54,7 +54,7 @@ osapi:
         - ask: osapi help client node timezone get --json
         - run: osapi client node timezone get --target web-01 --json
 osapi-extension:
-  skill: 12400
+  skill: 12900
   references: 3000
 osapi-operations:
   skill: 5700

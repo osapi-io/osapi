@@ -40,7 +40,7 @@ type Item struct {
 	_ struct{} `schema:"FleetExtension"`
 
 	Name          string                 `json:"name"                  doc:"The name of the extension, <vendor>.<name>."                                                                                         example:"acme.backup"`
-	Kind          types.ExtensionKind    `json:"kind"                  doc:"The kind of the extension: collector, behavior, endpoint, reconciler or sink."                                                       example:"behavior"`
+	Kind          types.ExtensionKind    `json:"kind"                  doc:"The kind of the extension: collector, behavior, endpoint, reconciler, sink or vault."                                                example:"behavior"`
 	Vendor        string                 `json:"vendor"                doc:"The vendor of the extension: its name before the dot. With the module, it is the source of the extension."                           example:"acme"`
 	Module        string                 `json:"module"                doc:"The Go module of the package of the extension."                                                                                      example:"github.com/acme/osapi-backup"`
 	ModuleVersion string                 `json:"module_version"        doc:"The version of the module that the hosts of the item have. (devel) is a module that a replace directive points to a directory."      example:"v0.4.0"                       label:"Module version"`

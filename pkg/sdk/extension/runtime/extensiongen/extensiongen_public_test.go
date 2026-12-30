@@ -34,6 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 )
@@ -85,7 +86,7 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			},
 		},
 		{
-			name: "when the module registers only a reconciler and a sink type, the parts have them",
+			name: "when the module registers only a reconciler, a sink type and a vault type, the parts have them",
 			args: func(root string) []string {
 				return []string{
 					"--root",
@@ -104,15 +105,21 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 				sink.RegisterBy(sink.Define("acme.relay", "Relays.", nil,
 					func(struct{}, sink.Env) (sink.Sender, error) { return sink.Sender{}, nil }),
 					testPackage)
+				vault.RegisterBy(
+					vault.Define[struct{}]("acme.store", "Each secret in the store.", nil, nil),
+					testPackage,
+				)
 			},
 			wantCode: 0,
 			validateFunc: func(_ string, stdout string, _ string) {
 				s.JSONEq(
-					`{"behaviors":[],"groups":[],"reconcilers":["acme.tick"],"sinks":["acme.relay"]}`,
+					`{"behaviors":[],"groups":[],"reconcilers":["acme.tick"],"sinks":["acme.relay"],`+
+						`"vaults":["acme.store"]}`,
 					stdout,
 				)
 				reconciler.Unregister("acme.tick")
 				sink.Unregister("acme.relay")
+				vault.Unregister("acme.store")
 			},
 		},
 		{
@@ -147,7 +154,10 @@ func (s *ExtensiongenPublicTestSuite) TestMain() {
 			},
 			wantCode: 0,
 			validateFunc: func(_ string, stdout string, _ string) {
-				s.JSONEq(`{"behaviors":[],"groups":[],"reconcilers":[],"sinks":[]}`, stdout)
+				s.JSONEq(
+					`{"behaviors":[],"groups":[],"reconcilers":[],"sinks":[],"vaults":[]}`,
+					stdout,
+				)
 			},
 		},
 		{

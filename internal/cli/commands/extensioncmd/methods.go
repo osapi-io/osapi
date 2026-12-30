@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -273,6 +274,14 @@ func Validate(
 					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
 				})
 			}
+		case types.ExtensionVault:
+			t, _ := vault.Lookup(p.Name)
+			for _, r := range vault.Validate(t) {
+				problems = append(problems, Problem{
+					Extension: p.Name, Kind: string(p.Kind),
+					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+				})
+			}
 		default:
 			for _, r := range reconciler.Validate(reconciler.Lookup(p.Name)) {
 				problems = append(problems, Problem{
@@ -393,7 +402,8 @@ func Generate(
 	if len(out.Parts) == 0 {
 		return GenerateOutput{}, fmt.Errorf(
 			"the module %s registers no part of osapi: register a behavior, an endpoint "+
-				"group, a reconciler or a sink type in the init of a package of the module", module)
+				"group, a reconciler, a sink type or a vault type in the init of a package of the "+
+				"module", module)
 	}
 	xbuildStep := Step{Step: "osapi xbuild --with " + module + "=" + dir}
 	if pkgs, err = packages(ctx, r, dir); err != nil {
@@ -432,6 +442,7 @@ func partsOf(
 		{kindEndpoint, found.Groups},
 		{kindReconciler, found.Reconcilers},
 		{kindSink, found.Sinks},
+		{kindVault, found.Vaults},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

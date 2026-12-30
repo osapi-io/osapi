@@ -165,6 +165,7 @@ components:
         - endpoint
         - reconciler
         - sink
+        - vault
       type: string
     ExtensionPart:
       properties:

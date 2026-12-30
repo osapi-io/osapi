@@ -43,34 +43,6 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
-// TypeName is the name of the type, as the type of a vault names it.
-const TypeName = "nats"
-
-// Type is the nats type of vault, registered with package vault.
-var Type = vault.Register(vault.Define(
-	TypeName,
-	"Each value encrypted with AES-256-GCM under the vault key, in the KV bucket of nats.secrets",
-	check,
-	build,
-))
-
-// check is an error when spec does not name its key in one place.
-func check(
-	vault.Spec,
-) error {
-	return nil
-}
-
-// build opens a nats vault in the controller.
-func build(
-	ctx context.Context,
-	env vault.Env,
-	spec vault.Spec,
-	_ Config,
-) (vault.Vault, error) {
-	return Open(ctx, env.NATS, env.Bucket, spec.Name, env.Sealer)
-}
-
 // Open is the nats vault name, in bucket. It fails when the bucket is not
 // there or the key does not load, so a controller with a vault it cannot
 // use does not start.

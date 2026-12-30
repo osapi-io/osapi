@@ -23,7 +23,6 @@ package vault_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -46,7 +45,7 @@ type VaultPublicTestSuite struct {
 
 // registerTypes registers two types for a test, and removes them when
 // the test ends: test, whose config block is a testConfig that it puts in
-// built, and plain, with no config and no check.
+// built, plain, with no config and no check, and closed, with no open.
 func registerTypes(
 	t *testing.T,
 	ctrl *gomock.Controller,
@@ -54,9 +53,12 @@ func registerTypes(
 ) {
 	vault.Register(vault.Define(
 		"test", "A store for the tests",
-		func(spec vault.Spec) error {
-			if slices.Contains(spec.Targets, "bad") {
-				return errors.New("bad key")
+		func(cfg testConfig) error {
+			switch cfg.Address {
+			case "bad":
+				return errors.Join(errors.New("bad address"), errors.New("bad port"))
+			case "odd":
+				return errors.New("odd address")
 			}
 
 			return nil
@@ -77,9 +79,11 @@ func registerTypes(
 			return mocks.NewMockVault(ctrl), nil
 		},
 	))
+	vault.Register(vault.Define[struct{}]("closed", "A store with no open", nil, nil))
 	t.Cleanup(func() {
 		vault.Unregister("test")
 		vault.Unregister("plain")
+		vault.Unregister("closed")
 	})
 }
 
@@ -108,6 +112,18 @@ func (s *VaultPublicTestSuite) TestRegister() {
 				)
 				got, _ := vault.Lookup("test")
 				s.Equal(first.Doc, got.Doc)
+			},
+		},
+		{
+			name: "when a type is registered by a package, RegisteredBy names it",
+			validateFunc: func() {
+				vault.RegisterBy(vault.Define[struct{}]("acme.store", "A store", nil, nil),
+					"example.com/acme/store")
+				defer vault.Unregister("acme.store")
+				s.Equal("example.com/acme/store", vault.RegisteredBy("acme.store"))
+				s.Equal("github.com/osapi-io/osapi/internal/secret/vault_test",
+					vault.RegisteredBy("test"))
+				s.Empty(vault.RegisteredBy("none"))
 			},
 		},
 	}
@@ -152,7 +168,7 @@ func (s *VaultPublicTestSuite) TestTypes() {
 		names = append(names, t.Name)
 	}
 
-	s.Equal([]string{"plain", "test"}, names, "sorted by name")
+	s.Equal([]string{"closed", "plain", "test"}, names, "sorted by name")
 }
 
 func (s *VaultPublicTestSuite) TestTypeOf() {
@@ -174,7 +190,7 @@ func (s *VaultPublicTestSuite) TestTypeOf() {
 				_, err := vault.TypeOf(vault.Spec{Name: "default", Type: "nope"})
 				s.EqualError(
 					err,
-					`vault "default": type "nope" is not a type of vault: the types are plain, test`,
+					`vault "default": type "nope" is not a type of vault: the types are closed, plain, test`,
 				)
 			},
 		},
@@ -222,42 +238,46 @@ func (s *VaultPublicTestSuite) TestDecode() {
 				return
 			}
 			s.Require().NoError(err)
-			s.Equal(&tc.want, got)
+			s.Equal(tc.want, got)
 		})
 	}
 }
 
 func (s *VaultPublicTestSuite) TestCheck() {
 	tests := []struct {
-		name    string
-		typ     string
-		spec    vault.Spec
-		wantErr string
+		name string
+		typ  string
+		cfg  any
+		want []string
 	}{
-		{name: "when the spec is good, it passes", typ: "test", spec: vault.Spec{Name: "default"}},
+		{name: "when the block is good, it passes", typ: "test", cfg: testConfig{Address: "x"}},
 		{
-			name:    "when the spec is bad, it is the error of the type",
-			typ:     "test",
-			spec:    vault.Spec{Name: "default", Targets: []string{"bad"}},
-			wantErr: `vault "default": bad key`,
+			name: "when the block is bad, it is each error of the type",
+			typ:  "test",
+			cfg:  testConfig{Address: "bad"},
+			want: []string{"bad address", "bad port"},
+		},
+		{
+			name: "when the block has one problem, it is the one error of the type",
+			typ:  "test",
+			cfg:  testConfig{Address: "odd"},
+			want: []string{"odd address"},
 		},
 		{
 			name: "when the type has no check, it passes",
 			typ:  "plain",
-			spec: vault.Spec{Name: "default", Targets: []string{"bad"}},
+			cfg:  struct{}{},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			t, _ := vault.Lookup(tc.typ)
-			err := t.Check(tc.spec)
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-
-				return
+			var got []string
+			for _, err := range t.Check(tc.cfg) {
+				got = append(got, err.Error())
 			}
-			s.NoError(err)
+			s.Equal(tc.want, got)
 		})
 	}
 }

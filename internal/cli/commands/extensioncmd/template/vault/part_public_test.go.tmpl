@@ -1,0 +1,165 @@
+package {{.Package}}_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/pkg/sdk/extension/vault"
+
+	"{{.Module}}/{{.Package}}"
+)
+
+type {{.Title}}PublicTestSuite struct {
+	suite.Suite
+
+	ctx context.Context
+	v   vault.Vault
+}
+
+func (s *{{.Title}}PublicTestSuite) SetupTest() {
+	s.ctx = context.Background()
+	v, err := {{.Package}}.Open(s.ctx, {{.Package}}.Config{Dir: s.T().TempDir()}, vault.Env{})
+	s.Require().NoError(err)
+	s.v = v
+}
+
+func (s *{{.Title}}PublicTestSuite) TestCheck() {
+	tests := []struct {
+		name    string
+		dir     string
+		wantErr string
+	}{
+		{name: "when the dir is absolute, there is no problem", dir: "/var/lib/osapi/secrets"},
+		{name: "when the dir is relative, it is a problem", dir: "secrets", wantErr: "dir is not absolute"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := {{.Package}}.Check({{.Package}}.Config{Dir: tc.dir})
+			if tc.wantErr == "" {
+				s.NoError(err)
+
+				return
+			}
+			s.ErrorContains(err, tc.wantErr)
+		})
+	}
+}
+
+func (s *{{.Title}}PublicTestSuite) TestPut() {
+	tests := []struct {
+		name        string
+		puts        int
+		wantVersion uint64
+	}{
+		{name: "when the key is new, its version is 1", puts: 1, wantVersion: 1},
+		{name: "when the key is there, its version is one more", puts: 2, wantVersion: 2},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			var meta vault.Meta
+			for i := range tc.puts {
+				var err error
+				meta, err = s.v.Put(s.ctx, "token", []byte{byte('a' + i)})
+				s.Require().NoError(err)
+			}
+			s.Equal(tc.wantVersion, meta.Version)
+			value, got, err := s.v.Get(s.ctx, "token")
+			s.Require().NoError(err)
+			s.Equal([]byte{byte('a' + tc.puts - 1)}, value)
+			s.Equal(meta, got)
+		})
+	}
+}
+
+func (s *{{.Title}}PublicTestSuite) TestGet() {
+	tests := []struct {
+		name    string
+		key     string
+		wantErr error
+	}{
+		{name: "when the key is there, it is its value", key: "token"},
+		{name: "when the key is not there, it is ErrNotFound", key: "other", wantErr: vault.ErrNotFound},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := s.v.Put(s.ctx, "token", []byte("value"))
+			s.Require().NoError(err)
+			value, _, err := s.v.Get(s.ctx, tc.key)
+			_, metaErr := s.v.Meta(s.ctx, tc.key)
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+				s.ErrorIs(metaErr, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.NoError(metaErr)
+			s.Equal([]byte("value"), value)
+		})
+	}
+}
+
+func (s *{{.Title}}PublicTestSuite) TestDelete() {
+	tests := []struct {
+		name    string
+		key     string
+		wantErr error
+	}{
+		{name: "when the key is there, it is gone", key: "token"},
+		{name: "when the key is not there, it is ErrNotFound", key: "other", wantErr: vault.ErrNotFound},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			_, err := s.v.Put(s.ctx, "token", []byte("value"))
+			s.Require().NoError(err)
+			err = s.v.Delete(s.ctx, tc.key)
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			_, _, err = s.v.Get(s.ctx, tc.key)
+			s.ErrorIs(err, vault.ErrNotFound)
+		})
+	}
+}
+
+func (s *{{.Title}}PublicTestSuite) TestList() {
+	tests := []struct {
+		name string
+		keys []string
+		want []string
+	}{
+		{name: "when the vault is empty, it is no key", want: []string{}},
+		{name: "when the vault has keys, it is each, sorted", keys: []string{"b", "a"}, want: []string{"a", "b"}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			for _, k := range tc.keys {
+				_, err := s.v.Put(s.ctx, k, []byte("value"))
+				s.Require().NoError(err)
+			}
+			list, err := s.v.List(s.ctx)
+			s.Require().NoError(err)
+			got := []string{}
+			for _, m := range list {
+				got = append(got, m.Key)
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
+func Test{{.Title}}PublicTestSuite(t *testing.T) {
+	suite.Run(t, new({{.Title}}PublicTestSuite))
+}

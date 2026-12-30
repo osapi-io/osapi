@@ -24,7 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"github.com/osapi-io/osapi/internal/pattern"
 )
@@ -79,10 +78,13 @@ func Open(
 		if err != nil {
 			return nil, err
 		}
-		if err := t.Check(spec); err != nil {
-			return nil, err
+		if errs := t.Check(cfg); len(errs) > 0 {
+			return nil, fmt.Errorf("vault %q: config: %w", spec.Name, errors.Join(errs...))
 		}
-		v, err := t.build(ctx, env, spec, reflect.ValueOf(cfg).Elem().Interface())
+		if t.build == nil {
+			return nil, fmt.Errorf("vault %q: the type %s has no open", spec.Name, t.Name)
+		}
+		v, err := t.build(ctx, env, spec, cfg)
 		if err != nil {
 			return nil, fmt.Errorf("vault %q: %w", spec.Name, err)
 		}

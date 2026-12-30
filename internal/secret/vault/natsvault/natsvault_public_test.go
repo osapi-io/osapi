@@ -156,8 +156,10 @@ func (s *NATSVaultPublicTestSuite) TestType() {
 			v, ok := set.Get("default")
 			s.True(ok)
 			s.Equal("default", v.Name())
-			s.Equal(natsvault.TypeName, natsvault.Type.Name)
-			s.Equal("Config", natsvault.Type.Config.Name())
+			s.Equal(natsvault.TypeName, natsvault.Type.Name())
+			t, ok := vault.Lookup(natsvault.TypeName)
+			s.True(ok)
+			s.Equal("Config", t.Config.Name())
 		})
 	}
 }

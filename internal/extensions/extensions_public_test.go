@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -56,10 +57,16 @@ func registerParts() func() {
 	sink.RegisterBy(sink.Define("plainsink", "A built-in.", nil,
 		func(struct{}, sink.Env) (sink.Sender, error) { return sink.Sender{}, nil }),
 		osapiModule+"/internal/extensions_test")
+	vault.RegisterBy(vault.Define[struct{}]("acme.store", "Each secret in the store.", nil, nil),
+		osapiModule+"/internal/extensions_test")
+	vault.RegisterBy(vault.Define[struct{}]("plainvault", "A built-in.", nil, nil),
+		osapiModule+"/internal/extensions_test")
 
 	return func() {
 		sink.Unregister("acme.relay")
 		sink.Unregister("plainsink")
+		vault.Unregister("acme.store")
+		vault.Unregister("plainvault")
 		behavior.Unregister("acme.hello")
 		behavior.Unregister("plain")
 		endpoint.Unregister("acme.greet")
@@ -99,7 +106,7 @@ func (s *ExtensionsPublicTestSuite) TestList() {
 			},
 			validateFunc: func(items []types.Extension) {
 				m := osapiModule + "/internal"
-				s.Require().Len(items, 5)
+				s.Require().Len(items, 6)
 				s.Equal(collectorstest.Name, items[0].Name)
 				s.Equal(types.ExtensionCollector, items[0].Kind)
 				s.Equal(osapiModule, items[0].Module)
@@ -109,6 +116,7 @@ func (s *ExtensionsPublicTestSuite) TestList() {
 					item("acme.greet", types.ExtensionEndpoint, m, "v0.4.0", "h1:ext="),
 					item("acme.tick", types.ExtensionReconciler, m, "v0.4.0", "h1:ext="),
 					item("acme.relay", types.ExtensionSink, m, "v0.4.0", "h1:ext="),
+					item("acme.store", types.ExtensionVault, m, "v0.4.0", "h1:ext="),
 				}, items[1:])
 			},
 		},

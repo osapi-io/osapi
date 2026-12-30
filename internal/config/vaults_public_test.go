@@ -23,7 +23,6 @@ package config_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -49,9 +48,9 @@ func TestVaultsPublicTestSuite(t *testing.T) {
 
 func (s *VaultsPublicTestSuite) SetupTest() {
 	vault.Register(vault.Define("store", "A store for the tests",
-		func(spec vault.Spec) error {
-			if slices.Contains(spec.Targets, "group:bad") {
-				return errors.New("bad targets")
+		func(cfg storeConfig) error {
+			if cfg.Address == "bad" {
+				return errors.Join(errors.New("bad address"), errors.New("bad zone"))
 			}
 
 			return nil
@@ -165,16 +164,22 @@ func (s *VaultsPublicTestSuite) TestVaultProblems() {
 			}},
 		},
 		{
-			name: "when the check of the type fails names the vault",
+			name: "when the check of the type fails gives each of its problems on the block",
 			specs: []vault.Spec{{
-				Name: "prod", Type: "store", Targets: []string{"group:bad"},
-				Config: map[string]any{"address": "a"},
+				Name: "prod", Type: "store", Config: map[string]any{"address": "bad"},
 			}},
-			want: []config.Problem{{
-				Rule:    config.RuleVault,
-				Key:     "controller.secrets.vaults[0]",
-				Message: `vault "prod": bad targets`,
-			}},
+			want: []config.Problem{
+				{
+					Rule:    config.RuleVault,
+					Key:     "controller.secrets.vaults[0].config",
+					Message: "bad address",
+				},
+				{
+					Rule:    config.RuleVault,
+					Key:     "controller.secrets.vaults[0].config",
+					Message: "bad zone",
+				},
+			},
 		},
 		{
 			name:  "when a vault has no valid name it is a value problem",

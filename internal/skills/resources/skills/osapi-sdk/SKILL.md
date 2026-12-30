@@ -135,6 +135,12 @@ each one:
   the audit log. `Define` takes a check of the config block and `open`, which
   gives the `Sender` of one sink, with `Send(ctx, batch)` of `Entry` values.
 
+- `github.com/osapi-io/osapi/pkg/sdk/extension/vault`: the kit of a vault type,
+  a backend of the secrets of the fleet. `Define` takes a check of the config
+  block and `open`, which gives the `Vault` of one vault: `Get`, `Meta`, `Put`,
+  `Delete` and `List` of a key. `ErrNotFound` is a key that is not there, and
+  `Actor(ctx)` is who changed it.
+
 - `github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest`: `Check(t, b)`
   fails a test with each problem of a behavior, and `Problems(b)` returns them.
   `ReadsThroughRunCmd(m)` makes the mock `Exec` of a test answer each read of

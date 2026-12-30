@@ -51,6 +51,7 @@ describe("partOf", () => {
       undefined,
     ],
     ["a sink type", { name: "acme.relay", kind: "sink" }, "/audit"],
+    ["a vault type", { name: "acme.store", kind: "vault" }, "/secrets"],
     ["a gohai collector", { name: "acme.raid", kind: "collector" }, undefined],
   ])("%s", (_, e, want) => {
     expect(partOf(item(e), catalog)).toBe(want);
