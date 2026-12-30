@@ -32,6 +32,10 @@ const storageFile = "file"
 var Defaults = config.NATS{
 	// One replica, for the one embedded server. A cluster sets 3.
 	Replicas: 1,
+	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
+	// map sets no limit until the lab measures the use of the component
+	// (ADR 0050).
+	Resources: config.Resources{GOMEMLimitPercent: 90},
 	Server: config.NATSServer{
 		Host:      "localhost",
 		Port:      4222,

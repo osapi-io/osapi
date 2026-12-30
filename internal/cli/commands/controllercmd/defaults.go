@@ -29,7 +29,11 @@ import (
 // controller start owns: a key that the config file and the environment do
 // not set takes its value from here. osapi config default get prints them.
 var Defaults = config.Controller{
-	Client: config.Client{URL: "https://localhost:8080", Timeout: "10m"},
+	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
+	// map sets no limit until the lab measures the use of the component
+	// (ADR 0050).
+	Resources: config.Resources{GOMEMLimitPercent: 90},
+	Client:    config.Client{URL: "https://localhost:8080", Timeout: "10m"},
 	API: config.APIServer{
 		Port:       8080,
 		JobTimeout: "30s",

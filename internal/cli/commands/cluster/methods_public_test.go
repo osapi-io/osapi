@@ -4462,6 +4462,26 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name: "when the map of resources of a host has a directive that is not a resource directive, " +
+				"it is a problem of its key, and a map of resource directives is not",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+				"  - address: 192.0.2.10\n    roles: [nats, controller, agent]\n" +
+				"    config: {nats: {nats.resources.systemd: {MemoryHigh: 1G, CPUWeight: 100}}}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {agent: {agent.broker.resources.systemd: {ExecStart: /bin/sh}}}\n",
+			in: cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.Require().Len(out.Problems, 1)
+				s.Equal("192.0.2.11", out.Problems[0].Host)
+				s.Equal(clusterspec.RoleAgent, out.Problems[0].Component)
+				s.Equal(clusterspec.RuleSpec, out.Problems[0].Rule)
+				s.Equal("agent.broker.resources.systemd", out.Problems[0].Key)
+				s.Contains(out.Problems[0].Message,
+					"ExecStart is not a resource directive that osapi takes")
+			},
+		},
+		{
 			name: "when a host has config of a component that it does not run, it is a problem",
 			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
 				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +

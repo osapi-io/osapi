@@ -43,10 +43,14 @@ var Defaults = config.AgentConfig{
 		InactiveThreshold: "24h",
 	},
 	MaxJobs: 10,
-	Facts:   config.AgentFacts{Interval: "60s"},
-	Pending: config.AgentPending{RescueAfter: "90s"},
-	Exec:    config.AgentExec{Timeout: "10m"},
-	Broker:  config.AgentBroker{Runtime: "5m"},
+	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
+	// map sets no limit until the lab measures the use of the component
+	// (ADR 0050).
+	Resources: config.Resources{GOMEMLimitPercent: 90},
+	Facts:     config.AgentFacts{Interval: "60s"},
+	Pending:   config.AgentPending{RescueAfter: "90s"},
+	Exec:      config.AgentExec{Timeout: "10m"},
+	Broker:    config.AgentBroker{Runtime: "5m"},
 	Conditions: config.AgentConditions{
 		MemoryPressureThreshold: 90,
 		HighLoadMultiplier:      2.0,
