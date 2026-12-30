@@ -31,12 +31,21 @@ import (
 // the HostConfig of the container. Thus a new runtime adds a mapping and
 // no new input. An empty field sets no limit.
 type Limits struct {
-	Memory            string `json:"memory,omitempty"             validate:"omitempty,limit_size"               doc:"The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it"                prefix:"memory="`
-	MemoryReservation string `json:"memory_reservation,omitempty" validate:"omitempty,limit_size,limit_reserve" doc:"The memory that the kernel keeps for the workload when the host is short of memory, such as 256M"        prefix:"memory_reservation="`
-	CPUs              string `json:"cpus,omitempty"               validate:"omitempty,limit_cpus"               doc:"The most CPUs, such as 1.5, with at most two decimals"                                                   prefix:"cpus="`
-	CPUWeight         int    `json:"cpu_weight,omitempty"         validate:"omitempty,min=1,max=10000"          doc:"The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100"   prefix:"cpu_weight="`
-	Tasks             int    `json:"tasks,omitempty"              validate:"omitempty,min=1"                    doc:"The most processes and threads"                                                                          prefix:"tasks="`
-	IOWeight          int    `json:"io_weight,omitempty"          validate:"omitempty,min=1,max=10000"          doc:"The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100" prefix:"io_weight="`
+	// Memory is the most memory of the workload, such as 512M.
+	Memory string `json:"memory,omitempty" validate:"omitempty,limit_size" doc:"The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it" prefix:"memory="`
+	// MemoryReservation is the memory that the kernel keeps for the
+	// workload when the host is short of memory, such as 256M.
+	MemoryReservation string `json:"memory_reservation,omitempty" validate:"omitempty,limit_size,limit_reserve" doc:"The memory that the kernel keeps for the workload when the host is short of memory, such as 256M" prefix:"memory_reservation="`
+	// CPUs is the most CPUs of the workload, such as 1.5.
+	CPUs string `json:"cpus,omitempty" validate:"omitempty,limit_cpus" doc:"The most CPUs, such as 1.5, with at most two decimals" prefix:"cpus="`
+	// CPUWeight is the share of the CPU of the workload against the other
+	// workloads, from 1 to 10000.
+	CPUWeight int `json:"cpu_weight,omitempty" validate:"omitempty,min=1,max=10000" doc:"The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100" prefix:"cpu_weight="`
+	// Tasks is the most processes and threads of the workload.
+	Tasks int `json:"tasks,omitempty" validate:"omitempty,min=1" doc:"The most processes and threads" prefix:"tasks="`
+	// IOWeight is the share of the disks of the workload against the other
+	// workloads, from 1 to 10000.
+	IOWeight int `json:"io_weight,omitempty" validate:"omitempty,min=1,max=10000" doc:"The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100" prefix:"io_weight="`
 }
 
 // Systemd are the lines of l in the [Service] section of a unit, in the

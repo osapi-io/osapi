@@ -663,32 +663,32 @@ func All() []TypeSpec {
 	}, {
 		Doc: "Limits are the resource limits of a workload that a behavior deploys, such as a schedule or a container. They name no runtime: each provider maps them, a unit of systemd to its resource directives and docker to the HostConfig of the container. Thus a new runtime adds a mapping and no new input. An empty field sets no limit.",
 		Fields: []FieldSpec{{
-			Doc:  "",
+			Doc:  "Memory is the most memory of the workload, such as 512M.",
 			JSON: "memory",
 			Name: "Memory",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "MemoryReservation is the memory that the kernel keeps for the workload when the host is short of memory, such as 256M.",
 			JSON: "memory_reservation",
 			Name: "MemoryReservation",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "CPUs is the most CPUs of the workload, such as 1.5.",
 			JSON: "cpus",
 			Name: "CPUs",
 			Type: "string",
 		}, {
-			Doc:  "",
+			Doc:  "CPUWeight is the share of the CPU of the workload against the other workloads, from 1 to 10000.",
 			JSON: "cpu_weight",
 			Name: "CPUWeight",
 			Type: "int",
 		}, {
-			Doc:  "",
+			Doc:  "Tasks is the most processes and threads of the workload.",
 			JSON: "tasks",
 			Name: "Tasks",
 			Type: "int",
 		}, {
-			Doc:  "",
+			Doc:  "IOWeight is the share of the disks of the workload against the other workloads, from 1 to 10000.",
 			JSON: "io_weight",
 			Name: "IOWeight",
 			Type: "int",
