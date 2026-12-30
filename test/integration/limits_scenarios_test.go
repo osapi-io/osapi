@@ -23,8 +23,9 @@ package integration_test
 // limitsScenarios read the limits of a host in agent get (ADR 0050): the
 // directives of each component, the use of osapi.slice and the pressure of
 // the host, from its cgroup facts. A host with no cgroups, such as macOS,
-// has a reason and no table. A step with a skipIf has no checks, because
-// the run reads the skip only when the checks of its step hold.
+// has a reason and no table. Each host has the limit conditions that hold
+// on it. A step with a skipIf has no checks, because the run reads the skip
+// only when the checks of its step hold.
 func limitsScenarios() []scenario {
 	return []scenario{
 		{
@@ -94,6 +95,41 @@ func limitsScenarios() []scenario {
 					name:   "osapi.slice has its tasks, from pids.current",
 					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					checks: []check{{path: "limits.slice.tasks", op: "nonempty"}},
+				},
+			},
+		},
+		{
+			name: "agent list and agent get give the limit conditions of a host",
+			steps: []step{
+				{
+					name:    "read a Ready agent",
+					cli:     []string{"client", "agent", "list", "--json"},
+					checks:  []check{{path: "items[state=Ready].hostname", op: "nonempty"}},
+					capture: map[string]string{"agent": "items[state=Ready].hostname"},
+				},
+				{
+					name:   "a limit condition holds on the host",
+					cli:    []string{"client", "agent", "list", "--json"},
+					skipIf: &check{path: "items[hostname={agent}].limit_conditions", op: "absent"},
+				},
+				{
+					name: "agent list gives the component and the type of each condition",
+					cli:  []string{"client", "agent", "list", "--json"},
+					checks: []check{
+						{
+							path: "items[hostname={agent}].limit_conditions[*].component",
+							op:   "nonempty",
+						},
+						{path: "items[hostname={agent}].limit_conditions[*].type", op: "nonempty"},
+					},
+				},
+				{
+					name: "agent get gives the same conditions",
+					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					checks: []check{
+						{path: "limit_conditions[*].component", op: "nonempty"},
+						{path: "limit_conditions[*].type", op: "nonempty"},
+					},
 				},
 			},
 		},
