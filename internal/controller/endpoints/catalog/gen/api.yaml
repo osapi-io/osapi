@@ -756,6 +756,7 @@ components:
             - PutNodeUserPassword
             - PutSecret
             - RejectMachine
+            - ResumeClusterRollout
             - ResumeReconciler
             - RetryJobByID
             - RevokeBuildKey

@@ -204,6 +204,7 @@ func StatusOf(
 			if gs.State == GatePending && out.Gate == "" {
 				out.Gate = gs.ID
 			}
+			out.Resumable = out.Resumable || gs.State == GateDenied
 			bs.Gates = append(bs.Gates, gs)
 		}
 		for _, id := range b.Hosts {
@@ -216,6 +217,7 @@ func StatusOf(
 				hs.State = HostRunning
 			}
 			out.StateCounts[hs.State]++
+			out.Resumable = out.Resumable || hs.State == HostFailed || hs.State == HostHeld
 			bs.Hosts = append(bs.Hosts, hs)
 		}
 		out.Batches = append(out.Batches, bs)

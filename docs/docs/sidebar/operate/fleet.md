@@ -141,6 +141,43 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
 1. In operator mode, sign the NATS credentials again when the notes of the
    release say that a role has a new subject: `osapi nats auth operator update`.
 
+### Roll out a change in batches
+
+With no `rollout` block, `osapi cluster apply` changes each host at the same
+time. Give the cluster file a `rollout` block to change the hosts with only the
+role `agent` in batches: a canary first, then the rest, with an approval between
+them.
+
+```yaml
+rollout:
+  max_failures: 1
+  batches:
+    - size: 1
+      gates: [{ kind: approval }]
+    - size: 25%
+      gates: [{ kind: approval }]
+    - size: 100%
+```
+
+1. Check the file with `osapi cluster validate --file osapi-cluster.yaml`.
+1. Run `osapi cluster apply --file osapi-cluster.yaml`. The hosts of the plan
+   are `planned` in the output, and the run ends when the rollout waits at its
+   first gate. `next` of the output is the command that the rollout waits for.
+1. Read the rollout with `osapi client cluster rollout get`, or open Fleet >
+   Rollout in the UI.
+1. Approve the gate with `osapi client cluster rollout approve --id <id>`. The
+   canary gets the change. When it is done, the next batch waits at its gate.
+   Read the canary, then approve the next gate, or deny it with
+   `osapi client cluster rollout deny --id <id> --reason "<why>"`.
+1. When the failed hosts are more than `max_failures`, the rollout stops, and no
+   other host starts. Fix the cause that the `error` of each failed host names.
+   Then run `osapi client cluster rollout resume --revision <revision>`.
+
+A host whose agent is not in the registry one minute after its batch starts is
+held, not failed. Start its agent, and resume. The hosts of NATS and of the
+controller, and each new host, get the build over SSH before the batches, as
+with no rollout. A host that joins later waits for the next apply.
+
 ## Renew and revoke the NATS user of an agent
 
 In operator mode, the controller gives each agent its own NATS user, a JWT. With

@@ -197,12 +197,12 @@ const (
 		"internal/controller/endpoints/extension, TestSign of " +
 		"internal/controller/endpoints/build, and the tests of the approval list in " +
 		"internal/job/client"
-	skipRollout = "decides on a gate of the rollout of the Cluster spec, which only a spec with " +
+	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
 		"a host that has only an agent has: the spec of the suite's own server has one host, " +
 		"with each role"
 	// rolloutTests run the decisions through the routes and the handlers, and
 	// the gates, the batches and the budget in the Cluster reconciler.
-	rolloutTests = "TestRoutes and TestDecide of internal/controller/endpoints/cluster, and " +
+	rolloutTests = "TestRoutes, TestDecide and TestResume of internal/controller/endpoints/cluster, and " +
 		"TestReconcile of internal/reconcilers/cluster"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
@@ -228,6 +228,7 @@ var cliPolicies = map[string]cliPolicy{
 	"cluster reset":                  {skip: skipCluster, elsewhere: clusterTests},
 	"client cluster rollout approve": {skip: skipRollout, elsewhere: rolloutTests},
 	"client cluster rollout deny":    {skip: skipRollout, elsewhere: rolloutTests},
+	"client cluster rollout resume":  {skip: skipRollout, elsewhere: rolloutTests},
 	"dsl behavior create":            {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl endpoint create":            {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl command create":             {skip: skipScaffold, elsewhere: scaffoldChecks},

@@ -176,6 +176,10 @@ type ClusterRolloutStatus struct {
 	// The count of failed hosts that the rollout allows. One more stops it.
 	MaxFailures int `json:"max_failures"`
 
+	// Whether the rollout has a failed host, a held host or a denied gate, which a
+	// resume retries.
+	Resumable bool `json:"resumable,omitempty"`
+
 	// The revision of the spec whose plan the rollout follows, which a resume
 	// names. 0 with no plan.
 	Revision int `json:"revision"`

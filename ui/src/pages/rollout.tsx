@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
 import { useStatus } from "@/hooks/use-status";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
+import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
@@ -14,7 +16,10 @@ import type {
   ClusterHostStatus,
   ClusterRolloutStatus,
 } from "@/sdk/gen/schemas";
-import { getClusterRollout } from "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
+import {
+  getClusterRollout,
+  resumeClusterRollout,
+} from "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
 
 /** Batch is one batch of the rollout: its state, its gates and its hosts. */
 function Batch({ batch }: { batch: ClusterBatchStatus }) {
@@ -81,10 +86,12 @@ function Batch({ batch }: { batch: ClusterBatchStatus }) {
  * RolloutPage is the rollout of the Cluster spec at /rollout, as osapi client
  * cluster rollout get prints it: the state, the failures against the budget,
  * each batch with its gates and its hosts, and the gate that waits, with
- * Approve and Deny for a role that may decide.
+ * Approve and Deny for a role that may decide. Resume, which asks first,
+ * retries the failed and the held hosts, and puts a denied gate back.
  */
 export function RolloutPage() {
   const { canCall } = useAuth();
+  const [actionError, setActionError] = useState<string | null>(null);
   const rollout = usePolling(
     async () =>
       unwrap<ClusterRolloutStatus>(
@@ -105,6 +112,40 @@ export function RolloutPage() {
   );
   const gate = pending?.gates?.find((g) => g.id === r?.gate);
   const counts = Object.entries(r?.state_counts ?? {});
+  const resume = async () => {
+    setActionError(null);
+    try {
+      const res = await resumeClusterRollout(r?.revision ?? 0);
+      if (res.status !== 204) {
+        setActionError(
+          (res.data as { error?: string } | undefined)?.error ??
+            "Failed to resume the rollout",
+        );
+        return;
+      }
+      await rollout.refresh();
+    } catch (e) {
+      setActionError(
+        e instanceof Error ? e.message : "Failed to resume the rollout",
+      );
+    }
+  };
+  const actions: Action[] =
+    r?.resumable && canCall("ResumeClusterRollout")
+      ? [
+          {
+            label: "Resume",
+            primary: true,
+            onSelect: resume,
+            confirm: {
+              title: `Resume revision ${r.revision}`,
+              message:
+                "Retry each failed and each held host, and put a denied gate back to pending?",
+              confirmLabel: "Resume",
+            },
+          },
+        ]
+      : [];
 
   return (
     <DetailPage
@@ -127,8 +168,10 @@ export function RolloutPage() {
           </p>
         )
       }
+      actions={actions.length > 0 && <ActionButtons actions={actions} />}
       loading={rollout.loading}
       error={rollout.error}
+      actionError={actionError}
       onRetry={rollout.refresh}
       raw={r}
       tabs={

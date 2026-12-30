@@ -437,3 +437,71 @@ export const denyClusterGate = async (id: string,
 );}
 
 
+export type resumeClusterRolloutResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resumeClusterRolloutResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type resumeClusterRolloutResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type resumeClusterRolloutResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type resumeClusterRolloutResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type resumeClusterRolloutResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type resumeClusterRolloutResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type resumeClusterRolloutResponseSuccess = (resumeClusterRolloutResponse204) & {
+  headers: Headers;
+};
+export type resumeClusterRolloutResponseError = (resumeClusterRolloutResponse400 | resumeClusterRolloutResponse401 | resumeClusterRolloutResponse403 | resumeClusterRolloutResponse409 | resumeClusterRolloutResponse500 | resumeClusterRolloutResponse503) & {
+  headers: Headers;
+};
+
+export type resumeClusterRolloutResponse = (resumeClusterRolloutResponseSuccess | resumeClusterRolloutResponseError)
+
+export const getResumeClusterRolloutUrl = (revision: number,) => {
+
+
+
+
+  return `/api/cluster/rollout/${revision}/resume`
+}
+
+/**
+ * Puts each failed and each held host of the rollout of the revision back in its batch, and each denied gate back to pending. The Cluster reconciler then updates those hosts again, and the rollout goes on. A batch that started stays started. A revision that is not the one of the rollout, and a rollout with no failed host, no held host and no denied gate, are a 409.
+ * @summary Resume the rollout of the Cluster spec
+ */
+export const resumeClusterRollout = async (revision: number, options?: Parameters<typeof apiFetch>[1]): Promise<resumeClusterRolloutResponse> => {
+
+  return apiFetch<resumeClusterRolloutResponse>(getResumeClusterRolloutUrl(revision),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+

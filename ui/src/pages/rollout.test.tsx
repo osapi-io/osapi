@@ -63,6 +63,10 @@ let rollout: ClusterRolloutStatus;
 const path = "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
 const real = await import(path);
 const approveClusterGate = mock(async () => ({ status: 204, data: undefined }));
+const resumeClusterRollout = mock(async (_revision: number) => ({
+  status: 204,
+  data: undefined,
+}));
 const denyClusterGate = mock(
   async (_id: string, _body: { reason: string }) => ({
     status: 204,
@@ -74,6 +78,7 @@ void mock.module(path, () => ({
   getClusterRollout: async () => ({ status: 200, data: rollout }),
   approveClusterGate,
   denyClusterGate,
+  resumeClusterRollout,
 }));
 
 const { RolloutPage } = await import("@/pages/rollout");
@@ -101,6 +106,7 @@ describe("RolloutPage", () => {
   beforeEach(() => {
     approveClusterGate.mockClear();
     denyClusterGate.mockClear();
+    resumeClusterRollout.mockClear();
     rollout = waiting;
   });
 
@@ -165,6 +171,30 @@ describe("RolloutPage", () => {
         "the rollout has no pending gate with the ID 7-2",
       ),
     ).toBeDefined();
+  });
+
+  test("an admin resumes a rollout with a failed host, after a question", async () => {
+    allowed = [...admin, "ResumeClusterRollout"];
+    rollout = {
+      ...waiting,
+      state: "stopped",
+      gate: undefined,
+      resumable: true,
+    };
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+    expect(await screen.findByText("Resume revision 7")).toBeDefined();
+    const confirm = screen.getAllByRole("button", { name: "Resume" });
+    fireEvent.click(confirm[confirm.length - 1]);
+    await waitFor(() => expect(resumeClusterRollout).toHaveBeenCalledTimes(1));
+    expect(resumeClusterRollout.mock.calls[0]).toEqual([7]);
+  });
+
+  test("a rollout with nothing to retry has no Resume", async () => {
+    allowed = [...admin, "ResumeClusterRollout"];
+    renderPage();
+    await screen.findByText("Batch 2 waits for an approval");
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
   });
 
   test("a spec with no plan says so", async () => {

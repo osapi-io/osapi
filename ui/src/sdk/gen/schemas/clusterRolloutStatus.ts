@@ -17,6 +17,8 @@ export interface ClusterRolloutStatus {
   gate?: string;
   /** The count of failed hosts that the rollout allows. One more stops it. */
   max_failures: number;
+  /** Whether the rollout has a failed host, a held host or a denied gate, which a resume retries. */
+  resumable?: boolean;
   /** The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan. */
   revision: number;
   state: RolloutState;

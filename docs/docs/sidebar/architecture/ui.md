@@ -147,14 +147,14 @@ see what a control does before they point at it:
 
 The routes are in `ui/src/App.tsx`. The side bar has the pages in groups:
 
-| Group       | Pages                             |
-| ----------- | --------------------------------- |
-| Overview    | Dashboard                         |
-| Fleet       | Agents, Extensions, Admission     |
-| Work        | Jobs, Plans, Reconcilers          |
-| Catalog     | Behaviors, each extension group   |
-| Security    | Audit Log, Roles, Crypto, Secrets |
-| Diagnostics | Traces                            |
+| Group       | Pages                                  |
+| ----------- | -------------------------------------- |
+| Overview    | Dashboard                              |
+| Fleet       | Agents, Extensions, Admission, Rollout |
+| Work        | Jobs, Plans, Reconcilers               |
+| Catalog     | Behaviors, each extension group        |
+| Security    | Audit Log, Roles, Crypto, Secrets      |
+| Diagnostics | Traces                                 |
 
 The Catalog group has a link for each endpoint group of an extension, from
 `endpoints` of the catalog, with the title of the group. Thus a group that an
@@ -603,6 +603,32 @@ that a release adds shows with no change to the UI.
 The page needs `reconciler:read`. Pause, Resume and Run need `reconciler:write`,
 which only the admin role has. A role without it sees the page with no button.
 [Reconcilers](../development/reconcilers.md) tells what a reconciler is.
+
+### Rollout (`/rollout`)
+
+The rollout of the Cluster spec, as
+[`osapi client cluster rollout get`](../usage/cli/client/cluster/rollout/get.md)
+prints it, read again every 10 seconds. The `rollout` block of the cluster file
+of `osapi cluster apply` makes it.
+
+- The status beside the title is the state of the rollout: `none`, `running`,
+  `waiting`, `stopped` or `done`. The line under it has the revision, the failed
+  hosts of `max_failures`, and the count of the hosts in each state.
+- **Batches** has a section for each batch, with its state, its start, its gates
+  and a table of its hosts: the state, the host with a link to its agent, the
+  error of a failed or a held host, and when the host ended. **Raw** shows the
+  JSON that the API returned.
+- Above the batches, a card has the gate that waits for an admin, with Approve
+  and Deny. Deny asks for a reason. Approve starts the batch, and Deny stops the
+  rollout.
+- The header has Resume when a host is failed or held, or a gate is denied.
+  Resume asks first. It retries those hosts, and puts a denied gate back to
+  pending.
+
+The page needs `cluster:read`. Approve, Deny and Resume need `cluster:write`,
+which only the admin role has. The page of the `cluster` reconciler has a link
+to the page, and the page of an agent of the plan has a row Rollout with its
+batch and its state.
 
 ### Roles (`/roles`)
 

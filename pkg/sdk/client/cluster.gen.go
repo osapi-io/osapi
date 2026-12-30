@@ -108,3 +108,21 @@ func (s *ClusterService) Deny(
 ) error {
 	return sendEmpty(ctx, s.client, http.MethodPost, "/api/cluster/rollout/"+url.PathEscape(input.ID)+"/deny", nil, input)
 }
+
+// Resume is the operation ResumeClusterRollout: resume the rollout of the
+// Cluster spec.
+//
+// Puts each failed and each held host of the rollout of the revision back in
+// its batch, and each denied gate back to pending. The Cluster reconciler then
+// updates those hosts again, and the rollout goes on. A batch that started
+// stays started. A revision that is not the one of the rollout, and a rollout
+// with no failed host, no held host and no denied gate, are a 409.
+//
+// It sends POST /api/cluster/rollout/{revision}/resume, and needs the
+// permission cluster:write.
+func (s *ClusterService) Resume(
+	ctx context.Context,
+	revision int,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/cluster/rollout/"+strconv.Itoa(revision)+"/resume", nil, nil)
+}

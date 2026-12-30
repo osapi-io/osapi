@@ -49,8 +49,22 @@ type ApplyOutput struct {
 	// Dropped are the hosts that the spec had and that the file does not
 	// have.
 	Dropped []DroppedHost `json:"dropped,omitempty" doc:"The hosts that the Cluster spec had, that the file does not have, and that the controller still admits. Each one keeps osapi. Its line, in the hosts of the file, removes it." label:"Dropped hosts, which keep osapi" table:"blocks"`
+	// Rollout is the rollout of the spec at the end of the wait, for a spec
+	// with a plan.
+	Rollout *RolloutResult `json:"rollout,omitempty" doc:"The rollout of the plan of the spec, at the end of the wait: its state, the gate that waits for an admin, the failures, the failures that it allows, and the command that it waits for." label:"Rollout"`
 	// Removed are the binaries that the run removed from the object store.
 	Removed []string `json:"removed,omitempty" doc:"The binaries of osapi, osapi-<version>-<os>-<arch>, that the run removed from the object store before its uploads: the Cluster spec on the controller did not name them, so no host moves to them, and the run did not upload them. A file with another name stays." label:"Removed binaries"`
+}
+
+// RolloutResult is the rollout of the spec that apply wrote, at the end of
+// its wait, and the command that it waits for.
+type RolloutResult struct {
+	Revision    int    `json:"revision"`
+	State       string `json:"state"          render:"status"`
+	Gate        string `json:"gate,omitempty"                 doc:"The gate that waits for an admin."                                                                          none:"none"`
+	Failures    int    `json:"failures"`
+	MaxFailures int    `json:"max_failures"                                                                                                                                                label:"Max failures"`
+	Next        string `json:"next,omitempty"                 doc:"The command that the rollout waits for: an approval of its gate, or a resume of its failed and held hosts." none:"none"`
 }
 
 // BinaryResult is the binary of osapi for one platform of the run, and

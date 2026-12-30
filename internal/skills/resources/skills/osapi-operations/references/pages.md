@@ -38,6 +38,7 @@ the flags of this build.
 - [`osapi client cluster rollout approve`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/rollout/approve)
 - [`osapi client cluster rollout deny`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/rollout/deny)
 - [`osapi client cluster rollout get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/rollout/get)
+- [`osapi client cluster rollout resume`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/rollout/resume)
 - [`osapi client cluster update`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/cluster/update)
 - [`osapi client extension approval approve`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/approve)
 - [`osapi client extension approval deny`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/extension/approval/deny)

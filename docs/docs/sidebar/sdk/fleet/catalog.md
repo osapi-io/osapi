@@ -299,9 +299,9 @@ A `string`, one of `AdmitMachine`, `ApproveClusterGate`, `ApproveExtension`,
 `PutNodeInterfaceRoute`, `PutNodeNtp`, `PutNodePackageUpdates`,
 `PutNodeSchedule`, `PutNodeService`, `PutNodeSysctl`, `PutNodeTimezone`,
 `PutNodeUser`, `PutNodeUserPassword`, `PutSecret`, `RejectMachine`,
-`ResumeReconciler`, `RetryJobByID`, `RevokeBuildKey`, `RevokeMachine`,
-`RotateBuildKey`, `RotatePKIKey`, `RotatePKINATSCert`, `RunReconciler`,
-`SignBuild`, `UndrainAgent`.
+`ResumeClusterRollout`, `ResumeReconciler`, `RetryJobByID`, `RevokeBuildKey`,
+`RevokeMachine`, `RotateBuildKey`, `RotatePKIKey`, `RotatePKINATSCert`,
+`RunReconciler`, `SignBuild`, `UndrainAgent`.
 
 ### Permission
 

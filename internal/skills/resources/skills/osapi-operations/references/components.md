@@ -444,12 +444,21 @@ no other host starts:
 osapi client cluster rollout get --json                   # each batch, gate and host
 osapi client cluster rollout approve --id 7-2 --json      # open the pending gate
 osapi client cluster rollout deny --id 7-2 --reason "the canary logs errors" --json
+osapi client cluster rollout resume --revision 7 --json   # retry the failed and held hosts
 ```
 
 `state` of the rollout is `none`, `running`, `waiting` (a gate is pending, and
 `gate` has its ID), `stopped` or `done`. A gate is `waiting`, `pending`,
 `approved` or `denied`. Read the `error` of each failed host before an approval.
-Only an admin decides on a gate, and the API audits each decision.
+Only an admin decides on a gate, and the API audits each decision. `resumable`
+is true when a host is `failed` or `held`, or a gate is denied: fix the cause,
+start the agent of a held host, then resume. A resume puts those hosts back in
+their batch and a denied gate back to `pending`. Apply waits while the rollout
+runs, and ends when it is `waiting`, `stopped` or `done`: `rollout` of its
+output has the state and `next`, the command that the rollout waits for. A
+rollout that stopped exits 1. The health check `rollout` is `waiting` or
+`error` then, and `osapi_cluster_rollout_hosts` counts the hosts in each
+state.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:

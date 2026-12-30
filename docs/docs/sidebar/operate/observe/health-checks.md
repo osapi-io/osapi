@@ -111,6 +111,20 @@ error of a reconciler. `osapi client reconciler get --name cluster` shows that,
 with the result of each key. The readiness probe does not read this check, so a
 reconciler with an error does not stop the traffic to the controller.
 
+The check `rollout` is the state of the rollout of the Cluster spec, which
+[`osapi client cluster rollout get`](../../usage/cli/client/cluster/rollout/get.md)
+prints. A controller with no bucket for the spec has no such check:
+
+| Status    | Meaning                                                       | Overall status |
+| --------- | ------------------------------------------------------------- | -------------- |
+| `ok`      | The spec has no plan, or its rollout runs or is done          | No change      |
+| `waiting` | A gate of the next batch waits for an admin                   | No change      |
+| `error`   | The rollout stopped, or the spec or its record cannot be read | `degraded`     |
+
+Its `error` has the revision, and the ID of the gate or the count of the
+failures, such as `revision 7 waits for the approval of gate 7-2`. It does not
+have the reason of a denial.
+
 ## The timeline of a component
 
 Each controller and each NATS server writes the events of its own process to the

@@ -296,6 +296,12 @@ func Services() []ServiceSpec {
 			Input:      "ClusterDenyInput",
 			Name:       "Deny",
 			Permission: "cluster:write",
+		}, {
+			Doc:        "Resume the rollout of the Cluster spec",
+			Examples:   1,
+			HTTP:       "POST /api/cluster/rollout/{revision}/resume",
+			Name:       "Resume",
+			Permission: "cluster:write",
 		}},
 		Name: "Cluster",
 		Node: false,

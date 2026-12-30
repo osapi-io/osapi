@@ -118,6 +118,24 @@ var clusterDenyCmd = &cobra.Command{
 	Use:   "deny",
 }
 
+var clusterResumeCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster rollout resume --revision 7\n\x1b[38;2;103;234;147m✓\x1b[0m 0 resumed\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"result\":\"resumed\",\"revision\":\"0\"}\n```",
+		command.SubKey:     "rollout",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster rollout resume --revision 7",
+	Long:    "Retries only the failed and the held hosts of the stored plan, and puts a\ndenied gate back to pending. Fix the cause that the error of each failed\nhost names, and start the agent of each held host, first.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		revision, _ := cmd.Flags().GetInt("revision")
+
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "resume", cluster.ResumeInput{Revision: revision})
+	},
+	Short: "Resume the rollout of the Cluster spec",
+	Use:   "resume",
+}
+
 func init() {
 	clusterUpdateCmd.Flags().Int("revision", 0, "The revision that the writer read, 0 when the controller has no spec. A different revision is 409")
 	clusterUpdateCmd.Flags().String("file", "", "Path to the local file with the spec, as YAML or JSON")
@@ -130,5 +148,7 @@ func init() {
 	_ = clusterDenyCmd.MarkFlagRequired("id")
 	clusterDenyCmd.Flags().String("reason", "", "Why the gate is denied, which the rollout shows")
 	_ = clusterDenyCmd.MarkFlagRequired("reason")
-	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd, clusterRolloutCmd, clusterApproveCmd, clusterDenyCmd)
+	clusterResumeCmd.Flags().Int("revision", 0, "The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409")
+	_ = clusterResumeCmd.MarkFlagRequired("revision")
+	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd, clusterRolloutCmd, clusterApproveCmd, clusterDenyCmd, clusterResumeCmd)
 }

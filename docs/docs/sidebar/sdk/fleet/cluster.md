@@ -11,14 +11,15 @@ which the Cluster reconciler makes true on each host.
 
 ## Methods
 
-| Method                                   | Returns                           | Permission      | Description                          |
-| ---------------------------------------- | --------------------------------- | --------------- | ------------------------------------ |
-| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`        | `cluster:read`  | Get the Cluster spec.                |
-| [`Delete(ctx, revision)`](#delete)       | `error`                           | `cluster:write` | Delete the Cluster spec.             |
-| [`Rollout(ctx)`](#rollout)               | `*Response[ClusterRolloutStatus]` | `cluster:read`  | Get the rollout of the Cluster spec. |
-| [`Approve(ctx, id)`](#approve)           | `error`                           | `cluster:write` | Approve a gate of the rollout.       |
-| [`Deny(ctx, input)`](#deny)              | `error`                           | `cluster:write` | Deny a gate of the rollout.          |
-| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]`  | `cluster:write` | Write the Cluster spec.              |
+| Method                                   | Returns                           | Permission      | Description                             |
+| ---------------------------------------- | --------------------------------- | --------------- | --------------------------------------- |
+| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`        | `cluster:read`  | Get the Cluster spec.                   |
+| [`Delete(ctx, revision)`](#delete)       | `error`                           | `cluster:write` | Delete the Cluster spec.                |
+| [`Rollout(ctx)`](#rollout)               | `*Response[ClusterRolloutStatus]` | `cluster:read`  | Get the rollout of the Cluster spec.    |
+| [`Approve(ctx, id)`](#approve)           | `error`                           | `cluster:write` | Approve a gate of the rollout.          |
+| [`Deny(ctx, input)`](#deny)              | `error`                           | `cluster:write` | Deny a gate of the rollout.             |
+| [`Resume(ctx, revision)`](#resume)       | `error`                           | `cluster:write` | Resume the rollout of the Cluster spec. |
+| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]`  | `cluster:write` | Write the Cluster spec.                 |
 
 ### Get
 
@@ -154,6 +155,34 @@ err := c.Cluster.Deny(ctx, client.ClusterDenyInput{
 	ID:     "7-2",
 	Reason: "the canary logs errors",
 })
+```
+
+### Resume
+
+```go
+func (s *ClusterService) Resume(
+	ctx context.Context,
+	revision int,
+) error
+```
+
+Resume the rollout of the Cluster spec.
+
+Puts each failed and each held host of the rollout of the revision back in its
+batch, and each denied gate back to pending. The Cluster reconciler then updates
+those hosts again, and the rollout goes on. A batch that started stays started.
+A revision that is not the one of the rollout, and a rollout with no failed
+host, no held host and no denied gate, are a 409.
+
+It sends `POST /api/cluster/rollout/{revision}/resume`, and needs the permission
+`cluster:write`.
+
+The examples of the method's definition:
+
+Resume the rollout of the Cluster spec, `go run cluster.go resume`:
+
+```go
+err := c.Cluster.Resume(ctx, 7)
 ```
 
 ### Update
@@ -295,6 +324,7 @@ A `string`, one of `waiting`, `pending`, `running`, `done`.
 | `Failures`    | `int`                  | The count of failed hosts.                                                                     |
 | `Gate`        | `string`               | The ID of the gate that waits for an admin, which approve and deny name.                       |
 | `MaxFailures` | `int`                  | The count of failed hosts that the rollout allows. One more stops it.                          |
+| `Resumable`   | `bool`                 | Whether the rollout has a failed host, a held host or a denied gate, which a resume retries.   |
 | `Revision`    | `int`                  | The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan. |
 | `State`       | `RolloutState`         |                                                                                                |
 | `StateCounts` | `map[string]int`       | The count of the hosts in each state.                                                          |

@@ -546,6 +546,7 @@ const (
 	OperationIDPutNodeUserPassword      OperationID = "PutNodeUserPassword"
 	OperationIDPutSecret                OperationID = "PutSecret"
 	OperationIDRejectMachine            OperationID = "RejectMachine"
+	OperationIDResumeClusterRollout     OperationID = "ResumeClusterRollout"
 	OperationIDResumeReconciler         OperationID = "ResumeReconciler"
 	OperationIDRetryJobByID             OperationID = "RetryJobByID"
 	OperationIDRevokeBuildKey           OperationID = "RevokeBuildKey"

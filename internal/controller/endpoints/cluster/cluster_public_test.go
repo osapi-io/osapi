@@ -231,6 +231,34 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantError: "the rollout has no pending gate with the ID 7-2",
 		},
 		{
+			name:   "when an admin resumes a rollout with nothing to resume, it is a 409",
+			method: http.MethodPost,
+			path:   "/api/cluster/rollout/7/resume",
+			token:  token(types.RoleAdmin),
+			setup: func() {
+				s.store.EXPECT().ChangeProgress(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						change func(*clusterspec.Progress) (bool, error),
+					) (clusterspec.Progress, error) {
+						p := clusterspec.Progress{Revision: 7}
+						_, err := change(&p)
+
+						return p, err
+					})
+			},
+			wantCode:  http.StatusConflict,
+			wantError: "the rollout has no failed host, no held host and no denied gate",
+		},
+		{
+			name:     "when a reader resumes a rollout, it is a 403",
+			method:   http.MethodPost,
+			path:     "/api/cluster/rollout/7/resume",
+			token:    token(types.RoleRead),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
 			name:   "when the controller has no spec, it is a 200 at revision 0",
 			method: http.MethodGet, path: "/api/cluster", token: token(types.RoleRead),
 			setup: func() {

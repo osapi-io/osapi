@@ -36,8 +36,16 @@ import (
 // tracerName is the tracer of the spans of the rollout.
 const tracerName = "osapi-cluster"
 
-// ErrNoGate is an ID that names no pending gate of an approval.
-var ErrNoGate = errors.New("the rollout has no pending gate with the ID")
+// The errors of a decision and of a resume.
+var (
+	// ErrNoGate is an ID that names no pending gate of an approval.
+	ErrNoGate = errors.New("the rollout has no pending gate with the ID")
+	// ErrStale is a resume of a revision that is not the one of the rollout.
+	ErrStale = errors.New("the rollout is of another revision than the one that the caller read")
+	// ErrNothing is a resume of a rollout with no failed host, no held host
+	// and no denied gate.
+	ErrNothing = errors.New("the rollout has no failed host, no held host and no denied gate")
+)
 
 // now is the clock of a decision. Tests replace it.
 var now = time.Now
@@ -136,6 +144,58 @@ func decide(
 		return struct{}{}, endpoint.Errorf(ErrNoGate, "%s %s: osapi client cluster rollout get "+
 			"shows the pending gate", err.Error(), id)
 	}
+
+	return struct{}{}, err
+}
+
+// Resume puts each failed and each held host of the rollout of the revision
+// of in back in its batch, and each denied gate back to pending, in a
+// cluster.rollout.resume span with the count of the hosts. A batch that
+// started stays started. Another revision is ErrStale, and a rollout with
+// nothing to resume ErrNothing. The API audits the request.
+func Resume(
+	ctx context.Context,
+	d Deps,
+	in ResumeInput,
+) (_ struct{}, err error) {
+	if d.Store == nil {
+		return struct{}{}, ErrOff
+	}
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.resume",
+		attribute.Int("osapi.cluster.revision", in.Revision))
+	hosts := 0
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.cluster.hosts", hosts))
+		err = opspan.End(span, err)
+	}()
+	_, err = d.Store.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
+		hosts = 0
+		if p.Revision != uint64(in.Revision) {
+			return false, ErrStale
+		}
+		changed := false
+		for id, end := range p.Hosts {
+			if end.State == clusterspec.HostFailed || end.State == clusterspec.HostHeld {
+				delete(p.Hosts, id)
+				hosts, changed = hosts+1, true
+			}
+		}
+		for i := range p.Batches {
+			for j, g := range p.Batches[i].Gates {
+				if g.State == clusterspec.GateDenied {
+					p.Batches[i].Gates[j] = clusterspec.GateProgress{
+						Kind: g.Kind, State: clusterspec.GatePending, At: now().UTC(),
+					}
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return false, ErrNothing
+		}
+
+		return true, nil
+	})
 
 	return struct{}{}, err
 }

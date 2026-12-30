@@ -200,4 +200,35 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.NotFound(ErrNoGate, "The rollout has no pending gate with the ID."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
 		),
+	endpoint.Post[ResumeInput, struct{}]("resume").
+		AdminOnly().
+		Fails("no revision", ResumeInput{}).
+		Fails("a negative revision", ResumeInput{Revision: -1}).
+		Status(http.StatusNoContent).
+		Handle(Resume).
+		Sub("rollout").
+		Key("revision").
+		Action("resume").
+		Says("resumed").
+		ID("ResumeClusterRollout").
+		Describe("Resume the rollout of the Cluster spec").
+		Explain("Puts each failed and each held host of the rollout of the revision back in "+
+			"its batch, and each denied gate back to pending. The Cluster reconciler then "+
+			"updates those hosts again, and the rollout goes on. A batch that started stays "+
+			"started. A revision that is not the one of the rollout, and a rollout with no "+
+			"failed host, no held host and no denied gate, are a 409.").
+		Returns("The rollout is resumed.").
+		Command("Resume the rollout of the Cluster spec",
+			"Retries only the failed and the held hosts of the stored plan, and puts a\n"+
+				"denied gate back to pending. Fix the cause that the error of each failed\n"+
+				"host names, and start the agent of each held host, first.").
+		Example("--revision 7").
+		NoCheck("the example resumes a rollout with a failed host, a held host or a denied "+
+			"gate, which only a spec with a host that has only an agent has").
+		Errors(
+			endpoint.Conflict(ErrStale, "The rollout is of another revision."),
+			endpoint.Conflict(ErrNothing, "The rollout has no failed host, no held host and "+
+				"no denied gate."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
 ))

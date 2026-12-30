@@ -278,6 +278,9 @@ components:
           description: The count of failed hosts that the rollout allows. One more stops it.
           example: 1
           type: integer
+        resumable:
+          description: Whether the rollout has a failed host, a held host or a denied gate, which a resume retries.
+          type: boolean
         revision:
           description: The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan.
           example: 7
@@ -820,6 +823,72 @@ paths:
             id: 7-2
             reason: the canary logs errors
       x-osapi-method: deny
+  /api/cluster/rollout/{revision}/resume:
+    post:
+      description: Puts each failed and each held host of the rollout of the revision back in its batch, and each denied gate back to pending. The Cluster reconciler then updates those hosts again, and the rollout goes on. A batch that started stays started. A revision that is not the one of the rollout, and a rollout with no failed host, no held host and no denied gate, are a 409.
+      operationId: ResumeClusterRollout
+      parameters:
+        - description: The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409.
+          in: path
+          name: revision
+          required: true
+          schema:
+            example: 7
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1
+      responses:
+        "204":
+          description: The rollout is resumed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The rollout has no failed host, no held host and no denied gate.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The config names no bucket for the spec.
+      security:
+        - BearerAuth:
+            - cluster:write
+      summary: Resume the rollout of the Cluster spec
+      tags:
+        - cluster
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Resume the rollout of the Cluster spec
+          input:
+            revision: 7
+      x-osapi-method: resume
 tags:
   - description: Read and write the Cluster spec, which the Cluster reconciler makes true on each host.
     name: cluster

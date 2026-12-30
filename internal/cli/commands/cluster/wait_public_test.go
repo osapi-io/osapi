@@ -120,9 +120,17 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 		// wantReads is how many times the reconciler was read. The clock of the
 		// test goes one minute at each look, so 5 minutes are 6 reads.
 		wantReads int
+		// rollouts are the answers of the rollout, whose last one repeats, 503
+		// for nil: with them, the spec has a plan of web-02.
+		rollouts []*client.ClusterRolloutStatus
 		// wantLate is the error of each late host, by its address.
 		wantLate map[string]string
-		wantErr  error
+		// wantErrors is the error of each host when it is not wantLate: a host
+		// of a rollout that ended has its error and is not late.
+		wantErrors map[string]string
+		// wantRollout is the rollout of the output.
+		wantRollout *cluster.RolloutResult
+		wantErr     error
 	}{
 		{
 			name:      "when each host that stays is done at the revision or a later one, it ends",
@@ -232,6 +240,79 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			wantErr: command.Fail(),
 		},
 		{
+			name:    "when the rollout waits at a gate, the wait ends and names the approval",
+			answers: []results{{"web-01": done}},
+			rollouts: []*client.ClusterRolloutStatus{
+				rolloutOf(client.RolloutStateWaiting, "3-2", client.HostStateWaiting, ""),
+			},
+			wantReads: 1,
+			wantRollout: &cluster.RolloutResult{
+				Revision: 3, State: "waiting", Gate: "3-2", MaxFailures: 1,
+				Next: "osapi client cluster rollout approve --id 3-2",
+			},
+		},
+		{
+			name:    "when the rollout runs, it waits for the hosts of the plan",
+			answers: []results{{"web-01": done}},
+			rollouts: []*client.ClusterRolloutStatus{
+				rolloutOf(client.RolloutStateRunning, "", client.HostStateRunning, ""),
+				nil,
+				rolloutOf(client.RolloutStateDone, "", client.HostStateDone, ""),
+			},
+			wantReads:   3,
+			wantRollout: &cluster.RolloutResult{Revision: 3, State: "done", MaxFailures: 1},
+		},
+		{
+			name:    "when the rollout stopped, the run fails, and each failed host has its error",
+			answers: []results{{"web-01": done}},
+			rollouts: []*client.ClusterRolloutStatus{
+				rolloutOf(
+					client.RolloutStateStopped,
+					"",
+					client.HostStateFailed,
+					"the job timed out",
+				),
+			},
+			wantReads:  1,
+			wantErrors: map[string]string{"192.0.2.11": "failed: the job timed out"},
+			wantRollout: &cluster.RolloutResult{
+				Revision: 3, State: "stopped", MaxFailures: 1,
+				Next: "osapi client cluster rollout resume --revision 3",
+			},
+			wantErr: command.Fail(),
+		},
+		{
+			name:    "when a held host ends the rollout, the run passes and names the resume",
+			answers: []results{{"web-01": done}},
+			rollouts: []*client.ClusterRolloutStatus{
+				rolloutOf(
+					client.RolloutStateDone,
+					"",
+					client.HostStateHeld,
+					"its agent was offline",
+				),
+			},
+			wantReads:  1,
+			wantErrors: map[string]string{"192.0.2.11": "held: its agent was offline"},
+			wantRollout: &cluster.RolloutResult{
+				Revision: 3, State: "done", MaxFailures: 1,
+				Next: "osapi client cluster rollout resume --revision 3",
+			},
+		},
+		{
+			name:    "when the rollout runs past 5 minutes with no end, the late hosts have the rollout",
+			answers: []results{{"web-01": done}},
+			rollouts: []*client.ClusterRolloutStatus{
+				rolloutOf(client.RolloutStateRunning, "", client.HostStateWaiting, ""),
+			},
+			wantReads: 6,
+			wantLate: map[string]string{
+				"192.0.2.11": "the rollout runs, and the host is waiting",
+			},
+			wantRollout: &cluster.RolloutResult{Revision: 3, State: "running", MaxFailures: 1},
+			wantErr:     command.Fail(),
+		},
+		{
 			name:    "when the context ends, it is the error",
 			answers: []results{nil},
 			stop:    true,
@@ -247,22 +328,35 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 
 				return clock
 			})
-			reads, down := 0, tc.down
+			reads, down, rolloutReads := 0, tc.down, 0
 			srv := httptest.NewServer(
 				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					var body any
 					w.Header().Set("Content-Type", "application/json")
-					if r.URL.Path == "/api/cluster" {
+					switch r.URL.Path {
+					case "/api/cluster":
 						if down--; down < 0 {
-							body = client.ClusterDetail{Revision: 3, Spec: client.ClusterSpec{
+							spec := client.ClusterSpec{
 								Hosts: []client.ClusterHost{
 									{Address: "192.0.2.10", MachineID: "web-01"},
 									{Address: "192.0.2.11", MachineID: "web-02"},
 									{Address: "192.0.2.12", MachineID: "web-03", Remove: true},
 								},
-							}}
+							}
+							if tc.rollouts != nil {
+								spec.Rollout = client.ClusterRollout{
+									MaxFailures: 1,
+									Batches:     []client.ClusterBatch{{Hosts: []string{"web-02"}}},
+								}
+							}
+							body = client.ClusterDetail{Revision: 3, Spec: spec}
 						}
-					} else {
+					case "/api/cluster/rollout":
+						if answer := tc.rollouts[min(rolloutReads, len(tc.rollouts)-1)]; answer != nil {
+							body = *answer
+						}
+						rolloutReads++
+					default:
 						s.Equal("/api/reconciler/cluster", r.URL.Path)
 						answer := tc.answers[min(reads, len(tc.answers)-1)]
 						reads++
@@ -300,13 +394,36 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 
 			s.ErrorIs(err, tc.wantErr)
 			s.Equal(tc.wantReads, reads)
-			for _, h := range out.Hosts {
-				s.Equal(tc.wantLate[h.Address], h.Error)
+			want := tc.wantLate
+			if tc.wantErrors != nil {
+				want = tc.wantErrors
 			}
+			for _, h := range out.Hosts {
+				s.Equal(want[h.Address], h.Error)
+			}
+			s.Equal(tc.wantRollout, out.Rollout)
 			wait := s.span("cluster.wait")
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.revision", 3))
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.late", len(tc.wantLate)))
 		})
+	}
+}
+
+// rolloutOf is a rollout of revision 3 in state, with a gate, whose one host,
+// web-02, is in host state with the error text.
+func rolloutOf(
+	state client.RolloutState,
+	gate string,
+	host client.HostState,
+	text string,
+) *client.ClusterRolloutStatus {
+	return &client.ClusterRolloutStatus{
+		Revision: 3, State: state, Gate: gate, MaxFailures: 1,
+		Resumable: host == client.HostStateFailed || host == client.HostStateHeld,
+		Batches: []client.ClusterBatchStatus{{
+			Number: 1,
+			Hosts:  []client.ClusterHostStatus{{MachineID: "web-02", State: host, Error: text}},
+		}},
 	}
 }
 

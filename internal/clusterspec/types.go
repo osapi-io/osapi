@@ -403,6 +403,7 @@ type Status struct {
 	MaxFailures int               `json:"max_failures"           doc:"The count of failed hosts that the rollout allows. One more stops it."                          example:"1"                       label:"Max failures"`
 	Gate        string            `json:"gate,omitempty"         doc:"The ID of the gate that waits for an admin, which approve and deny name."                       example:"7-2"                                          none:"none"`
 	StateCounts map[HostState]int `json:"state_counts,omitempty" doc:"The count of the hosts in each state."                                                                                            label:"Hosts"`
+	Resumable   bool              `json:"resumable,omitempty"    doc:"Whether the rollout has a failed host, a held host or a denied gate, which a resume retries."`
 	Batches     []BatchStatus     `json:"batches"                doc:"Each batch, in order."                                                                                                                                             empty:"The Cluster spec has no rollout." table:"sections"`
 }
 

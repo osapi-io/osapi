@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409.","in":"path","name":"revision","required":true,"schema":{"example":7,"minimum":1,"type":"integer"},"x-oapi-codegen-extra-tags":{"validate":"required,min=1"}}]}

@@ -1664,6 +1664,13 @@ const sidebar: SidebarsConfig = {
               className: "api-method post",
               key: "fleet-cluster-api-cluster-gen-api-deny-cluster-gate",
             },
+            {
+              type: "doc",
+              id: "gen/api/resume-cluster-rollout",
+              label: "Resume the rollout of the Cluster spec",
+              className: "api-method post",
+              key: "fleet-cluster-api-cluster-gen-api-resume-cluster-rollout",
+            },
           ],
         },
         {

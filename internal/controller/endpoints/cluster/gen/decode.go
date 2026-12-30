@@ -92,3 +92,18 @@ func decodeDeny(
 
 	return in, "", true
 }
+
+// decodeResume reads the resume method's input from the request.
+func decodeResume(
+	c *echo.Context,
+) (cluster.ResumeInput, string, bool) {
+	var in cluster.ResumeInput
+	if msg, ok := server.Param(c, "revision", &in.Revision); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

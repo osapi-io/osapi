@@ -126,6 +126,7 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 			validateFunc: func(st clusterspec.Status) {
 				s.Equal(clusterspec.RolloutWaiting, st.State)
 				s.Equal("7-2", st.Gate)
+				s.False(st.Resumable)
 				s.Equal(1, st.MaxFailures)
 				s.Equal(clusterspec.BatchDone, st.Batches[0].State)
 				s.Equal(clusterspec.BatchPending, st.Batches[1].State)
@@ -151,6 +152,7 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 			validateFunc: func(st clusterspec.Status) {
 				s.Equal(clusterspec.RolloutRunning, st.State)
 				s.Equal(1, st.Failures)
+				s.True(st.Resumable)
 				s.Equal(clusterspec.BatchRunning, st.Batches[1].State)
 				s.Equal("boom", st.Batches[1].Hosts[0].Error)
 				s.Equal(clusterspec.HostRunning, st.Batches[1].Hosts[1].State)
@@ -197,6 +199,7 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 				s.Equal(clusterspec.RolloutStopped, st.State)
 				s.Equal("not today", st.Batches[0].Gates[0].Reason)
 				s.Empty(st.Gate)
+				s.True(st.Resumable)
 			},
 		},
 	}

@@ -72,3 +72,9 @@ type DenyGateInput struct {
 type DenyGateRequest struct {
 	Reason string `json:"reason" validate:"required,min=1,max=1024" doc:"Why the gate is denied, which the rollout shows." example:"the canary logs errors"`
 }
+
+// ResumeInput is the revision of the rollout to resume, which the caller
+// read.
+type ResumeInput struct {
+	Revision int `json:"revision" in:"path" validate:"required,min=1" doc:"The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409." example:"7"`
+}

@@ -348,3 +348,100 @@ func (s *RolloutPublicTestSuite) TestDecide() {
 		})
 	}
 }
+
+func (s *RolloutPublicTestSuite) TestResume() {
+	at := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+	// stopped is the record of planned whose canary failed, whose second host
+	// is held and whose second gate was denied.
+	stopped := func() clusterspec.Progress {
+		p := pending(1)
+		p.Batches[0].Started = at
+		p.Batches[1].Gates[0] = clusterspec.GateProgress{
+			Kind: clusterspec.GateApproval, State: clusterspec.GateDenied, By: "bob", Reason: "no",
+		}
+		p.Hosts = map[string]clusterspec.HostEnd{
+			canaryID: {State: clusterspec.HostFailed, Error: "boom"},
+			restID:   {State: clusterspec.HostHeld},
+		}
+
+		return p
+	}
+	tests := []struct {
+		name         string
+		none         bool
+		record       clusterspec.Progress
+		revision     int
+		validateFunc func(error)
+	}{
+		{
+			name:     "when the rollout stopped, its failed and held hosts and its denied gate go back",
+			record:   stopped(),
+			revision: 7,
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Empty(s.stored.Hosts)
+				s.Equal(clusterspec.GateProgress{
+					Kind: clusterspec.GateApproval, State: clusterspec.GatePending, At: at,
+				}, s.stored.Batches[1].Gates[0])
+				s.Equal(at, s.stored.Batches[0].Started)
+				s.False(s.stored.Stopped())
+				s.Equal([]attribute.KeyValue{
+					attribute.Int("osapi.cluster.revision", 7),
+					attribute.Int("osapi.cluster.hosts", 2),
+				}, s.span("cluster.rollout.resume"))
+			},
+		},
+		{
+			name: "when a done host is in the record, it stays done",
+			record: func() clusterspec.Progress {
+				p := stopped()
+				p.Hosts[canaryID] = clusterspec.HostEnd{State: clusterspec.HostDone}
+
+				return p
+			}(),
+			revision: 7,
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]clusterspec.HostEnd{
+					canaryID: {State: clusterspec.HostDone},
+				}, s.stored.Hosts)
+			},
+		},
+		{
+			name:     "when the revision is not the one of the rollout, it is ErrStale",
+			record:   stopped(),
+			revision: 6,
+			validateFunc: func(err error) {
+				s.ErrorIs(err, cluster.ErrStale)
+			},
+		},
+		{
+			name:     "when the rollout has nothing to resume, it is ErrNothing",
+			record:   pending(0),
+			revision: 7,
+			validateFunc: func(err error) {
+				s.ErrorIs(err, cluster.ErrNothing)
+			},
+		},
+		{
+			name:         "when the controller keeps no spec, it is ErrOff",
+			none:         true,
+			revision:     7,
+			validateFunc: func(err error) { s.ErrorIs(err, cluster.ErrOff) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			d := cluster.Deps{Store: s.store}
+			if tc.none {
+				d = cluster.Deps{}
+			} else {
+				s.keep(tc.record)
+			}
+
+			_, err := cluster.Resume(s.ctx, d, cluster.ResumeInput{Revision: tc.revision})
+			tc.validateFunc(err)
+		})
+	}
+}

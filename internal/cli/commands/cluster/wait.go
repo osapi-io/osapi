@@ -50,7 +50,9 @@ var (
 )
 
 // waitHosts reads the Cluster reconciler until each host of the spec that stays
-// is done at the revision of out, or at a later one. The wait ends with
+// is done at the revision of out, or at a later one. A host of the plan of a
+// rollout waits only while the rollout runs, and out gets the rollout: a
+// rollout that stopped ends the wait with command.Fail. The wait ends with
 // command.Fail when no other host got there in hostsStall, when the revision
 // refuses each late host, and when the reconciler is paused. Each late host of
 // out then has its reason in Error. A read that fails does not end the wait: the
@@ -73,7 +75,7 @@ func waitHosts(
 		readErr := w.read(ctx)
 		switch {
 		case readErr == nil && len(w.late) == 0:
-			return nil
+			return w.end(out)
 		case ctx.Err() != nil:
 			return errors.Join(readErr, ctx.Err())
 		case readErr == nil && w.over:
@@ -112,6 +114,10 @@ type hostWait struct {
 	// over is whether the wait cannot change late: the revision refuses each
 	// late host, or the reconciler is paused.
 	over bool
+	// planned is whether the spec has a plan, and rollout is the rollout of
+	// the spec at the last read that had it.
+	planned bool
+	rollout *client.ClusterRolloutStatus
 }
 
 // read reads the hosts of the spec, one time, and the result of each host.
@@ -124,6 +130,7 @@ func (w *hostWait) read(
 			return err
 		}
 		w.hosts = spec.Data.Spec.Hosts
+		w.planned = len(spec.Data.Spec.Rollout.Batches) > 0
 	}
 	got, err := w.c.Reconciler.Get(ctx, clusterReconciler)
 	if err != nil {
@@ -133,8 +140,24 @@ func (w *hostWait) read(
 	for _, r := range got.Data.Results {
 		results[r.Key] = r
 	}
+	staged, err := w.readRollout(ctx)
+	if err != nil {
+		return err
+	}
 	w.late, w.over = map[string]string{}, true
 	for _, h := range w.hosts {
+		if st, ok := staged[h.MachineID]; ok {
+			// A host of the plan waits only while the rollout runs: a rollout
+			// that waits at a gate, stopped or is done ends the wait for it.
+			if w.rollout.State == client.RolloutStateRunning &&
+				(st.State == client.HostStateWaiting || st.State == client.HostStateRunning) {
+				w.late[h.Address], w.over = "the rollout runs, and the host is "+string(
+					st.State,
+				), false
+			}
+
+			continue
+		}
 		r := results[h.MachineID]
 		at := r.Revision >= w.revision
 		if h.Remove || at && r.Outcome == string(reconciler.OutcomeDone) {
@@ -257,6 +280,42 @@ func (w *readyWait) read(
 	return nil
 }
 
+// readRollout reads the rollout of a spec with a plan, and is each host of
+// its plan by machine ID. A spec with no plan reads none.
+func (w *hostWait) readRollout(
+	ctx context.Context,
+) (map[string]client.ClusterHostStatus, error) {
+	staged := map[string]client.ClusterHostStatus{}
+	if !w.planned {
+		return staged, nil
+	}
+	r, err := w.c.Cluster.Rollout(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w.rollout = &r.Data
+	for _, b := range r.Data.Batches {
+		for _, h := range b.Hosts {
+			staged[h.MachineID] = h
+		}
+	}
+
+	return staged, nil
+}
+
+// end gives out the rollout, and is the error of a wait in which each host is
+// done: command.Fail when the rollout stopped.
+func (w *hostWait) end(
+	out *ApplyOutput,
+) error {
+	w.summarize(out)
+	if w.rollout != nil && w.rollout.State == client.RolloutStateStopped {
+		return command.Fail()
+	}
+
+	return nil
+}
+
 // fail gives each late host of out its reason, and is the error of the run.
 func (w *hostWait) fail(
 	out *ApplyOutput,
@@ -264,6 +323,48 @@ func (w *hostWait) fail(
 	for i := range out.Hosts {
 		out.Hosts[i].Error = w.late[out.Hosts[i].Address]
 	}
+	w.summarize(out)
 
 	return command.Fail()
+}
+
+// summarize gives out the rollout of the last read, with what it waits for,
+// and each failed and each held host of out its state and its error.
+func (w *hostWait) summarize(
+	out *ApplyOutput,
+) {
+	r := w.rollout
+	if r == nil {
+		return
+	}
+	out.Rollout = &RolloutResult{
+		Revision: r.Revision, State: string(r.State), Gate: r.Gate,
+		Failures: r.Failures, MaxFailures: r.MaxFailures,
+	}
+	addresses := map[string]string{}
+	for _, h := range w.hosts {
+		addresses[h.MachineID] = h.Address
+	}
+	ended := map[string]string{}
+	for _, b := range r.Batches {
+		for _, h := range b.Hosts {
+			if h.State == client.HostStateFailed || h.State == client.HostStateHeld {
+				ended[addresses[h.MachineID]] = string(h.State) + ": " + h.Error
+			}
+		}
+	}
+	for i, h := range out.Hosts {
+		if why, ok := ended[h.Address]; ok {
+			out.Hosts[i].Error = why
+		}
+	}
+	switch {
+	case r.Gate != "":
+		out.Rollout.Next = "osapi client cluster rollout approve --id " + r.Gate
+	case r.Resumable:
+		out.Rollout.Next = fmt.Sprintf(
+			"osapi client cluster rollout resume --revision %d",
+			r.Revision,
+		)
+	}
 }

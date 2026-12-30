@@ -51,6 +51,12 @@ func Routes(
 			Permission: "cluster:write",
 			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "deny", cluster.Deny, decodeDeny),
 		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/cluster/rollout/:revision/resume",
+			Permission: "cluster:write",
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "resume", cluster.Resume, decodeResume),
+		},
 	}
 }
 

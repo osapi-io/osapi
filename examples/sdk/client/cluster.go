@@ -36,6 +36,7 @@ var examples = []struct {
 	{"rollout", "Get the rollout of the Cluster spec", runRollout},
 	{"approve", "Approve a gate of the rollout", runApprove},
 	{"deny", "Deny a gate of the rollout", runDeny},
+	{"resume", "Resume the rollout of the Cluster spec", runResume},
 }
 
 // runGet runs the example get: get the Cluster spec.
@@ -117,6 +118,19 @@ func runDeny(
 		ID:     "7-2",
 		Reason: "the canary logs errors",
 	}); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runResume runs the example resume: resume the rollout of the Cluster spec.
+func runResume(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Cluster.Resume(ctx, 7); err != nil {
 		return err
 	}
 	fmt.Println("done")
