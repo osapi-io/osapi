@@ -1850,3 +1850,49 @@ func Packages() []PackageSpec {
 		Synopsis: "Package sink is the kit of a sink type of the audit log: a receiver that the controller pushes each audit entry to, such as a webhook, a syslog server or an OTLP log receiver.",
 	}}
 }
+
+// Runtime is each package under runtime/, by name: what it is. Each is for
+// generated code only, so Packages does not list it.
+func Runtime() []PackageSpec {
+	return []PackageSpec{{
+		Doc:      "Package apicommand runs a command of a method of the API, as a generated\ngen/cli.go of a behavior or of an endpoint group calls it: it sends the\nrequest of the method, and gives the answer to the command layer to print.\nIt re-exports internal/controller/endpoint/command, which an extension\ncannot import. Its name is apicommand, not command, because the command\nlayer is the package command.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "apicommand",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/apicommand",
+		Synopsis: "Package apicommand runs a command of a method of the API, as a generated gen/cli.go of a behavior or of an endpoint group calls it: it sends the request of the method, and gives the answer to the command layer to print.",
+	}, {
+		Doc:      "Package command is the command layer of the CLI of osapi, as a generated\ngen/cli.go calls it: it registers the commands of a group, reads their\nflags and files, runs a local method, names the annotations of the\nreference page of a command and binds the flags of a process. It\nre-exports internal/cli/command, with the annotations of\ninternal/cli/reference and BindFlags of internal/config, which an\nextension cannot import.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "command",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command",
+		Synopsis: "Package command is the command layer of the CLI of osapi, as a generated gen/cli.go calls it: it registers the commands of a group, reads their flags and files, runs a local method, names the annotations of the reference page of a command and binds the flags of a process.",
+	}, {
+		Doc:      "Package commandtest runs a generated command line to its generated test,\ngen/cli_public_test.go, and records the request that the command sends.\nIt re-exports internal/behavior/command/commandtest, which an extension\ncannot import. It is a package of its own, so that a binary does not link\nthe code of the tests.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "commandtest",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/commandtest",
+		Synopsis: "Package commandtest runs a generated command line to its generated test, gen/cli_public_test.go, and records the request that the command sends.",
+	}, {
+		Doc:      "Package dispatch is the dispatch of a method of a behavior, as the\ngenerated code of a behavior calls it in gen/group.go: the handler that\nsends the method to its hosts as a job, the behavior that it finds by its\nname, the errors of a provider that the group maps to an answer, and the\nregistration of the group. It re-exports internal/behavior/dispatch, and\nthe names of internal/behavior and internal/job that the handler and the\ngroup use, which an extension cannot import.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "dispatch",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/dispatch",
+		Synopsis: "Package dispatch is the dispatch of a method of a behavior, as the generated code of a behavior calls it in gen/group.go: the handler that sends the method to its hosts as a job, the behavior that it finds by its name, the errors of a provider that the group maps to an answer, and the registration of the group.",
+	}, {
+		Doc:      "Package endpoint is the endpoint DSL of osapi, as the generated code calls\nit: the endpoint group of a behavior in gen/group.go, and the group of an\nendpoint group, which its routes and commands find by its name. It\nre-exports internal/controller/endpoint, which an extension cannot import.\n\nIt is for generated code only. An author writes a group with the endpoint\npackage of the kit. It has no promise of compatibility, because an\nextension generates its code again with the osapi that it pins, and the\nSDK catalog does not list it.",
+		Name:     "endpoint",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/endpoint",
+		Synopsis: "Package endpoint is the endpoint DSL of osapi, as the generated code calls it: the endpoint group of a behavior in gen/group.go, and the group of an endpoint group, which its routes and commands find by its name.",
+	}, {
+		Doc:      "Package extensiongen runs the generators of osapi on an extension module. It\nis the main of the program that osapi extension generate builds with the\nextension linked, because a generator sees only the parts that its own\nprogram links. It runs internal/behavior/gen/behaviorgen and\ninternal/controller/endpoint/gen/groupgen, which an extension cannot\nimport.\n\nIt is for generated code only: the main.go of that program calls Main. An\nauthor does not call it. It has no promise of compatibility, because an\nextension generates its code again with the osapi that it pins, and the\nSDK catalog does not list it.",
+		Name:     "extensiongen",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen",
+		Synopsis: "Package extensiongen runs the generators of osapi on an extension module.",
+	}, {
+		Doc:      "Package server is the route server of osapi, as the generated code of a\nbehavior or of an endpoint group calls it: the routes, the handlers and\nthe decoders of gen/api.go and gen/decode.go. It re-exports\ninternal/controller/endpoint/server, which an extension cannot import.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "server",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+		Synopsis: "Package server is the route server of osapi, as the generated code of a behavior or of an endpoint group calls it: the routes, the handlers and the decoders of gen/api.go and gen/decode.go.",
+	}, {
+		Doc:      "Package servertest serves the generated routes of a group to their\ngenerated test, gen/api_public_test.go, with a job client that answers as\neach case says. It re-exports internal/behavior/dispatch/servertest, which\nan extension cannot import. It is a package of its own, so that a binary\ndoes not link the code of the tests.\n\nIt is for generated code only. An author does not call it. It has no\npromise of compatibility, because an extension generates its code again\nwith the osapi that it pins, and the SDK catalog does not list it.",
+		Name:     "servertest",
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/servertest",
+		Synopsis: "Package servertest serves the generated routes of a group to their generated test, gen/api_public_test.go, with a job client that answers as each case says.",
+	}}
+}

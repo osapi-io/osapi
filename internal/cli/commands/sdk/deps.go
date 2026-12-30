@@ -35,4 +35,7 @@ type Deps struct {
 	// Packages are the packages of the extension kit, extension.Packages in
 	// the binary.
 	Packages func() []extension.PackageSpec
+	// Runtime are the packages of the kit for generated code only, which
+	// validate checks, extension.Runtime in the binary.
+	Runtime func() []extension.PackageSpec
 }

@@ -27,6 +27,15 @@ The rules:
   type, which holds or forwards to the internal one, as behavior.Behavior does,
   and run just generate. An alias of an internal type goes only in a package
   under runtime/, which is for generated code only.
+- `runtime`: Each package of the kit is in the catalog, or is under runtime/ and
+  its package doc says that it is for generated code only. The root, which holds
+  the catalog, and a mocks package are in neither. The catalog has no package
+  under runtime/ and no package whose doc says so. Thus an alias of an internal
+  type, which rule internal fails in the catalog, is only under runtime/. Fix:
+  Put a package that only generated code calls under pkg/sdk/extension/runtime/,
+  and say in its package doc that it is for generated code only. Take a package
+  that an author calls out of runtime/, and take those words out of its doc.
+  Then run just generate.
 
 ```bash
 osapi sdk validate

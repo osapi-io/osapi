@@ -44,7 +44,7 @@ const kitDocName = "packages.gen.go"
 
 // kitDocFile is pkg/sdk/extension/packages.gen.go: Packages, each package of
 // the kit under root with its doc and each exported name, its declaration and
-// its doc. osapi sdk list and get read it, as they read types.All. A root
+// its doc, and Runtime, each package under runtime/ with its doc. osapi sdk list and get read it, as they read types.All. A root
 // with no kit has none, as in a test of the other files. Each name has the
 // types of internal packages that its declaration names, and osapi sdk
 // validate fails on them: an extension cannot import them.
@@ -62,16 +62,21 @@ func kitDocFile(
 	if err != nil {
 		return nil, err
 	}
-	var specs []jen.Code
+	var specs, runtime []jen.Code
 	for _, p := range pkgs {
 		if len(p.Errors) > 0 {
 			return nil, p.Errors[0]
 		}
-		// The root holds the catalog, and mocks are for tests. runtime is
-		// for generated code only: an author does not call it, and its
-		// aliases name the internal types on purpose.
-		if p.PkgPath == module+"/"+kitDir || strings.HasSuffix(p.PkgPath, "/mocks") ||
-			strings.HasPrefix(p.PkgPath+"/", module+"/"+kitDir+"/runtime/") {
+		// The root holds the catalog, and mocks are for tests.
+		if p.PkgPath == module+"/"+kitDir || strings.HasSuffix(p.PkgPath, "/mocks") {
+			continue
+		}
+		// runtime is for generated code only: an author does not call it,
+		// and its aliases name the internal types on purpose. Thus it has
+		// no names, and osapi sdk validate checks only its place and its doc.
+		if strings.HasPrefix(p.PkgPath+"/", module+"/"+kitDir+"/runtime/") {
+			runtime = append(runtime, jen.Values(packageDict(p, packageDoc(p))))
+
 			continue
 		}
 		specs = append(specs, packageSpec(p))
@@ -81,6 +86,11 @@ func kitDocFile(
 	f.Comment("Packages is each package of the kit, by name: what it is and its names.")
 	f.Func().Id("Packages").Params().Index().Id("PackageSpec").Block(
 		jen.Return(jen.Index().Id("PackageSpec").Values(specs...)),
+	)
+	f.Comment("Runtime is each package under runtime/, by name: what it is. Each is for")
+	f.Comment("generated code only, so Packages does not list it.")
+	f.Func().Id("Runtime").Params().Index().Id("PackageSpec").Block(
+		jen.Return(jen.Index().Id("PackageSpec").Values(runtime...)),
 	)
 
 	return f, nil
@@ -93,8 +103,7 @@ const module = "github.com/osapi-io/osapi"
 func packageSpec(
 	p *packages.Package,
 ) jen.Code {
-	//nolint:errcheck // each file of p is in its fset
-	d, _ := doc.NewFromFiles(p.Fset, p.Syntax, p.PkgPath)
+	d := packageDoc(p)
 	qualify := types.RelativeTo(p.Types)
 	var names []jen.Code
 	// uses is the type that internalOf walks: of a type its fields and its
@@ -158,13 +167,34 @@ func packageSpec(
 		}
 	}
 
-	return jen.Values(jen.Dict{
+	spec := packageDict(p, d)
+	spec[jen.Id("Names")] = jen.Index().Id("NameSpec").Values(names...)
+
+	return jen.Values(spec)
+}
+
+// packageDoc is the doc of p, as go doc reads it.
+func packageDoc(
+	p *packages.Package,
+) *doc.Package {
+	//nolint:errcheck // each file of p is in its fset
+	d, _ := doc.NewFromFiles(p.Fset, p.Syntax, p.PkgPath)
+
+	return d
+}
+
+// packageDict is the fields of the PackageSpec of p that each package has:
+// its name, its path and its doc.
+func packageDict(
+	p *packages.Package,
+	d *doc.Package,
+) jen.Dict {
+	return jen.Dict{
 		jen.Id("Name"):     jen.Lit(p.Name),
 		jen.Id("Path"):     jen.Lit(p.PkgPath),
 		jen.Id("Synopsis"): jen.Lit(d.Synopsis(d.Doc)),
 		jen.Id("Doc"):      jen.Lit(strings.TrimSpace(d.Doc)),
-		jen.Id("Names"):    jen.Index().Id("NameSpec").Values(names...),
-	})
+	}
 }
 
 // valueDecl is the declaration of the var or the const obj, a const with

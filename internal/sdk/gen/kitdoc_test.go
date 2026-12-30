@@ -60,7 +60,8 @@ func (s *KitDocTestSuite) put(
 }
 
 // TestKitDocFile writes Packages from the packages of the kit, with the
-// internal types that each name names, which osapi sdk validate fails on.
+// internal types that each name names, which osapi sdk validate fails on, and
+// Runtime from the packages under runtime/.
 func (s *KitDocTestSuite) TestKitDocFile() {
 	tests := []struct {
 		name         string
@@ -116,12 +117,16 @@ type Step = func() error
 func Run() {}
 `)
 				s.put(kitDir+"/good/mocks/mocks.go", "package mocks\n")
-				s.put(kitDir+"/runtime/server/server.go", `package server
+				s.put(
+					kitDir+"/runtime/server/server.go",
+					`// Package server is for generated code only.
+package server
 
 import "github.com/osapi-io/osapi/internal/thing"
 
 type A = thing.T
-`)
+`,
+				)
 			},
 			validateFunc: func(text string, err error) {
 				s.Require().NoError(err)
@@ -146,7 +151,9 @@ type A = thing.T
 					s.Contains(text, want)
 				}
 				s.NotContains(text, "mocks")
-				s.NotContains(text, "runtime")
+				s.Contains(text, `Doc: "Package server is for generated code only.", `+
+					`Name: "server", Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server"`)
+				s.NotContains(text, `Name: "A"`)
 				s.NotContains(text, "Internal")
 			},
 		},

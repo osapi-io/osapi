@@ -163,11 +163,13 @@ just deps
   exception: it forwards to the internal DSLs, and its names are its own types.
   `osapi sdk validate` fails if a declaration of the kit names an internal type,
   and `go test ./cmd/` runs it. `pkg/sdk/extension/runtime/` is for generated
-  code only, so the check skips it, and it has no promise of compatibility. The generated code of each
-  built-in and each extension calls its packages, and each of them re-exports an
-  internal package, with aliases of internal types. `runtime/extensiongen` is
-  the main of the program of the generators, which the main.go that
-  `osapi extension generate` writes calls.
+  code only, so the check skips it, and it has no promise of compatibility. The
+  doc of each of its packages says that it is for generated code only, and
+  `osapi sdk validate` fails on a package of the kit in the wrong place. The
+  generated code of each built-in and each extension calls its packages, and
+  each of them re-exports an internal package, with aliases of internal types.
+  `runtime/extensiongen` is the main of the program of the generators, which the
+  main.go that `osapi extension generate` writes calls.
 - **`internal/` is all the code that makes osapi work:** the agent, the
   controller, the job system, configuration, telemetry and behaviors. No code
   outside this module imports it, so it can change freely.

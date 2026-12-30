@@ -149,7 +149,12 @@ const (
 	RuleClient  = "client"
 	// RuleInternal keeps each type of internal/ out of the API of the kit.
 	RuleInternal = "internal"
+	// RuleRuntime keeps the packages for generated code only under runtime/.
+	RuleRuntime = "runtime"
 )
+
+// runtimeDir is the directory of the kit for generated code only.
+const runtimeDir = "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/"
 
 // Checks are the rules that osapi sdk validate applies.
 var Checks = guide.Checks{
@@ -178,6 +183,25 @@ var Checks = guide.Checks{
 		Requires: "No exported name of a package of the catalog of the kit declares, aliases or uses a type of an internal package of osapi: in a field, a parameter, a result or an embedded type. An extension cannot import the type, and an alias puts it under the promise of the kit.",
 		Fix:      "Give the kit its own type, which holds or forwards to the internal one, as behavior.Behavior does, and run just generate. An alias of an internal type goes only in a package under runtime/, which is for generated code only.",
 	},
+	{
+		Rule:     RuleRuntime,
+		Requires: "Each package of the kit is in the catalog, or is under runtime/ and its package doc says that it is " + extension.GeneratedOnly + ". The root, which holds the catalog, and a mocks package are in neither. The catalog has no package under runtime/ and no package whose doc says so. Thus an alias of an internal type, which rule internal fails in the catalog, is only under runtime/.",
+		Fix:      "Put a package that only generated code calls under pkg/sdk/extension/runtime/, and say in its package doc that it is " + extension.GeneratedOnly + ". Take a package that an author calls out of runtime/, and take those words out of its doc. Then run just generate.",
+	},
+}
+
+// SDK is what Validate checks: the SDK's description of itself.
+type SDK struct {
+	// Types are the types for values, types.All.
+	Types []types.TypeSpec
+	// Services are the services of the client, client.Services.
+	Services []client.ServiceSpec
+	// Packages are the packages of the catalog of the kit,
+	// extension.Packages.
+	Packages []extension.PackageSpec
+	// Runtime are the packages of the kit for generated code only,
+	// extension.Runtime.
+	Runtime []extension.PackageSpec
 }
 
 // Problem is one thing of the SDK that breaks a rule of Checks.
@@ -193,12 +217,11 @@ type Problem struct {
 	Fix string `json:"fix" table:"-"`
 }
 
-// Validate is each problem of ts, ss and ps against Checks.
+// Validate is each problem of in against Checks.
 func Validate(
-	ts []types.TypeSpec,
-	ss []client.ServiceSpec,
-	ps []extension.PackageSpec,
+	in SDK,
 ) []Problem {
+	ts, ss, ps := in.Types, in.Services, in.Packages
 	var out []Problem
 	add := func(name, rule, msg string) {
 		out = append(out, Problem{Name: name, Rule: rule, Message: msg, Fix: Checks.Fix(rule)})
@@ -231,6 +254,21 @@ func Validate(
 					"it names "+t+", a type of an internal package",
 				)
 			}
+		}
+		if strings.HasPrefix(p.Path+"/", runtimeDir) {
+			add(p.Path, RuleRuntime, "the catalog lists a package under runtime/")
+		}
+		if strings.Contains(p.Doc, extension.GeneratedOnly) {
+			add(p.Path, RuleRuntime, "the catalog lists a package whose doc says it is "+
+				extension.GeneratedOnly)
+		}
+	}
+	for _, p := range in.Runtime {
+		if !strings.HasPrefix(p.Path+"/", runtimeDir) {
+			add(p.Path, RuleRuntime, "a package for generated code only is not under runtime/")
+		}
+		if !strings.Contains(p.Doc, extension.GeneratedOnly) {
+			add(p.Path, RuleRuntime, "the package doc does not say it is "+extension.GeneratedOnly)
 		}
 	}
 	c := reflect.TypeFor[client.Client]()

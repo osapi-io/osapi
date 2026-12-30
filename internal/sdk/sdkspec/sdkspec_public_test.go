@@ -75,6 +75,7 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 		ts    []types.TypeSpec
 		ss    []client.ServiceSpec
 		ps    []extension.PackageSpec
+		rs    []extension.PackageSpec
 		rules []string
 	}{
 		{
@@ -82,6 +83,7 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			ts:   types.All(),
 			ss:   client.Services(),
 			ps:   extension.Packages(),
+			rs:   extension.Runtime(),
 		},
 		{
 			name: "when a package of the kit and one of its names have no doc, both are reported",
@@ -111,6 +113,37 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 				}},
 			}},
 			rules: []string{sdkspec.RuleInternal, sdkspec.RuleInternal},
+		},
+		{
+			name: "when a package for generated code only is under runtime/, nothing breaks a rule",
+			ps: []extension.PackageSpec{{
+				Name: "behavior",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+				Doc:  "Package behavior is a DSL.",
+			}},
+			rs: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+				Doc:  "Package server is the route server. It is for generated code only.",
+			}},
+		},
+		{
+			name: "when the catalog has a package for generated code only, both are reported",
+			ps: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+				Doc:  "Package server is the route server. It is for generated code only.",
+			}},
+			rules: []string{sdkspec.RuleRuntime, sdkspec.RuleRuntime},
+		},
+		{
+			name: "when a package of runtime is out of runtime/ with no word of it in its doc, both are reported",
+			rs: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/server",
+				Doc:  "Package server is the route server.",
+			}},
+			rules: []string{sdkspec.RuleRuntime, sdkspec.RuleRuntime},
 		},
 		{
 			name:  "when a type has no doc and no values, both are reported",
@@ -146,7 +179,8 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got []string
-			for _, p := range sdkspec.Validate(tc.ts, tc.ss, tc.ps) {
+			in := sdkspec.SDK{Types: tc.ts, Services: tc.ss, Packages: tc.ps, Runtime: tc.rs}
+			for _, p := range sdkspec.Validate(in) {
 				got = append(got, p.Rule)
 				s.NotEmpty(p.Fix, "each problem has its fix")
 			}

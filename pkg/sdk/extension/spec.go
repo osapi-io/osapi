@@ -35,6 +35,11 @@
 // osapi sdk get --name behavior prints it.
 package extension
 
+// GeneratedOnly is what the package doc of each package under runtime/ says:
+// the package is for generated code only. Runtime lists these packages, and
+// Packages does not.
+const GeneratedOnly = "for generated code only"
+
 // PackageSpec is one package of the kit: its import path, what it is and
 // each of its exported names.
 type PackageSpec struct {
@@ -46,7 +51,8 @@ type PackageSpec struct {
 	Synopsis string `json:"synopsis"`
 	// Doc is what it is, from its package comment.
 	Doc string `json:"doc"`
-	// Names are its exported names, in the order of go doc.
+	// Names are its exported names, in the order of go doc. A package of
+	// Runtime has none: an author does not call it.
 	Names []NameSpec `json:"names"`
 }
 

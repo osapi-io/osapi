@@ -590,5 +590,6 @@ func sdkDeps() sdk.Deps {
 		Types:    types.All,
 		Services: sdkclient.Services,
 		Packages: extension.Packages,
+		Runtime:  extension.Runtime,
 	}
 }
