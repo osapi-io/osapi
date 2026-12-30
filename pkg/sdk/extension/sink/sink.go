@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package sink is the DSL of a sink type of the audit log: a receiver that
+// Package sink is the kit of a sink type of the audit log: a receiver that
 // the controller pushes each audit entry to, such as a webhook, a syslog
 // server or an OTLP log receiver. A sink of controller.audit.sinks names
 // its type and has the config block of the type. osapi gives each sink a

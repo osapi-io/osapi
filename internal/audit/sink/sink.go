@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package sink is the DSL of a sink type of the audit log, and the registry
+// Package sink is the kit of a sink type of the audit log, and the registry
 // of the types. A sink of controller.audit.sinks names its type. A type has
 // a name, the Go struct of its config block, a check of the block, and the
 // function that opens a sink of it. The kit, pkg/sdk/extension/sink,

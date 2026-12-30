@@ -1737,7 +1737,7 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/reconciler",
 		Synopsis: "Package reconciler is the DSL of an osapi reconciler: a loop that makes the observed state of osapi equal to a desired state.",
 	}, {
-		Doc:  "Package sink is the DSL of a sink type of the audit log: a receiver that\nthe controller pushes each audit entry to, such as a webhook, a syslog\nserver or an OTLP log receiver. A sink of controller.audit.sinks names\nits type and has the config block of the type. osapi gives each sink a\ndurable consumer of the audit stream, the retries, the backlog, a\nreconciler, the spans and the metrics: a type only sends a batch.\n\nThe built-in types of osapi are written with this package:\n\n\tvar Sink = sink.Register(sink.Define(\n\t\t\"acme.relay\", \"Posts each batch to the relay of Acme.\",\n\t\tcheck, // func(cfg Config) error, or nil\n\t\topen,  // func(cfg Config, env sink.Env) (sink.Sender, error)\n\t))\n\nConfig is the struct of the config block. Each field has a mapstructure\nname, a doc tag and its validate rules, which osapi config validate and\nosapi cluster validate check. The name of a built-in type has no dot. The\nname of the type of an extension is <vendor>.<name>.",
+		Doc:  "Package sink is the kit of a sink type of the audit log: a receiver that\nthe controller pushes each audit entry to, such as a webhook, a syslog\nserver or an OTLP log receiver. A sink of controller.audit.sinks names\nits type and has the config block of the type. osapi gives each sink a\ndurable consumer of the audit stream, the retries, the backlog, a\nreconciler, the spans and the metrics: a type only sends a batch.\n\nThe built-in types of osapi are written with this package:\n\n\tvar Sink = sink.Register(sink.Define(\n\t\t\"acme.relay\", \"Posts each batch to the relay of Acme.\",\n\t\tcheck, // func(cfg Config) error, or nil\n\t\topen,  // func(cfg Config, env sink.Env) (sink.Sender, error)\n\t))\n\nConfig is the struct of the config block. Each field has a mapstructure\nname, a doc tag and its validate rules, which osapi config validate and\nosapi cluster validate check. The name of a built-in type has no dot. The\nname of the type of an extension is <vendor>.<name>.",
 		Name: "sink",
 		Names: []NameSpec{{
 			Decl: "type Entry struct {\n\t// Seq is the sequence of the entry in the audit stream. A receiver\n\t// drops an entry that it got again by the id in JSON.\n\tSeq uint64\n\t// Time is the time of the entry.\n\tTime time.Time\n\t// Action is what the entry did: its action, such as agent.admit, or the\n\t// operation ID of a request through the API, such as PutNodeHostname.\n\tAction string\n\t// JSON is the entry as the stream keeps it, with seq.\n\tJSON []byte\n}",
@@ -1776,6 +1776,6 @@ func Packages() []PackageSpec {
 			Name: "Sink.Name",
 		}},
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/sink",
-		Synopsis: "Package sink is the DSL of a sink type of the audit log: a receiver that the controller pushes each audit entry to, such as a webhook, a syslog server or an OTLP log receiver.",
+		Synopsis: "Package sink is the kit of a sink type of the audit log: a receiver that the controller pushes each audit entry to, such as a webhook, a syslog server or an OTLP log receiver.",
 	}}
 }
