@@ -202,8 +202,9 @@ const (
 		"with each role"
 	// rolloutTests run the decisions through the routes and the handlers, and
 	// the gates, the batches and the budget in the Cluster reconciler.
-	rolloutTests = "TestRoutes, TestDecide and TestResume of internal/controller/endpoints/cluster, and " +
-		"TestReconcile of internal/reconcilers/cluster"
+	rolloutTests = "TestRoutes, TestDecide and TestResume of internal/controller/endpoints/cluster, " +
+		"TestReconcile of internal/reconcilers/cluster, and the refusals of the rollout scenario " +
+		"in rollout_scenarios_test.go"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
 		"and reconciler-scaffold-check"
