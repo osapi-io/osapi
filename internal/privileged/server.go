@@ -465,12 +465,12 @@ func UnitName(
 }
 
 // UnitArgv describes the transient unit that runs argv with props, in the
-// syntax of the command line of systemd-run: --unit=, --service-type=exec, the
-// slice of the broker, a --property= for each setting, then -- and argv. BusRun converts it to the properties of
-// the D-Bus API of systemd with UnitProperties. The unit gets the
-// environment of systemd, not of the broker, and props add only
-// HOME=/tmp. UnitRun connects its standard input, output and error to
-// files.
+// syntax of the command line of systemd-run: --unit=, --service-type=exec,
+// the slice of the broker, a --property= for each setting, then -- and
+// argv. BusRun converts it to the properties of the D-Bus API of systemd
+// with UnitProperties. The unit gets the environment of systemd, not of the
+// broker, and props add only HOME=/tmp. UnitRun connects its standard
+// input, output and error to files.
 func UnitArgv(
 	unit string,
 	props []string,
