@@ -92,6 +92,27 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			rules: []string{sdkspec.RuleDoc, sdkspec.RuleDoc},
 		},
 		{
+			name: "when a name of the kit names no internal type, nothing breaks a rule",
+			ps: []extension.PackageSpec{{
+				Name: "behavior", Doc: "Package behavior is a DSL.",
+				Names: []extension.NameSpec{{Name: "Define", Doc: "Defines it."}},
+			}},
+		},
+		{
+			name: "when a name of the kit names two internal types, each is reported",
+			ps: []extension.PackageSpec{{
+				Name: "behavior", Doc: "Package behavior is a DSL.",
+				Names: []extension.NameSpec{{
+					Name: "Define", Doc: "Defines it.",
+					Internal: []string{
+						"github.com/osapi-io/osapi/internal/behavior.Behavior",
+						"github.com/osapi-io/osapi/internal/job.Client",
+					},
+				}},
+			}},
+			rules: []string{sdkspec.RuleInternal, sdkspec.RuleInternal},
+		},
+		{
 			name:  "when a type has no doc and no values, both are reported",
 			ts:    []types.TypeSpec{{Name: "Bare"}},
 			rules: []string{sdkspec.RuleDoc, sdkspec.RuleValues},

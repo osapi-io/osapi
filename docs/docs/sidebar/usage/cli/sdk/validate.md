@@ -20,6 +20,13 @@ The rules:
 - `client`: Each service that client.Services lists is a field of client.Client,
   and each of its methods is a method of that field. Fix: Run just generate:
   client.Services and the client come from one run.
+- `internal`: No exported name of a package of the catalog of the kit declares,
+  aliases or uses a type of an internal package of osapi: in a field, a
+  parameter, a result or an embedded type. An extension cannot import the type,
+  and an alias puts it under the promise of the kit. Fix: Give the kit its own
+  type, which holds or forwards to the internal one, as behavior.Behavior does,
+  and run just generate. An alias of an internal type goes only in a package
+  under runtime/, which is for generated code only.
 
 ```bash
 osapi sdk validate

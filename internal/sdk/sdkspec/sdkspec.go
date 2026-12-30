@@ -147,6 +147,8 @@ const (
 	RuleValues  = "values"
 	RuleExample = "example"
 	RuleClient  = "client"
+	// RuleInternal keeps each type of internal/ out of the API of the kit.
+	RuleInternal = "internal"
 )
 
 // Checks are the rules that osapi sdk validate applies.
@@ -170,6 +172,11 @@ var Checks = guide.Checks{
 		Rule:     RuleClient,
 		Requires: "Each service that client.Services lists is a field of client.Client, and each of its methods is a method of that field.",
 		Fix:      "Run just generate: client.Services and the client come from one run.",
+	},
+	{
+		Rule:     RuleInternal,
+		Requires: "No exported name of a package of the catalog of the kit declares, aliases or uses a type of an internal package of osapi: in a field, a parameter, a result or an embedded type. An extension cannot import the type, and an alias puts it under the promise of the kit.",
+		Fix:      "Give the kit its own type, which holds or forwards to the internal one, as behavior.Behavior does, and run just generate. An alias of an internal type goes only in a package under runtime/, which is for generated code only.",
 	},
 }
 
@@ -216,6 +223,13 @@ func Validate(
 		for _, n := range p.Names {
 			if n.Doc == "" {
 				add(p.Name+"."+n.Name, RuleDoc, "the name has no doc")
+			}
+			for _, t := range n.Internal {
+				add(
+					p.Name+"."+n.Name,
+					RuleInternal,
+					"it names "+t+", a type of an internal package",
+				)
 			}
 		}
 	}

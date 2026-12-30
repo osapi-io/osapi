@@ -468,8 +468,8 @@ prose-check:
 # this module can see. pkg/sdk/extension is the one exception: an extension
 # is compiled into osapi, and the kit registers its parts in the registries
 # of osapi, which are internal. Its names are its own types, so no internal
-# name is in its API: sdk-gen-check fails on one, because the generator of
-# the catalog of the kit (internal/sdk/gen/kitdoc.go) refuses it.
+# name is in its API: rule internal of osapi sdk validate fails on one, and
+# go test ./cmd/ runs it.
 go-pkg-check:
     #!/usr/bin/env bash
     set -euo pipefail

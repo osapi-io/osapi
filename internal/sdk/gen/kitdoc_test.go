@@ -59,8 +59,8 @@ func (s *KitDocTestSuite) put(
 	s.Require().NoError(os.WriteFile(path, []byte(text), 0o600))
 }
 
-// TestKitDocFile writes Packages from the packages of the kit, and refuses a
-// kit whose declarations name an internal type.
+// TestKitDocFile writes Packages from the packages of the kit, with the
+// internal types that each name names, which osapi sdk validate fails on.
 func (s *KitDocTestSuite) TestKitDocFile() {
 	tests := []struct {
 		name         string
@@ -147,10 +147,11 @@ type A = thing.T
 				}
 				s.NotContains(text, "mocks")
 				s.NotContains(text, "runtime")
+				s.NotContains(text, "Internal")
 			},
 		},
 		{
-			name: "when a declaration names an internal type, the kit is refused",
+			name: "when a declaration names an internal type, its name has the type in Internal",
 			setup: func() {
 				s.put(kitDir+"/bad/bad.go", `package bad
 
@@ -184,18 +185,20 @@ func G[X thing.C]() {}
 func (s S) Me() *S { return &s }
 `)
 			},
-			validateFunc: func(_ string, err error) {
-				s.Require().Error(err)
+			validateFunc: func(text string, err error) {
+				s.Require().NoError(err)
+				text = strings.Join(strings.Fields(text), " ")
+				thing := `"github.com/osapi-io/osapi/internal/thing.`
 				for _, want := range []string{
-					"bad.S names github.com/osapi-io/osapi/internal/thing.T",
-					"bad.I names github.com/osapi-io/osapi/internal/thing.E",
-					"bad.A names github.com/osapi-io/osapi/internal/thing.T",
-					"bad.V names github.com/osapi-io/osapi/internal/thing.T",
-					"bad.G names github.com/osapi-io/osapi/internal/thing.C",
+					`Internal: []string{` + thing + `T"}, Kind: "type", Name: "S"`,
+					`Internal: []string{` + thing + `E", ` + thing + `T"}, Kind: "type", Name: "I"`,
+					`Internal: []string{` + thing + `T"}, Kind: "type", Name: "A"`,
+					`Internal: []string{` + thing + `T"}, Kind: "var", Name: "V"`,
+					`Internal: []string{` + thing + `C"}, Kind: "func", Name: "G"`,
 				} {
-					s.Contains(err.Error(), want)
+					s.Contains(text, want)
 				}
-				s.NotContains(err.Error(), "bad.S.Me")
+				s.Equal(5, strings.Count(text, "Internal:"))
 			},
 		},
 		{

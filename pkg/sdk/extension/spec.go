@@ -60,4 +60,9 @@ type NameSpec struct {
 	Decl string `json:"decl"`
 	// Doc is what it is, from its doc comment.
 	Doc string `json:"doc"`
+	// Internal is each type of an internal package of osapi that the name
+	// declares, aliases or uses, such as
+	// github.com/osapi-io/osapi/internal/job.Client. A name of the kit has
+	// none: osapi sdk validate fails on one.
+	Internal []string `json:"internal,omitempty"`
 }

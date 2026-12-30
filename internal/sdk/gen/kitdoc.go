@@ -22,7 +22,6 @@ package main
 
 import (
 	"bytes"
-	"fmt"
 	"go/ast"
 	"go/doc"
 	"go/printer"
@@ -46,9 +45,9 @@ const kitDocName = "packages.gen.go"
 // kitDocFile is pkg/sdk/extension/packages.gen.go: Packages, each package of
 // the kit under root with its doc and each exported name, its declaration and
 // its doc. osapi sdk list and get read it, as they read types.All. A root
-// with no kit has none, as in a test of the other files. It fails
-// when a declaration of the kit names a type of an internal package, because
-// an extension cannot import it: the kit has its own types.
+// with no kit has none, as in a test of the other files. Each name has the
+// types of internal packages that its declaration names, and osapi sdk
+// validate fails on them: an extension cannot import them.
 func kitDocFile(
 	root string,
 ) (*jen.File, error) {
@@ -64,7 +63,6 @@ func kitDocFile(
 		return nil, err
 	}
 	var specs []jen.Code
-	var leaks []string
 	for _, p := range pkgs {
 		if len(p.Errors) > 0 {
 			return nil, p.Errors[0]
@@ -76,14 +74,7 @@ func kitDocFile(
 			strings.HasPrefix(p.PkgPath+"/", module+"/"+kitDir+"/runtime/") {
 			continue
 		}
-		leaks = append(leaks, internalNames(p.Types)...)
 		specs = append(specs, packageSpec(p))
-	}
-	if len(leaks) > 0 {
-		sort.Strings(leaks)
-
-		return nil, fmt.Errorf("the extension kit names internal types: %s",
-			strings.Join(leaks, "; "))
 	}
 	f := jen.NewFile("extension")
 	f.HeaderComment(strings.TrimPrefix(header, "// "))
@@ -106,37 +97,54 @@ func packageSpec(
 	d, _ := doc.NewFromFiles(p.Fset, p.Syntax, p.PkgPath)
 	qualify := types.RelativeTo(p.Types)
 	var names []jen.Code
-	add := func(name, kind, decl, text string) {
-		names = append(names, jen.Values(jen.Dict{
+	// uses is the type that internalOf walks: of a type its fields and its
+	// methods, which its own names list, and of each other name its type.
+	add := func(name, kind, decl, text string, uses types.Type) {
+		spec := jen.Dict{
 			jen.Id("Name"): jen.Lit(name),
 			jen.Id("Kind"): jen.Lit(kind),
 			jen.Id("Decl"): jen.Lit(decl),
 			jen.Id("Doc"):  jen.Lit(oneLine(text)),
-		}))
+		}
+		if in := internalOf(uses); len(in) > 0 {
+			lits := make([]jen.Code, 0, len(in))
+			for _, s := range in {
+				lits = append(lits, jen.Lit(s))
+			}
+			spec[jen.Id("Internal")] = jen.Index().String().Values(lits...)
+		}
+		names = append(names, jen.Values(spec))
 	}
 	values := func(vs []*doc.Value, kind string) {
 		for _, v := range vs {
 			for _, n := range v.Names {
-				add(n, kind, valueDecl(p.Types.Scope().Lookup(n), qualify), valueDoc(v, n))
+				obj := p.Types.Scope().Lookup(n)
+				add(n, kind, valueDecl(obj, qualify), valueDoc(v, n), obj.Type())
 			}
 		}
 	}
 	funcs := func(fs []*doc.Func) {
 		for _, fn := range fs {
-			add(fn.Name, "func", types.ObjectString(p.Types.Scope().Lookup(fn.Name), qualify),
-				fn.Doc)
+			obj := p.Types.Scope().Lookup(fn.Name)
+			add(fn.Name, "func", types.ObjectString(obj, qualify), fn.Doc, obj.Type())
 		}
 	}
 	values(d.Consts, "const")
 	values(d.Vars, "var")
 	funcs(d.Funcs)
 	for _, t := range d.Types {
-		add(t.Name, "type", declText(p.Fset, t.Decl), t.Doc)
+		typ := p.Types.Scope().Lookup(t.Name).Type()
+		// An alias, such as Step, has no methods of its own, and is what it
+		// names.
+		named, ok := typ.(*types.Named)
+		uses := typ
+		if ok {
+			uses = named.Underlying()
+		}
+		add(t.Name, "type", declText(p.Fset, t.Decl), t.Doc, uses)
 		values(t.Consts, "const")
 		values(t.Vars, "var")
 		funcs(t.Funcs)
-		// An alias, such as Step, has no methods of its own.
-		named, ok := p.Types.Scope().Lookup(t.Name).Type().(*types.Named)
 		if !ok {
 			continue
 		}
@@ -144,7 +152,7 @@ func packageSpec(
 			for i := range named.NumMethods() {
 				if named.Method(i).Name() == m.Name {
 					add(t.Name+"."+m.Name, "method",
-						types.ObjectString(named.Method(i), qualify), m.Doc)
+						types.ObjectString(named.Method(i), qualify), m.Doc, named.Method(i).Type())
 				}
 			}
 		}
@@ -219,46 +227,27 @@ func oneLine(
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// internalNames are the exported names of pkg whose declarations name a type
-// of an internal package, each with that type.
-func internalNames(
-	pkg *types.Package,
+// internalOf is each type of an internal package that t names, sorted.
+func internalOf(
+	t types.Type,
 ) []string {
-	var out []string
-	scope := pkg.Scope()
-	for _, name := range scope.Names() {
-		obj := scope.Lookup(name)
-		if !obj.Exported() {
-			continue
-		}
-		where := pkg.Name() + "." + name
-		if _, isType := obj.(*types.TypeName); !isType {
-			out = append(out, leaks(where, obj.Type(), map[types.Type]bool{})...)
-
-			continue
-		}
-		named, ok := obj.Type().(*types.Named)
-		if !ok {
-			out = append(out, leaks(where, obj.Type(), map[types.Type]bool{})...)
-
-			continue
-		}
-		out = append(out, leaks(where, named.Underlying(), map[types.Type]bool{})...)
-		for i := range named.NumMethods() {
-			if m := named.Method(i); m.Exported() {
-				out = append(out, leaks(where+"."+m.Name(), m.Type(), map[types.Type]bool{})...)
-			}
-		}
+	seen := map[string]bool{}
+	for _, s := range leaks(t, map[types.Type]bool{}) {
+		seen[s] = true
 	}
+	out := make([]string, 0, len(seen))
+	for s := range seen {
+		out = append(out, s)
+	}
+	sort.Strings(out)
 
 	return out
 }
 
-// leaks are the internal types that t names, as a reader of where sees them.
-// A named type outside the package is a leak when its package is internal,
-// and the walk does not go into it.
+// leaks are the internal types that t names. A named type outside the
+// package is a leak when its package is internal, and the walk does not go
+// into it.
 func leaks(
-	where string,
 	t types.Type,
 	seen map[types.Type]bool,
 ) []string {
@@ -267,11 +256,11 @@ func leaks(
 	}
 	seen[t] = true
 	var out []string
-	walk := func(t types.Type) { out = append(out, leaks(where, t, seen)...) }
+	walk := func(t types.Type) { out = append(out, leaks(t, seen)...) }
 	switch t := t.(type) {
 	case *types.Named:
 		if p := t.Obj().Pkg(); p != nil && strings.Contains(p.Path()+"/", "/internal/") {
-			return []string{where + " names " + p.Path() + "." + t.Obj().Name()}
+			return []string{p.Path() + "." + t.Obj().Name()}
 		}
 		for i := range t.TypeArgs().Len() {
 			walk(t.TypeArgs().At(i))

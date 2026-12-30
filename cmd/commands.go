@@ -117,13 +117,7 @@ func init() {
 		return configcmd.Deps{File: func() string { return viper.GetString("osapiFile") }}
 	})
 	command.Provide(join.Group, joinDeps)
-	command.Provide(sdk.Group, func() sdk.Deps {
-		return sdk.Deps{
-			Types:    types.All,
-			Services: sdkclient.Services,
-			Packages: extension.Packages,
-		}
-	})
+	command.Provide(sdk.Group, sdkDeps)
 	command.Provide(skill.Group, func() skill.Deps {
 		return skill.Deps{
 			Installed: skills.Installed(),
@@ -588,4 +582,13 @@ func verifiedExtensions(
 	ctx context.Context,
 ) []types.Extension {
 	return extensions.Verify(ctx, extensions.List())
+}
+
+// sdkDeps is what osapi sdk reads: the SDK of this binary.
+func sdkDeps() sdk.Deps {
+	return sdk.Deps{
+		Types:    types.All,
+		Services: sdkclient.Services,
+		Packages: extension.Packages,
+	}
 }
