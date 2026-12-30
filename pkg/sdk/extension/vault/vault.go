@@ -171,7 +171,8 @@ func Define[C any](
 //	var Type = vault.Register(vault.Define(...))
 //
 // A second type with the same name stops the start of osapi with an error
-// that names the two packages.
+// that names the two packages. A name with no dot from a package outside
+// osapi also stops the start: only a built-in type has such a name.
 func Register(
 	t *Type,
 ) *Type {

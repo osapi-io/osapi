@@ -45,6 +45,9 @@ var (
 	registeredBy = map[string]string{}
 )
 
+// osapiPackage starts the path of each package of osapi.
+const osapiPackage = "github.com/osapi-io/osapi/"
+
 // Define is a type of vault: name, what it is in one line, check and
 // build. check, when it is not nil, gives each problem of a config block
 // that its struct rules cannot give, joined with errors.Join. build makes a
@@ -79,13 +82,24 @@ func Register(
 // RegisterBy adds t to the types, as registered by the package by, and
 // returns it. Two types with one name are a mistake in the code:
 // RegisterBy reports it to wiring, with the two packages, and keeps the
-// first.
+// first. A name with no dot is a built-in, which gets the store of osapi,
+// so RegisterBy reports such a name from a package outside osapi, and
+// does not add it.
 func RegisterBy(
 	t Type,
 	by string,
 ) Type {
 	mu.Lock()
 	defer mu.Unlock()
+	if !strings.Contains(t.Name, ".") && !strings.HasPrefix(by, osapiPackage) {
+		wiring.Report(fmt.Errorf(
+			"vault type %q of %s has no dot: name the type of an extension <vendor>.<name>",
+			t.Name,
+			by,
+		))
+
+		return t
+	}
 	if _, ok := registered[t.Name]; ok {
 		wiring.Duplicate("vault type", t.Name, registeredBy[t.Name], by)
 

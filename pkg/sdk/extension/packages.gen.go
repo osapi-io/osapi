@@ -1584,7 +1584,7 @@ func Packages() []PackageSpec {
 			Name: "Define",
 		}, {
 			Decl: "func Register(t *Type) *Type",
-			Doc:  "Register adds t to osapi and returns it, so that a package defines and registers its type in one statement, in init: var Type = vault.Register(vault.Define(...)) A second type with the same name stops the start of osapi with an error that names the two packages.",
+			Doc:  "Register adds t to osapi and returns it, so that a package defines and registers its type in one statement, in init: var Type = vault.Register(vault.Define(...)) A second type with the same name stops the start of osapi with an error that names the two packages. A name with no dot from a package outside osapi also stops the start: only a built-in type has such a name.",
 			Kind: "func",
 			Name: "Register",
 		}, {

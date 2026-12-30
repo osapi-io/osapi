@@ -125,6 +125,24 @@ func (s *VaultPublicTestSuite) TestRegister() {
 				s.Empty(vault.RegisteredBy("none"))
 			},
 		},
+		{
+			name: "when a package outside osapi registers a name with no dot, it is a wiring error",
+			validateFunc: func() {
+				//nolint:errcheck // it clears the errors of SetupTest
+				_ = wiring.Take()
+				vault.RegisterBy(vault.Define[struct{}]("onepassword", "A store", nil, nil),
+					"example.com/acme/store")
+				defer vault.Unregister("onepassword")
+				s.EqualError(
+					wiring.Take(),
+					`vault type "onepassword" of example.com/acme/store has no dot: `+
+						"name the type of an extension <vendor>.<name>",
+				)
+				_, ok := vault.Lookup("onepassword")
+				s.False(ok)
+				s.Empty(vault.RegisteredBy("onepassword"))
+			},
+		},
 	}
 
 	for _, tc := range tests {
