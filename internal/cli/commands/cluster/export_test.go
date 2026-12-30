@@ -38,18 +38,16 @@ func ResetWait() {
 	waitTries, waitEvery = origWaitTries, origWaitEvery
 }
 
-// SetHostsWait sets how often the wait for the hosts reads their results, and
-// its clock.
-func SetHostsWait(
-	every time.Duration,
+// SetHostsNow sets the clock of the wait for the hosts and for the agents.
+func SetHostsNow(
 	now func() time.Time,
 ) {
-	hostsEvery, hostsNow = every, now
+	hostsNow = now
 }
 
-// ResetHostsWait puts back what SetHostsWait replaced.
-func ResetHostsWait() {
-	hostsEvery, hostsNow = origHostsEvery, time.Now
+// ResetHostsNow puts back what SetHostsNow replaced.
+func ResetHostsNow() {
+	hostsNow = time.Now
 }
 
 // SetLookupHost sets how a name of a host resolves.
@@ -69,7 +67,6 @@ func ResetLookupHost() {
 var (
 	origWaitTries  = waitTries
 	origWaitEvery  = waitEvery
-	origHostsEvery = hostsEvery
 	origLookupHost = lookupHost
 )
 

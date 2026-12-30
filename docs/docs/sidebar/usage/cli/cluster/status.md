@@ -140,9 +140,10 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag      | Description                                                                                                                                                                                                                                                                        | Default |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--watch` | Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done |         |
+| Flag         | Description                                                                                                                                                                                                                                                                        | Default |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--interval` | How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s                                                                                                                                                                    | `2s`    |
+| `--watch`    | Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done |         |
 
 ## Global flags
 

@@ -63,7 +63,7 @@ func (s *WaitPublicTestSuite) SetupSubTest() {
 
 func (s *WaitPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
-	cluster.ResetHostsWait()
+	cluster.ResetHostsNow()
 }
 
 // span is the ended span of the sub-test with name.
@@ -345,7 +345,7 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			clock := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-			cluster.SetHostsWait(time.Microsecond, func() time.Time {
+			cluster.SetHostsNow(func() time.Time {
 				clock = clock.Add(time.Minute)
 
 				return clock
@@ -416,7 +416,13 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			live := cli.NewLive(&lines, "Cluster apply", false)
 			live.Start("wait", 2)
 
-			err := cluster.WaitHosts(ctx, client.New(srv.URL, "token"), &out, live)
+			err := cluster.WaitHosts(
+				ctx,
+				client.New(srv.URL, "token"),
+				&out,
+				time.Microsecond,
+				live,
+			)
 
 			s.ErrorIs(err, tc.wantErr)
 			s.Equal(tc.wantReads, reads)
@@ -560,7 +566,7 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			clock := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-			cluster.SetHostsWait(time.Microsecond, func() time.Time {
+			cluster.SetHostsNow(func() time.Time {
 				clock = clock.Add(time.Minute)
 
 				return clock
@@ -618,7 +624,9 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 			live := cli.NewLive(&lines, "Cluster apply", false)
 			live.Start("ready", 2)
 
-			err := cluster.WaitReady(ctx, client.New(srv.URL, "token"), &out, 5*time.Minute, live)
+			err := cluster.WaitReady(
+				ctx, client.New(srv.URL, "token"), &out, 5*time.Minute, time.Microsecond, live,
+			)
 
 			tc.validateFunc(out, reads, err, lines.String())
 			wait := s.span("cluster.wait.ready")

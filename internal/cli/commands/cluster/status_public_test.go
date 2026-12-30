@@ -22,6 +22,7 @@ package cluster_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,8 +51,10 @@ type StatusPublicTestSuite struct {
 	// the spans of the sub-test.
 	previous trace.TracerProvider
 	recorder *tracetest.SpanRecorder
-	// stop ends the context of the command of the sub-test.
+	// stop ends the context of the command of the sub-test, and took is how
+	// long the command ran.
 	stop context.CancelFunc
+	took time.Duration
 }
 
 func TestStatusPublicTestSuite(t *testing.T) {
@@ -61,12 +64,10 @@ func TestStatusPublicTestSuite(t *testing.T) {
 func (s *StatusPublicTestSuite) SetupSubTest() {
 	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
-	cluster.SetHostsWait(time.Microsecond, time.Now)
 }
 
 func (s *StatusPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
-	cluster.ResetHostsWait()
 }
 
 // span is the ended span of the sub-test with name.
@@ -108,7 +109,9 @@ func (s *StatusPublicTestSuite) TestStatus() {
 		// stopAt is the read of the reconciler that ends the context of the
 		// command, as an interrupt does, or 0.
 		stopAt int
-		edit   func(d *cluster.Deps)
+		// interval is the --interval of the command, 1us when it is empty.
+		interval string
+		edit     func(d *cluster.Deps)
 		// validateFunc gets the output, the error, and the plain lines of the
 		// live view.
 		validateFunc func(out cluster.StatusOutput, err error, lines string)
@@ -148,6 +151,20 @@ func (s *StatusPublicTestSuite) TestStatus() {
 				root := s.span("cluster.status")
 				s.False(root.Parent().IsValid())
 				s.Equal(codes.Unset, root.Status().Code)
+			},
+		},
+		{
+			name:     "with --watch, the reads are --interval apart",
+			watch:    true,
+			interval: "50ms",
+			answers: []results{
+				{"web-01": done, "web-02": at("done", 2, "")},
+				{"web-01": done, "web-02": at("done", 2, "")},
+				{"web-01": done, "web-02": done},
+			},
+			validateFunc: func(_ cluster.StatusOutput, err error, _ string) {
+				s.Require().NoError(err)
+				s.GreaterOrEqual(s.took, 50*time.Millisecond)
 			},
 		},
 		{
@@ -348,7 +365,13 @@ func (s *StatusPublicTestSuite) TestStatus() {
 			ctx, s.stop = context.WithCancel(context.Background())
 			defer s.stop()
 
-			out, err := cluster.Status(ctx, d, cluster.StatusInput{Watch: tc.watch})
+			start := time.Now()
+			out, err := cluster.Status(
+				ctx,
+				d,
+				cluster.StatusInput{Watch: tc.watch, Interval: cmp.Or(tc.interval, "1us")},
+			)
+			s.took = time.Since(start)
 
 			tc.validateFunc(out, err, lines.String())
 		})

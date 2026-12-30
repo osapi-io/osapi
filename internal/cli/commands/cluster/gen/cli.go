@@ -18,9 +18,10 @@ var clusterApplyCmd = &cobra.Command{
 		file, _ := cmd.Flags().GetString("file")
 		wait, _ := cmd.Flags().GetBool("wait")
 		waitTimeout, _ := cmd.Flags().GetString("wait-timeout")
+		interval, _ := cmd.Flags().GetString("interval")
 		allowUnsigned, _ := cmd.Flags().GetBool("allow-unsigned")
 
-		return command.Run(cmd, cluster.Group, "apply", cluster.ApplyInput{File: file, Wait: wait, WaitTimeout: waitTimeout, AllowUnsigned: allowUnsigned})
+		return command.Run(cmd, cluster.Group, "apply", cluster.ApplyInput{File: file, Wait: wait, WaitTimeout: waitTimeout, Interval: interval, AllowUnsigned: allowUnsigned})
 	},
 	Short: "Install or update osapi on each host of a cluster file",
 	Use:   "apply",
@@ -47,8 +48,9 @@ var clusterStatusCmd = &cobra.Command{
 	Long:        "Run this on your computer. It reads the Cluster spec from the controller of\nthe config of the CLI, as osapi client does. It prints the count of the\nhosts of the spec in each state at its revision: done, waiting, running,\nlate, failed or held. It lists only the hosts that need attention, with\nthe reason. Each host is in hosts of --json. For a spec with a plan, it\nalso prints the rollout: its state, the gate that waits for an admin, the\nfailures, and the command that the rollout waits for.\n\nWith --watch, it shows the live view of osapi cluster apply until each\nhost is done, or the rollout is done or stopped. Use it to see a rollout\nagain after apply ended, such as at a gate that waits for an approval:\nthe view continues when an admin approves the gate. On a terminal the\nview updates in place. Off a terminal, or with NO_COLOR, it prints one\nline for each event. With --json it prints one JSON object for each\nevent, then the result. It exits 1 when the rollout stopped, or when the\nCluster reconciler cannot get a late host done: each late host is ended\nat the revision, or the reconciler is paused.\n\nIt changes nothing. Each read has the audit entry of its request on the\ncontroller.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		watch, _ := cmd.Flags().GetBool("watch")
+		interval, _ := cmd.Flags().GetString("interval")
 
-		return command.Run(cmd, cluster.Group, "status", cluster.StatusInput{Watch: watch})
+		return command.Run(cmd, cluster.Group, "status", cluster.StatusInput{Watch: watch, Interval: interval})
 	},
 	Short: "Show the state of each host of the Cluster spec, and its rollout",
 	Use:   "status",
@@ -72,9 +74,11 @@ func init() {
 	clusterApplyCmd.Flags().String("file", "", "The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; binaries, a path for each platform of another OS or CPU; and rollout, which changes the hosts with only the role agent in batches, with max_failures, the failed hosts that it allows, and batches, each with a size, a count such as 1 or a percent such as 25%, and the gates that open it, such as kind: approval. The last item repeats until each host has a batch")
 	clusterApplyCmd.Flags().Bool("wait", false, "After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout")
 	clusterApplyCmd.Flags().String("wait-timeout", "5m", "How long --wait waits for the agents to be Ready, as a Go duration such as 5m")
+	clusterApplyCmd.Flags().String("interval", "2s", "How often the run reads the results of the hosts, the rollout and the agents while it waits, as a Go duration such as 2s")
 	clusterApplyCmd.Flags().Bool("allow-unsigned", false, "Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents")
 	clusterValidateCmd.Flags().String("file", "", "The cluster file of osapi cluster apply. The default is osapi-cluster.yaml in the directory of the osapi config file")
 	clusterStatusCmd.Flags().Bool("watch", false, "Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done")
+	clusterStatusCmd.Flags().String("interval", "2s", "How often --watch reads the Cluster spec, the results of the hosts and the rollout, as a Go duration such as 2s")
 	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
 	_ = clusterResetCmd.MarkFlagRequired("file")
 	command.AddCommands(cluster.Group, clusterApplyCmd, clusterValidateCmd, clusterStatusCmd, clusterResetCmd)

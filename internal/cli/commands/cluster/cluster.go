@@ -125,8 +125,10 @@ var Group = command.Register(command.Define(
 		Prints(sampleUpgrade).
 		Example("--file osapi-cluster.yaml --allow-unsigned", "A development build, which no "+
 			"key of the fleet signs").
-		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon"}).
-		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s"}).
+		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon", Interval: "2s"}).
+		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s", Interval: "2s"}).
+		Fails("an --interval that is not a duration", ApplyInput{WaitTimeout: "5m", Interval: "often"}).
+		Fails("an --interval of no time", ApplyInput{WaitTimeout: "5m", Interval: "0s"}).
 		Audits(string(types.LocalActionClusterApply)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
@@ -176,6 +178,8 @@ var Group = command.Register(command.Define(
 		Prints(sampleStatus).
 		Example("--watch", "The live view, which a gate that waits for an admin does not end").
 		Prints(sampleStatusRollout).
+		Fails("an --interval that is not a duration", StatusInput{Interval: "often"}).
+		Fails("an --interval of no time", StatusInput{Interval: "0s"}).
 		Handle(Status),
 	command.Method[ResetInput, ResetOutput]("reset").
 		Short("Remove osapi from each host of a cluster file").

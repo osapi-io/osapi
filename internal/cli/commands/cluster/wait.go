@@ -44,12 +44,9 @@ const clusterReconciler = "cluster"
 // A large cluster gets the time that it needs, with a few hosts at a time.
 const hostsStall = 5 * time.Minute
 
-// hostsEvery is how often apply reads the results of the hosts, and hostsNow the
-// clock of the stall. Tests replace them.
-var (
-	hostsEvery = 2 * time.Second
-	hostsNow   = time.Now
-)
+// hostsNow is the clock of the stall and of the wait for the agents. Tests
+// replace it.
+var hostsNow = time.Now
 
 // waitHosts reads the Cluster reconciler until each host of the spec that stays
 // is done at the revision of out, or at a later one. A host of the plan of a
@@ -60,16 +57,17 @@ var (
 // out then has its reason in Error. A read that fails does not end the wait: the
 // controller restarts when its own config changes. An ended ctx is the error of
 // the wait, unless the last read showed each host done. live gets the state of
-// each host and of the rollout at each read.
+// each host and of the rollout at each read, which is every apart.
 func waitHosts(
 	ctx context.Context,
 	c *client.Client,
 	out *ApplyOutput,
+	every time.Duration,
 	live *cli.Live,
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait",
 		attribute.Int("osapi.cluster.revision", out.Revision))
-	w := hostWait{c: c, revision: out.Revision, live: live}
+	w := hostWait{c: c, revision: out.Revision, every: every, live: live}
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.late", len(w.late)))
 		err = opspan.End(span, err)
@@ -124,7 +122,7 @@ func (w *hostWait) wait(
 		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-		case <-time.After(hostsEvery):
+		case <-time.After(w.every):
 		}
 	}
 }
@@ -133,6 +131,8 @@ func (w *hostWait) wait(
 type hostWait struct {
 	c        *client.Client
 	revision int
+	// every is the time between two reads.
+	every time.Duration
 	// hosts are the hosts of the spec, which the first read gives.
 	hosts []client.ClusterHost
 	// late is why each host that is not at the revision is late, by its
@@ -283,12 +283,13 @@ func batchOf(
 // the install over SSH restarts it before the run goes on, and the Cluster
 // reconciler is done with a host whose agent its update restarts only when the
 // registry has the new process. live gets the state of each agent at each
-// read.
+// read, which is every apart.
 func waitReady(
 	ctx context.Context,
 	c *client.Client,
 	out *ApplyOutput,
 	timeout time.Duration,
+	every time.Duration,
 	live *cli.Live,
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.wait.ready",
@@ -325,7 +326,7 @@ func waitReady(
 		// The next look at ctx ends the wait, whichever case select takes.
 		select {
 		case <-ctx.Done():
-		case <-time.After(hostsEvery):
+		case <-time.After(every):
 		}
 	}
 }

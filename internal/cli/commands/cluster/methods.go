@@ -266,13 +266,15 @@ func Apply(
 		}
 		out.Config = clientPath
 	}
+	//nolint:errcheck // the rule go_duration of the input refused another value
+	every, _ := time.ParseDuration(in.Interval)
 	live.Start(phaseWait, f.Hosts.staying())
-	err = waitHosts(ctx, c, &out, live)
+	err = waitHosts(ctx, c, &out, every, live)
 	if err == nil && in.Wait {
 		//nolint:errcheck // the rule go_duration of the input refused another value
 		timeout, _ := time.ParseDuration(in.WaitTimeout)
 		live.Start(phaseReady, f.Hosts.staying())
-		err = waitReady(ctx, c, &out, timeout, live)
+		err = waitReady(ctx, c, &out, timeout, every, live)
 	}
 
 	return out, err

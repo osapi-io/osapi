@@ -429,7 +429,6 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 		files:  []string{release[releaseURL+"checksums.txt"]},
 	})
 	cluster.SetWait(3, time.Millisecond)
-	cluster.SetHostsWait(time.Millisecond, time.Now)
 	cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
 		if host == "node-7.example.com" {
 			return []string{"192.0.2.12"}, nil
@@ -441,7 +440,6 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 
 func (s *MethodsPublicTestSuite) TearDownTest() {
 	cluster.ResetWait()
-	cluster.ResetHostsWait()
 	cluster.ResetLookupHost()
 	otel.SetTracerProvider(s.previous)
 	s.api.tls.Close()
@@ -2682,7 +2680,7 @@ telemetry:
 				s.Equal(1, out.Revision)
 
 				again, err := cluster.Apply(s.T().Context(), apply,
-					cluster.ApplyInput{File: "/home/alice/cluster.yaml"})
+					cluster.ApplyInput{File: "/home/alice/cluster.yaml", Interval: "1ms"})
 				s.Require().NoError(err)
 				s.Equal(1, again.Revision)
 				s.Len(s.api.specs, 1)
@@ -4502,7 +4500,7 @@ telemetry:
 			if tc.edit != nil {
 				tc.edit(&d)
 			}
-			in := cluster.ApplyInput{File: "/home/alice/cluster.yaml"}
+			in := cluster.ApplyInput{File: "/home/alice/cluster.yaml", Interval: "1ms"}
 			if tc.noFlag {
 				in.File = ""
 			}

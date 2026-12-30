@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -36,7 +37,7 @@ import (
 // stall. A rollout that stopped, and a reconciler that cannot get a late host
 // done, end it with command.Fail. The first read that fails is the error; a
 // later one does not end the watch, because the controller restarts when its
-// own config changes.
+// own config changes. The reads are in.Interval apart.
 func Status(
 	ctx context.Context,
 	d Deps,
@@ -55,7 +56,9 @@ func Status(
 	if err != nil {
 		return StatusOutput{}, err
 	}
-	w := hostWait{c: c, watching: true}
+	//nolint:errcheck // the rule go_duration of the input refused another value
+	every, _ := time.ParseDuration(in.Interval)
+	w := hostWait{c: c, every: every, watching: true}
 	if err := w.read(ctx); err != nil {
 		return StatusOutput{}, err
 	}
