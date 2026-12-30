@@ -1089,6 +1089,12 @@ func (s *LinuxPublicTestSuite) TestAct() {
 					return len(a) > 0 && a[0] == "list-unit-files"
 				}),
 			).Return([]byte{}, nil).Times(len(tc.reads))
+			// gohai reads the result of a unit that failed.
+			s.exec.EXPECT().RunReadCmd(
+				gomock.Any(), "systemctl", gomock.Cond(func(a []string) bool {
+					return len(a) > 0 && a[0] == "show"
+				}),
+			).Return([]byte{}, nil).AnyTimes()
 			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{tc.action, unit}).
 				Return("", nil)
 			if tc.systemd != "" {

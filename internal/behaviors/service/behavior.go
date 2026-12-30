@@ -46,8 +46,9 @@ var booted = behavior.Exists(
 const (
 	units = "systemctl list-units --type=service,socket,timer --all --no-pager --plain"
 	files = "systemctl list-unit-files --type=service,socket,timer --no-legend --no-pager"
-	// show reads the description of each unit that systemd has not loaded.
-	show = "systemctl show --property=Id,Description --no-pager --"
+	// show reads the description of each unit that systemd has not loaded,
+	// and the result of each unit that failed.
+	show = "systemctl show --property=Id,Description,Result --no-pager --"
 
 	sshUnit = "ssh.service loaded active running OpenBSD Secure Shell server\n"
 	sshFile = "ssh.service enabled enabled\n"
@@ -455,6 +456,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 			behavior.PrintsAfter("systemctl start osapi-app.service", units, appFailed),
+			behavior.Prints(show+" osapi-app.service", "Id=osapi-app.service\nResult=exit-code\n"),
 			behavior.Prints("journalctl --unit=osapi-app.service --output=cat -n 10", appJournal),
 			behavior.NotLive("the unit of the examples stays up on a live host")),
 	action(
