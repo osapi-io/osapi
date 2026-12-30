@@ -170,13 +170,18 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 			"-f", serviceConfig, "config", "get", "--key", "agent.broker.runtime", "--json",
 		)
 		s.Require().NoError(exitError(code, stderr))
-		var runtime string
-		s.Require().NoError(parseJSON(stdout, &runtime))
+		var out struct {
+			Setting struct {
+				Value string `json:"value"`
+			} `json:"setting"`
+		}
+		s.Require().NoError(parseJSON(stdout, &out))
+		s.Require().NotEmpty(out.Setting.Value)
 
 		s.privileged("enable", "sysctl")
 		unit, err := exec.Command("systemctl", "cat", initsys.BrokerServiceName).Output()
 		s.Require().NoError(err)
-		s.Contains(string(unit), "agent privileged serve --runtime "+runtime+"\n")
+		s.Contains(string(unit), "agent privileged serve --runtime "+out.Setting.Value+"\n")
 	})
 }
 
