@@ -71,8 +71,10 @@ const adminSubject = "osapi-cluster-apply"
 // of this run, and the values of the file. It gives the URL and an admin
 // token, and writes them to the config of the CLI beside the cluster file,
 // unless that is the config of an agent that the run installed here. A host
-// with remove gets no connection: the Cluster reconciler removes it. At the end
-// it waits until the Cluster reconciler gave each other host its config.
+// with remove gets no connection: the Cluster reconciler removes it. With a
+// rollout, a host of the plan that has an agent gets nothing over SSH: the
+// spec has the plan, and the reconciler updates the host in its batch. At the
+// end it waits until the Cluster reconciler gave each other host its config.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -447,6 +449,8 @@ func keys(
 // agent, with a join token from controller, nil for the host of the
 // controller. A controller with no NATS on its host gets auth, what
 // startNATS gave. A host that has the config of an agent gets no join token.
+// A host of the plan of a rollout that has the config of an agent gets no copy
+// and no install: it is planned, and the Cluster reconciler updates it.
 func apply(
 	ctx context.Context,
 	f File,
@@ -467,6 +471,13 @@ func apply(
 		return "", err
 	}
 	joined := res.Code == 0
+	if joined && f.Rollout != nil && h.staged() {
+		// The Cluster reconciler updates it in its batch. The run still sums the
+		// binary of its platform, which writeSpec uploads for the reconciler.
+		_, _, err := summed(ctx, st, sh, h.Address)
+
+		return HostPlanned, err
+	}
 	copied, err := put(ctx, st, sh, h.Address)
 	if err != nil {
 		return "", err
@@ -591,16 +602,11 @@ func put(
 	sh Shell,
 	host string,
 ) (bool, error) {
-	res, err := run(ctx, sh, host, []string{"uname", "-sm"}, nil)
+	p, want, err := summed(ctx, st, sh, host)
 	if err != nil {
 		return false, err
 	}
-	p := platform(string(res.Stdout))
-	want, err := st.sum(ctx, p)
-	if err != nil {
-		return false, fmt.Errorf("the host %s, %s: %w", host, p, err)
-	}
-	res, err = try(ctx, sh, host, []string{"sha256sum", binary}, nil)
+	res, err := try(ctx, sh, host, []string{"sha256sum", binary}, nil)
 	if err != nil {
 		return false, err
 	}
@@ -642,6 +648,28 @@ func put(
 	}
 
 	return !same, nil
+}
+
+// summed is the platform of host, from uname -sm through sh, and the SHA-256
+// of the binary of this build for that platform, which st keeps for the
+// upload of writeSpec.
+func summed(
+	ctx context.Context,
+	st *store,
+	sh Shell,
+	host string,
+) (string, string, error) {
+	res, err := run(ctx, sh, host, []string{"uname", "-sm"}, nil)
+	if err != nil {
+		return "", "", err
+	}
+	p := platform(string(res.Stdout))
+	want, err := st.sum(ctx, p)
+	if err != nil {
+		return "", "", fmt.Errorf("the host %s, %s: %w", host, p, err)
+	}
+
+	return p, want, nil
 }
 
 // unsignedArgs are the flags of osapi install for a run that installs a

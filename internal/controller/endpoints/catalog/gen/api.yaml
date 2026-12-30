@@ -591,6 +591,7 @@ components:
       anyOf:
         - enum:
             - AdmitMachine
+            - ApproveClusterGate
             - ApproveExtension
             - CreateBuildKey
             - DeleteCluster
@@ -615,6 +616,7 @@ components:
             - DeleteNodeUser
             - DeleteNodeUserSshkey
             - DeleteSecret
+            - DenyClusterGate
             - DenyExtension
             - DisableExtension
             - DrainAgent
@@ -632,6 +634,7 @@ components:
             - GetBuildSignature
             - GetCatalog
             - GetCluster
+            - GetClusterRollout
             - GetDeadLetter
             - GetExtensionApproval
             - GetExtensions
@@ -753,6 +756,7 @@ components:
             - PutNodeUserPassword
             - PutSecret
             - RejectMachine
+            - ResumeClusterRollout
             - ResumeReconciler
             - RetryJobByID
             - RevokeBuildKey

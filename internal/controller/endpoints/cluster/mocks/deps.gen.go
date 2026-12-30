@@ -18,6 +18,45 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
+// MockAgents is a mock of Agents interface.
+type MockAgents struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgentsMockRecorder
+	isgomock struct{}
+}
+
+// MockAgentsMockRecorder is the mock recorder for MockAgents.
+type MockAgentsMockRecorder struct {
+	mock *MockAgents
+}
+
+// NewMockAgents creates a new mock instance.
+func NewMockAgents(ctrl *gomock.Controller) *MockAgents {
+	mock := &MockAgents{ctrl: ctrl}
+	mock.recorder = &MockAgentsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgents) EXPECT() *MockAgentsMockRecorder {
+	return m.recorder
+}
+
+// ListAgents mocks base method.
+func (m *MockAgents) ListAgents(ctx context.Context) ([]job.AgentInfo, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAgents", ctx)
+	ret0, _ := ret[0].([]job.AgentInfo)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAgents indicates an expected call of ListAgents.
+func (mr *MockAgentsMockRecorder) ListAgents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgents", reflect.TypeOf((*MockAgents)(nil).ListAgents), ctx)
+}
+
 // MockComponents is a mock of Components interface.
 type MockComponents struct {
 	ctrl     *gomock.Controller
@@ -81,6 +120,21 @@ func (m *MockStore) EXPECT() *MockStoreMockRecorder {
 	return m.recorder
 }
 
+// ChangeProgress mocks base method.
+func (m *MockStore) ChangeProgress(ctx context.Context, change func(*clusterspec.Progress) (bool, error)) (clusterspec.Progress, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ChangeProgress", ctx, change)
+	ret0, _ := ret[0].(clusterspec.Progress)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ChangeProgress indicates an expected call of ChangeProgress.
+func (mr *MockStoreMockRecorder) ChangeProgress(ctx, change any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeProgress", reflect.TypeOf((*MockStore)(nil).ChangeProgress), ctx, change)
+}
+
 // Delete mocks base method.
 func (m *MockStore) Delete(ctx context.Context, read uint64) error {
 	m.ctrl.T.Helper()
@@ -109,6 +163,22 @@ func (m *MockStore) Get(ctx context.Context) (clusterspec.Spec, uint64, error) {
 func (mr *MockStoreMockRecorder) Get(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockStore)(nil).Get), ctx)
+}
+
+// Progress mocks base method.
+func (m *MockStore) Progress(ctx context.Context) (clusterspec.Progress, uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Progress", ctx)
+	ret0, _ := ret[0].(clusterspec.Progress)
+	ret1, _ := ret[1].(uint64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Progress indicates an expected call of Progress.
+func (mr *MockStoreMockRecorder) Progress(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Progress", reflect.TypeOf((*MockStore)(nil).Progress), ctx)
 }
 
 // Put mocks base method.

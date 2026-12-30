@@ -31,9 +31,11 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/health"
@@ -478,5 +480,37 @@ func registerJobStoreMetrics(
 		metric.WithDescription(instruments.JobStoreMaxBytes.Doc),
 		metric.WithUnit(instruments.JobStoreMaxBytes.Unit),
 		metric.WithInt64Callback(observe(kvMaxBytes)),
+	)
+}
+
+// registerRolloutMetrics reports the hosts of the rollout of the Cluster spec
+// in each state on each scrape, from the spec and the record of its rollout
+// that r reads. A scrape that cannot read them reports nothing, and a spec
+// with no plan reports no host.
+func registerRolloutMetrics(
+	meter metric.Meter,
+	r health.Rollout,
+) {
+	//nolint:errcheck // a gauge with a valid name does not fail
+	_, _ = meter.Int64ObservableGauge(
+		instruments.ClusterRolloutHosts.Name,
+		metric.WithDescription(instruments.ClusterRolloutHosts.Doc),
+		metric.WithInt64Callback(func(ctx context.Context, o metric.Int64Observer) error {
+			spec, revision, err := r.Get(ctx)
+			var p clusterspec.Progress
+			if err == nil {
+				p, _, err = r.Progress(ctx)
+			}
+			if err != nil || spec.Rollout == nil {
+				return nil //nolint:nilerr // a scrape reports what it can read
+			}
+			counts := clusterspec.StatusOf(spec, revision, p, nil).StateCounts
+			for _, state := range clusterspec.HostState("").Values() {
+				o.Observe(int64(counts[state]), metric.WithAttributes(
+					attribute.String("state", string(state))))
+			}
+
+			return nil
+		}),
 	)
 }

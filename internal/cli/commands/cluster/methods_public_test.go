@@ -2429,6 +2429,36 @@ telemetry:
 			},
 		},
 		{
+			name: "when the file has a rollout, a host of the plan with an agent gets no build " +
+				"and no install, and the spec has the plan",
+			file: clusterFile + "rollout:\n  max_failures: 0\n" +
+				"  batches: [{size: 1, gates: [{kind: approval}]}]\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent: true,
+					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+				},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostPlanned, out.Hosts[1].State)
+				agent := hosts["192.0.2.11"]
+				s.Contains(agent.got, "uname -sm")
+				s.NotContains(agent.got, upload)
+				for _, cmd := range agent.got {
+					s.NotContains(cmd, "osapi install")
+				}
+				s.Contains(hosts["192.0.2.10"].got,
+					"sudo -n /usr/local/bin/osapi install --json --url https://ops.example.com")
+				s.Equal(&clusterspec.Rollout{Batches: []clusterspec.Batch{{
+					Gates: []clusterspec.Gate{{Kind: clusterspec.GateApproval}},
+					Hosts: []string{machineID("192.0.2.11")},
+				}}}, s.api.spec.Rollout)
+				s.NotEmpty(s.api.spec.Binaries)
+			},
+		},
+		{
 			name: "when a host with an agent has an older build, it gets this build, its " +
 				"signature and the install",
 			hosts: map[string]*fakeHost{

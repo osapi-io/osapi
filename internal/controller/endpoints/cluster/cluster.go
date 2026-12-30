@@ -25,6 +25,7 @@ package cluster
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -39,6 +40,7 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Tag("cluster", "Cluster",
 		"Read and write the Cluster spec, which the Cluster reconciler makes true on each host."),
 	endpoint.Uses[Deps](),
+	endpoint.SubDoc("rollout", "Read the rollout of the Cluster spec, and decide on its gates"),
 	endpoint.Get[GetInput, Detail]("get").
 		Handle(Get).
 		ID("GetCluster").
@@ -110,6 +112,123 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(
 			endpoint.Conflict(clusterspec.ErrConflict,
 				"The spec changed after it was read, or there is none."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
+	endpoint.Get[RolloutInput, clusterspec.Status]("rollout").
+		Handle(Rollout).
+		Sub("rollout").
+		Use("get").
+		ID("GetClusterRollout").
+		Describe("Get the rollout of the Cluster spec").
+		Explain("Returns the rollout of the plan of the Cluster spec, which osapi cluster apply "+
+			"fixes from the rollout block of the cluster file: the state of the rollout, the "+
+			"failed hosts and the failures that it allows, the gate that waits for an admin, the "+
+			"count of the hosts in each state, and each batch with its gates and its hosts. A "+
+			"host is waiting, running, done, failed or held. A held host had no agent in the "+
+			"registry one minute after its batch started, and is not a failure. A gate is "+
+			"waiting, pending, approved or denied. The rollout is none with no plan, running, "+
+			"waiting while a gate is pending, stopped when the failed hosts pass the budget or "+
+			"an admin denied a gate, or done.").
+		Returns("The rollout.").
+		Command("Get the rollout of the Cluster spec",
+			"Each batch of the plan, in order, with its gates and the state of each host.\n"+
+				"A batch starts when each host of the batch before it is done, failed or\n"+
+				"held, and each of its gates is open. A pending gate waits for osapi client\n"+
+				"cluster rollout approve or deny. osapi client cluster rollout resume\n"+
+				"retries the failed and the held hosts.").
+		Example("").
+		Prints(sampleRollout).
+		Example("--json").
+		Errors(endpoint.Unavailable(ErrOff, "The config names no bucket for the spec.")),
+	endpoint.Post[GateInput, struct{}]("approve").
+		AdminOnly().
+		Fails("no ID", GateInput{}).
+		Fails("an ID over 24 characters", GateInput{ID: strings.Repeat("7", 25)}).
+		Status(http.StatusNoContent).
+		Handle(Approve).
+		Sub("rollout").
+		Key("id").
+		Action("approve").
+		Says("approved").
+		ID("ApproveClusterGate").
+		Describe("Approve a gate of the rollout").
+		Explain("Approves the pending approval gate of the ID, with the subject of the token "+
+			"and the time. The batch of the gate starts at the next reconcile of its hosts, "+
+			"when its other gates are open. An ID with no pending gate is a 404.").
+		Returns("The gate is approved.").
+		Command("Approve a gate of the rollout",
+			"Read the rollout with osapi client cluster rollout get first: the hosts of the\n"+
+				"batches before the gate, their errors and the failures. The batch of the\n"+
+				"gate starts at once.").
+		Example("--id 7-2").
+		NoCheck("the example decides on a gate that only a rollout of a plan has, and the "+
+			"spec of the suite has no host with only an agent").
+		Errors(
+			endpoint.NotFound(ErrNoGate, "The rollout has no pending gate with the ID."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
+	endpoint.Post[DenyGateInput, struct{}]("deny").
+		AdminOnly().
+		Fails("no ID", DenyGateInput{Body: DenyGateRequest{Reason: "the canary logs errors"}}).
+		Fails("an ID over 24 characters", DenyGateInput{
+			ID: strings.Repeat("7", 25), Body: DenyGateRequest{Reason: "the canary logs errors"},
+		}).
+		Fails("no reason", DenyGateInput{ID: sampleGate}).
+		Fails("a reason over 1024 characters", DenyGateInput{
+			ID: sampleGate, Body: DenyGateRequest{Reason: strings.Repeat("a", 1025)},
+		}).
+		Status(http.StatusNoContent).
+		Handle(Deny).
+		Sub("rollout").
+		Key("id").
+		Action("deny").
+		Says("denied").
+		ID("DenyClusterGate").
+		Describe("Deny a gate of the rollout").
+		Explain("Denies the pending approval gate of the ID, with the subject of the token, "+
+			"the time and the reason. The rollout stops: no other host starts. A resume puts "+
+			"the gate back to pending. An ID with no pending gate is a 404.").
+		Returns("The gate is denied.").
+		Command("Deny a gate of the rollout",
+			"The rollout stops, and no other host starts. osapi client cluster rollout\n"+
+				"resume puts the gate back to pending, and a new osapi cluster apply makes a\n"+
+				"new plan.").
+		Example("--id 7-2 --reason \"the canary logs errors\"").
+		NoCheck("the example decides on a gate that only a rollout of a plan has, and the "+
+			"spec of the suite has no host with only an agent").
+		Errors(
+			endpoint.NotFound(ErrNoGate, "The rollout has no pending gate with the ID."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
+	endpoint.Post[ResumeInput, struct{}]("resume").
+		AdminOnly().
+		Fails("no revision", ResumeInput{}).
+		Fails("a negative revision", ResumeInput{Revision: -1}).
+		Status(http.StatusNoContent).
+		Handle(Resume).
+		Sub("rollout").
+		Key("revision").
+		Action("resume").
+		Says("resumed").
+		ID("ResumeClusterRollout").
+		Describe("Resume the rollout of the Cluster spec").
+		Explain("Puts each failed and each held host of the rollout of the revision back in "+
+			"its batch, and each denied gate back to pending. The Cluster reconciler then "+
+			"updates those hosts again, and the rollout goes on. A batch that started stays "+
+			"started. A revision that is not the one of the rollout, and a rollout with no "+
+			"failed host, no held host and no denied gate, are a 409.").
+		Returns("The rollout is resumed.").
+		Command("Resume the rollout of the Cluster spec",
+			"Retries only the failed and the held hosts of the stored plan, and puts a\n"+
+				"denied gate back to pending. Fix the cause that the error of each failed\n"+
+				"host names, and start the agent of each held host, first.").
+		Example("--revision 7").
+		NoCheck("the example resumes a rollout with a failed host, a held host or a denied "+
+			"gate, which only a spec with a host that has only an agent has").
+		Errors(
+			endpoint.Conflict(ErrStale, "The rollout is of another revision."),
+			endpoint.Conflict(ErrNothing, "The rollout has no failed host, no held host and "+
+				"no denied gate."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
 		),
 ))

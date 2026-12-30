@@ -50,3 +50,60 @@ func decodeDelete(
 
 	return in, "", true
 }
+
+// decodeRollout reads the rollout method's input from the request.
+func decodeRollout(
+	c *echo.Context,
+) (cluster.RolloutInput, string, bool) {
+	var in cluster.RolloutInput
+
+	return in, "", true
+}
+
+// decodeApprove reads the approve method's input from the request.
+func decodeApprove(
+	c *echo.Context,
+) (cluster.GateInput, string, bool) {
+	var in cluster.GateInput
+	if msg, ok := server.Param(c, "id", &in.ID); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeDeny reads the deny method's input from the request.
+func decodeDeny(
+	c *echo.Context,
+) (cluster.DenyGateInput, string, bool) {
+	var in cluster.DenyGateInput
+	if msg, ok := server.Body(c, &in.Body); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Param(c, "id", &in.ID); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
+// decodeResume reads the resume method's input from the request.
+func decodeResume(
+	c *echo.Context,
+) (cluster.ResumeInput, string, bool) {
+	var in cluster.ResumeInput
+	if msg, ok := server.Param(c, "revision", &in.Revision); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

@@ -411,6 +411,54 @@ The NATS settings that the join wrote stay, and so does each key that `config`
 refuses. Another edit of the file goes at the next reconcile, so put the key in
 the spec.
 
+A `rollout` block of the cluster file changes the hosts with only the role
+`agent` in batches, and not each host at the same time:
+
+```yaml
+rollout:
+  max_failures: 1
+  batches:
+    - size: 1 # the canary, after an approval of the plan
+      gates: [{ kind: approval }]
+    - size: 25% # after an approval of the canary
+      gates: [{ kind: approval }]
+    - size: 100% # the rest
+```
+
+`size` is a count of hosts or a percent of the hosts of the plan, rounded up.
+The last item repeats until each host has a batch. `max_failures` is the count
+of failed hosts that the rollout allows: give it, also as 0. Apply fixes the
+plan in the spec, in the order of the file. It gives a host of the plan that has
+an agent no build and no install over SSH: the host is `planned` in the output,
+and the Cluster reconciler updates it in its batch. A new host, and the hosts of
+NATS and of the controller, get the install over SSH first, as with no rollout.
+A host that joins later waits for the next apply.
+
+A batch starts when each host of the batch before it is `done`, `failed` or
+`held`, and each of its gates is open. A host is `held` when the registry has no
+admitted agent for it one minute after its batch starts: that is not a failure.
+More failed hosts than `max_failures`, or a denied gate, stop the rollout, and
+no other host starts:
+
+```sh
+osapi client cluster rollout get --json                   # each batch, gate and host
+osapi client cluster rollout approve --id 7-2 --json      # open the pending gate
+osapi client cluster rollout deny --id 7-2 --reason "the canary logs errors" --json
+osapi client cluster rollout resume --revision 7 --json   # retry the failed and held hosts
+```
+
+`state` of the rollout is `none`, `running`, `waiting` (a gate is pending, and
+`gate` has its ID), `stopped` or `done`. A gate is `waiting`, `pending`,
+`approved` or `denied`. Read the `error` of each failed host before an approval.
+Only an admin decides on a gate, and the API audits each decision. `resumable`
+is true when a host is `failed` or `held`, or a gate is denied: fix the cause,
+start the agent of a held host, then resume. A resume puts those hosts back in
+their batch and a denied gate back to `pending`. Apply waits while the rollout
+runs, and ends when it is `waiting`, `stopped` or `done`: `rollout` of its
+output has the state and `next`, the command that the rollout waits for. A
+rollout that stopped exits 1. The health check `rollout` is `waiting` or `error`
+then, and `osapi_cluster_rollout_hosts` counts the hosts in each state.
+
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:
 

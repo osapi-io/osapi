@@ -65,11 +65,90 @@ var clusterDeleteCmd = &cobra.Command{
 	Use:   "delete",
 }
 
+var clusterRolloutCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster rollout get\n\x1b[1;38;2;0;213;255mRollout:\x1b[0m\n  \x1b[38;2;176;48;176mRevision:\x1b[0m      7\n  \x1b[38;2;176;48;176mState:\x1b[0m         \x1b[38;5;222mwaiting\x1b[0m\n  \x1b[38;2;176;48;176mFailures:\x1b[0m      0\n  \x1b[38;2;176;48;176mMax failures:\x1b[0m  1\n  \x1b[38;2;176;48;176mGate:\x1b[0m          7-2\n  \x1b[38;2;176;48;176mHosts:\x1b[0m         done:1, waiting:2\n\n\x1b[1;38;2;255;0;255m1:\x1b[0m\n  \x1b[38;2;176;48;176mState:\x1b[0m    \x1b[38;2;103;234;147mdone\x1b[0m\n  \x1b[38;2;176;48;176mStarted:\x1b[0m  2026-12-29 09:00:00\n\n\x1b[1;38;2;255;209;0mGates (1):\x1b[0m\n  \x1b[38;2;176;143;0mID   \x1b[0m\x1b[38;2;176;143;0mKIND      \x1b[0m\x1b[38;2;176;143;0mSTATE     \x1b[0m\x1b[38;2;176;143;0mDECIDED BY  \x1b[0m\x1b[38;2;176;143;0mAT\x1b[0m\n  \x1b[38;2;138;138;138m7-1\x1b[0m  approval  \x1b[38;2;103;234;147mapproved\x1b[0m  alice       2026-12-29 09:00:00\n\n\x1b[1;38;2;69;174;23mHosts (1):\x1b[0m\n  \x1b[38;2;58;143;20mADDRESS     \x1b[0m\x1b[38;2;58;143;20mHOSTNAME  \x1b[0m\x1b[38;2;58;143;20mSTATE  \x1b[0m\x1b[38;2;58;143;20mENDED\x1b[0m\n  192.0.2.11  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mdone\x1b[0m   2026-12-29 09:01:00\n\n\x1b[1;38;2;107;92;255m2:\x1b[0m\n  \x1b[38;2;89;76;216mState:\x1b[0m    \x1b[38;5;222mpending\x1b[0m\n  \x1b[38;2;89;76;216mStarted:\x1b[0m  not yet\n\n\x1b[1;38;2;0;213;255mGates (1):\x1b[0m\n  \x1b[38;2;10;143;176mID   \x1b[0m\x1b[38;2;10;143;176mKIND      \x1b[0m\x1b[38;2;10;143;176mSTATE    \x1b[0m\x1b[38;2;10;143;176mAT\x1b[0m\n  \x1b[38;2;138;138;138m7-2\x1b[0m  approval  \x1b[38;5;222mpending\x1b[0m  2026-12-29 09:01:00\n\n\x1b[1;38;2;255;0;255mHosts (2):\x1b[0m\n  \x1b[38;2;176;48;176mADDRESS     \x1b[0m\x1b[38;2;176;48;176mHOSTNAME  \x1b[0m\x1b[38;2;176;48;176mSTATE\x1b[0m\n  192.0.2.12  \x1b[1mweb-02\x1b[0m    \x1b[38;5;222mwaiting\x1b[0m\n  192.0.2.13  \x1b[1mweb-03\x1b[0m    \x1b[38;5;222mwaiting\x1b[0m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"revision\": 7,\n  \"state\": \"waiting\",\n  \"failures\": 0,\n  \"max_failures\": 1,\n  \"gate\": \"7-2\",\n  \"state_counts\": {\n    \"done\": 1,\n    \"waiting\": 2\n  },\n  \"batches\": [\n    {\n      \"number\": 1,\n      \"state\": \"done\",\n      \"started\": \"2026-12-29T09:00:00Z\",\n      \"gates\": [\n        {\n          \"id\": \"7-1\",\n          \"kind\": \"approval\",\n          \"state\": \"approved\",\n          \"by\": \"alice\",\n          \"at\": \"2026-12-29T09:00:00Z\"\n        }\n      ],\n      \"hosts\": [\n        {\n          \"machine_id\": \"d530664edc1c431eb5ef1e9dfd6617a5\",\n          \"address\": \"192.0.2.11\",\n          \"hostname\": \"web-01\",\n          \"state\": \"done\",\n          \"at\": \"2026-12-29T09:01:00Z\"\n        }\n      ]\n    },\n    {\n      \"number\": 2,\n      \"state\": \"pending\",\n      \"gates\": [\n        {\n          \"id\": \"7-2\",\n          \"kind\": \"approval\",\n          \"state\": \"pending\",\n          \"at\": \"2026-12-29T09:01:00Z\"\n        }\n      ],\n      \"hosts\": [\n        {\n          \"machine_id\": \"0cc175b9c0f1b6a831c399e269772661\",\n          \"address\": \"192.0.2.12\",\n          \"hostname\": \"web-02\",\n          \"state\": \"waiting\"\n        },\n        {\n          \"machine_id\": \"92eb5ffee6ae2fec3ad71c777531578f\",\n          \"address\": \"192.0.2.13\",\n          \"hostname\": \"web-03\",\n          \"state\": \"waiting\"\n        }\n      ]\n    }\n  ]\n}\n```",
+		command.SubKey:     "rollout",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster rollout get\n  osapi client cluster rollout get --json",
+	Long:    "Each batch of the plan, in order, with its gates and the state of each host.\nA batch starts when each host of the batch before it is done, failed or\nheld, and each of its gates is open. A pending gate waits for osapi client\ncluster rollout approve or deny. osapi client cluster rollout resume\nretries the failed and the held hosts.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "rollout", cluster.RolloutInput{})
+	},
+	Short: "Get the rollout of the Cluster spec",
+	Use:   "get",
+}
+
+var clusterApproveCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster rollout approve --id 7-2\n\x1b[38;2;103;234;147m✓\x1b[0m 7-2 approved\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"id\":\"7-2\",\"result\":\"approved\"}\n```",
+		command.SubKey:     "rollout",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster rollout approve --id 7-2",
+	Long:    "Read the rollout with osapi client cluster rollout get first: the hosts of the\nbatches before the gate, their errors and the failures. The batch of the\ngate starts at once.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		id, _ := cmd.Flags().GetString("id")
+
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "approve", cluster.GateInput{ID: id})
+	},
+	Short: "Approve a gate of the rollout",
+	Use:   "approve",
+}
+
+var clusterDenyCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster rollout deny --id 7-2 --reason \"the canary logs errors\"\n\x1b[38;2;103;234;147m✓\x1b[0m 7-2 denied\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"id\":\"7-2\",\"result\":\"denied\"}\n```",
+		command.SubKey:     "rollout",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster rollout deny --id 7-2 --reason \"the canary logs errors\"",
+	Long:    "The rollout stops, and no other host starts. osapi client cluster rollout\nresume puts the gate back to pending, and a new osapi cluster apply makes a\nnew plan.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		id, _ := cmd.Flags().GetString("id")
+		reason, _ := cmd.Flags().GetString("reason")
+
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "deny", cluster.DenyGateInput{ID: id, Body: cluster.DenyGateRequest{Reason: reason}})
+	},
+	Short: "Deny a gate of the rollout",
+	Use:   "deny",
+}
+
+var clusterResumeCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "cluster:write",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster rollout resume --revision 7\n\x1b[38;2;103;234;147m✓\x1b[0m 0 resumed\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"result\":\"resumed\",\"revision\":\"0\"}\n```",
+		command.SubKey:     "rollout",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster rollout resume --revision 7",
+	Long:    "Retries only the failed and the held hosts of the stored plan, and puts a\ndenied gate back to pending. Fix the cause that the error of each failed\nhost names, and start the agent of each held host, first.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		revision, _ := cmd.Flags().GetInt("revision")
+
+		apicommand.Run(cmd, endpoint.Lookup("cluster"), "resume", cluster.ResumeInput{Revision: revision})
+	},
+	Short: "Resume the rollout of the Cluster spec",
+	Use:   "resume",
+}
+
 func init() {
 	clusterUpdateCmd.Flags().Int("revision", 0, "The revision that the writer read, 0 when the controller has no spec. A different revision is 409")
 	clusterUpdateCmd.Flags().String("file", "", "Path to the local file with the spec, as YAML or JSON")
 	_ = clusterUpdateCmd.MarkFlagRequired("file")
 	clusterDeleteCmd.Flags().Int("revision", 0, "The revision that the caller read. A different revision is 409")
 	_ = clusterDeleteCmd.MarkFlagRequired("revision")
-	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
+	clusterApproveCmd.Flags().String("id", "", "The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it")
+	_ = clusterApproveCmd.MarkFlagRequired("id")
+	clusterDenyCmd.Flags().String("id", "", "The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it")
+	_ = clusterDenyCmd.MarkFlagRequired("id")
+	clusterDenyCmd.Flags().String("reason", "", "Why the gate is denied, which the rollout shows")
+	_ = clusterDenyCmd.MarkFlagRequired("reason")
+	clusterResumeCmd.Flags().Int("revision", 0, "The revision of the rollout that the caller read, as osapi client cluster rollout get gives it. A different revision is 409")
+	_ = clusterResumeCmd.MarkFlagRequired("revision")
+	command.AddCommands(endpoint.Lookup("cluster"), clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd, clusterRolloutCmd, clusterApproveCmd, clusterDenyCmd, clusterResumeCmd)
 }

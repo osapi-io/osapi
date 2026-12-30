@@ -45,6 +45,10 @@ type Spec struct {
 	AllowUnsigned bool   `json:"allow_unsigned,omitempty" validate:"omitempty"                                    doc:"The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed."`
 	Hosts         []Host `json:"hosts"                    validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
 	Config        Config `json:"config,omitzero"`
+	// Rollout is the plan of a staged rollout of the spec, which osapi
+	// cluster apply fixes. With none, the reconciler changes each host at the
+	// same time.
+	Rollout *Rollout `json:"rollout,omitempty"`
 
 	// Written is when the spec was written to its bucket, which Store.Get
 	// gives. It is not a part of the spec.
@@ -90,6 +94,59 @@ type Host struct {
 	// Config is the keys of the host, each over the same key of the config
 	// of the spec, for this host.
 	Config Config `json:"config,omitzero"`
+}
+
+// Staged reports whether h is a host that a rollout stages: a host with only
+// the role agent that stays in the cluster. The hosts of NATS and of the
+// controller go first, and a host with remove leaves at once.
+func (h Host) Staged() bool {
+	return !h.Remove && len(h.Roles) > 0 &&
+		!slices.ContainsFunc(h.Roles, func(r HostRole) bool { return r != RoleAgent })
+}
+
+// Rollout is the plan of a staged rollout: the batches of the hosts, in
+// order, and the count of failed hosts that it allows.
+type Rollout struct {
+	_ struct{} `schema:"ClusterRollout"`
+
+	MaxFailures int     `json:"max_failures" validate:"min=0,max=1000"               doc:"The count of failed hosts that the rollout allows. One more stops it: no other host starts."                                         example:"1"`
+	Batches     []Batch `json:"batches"      validate:"required,min=1,max=1000,dive" doc:"The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open."`
+}
+
+// Batch is one batch of a rollout: the gates that open it, and the machine
+// IDs of its hosts.
+type Batch struct {
+	_ struct{} `schema:"ClusterBatch"`
+
+	Gates []Gate   `json:"gates,omitempty" validate:"omitempty,max=4,dive"                doc:"The gates that must open before the batch starts, each kind one time."`
+	Hosts []string `json:"hosts"           validate:"required,min=1,max=1000,dive,len=32" doc:"The machine ID of each host of the batch: a host of the spec with only the role agent and no remove."`
+}
+
+// Gate is a gate of a batch: what must be true before the batch starts. A
+// later kind adds its own fields, such as the time of a condition.
+type Gate struct {
+	_ struct{} `schema:"ClusterGate"`
+
+	Kind GateKind `json:"kind" validate:"required,enum" doc:"The kind of the gate. approval waits for an admin to approve it." example:"approval"`
+}
+
+// GateKind is the kind of a gate of a batch.
+type GateKind string
+
+// The kinds of a gate.
+const (
+	// GateApproval waits until an admin approves it, as a pending approval.
+	GateApproval GateKind = "approval"
+)
+
+// Values are the kinds of a gate.
+func (GateKind) Values() []GateKind {
+	return []GateKind{GateApproval}
+}
+
+// Valid reports whether k is a kind of a gate.
+func (k GateKind) Valid() bool {
+	return slices.Contains(k.Values(), k)
 }
 
 // Config is the config keys of each component that apply at its start, by
@@ -188,3 +245,203 @@ var (
 	// ErrInvalid is a spec that breaks a rule.
 	ErrInvalid = errors.New("the Cluster spec is not valid")
 )
+
+// Progress is the record of the rollout of the plan of one revision of the
+// spec: the failures that it allows, when each batch started, the state of
+// each gate, and the end of each host. Only the controller writes it.
+type Progress struct {
+	// Revision is the revision of the spec whose plan the record follows.
+	Revision    uint64          `json:"revision"`
+	MaxFailures int             `json:"max_failures"`
+	Batches     []BatchProgress `json:"batches"`
+	// Hosts are the ends of the hosts, by machine ID. A host with no end is
+	// not in it.
+	Hosts map[string]HostEnd `json:"hosts,omitempty"`
+}
+
+// BatchProgress is the record of one batch: its hosts, as the plan has them,
+// its gates, and when it started, zero before.
+type BatchProgress struct {
+	Hosts   []string       `json:"hosts"`
+	Gates   []GateProgress `json:"gates,omitempty"`
+	Started time.Time      `json:"started,omitzero"`
+}
+
+// GateProgress is the record of one gate: the gate of the plan, with each of
+// its fields, its state, which is empty until the rollout gets to its batch,
+// and who decided, when and why.
+type GateProgress struct {
+	Gate
+
+	State  GateState `json:"state,omitempty"`
+	By     string    `json:"by,omitempty"`
+	At     time.Time `json:"at,omitzero"`
+	Reason string    `json:"reason,omitempty"`
+}
+
+// HostEnd is the end of a host of a rollout: done, failed or held, the error
+// of a host that failed or why it is held, and when.
+type HostEnd struct {
+	State HostState `json:"state"`
+	Error string    `json:"error,omitempty"`
+	At    time.Time `json:"at"`
+}
+
+// HostState is the state of a host of a rollout.
+type HostState string
+
+// The states of a host of a rollout.
+const (
+	// HostWaiting is a host whose batch did not start.
+	HostWaiting HostState = "waiting"
+	// HostRunning is a host whose batch started, and whose update has no end.
+	HostRunning HostState = "running"
+	// HostDone is a host whose update ended with no error.
+	HostDone HostState = "done"
+	// HostFailed is a host whose update ended with an error.
+	HostFailed HostState = "failed"
+	// HostHeld is a host whose agent was not in the registry one minute after
+	// its batch started. It is not a failure.
+	HostHeld HostState = "held"
+)
+
+// Values are the states of a host of a rollout.
+func (HostState) Values() []HostState {
+	return []HostState{HostWaiting, HostRunning, HostDone, HostFailed, HostHeld}
+}
+
+// Valid reports whether s is a state of a host of a rollout.
+func (s HostState) Valid() bool {
+	return slices.Contains(s.Values(), s)
+}
+
+// GateState is the state of a gate of a rollout.
+type GateState string
+
+// The states of a gate.
+const (
+	// GateWaiting is a gate whose batch the rollout did not get to.
+	GateWaiting GateState = "waiting"
+	// GatePending is a gate of the next batch that waits for an admin.
+	GatePending GateState = "pending"
+	// GateApproved is a gate that an admin approved.
+	GateApproved GateState = "approved"
+	// GateDenied is a gate that an admin denied: the rollout stops.
+	GateDenied GateState = "denied"
+)
+
+// Values are the states of a gate.
+func (GateState) Values() []GateState {
+	return []GateState{GateWaiting, GatePending, GateApproved, GateDenied}
+}
+
+// Valid reports whether s is a state of a gate.
+func (s GateState) Valid() bool {
+	return slices.Contains(s.Values(), s)
+}
+
+// BatchState is the state of a batch of a rollout.
+type BatchState string
+
+// The states of a batch.
+const (
+	// BatchWaiting is a batch that the rollout did not get to.
+	BatchWaiting BatchState = "waiting"
+	// BatchPending is the next batch, with a gate that waits for an admin.
+	BatchPending BatchState = "pending"
+	// BatchRunning is a batch that started, with a host that has no end.
+	BatchRunning BatchState = "running"
+	// BatchDone is a batch that started, whose hosts each have an end.
+	BatchDone BatchState = "done"
+)
+
+// Values are the states of a batch.
+func (BatchState) Values() []BatchState {
+	return []BatchState{BatchWaiting, BatchPending, BatchRunning, BatchDone}
+}
+
+// Valid reports whether s is a state of a batch.
+func (s BatchState) Valid() bool {
+	return slices.Contains(s.Values(), s)
+}
+
+// RolloutState is the state of the rollout of the spec.
+type RolloutState string
+
+// The states of a rollout.
+const (
+	// RolloutNone is a spec with no plan.
+	RolloutNone RolloutState = "none"
+	// RolloutRunning is a rollout with a batch that runs.
+	RolloutRunning RolloutState = "running"
+	// RolloutWaiting is a rollout whose next batch has a pending gate.
+	RolloutWaiting RolloutState = "waiting"
+	// RolloutStopped is a rollout with more failed hosts than it allows, or
+	// with a denied gate: no other host starts.
+	RolloutStopped RolloutState = "stopped"
+	// RolloutDone is a rollout whose hosts each have an end.
+	RolloutDone RolloutState = "done"
+)
+
+// Values are the states of a rollout.
+func (RolloutState) Values() []RolloutState {
+	return []RolloutState{RolloutNone, RolloutRunning, RolloutWaiting, RolloutStopped, RolloutDone}
+}
+
+// Valid reports whether s is a state of a rollout.
+func (s RolloutState) Valid() bool {
+	return slices.Contains(s.Values(), s)
+}
+
+// Status is the rollout of the spec as a person reads it: the state of the
+// rollout, of each batch, of each gate and of each host, from the plan and
+// the record. The API makes it, and the CLI and the UI print it.
+type Status struct {
+	_ struct{} `schema:"ClusterRolloutStatus" title:"Rollout"`
+
+	Revision    int               `json:"revision"               doc:"The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan." example:"7"`
+	State       RolloutState      `json:"state"                  doc:"The state of the rollout: none, running, waiting, stopped or done."                             example:"waiting" render:"status"`
+	Failures    int               `json:"failures"               doc:"The count of failed hosts."                                                                     example:"0"`
+	MaxFailures int               `json:"max_failures"           doc:"The count of failed hosts that the rollout allows. One more stops it."                          example:"1"                       label:"Max failures"`
+	Gate        string            `json:"gate,omitempty"         doc:"The ID of the gate that waits for an admin, which approve and deny name."                       example:"7-2"                                          none:"none"`
+	StateCounts map[HostState]int `json:"state_counts,omitempty" doc:"The count of the hosts in each state."                                                                                            label:"Hosts"`
+	Resumable   bool              `json:"resumable,omitempty"    doc:"Whether the rollout has a failed host, a held host or a denied gate, which a resume retries."`
+	Batches     []BatchStatus     `json:"batches"                doc:"Each batch, in order."                                                                                                                                             empty:"The Cluster spec has no rollout." table:"sections"`
+}
+
+// BatchStatus is one batch of a rollout: its number, its state, when it
+// started, its gates and its hosts.
+type BatchStatus struct {
+	_ struct{} `schema:"ClusterBatchStatus"`
+
+	Number  int          `json:"number"           doc:"The number of the batch, from 1."                           example:"2"`
+	State   BatchState   `json:"state"            doc:"The state of the batch: waiting, pending, running or done." example:"pending" render:"status"`
+	Started time.Time    `json:"started,omitzero" doc:"When the batch started. Absent before."                                                       none:"not yet"`
+	Gates   []GateStatus `json:"gates,omitempty"  doc:"The gates that open the batch."`
+	Hosts   []HostStatus `json:"hosts"            doc:"The hosts of the batch, in the order of the plan."`
+}
+
+// GateStatus is one gate of a batch: its ID, its kind, its state, and who
+// decided, when and why.
+type GateStatus struct {
+	_ struct{} `schema:"ClusterGateStatus"`
+
+	ID     string    `json:"id"               doc:"The ID of the gate: the revision of the spec and the number of its batch." example:"7-2"`
+	Kind   GateKind  `json:"kind"             doc:"The kind of the gate."                                                     example:"approval"`
+	State  GateState `json:"state"            doc:"The state of the gate: waiting, pending, approved or denied."              example:"pending"  render:"status"`
+	By     string    `json:"by,omitempty"     doc:"The subject of the token that decided."                                                                       label:"Decided by"`
+	At     time.Time `json:"at,omitzero"      doc:"When the gate became pending, or when an admin decided."`
+	Reason string    `json:"reason,omitempty" doc:"Why an admin denied the gate."`
+}
+
+// HostStatus is one host of a rollout: who it is, its state, and its end.
+type HostStatus struct {
+	_ struct{} `schema:"ClusterHostStatus"`
+
+	MachineID string    `json:"machine_id"         doc:"The machine ID of the agent of the host."                                               example:"d530664edc1c431eb5ef1e9dfd6617a5" label:"Machine ID" table:"-"`
+	Address   string    `json:"address"            doc:"The address of the host in the spec."                                                   example:"192.0.2.11"`
+	Hostname  string    `json:"hostname,omitempty" doc:"The hostname of the agent of the host, from the registry. Absent when it is not there." example:"web-01"                                                        none:"-"`
+	State     HostState `json:"state"              doc:"The state of the host: waiting, running, done, failed or held."                         example:"done"                                                                   render:"status"`
+	Error     string    `json:"error,omitempty"    doc:"Why the update of the host failed, or why it is held."`
+	At        time.Time `json:"at,omitzero"        doc:"When the host got its end."                                                                                                        label:"Ended"`
+}

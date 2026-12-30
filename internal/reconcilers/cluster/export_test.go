@@ -20,7 +20,12 @@
 
 package cluster
 
-import "time"
+import (
+	"maps"
+	"time"
+
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // SetRestartWait sets how long a reconcile waits for the new process of an
 // agent, and how often it reads the registry.
@@ -41,3 +46,31 @@ var (
 	origRestartWait  = restartWait
 	origRestartEvery = restartEvery
 )
+
+// SetNow sets the clock of the rollout.
+func SetNow(
+	fn func() time.Time,
+) {
+	now = fn
+}
+
+// ResetNow puts back what SetNow replaced.
+func ResetNow() {
+	now = time.Now
+}
+
+// SetGate makes kind a kind of gate, with its check g.
+func SetGate(
+	kind clusterspec.GateKind,
+	g Gate,
+) {
+	gates[kind] = g
+}
+
+// ResetGates puts back the kinds of gate that the package has.
+func ResetGates() {
+	gates = maps.Clone(origGates)
+}
+
+// origGates are the kinds of gate, as the package has them.
+var origGates = maps.Clone(gates)

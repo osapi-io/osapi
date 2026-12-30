@@ -62,6 +62,63 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when the file has a rollout, it has each item, its size and its gates",
+			file: clusterFile + "rollout:\n  max_failures: 1\n  batches:\n" +
+				"    - {size: 1, gates: [{kind: approval}]}\n    - {size: 25%}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Require().NotNil(f.Rollout)
+				s.Equal(1, *f.Rollout.MaxFailures)
+				s.Equal([]cluster.Batch{
+					{Size: "1", Gates: []clusterspec.Gate{{Kind: clusterspec.GateApproval}}},
+					{Size: "25%"},
+				}, f.Rollout.Batches)
+			},
+		},
+		{
+			name: "when a rollout has no max_failures, it is refused",
+			file: clusterFile + "rollout:\n  batches: [{size: 1}]\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "MaxFailures")
+			},
+		},
+		{
+			name: "when a rollout has no batch, it is refused",
+			file: clusterFile + "rollout: {max_failures: 0}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "Batches")
+			},
+		},
+		{
+			name: "when a size is not a count or a percent, it is refused",
+			file: clusterFile + "rollout: {max_failures: 0, batches: [{size: 1}, {size: 101%}]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, `rollout: batch 2 has the size "101%": give a count of hosts`)
+			},
+		},
+		{
+			name: "when a size is 0, it is refused",
+			file: clusterFile + "rollout: {max_failures: 0, batches: [{size: 0}]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, `rollout: batch 1 has the size "0"`)
+			},
+		},
+		{
+			name: "when an item has a gate two times, it is refused",
+			file: clusterFile + "rollout: {max_failures: 0, batches: " +
+				"[{size: 1, gates: [{kind: approval}, {kind: approval}]}]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "rollout: batch 1 has the gate approval two times")
+			},
+		},
+		{
+			name: "when a gate has a kind that is not one, it is refused",
+			file: clusterFile + "rollout: {max_failures: 0, batches: [{size: 1, gates: [{kind: soon}]}]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, `kind: "soon" is not one of approval`)
+			},
+		},
+		{
 			name: "when there is no file, it is the error",
 			validateFunc: func(_ cluster.File, err error) {
 				s.ErrorContains(err, "read the cluster file")

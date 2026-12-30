@@ -223,6 +223,7 @@ func Check(
 				fmt.Sprintf("hosts: %d hosts have the role %s, not one", n, role))
 		}
 	}
+	problems = append(problems, s.rolloutProblems()...)
 	for _, p := range s.Problems(ctx) {
 		problems = append(problems, p.String())
 	}
@@ -231,6 +232,44 @@ func Check(
 	}
 
 	return fmt.Errorf("%w: %s", ErrInvalid, strings.Join(problems, "; "))
+}
+
+// rolloutProblems are the rules of the plan of s that a tag cannot say: each
+// host of a batch is a host of s that a rollout stages, in one batch only, and
+// a batch has each kind of gate at most one time.
+func (s Spec) rolloutProblems() []string {
+	if s.Rollout == nil {
+		return nil
+	}
+	staged := map[string]bool{}
+	for _, h := range s.Hosts {
+		staged[h.MachineID] = h.Staged()
+	}
+	var problems []string
+	seen := map[string]bool{}
+	for i, b := range s.Rollout.Batches {
+		kinds := map[GateKind]bool{}
+		for _, g := range b.Gates {
+			if kinds[g.Kind] {
+				problems = append(problems,
+					fmt.Sprintf("rollout: batch %d has the gate %s two times", i+1, g.Kind))
+			}
+			kinds[g.Kind] = true
+		}
+		for _, id := range b.Hosts {
+			switch {
+			case seen[id]:
+				problems = append(problems,
+					fmt.Sprintf("rollout: the machine ID %s is in two batches", id))
+			case !staged[id]:
+				problems = append(problems, fmt.Sprintf("rollout: batch %d has %s, which is not "+
+					"a host of the spec with only the role agent and no remove", i+1, id))
+			}
+			seen[id] = true
+		}
+	}
+
+	return problems
 }
 
 // agentProblems are the rules of the agent of a host that h breaks: its

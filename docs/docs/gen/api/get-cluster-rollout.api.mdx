@@ -1,0 +1,59 @@
+---
+id: get-cluster-rollout
+title: "Get the rollout of the Cluster spec"
+description: "Returns the rollout of the plan of the Cluster spec, which osapi cluster apply fixes from the rollout block of the cluster file: the state of the rollout, the failed hosts and the failures that it allows, the gate that waits for an admin, the count of the hosts in each state, and each batch with its gates and its hosts. A host is waiting, running, done, failed or held. A held host had no agent in the registry one minute after its batch started, and is not a failure. A gate is waiting, pending, approved or denied. The rollout is none with no plan, running, waiting while a gate is pending, stopped when the failed hosts pass the budget or an admin denied a gate, or done."
+sidebar_label: "Get the rollout of the Cluster spec"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get the rollout of the Cluster spec"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/cluster/rollout"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the rollout of the plan of the Cluster spec, which osapi cluster apply fixes from the rollout block of the cluster file: the state of the rollout, the failed hosts and the failures that it allows, the gate that waits for an admin, the count of the hosts in each state, and each batch with its gates and its hosts. A host is waiting, running, done, failed or held. A held host had no agent in the registry one minute after its batch started, and is not a failure. A gate is waiting, pending, approved or denied. The rollout is none with no plan, running, waiting while a gate is pending, stopped when the failed hosts pass the budget or an admin denied a gate, or done.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-cluster-rollout.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-cluster-rollout.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

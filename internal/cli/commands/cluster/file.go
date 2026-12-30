@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/validation"
 )
@@ -176,8 +177,39 @@ func parse(
 			)
 		}
 	}
+	if problem := f.Rollout.problem(); problem != "" {
+		return File{}, fmt.Errorf("%s: rollout: %s", path, problem)
+	}
 
 	return f, nil
+}
+
+// sizeForm is the form of the size of a batch: a count of hosts, 1 to 1000,
+// or a percent of the hosts of the plan, 1% to 100%.
+var sizeForm = pattern.New(`^([1-9][0-9]{0,2}|1000|[1-9][0-9]?%|100%)$`)
+
+// problem is what is wrong with r that its tags cannot say, or "": the form
+// of each size, and each kind of gate one time in an item. A file with no
+// rollout has none.
+func (r *Rollout) problem() string {
+	if r == nil {
+		return ""
+	}
+	for i, b := range r.Batches {
+		if !sizeForm.MatchString(b.Size) {
+			return fmt.Sprintf("batch %d has the size %q: give a count of hosts, 1 to 1000, "+
+				"or a percent, 1%% to 100%%", i+1, b.Size)
+		}
+		kinds := map[clusterspec.GateKind]bool{}
+		for _, g := range b.Gates {
+			if kinds[g.Kind] {
+				return fmt.Sprintf("batch %d has the gate %s two times", i+1, g.Kind)
+			}
+			kinds[g.Kind] = true
+		}
+	}
+
+	return ""
 }
 
 // Problem is what is wrong with the roles of hs, or "": one host has NATS,
@@ -216,6 +248,12 @@ func (h Host) has(
 	r Role,
 ) bool {
 	return slices.Contains(h.Roles, r)
+}
+
+// staged reports whether h is a host that a rollout stages: only the role
+// agent, and no remove.
+func (h Host) staged() bool {
+	return clusterspec.Host{Roles: specRoles(h.Roles), Remove: h.Remove}.Staged()
 }
 
 // split reports whether NATS and the controller are on two hosts.

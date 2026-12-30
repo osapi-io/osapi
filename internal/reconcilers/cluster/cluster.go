@@ -45,14 +45,16 @@ const (
 
 // Reconciler is the Cluster reconciler's definition. Its key is the machine
 // ID of a host of the spec. The registry is not a source: an agent writes
-// it at each heartbeat.
+// it at each heartbeat. A change of the record of the rollout puts in the
+// queue each host whose turn it can be.
 var Reconciler = reconciler.Register(reconciler.Define(
 	name,
 	"Makes each host of the Cluster spec run the components, the version and the enabled list "+
-		"that the spec gives it, and removes osapi from a host with remove.",
+		"that the spec gives it, in the batches of its rollout, and removes osapi from a host with remove.",
 	Reconcile,
 	reconciler.Kind("Cluster"),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.Key, Hosts),
+	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.RolloutKey, Queue),
 	reconciler.WatchKeys(reconciler.BucketEnrollment, admission.AcceptedKVPrefix+">", Accepted),
 	reconciler.Resync(time.Hour),
 	// A job holds a worker up to the job timeout.
@@ -76,6 +78,21 @@ func Hosts(
 	}
 
 	return ids
+}
+
+// Queue maps the key of the record of the rollout to each host whose turn
+// it can be, from its value. A delete or a value that is not a record names
+// none.
+func Queue(
+	_ string,
+	value []byte,
+) []string {
+	var p clusterspec.Progress
+	if json.Unmarshal(value, &p) != nil {
+		return nil
+	}
+
+	return p.Queue()
 }
 
 // Accepted maps the key of an admission, accepted.<id>, to its machine ID.

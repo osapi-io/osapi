@@ -46,3 +46,83 @@ func (s *ClusterService) Delete(
 	q.Set("revision", strconv.Itoa(revision))
 	return sendEmpty(ctx, s.client, http.MethodDelete, "/api/cluster", q, nil)
 }
+
+// Rollout is the operation GetClusterRollout: get the rollout of the Cluster
+// spec.
+//
+// Returns the rollout of the plan of the Cluster spec, which osapi cluster
+// apply fixes from the rollout block of the cluster file: the state of the
+// rollout, the failed hosts and the failures that it allows, the gate that
+// waits for an admin, the count of the hosts in each state, and each batch
+// with its gates and its hosts. A host is waiting, running, done, failed or
+// held. A held host had no agent in the registry one minute after its batch
+// started, and is not a failure. A gate is waiting, pending, approved or
+// denied. The rollout is none with no plan, running, waiting while a gate is
+// pending, stopped when the failed hosts pass the budget or an admin denied a
+// gate, or done.
+//
+// It sends GET /api/cluster/rollout, and needs the permission cluster:read.
+func (s *ClusterService) Rollout(
+	ctx context.Context,
+) (*Response[ClusterRolloutStatus], error) {
+	return send[ClusterRolloutStatus](ctx, s.client, http.MethodGet, "/api/cluster/rollout", nil, nil)
+}
+
+// Approve is the operation ApproveClusterGate: approve a gate of the rollout.
+//
+// Approves the pending approval gate of the ID, with the subject of the token
+// and the time. The batch of the gate starts at the next reconcile of its
+// hosts, when its other gates are open. An ID with no pending gate is a 404.
+//
+// It sends POST /api/cluster/rollout/{id}/approve, and needs the permission
+// cluster:write.
+func (s *ClusterService) Approve(
+	ctx context.Context,
+	id string,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/cluster/rollout/"+url.PathEscape(id)+"/approve", nil, nil)
+}
+
+// ClusterDenyInput is the input of ClusterService.Deny. A field of the path
+// goes in the path, and each other field in the body.
+type ClusterDenyInput struct {
+	// The id of the path: the ID of the gate: the revision of the spec and the
+	// number of its batch, as osapi client cluster rollout get gives it.
+	ID string `json:"-"`
+
+	// Why the gate is denied, which the rollout shows.
+	Reason string `json:"reason"`
+}
+
+// Deny is the operation DenyClusterGate: deny a gate of the rollout.
+//
+// Denies the pending approval gate of the ID, with the subject of the token,
+// the time and the reason. The rollout stops: no other host starts. A resume
+// puts the gate back to pending. An ID with no pending gate is a 404.
+//
+// It sends POST /api/cluster/rollout/{id}/deny, and needs the permission
+// cluster:write.
+func (s *ClusterService) Deny(
+	ctx context.Context,
+	input ClusterDenyInput,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/cluster/rollout/"+url.PathEscape(input.ID)+"/deny", nil, input)
+}
+
+// Resume is the operation ResumeClusterRollout: resume the rollout of the
+// Cluster spec.
+//
+// Puts each failed and each held host of the rollout of the revision back in
+// its batch, and each denied gate back to pending. The Cluster reconciler then
+// updates those hosts again, and the rollout goes on. A batch that started
+// stays started. A revision that is not the one of the rollout, and a rollout
+// with no failed host, no held host and no denied gate, are a 409.
+//
+// It sends POST /api/cluster/rollout/{revision}/resume, and needs the
+// permission cluster:write.
+func (s *ClusterService) Resume(
+	ctx context.Context,
+	revision int,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/cluster/rollout/"+strconv.Itoa(revision)+"/resume", nil, nil)
+}

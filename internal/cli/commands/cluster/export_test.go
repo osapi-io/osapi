@@ -85,3 +85,6 @@ var (
 
 // Quote is quote, the command line of words, for a test.
 var Quote = quote
+
+// Plan is plan, the plan of a rollout for the hosts of a spec, for a test.
+var Plan = plan

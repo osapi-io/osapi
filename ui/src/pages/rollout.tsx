@@ -1,0 +1,210 @@
+import { useState } from "react";
+import { unwrap, usePolling } from "@/hooks/use-polling";
+import { useAuth } from "@/hooks/use-auth";
+import { useStatus } from "@/hooks/use-status";
+import { DetailPage } from "@/components/layout/detail-page";
+import { PermissionDenied } from "@/components/layout/permission-denied";
+import { ActionButtons, type Action } from "@/components/ui/action-buttons";
+import { DataTable } from "@/components/ui/data-table";
+import { SectionLabel } from "@/components/ui/section-label";
+import { Text } from "@/components/ui/text";
+import { Time } from "@/components/ui/time";
+import { Host } from "@/components/domain/host";
+import { RolloutGateCard } from "@/components/domain/rollout-gate-card";
+import type {
+  ClusterBatchStatus,
+  ClusterHostStatus,
+  ClusterRolloutStatus,
+} from "@/sdk/gen/schemas";
+import {
+  getClusterRollout,
+  resumeClusterRollout,
+} from "@/sdk/gen/cluster-api-cluster/cluster-api-cluster";
+
+/** Batch is one batch of the rollout: its state, its gates and its hosts. */
+function Batch({ batch }: { batch: ClusterBatchStatus }) {
+  const statusColor = useStatus();
+
+  return (
+    <div className="space-y-2">
+      <SectionLabel>
+        Batch {batch.number} ·{" "}
+        <Text variant={statusColor.text(batch.state)}>{batch.state}</Text>
+        {batch.started && (
+          <>
+            {" "}
+            · started <Time value={batch.started} />
+          </>
+        )}
+      </SectionLabel>
+      {(batch.gates ?? []).map((g) => (
+        <Text key={g.id} variant="muted" as="p">
+          Gate {g.id}, {g.kind}:{" "}
+          <Text variant={statusColor.text(g.state)}>{g.state}</Text>
+          {g.by && ` by ${g.by}`}
+          {g.at && (
+            <>
+              {" "}
+              <Time value={g.at} />
+            </>
+          )}
+          {g.reason && ` · ${g.reason}`}
+        </Text>
+      ))}
+      <DataTable
+        rows={batch.hosts}
+        getRowKey={(h: ClusterHostStatus) => h.machine_id}
+        columns={[
+          {
+            header: "Status",
+            cell: (h) => (
+              <Text variant={statusColor.text(h.state)}>{h.state}</Text>
+            ),
+          },
+          {
+            header: "Host",
+            cell: (h) => (
+              <Host
+                id={h.machine_id}
+                name={h.hostname || h.address}
+                to={h.hostname ? `/agents/${h.hostname}` : undefined}
+              />
+            ),
+          },
+          { header: "Error", cell: (h) => h.error || "none" },
+          {
+            header: "Ended",
+            cell: (h) => (h.at ? <Time value={h.at} /> : "-"),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+/**
+ * RolloutPage is the rollout of the Cluster spec at /rollout, as osapi client
+ * cluster rollout get prints it: the state, the failures against the budget,
+ * each batch with its gates and its hosts, and the gate that waits, with
+ * Approve and Deny for a role that may decide. Resume, which asks first,
+ * retries the failed and the held hosts, and puts a denied gate back.
+ */
+export function RolloutPage() {
+  const { canCall } = useAuth();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const rollout = usePolling(
+    async () =>
+      unwrap<ClusterRolloutStatus>(
+        await getClusterRollout(),
+        "Failed to fetch the rollout",
+      ),
+    [],
+    { enabled: canCall("GetClusterRollout") },
+  );
+
+  if (!canCall("GetClusterRollout")) {
+    return <PermissionDenied title="Rollout" what="the Cluster spec" />;
+  }
+
+  const r = rollout.data;
+  const pending = r?.batches.find((b) =>
+    (b.gates ?? []).some((g) => g.id === r.gate),
+  );
+  const gate = pending?.gates?.find((g) => g.id === r?.gate);
+  const counts = Object.entries(r?.state_counts ?? {});
+  const resume = async () => {
+    setActionError(null);
+    try {
+      const res = await resumeClusterRollout(r?.revision ?? 0);
+      if (res.status !== 204) {
+        setActionError(
+          (res.data as { error?: string } | undefined)?.error ??
+            "Failed to resume the rollout",
+        );
+        return;
+      }
+      await rollout.refresh();
+    } catch (e) {
+      setActionError(
+        e instanceof Error ? e.message : "Failed to resume the rollout",
+      );
+    }
+  };
+  const actions: Action[] =
+    r?.resumable && canCall("ResumeClusterRollout")
+      ? [
+          {
+            label: "Resume",
+            primary: true,
+            onSelect: resume,
+            confirm: {
+              title: `Resume revision ${r.revision}`,
+              message:
+                "Retry each failed and each held host, and put a denied gate back to pending?",
+              confirmLabel: "Resume",
+            },
+          },
+        ]
+      : [];
+
+  return (
+    <DetailPage
+      parent={{ label: "The cluster reconciler", to: "/reconcilers/cluster" }}
+      title="Rollout"
+      status={r?.state}
+      subtitle={
+        r &&
+        r.state !== "none" && (
+          <p className="mt-1 flex flex-wrap gap-x-4">
+            <span>Revision {r.revision}</span>
+            <Text variant={r.failures > r.max_failures ? "error" : "muted"}>
+              Failures {r.failures} of {r.max_failures}
+            </Text>
+            {counts.map(([state, n]) => (
+              <span key={state}>
+                {state} {n}
+              </span>
+            ))}
+          </p>
+        )
+      }
+      actions={actions.length > 0 && <ActionButtons actions={actions} />}
+      loading={rollout.loading}
+      error={rollout.error}
+      actionError={actionError}
+      onRetry={rollout.refresh}
+      raw={r}
+      tabs={
+        r
+          ? [
+              {
+                id: "batches",
+                label: "Batches",
+                count: r.batches.length,
+                content: (
+                  <div className="space-y-6">
+                    {gate && pending && (
+                      <RolloutGateCard
+                        gate={gate}
+                        batch={pending.number}
+                        canApprove={canCall("ApproveClusterGate")}
+                        canDeny={canCall("DenyClusterGate")}
+                        onRefresh={rollout.refresh}
+                      />
+                    )}
+                    {r.batches.length === 0 ? (
+                      <Text variant="muted" as="p">
+                        The Cluster spec has no rollout.
+                      </Text>
+                    ) : (
+                      r.batches.map((b) => <Batch key={b.number} batch={b} />)
+                    )}
+                  </div>
+                ),
+              },
+            ]
+          : []
+      }
+    />
+  );
+}

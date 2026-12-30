@@ -166,13 +166,15 @@ func newReconcilers(
 	keys := keycache.Deps{Keys: enrolled.watcher, Audit: auditLog}
 	// The Cluster reconciler runs install update on the agent of each host
 	// of the spec, or install delete, through reconciler.Fix. It deletes the
-	// admission record of a host that leaves.
+	// admission record of a host that leaves, and runs the rollout of the
+	// spec, with an audit entry for each start, each held host and each end.
 	spec := cluster.Deps{
-		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher,
+		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher, Audit: auditLog,
 	}
 	if clusterStore != nil {
-		spec.Spec, spec.Build = clusterStore, runningBuild(log)
+		spec.Spec, spec.Build, spec.Rollout = clusterStore, runningBuild(log), clusterStore
 	}
+
 	for d, sub := range enrolled.requests {
 		steps[d] = sub.Check
 	}

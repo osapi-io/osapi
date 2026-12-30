@@ -121,6 +121,28 @@ func (s *TypesPublicTestSuite) TestPlatform() {
 	}
 }
 
+func (s *TypesPublicTestSuite) TestGateKind() {
+	tests := []struct {
+		name  string
+		kind  clusterspec.GateKind
+		valid bool
+	}{
+		{
+			name:  "when the kind is approval, it is valid",
+			kind:  clusterspec.GateApproval,
+			valid: true,
+		},
+		{name: "when the kind is not of a gate, it is not", kind: "healthy"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.valid, tc.kind.Valid())
+			s.Equal([]clusterspec.GateKind{clusterspec.GateApproval}, tc.kind.Values())
+		})
+	}
+}
+
 func (s *TypesPublicTestSuite) TestKeysOf() {
 	tests := []struct {
 		name    string
@@ -171,4 +193,47 @@ func (s *TypesPublicTestSuite) TestKeysOf() {
 
 func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
+}
+
+func (s *TypesPublicTestSuite) TestRolloutStates() {
+	tests := []struct {
+		name    string
+		valid   bool
+		invalid bool
+		values  int
+		want    int
+	}{
+		{
+			name:  "when a host is held, it is a state of a host",
+			valid: clusterspec.HostHeld.Valid(), invalid: clusterspec.HostState("gone").Valid(),
+			values: len(clusterspec.HostState("").Values()), want: 5,
+		},
+		{
+			name:  "when a gate is denied, it is a state of a gate",
+			valid: clusterspec.GateDenied.Valid(), invalid: clusterspec.GateState("maybe").Valid(),
+			values: len(clusterspec.GateState("").Values()), want: 4,
+		},
+		{
+			name:    "when a batch is pending, it is a state of a batch",
+			valid:   clusterspec.BatchPending.Valid(),
+			invalid: clusterspec.BatchState("half").Valid(),
+			values:  len(clusterspec.BatchState("").Values()),
+			want:    4,
+		},
+		{
+			name:    "when a rollout stopped, it is a state of a rollout",
+			valid:   clusterspec.RolloutStopped.Valid(),
+			invalid: clusterspec.RolloutState("paused").Valid(),
+			values:  len(clusterspec.RolloutState("").Values()),
+			want:    5,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.True(tc.valid)
+			s.False(tc.invalid)
+			s.Equal(tc.want, tc.values)
+		})
+	}
 }

@@ -254,18 +254,19 @@ A `string`, one of `read`, `write`, `action`.
 An operationId of an operation that needs a permission: one of osapi, or one of
 an extension.
 
-A `string`, one of `AdmitMachine`, `ApproveExtension`, `CreateBuildKey`,
-`DeleteCluster`, `DeleteFileByName`, `DeleteJobByID`, `DeleteMachine`,
-`DeleteNodeCertificate`, `DeleteNodeDirectory`, `DeleteNodeDns`,
-`DeleteNodeDocker`, `DeleteNodeFile`, `DeleteNodeGroup`, `DeleteNodeImage`,
-`DeleteNodeInstall`, `DeleteNodeInterface`, `DeleteNodeInterfaceRoute`,
-`DeleteNodeNtp`, `DeleteNodePackage`, `DeleteNodeSchedule`, `DeleteNodeService`,
-`DeleteNodeSysctl`, `DeleteNodeUser`, `DeleteNodeUserSshkey`, `DeleteSecret`,
-`DenyExtension`, `DisableExtension`, `DrainAgent`, `EnableExtension`,
-`GetAdmission`, `GetAdmissions`, `GetAgentConfig`, `GetAgentDetails`,
-`GetAgentFacts`, `GetAgents`, `GetAuditExport`, `GetAuditLogByID`,
-`GetAuditLogs`, `GetAuditSinks`, `GetBuildSignature`, `GetCatalog`,
-`GetCluster`, `GetDeadLetter`, `GetExtensionApproval`, `GetExtensions`,
+A `string`, one of `AdmitMachine`, `ApproveClusterGate`, `ApproveExtension`,
+`CreateBuildKey`, `DeleteCluster`, `DeleteFileByName`, `DeleteJobByID`,
+`DeleteMachine`, `DeleteNodeCertificate`, `DeleteNodeDirectory`,
+`DeleteNodeDns`, `DeleteNodeDocker`, `DeleteNodeFile`, `DeleteNodeGroup`,
+`DeleteNodeImage`, `DeleteNodeInstall`, `DeleteNodeInterface`,
+`DeleteNodeInterfaceRoute`, `DeleteNodeNtp`, `DeleteNodePackage`,
+`DeleteNodeSchedule`, `DeleteNodeService`, `DeleteNodeSysctl`, `DeleteNodeUser`,
+`DeleteNodeUserSshkey`, `DeleteSecret`, `DenyClusterGate`, `DenyExtension`,
+`DisableExtension`, `DrainAgent`, `EnableExtension`, `GetAdmission`,
+`GetAdmissions`, `GetAgentConfig`, `GetAgentDetails`, `GetAgentFacts`,
+`GetAgents`, `GetAuditExport`, `GetAuditLogByID`, `GetAuditLogs`,
+`GetAuditSinks`, `GetBuildSignature`, `GetCatalog`, `GetCluster`,
+`GetClusterRollout`, `GetDeadLetter`, `GetExtensionApproval`, `GetExtensions`,
 `GetFileByName`, `GetFileStale`, `GetFiles`, `GetHealthStatus`,
 `GetHealthTimeline`, `GetJobByID`, `GetJobs`, `GetNodeCertificate`,
 `GetNodeCertificateByKey`, `GetNodeDirectory`, `GetNodeDisk`, `GetNodeDnsByKey`,
@@ -298,9 +299,9 @@ A `string`, one of `AdmitMachine`, `ApproveExtension`, `CreateBuildKey`,
 `PutNodeInterfaceRoute`, `PutNodeNtp`, `PutNodePackageUpdates`,
 `PutNodeSchedule`, `PutNodeService`, `PutNodeSysctl`, `PutNodeTimezone`,
 `PutNodeUser`, `PutNodeUserPassword`, `PutSecret`, `RejectMachine`,
-`ResumeReconciler`, `RetryJobByID`, `RevokeBuildKey`, `RevokeMachine`,
-`RotateBuildKey`, `RotatePKIKey`, `RotatePKINATSCert`, `RunReconciler`,
-`SignBuild`, `UndrainAgent`.
+`ResumeClusterRollout`, `ResumeReconciler`, `RetryJobByID`, `RevokeBuildKey`,
+`RevokeMachine`, `RotateBuildKey`, `RotatePKIKey`, `RotatePKINATSCert`,
+`RunReconciler`, `SignBuild`, `UndrainAgent`.
 
 ### Permission
 

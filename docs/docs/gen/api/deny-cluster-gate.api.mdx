@@ -1,0 +1,69 @@
+---
+id: deny-cluster-gate
+title: "Deny a gate of the rollout"
+description: "Denies the pending approval gate of the ID, with the subject of the token, the time and the reason. The rollout stops: no other host starts. A resume puts the gate back to pending. An ID with no pending gate is a 404."
+sidebar_label: "Deny a gate of the rollout"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Deny a gate of the rollout"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/cluster/rollout/{id}/deny"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Denies the pending approval gate of the ID, with the subject of the token, the time and the reason. The rollout stops: no other host starts. A resume puts the gate back to pending. An ID with no pending gate is a 404.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./deny-cluster-gate.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./deny-cluster-gate.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./deny-cluster-gate.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

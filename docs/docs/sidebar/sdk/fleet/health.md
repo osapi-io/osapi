@@ -173,11 +173,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### Check
 
-| Field    | Type     | Description                                                                                                                |
-| -------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Error`  | `string` | Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. |
-| `Name`   | `string` | What was checked, such as nats.                                                                                            |
-| `Status` | `string` | ok, or error. The check reconcilers is paused when a person paused one and none has an error.                              |
+| Field    | Type     | Description                                                                                                                                                                                    |
+| -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`  | `string` | Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. For rollout, the revision, the gate and the failures.               |
+| `Name`   | `string` | What was checked, such as nats.                                                                                                                                                                |
+| `Status` | `string` | ok, or error. The check reconcilers is paused when a person paused one and none has an error. The check rollout is waiting while a gate of the rollout of the Cluster spec waits for an admin. |
 
 ### ComponentEntry
 

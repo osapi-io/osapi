@@ -2,6 +2,47 @@
 
 package client
 
+import "time"
+
+// BatchState is the BatchState of the spec.
+type BatchState string
+
+// The values of BatchState.
+const (
+	BatchStateWaiting BatchState = "waiting"
+	BatchStatePending BatchState = "pending"
+	BatchStateRunning BatchState = "running"
+	BatchStateDone    BatchState = "done"
+)
+
+// ClusterBatch is the ClusterBatch of the spec.
+type ClusterBatch struct {
+	// The gates that must open before the batch starts, each kind one time.
+	Gates []ClusterGate `json:"gates,omitempty"`
+
+	// The machine ID of each host of the batch: a host of the spec with only the
+	// role agent and no remove.
+	Hosts []string `json:"hosts"`
+}
+
+// ClusterBatchStatus is the ClusterBatchStatus of the spec.
+type ClusterBatchStatus struct {
+	// The gates that open the batch.
+	Gates []ClusterGateStatus `json:"gates,omitempty"`
+
+	// The hosts of the batch, in the order of the plan.
+	Hosts []ClusterHostStatus `json:"hosts"`
+
+	// The number of the batch, from 1.
+	Number int `json:"number"`
+
+	// When the batch started. Absent before.
+	Started time.Time `json:"started,omitzero"`
+
+	// State is the property state.
+	State BatchState `json:"state"`
+}
+
 // ClusterBinary is the ClusterBinary of the spec.
 type ClusterBinary struct {
 	// The name of the binary in the object store.
@@ -35,6 +76,33 @@ type ClusterDetail struct {
 	Spec ClusterSpec `json:"spec,omitzero"`
 }
 
+// ClusterGate is the ClusterGate of the spec.
+type ClusterGate struct {
+	// Kind is the property kind.
+	Kind GateKind `json:"kind"`
+}
+
+// ClusterGateStatus is the ClusterGateStatus of the spec.
+type ClusterGateStatus struct {
+	// When the gate became pending, or when an admin decided.
+	At time.Time `json:"at,omitzero"`
+
+	// The subject of the token that decided.
+	By string `json:"by,omitempty"`
+
+	// The ID of the gate: the revision of the spec and the number of its batch.
+	ID string `json:"id"`
+
+	// Kind is the property kind.
+	Kind GateKind `json:"kind"`
+
+	// Why an admin denied the gate.
+	Reason string `json:"reason,omitempty"`
+
+	// State is the property state.
+	State GateState `json:"state"`
+}
+
 // ClusterHost is the ClusterHost of the spec.
 type ClusterHost struct {
 	// The address of the host, a host or host:port.
@@ -61,6 +129,68 @@ type ClusterHost struct {
 	Roles []HostRole `json:"roles"`
 }
 
+// ClusterHostStatus is the ClusterHostStatus of the spec.
+type ClusterHostStatus struct {
+	// The address of the host in the spec.
+	Address string `json:"address"`
+
+	// When the host got its end.
+	At time.Time `json:"at,omitzero"`
+
+	// Why the update of the host failed, or why it is held.
+	Error string `json:"error,omitempty"`
+
+	// The hostname of the agent of the host, from the registry. Absent when it is
+	// not there.
+	Hostname string `json:"hostname,omitempty"`
+
+	// The machine ID of the agent of the host.
+	MachineID string `json:"machine_id"`
+
+	// State is the property state.
+	State HostState `json:"state"`
+}
+
+// ClusterRollout is the ClusterRollout of the spec.
+type ClusterRollout struct {
+	// The batches of the hosts, in order. A batch starts when each host of the
+	// batch before it has an end, and each of its gates is open.
+	Batches []ClusterBatch `json:"batches"`
+
+	// The count of failed hosts that the rollout allows. One more stops it: no
+	// other host starts.
+	MaxFailures int `json:"max_failures"`
+}
+
+// ClusterRolloutStatus is the ClusterRolloutStatus of the spec.
+type ClusterRolloutStatus struct {
+	// Each batch, in order.
+	Batches []ClusterBatchStatus `json:"batches"`
+
+	// The count of failed hosts.
+	Failures int `json:"failures"`
+
+	// The ID of the gate that waits for an admin, which approve and deny name.
+	Gate string `json:"gate,omitempty"`
+
+	// The count of failed hosts that the rollout allows. One more stops it.
+	MaxFailures int `json:"max_failures"`
+
+	// Whether the rollout has a failed host, a held host or a denied gate, which a
+	// resume retries.
+	Resumable bool `json:"resumable,omitempty"`
+
+	// The revision of the spec whose plan the rollout follows, which a resume
+	// names. 0 with no plan.
+	Revision int `json:"revision"`
+
+	// State is the property state.
+	State RolloutState `json:"state"`
+
+	// The count of the hosts in each state.
+	StateCounts map[string]int `json:"state_counts,omitempty"`
+}
+
 // ClusterSpec is the ClusterSpec of the spec.
 type ClusterSpec struct {
 	// The agents install the binaries with no signature of the fleet: a
@@ -81,6 +211,9 @@ type ClusterSpec struct {
 	// hosts, the host with nats keeps its address.
 	Hosts []ClusterHost `json:"hosts"`
 
+	// Rollout is the property rollout.
+	Rollout ClusterRollout `json:"rollout,omitzero"`
+
 	// Where a person reaches the controller: its API and its UI.
 	URL string `json:"url"`
 
@@ -95,6 +228,25 @@ type ClusterUpdateResult struct {
 	Revision int `json:"revision"`
 }
 
+// GateKind is the GateKind of the spec.
+type GateKind string
+
+// The values of GateKind.
+const (
+	GateKindApproval GateKind = "approval"
+)
+
+// GateState is the GateState of the spec.
+type GateState string
+
+// The values of GateState.
+const (
+	GateStateWaiting  GateState = "waiting"
+	GateStatePending  GateState = "pending"
+	GateStateApproved GateState = "approved"
+	GateStateDenied   GateState = "denied"
+)
+
 // HostRole is the HostRole of the spec.
 type HostRole string
 
@@ -105,6 +257,18 @@ const (
 	HostRoleAgent      HostRole = "agent"
 )
 
+// HostState is the HostState of the spec.
+type HostState string
+
+// The values of HostState.
+const (
+	HostStateWaiting HostState = "waiting"
+	HostStateRunning HostState = "running"
+	HostStateDone    HostState = "done"
+	HostStateFailed  HostState = "failed"
+	HostStateHeld    HostState = "held"
+)
+
 // Platform is the Platform of the spec.
 type Platform string
 
@@ -112,4 +276,16 @@ type Platform string
 const (
 	PlatformLinuxAmd64 Platform = "linux/amd64"
 	PlatformLinuxArm64 Platform = "linux/arm64"
+)
+
+// RolloutState is the RolloutState of the spec.
+type RolloutState string
+
+// The values of RolloutState.
+const (
+	RolloutStateNone    RolloutState = "none"
+	RolloutStateRunning RolloutState = "running"
+	RolloutStateWaiting RolloutState = "waiting"
+	RolloutStateStopped RolloutState = "stopped"
+	RolloutStateDone    RolloutState = "done"
 )

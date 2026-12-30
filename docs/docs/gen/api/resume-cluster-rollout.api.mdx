@@ -1,0 +1,69 @@
+---
+id: resume-cluster-rollout
+title: "Resume the rollout of the Cluster spec"
+description: "Puts each failed and each held host of the rollout of the revision back in its batch, and each denied gate back to pending. The Cluster reconciler then updates those hosts again, and the rollout goes on. A batch that started stays started. A revision that is not the one of the rollout, and a rollout with no failed host, no held host and no denied gate, are a 409."
+sidebar_label: "Resume the rollout of the Cluster spec"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Resume the rollout of the Cluster spec"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/cluster/rollout/{revision}/resume"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Puts each failed and each held host of the rollout of the revision back in its batch, and each denied gate back to pending. The Cluster reconciler then updates those hosts again, and the rollout goes on. A batch that started stays started. A revision that is not the one of the rollout, and a rollout with no failed host, no held host and no denied gate, are a 409.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./resume-cluster-rollout.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./resume-cluster-rollout.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./resume-cluster-rollout.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

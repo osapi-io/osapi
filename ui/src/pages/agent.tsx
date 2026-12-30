@@ -34,6 +34,7 @@ import { TLSListeners } from "@/components/domain/tls-section";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
 import { ExtensionTable } from "@/components/domain/extension-table";
+import { RolloutOf } from "@/components/domain/rollout-of";
 
 /**
  * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
@@ -307,6 +308,7 @@ function Overview({ agent }: { agent: AgentInfo }) {
     ],
     ["FIPS", <FIPSBadge process={agent} />],
     ["Certificate", <SoonestCert hostname={agent.hostname} />],
+    ["Rollout", <RolloutOf machineID={agent.machine_id} />],
     [
       "Missing programs",
       agent.missing_programs?.length ? agent.missing_programs.join(", ") : null,
