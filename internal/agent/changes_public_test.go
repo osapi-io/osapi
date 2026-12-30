@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
+	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -313,6 +314,19 @@ func (s *AgentPublicTestSuite) TestNoteWorkloads() {
 			name: "a read of docker that failed is no comparison",
 			reads: []read{
 				killed(), killed("web"), failedContainers(killed()), killed("web"),
+			},
+			want: []string{"oom_killed: container web"},
+		},
+		{
+			name: "a read of docker in part, where docker inspect fails, is no comparison",
+			reads: []read{
+				killed(), killed("web"),
+				{
+					units:         killed().units,
+					containers:    killed().containers,
+					containersErr: behavior.Partial(errors.New("docker inspect: refused")),
+				},
+				killed("web"),
 			},
 			want: []string{"oom_killed: container web"},
 		},

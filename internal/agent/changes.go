@@ -231,7 +231,8 @@ func unitsKilled(
 
 // containersKilled is each container of list that the kernel stopped for
 // memory the last time that it stopped, such as container web, or nil when
-// the read failed: a host whose docker does not answer has no comparison.
+// the read failed in full or in part: a host whose docker does not answer
+// has no comparison, and a docker inspect that fails gives no OOM kill.
 func containersKilled(
 	list []docker.Entry,
 	err error,

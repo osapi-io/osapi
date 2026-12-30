@@ -63,7 +63,9 @@ func newCLI(
 // reaches docker's socket, so it reads them as root through the read step
 // containers. A host with no escalator, such as osapi agent start as a
 // person's user, reads them through gohai itself. A host whose docker does not
-// answer has no containers to read, which is skipped, not failed.
+// answer has no containers to read, which is skipped, not failed. A read in
+// part, such as a docker inspect that fails, keeps the containers that docker
+// ps gave: the error is behavior.Partial.
 func (c *cli) containers(
 	ctx context.Context,
 ) ([]Entry, error) {
@@ -73,7 +75,7 @@ func (c *cli) containers(
 			return nil, notAnswering(err)
 		}
 
-		return entries(info), nil
+		return entries(info), behavior.Partial(err)
 	}
 	r, err := behavior.Escalate[ContainersResult](ctx, c.h, Name, "containers", ReadInput{})
 	if err != nil {
@@ -83,7 +85,7 @@ func (c *cli) containers(
 		return nil, notAnswering(reason(r.Reason))
 	}
 
-	return r.Containers, nil
+	return r.Containers, behavior.Partial(reason(r.Reason))
 }
 
 // collect is what gohai reads of docker on src. A fact that gohai reads in
@@ -128,13 +130,15 @@ func reason(
 }
 
 // List reads the containers, of state: running, stopped, or all when empty.
+// A read in part lists the containers that it read, with its error, which
+// is behavior.Partial: the agent compares no OOM kill on it.
 func (c *cli) List(
 	ctx context.Context,
 	state types.ContainerState,
 ) ([]Entry, error) {
 	all, err := c.containers(ctx)
-	if err != nil {
-		return nil, err
+	if _, failed := behavior.Split(err); failed != nil {
+		return nil, failed
 	}
 	list := []Entry{}
 	for _, g := range all {
@@ -146,16 +150,17 @@ func (c *cli) List(
 	}
 	slices.SortFunc(list, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
 
-	return list, nil
+	return list, err
 }
 
-// Get reads one container, by its name, its ID, or the start of its ID.
+// Get reads one container, by its name, its ID, or the start of its ID. A
+// read in part has each name, ID and state that docker ps gave.
 func (c *cli) Get(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
 	all, err := c.containers(ctx)
-	if err != nil {
+	if _, err = behavior.Split(err); err != nil {
 		return Entry{}, err
 	}
 	// An exact name or ID wins over the start of an ID: a container named
@@ -190,7 +195,7 @@ func (c *cli) byName(
 	name string,
 ) (Entry, error) {
 	all, err := c.containers(ctx)
-	if err != nil {
+	if _, err = behavior.Split(err); err != nil {
 		return Entry{}, err
 	}
 	for _, g := range all {

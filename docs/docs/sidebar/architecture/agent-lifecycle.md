@@ -226,11 +226,11 @@ docker behavior. The agent is in no group that reaches the socket of docker. A
 container with `oom_killed: true`, or a unit whose last run ended with the
 result `oom-kill`, such as `unit osapi-app.service`, is an `oom_killed` event
 when the read before did not have it. The first read after a start is where the
-comparison starts, and a read that failed is no comparison. The agent compares
-each runtime on its own, so a failed read of docker keeps the units, and a
-failed read of the units keeps the containers. A workload that starts again
-before the next facts report has no event, because docker and systemd clear the
-kill when it starts.
+comparison starts. A read that failed in full or in part, such as a
+`docker inspect` that fails, is no comparison. The agent compares each runtime
+on its own, so a failed read of docker keeps the units, and a failed read of the
+units keeps the containers. A workload that starts again before the next facts
+report has no event, because docker and systemd clear the kill when it starts.
 
 The state of the agent comes from the latest drain event (`drain`, `cordoned`,
 `undrain`). A lifecycle event after a drain does not end the drain.

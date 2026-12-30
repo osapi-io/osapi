@@ -108,7 +108,8 @@ type ReadInput struct{}
 // ContainersResult is the output of the read step containers: each
 // container as the reads show it, with the names of its environment
 // variables and never their values, or that docker does not answer and
-// why.
+// why. A read in part, such as a docker inspect that fails, is answered,
+// with the containers that docker ps gave and why it is a part.
 type ContainersResult struct {
 	Answered   bool    `json:"answered"`
 	Reason     string  `json:"reason"`
@@ -173,16 +174,15 @@ func containersStep(
 	_ ReadInput,
 ) (ContainersResult, error) {
 	info, err := collect(ctx, h.Sources())
-	if info == nil {
-		r := ContainersResult{}
-		if err != nil {
-			r.Reason = err.Error()
-		}
-
-		return r, nil
+	r := ContainersResult{Answered: info != nil}
+	if err != nil {
+		r.Reason = err.Error()
+	}
+	if info != nil {
+		r.Containers = entries(info)
 	}
 
-	return ContainersResult{Answered: true, Containers: entries(info)}, nil
+	return r, nil
 }
 
 // createStep runs docker create, as root. The env file goes on docker's
