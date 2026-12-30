@@ -61,7 +61,8 @@ over 64 KiB, with its status and its error. The controller reports
 entries or more to send: `audit sink list --json` gives the backlog and the last
 error of each sink. `LimitsDiffer` names each resource limit of a unit of osapi
 that systemd does not apply as set, and each map of resources on a host with no
-systemd ([components.md](components.md)).
+systemd ([components.md](components.md)). `AuditBehind` is an entry of a write
+that waits for the audit log: each change gets 503 until NATS stores it.
 
 Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
 `agent get --json`, `.registry[].nats` of `health status --json` for each

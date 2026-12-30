@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -256,7 +257,10 @@ func newController(
 	subs := func() map[string]job.SubComponentInfo {
 		return withLoops(subComponents(cfg), reconcilers.Loops())
 	}
-	hb := newHeartbeat(log, host, conn, o.version, subs, sinkConditions(sinks), cfg)
+	// The server comes after the heartbeat, so the heartbeat reads the
+	// conditions of its audit log once the server is made.
+	var server atomic.Pointer[api.Server]
+	hb := newHeartbeat(log, host, conn, o.version, subs, auditConditions(&server, sinks), cfg)
 	steps := map[*reconciler.Definition]reconciler.Step{
 		reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
 		reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
@@ -289,7 +293,8 @@ func newController(
 
 	// The audit writer of the server outlives ctx: it drains its queue at
 	// shutdown. Each handler runs with the ctx of its request.
-	srv := api.New(cfg, log, apiOpts...)       //nolint:contextcheck // not the work of ctx
+	srv := api.New(cfg, log, apiOpts...) //nolint:contextcheck // not the work of ctx
+	server.Store(srv)
 	srv.RegisterHandlers(handlers(handlerDeps{ //nolint:contextcheck // per request
 		log:             log,
 		cfg:             cfg,
@@ -351,18 +356,6 @@ func sinkStatus(
 	}
 
 	return sinks
-}
-
-// sinkConditions are the conditions of sinks, or none when the controller
-// keeps no audit log.
-func sinkConditions(
-	sinks *sinks.Runner,
-) func(ctx context.Context) []job.Condition {
-	if sinks == nil {
-		return nil
-	}
-
-	return sinks.Conditions
 }
 
 // Start serves the REST API without blocking. A listen that fails is the

@@ -197,6 +197,11 @@ const (
 	// another value back, or the host has no controller for it, or no
 	// systemd. Its reason names each directive.
 	ConditionLimitsDiffer ConditionType = "LimitsDiffer"
+	// ConditionAuditBehind is set by the controller, not the agent, while
+	// the entry of a request that changed something waits for the audit log,
+	// or while the last write to the audit log failed. While an entry waits,
+	// the controller refuses each request that changes something.
+	ConditionAuditBehind ConditionType = "AuditBehind"
 )
 
 // Values are each scheduling state of an agent.
@@ -216,6 +221,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionDrainStuck, ConditionConsumersUnavailable,
 		ConditionProcessMemoryPressure, ConditionProcessHighCPU, ConditionKeyMismatch,
 		ConditionFactsIncomplete, ConditionAuditSinkBehind, ConditionLimitsDiffer,
+		ConditionAuditBehind,
 	}
 }
 

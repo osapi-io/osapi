@@ -36,10 +36,12 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/httplog"
 	"github.com/osapi-io/osapi/internal/telemetry/respspan"
 )
@@ -119,11 +121,31 @@ func New(
 
 	// Register audit middleware if an audit store is configured.
 	if s.auditStore != nil {
-		s.audit = newAuditWriter(s.auditStore, s.logger)
+		// The rule positive_duration of the config refused another value.
+		//nolint:errcheck // the config validated the duration
+		timeout, _ := time.ParseDuration(appConfig.Controller.Audit.StoreTimeout)
+		var meter metric.Meter
+		if s.meterProvider != nil {
+			meter = s.meterProvider.Meter("osapi")
+		}
+		s.audit = newAuditWriter(s.auditStore, s.logger, timeout, meter)
 		e.Use(auditMiddleware(s.audit))
 	}
 
 	return s
+}
+
+// AuditConditions are the conditions of the audit log of the API:
+// AuditBehind while an entry of a write waits for the store, or the last
+// write to the store failed. A server with no audit store has none.
+func (s *Server) AuditConditions(
+	ctx context.Context,
+) []job.Condition {
+	if s.audit == nil {
+		return nil
+	}
+
+	return s.audit.conditions(ctx)
 }
 
 // Start listens on the configured host and port, then serves the API

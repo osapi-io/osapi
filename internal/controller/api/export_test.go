@@ -25,24 +25,32 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"time"
 
 	"github.com/labstack/echo/v5"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // ExportAuditMiddleware exposes the private auditMiddleware for testing,
-// with the function that drains its writer.
+// with the writer, whose writes wait at most timeout.
 func ExportAuditMiddleware(
 	store audit.Store,
 	logger *slog.Logger,
-) (echo.MiddlewareFunc, func(ctx context.Context)) {
-	w := newAuditWriter(store, logger)
+	timeout time.Duration,
+	meter metric.Meter,
+) (echo.MiddlewareFunc, *AuditWriter) {
+	w := newAuditWriter(store, logger, timeout, meter)
 
-	return auditMiddleware(w), w.close
+	return auditMiddleware(w), &AuditWriter{w: w}
 }
+
+// ExportAuditUnavailable is the message of the 503 of a refused write.
+const ExportAuditUnavailable = auditUnavailable
 
 // ExportAuditQueueSize is the size of the audit queue.
 const ExportAuditQueueSize = auditQueueSize
@@ -107,12 +115,35 @@ var selfSignedWrite = config.SelfSignedWrite
 // AuditWriter exposes the private auditWriter for testing.
 type AuditWriter struct{ w *auditWriter }
 
-// ExportNewAuditWriter starts an audit writer of store.
+// ExportNewAuditWriter starts an audit writer of store, whose writes wait
+// at most timeout.
 func ExportNewAuditWriter(
 	store audit.Store,
 	logger *slog.Logger,
+	timeout time.Duration,
+	meter metric.Meter,
 ) *AuditWriter {
-	return &AuditWriter{w: newAuditWriter(store, logger)}
+	return &AuditWriter{w: newAuditWriter(store, logger, timeout, meter)}
+}
+
+// Save writes the entry of a write, and keeps it when the store does not
+// take it.
+func (a *AuditWriter) Save(
+	entry audit.Entry,
+) {
+	a.w.save(entry)
+}
+
+// Available is true when no entry of a write waits.
+func (a *AuditWriter) Available() bool {
+	return a.w.available()
+}
+
+// Conditions are the conditions of the writer.
+func (a *AuditWriter) Conditions(
+	ctx context.Context,
+) []job.Condition {
+	return a.w.conditions(ctx)
 }
 
 // Enqueue gives entry to the writer.

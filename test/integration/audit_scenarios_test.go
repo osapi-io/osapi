@@ -79,6 +79,62 @@ var otlpReceiver = sync.OnceValues(func() (string, string) {
 	return srv.URL + "/v1/logs", ca
 })
 
+// auditWriteScenarios hold a write to its entry: the answer of a write comes
+// after the audit log stored its entry, so a read of the log right after it
+// has the entry, and the controller has no AuditBehind.
+func auditWriteScenarios() []scenario {
+	return []scenario{
+		{
+			name:              "a write gets its answer after the audit log stored its entry",
+			fixture:           true,
+			fixtureController: map[string]any{"audit": map[string]any{"store_timeout": "2s"}},
+			steps: []step{
+				{
+					name: "pause a reconciler",
+					on:   onFixture,
+					cli: []string{
+						"client", "reconciler", "pause", "--name", "dead-letters", "--json",
+					},
+				},
+				{
+					name: "the log has the entry of the pause at once",
+					on:   onFixture,
+					cli: []string{
+						"client", "audit", "list", "--writes", "--limit", "1", "--json",
+					},
+					checks: []check{
+						{
+							path: "items[0].path",
+							op:   "==",
+							want: "/api/reconciler/dead-letters/pause",
+						},
+						{path: "items[0].result", op: "==", want: "ok"},
+					},
+				},
+				{
+					name: "resume the reconciler",
+					on:   onFixture,
+					cli: []string{
+						"client", "reconciler", "resume", "--name", "dead-letters", "--json",
+					},
+				},
+				{
+					name: "the controller has no AuditBehind",
+					on:   onFixture,
+					cli:  []string{"client", "health", "status", "--json"},
+					checks: []check{
+						{
+							path: "registry[type=controller].conditions",
+							op:   "lacks",
+							want: "AuditBehind",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 // auditSinkScenarios push the audit log of a fixture to its sinks: a syslog
 // sink and an OTLP sink that take each entry, and one that is down.
 func auditSinkScenarios() []scenario {

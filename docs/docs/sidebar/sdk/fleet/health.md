@@ -235,7 +235,8 @@ A condition that an agent or a component evaluates.
 
 A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 `ConsumersUnavailable`, `ProcessMemoryPressure`, `ProcessHighCPU`,
-`KeyMismatch`, `FactsIncomplete`, `AuditSinkBehind`, `LimitsDiffer`.
+`KeyMismatch`, `FactsIncomplete`, `AuditSinkBehind`, `LimitsDiffer`,
+`AuditBehind`.
 
 ### CryptoAlgorithm
 

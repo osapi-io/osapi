@@ -21,7 +21,6 @@
 package api_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -37,6 +36,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/stretchr/testify/suite"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
@@ -77,6 +78,13 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 		validateResponse func(body string, log string)
 		validateFunc     func(entry audit.Entry)
 		validateBody     func(seen string)
+		// waiting keeps the entry of an earlier write, which the store
+		// refuses, before the request.
+		waiting bool
+		// stored checks that the store took the entry before the answer.
+		stored bool
+		// validateWriter checks the writer and its metrics after the request.
+		validateWriter func(w *api.AuditWriter, metrics map[string]float64)
 	}{
 		{
 			name:      "authenticated request is logged",
@@ -227,6 +235,70 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			roles:     []types.Role{types.RoleAdmin},
 			storeErr:  fmt.Errorf("write failed"),
 			wantWrite: true,
+			validateWriter: func(w *api.AuditWriter, metrics map[string]float64) {
+				// The entry of a read is not kept.
+				s.True(w.Available())
+				s.Equal(1.0, metrics["audit_writes_total/failed"])
+			},
+		},
+		{
+			name:      "a write gets its answer after the store took its entry",
+			path:      "/api/node/hostname",
+			method:    http.MethodPost,
+			subject:   "user@example.com",
+			roles:     []types.Role{types.RoleAdmin},
+			wantWrite: true,
+			stored:    true,
+			validateWriter: func(w *api.AuditWriter, metrics map[string]float64) {
+				s.True(w.Available())
+				s.Equal(1.0, metrics["audit_writes_total/stored"])
+				s.Equal(1.0, metrics["audit_write_seconds"])
+			},
+		},
+		{
+			name:      "a write whose entry the store refuses gets the answer of its handler, and its entry waits",
+			path:      "/api/node/hostname",
+			method:    http.MethodPost,
+			subject:   "user@example.com",
+			roles:     []types.Role{types.RoleAdmin},
+			storeErr:  fmt.Errorf("write failed"),
+			wantWrite: true,
+			stored:    true,
+			validateWriter: func(w *api.AuditWriter, metrics map[string]float64) {
+				s.False(w.Available())
+				s.Equal(1.0, metrics["audit_waiting"])
+			},
+		},
+		{
+			name:     "a write while the entry of a write waits is refused with 503, and its handler does not run",
+			path:     "/api/node/hostname",
+			method:   http.MethodPost,
+			body:     `{"hostname":"web-02"}`,
+			subject:  "user@example.com",
+			roles:    []types.Role{types.RoleAdmin},
+			waiting:  true,
+			wantCode: http.StatusServiceUnavailable,
+			validateResponse: func(body string, _ string) {
+				s.Contains(body, api.ExportAuditUnavailable)
+			},
+			validateBody: func(seen string) {
+				s.Empty(seen)
+			},
+			validateWriter: func(_ *api.AuditWriter, metrics map[string]float64) {
+				s.Equal(1.0, metrics["audit_refused_total"])
+			},
+		},
+		{
+			name:      "a read while the entry of a write waits is answered",
+			path:      "/api/node/hostname",
+			subject:   "user@example.com",
+			roles:     []types.Role{types.RoleAdmin},
+			waiting:   true,
+			wantWrite: true,
+			validateFunc: func(entry audit.Entry) {
+				s.Equal(http.MethodGet, entry.Method)
+				s.Equal(http.StatusOK, entry.ResponseCode)
+			},
 		},
 		{
 			name:        "a mutating request records what it asked for",
@@ -475,29 +547,46 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			// itself rather than on a duration.
 			written := make(chan struct{})
 			var got audit.Entry
+			var once sync.Once
 
+			if tt.waiting {
+				store.EXPECT().
+					Write(gomock.Any(), gomock.Cond(func(e audit.Entry) bool { return e.ID == "held" })).
+					Return(errors.New("the store is down")).
+					AnyTimes()
+			}
 			if tt.wantWrite {
+				// A kept entry is tried again, so the first write is the one
+				// that the row checks.
 				store.EXPECT().
 					Write(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, entry audit.Entry) error {
-						got = entry
-						close(written)
+						once.Do(func() {
+							got = entry
+							close(written)
+						})
 						return tt.storeErr
-					})
+					}).
+					MinTimes(1)
 			} else {
 				// Excluded and unauthenticated paths return before the
 				// goroutine is started, so any write is a regression.
 				store.EXPECT().Write(gomock.Any(), gomock.Any()).Times(0)
 			}
 
-			var logs bytes.Buffer
-			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			logs := &lockedBuffer{}
+			logger := slog.New(slog.NewTextHandler(logs, nil))
 
 			e := echo.New()
 			// The order of the server: Recover outside the audit middleware.
 			e.Use(middleware.Recover())
-			mw, drain := api.ExportAuditMiddleware(store, logger)
-			defer drain(context.Background())
+			reader := sdkmetric.NewManualReader()
+			meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("osapi")
+			mw, w := api.ExportAuditMiddleware(store, logger, time.Second, meter)
+			defer w.Close(context.Background())
+			if tt.waiting {
+				w.Save(audit.Entry{ID: "held"})
+			}
 			e.Use(mw)
 
 			method := tt.method
@@ -573,6 +662,13 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 				tt.validateResponse(rec.Body.String(), logs.String())
 			}
 
+			if tt.stored {
+				select {
+				case <-written:
+				default:
+					s.Fail("the answer came before the store took the entry")
+				}
+			}
 			if tt.wantWrite {
 				<-written
 
@@ -583,6 +679,11 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 
 			if tt.validateBody != nil {
 				tt.validateBody(seenBody)
+			}
+			if tt.validateWriter != nil {
+				// The drain ends the writes of the queue, so their metrics are in.
+				w.Close(context.Background())
+				tt.validateWriter(w, auditMetrics(s, reader))
 			}
 		})
 	}
@@ -597,20 +698,21 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 		held bool
 		// closed drains the writer before the entries go in.
 		closed       bool
-		validateFunc func(written int)
+		validateFunc func(written int, metrics map[string]float64)
 	}{
 		{
 			name:    "an entry goes to the store through the queue",
 			entries: 1,
-			validateFunc: func(written int) {
+			validateFunc: func(written int, metrics map[string]float64) {
 				s.Equal(1, written)
+				s.Equal(1.0, metrics["audit_writes_total/stored"])
 			},
 		},
 		{
 			name:    "after a drain, a request writes its entry before enqueue returns",
 			entries: 1,
 			closed:  true,
-			validateFunc: func(written int) {
+			validateFunc: func(written int, _ map[string]float64) {
 				s.Equal(1, written)
 			},
 		},
@@ -620,8 +722,9 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 			name:    "a full queue drops the entry after a wait, and the API goes on",
 			entries: api.ExportAuditQueueSize + 2,
 			held:    true,
-			validateFunc: func(written int) {
+			validateFunc: func(written int, metrics map[string]float64) {
 				s.Equal(api.ExportAuditQueueSize+1, written)
+				s.Equal(1.0, metrics["audit_dropped_total"])
 			},
 		},
 	}
@@ -649,7 +752,9 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 				}).
 				AnyTimes()
 
-			w := api.ExportNewAuditWriter(store, slog.Default())
+			reader := sdkmetric.NewManualReader()
+			meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("osapi")
+			w := api.ExportNewAuditWriter(store, slog.Default(), time.Second, meter)
 			if tt.closed {
 				w.Close(context.Background())
 			}
@@ -663,7 +768,111 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterEnqueue() {
 
 			mu.Lock()
 			defer mu.Unlock()
-			tt.validateFunc(written)
+			tt.validateFunc(written, auditMetrics(s, reader))
+		})
+	}
+}
+
+func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
+	down := errors.New("the store is down")
+	tests := []struct {
+		name string
+		// write is the answer of the store to each write, by its count from 1.
+		write func(ctx context.Context, n int) error
+		// closed drains the writer before the save.
+		closed       bool
+		validateFunc func(w *api.AuditWriter, log string)
+	}{
+		{
+			name:  "an entry that the store takes keeps nothing, and the condition is false",
+			write: func(context.Context, int) error { return nil },
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.True(w.Available())
+				got := w.Conditions(context.Background())
+				s.Require().Len(got, 1)
+				s.Equal(types.ConditionAuditBehind, got[0].Type)
+				s.False(got[0].Status)
+			},
+		},
+		{
+			name:  "an entry that the store refuses waits, and sets the condition",
+			write: func(context.Context, int) error { return down },
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.False(w.Available())
+				got := w.Conditions(context.Background())
+				s.Require().Len(got, 1)
+				s.True(got[0].Status)
+				s.Contains(got[0].Reason, "entries of writes that wait for the audit log: 1")
+				s.Contains(got[0].Reason, "the store is down")
+			},
+		},
+		{
+			name: "a slow store past the timeout keeps the entry",
+			write: func(ctx context.Context, _ int) error {
+				<-ctx.Done()
+
+				return ctx.Err()
+			},
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.False(w.Available())
+			},
+		},
+		{
+			name: "a kept entry is written when the store takes it, and the condition ends",
+			write: func(_ context.Context, n int) error {
+				if n == 1 {
+					return down
+				}
+
+				return nil
+			},
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.Eventually(w.Available, 2*time.Second, 10*time.Millisecond)
+				got := w.Conditions(context.Background())
+				s.Require().Len(got, 1)
+				s.False(got[0].Status)
+			},
+		},
+		{
+			name:   "after a drain, an entry that the store refuses is logged",
+			write:  func(context.Context, int) error { return down },
+			closed: true,
+			validateFunc: func(w *api.AuditWriter, log string) {
+				s.True(w.Available())
+				s.Contains(log, "audit entry of a write not stored")
+				s.Contains(log, "entry_id=e1")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctrl := gomock.NewController(s.T())
+			store := mocks.NewMockStore(ctrl)
+			var mu sync.Mutex
+			n := 0
+			store.EXPECT().
+				Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(ctx context.Context, _ audit.Entry) error {
+					mu.Lock()
+					n++
+					count := n
+					mu.Unlock()
+
+					return tt.write(ctx, count)
+				}).
+				MinTimes(1)
+
+			logs := &lockedBuffer{}
+			logger := slog.New(slog.NewTextHandler(logs, nil))
+			w := api.ExportNewAuditWriter(store, logger, 20*time.Millisecond, nil)
+			defer w.Close(context.Background())
+			if tt.closed {
+				w.Close(context.Background())
+			}
+			w.Save(audit.Entry{ID: "e1", User: "user@example.com", Method: http.MethodPost})
+
+			tt.validateFunc(w, logs.String())
 		})
 	}
 }
@@ -675,21 +884,34 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 		// drain starts.
 		entries int
 		// deadline ends the drain's context; 0 is no deadline.
-		deadline     time.Duration
-		validateFunc func(written int, took time.Duration)
+		deadline time.Duration
+		// kept is an entry of a write that waits when the drain starts,
+		// which the store refuses.
+		kept         bool
+		validateFunc func(written int, took time.Duration, log string)
 	}{
 		{
 			name:    "a drain writes each queued entry before it returns",
 			entries: 50,
-			validateFunc: func(written int, _ time.Duration) {
+			validateFunc: func(written int, _ time.Duration, _ string) {
 				s.Equal(50, written)
+			},
+		},
+		{
+			name:    "a drain tries each kept entry, and logs one that the store refuses",
+			entries: 1,
+			kept:    true,
+			validateFunc: func(written int, _ time.Duration, log string) {
+				s.Equal(1, written)
+				s.Contains(log, "audit entry of a write not stored")
+				s.Contains(log, "entry_id=kept")
 			},
 		},
 		{
 			name:     "a drain gives up when its context ends, before the held write finishes",
 			entries:  2,
 			deadline: 20 * time.Millisecond,
-			validateFunc: func(written int, took time.Duration) {
+			validateFunc: func(written int, took time.Duration, _ string) {
 				s.Less(took, 2*time.Second)
 				s.Less(written, 2)
 			},
@@ -705,6 +927,10 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 			var mu sync.Mutex
 			written := 0
 			store.EXPECT().
+				Write(gomock.Any(), gomock.Cond(func(e audit.Entry) bool { return e.ID == "kept" })).
+				Return(errors.New("the store is down")).
+				AnyTimes()
+			store.EXPECT().
 				Write(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(context.Context, audit.Entry) error {
 					<-release
@@ -716,7 +942,12 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 				}).
 				AnyTimes()
 
-			w := api.ExportNewAuditWriter(store, slog.Default())
+			logs := &lockedBuffer{}
+			logger := slog.New(slog.NewTextHandler(logs, nil))
+			w := api.ExportNewAuditWriter(store, logger, time.Second, nil)
+			if tt.kept {
+				w.Save(audit.Entry{ID: "kept"})
+			}
 			for i := range tt.entries {
 				w.Enqueue(audit.Entry{ID: fmt.Sprintf("e%d", i)})
 			}
@@ -736,7 +967,7 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 			mu.Lock()
 			got := written
 			mu.Unlock()
-			tt.validateFunc(got, took)
+			tt.validateFunc(got, took, logs.String())
 
 			// A second drain does nothing.
 			w.Close(context.Background())
@@ -745,6 +976,41 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 			}
 		})
 	}
+}
+
+// auditMetrics are the values of the metrics that reader collects, by name,
+// and by name and result for audit_writes_total. A histogram is its count.
+func auditMetrics(
+	s *AuditMiddlewarePublicTestSuite,
+	reader *sdkmetric.ManualReader,
+) map[string]float64 {
+	var rm metricdata.ResourceMetrics
+	s.Require().NoError(reader.Collect(context.Background(), &rm))
+	out := map[string]float64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			switch d := m.Data.(type) {
+			case metricdata.Sum[int64]:
+				for _, dp := range d.DataPoints {
+					name := m.Name
+					if v, ok := dp.Attributes.Value("osapi_audit_result"); ok {
+						name += "/" + v.AsString()
+					}
+					out[name] += float64(dp.Value)
+				}
+			case metricdata.Gauge[int64]:
+				for _, dp := range d.DataPoints {
+					out[m.Name] += float64(dp.Value)
+				}
+			case metricdata.Histogram[float64]:
+				for _, dp := range d.DataPoints {
+					out[m.Name] += float64(dp.Count)
+				}
+			}
+		}
+	}
+
+	return out
 }
 
 func TestAuditMiddlewarePublicTestSuite(t *testing.T) {

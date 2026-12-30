@@ -126,6 +126,32 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(server *api.Server) {
 				s.NotNil(server)
 				s.NotNil(server.Echo)
+				// The writer of the audit log gives AuditBehind, false.
+				got := server.AuditConditions(context.Background())
+				s.Require().Len(got, 1)
+				s.Equal(types.ConditionAuditBehind, got[0].Type)
+				s.False(got[0].Status)
+			},
+		},
+		{
+			name: "creates server with audit store and meter provider options",
+			appConfig: config.Config{
+				Controller: config.Controller{
+					API: config.APIServer{
+						Security: config.ServerSecurity{
+							SigningKeys: []config.SigningKey{{ID: "test", Key: "test-key"}},
+						},
+					},
+					Audit: config.ControllerAudit{StoreTimeout: "5s"},
+				},
+			},
+			opts: []api.Option{
+				api.WithMeterProvider(sdkmetric.NewMeterProvider()),
+				api.WithAuditStore(auditmocks.NewMockStore(s.mockCtrl)),
+			},
+			validateFunc: func(server *api.Server) {
+				s.NotNil(server)
+				s.Len(server.AuditConditions(context.Background()), 1)
 			},
 		},
 		{
@@ -145,6 +171,8 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(server *api.Server) {
 				s.NotNil(server)
 				s.NotNil(server.Echo)
+				// A server with no audit store has no condition of it.
+				s.Empty(server.AuditConditions(context.Background()))
 			},
 		},
 		{

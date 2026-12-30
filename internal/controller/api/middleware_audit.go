@@ -34,11 +34,16 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -57,46 +62,129 @@ var excludedAuditPaths = []string{
 }
 
 const (
-	// auditQueueSize is how many entries wait for the writer. A slow store
-	// fills it, and then a request waits for room.
+	// auditQueueSize is how many entries of requests that change nothing
+	// wait for the writer. A slow store fills it, and then a request waits
+	// for room.
 	auditQueueSize = 1024
-	// auditEnqueueWait is how long a request waits for room in a full
-	// queue. Past it, the entry is dropped and the drop is logged, so a
-	// store that does not answer cannot hold the API.
+	// auditEnqueueWait is how long a request that changes nothing waits for
+	// room in a full queue. Past it, the entry is dropped and the drop is
+	// logged and counted, so a store that does not answer cannot hold the
+	// reads of the API.
 	auditEnqueueWait = time.Second
-	// auditWriteTimeout bounds one write to the store.
-	auditWriteTimeout = 5 * time.Second
 )
 
-// auditWriter writes audit entries from one goroutine, from a bounded
-// queue, so a slow store neither adds latency to a request nor makes the
-// count of goroutines grow. close drains the queue at shutdown.
-type auditWriter struct {
-	store  audit.Store
-	logger *slog.Logger
-	queue  chan audit.Entry
-	done   chan struct{}
+// auditUnavailable is the message of the 503 of a write while the entry of
+// an earlier write waits for the store.
+const auditUnavailable = "the audit log is not available: the controller makes no change " +
+	"until it stores the entries that wait"
 
-	// mu guards closed against a send on the closed queue: enqueue holds
-	// it to read, close holds it to write.
+// auditWriter writes audit entries. The entry of a write, a request that
+// can change something, is written by its request, which waits for the
+// store: an entry that the store does not take is kept and tried again
+// until it does, and while one waits each write is refused. The entry of a
+// read goes through a bounded queue to one goroutine, so a slow store
+// neither adds latency to a read nor makes the count of goroutines grow.
+// close drains the queue and the kept entries at shutdown.
+type auditWriter struct {
+	store   audit.Store
+	logger  *slog.Logger
+	timeout time.Duration
+	queue   chan audit.Entry
+	done    chan struct{}
+	metrics auditMetrics
+
+	// mu guards closed against a send on the closed queue: enqueue and
+	// save hold it to read, close holds it to write.
 	mu     sync.RWMutex
 	closed bool
+
+	// keptMu guards kept, the entries of writes that the store did not
+	// take, oldest first, failed, the error of the last write to the store,
+	// and since, when the condition last changed.
+	keptMu sync.Mutex
+	kept   []audit.Entry
+	failed error
+	since  time.Time
+	behind bool
+
+	// wake starts a retry of kept, stop ends the retries, and retried is
+	// closed when they end.
+	wake    chan struct{}
+	stop    chan struct{}
+	retried chan struct{}
 }
 
-// newAuditWriter starts the writer of store.
+// auditMetrics are the instruments of the writer: each write to the store
+// by its result and its time, each entry that a full queue dropped, and
+// each write that the writer refused.
+type auditMetrics struct {
+	writes  metric.Int64Counter
+	seconds metric.Float64Histogram
+	dropped metric.Int64Counter
+	refused metric.Int64Counter
+}
+
+// newAuditWriter starts the writer of store, whose writes wait at most
+// timeout, with the instruments of meter.
 func newAuditWriter(
 	store audit.Store,
 	logger *slog.Logger,
+	timeout time.Duration,
+	meter metric.Meter,
 ) *auditWriter {
 	w := &auditWriter{
-		store:  store,
-		logger: logger,
-		queue:  make(chan audit.Entry, auditQueueSize),
-		done:   make(chan struct{}),
+		store:   store,
+		logger:  logger,
+		timeout: timeout,
+		queue:   make(chan audit.Entry, auditQueueSize),
+		done:    make(chan struct{}),
+		wake:    make(chan struct{}, 1),
+		stop:    make(chan struct{}),
+		retried: make(chan struct{}),
+		since:   time.Now(),
 	}
+	w.instruments(meter)
 	go w.run()
+	go w.retry()
 
 	return w
+}
+
+// instruments makes the instruments of w from meter, and the gauge of the
+// entries that wait.
+func (w *auditWriter) instruments(
+	meter metric.Meter,
+) {
+	if meter == nil {
+		meter = noop.NewMeterProvider().Meter("osapi")
+	}
+	counter := func(i instruments.Instrument) metric.Int64Counter {
+		//nolint:errcheck // an instrument with a valid name does not fail
+		c, _ := meter.Int64Counter(i.Name, metric.WithDescription(i.Doc))
+
+		return c
+	}
+	w.metrics.writes = counter(instruments.AuditWrites)
+	w.metrics.dropped = counter(instruments.AuditDropped)
+	w.metrics.refused = counter(instruments.AuditRefused)
+	//nolint:errcheck // an instrument with a valid name does not fail
+	w.metrics.seconds, _ = meter.Float64Histogram(
+		instruments.AuditWrite.Name,
+		metric.WithDescription(instruments.AuditWrite.Doc),
+		metric.WithUnit(instruments.AuditWrite.Unit),
+	)
+	//nolint:errcheck // a gauge with a valid name does not fail
+	_, _ = meter.Int64ObservableGauge(
+		instruments.AuditWaiting.Name,
+		metric.WithDescription(instruments.AuditWaiting.Doc),
+		metric.WithInt64Callback(func(_ context.Context, o metric.Int64Observer) error {
+			w.keptMu.Lock()
+			defer w.keptMu.Unlock()
+			o.Observe(int64(len(w.kept)))
+
+			return nil
+		}),
+	)
 }
 
 // run writes each queued entry until close closes the queue.
@@ -104,30 +192,174 @@ func (w *auditWriter) run() {
 	defer close(w.done)
 
 	for entry := range w.queue {
-		w.write(entry)
+		//nolint:errcheck // write logs the failure of an entry that changed nothing
+		_ = w.write(entry)
 	}
 }
 
-// write puts entry in the store, and logs a failure.
+// write puts entry in the store, waits for it at most the timeout, counts
+// it, and logs a failure.
 func (w *auditWriter) write(
 	entry audit.Entry,
-) {
-	// Not the request's context: the response is sent by the time the
-	// entry is written, and the request's context is cancelled then.
-	ctx, cancel := context.WithTimeout(context.Background(), auditWriteTimeout)
+) error {
+	// Not the request's context: a client that goes away must not cancel
+	// the entry of its request.
+	ctx, cancel := context.WithTimeout(context.Background(), w.timeout)
 	defer cancel()
 
-	if err := w.store.Write(ctx, entry); err != nil {
+	start := time.Now()
+	err := w.store.Write(ctx, entry)
+	result := "stored"
+	if err != nil {
+		result = "failed"
+	}
+	w.metrics.seconds.Record(ctx, time.Since(start).Seconds())
+	w.metrics.writes.Add(ctx, 1, metric.WithAttributes(
+		attribute.String(instruments.AuditWrites.Labels[0], result),
+	))
+
+	w.keptMu.Lock()
+	w.failed = err
+	w.keptMu.Unlock()
+	if err != nil {
 		w.logger.Warn(
 			"failed to write audit entry",
 			slog.String("error", err.Error()),
 			slog.String("entry_id", entry.ID),
 		)
 	}
+
+	return err
 }
 
-// enqueue gives entry to the writer. After close, a request that the
-// server is still draining writes its entry itself.
+// save writes the entry of a write and waits for the store. An entry that
+// the store does not take is kept, and tried again until the store takes it.
+// After close, nothing tries it again, so it is logged.
+func (w *auditWriter) save(
+	entry audit.Entry,
+) {
+	if w.write(entry) == nil {
+		return
+	}
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.closed {
+		w.lost(entry)
+
+		return
+	}
+	w.keptMu.Lock()
+	w.kept = append(w.kept, entry)
+	w.keptMu.Unlock()
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
+}
+
+// lost logs the entry of a write that the store did not take, so a person
+// finds the change in the log of the controller.
+func (w *auditWriter) lost(
+	entry audit.Entry,
+) {
+	w.logger.Error(
+		"audit entry of a write not stored",
+		slog.String("entry_id", entry.ID),
+		slog.String("user", entry.User),
+		slog.String("method", entry.Method),
+		slog.String("path", entry.Path),
+		slog.Int("code", entry.ResponseCode),
+	)
+}
+
+// available is true when no entry of a write waits for the store.
+func (w *auditWriter) available() bool {
+	w.keptMu.Lock()
+	defer w.keptMu.Unlock()
+
+	return len(w.kept) == 0
+}
+
+// retry writes the kept entries after each wake, and again after each
+// timeout while the store does not take them, until stop.
+func (w *auditWriter) retry() {
+	defer close(w.retried)
+	for {
+		select {
+		case <-w.stop:
+			return
+		case <-w.wake:
+		}
+		for !w.flush() {
+			t := time.NewTimer(w.timeout)
+			select {
+			case <-w.stop:
+				t.Stop()
+
+				return
+			case <-t.C:
+			}
+		}
+	}
+}
+
+// flush writes the kept entries, oldest first, and is true when none is
+// left. It stops at the first entry that the store does not take. Only
+// retry and close call it, one after the other, so the entry that it
+// removes is the one that it wrote.
+func (w *auditWriter) flush() bool {
+	for {
+		w.keptMu.Lock()
+		if len(w.kept) == 0 {
+			w.keptMu.Unlock()
+
+			return true
+		}
+		entry := w.kept[0]
+		w.keptMu.Unlock()
+		if w.write(entry) != nil {
+			return false
+		}
+		w.keptMu.Lock()
+		w.kept = w.kept[1:]
+		w.keptMu.Unlock()
+	}
+}
+
+// conditions is AuditBehind: true while an entry of a write waits for the
+// store, or the last write to the store failed, with the count and the
+// error in its reason.
+func (w *auditWriter) conditions(
+	context.Context,
+) []job.Condition {
+	w.keptMu.Lock()
+	defer w.keptMu.Unlock()
+	var reasons []string
+	if n := len(w.kept); n > 0 {
+		reasons = append(reasons, fmt.Sprintf(
+			"entries of writes that wait for the audit log: %d, and the controller refuses each write",
+			n,
+		))
+	}
+	if w.failed != nil {
+		reasons = append(reasons, "the last write to the audit log failed: "+w.failed.Error())
+	}
+	behind := len(reasons) > 0
+	if behind != w.behind {
+		w.behind, w.since = behind, time.Now()
+	}
+
+	return []job.Condition{{
+		Type:               types.ConditionAuditBehind,
+		Status:             behind,
+		Reason:             strings.Join(reasons, "; "),
+		LastTransitionTime: w.since,
+	}}
+}
+
+// enqueue gives the entry of a request that changes nothing to the writer.
+// After close, a request that the server is still draining writes its
+// entry itself. A queue that stays full drops the entry, and counts it.
 func (w *auditWriter) enqueue(
 	entry audit.Entry,
 ) {
@@ -135,7 +367,8 @@ func (w *auditWriter) enqueue(
 	defer w.mu.RUnlock()
 
 	if w.closed {
-		w.write(entry)
+		//nolint:errcheck // write logs the failure of an entry that changed nothing
+		_ = w.write(entry)
 
 		return
 	}
@@ -146,6 +379,7 @@ func (w *auditWriter) enqueue(
 	select {
 	case w.queue <- entry:
 	case <-timer.C:
+		w.metrics.dropped.Add(context.Background(), 1)
 		w.logger.Error(
 			"audit queue full, entry dropped",
 			slog.String("entry_id", entry.ID),
@@ -154,8 +388,10 @@ func (w *auditWriter) enqueue(
 	}
 }
 
-// close stops the queue and waits until the writer has written each
-// queued entry, or until ctx ends. A second close does nothing.
+// close stops the queue and the retries, and waits until the writer has
+// written each queued entry, or until ctx ends. Then it tries each kept
+// entry one more time, and logs each one that the store does not take. A
+// second close does nothing.
 func (w *auditWriter) close(
 	ctx context.Context,
 ) {
@@ -167,7 +403,9 @@ func (w *auditWriter) close(
 	}
 	w.closed = true
 	close(w.queue)
+	close(w.stop)
 	w.mu.Unlock()
+	<-w.retried
 
 	select {
 	case <-w.done:
@@ -176,6 +414,14 @@ func (w *auditWriter) close(
 			"audit entries not written at shutdown",
 			slog.Int("count", len(w.queue)),
 		)
+	}
+	if ctx.Err() == nil {
+		w.flush() //nolint:contextcheck // each write has its own limit, as each write of a request has
+	}
+	w.keptMu.Lock()
+	defer w.keptMu.Unlock()
+	for _, entry := range w.kept {
+		w.lost(entry)
 	}
 }
 
@@ -200,6 +446,15 @@ func auditMiddleware(
 
 			start := time.Now()
 
+			// A write while the entry of an earlier write waits for the store
+			// would be a change with no entry: its handler does not run.
+			write := isWrite(c.Request().Method)
+			if write && !w.available() {
+				w.metrics.refused.Add(c.Request().Context(), 1)
+
+				return echo.NewHTTPError(http.StatusServiceUnavailable, auditUnavailable)
+			}
+
 			// Read the body before the handler consumes it, and put it back. Only
 			// for methods that change something: a GET carries nothing worth
 			// recording, and buffering every read would cost memory for nothing.
@@ -220,7 +475,7 @@ func auditMiddleware(
 				if r == nil {
 					return
 				}
-				record(w, c, start, summary, http.StatusInternalServerError)
+				record(w, c, start, summary, http.StatusInternalServerError, write)
 				logger.Error(
 					"handler panicked",
 					slog.String("path", path),
@@ -233,7 +488,7 @@ func auditMiddleware(
 			}()
 
 			err = next(c)
-			record(w, c, start, summary, statusOf(c, err))
+			record(w, c, start, summary, statusOf(c, err), write)
 
 			return err
 		}
@@ -268,13 +523,15 @@ func statusOf(
 	return 0
 }
 
-// record queues the entry of the request c, when it is authenticated.
+// record writes the entry of the request c, when it is authenticated: a
+// write waits for the store, and a read goes through the queue.
 func record(
 	w *auditWriter,
 	c *echo.Context,
 	start time.Time,
 	summary string,
 	responseCode int,
+	write bool,
 ) {
 	subject, _ := c.Get(ContextKeySubject).(string)
 	if subject == "" {
@@ -306,7 +563,20 @@ func record(
 		entry.TraceID = spanCtx.TraceID().String()
 	}
 
+	if write {
+		w.save(entry)
+
+		return
+	}
 	w.enqueue(entry)
+}
+
+// isWrite reports whether a request can change something: each method but
+// GET and HEAD. Its entry is stored before its answer.
+func isWrite(
+	method string,
+) bool {
+	return method != http.MethodGet && method != http.MethodHead
 }
 
 // isMutatingMethod reports whether a request can change something, which is what
