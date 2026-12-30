@@ -1085,6 +1085,29 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when the join of an agent fails after the run made its tokens, the kept entry has no token",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"--join -": {Code: 1, Stderr: []byte("the join failed")},
+			}}},
+			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the join failed")
+				s.Contains(slices.Collect(maps.Values(hosts["192.0.2.11"].stdin)),
+					"tls://nats.example.com:4222?token=t")
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"response_code":500`)
+				s.Contains(string(data), "the join failed")
+				s.NotContains(string(data), adminToken)
+				s.NotContains(string(data), "token=t")
+			},
+		},
+		{
 			name: "when the hosts are new, it installs the controller, then the agent with a join token",
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
