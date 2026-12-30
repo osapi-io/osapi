@@ -52,3 +52,23 @@ type UpdateResult struct {
 
 	Revision int `json:"revision" doc:"The revision of the spec that the update wrote." example:"4"`
 }
+
+// RolloutInput is the input of rollout, which has none: a spec has one
+// rollout.
+type RolloutInput struct{}
+
+// GateInput names the pending gate that an admin approves.
+type GateInput struct {
+	ID string `json:"id" in:"path" validate:"required,max=24" doc:"The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it." example:"7-2"`
+}
+
+// DenyGateInput names a pending gate, and why an admin denies it.
+type DenyGateInput struct {
+	ID   string          `json:"id"   in:"path" validate:"required,max=24" doc:"The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it." example:"7-2"`
+	Body DenyGateRequest `json:"body" in:"body" validate:"required"`
+}
+
+// DenyGateRequest is why an admin denies a gate.
+type DenyGateRequest struct {
+	Reason string `json:"reason" validate:"required,min=1,max=1024" doc:"Why the gate is denied, which the rollout shows." example:"the canary logs errors"`
+}

@@ -71,14 +71,16 @@ type CertStats struct {
 // Check is the Check of the spec.
 type Check struct {
 	// Why the check is not ok. Absent when it is ok. For reconcilers, the counts
-	// and the names, such as 1 has an error: cluster.
+	// and the names, such as 1 has an error: cluster. For rollout, the revision,
+	// the gate and the failures.
 	Error string `json:"error,omitempty"`
 
 	// What was checked, such as nats.
 	Name string `json:"name"`
 
 	// ok, or error. The check reconcilers is paused when a person paused one and
-	// none has an error.
+	// none has an error. The check rollout is waiting while a gate of the rollout
+	// of the Cluster spec waits for an admin.
 	Status string `json:"status"`
 }
 

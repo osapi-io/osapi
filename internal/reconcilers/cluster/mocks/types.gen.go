@@ -21,6 +21,100 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
+// MockRollout is a mock of Rollout interface.
+type MockRollout struct {
+	ctrl     *gomock.Controller
+	recorder *MockRolloutMockRecorder
+	isgomock struct{}
+}
+
+// MockRolloutMockRecorder is the mock recorder for MockRollout.
+type MockRolloutMockRecorder struct {
+	mock *MockRollout
+}
+
+// NewMockRollout creates a new mock instance.
+func NewMockRollout(ctrl *gomock.Controller) *MockRollout {
+	mock := &MockRollout{ctrl: ctrl}
+	mock.recorder = &MockRolloutMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRollout) EXPECT() *MockRolloutMockRecorder {
+	return m.recorder
+}
+
+// ChangeProgress mocks base method.
+func (m *MockRollout) ChangeProgress(ctx context.Context, change func(*clusterspec.Progress) (bool, error)) (clusterspec.Progress, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ChangeProgress", ctx, change)
+	ret0, _ := ret[0].(clusterspec.Progress)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ChangeProgress indicates an expected call of ChangeProgress.
+func (mr *MockRolloutMockRecorder) ChangeProgress(ctx, change any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeProgress", reflect.TypeOf((*MockRollout)(nil).ChangeProgress), ctx, change)
+}
+
+// Progress mocks base method.
+func (m *MockRollout) Progress(ctx context.Context) (clusterspec.Progress, uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Progress", ctx)
+	ret0, _ := ret[0].(clusterspec.Progress)
+	ret1, _ := ret[1].(uint64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Progress indicates an expected call of Progress.
+func (mr *MockRolloutMockRecorder) Progress(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Progress", reflect.TypeOf((*MockRollout)(nil).Progress), ctx)
+}
+
+// MockGate is a mock of Gate interface.
+type MockGate struct {
+	ctrl     *gomock.Controller
+	recorder *MockGateMockRecorder
+	isgomock struct{}
+}
+
+// MockGateMockRecorder is the mock recorder for MockGate.
+type MockGateMockRecorder struct {
+	mock *MockGate
+}
+
+// NewMockGate creates a new mock instance.
+func NewMockGate(ctrl *gomock.Controller) *MockGate {
+	mock := &MockGate{ctrl: ctrl}
+	mock.recorder = &MockGateMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockGate) EXPECT() *MockGateMockRecorder {
+	return m.recorder
+}
+
+// Open mocks base method.
+func (m *MockGate) Open(ctx context.Context, g *clusterspec.GateProgress) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Open", ctx, g)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Open indicates an expected call of Open.
+func (mr *MockGateMockRecorder) Open(ctx, g any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockGate)(nil).Open), ctx, g)
+}
+
 // MockAdmission is a mock of Admission interface.
 type MockAdmission struct {
 	ctrl     *gomock.Controller

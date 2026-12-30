@@ -280,6 +280,205 @@ func (s *StorePublicTestSuite) TestDelete() {
 	}
 }
 
+func (s *StorePublicTestSuite) TestProgress() {
+	stored, err := json.Marshal(clusterspec.Progress{Revision: 7, MaxFailures: 1})
+	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(clusterspec.Progress, uint64, error)
+	}{
+		{
+			name: "when the bucket has the record, it is the record and its revision",
+			setup: func() {
+				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				e.EXPECT().Value().Return(stored)
+				e.EXPECT().Revision().Return(uint64(12))
+				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "rollout").Return(e, nil)
+			},
+			validateFunc: func(p clusterspec.Progress, rev uint64, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(12), rev)
+				s.Equal(clusterspec.Progress{Revision: 7, MaxFailures: 1}, p)
+				s.Contains(
+					s.span("cluster.rollout.get"),
+					attribute.Int64("osapi.cluster.revision", 7),
+				)
+			},
+		},
+		{
+			name: "when the bucket has no record, it is an empty record at revision 0",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "rollout").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+			validateFunc: func(p clusterspec.Progress, rev uint64, err error) {
+				s.Require().NoError(err)
+				s.Zero(rev)
+				s.Equal(clusterspec.Progress{}, p)
+			},
+		},
+		{
+			name: "when the read fails, it is the error",
+			setup: func() {
+				s.kv.EXPECT().
+					KVGet(gomock.Any(), "cluster", "rollout").
+					Return(nil, errors.New("down"))
+			},
+			validateFunc: func(_ clusterspec.Progress, _ uint64, err error) {
+				s.ErrorContains(err, "read the record of the rollout: down")
+			},
+		},
+		{
+			name: "when the record is not JSON, it is the error",
+			setup: func() {
+				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+				e.EXPECT().Value().Return([]byte("{"))
+				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "rollout").Return(e, nil)
+			},
+			validateFunc: func(_ clusterspec.Progress, _ uint64, err error) {
+				s.ErrorContains(err, "decode the record of the rollout")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			tc.validateFunc(clusterspec.New(s.kv, "cluster").Progress(s.ctx))
+		})
+	}
+}
+
+func (s *StorePublicTestSuite) TestChangeProgress() {
+	stored, err := json.Marshal(clusterspec.Progress{Revision: 7})
+	s.Require().NoError(err)
+	// at makes the bucket give the record at revision rev.
+	at := func(rev uint64) {
+		e := jobmocks.NewMockKeyValueEntry(s.ctrl)
+		e.EXPECT().Value().Return(stored)
+		e.EXPECT().Revision().Return(rev)
+		s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "rollout").Return(e, nil)
+	}
+	bump := func(p *clusterspec.Progress) (bool, error) {
+		p.MaxFailures++
+
+		return true, nil
+	}
+	tests := []struct {
+		name         string
+		change       func(*clusterspec.Progress) (bool, error)
+		setup        func()
+		validateFunc func(clusterspec.Progress, error)
+	}{
+		{
+			name:   "when the bucket has no record, it creates one",
+			change: bump,
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "rollout").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().KVCreate(gomock.Any(), "cluster", "rollout", gomock.Any()).
+					Return(uint64(1), nil)
+			},
+			validateFunc: func(p clusterspec.Progress, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, p.MaxFailures)
+				s.Contains(
+					s.span("cluster.rollout.update"),
+					attribute.Int64("osapi.cluster.revision", 0),
+				)
+			},
+		},
+		{
+			name:   "when another writer changed it, it reads it again and writes on the new revision",
+			change: bump,
+			setup: func() {
+				at(4)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), "cluster", "rollout", gomock.Any(), uint64(4)).
+					Return(uint64(0), jetstream.ErrKeyExists)
+				at(5)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), "cluster", "rollout", gomock.Any(), uint64(5)).
+					DoAndReturn(func(_ context.Context, _, _ string, b []byte, _ uint64) (uint64, error) {
+						var p clusterspec.Progress
+						s.Require().NoError(json.Unmarshal(b, &p))
+						s.Equal(clusterspec.Progress{Revision: 7, MaxFailures: 1}, p)
+
+						return 6, nil
+					})
+			},
+			validateFunc: func(p clusterspec.Progress, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(7), p.Revision)
+			},
+		},
+		{
+			name:   "when a change reports false, it writes nothing",
+			change: func(*clusterspec.Progress) (bool, error) { return false, nil },
+			setup:  func() { at(4) },
+			validateFunc: func(p clusterspec.Progress, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(7), p.Revision)
+			},
+		},
+		{
+			name:   "when the change fails, it is the error, and it writes nothing",
+			change: func(*clusterspec.Progress) (bool, error) { return false, errors.New("no") },
+			setup:  func() { at(4) },
+			validateFunc: func(_ clusterspec.Progress, err error) {
+				s.EqualError(err, "no")
+			},
+		},
+		{
+			name:   "when the read fails, it is the error",
+			change: bump,
+			setup: func() {
+				s.kv.EXPECT().
+					KVGet(gomock.Any(), "cluster", "rollout").
+					Return(nil, errors.New("down"))
+			},
+			validateFunc: func(_ clusterspec.Progress, err error) {
+				s.ErrorContains(err, "down")
+			},
+		},
+		{
+			name:   "when the write fails, it is the error",
+			change: bump,
+			setup: func() {
+				at(4)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), "cluster", "rollout", gomock.Any(), uint64(4)).
+					Return(uint64(0), errors.New("full"))
+			},
+			validateFunc: func(_ clusterspec.Progress, err error) {
+				s.ErrorContains(err, "write the record of the rollout: full")
+			},
+		},
+		{
+			name:   "when each write has a conflict, it is ErrConflict",
+			change: bump,
+			setup: func() {
+				for range 10 {
+					at(4)
+					s.kv.EXPECT().
+						KVUpdate(gomock.Any(), "cluster", "rollout", gomock.Any(), uint64(4)).
+						Return(uint64(0), jetstream.ErrKeyExists)
+				}
+			},
+			validateFunc: func(_ clusterspec.Progress, err error) {
+				s.ErrorIs(err, clusterspec.ErrConflict)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			tc.validateFunc(clusterspec.New(s.kv, "cluster").ChangeProgress(s.ctx, tc.change))
+		})
+	}
+}
+
 func TestStorePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StorePublicTestSuite))
 }

@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it.","in":"path","name":"id","required":true,"schema":{"example":"7-2","maxLength":24,"type":"string"},"x-oapi-codegen-extra-tags":{"validate":"required,max=24"}}]}

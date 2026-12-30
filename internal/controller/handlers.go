@@ -418,7 +418,7 @@ func clusterDeps(
 		return cluster.Deps{}
 	}
 
-	deps := cluster.Deps{Store: d.cluster, Components: d.jobs}
+	deps := cluster.Deps{Store: d.cluster, Components: d.jobs, Agents: d.jobs}
 	if id, err := identityFn(hostFS, ""); err == nil {
 		deps.MachineID = id.MachineID
 	} else {

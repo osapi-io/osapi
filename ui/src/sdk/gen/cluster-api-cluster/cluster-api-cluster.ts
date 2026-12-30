@@ -6,13 +6,35 @@
  */
 import type {
   ClusterDetail,
+  ClusterRolloutStatus,
   ClusterUpdateResult,
   DeleteClusterParams,
+  DenyGateRequest,
   ErrorResponse,
   PutClusterBody
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 export type deleteClusterResponse204 = {
   data: void
@@ -216,6 +238,201 @@ if(putClusterBody.revision !== undefined) {
     method: 'PUT'
     ,
     body: formData
+  }
+);}
+
+
+export type getClusterRolloutResponse200 = {
+  data: ClusterRolloutStatus
+  status: 200
+}
+
+export type getClusterRolloutResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getClusterRolloutResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getClusterRolloutResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getClusterRolloutResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type getClusterRolloutResponseSuccess = (getClusterRolloutResponse200) & {
+  headers: Headers;
+};
+export type getClusterRolloutResponseError = (getClusterRolloutResponse401 | getClusterRolloutResponse403 | getClusterRolloutResponse500 | getClusterRolloutResponse503) & {
+  headers: Headers;
+};
+
+export type getClusterRolloutResponse = (getClusterRolloutResponseSuccess | getClusterRolloutResponseError)
+
+export const getGetClusterRolloutUrl = () => {
+
+
+
+
+  return `/api/cluster/rollout`
+}
+
+/**
+ * Returns the rollout of the plan of the Cluster spec, which osapi cluster apply fixes from the rollout block of the cluster file: the state of the rollout, the failed hosts and the failures that it allows, the gate that waits for an admin, the count of the hosts in each state, and each batch with its gates and its hosts. A host is waiting, running, done, failed or held. A held host had no agent in the registry one minute after its batch started, and is not a failure. A gate is waiting, pending, approved or denied. The rollout is none with no plan, running, waiting while a gate is pending, stopped when the failed hosts pass the budget or an admin denied a gate, or done.
+ * @summary Get the rollout of the Cluster spec
+ */
+export const getClusterRollout = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getClusterRolloutResponse> => {
+
+  return apiFetch<getClusterRolloutResponse>(getGetClusterRolloutUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type approveClusterGateResponse204 = {
+  data: void
+  status: 204
+}
+
+export type approveClusterGateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type approveClusterGateResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type approveClusterGateResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type approveClusterGateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type approveClusterGateResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type approveClusterGateResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type approveClusterGateResponseSuccess = (approveClusterGateResponse204) & {
+  headers: Headers;
+};
+export type approveClusterGateResponseError = (approveClusterGateResponse400 | approveClusterGateResponse401 | approveClusterGateResponse403 | approveClusterGateResponse404 | approveClusterGateResponse500 | approveClusterGateResponse503) & {
+  headers: Headers;
+};
+
+export type approveClusterGateResponse = (approveClusterGateResponseSuccess | approveClusterGateResponseError)
+
+export const getApproveClusterGateUrl = (id: string,) => {
+
+
+
+
+  return `/api/cluster/rollout/${id}/approve`
+}
+
+/**
+ * Approves the pending approval gate of the ID, with the subject of the token and the time. The batch of the gate starts at the next reconcile of its hosts, when its other gates are open. An ID with no pending gate is a 404.
+ * @summary Approve a gate of the rollout
+ */
+export const approveClusterGate = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<approveClusterGateResponse> => {
+
+  return apiFetch<approveClusterGateResponse>(getApproveClusterGateUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+export type denyClusterGateResponse204 = {
+  data: void
+  status: 204
+}
+
+export type denyClusterGateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type denyClusterGateResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type denyClusterGateResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type denyClusterGateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type denyClusterGateResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type denyClusterGateResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type denyClusterGateResponseSuccess = (denyClusterGateResponse204) & {
+  headers: Headers;
+};
+export type denyClusterGateResponseError = (denyClusterGateResponse400 | denyClusterGateResponse401 | denyClusterGateResponse403 | denyClusterGateResponse404 | denyClusterGateResponse500 | denyClusterGateResponse503) & {
+  headers: Headers;
+};
+
+export type denyClusterGateResponse = (denyClusterGateResponseSuccess | denyClusterGateResponseError)
+
+export const getDenyClusterGateUrl = (id: string,) => {
+
+
+
+
+  return `/api/cluster/rollout/${id}/deny`
+}
+
+/**
+ * Denies the pending approval gate of the ID, with the subject of the token, the time and the reason. The rollout stops: no other host starts. A resume puts the gate back to pending. An ID with no pending gate is a 404.
+ * @summary Deny a gate of the rollout
+ */
+export const denyClusterGate = async (id: string,
+    denyGateRequest: DenyGateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<denyClusterGateResponse> => {
+
+  return apiFetch<denyClusterGateResponse>(getDenyClusterGateUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(denyGateRequest)
   }
 );}
 

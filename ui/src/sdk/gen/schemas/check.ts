@@ -6,10 +6,10 @@
  */
 
 export interface Check {
-  /** Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. */
+  /** Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. For rollout, the revision, the gate and the failures. */
   error?: string;
   /** What was checked, such as nats. */
   name: string;
-  /** ok, or error. The check reconcilers is paused when a person paused one and none has an error. */
+  /** ok, or error. The check reconcilers is paused when a person paused one and none has an error. The check rollout is waiting while a gate of the rollout of the Cluster spec waits for an admin. */
   status: string;
 }

@@ -244,6 +244,14 @@ func newController(
 	// The controller's sub-components come to the health answer with its
 	// registry entry, from its heartbeat, which reads the state of the loops.
 	reporter := health.New(log, checker, time.Now(), o.version, metricsProvider)
+	// A controller with no bucket for the spec has no rollout, and no check or
+	// gauge of it.
+	if clusterStore != nil {
+		reporter.Rollout = clusterStore
+		if o.meterProvider != nil {
+			registerRolloutMetrics(o.meterProvider.Meter("osapi"), clusterStore)
+		}
+	}
 	var reconcilers *reconciler.Manager
 	subs := func() map[string]job.SubComponentInfo {
 		return withLoops(subComponents(cfg), reconcilers.Loops())

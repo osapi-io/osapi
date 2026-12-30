@@ -20,7 +20,11 @@
 
 package cluster
 
-import "github.com/osapi-io/osapi/internal/clusterspec"
+import (
+	"time"
+
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // The samples of the examples, which the docs page of each command shows.
 var (
@@ -51,4 +55,52 @@ var (
 	}
 	sampleDetail = Detail{Revision: 3, Spec: sampleSpec}
 	sampleUpdate = UpdateResult{Revision: 4}
+	// sampleRollout waits for the approval of its second batch, after its
+	// canary.
+	sampleRollout = clusterspec.Status{
+		Revision:    7,
+		State:       clusterspec.RolloutWaiting,
+		MaxFailures: 1,
+		Gate:        sampleGate,
+		StateCounts: map[clusterspec.HostState]int{
+			clusterspec.HostDone:    1,
+			clusterspec.HostWaiting: 2,
+		},
+		Batches: []clusterspec.BatchStatus{
+			{
+				Number: 1, State: clusterspec.BatchDone, Started: sampleAt,
+				Gates: []clusterspec.GateStatus{{
+					ID: "7-1", Kind: clusterspec.GateApproval, State: clusterspec.GateApproved,
+					By: "alice", At: sampleAt,
+				}},
+				Hosts: []clusterspec.HostStatus{{
+					MachineID: "d530664edc1c431eb5ef1e9dfd6617a5", Address: "192.0.2.11",
+					Hostname: "web-01", State: clusterspec.HostDone, At: sampleAt.Add(time.Minute),
+				}},
+			},
+			{
+				Number: 2, State: clusterspec.BatchPending,
+				Gates: []clusterspec.GateStatus{{
+					ID: sampleGate, Kind: clusterspec.GateApproval, State: clusterspec.GatePending,
+					At: sampleAt.Add(time.Minute),
+				}},
+				Hosts: []clusterspec.HostStatus{
+					{
+						MachineID: "0cc175b9c0f1b6a831c399e269772661", Address: "192.0.2.12",
+						Hostname: "web-02", State: clusterspec.HostWaiting,
+					},
+					{
+						MachineID: "92eb5ffee6ae2fec3ad71c777531578f", Address: "192.0.2.13",
+						Hostname: "web-03", State: clusterspec.HostWaiting,
+					},
+				},
+			},
+		},
+	}
 )
+
+// sampleAt is when the samples of the rollout started.
+var sampleAt = time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+
+// sampleGate is the ID of the gate of the examples and the samples.
+const sampleGate = "7-2"

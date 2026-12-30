@@ -197,6 +197,13 @@ const (
 		"internal/controller/endpoints/extension, TestSign of " +
 		"internal/controller/endpoints/build, and the tests of the approval list in " +
 		"internal/job/client"
+	skipRollout = "decides on a gate of the rollout of the Cluster spec, which only a spec with " +
+		"a host that has only an agent has: the spec of the suite's own server has one host, " +
+		"with each role"
+	// rolloutTests run the decisions through the routes and the handlers, and
+	// the gates, the batches and the budget in the Cluster reconciler.
+	rolloutTests = "TestRoutes and TestDecide of internal/controller/endpoints/cluster, and " +
+		"TestReconcile of internal/reconcilers/cluster"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
 		"and reconciler-scaffold-check"
@@ -204,25 +211,27 @@ const (
 
 // cliPolicies are the commands whose examples do not run as their kind.
 var cliPolicies = map[string]cliPolicy{
-	"agent start":              {skip: skipProcess, elsewhere: joinSuite},
-	"controller start":         {skip: skipProcess, elsewhere: joinSuite},
-	"controller signer start":  {skip: skipProcess, elsewhere: joinSuite},
-	"nats start":               {skip: skipProcess, elsewhere: joinSuite},
-	"client admission admit":   {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission reject":  {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission revoke":  {skip: skipAdmission, elsewhere: joinSuite},
-	"client admission delete":  {skip: skipAdmission, elsewhere: joinSuite},
-	"agent rescue":             {skip: skipRescue, elsewhere: pendingSuite},
-	"install":                  {skip: skipService, elsewhere: serverSuite},
-	"uninstall":                {skip: skipService, elsewhere: serverSuite},
-	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
-	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
-	"cluster apply":            {skip: skipCluster, elsewhere: clusterTests},
-	"cluster reset":            {skip: skipCluster, elsewhere: clusterTests},
-	"dsl behavior create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
-	"dsl reconciler create":    {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"agent start":                    {skip: skipProcess, elsewhere: joinSuite},
+	"controller start":               {skip: skipProcess, elsewhere: joinSuite},
+	"controller signer start":        {skip: skipProcess, elsewhere: joinSuite},
+	"nats start":                     {skip: skipProcess, elsewhere: joinSuite},
+	"client admission admit":         {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission reject":        {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission revoke":        {skip: skipAdmission, elsewhere: joinSuite},
+	"client admission delete":        {skip: skipAdmission, elsewhere: joinSuite},
+	"agent rescue":                   {skip: skipRescue, elsewhere: pendingSuite},
+	"install":                        {skip: skipService, elsewhere: serverSuite},
+	"uninstall":                      {skip: skipService, elsewhere: serverSuite},
+	"agent privileged enable":        {skip: skipPrivileged, elsewhere: privilegedTests},
+	"agent privileged disable":       {skip: skipPrivileged, elsewhere: privilegedTests},
+	"cluster apply":                  {skip: skipCluster, elsewhere: clusterTests},
+	"cluster reset":                  {skip: skipCluster, elsewhere: clusterTests},
+	"client cluster rollout approve": {skip: skipRollout, elsewhere: rolloutTests},
+	"client cluster rollout deny":    {skip: skipRollout, elsewhere: rolloutTests},
+	"dsl behavior create":            {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl endpoint create":            {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl command create":             {skip: skipScaffold, elsewhere: scaffoldChecks},
+	"dsl reconciler create":          {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl behavior verify": {
 		skip: "runs each write example of a behavior on the agent of the host that runs it, " +
 			"which the hub of the lab does not have",

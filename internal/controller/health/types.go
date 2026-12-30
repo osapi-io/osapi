@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -188,6 +189,9 @@ type Health struct {
 	Version string
 	// Metrics provides system metrics (optional, can be nil).
 	Metrics MetricsProvider
+	// Rollout reads the rollout of the Cluster spec: the store of the spec.
+	// With none, the answer has no check of the rollout.
+	Rollout Rollout
 	logger  *slog.Logger
 
 	// metricsCache holds the last populateMetrics result to avoid
@@ -197,6 +201,12 @@ type Health struct {
 	// lastRegistry is each component of the last read of the registry, by
 	// type.hostname. metricsCacheMu guards it.
 	lastRegistry map[string]bool
+}
+
+// Rollout reads the Cluster spec and the record of its rollout.
+type Rollout interface {
+	Get(ctx context.Context) (clusterspec.Spec, uint64, error)
+	Progress(ctx context.Context) (clusterspec.Progress, uint64, error)
 }
 
 // cachedMetrics holds a snapshot of metrics with a timestamp for TTL.

@@ -38,6 +38,14 @@ type Deps struct {
 	// MachineID is the machine ID of the host of this controller, or "" when
 	// it does not read.
 	MachineID string
+	// Agents reads the agents of the registry, whose hostnames the rollout
+	// names: the job client.
+	Agents Agents
+}
+
+// Agents lists the agents of the registry.
+type Agents interface {
+	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 }
 
 // Components lists the components of the registry that are not agents.
@@ -45,9 +53,15 @@ type Components interface {
 	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 }
 
-// Store is the part of a clusterspec.Store that the group uses.
+// Store is the part of a clusterspec.Store that the group uses: the spec, and
+// the record of its rollout.
 type Store interface {
 	Get(ctx context.Context) (clusterspec.Spec, uint64, error)
 	Put(ctx context.Context, spec clusterspec.Spec, read uint64) (uint64, error)
 	Delete(ctx context.Context, read uint64) error
+	Progress(ctx context.Context) (clusterspec.Progress, uint64, error)
+	ChangeProgress(
+		ctx context.Context,
+		change func(p *clusterspec.Progress) (bool, error),
+	) (clusterspec.Progress, error)
 }

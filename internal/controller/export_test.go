@@ -512,6 +512,14 @@ func ExportRegisterJobStoreMetrics(
 	registerJobStoreMetrics(meter, nc, jobsBucket)
 }
 
+// ExportRegisterRolloutMetrics calls registerRolloutMetrics.
+func ExportRegisterRolloutMetrics(
+	meter metric.Meter,
+	r health.Rollout,
+) {
+	registerRolloutMetrics(meter, r)
+}
+
 // ExportServedNATSCert is servedNATSCert.
 func ExportServedNATSCert(
 	cfg config.Config,

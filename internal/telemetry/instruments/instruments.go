@@ -159,6 +159,12 @@ var (
 		Labels:    []string{labelAuditSink, labelAuditSinkType},
 		Doc:       "The time of the last delivery that a sink took, in Unix seconds, by sink. Absent before its first.",
 	}
+	ClusterRolloutHosts = Instrument{
+		Name: "cluster_rollout_hosts", Kind: KindGauge, Component: componentController,
+		Labels: []string{"state"},
+		Doc: "The hosts of the rollout of the Cluster spec, by state: waiting, running, done, " +
+			"failed or held.",
+	}
 	JobsCreated = Instrument{
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
 		Doc: "Total jobs submitted via API.",
@@ -208,6 +214,7 @@ func All() []Instrument {
 		JobStoreBytes, JobStoreMaxBytes,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
 		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
+		ClusterRolloutHosts,
 		JobsCreated, JobsProcessed, JobsActive, JobDuration,
 		BehaviorCalls, BehaviorDuration, BehaviorChanges,
 	}

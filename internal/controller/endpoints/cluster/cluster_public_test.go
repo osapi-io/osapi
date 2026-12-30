@@ -189,6 +189,48 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusOK,
 		},
 		{
+			name:   "when a reader gets the rollout of a spec with no plan, it is a 200 with the state none",
+			method: http.MethodGet,
+			path:   "/api/cluster/rollout",
+			token:  token(types.RoleRead),
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(1), nil)
+				s.store.EXPECT().
+					Progress(gomock.Any()).
+					Return(clusterspec.Progress{}, uint64(0), nil)
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"revision":0,"state":"none","failures":0,"max_failures":0,"batches":[]}`,
+		},
+		{
+			name:     "when a reader approves a gate, it is a 403: only an admin decides",
+			method:   http.MethodPost,
+			path:     "/api/cluster/rollout/7-2/approve",
+			token:    token(types.RoleRead),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
+			name:   "when an admin approves a gate that is not pending, it is a 404",
+			method: http.MethodPost,
+			path:   "/api/cluster/rollout/7-2/approve",
+			token:  token(types.RoleAdmin),
+			setup: func() {
+				s.store.EXPECT().ChangeProgress(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						change func(*clusterspec.Progress) (bool, error),
+					) (clusterspec.Progress, error) {
+						p := clusterspec.Progress{}
+						_, err := change(&p)
+
+						return p, err
+					})
+			},
+			wantCode:  http.StatusNotFound,
+			wantError: "the rollout has no pending gate with the ID 7-2",
+		},
+		{
 			name:   "when the controller has no spec, it is a 200 at revision 0",
 			method: http.MethodGet, path: "/api/cluster", token: token(types.RoleRead),
 			setup: func() {

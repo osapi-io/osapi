@@ -33,6 +33,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	endpoints "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/controller/health"
@@ -69,6 +70,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 		checker      health.Checker
 		checkerFn    func() health.Checker
 		metrics      health.MetricsProvider
+		rollout      func() health.Rollout
 		validateFunc func(r endpoints.StatusResponse, healthy bool)
 	}{
 		{
@@ -679,6 +681,59 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 			},
 		},
 		{
+			name:    "when a gate of the rollout waits for an admin, the check is waiting and the status stays ok",
+			checker: &health.NATSChecker{},
+			rollout: func() health.Rollout { return s.rollout(clusterspec.GatePending, 0, nil, nil) },
+			validateFunc: func(r endpoints.StatusResponse, healthy bool) {
+				s.True(healthy)
+				s.Equal(endpoints.Check{
+					Name: "rollout", Status: "waiting",
+					Error: "revision 7 waits for the approval of gate 7-1",
+				}, checkOf(r, "rollout"))
+			},
+		},
+		{
+			name:    "when the rollout stopped, the check is an error and the status is degraded",
+			checker: &health.NATSChecker{},
+			rollout: func() health.Rollout { return s.rollout(clusterspec.GateDenied, 0, nil, nil) },
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("degraded", r.Status)
+				s.Equal(endpoints.Check{
+					Name: "rollout", Status: "error",
+					Error: "revision 7 stopped: 0 failed hosts of 0 allowed, or a denied gate",
+				}, checkOf(r, "rollout"))
+			},
+		},
+		{
+			name:    "when the rollout runs, the check is ok",
+			checker: &health.NATSChecker{},
+			rollout: func() health.Rollout { return s.rollout(clusterspec.GateApproved, 0, nil, nil) },
+			validateFunc: func(r endpoints.StatusResponse, healthy bool) {
+				s.True(healthy)
+				s.Equal(endpoints.Check{Name: "rollout", Status: "ok"}, checkOf(r, "rollout"))
+			},
+		},
+		{
+			name:    "when the spec does not read, the check is an error with no cause",
+			checker: &health.NATSChecker{},
+			rollout: func() health.Rollout { return s.rollout("", 0, errors.New("kv down"), nil) },
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("degraded", r.Status)
+				s.Equal(
+					"the rollout of the Cluster spec could not be read",
+					checkOf(r, "rollout").Error,
+				)
+			},
+		},
+		{
+			name:    "when the record does not read, the check is an error",
+			checker: &health.NATSChecker{},
+			rollout: func() health.Rollout { return s.rollout("", 0, nil, errors.New("kv down")) },
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("error", checkOf(r, "rollout").Status)
+			},
+		},
+		{
 			name:    "when the list of the reconcilers does not read, the check is an error with no cause",
 			checker: &health.NATSChecker{},
 			metrics: reconcilersOnly(nil, errors.New("read status.web: kv down")),
@@ -699,6 +754,9 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				checker = tt.checkerFn()
 			}
 			handler := health.New(slog.Default(), checker, time.Now(), "0.1.0", tt.metrics)
+			if tt.rollout != nil {
+				handler.Rollout = tt.rollout()
+			}
 
 			r := handler.Status(s.ctx)
 			tt.validateFunc(r, r.Status == "ok")
@@ -885,6 +943,30 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 			tc.validateFunc(handler, &reads, &log)
 		})
 	}
+}
+
+// rollout is a store of a spec at revision 7 with a plan of one batch, whose
+// gate has state, or whose spec or record does not read.
+func (s *HealthStatusGetPublicTestSuite) rollout(
+	state clusterspec.GateState,
+	maxFailures int,
+	specErr error,
+	recordErr error,
+) health.Rollout {
+	r := healthmocks.NewMockRollout(s.mockCtrl)
+	plan := clusterspec.Rollout{MaxFailures: maxFailures, Batches: []clusterspec.Batch{{
+		Gates: []clusterspec.Gate{{Kind: clusterspec.GateApproval}},
+		Hosts: []string{"0cc175b9c0f1b6a831c399e269772661"},
+	}}}
+	r.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{Rollout: &plan}, uint64(7), specErr)
+	if specErr != nil {
+		return r
+	}
+	p := clusterspec.NewProgress(7, plan)
+	p.Batches[0].Gates[0].State = state
+	r.EXPECT().Progress(gomock.Any()).Return(p, uint64(1), recordErr)
+
+	return r
 }
 
 func TestHealthStatusGetPublicTestSuite(t *testing.T) {

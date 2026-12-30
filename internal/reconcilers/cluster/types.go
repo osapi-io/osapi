@@ -24,6 +24,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -45,6 +46,29 @@ type Deps struct {
 	// Build is the binary that this controller runs: BuildOf. With none, the
 	// reconciler sends the binary of each spec.
 	Build Build
+	// Rollout keeps the record of the rollout of the spec: the store of the
+	// controller.
+	Rollout Rollout
+	// Audit writes the entries of the rollout. With none, it writes none.
+	Audit audit.Writer
+}
+
+// Rollout reads and changes the record of the rollout of the spec. A bucket
+// with no record is an empty record at revision 0.
+type Rollout interface {
+	Progress(ctx context.Context) (clusterspec.Progress, uint64, error)
+	ChangeProgress(
+		ctx context.Context,
+		change func(p *clusterspec.Progress) (bool, error),
+	) (clusterspec.Progress, error)
+}
+
+// Gate is a kind of gate of a batch: whether it lets its batch start. It can
+// change the record of its gate, such as to mark it pending, and the rollout
+// then writes the record. A new kind of gate is a new Gate in gates, with no
+// change to the batches.
+type Gate interface {
+	Open(ctx context.Context, g *clusterspec.GateProgress) (bool, error)
 }
 
 // Build is a binary of osapi on this host.

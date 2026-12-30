@@ -132,3 +132,77 @@ func (s *Store) Delete(
 
 	return nil
 }
+
+// RolloutKey is the key of the record of the rollout in the bucket of the
+// spec.
+const RolloutKey = "rollout"
+
+// changeTries is how many times ChangeProgress reads the record again after
+// a conflict: the workers of the reconciler and the routes write it.
+const changeTries = 10
+
+// Progress is the record of the rollout, and its revision in the bucket. A
+// bucket with no record is an empty record at revision 0.
+func (s *Store) Progress(
+	ctx context.Context,
+) (p Progress, revision uint64, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.get")
+	defer func() {
+		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(p.Revision)))
+		err = opspan.End(span, err)
+	}()
+	e, err := s.kv.KVGet(ctx, s.bucket, RolloutKey)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return Progress{}, 0, nil
+	}
+	if err != nil {
+		return Progress{}, 0, fmt.Errorf("read the record of the rollout: %w", err)
+	}
+	if err := json.Unmarshal(e.Value(), &p); err != nil {
+		return Progress{}, 0, fmt.Errorf("decode the record of the rollout: %w", err)
+	}
+
+	return p, e.Revision(), nil
+}
+
+// ChangeProgress reads the record of the rollout, gives it to change, and
+// writes what change made in place of the revision that it read. It reads
+// and changes the record again after a conflict. A change that reports false
+// writes nothing. It gives the record as it is after the change.
+func (s *Store) ChangeProgress(
+	ctx context.Context,
+	change func(p *Progress) (bool, error),
+) (p Progress, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.update")
+	defer func() {
+		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(p.Revision)))
+		err = opspan.End(span, err)
+	}()
+	for range changeTries {
+		var read uint64
+		if p, read, err = s.Progress(ctx); err != nil {
+			return Progress{}, err
+		}
+		changed, err := change(&p)
+		if err != nil || !changed {
+			return p, err
+		}
+		// A record has only numbers, texts, times, lists and maps.
+		b, _ := json.Marshal(p) //nolint:errcheck // see above
+		if read == 0 {
+			_, err = s.kv.KVCreate(ctx, s.bucket, RolloutKey, b)
+		} else {
+			_, err = s.kv.KVUpdate(ctx, s.bucket, RolloutKey, b, read)
+		}
+		if kvconflict.Is(err) {
+			continue
+		}
+		if err != nil {
+			return Progress{}, fmt.Errorf("write the record of the rollout: %w", err)
+		}
+
+		return p, nil
+	}
+
+	return Progress{}, fmt.Errorf("write the record of the rollout: %w", ErrConflict)
+}

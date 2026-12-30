@@ -31,6 +31,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -43,12 +44,17 @@ import (
 // call doesn't stall the entire response.
 const metricTimeout = 3 * time.Second
 
-// The statuses of a check. Only the check of the reconcilers is paused.
+// The statuses of a check. Only the check of the reconcilers is paused, and
+// only the check of the rollout is waiting.
 const (
-	checkOK     = "ok"
-	checkPaused = "paused"
-	checkError  = "error"
+	checkOK      = "ok"
+	checkPaused  = "paused"
+	checkWaiting = "waiting"
+	checkError   = "error"
 )
+
+// degraded is the overall status when a check is not ok.
+const degraded = "degraded"
 
 // Ready checks the controller's dependencies: nil when it can take
 // traffic.
@@ -89,7 +95,7 @@ func (h *Health) buildStatusResponse(
 
 	overall := "ok"
 	if natsErr != nil || kvErr != nil || storeErr != nil {
-		overall = "degraded"
+		overall = degraded
 	}
 
 	resp := api.StatusResponse{
@@ -108,11 +114,56 @@ func (h *Health) buildStatusResponse(
 		resp.Checks = append(resp.Checks, reconcilers)
 		// A pause is the choice of a person, so it does not degrade the status.
 		if reconcilers.Status == checkError {
-			resp.Status = "degraded"
+			resp.Status = degraded
+		}
+	}
+	if h.Rollout != nil {
+		rollout := rolloutCheck(ctx, h.Rollout)
+		resp.Checks = append(resp.Checks, rollout)
+		// A gate waits for a person, as a pause does.
+		if rollout.Status == checkError {
+			resp.Status = degraded
 		}
 	}
 
 	return resp
+}
+
+// rolloutCheck is the check of the rollout of the Cluster spec: waiting while
+// a gate waits for an admin, error when the rollout stopped or does not read,
+// else ok. Its text has the revision, the gate and the failures, and no
+// reason of a denial: the auditor and observer roles read the health.
+func rolloutCheck(
+	ctx context.Context,
+	r Rollout,
+) api.Check {
+	c := api.Check{Name: "rollout", Status: checkOK}
+	spec, revision, err := r.Get(ctx)
+	var p clusterspec.Progress
+	if err == nil {
+		p, _, err = r.Progress(ctx)
+	}
+	if err != nil {
+		c.Status, c.Error = checkError, "the rollout of the Cluster spec could not be read"
+
+		return c
+	}
+	st := clusterspec.StatusOf(spec, revision, p, nil)
+	switch st.State {
+	case clusterspec.RolloutWaiting:
+		c.Status = checkWaiting
+		c.Error = fmt.Sprintf("revision %d waits for the approval of gate %s", st.Revision, st.Gate)
+	case clusterspec.RolloutStopped:
+		c.Status = checkError
+		c.Error = fmt.Sprintf(
+			"revision %d stopped: %d failed hosts of %d allowed, or a denied gate",
+			st.Revision,
+			st.Failures,
+			st.MaxFailures,
+		)
+	}
+
+	return c
 }
 
 // populateMetricsWithCache serves cached metrics if fresh enough,

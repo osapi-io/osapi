@@ -33,6 +33,9 @@ var examples = []struct {
 	{"get", "Get the Cluster spec", runGet},
 	{"update", "Write the Cluster spec", runUpdate},
 	{"delete", "Delete the Cluster spec", runDelete},
+	{"rollout", "Get the rollout of the Cluster spec", runRollout},
+	{"approve", "Approve a gate of the rollout", runApprove},
+	{"deny", "Deny a gate of the rollout", runDeny},
 }
 
 // runGet runs the example get: get the Cluster spec.
@@ -72,6 +75,48 @@ func runDelete(
 	c *client.Client,
 ) error {
 	if err := c.Cluster.Delete(ctx, 3); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runRollout runs the example rollout: get the rollout of the Cluster spec.
+func runRollout(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Cluster.Rollout(ctx)
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runApprove runs the example approve: approve a gate of the rollout.
+func runApprove(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Cluster.Approve(ctx, "7-2"); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
+}
+
+// runDeny runs the example deny: deny a gate of the rollout.
+func runDeny(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Cluster.Deny(ctx, client.ClusterDenyInput{
+		ID:     "7-2",
+		Reason: "the canary logs errors",
+	}); err != nil {
 		return err
 	}
 	fmt.Println("done")

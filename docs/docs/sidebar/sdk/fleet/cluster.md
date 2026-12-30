@@ -11,11 +11,14 @@ which the Cluster reconciler makes true on each host.
 
 ## Methods
 
-| Method                                   | Returns                          | Permission      | Description              |
-| ---------------------------------------- | -------------------------------- | --------------- | ------------------------ |
-| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`       | `cluster:read`  | Get the Cluster spec.    |
-| [`Delete(ctx, revision)`](#delete)       | `error`                          | `cluster:write` | Delete the Cluster spec. |
-| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]` | `cluster:write` | Write the Cluster spec.  |
+| Method                                   | Returns                           | Permission      | Description                          |
+| ---------------------------------------- | --------------------------------- | --------------- | ------------------------------------ |
+| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`        | `cluster:read`  | Get the Cluster spec.                |
+| [`Delete(ctx, revision)`](#delete)       | `error`                           | `cluster:write` | Delete the Cluster spec.             |
+| [`Rollout(ctx)`](#rollout)               | `*Response[ClusterRolloutStatus]` | `cluster:read`  | Get the rollout of the Cluster spec. |
+| [`Approve(ctx, id)`](#approve)           | `error`                           | `cluster:write` | Approve a gate of the rollout.       |
+| [`Deny(ctx, input)`](#deny)              | `error`                           | `cluster:write` | Deny a gate of the rollout.          |
+| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]`  | `cluster:write` | Write the Cluster spec.              |
 
 ### Get
 
@@ -68,6 +71,91 @@ Delete the Cluster spec, `go run cluster.go delete`:
 err := c.Cluster.Delete(ctx, 3)
 ```
 
+### Rollout
+
+```go
+func (s *ClusterService) Rollout(
+	ctx context.Context,
+) (*Response[ClusterRolloutStatus], error)
+```
+
+Get the rollout of the Cluster spec.
+
+Returns the rollout of the plan of the Cluster spec, which osapi cluster apply
+fixes from the rollout block of the cluster file: the state of the rollout, the
+failed hosts and the failures that it allows, the gate that waits for an admin,
+the count of the hosts in each state, and each batch with its gates and its
+hosts. A host is waiting, running, done, failed or held. A held host had no
+agent in the registry one minute after its batch started, and is not a failure.
+A gate is waiting, pending, approved or denied. The rollout is none with no
+plan, running, waiting while a gate is pending, stopped when the failed hosts
+pass the budget or an admin denied a gate, or done.
+
+It sends `GET /api/cluster/rollout`, and needs the permission `cluster:read`.
+
+The examples of the method's definition:
+
+Get the rollout of the Cluster spec, `go run cluster.go rollout`:
+
+```go
+resp, err := c.Cluster.Rollout(ctx)
+```
+
+### Approve
+
+```go
+func (s *ClusterService) Approve(
+	ctx context.Context,
+	id string,
+) error
+```
+
+Approve a gate of the rollout.
+
+Approves the pending approval gate of the ID, with the subject of the token and
+the time. The batch of the gate starts at the next reconcile of its hosts, when
+its other gates are open. An ID with no pending gate is a 404.
+
+It sends `POST /api/cluster/rollout/{id}/approve`, and needs the permission
+`cluster:write`.
+
+The examples of the method's definition:
+
+Approve a gate of the rollout, `go run cluster.go approve`:
+
+```go
+err := c.Cluster.Approve(ctx, "7-2")
+```
+
+### Deny
+
+```go
+func (s *ClusterService) Deny(
+	ctx context.Context,
+	input ClusterDenyInput,
+) error
+```
+
+Deny a gate of the rollout.
+
+Denies the pending approval gate of the ID, with the subject of the token, the
+time and the reason. The rollout stops: no other host starts. A resume puts the
+gate back to pending. An ID with no pending gate is a 404.
+
+It sends `POST /api/cluster/rollout/{id}/deny`, and needs the permission
+`cluster:write`.
+
+The examples of the method's definition:
+
+Deny a gate of the rollout, `go run cluster.go deny`:
+
+```go
+err := c.Cluster.Deny(ctx, client.ClusterDenyInput{
+	ID:     "7-2",
+	Reason: "the canary logs errors",
+})
+```
+
 ### Update
 
 ```go
@@ -101,12 +189,26 @@ resp, err := c.Cluster.Update(ctx, 3, bytes.NewReader(content))
 
 The fields of each type are the properties of its schema in the API's spec.
 
+### BatchState
+
+A `string`, one of `waiting`, `pending`, `running`, `done`.
+
 ### ClusterBatch
 
 | Field   | Type            | Description                                                                                          |
 | ------- | --------------- | ---------------------------------------------------------------------------------------------------- |
 | `Gates` | `[]ClusterGate` | The gates that must open before the batch starts, each kind one time.                                |
 | `Hosts` | `[]string`      | The machine ID of each host of the batch: a host of the spec with only the role agent and no remove. |
+
+### ClusterBatchStatus
+
+| Field     | Type                  | Description                                       |
+| --------- | --------------------- | ------------------------------------------------- |
+| `Gates`   | `[]ClusterGateStatus` | The gates that open the batch.                    |
+| `Hosts`   | `[]ClusterHostStatus` | The hosts of the batch, in the order of the plan. |
+| `Number`  | `int`                 | The number of the batch, from 1.                  |
+| `Started` | `time.Time`           | When the batch started. Absent before.            |
+| `State`   | `BatchState`          |                                                   |
 
 ### ClusterBinary
 
@@ -124,6 +226,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Controller` | `map[string]any` | The keys of the controller, each as the type of its key.  |
 | `NATS`       | `map[string]any` | The keys of the NATS server, each as the type of its key. |
 
+### ClusterDenyInput
+
+| Field    | Type     | Description                                                                                                                                 |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ID`     | `string` | The id of the path. The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it. |
+| `Reason` | `string` | Why the gate is denied, which the rollout shows.                                                                                            |
+
 ### ClusterDetail
 
 | Field      | Type          | Description                                      |
@@ -137,6 +246,17 @@ The fields of each type are the properties of its schema in the API's spec.
 | ------ | ---------- | ----------- |
 | `Kind` | `GateKind` |             |
 
+### ClusterGateStatus
+
+| Field    | Type        | Description                                                               |
+| -------- | ----------- | ------------------------------------------------------------------------- |
+| `At`     | `time.Time` | When the gate became pending, or when an admin decided.                   |
+| `By`     | `string`    | The subject of the token that decided.                                    |
+| `ID`     | `string`    | The ID of the gate: the revision of the spec and the number of its batch. |
+| `Kind`   | `GateKind`  |                                                                           |
+| `Reason` | `string`    | Why an admin denied the gate.                                             |
+| `State`  | `GateState` |                                                                           |
+
 ### ClusterHost
 
 | Field       | Type                | Description                                                                                                                                                                                                                |
@@ -149,12 +269,35 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Remove`    | `bool`              | Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave. |
 | `Roles`     | `[]HostRole`        | The components that the host runs.                                                                                                                                                                                         |
 
+### ClusterHostStatus
+
+| Field       | Type        | Description                                                                            |
+| ----------- | ----------- | -------------------------------------------------------------------------------------- |
+| `Address`   | `string`    | The address of the host in the spec.                                                   |
+| `At`        | `time.Time` | When the host got its end.                                                             |
+| `Error`     | `string`    | Why the update of the host failed, or why it is held.                                  |
+| `Hostname`  | `string`    | The hostname of the agent of the host, from the registry. Absent when it is not there. |
+| `MachineID` | `string`    | The machine ID of the agent of the host.                                               |
+| `State`     | `HostState` |                                                                                        |
+
 ### ClusterRollout
 
 | Field         | Type             | Description                                                                                                                         |
 | ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `Batches`     | `[]ClusterBatch` | The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open. |
 | `MaxFailures` | `int`            | The count of failed hosts that the rollout allows. One more stops it: no other host starts.                                         |
+
+### ClusterRolloutStatus
+
+| Field         | Type                   | Description                                                                                    |
+| ------------- | ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `Batches`     | `[]ClusterBatchStatus` | Each batch, in order.                                                                          |
+| `Failures`    | `int`                  | The count of failed hosts.                                                                     |
+| `Gate`        | `string`               | The ID of the gate that waits for an admin, which approve and deny name.                       |
+| `MaxFailures` | `int`                  | The count of failed hosts that the rollout allows. One more stops it.                          |
+| `Revision`    | `int`                  | The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan. |
+| `State`       | `RolloutState`         |                                                                                                |
+| `StateCounts` | `map[string]int`       | The count of the hosts in each state.                                                          |
 
 ### ClusterSpec
 
@@ -178,13 +321,25 @@ The fields of each type are the properties of its schema in the API's spec.
 
 A `string`, one of `approval`.
 
+### GateState
+
+A `string`, one of `waiting`, `pending`, `approved`, `denied`.
+
 ### HostRole
 
 A `string`, one of `nats`, `controller`, `agent`.
 
+### HostState
+
+A `string`, one of `waiting`, `running`, `done`, `failed`, `held`.
+
 ### Platform
 
 A `string`, one of `linux/amd64`, `linux/arm64`.
+
+### RolloutState
+
+A `string`, one of `none`, `running`, `waiting`, `stopped`, `done`.
 
 ## Example
 

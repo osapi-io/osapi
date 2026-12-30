@@ -7,6 +7,7 @@ import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Text } from "@/components/ui/text";
+import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import {
   ReconcilerHosts,
@@ -180,6 +181,10 @@ export function ReconcilerPage() {
                 Errors {errors}
               </Text>
               {queued.has("") && <span>queued</span>}
+              {/* The Cluster reconciler runs the rollout of the spec. */}
+              {name === "cluster" && (
+                <TextLink to="/rollout">Rollout →</TextLink>
+              )}
             </p>
           </>
         )

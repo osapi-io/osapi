@@ -33,6 +33,24 @@ func Routes(
 			Permission: "cluster:write",
 			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "delete", cluster.Delete, decodeDelete),
 		},
+		{
+			Method:     http.MethodGet,
+			Path:       "/api/cluster/rollout",
+			Permission: "cluster:read",
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "rollout", cluster.Rollout, decodeRollout),
+		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/cluster/rollout/:id/approve",
+			Permission: "cluster:write",
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "approve", cluster.Approve, decodeApprove),
+		},
+		{
+			Method:     http.MethodPost,
+			Path:       "/api/cluster/rollout/:id/deny",
+			Permission: "cluster:write",
+			Handler:    server.Serve(s, endpoint.Lookup("cluster"), "deny", cluster.Deny, decodeDeny),
+		},
 	}
 }
 

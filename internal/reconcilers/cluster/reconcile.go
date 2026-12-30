@@ -73,43 +73,81 @@ func Reconcile(
 	if err != nil {
 		return reconciler.Result{}, err
 	}
-	res, err := host(ctx, d, r, spec)
+	res, err := host(ctx, d, r, spec, revision)
 	res.Revision = revision
 
 	return res, err
 }
 
-// host is Reconcile with the spec that it read.
+// host is Reconcile with the spec that it read, at revision. A host of the
+// plan of a rollout takes its turn in its batch.
 func host(
 	ctx context.Context,
 	d Deps,
 	r reconciler.Request,
 	spec clusterspec.Spec,
+	revision uint64,
 ) (reconciler.Result, error) {
 	// A key that the spec does not name goes from the resync, also when the
 	// controller has no spec.
 	i := slices.IndexFunc(spec.Hosts, func(h clusterspec.Host) bool {
 		return h.MachineID == r.Key
 	})
-	if i < 0 {
+	switch {
+	case i < 0:
 		return reconciler.Result{Forget: true}, nil
-	}
-	if spec.Hosts[i].Remove {
+	case spec.Hosts[i].Remove:
 		return remove(ctx, d, r)
+	case spec.Rollout != nil && spec.Hosts[i].Staged():
+		return staged(ctx, d, r, spec, revision, i)
 	}
+
+	return fix(ctx, d, r, spec, i)
+}
+
+// fix runs install update on the host i of spec when the registry has its
+// admitted agent, and else waits for it.
+func fix(
+	ctx context.Context,
+	d Deps,
+	r reconciler.Request,
+	spec clusterspec.Spec,
+	i int,
+) (reconciler.Result, error) {
 	agent, err := d.Agents.GetAgent(ctx, r.Key)
-	if errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified {
+	if offline(agent, err) {
 		return reconciler.Result{RequeueAfter: notAdmitted}, nil
 	}
 	if err != nil {
 		return reconciler.Result{}, err
 	}
 
+	return update(ctx, d, r, spec, i, *agent)
+}
+
+// offline reports whether a read of the registry, agent and err, found no
+// admitted agent: none, or one that is not verified.
+func offline(
+	agent *job.AgentInfo,
+	err error,
+) bool {
+	return errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified
+}
+
+// update runs install update on the host i of spec, whose agent is agent.
+func update(
+	ctx context.Context,
+	d Deps,
+	r reconciler.Request,
+	spec clusterspec.Spec,
+	i int,
+	agent job.AgentInfo,
+) (reconciler.Result, error) {
 	res := reconciler.Result{}
 	if d.Build.newer(spec) {
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
-	fixed, err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+	fixed, err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], agent))
 	if err != nil {
 		return res, err
 	}
@@ -248,7 +286,7 @@ func remove(
 		return pending, err
 	}
 	agent, err := d.Agents.GetAgent(ctx, r.Key)
-	if errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified {
+	if offline(agent, err) {
 		pending.RequeueAfter = notAdmitted
 
 		return pending, nil

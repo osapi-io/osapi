@@ -36,10 +36,12 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/health"
+	healthmocks "github.com/osapi-io/osapi/internal/controller/health/mocks"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
@@ -692,6 +694,76 @@ func (s *MetricsPublicTestSuite) TestJobStoreMetrics() {
 						for _, dp := range g.DataPoints {
 							got[m.Name] = dp.Value
 						}
+					}
+				}
+			}
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
+func (s *MetricsPublicTestSuite) TestRolloutMetrics() {
+	plan := clusterspec.Rollout{Batches: []clusterspec.Batch{{
+		Hosts: []string{"0cc175b9c0f1b6a831c399e269772661", "92eb5ffee6ae2fec3ad71c777531578f"},
+	}}}
+	tests := []struct {
+		name  string
+		setup func(r *healthmocks.MockRollout)
+		want  map[string]int64
+	}{
+		{
+			name: "when the spec has a plan, it reports the hosts in each state",
+			setup: func(r *healthmocks.MockRollout) {
+				p := clusterspec.NewProgress(7, plan)
+				p.Batches[0].Started = time.Now()
+				p.Hosts = map[string]clusterspec.HostEnd{
+					"0cc175b9c0f1b6a831c399e269772661": {State: clusterspec.HostHeld},
+				}
+				r.EXPECT().
+					Get(gomock.Any()).
+					Return(clusterspec.Spec{Rollout: &plan}, uint64(7), nil)
+				r.EXPECT().Progress(gomock.Any()).Return(p, uint64(1), nil)
+			},
+			want: map[string]int64{"waiting": 0, "running": 1, "done": 0, "failed": 0, "held": 1},
+		},
+		{
+			name: "when the spec has no plan, it reports nothing",
+			setup: func(r *healthmocks.MockRollout) {
+				r.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(7), nil)
+				r.EXPECT().Progress(gomock.Any()).Return(clusterspec.Progress{}, uint64(0), nil)
+			},
+			want: map[string]int64{},
+		},
+		{
+			name: "when the spec does not read, it reports nothing",
+			setup: func(r *healthmocks.MockRollout) {
+				r.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), errBoom)
+			},
+			want: map[string]int64{},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			r := healthmocks.NewMockRollout(s.ctrl)
+			tc.setup(r)
+			reader := sdkmetric.NewManualReader()
+			mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+			controller.ExportRegisterRolloutMetrics(mp.Meter("osapi"), r)
+
+			var rm metricdata.ResourceMetrics
+			s.Require().NoError(reader.Collect(context.Background(), &rm))
+
+			got := map[string]int64{}
+			for _, sm := range rm.ScopeMetrics {
+				for _, m := range sm.Metrics {
+					g, ok := m.Data.(metricdata.Gauge[int64])
+					if !ok || m.Name != "cluster_rollout_hosts" {
+						continue
+					}
+					for _, dp := range g.DataPoints {
+						state, _ := dp.Attributes.Value("state")
+						got[state.AsString()] = dp.Value
 					}
 				}
 			}

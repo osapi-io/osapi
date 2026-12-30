@@ -100,7 +100,8 @@ const (
 // verdict of several words has its own tone. A word
 // that is not here is plain. A requeue is amber, as pending is: the
 // reconcile runs again soon. An ended reconcile is red: it does not run
-// again until its key changes, so a person must act on it. The catalog
+// again until its key changes, so a person must act on it. A rollout that
+// waits, a held host and a stopped rollout ask a person too. The catalog
 // endpoint serves this map to the UI, so a page and a terminal show a word
 // in the same color.
 var StatusTones = map[string]string{
@@ -114,6 +115,7 @@ var StatusTones = map[string]string{
 	"enabled":         ToneOK,
 	"admitted":        ToneOK,
 	"done":            ToneOK,
+	"approved":        ToneOK,
 	ToneWarn:          ToneWarn,
 	"skipped":         ToneWarn,
 	"not_found":       ToneWarn,
@@ -130,6 +132,8 @@ var StatusTones = map[string]string{
 	"unknown":         ToneWarn,
 	"requeue":         ToneWarn,
 	"soon":            ToneWarn,
+	"waiting":         ToneWarn,
+	"held":            ToneWarn,
 	"err":             ToneErr,
 	"error":           ToneErr,
 	"failed":          ToneErr,
@@ -141,6 +145,8 @@ var StatusTones = map[string]string{
 	"refused":         ToneErr,
 	"ended":           ToneErr,
 	"expired":         ToneErr,
+	"denied":          ToneErr,
+	"stopped":         ToneErr,
 	// The verdicts of a use of crypto, whole: two start with approved.
 	strings.ToLower(cryptoreport.VerdictApproved):    ToneOK,
 	strings.ToLower(cryptoreport.VerdictNotOnlyMode): ToneWarn,

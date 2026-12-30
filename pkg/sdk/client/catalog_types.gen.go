@@ -381,6 +381,7 @@ type OperationID string
 // The values of OperationID.
 const (
 	OperationIDAdmitMachine             OperationID = "AdmitMachine"
+	OperationIDApproveClusterGate       OperationID = "ApproveClusterGate"
 	OperationIDApproveExtension         OperationID = "ApproveExtension"
 	OperationIDCreateBuildKey           OperationID = "CreateBuildKey"
 	OperationIDDeleteCluster            OperationID = "DeleteCluster"
@@ -405,6 +406,7 @@ const (
 	OperationIDDeleteNodeUser           OperationID = "DeleteNodeUser"
 	OperationIDDeleteNodeUserSshkey     OperationID = "DeleteNodeUserSshkey"
 	OperationIDDeleteSecret             OperationID = "DeleteSecret"
+	OperationIDDenyClusterGate          OperationID = "DenyClusterGate"
 	OperationIDDenyExtension            OperationID = "DenyExtension"
 	OperationIDDisableExtension         OperationID = "DisableExtension"
 	OperationIDDrainAgent               OperationID = "DrainAgent"
@@ -422,6 +424,7 @@ const (
 	OperationIDGetBuildSignature        OperationID = "GetBuildSignature"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
+	OperationIDGetClusterRollout        OperationID = "GetClusterRollout"
 	OperationIDGetDeadLetter            OperationID = "GetDeadLetter"
 	OperationIDGetExtensionApproval     OperationID = "GetExtensionApproval"
 	OperationIDGetExtensions            OperationID = "GetExtensions"

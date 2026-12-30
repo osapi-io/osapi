@@ -41,3 +41,15 @@ var (
 	origRestartWait  = restartWait
 	origRestartEvery = restartEvery
 )
+
+// SetNow sets the clock of the rollout.
+func SetNow(
+	fn func() time.Time,
+) {
+	now = fn
+}
+
+// ResetNow puts back what SetNow replaced.
+func ResetNow() {
+	now = time.Now
+}
