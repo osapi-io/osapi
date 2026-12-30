@@ -288,6 +288,20 @@ func (suite *LivePublicTestSuite) TestNewLive() {
 			want: "check: running\ncheck: 192.0.2.10 connected\n",
 		},
 		{
+			name: "a control character of the controller shows as its escape",
+			run: func() string {
+				var b bytes.Buffer
+				l := cli.NewLive(&b, "Cluster apply", false)
+				l.Start("wait", 1)
+				l.Host("192.0.2.10\x1b[2J", "done\x1b[2J", "late\x1b[2J")
+				l.Rollout("running\x1b[2J", 1, 1, "7-1\x1b[2J")
+
+				return b.String()
+			},
+			want: "wait: 192.0.2.10\\x1b[2J done\\x1b[2J: late\\x1b[2J\n" +
+				"wait: rollout running\\x1b[2J, batch 1 of 1, gate 7-1\\x1b[2J\n",
+		},
+		{
 			name: "a nil view shows nothing",
 			run: func() string {
 				var l *cli.Live

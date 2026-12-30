@@ -207,7 +207,7 @@ func (l *Live) Host(
 	if p == nil {
 		return
 	}
-	host, reason = termtext.Clean(host), termtext.Clean(reason)
+	host, state, reason = termtext.Clean(host), termtext.Clean(state), termtext.Clean(reason)
 	now := liveHost{state: state, err: reason}
 	if was, ok := p.last[host]; ok && was == now {
 		return
@@ -233,7 +233,7 @@ func (l *Live) Rollout(
 		return
 	}
 	e := Event{
-		Event: EventRollout, Phase: p.name, State: state,
+		Event: EventRollout, Phase: p.name, State: termtext.Clean(state),
 		Batch: batch, Batches: batches, Gate: termtext.Clean(gate),
 	}
 	if p.rollout != nil && *p.rollout == e {
