@@ -61,7 +61,7 @@ func (s *SinksPublicTestSuite) sinkProblems(
 	}
 
 	var out []config.Problem
-	for _, p := range config.Problems(context.Background(), &c) {
+	for _, p := range config.Validate(context.Background(), &c) {
 		if p.Rule == config.RuleSink || strings.HasPrefix(p.Key, "controller.audit") {
 			p.Fix = ""
 			out = append(out, p)
