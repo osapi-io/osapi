@@ -126,7 +126,9 @@ func (s *NATSVaultPublicTestSuite) TestType() {
 		name     string
 		spec     vault.Spec
 		noSealer bool
-		wantErr  string
+		// noStore opens the type with an Env that has no store of osapi.
+		noStore bool
+		wantErr string
 	}{
 		{
 			name: "when the vault is of type nats, it opens it with the sealer",
@@ -138,10 +140,20 @@ func (s *NATSVaultPublicTestSuite) TestType() {
 			noSealer: true,
 			wantErr:  `vault "default": a nats vault needs the signer, which holds its key`,
 		},
+		{
+			name:    "when the Env has no store of osapi, it refuses the vault",
+			noStore: true,
+			wantErr: "a nats vault needs the store of osapi",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.noStore {
+				s.EqualError(natsvault.ExportOpenWithNoStore(s.ctx), tc.wantErr)
+
+				return
+			}
 			env := vault.Env{NATS: startNATS(s.T()), Bucket: testBucket}
 			if !tc.noSealer {
 				_, env.Sealer = keyFile(s.T())
