@@ -24,7 +24,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
+
+	"github.com/osapi-io/gohai/pkg/gohai"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -40,6 +43,9 @@ type seenState struct {
 	conditions  map[string]bool
 	factsLoaded bool
 	address     string
+	// oomKilled is each workload that the last read of the workloads found
+	// stopped for memory, or nil before the first read.
+	oomKilled map[string]bool
 	// configVersion is the version of the agent's config at the last note:
 	// a change of the labels with a new version is config_applied's, not a
 	// labels_changed of its own.
@@ -185,4 +191,68 @@ func (a *Agent) noteFacts(
 		a.lifecycle(ctx, "address_changed", a.seen.address+" → "+now)
 	}
 	a.seen.address = now
+}
+
+// workloadCollectors are the gohai collectors whose workloads the agent
+// reads for an OOM kill: the containers of docker, and the units of systemd,
+// which have the services and the schedules that osapi deploys.
+var workloadCollectors = []string{"docker", "services"}
+
+// collectWorkloadsFn reads the workloads of the host (injectable for
+// testing).
+var collectWorkloadsFn = func(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return gohaiFacts(ctx, gohai.WithCollectors(workloadCollectors...))
+}
+
+// oomKilled is each workload of f that the kernel stopped because it used
+// more memory than it can have (an OOM kill), as the timeline shows it: a
+// container, such as container web, or a unit whose last run ended with
+// the result oom-kill, such as unit osapi-app.service.
+func oomKilled(
+	f *gohai.Facts,
+) map[string]bool {
+	out := map[string]bool{}
+	if f.Docker != nil {
+		for _, c := range f.Docker.Containers {
+			if c.OOMKilled {
+				out["container "+c.Name] = true
+			}
+		}
+	}
+	if f.Services != nil {
+		for _, u := range f.Services.Services {
+			if u.Result == "oom-kill" {
+				out["unit "+u.Name+"."+u.Kind] = true
+			}
+		}
+	}
+
+	return out
+}
+
+// noteOOM writes a timeline event for each workload of f that the kernel
+// stopped for memory since the last read. The first read after a start is
+// where the comparison starts. A read that failed, in full or in part, is
+// no comparison: a workload that it left out would be a new kill at the
+// next read.
+func (a *Agent) noteOOM(
+	ctx context.Context,
+	f *gohai.Facts,
+) {
+	for _, name := range workloadCollectors {
+		if st := f.Status[name]; st == gohai.StatusFailed || st == gohai.StatusPartial {
+			return
+		}
+	}
+	now := oomKilled(f)
+	if a.seen.oomKilled != nil {
+		for _, w := range slices.Sorted(maps.Keys(now)) {
+			if !a.seen.oomKilled[w] {
+				a.lifecycle(ctx, "oom_killed", w)
+			}
+		}
+	}
+	a.seen.oomKilled = now
 }

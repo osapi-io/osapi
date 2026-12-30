@@ -161,8 +161,12 @@ func (a *Agent) writeFacts(
 	reg.Facts = a.extensionFacts(ctx, f)
 	a.cpuCount.Store(int64(reg.CPUCount))
 	a.cachedFacts.Store(&reg)
-	// A change of the primary address is an event of the timeline.
+	// A change of the primary address is an event of the timeline, and so
+	// is an OOM kill of a workload.
 	a.noteFacts(ctx, a.machineID, reg)
+	if w, err := collectWorkloadsFn(ctx); err == nil {
+		a.noteOOM(ctx, w)
+	}
 
 	if a.factsBucket == "" {
 		return nil

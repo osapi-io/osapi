@@ -847,9 +847,42 @@ func SetCollectFactsNamesFn(
 	collectFactsFn = fn
 }
 
-// ResetCollectFactsFn puts back the fake facts that agent tests collect.
+// ResetCollectFactsFn puts back the fake facts that agent tests collect,
+// and a host with no workloads.
 func ResetCollectFactsFn() {
 	SetCollectFactsFn(FakeFacts)
+	SetCollectWorkloadsFn(noWorkloads)
+}
+
+// defaultCollectWorkloadsFn is how the agent reads the workloads, kept
+// before a test replaces it.
+var defaultCollectWorkloadsFn = collectWorkloadsFn
+
+// noWorkloads is a host with no containers and no units.
+func noWorkloads(context.Context) (*gohai.Facts, error) {
+	return &gohai.Facts{}, nil
+}
+
+// SetCollectWorkloadsFn replaces how the agent reads the workloads.
+func SetCollectWorkloadsFn(
+	fn func(ctx context.Context) (*gohai.Facts, error),
+) {
+	collectWorkloadsFn = fn
+}
+
+// ExportCollectWorkloads reads the workloads of this host with gohai.
+func ExportCollectWorkloads(
+	ctx context.Context,
+) (*gohai.Facts, error) {
+	return defaultCollectWorkloadsFn(ctx)
+}
+
+// ExportNoteOOM gives f to the agent's note of the OOM kills.
+func ExportNoteOOM(
+	a *Agent,
+	f *gohai.Facts,
+) {
+	a.noteOOM(context.Background(), f)
 }
 
 // ExportCollectFacts collects the facts of this host with gohai, less the
@@ -913,7 +946,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 }
 
 func init() {
-	SetCollectFactsFn(FakeFacts)
+	ResetCollectFactsFn()
 }
 
 // defaultDetectFn and defaultContainerFn are the functions that setup.go
