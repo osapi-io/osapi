@@ -26,7 +26,6 @@ package integration_test
 import (
 	"crypto/fips140"
 	"fmt"
-	"runtime"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
@@ -1327,9 +1326,9 @@ func agentServiceScenarios() []scenario {
 const serviceBinary = "/usr/local/bin/osapi"
 
 // latestRelease prints the newest release of osapi as JSON, and with
-// osapi install downloads its binary of this host to $1 and checks its
-// SHA-256 against the checksums.txt of the release. The format verbs are the
-// name of the binary and the CPU.
+// osapi install downloads its binary of the CPU of the host to $1 and checks
+// its SHA-256 against the checksums.txt of the release. The format verb is
+// the name of the binary.
 const latestRelease = `set -eu
 url=$(curl -fsSLI -o /dev/null -w '%%{url_effective}' https://github.com/osapi-io/osapi/releases/latest)
 tag=${url##*/}
@@ -1338,7 +1337,13 @@ if [ "$(printf '%%s\n' v0.4.0 "$tag" | sort -V | head -n 1)" != v0.4.0 ]; then
 	printf '{"tag":"%%s","install":false,"binary":"none"}\n' "$tag"
 	exit 0
 fi
-name=%s_${tag#v}_linux_%s
+case $(uname -m) in
+x86_64) cpu=amd64 ;;
+aarch64 | arm64) cpu=arm64 ;;
+*) cpu=$(uname -m) ;;
+esac
+mkdir -p "$1"
+name=%s_${tag#v}_linux_$cpu
 base=https://github.com/osapi-io/osapi/releases/download/$tag
 curl -fsSL -o "$1/osapi" "$base/$name"
 sum=$(curl -fsSL "$base/checksums.txt" | awk -v n="$name" '$2 == n { print $1 }')
@@ -1364,25 +1369,34 @@ echo done`
 // units run the old one until they start again.
 const replaceBinary = `install -m 0755 "$1" "$2" && echo ok`
 
-// upgradeScenarios installs the newest release of osapi as services, then
-// upgrades the host to this build with osapi install, as a person upgrades
-// a host: replace the binary, and run it again. An upgrade converges as a
-// fresh install does: each unit runs the new build, and is healthy.
-func upgradeScenarios() []scenario {
+// releaseStep downloads the newest release of osapi to dir. No release
+// before v0.4.0 has osapi install, so the scenario skips until one has.
+func releaseStep(
+	dir string,
+) step {
 	name := "osapi"
 	if fips140.Enabled() {
 		name = "osapi-fips"
 	}
-	release := step{
-		name: "download the newest release",
-		exec: []string{
-			"sh", "-c", fmt.Sprintf(latestRelease, name, runtime.GOARCH), "sh", "{dir:release}",
-		},
+
+	return step{
+		name:    "download the newest release",
+		exec:    []string{"sh", "-c", fmt.Sprintf(latestRelease, name), "sh", dir},
 		checks:  []check{{path: "tag", op: "nonempty"}},
 		capture: map[string]string{"release": "binary"},
-		// No release before v0.4.0 has osapi install.
-		skipIf: &check{path: "install", op: "==", want: "false"},
+		skipIf:  &check{path: "install", op: "==", want: "false"},
 	}
+}
+
+// upgradeScenarios upgrade a host from the newest release of osapi to this
+// build with osapi install, as a person upgrades a host: replace the binary,
+// and run it again. An upgrade converges as a fresh install does: each unit
+// runs the new build, and is healthy (ADR 0068 of osapi-io/specs). The first
+// installs each component on the host of the run services. The second
+// upgrades the agent of the target of a deployment: a VM of just int of
+// osapi-lab, or of the job vm of go-int.yml.
+func upgradeScenarios() []scenario {
+	release := releaseStep("{dir:release}")
 	active := step{
 		name:   "each unit is active",
 		exec:   []string{"sh", "-c", "systemctl is-active " + serviceUnitNames + " | sort -u"},
@@ -1442,7 +1456,119 @@ func upgradeScenarios() []scenario {
 			name: "uninstall", on: onFixtureHost,
 			cli: []string{"uninstall", "--purge", "--json"},
 		}},
-	}}
+	}, targetUpgradeScenario()}
+}
+
+// upgradeDir is the directory of the upgrade on the target: the release,
+// and the copy of the build that the target ran. The cleanup removes it.
+const upgradeDir = "/var/tmp/osapi-integration-upgrade"
+
+// agentOnly prints agent when the target runs only the agent of osapi, as a
+// unit of systemd with the binary $1, and else other.
+const agentOnly = `pid=$(systemctl show -P MainPID osapi-agent 2> /dev/null) || pid=0
+if [ "$(readlink "/proc/$pid/exe" 2> /dev/null)" = "$1" ] &&
+	! systemctl cat osapi-controller > /dev/null 2>&1; then
+	echo agent
+else
+	echo other
+fi`
+
+// keepBuild copies the binary $2 to $1/build.
+const keepBuild = `cp "$2" "$1/build" && echo ok`
+
+// restoreBuild puts $1/build in place of $2 and installs the agent with it
+// again, when a step copied it, and removes $1.
+const restoreBuild = `if [ -f "$1/build" ]; then
+	install -m 0755 "$1/build" "$2" && "$2" install --agent --allow-unsigned --json
+fi
+rm -rf "$1"`
+
+// targetUpgradeScenario upgrades the agent of the target from the newest
+// release to the build that the target runs, over
+// OSAPI_INTEGRATION_HOST_SHELL. The cleanup puts that build back, also when
+// a step fails. A target that also runs the controller skips: the scenario
+// of the run services upgrades each component. The agent keeps its config
+// and its keys, because the controller knows the target by them.
+// shortcut: the release runs over the state of the build, which holds while
+// the two have the same migrations (ADR 0068 of osapi-io/specs); when a
+// migration of the agent lands, its upgrade test starts the target from the
+// state of the release.
+func targetUpgradeScenario() scenario {
+	release := releaseStep(upgradeDir)
+	release.on = onTarget
+	answers := step{
+		name:   "the agent of the target answers",
+		cli:    []string{"client", "node", "hostname", "get", "--target", "{target}", "--json"},
+		wait:   2 * time.Minute,
+		pause:  2 * time.Second,
+		checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
+	}
+	active := step{
+		name: "the agent is active", on: onTarget,
+		exec:   []string{"systemctl", "is-active", "osapi-agent"},
+		wait:   60 * time.Second,
+		pause:  time.Second,
+		checks: []check{{path: "", op: "==", want: "active"}},
+	}
+
+	return scenario{
+		name:    "upgrade the agent of the target from the newest release to its build",
+		writeOp: "INSTALL", target: true,
+		steps: []step{
+			{
+				name: "the target runs only the agent of osapi", on: onTarget,
+				exec:   []string{"sh", "-c", agentOnly, "sh", serviceBinary},
+				checks: []check{{path: "", op: "nonempty"}},
+				skipIf: &check{path: "", op: "==", want: "other"},
+			},
+			release,
+			{
+				name: "keep the build of the target", on: onTarget,
+				exec:   []string{"sh", "-c", keepBuild, "sh", upgradeDir, serviceBinary},
+				checks: []check{{path: "", op: "==", want: "ok"}},
+			},
+			{
+				name: "put the release in place of the binary of the agent", on: onTarget,
+				exec:   []string{"sh", "-c", replaceBinary, "sh", "{release}", serviceBinary},
+				checks: []check{{path: "", op: "==", want: "ok"}},
+			},
+			{
+				name: "install the agent of the release", on: onTarget,
+				cli:    []string{"install", "--agent", "--json"},
+				checks: []check{{path: "changed", op: "==", want: "true"}},
+			},
+			active,
+			answers,
+			{
+				name: "put the build in place of the release", on: onTarget,
+				exec: []string{
+					"sh", "-c", replaceBinary, "sh", upgradeDir + "/build", serviceBinary,
+				},
+				checks: []check{{path: "", op: "==", want: "ok"}},
+			},
+			{
+				// The build of the lab or of CI is a development build.
+				name: "upgrade the agent to the build", on: onTarget,
+				cli:    []string{"install", "--agent", "--allow-unsigned", "--json"},
+				checks: []check{{path: "changed", op: "==", want: "true"}},
+			},
+			{
+				name: "the agent runs the build", on: onTarget,
+				exec: []string{
+					"sh", "-c", runsBuild, "sh", upgradeDir + "/build", "osapi-agent",
+				},
+				wait:   60 * time.Second,
+				pause:  time.Second,
+				checks: []check{{path: "", op: "==", want: "done"}},
+			},
+			active,
+			answers,
+		},
+		cleanup: []step{{
+			name: "put the build back", on: onTarget,
+			exec: []string{"sh", "-c", restoreBuild, "sh", upgradeDir, serviceBinary},
+		}},
+	}
 }
 
 // pkiStep is a step that runs an osapi pki command against the fixture's

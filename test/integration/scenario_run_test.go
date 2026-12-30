@@ -39,6 +39,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 )
 
 // ScenarioSuite runs each scenario of scenarios_test.go against a live
@@ -89,6 +91,10 @@ func (s *ScenarioSuite) runScenario(
 		if _, err := exec.LookPath("systemctl"); err != nil {
 			t.Skip("needs systemd: this host has no systemctl")
 		}
+	}
+	if sc.target && len(hostShell()) == 0 {
+		t.Skip("changes the target as root: set OSAPI_INTEGRATION_HOST_SHELL to the command " +
+			"that reaches it, as just int of osapi-lab does")
 	}
 	if sc.writeOp == "CONTROLLER_KEY_ROTATE" {
 		defer lockControllerKey(t)()
@@ -201,7 +207,7 @@ func (r *run) cleanup(
 	steps []step,
 ) {
 	for _, st := range steps {
-		args, err := r.expandAll(st.cli)
+		args, err := r.expandAll(append(append([]string{}, st.cli...), st.exec...))
 		if err != nil {
 			continue
 		}
@@ -504,6 +510,9 @@ func (r *run) command(
 	if len(stdin) > 0 {
 		in = stdin[0]
 	}
+	if st.on == onTarget {
+		return runOnTarget(st, args)
+	}
 	if len(st.exec) > 0 {
 		// The checks read the output of an exec step, not its exit: systemctl
 		// is-active exits with 3 for a unit that is not active.
@@ -533,6 +542,40 @@ func (r *run) command(
 	}
 
 	return runCLIStdin(in, args...)
+}
+
+// hostShell is the command that reaches the target of a deployment as a
+// user with passwordless sudo, such as the lab's ssh to a VM, or nil.
+func hostShell() []string {
+	return strings.Fields(os.Getenv("OSAPI_INTEGRATION_HOST_SHELL"))
+}
+
+// runOnTarget runs args of st as root on the target, over hostShell: the
+// words of an exec step, or serviceBinary with the words of a cli step. As
+// on this host, the checks of an exec step read its output, not its exit.
+func runOnTarget(
+	st step,
+	args []string,
+) (string, string, int) {
+	if len(st.exec) == 0 {
+		args = append([]string{serviceBinary}, args...)
+	}
+	argv, _ := verify.RootCommand(hostShell(), os.Geteuid(), shellWords(args))
+	cmd := exec.Command(argv[0], argv[1:]...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := runTimed(cmd)
+	var exitErr *exec.ExitError
+	switch {
+	case len(st.exec) > 0:
+		return stdout.String(), "", 0
+	case err == nil:
+		return stdout.String(), stderr.String(), 0
+	case errors.As(err, &exitErr):
+		return stdout.String(), stderr.String(), exitErr.ExitCode()
+	default:
+		return stdout.String(), err.Error(), -1
+	}
 }
 
 // runFixtureHost runs bin on the fixture's host with no config file and no

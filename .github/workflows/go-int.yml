@@ -227,6 +227,16 @@ jobs:
           pass='--- PASS: TestScenarioSuite/TestScenarios/'
           grep -F -- "${pass}a_good_netplan_change_is_pending,_then_confirmed " "$VM_DIR/int.log"
           grep -F -- "${pass}a_netplan_change_that_cuts_NATS_is_rolled_back_by_the_rescue " "$VM_DIR/int.log"
+      # The VMs of Ubuntu and Debian run only the agent, so the suite upgrades
+      # it there, and a skip fails the job. The upgrade skips until a release
+      # has osapi install: v0.4.0.
+      - name: Upgrade
+        if: matrix.vm == 'ubuntu' || matrix.vm == 'debian'
+        shell: bash
+        run: |
+          pass='--- PASS: TestScenarioSuite/TestScenarios/'
+          grep -F -- "${pass}upgrade_the_agent_of_the_target_from_the_newest_release_to_its_build " "$VM_DIR/int.log" ||
+            grep -F -- '(install == false)' "$VM_DIR/int.log"
       # It fails on a denial that names osapi, and on a host that does not
       # enforce.
       - name: Security module

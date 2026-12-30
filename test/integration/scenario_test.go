@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -83,7 +84,10 @@ type scenario struct {
 	// reboot of a lab VM: the CI runner and the suite's own host are not
 	// for it to lose.
 	labOnly bool
-	steps   []step
+	// target is a scenario whose steps onTarget change the target of a
+	// deployment as root: it runs only against a deployment.
+	target bool
+	steps  []step
 	// cleanup runs after the steps, also when one fails. Its failures are
 	// not the scenario's.
 	cleanup []step
@@ -114,6 +118,8 @@ func (sc scenario) skipIn(
 		return "changes the host that runs the suite: runs against the suite's own server"
 	case sc.labOnly && !p.deployment:
 		return "runs only against a deployment such as the lab: it takes the target down"
+	case sc.target && !p.deployment:
+		return "changes the target of a deployment as root: runs only against a deployment"
 	case sc.rootLinux && !p.rootLinux:
 		return "needs root on Linux, as on the CI runner"
 	case sc.ownNATS && p.cluster:
@@ -147,7 +153,24 @@ const (
 	// osapi install: the host of a fixture, or of the services that a
 	// scenario installs.
 	onFixtureHost
+	// onTarget is a command as root on the target of a deployment, over
+	// OSAPI_INTEGRATION_HOST_SHELL, such as the lab's ssh to a VM: an exec
+	// step runs its words, and a cli step runs serviceBinary on the target.
+	onTarget
 )
+
+// shellWords is words as one line of a shell, each word in single quotes:
+// the shell of the target parses the line again.
+func shellWords(
+	words []string,
+) string {
+	quoted := make([]string, 0, len(words))
+	for _, w := range words {
+		quoted = append(quoted, "'"+strings.ReplaceAll(w, "'", `'\''`)+"'")
+	}
+
+	return strings.Join(quoted, " ")
+}
 
 // step is one command, or the start or the stop of a fixture's agent,
 // and its checks. A step with wait runs again until its exit and its
@@ -678,6 +701,24 @@ func (s *ScenarioTestSuite) checkStep(
 		s.T().Logf("%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
 		s.True(sc.fixture)
 	}
+	if st.on == onFixtureHost {
+		// A command with no config runs only on a host that the scenario
+		// makes: a fixture's, or the services' of the run services.
+		s.T().Logf("%s: %s: an onFixtureHost step in a scenario with no fixture and no "+
+			"services", sc.name, st.name)
+		s.True(sc.fixture || sc.rootLinux)
+	}
+	if st.on == onTarget {
+		s.T().Logf("%s: %s: an onTarget step in a scenario that is not a target scenario",
+			sc.name, st.name)
+		s.True(sc.target)
+	}
+	if sc.target && len(st.exec) > 0 {
+		// The host of the suite is not the target.
+		s.T().Logf("%s: %s: an exec step of a target scenario that is not onTarget",
+			sc.name, st.name)
+		s.Equal(onTarget, st.on)
+	}
 	if len(st.exec) > 0 {
 		// Each Linux host with systemd has both: sh runs the tools of the
 		// upgrade, such as curl and sha256sum.
@@ -1040,6 +1081,47 @@ func (s *ScenarioTestSuite) TestExpand() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *ScenarioTestSuite) TestShellWords() {
+	tests := []struct {
+		name  string
+		words []string
+	}{
+		{name: "plain words", words: []string{"install", "--agent", "--json"}},
+		{name: "a word with spaces", words: []string{"a b", "c"}},
+		{name: "a word with a quote", words: []string{"it's", "''"}},
+		{name: "a script and its arguments", words: []string{"x=\"$1\"; echo $x", "/var/tmp"}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The shell of the target parses the line, as ssh makes it do.
+			out, err := exec.Command("sh", "-c", `printf '%s\n' `+shellWords(tc.words)).Output()
+			s.Require().NoError(err)
+			s.Equal(strings.Join(tc.words, "\n")+"\n", string(out))
+		})
+	}
+}
+
+func (s *ScenarioTestSuite) TestTargetRunsOnlyAgainstADeployment() {
+	sc := targetUpgradeScenario()
+	tests := []struct {
+		name string
+		p    place
+		runs bool
+	}{
+		{name: "a deployment with writes", p: place{deployment: true, writes: true}, runs: true},
+		{name: "a deployment with no writes", p: place{deployment: true}},
+		{name: "the run server", p: place{rootLinux: true, writes: true}},
+		{name: "the run services", p: place{rootLinux: true, services: true}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.runs, sc.skipIn(tc.p) == "", sc.skipIn(tc.p))
+		})
 	}
 }
 

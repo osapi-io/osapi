@@ -80,7 +80,7 @@ func (s *BehaviorSmokeSuite) SetupSuite() {
 // `ssh -F .lab/ssh/config ubuntu-1`, against a deployment; or on this host
 // when the suite runs its own server.
 func (s *BehaviorSmokeSuite) TearDownSuite() {
-	shell := strings.Fields(os.Getenv("OSAPI_INTEGRATION_HOST_SHELL"))
+	shell := hostShell()
 	var records []verify.Record
 	from := "not read: set OSAPI_INTEGRATION_HOST_SHELL to the command that reaches the target"
 	if len(shell) > 0 || os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == "" {

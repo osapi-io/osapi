@@ -25,7 +25,8 @@
 # services: the scenarios that install the services of osapi on the host, the
 # agent's service and the upgrade. The suite runs its own server as processes,
 # so the units are the scenario's. Thus it runs alone.
-# deployment: each VM of CI and each VM of the lab.
+# deployment: each VM of CI and each VM of the lab. It upgrades the agent of
+# a target that runs only the agent, over OSAPI_INTEGRATION_HOST_SHELL.
 #
 # run       host        where   switches and flags
 server      root        ci      OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
