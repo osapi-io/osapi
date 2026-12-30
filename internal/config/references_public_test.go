@@ -62,6 +62,7 @@ func referenceConfig() config.Config {
 	c.Agent.MaxJobs = 1
 	c.Agent.Consumer.MaxWaiting = 1
 	c.Controller.Audit = testAudit
+	c.Controller.Secrets.Timeout = "3s"
 	c.Agent.Conditions = config.AgentConditions{
 		MemoryPressureThreshold: 90, HighLoadMultiplier: 2, DiskPressureThreshold: 90,
 	}

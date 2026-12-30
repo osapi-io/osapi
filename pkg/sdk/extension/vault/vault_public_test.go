@@ -23,9 +23,13 @@ package vault_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	internal "github.com/osapi-io/osapi/internal/secret/vault"
@@ -135,9 +139,8 @@ func (s *VaultPublicTestSuite) TestDefine() {
 				return
 			}
 			s.Require().NoError(err)
-			v, ok := set.Get("prod")
+			_, ok := set.Get("prod")
 			s.Require().True(ok)
-			s.Equal("prod", v.Name())
 			s.Equal("prod", got.Name)
 			s.Equal("https://store.example.com", block.Address)
 			if !tt.wantStore {
@@ -201,6 +204,79 @@ func (s *VaultPublicTestSuite) TestActor() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Equal(tt.want, vault.Actor(tt.ctx))
+		})
+	}
+}
+
+// TestNoSecret: a vault of the type of an extension whose errors have the
+// value of the call gives no value to a span or to an error of osapi, and
+// the controller logs and answers with that error.
+func (s *VaultPublicTestSuite) TestNoSecret() {
+	const value = "hunter2-of-an-extension"
+	tests := []struct {
+		name string
+		span string
+		call func(ctx context.Context, v internal.Vault) error
+	}{
+		{
+			name: "when a write fails with the value in its error, no span and no error has it",
+			span: "vault.put",
+			call: func(ctx context.Context, v internal.Vault) error {
+				_, err := v.Put(ctx, "token", []byte(value))
+
+				return err
+			},
+		},
+		{
+			name: "when a read fails with the value in its error, no span and no error has it",
+			span: "vault.get",
+			call: func(ctx context.Context, v internal.Vault) error {
+				got, _, err := v.Get(ctx, "token")
+				s.Nil(got)
+
+				return err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctrl := gomock.NewController(s.T())
+			leaky := mocks.NewMockVault(ctrl)
+			leaky.EXPECT().Put(gomock.Any(), "token", []byte(value)).
+				Return(vault.Meta{}, fmt.Errorf("refused %s", value)).AnyTimes()
+			leaky.EXPECT().Get(gomock.Any(), "token").
+				Return([]byte(value), vault.Meta{}, fmt.Errorf("refused %s", value)).AnyTimes()
+			vault.Register(vault.Define("acme.store", "Each secret in the store.", nil,
+				func(context.Context, store, vault.Env) (vault.Vault, error) { return leaky, nil }))
+			set, err := internal.Open(context.Background(), internal.Env{},
+				[]internal.Spec{{Name: "prod", Type: "acme.store"}})
+			s.Require().NoError(err)
+			v, _ := set.Get("prod")
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			ctx, root := otel.Tracer("test").Start(context.Background(), "request")
+
+			err = tt.call(ctx, v)
+			root.End()
+			s.Require().Error(err)
+			s.NotContains(err.Error(), value)
+			names := make([]string, 0, len(recorder.Ended()))
+			for _, sp := range recorder.Ended() {
+				names = append(names, sp.Name())
+				s.NotContains(sp.Status().Description, value)
+				for _, a := range sp.Attributes() {
+					s.NotContains(a.Value.String(), value)
+				}
+				for _, e := range sp.Events() {
+					for _, a := range e.Attributes {
+						s.NotContains(a.Value.String(), value)
+					}
+				}
+			}
+			s.Contains(names, tt.span)
 		})
 	}
 }

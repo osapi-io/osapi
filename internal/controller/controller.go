@@ -260,7 +260,7 @@ func newController(
 	// The server comes after the heartbeat, so the heartbeat reads the
 	// conditions of its audit log once the server is made.
 	var server atomic.Pointer[api.Server]
-	hb := newHeartbeat(log, host, conn, o.version, subs, auditConditions(&server, sinks), cfg)
+	hb := newHeartbeat(log, host, conn, o.version, subs, allConditions(auditConditions(&server, sinks), vaultConditions(vaults, cfg)), cfg)
 	steps := map[*reconciler.Definition]reconciler.Step{
 		reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
 		reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,
@@ -356,6 +356,23 @@ func sinkStatus(
 	}
 
 	return sinks
+}
+
+// allConditions are the conditions of each func of from that is not nil,
+// in its order.
+func allConditions(
+	from ...func(ctx context.Context) []job.Condition,
+) func(ctx context.Context) []job.Condition {
+	return func(ctx context.Context) []job.Condition {
+		var out []job.Condition
+		for _, f := range from {
+			if f != nil {
+				out = append(out, f(ctx)...)
+			}
+		}
+
+		return out
+	}
 }
 
 // Start serves the REST API without blocking. A listen that fails is the

@@ -29,10 +29,6 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 )
 
-// probeKey is the key that VaultList reads to see that a vault answers.
-// A key that is not there answers too.
-const probeKey = "osapi-probe"
-
 // VaultList is each vault of the controller, with its type, its targets
 // and whether it answers: one read of the metadata of a key, not a list
 // of the vault.
@@ -46,7 +42,6 @@ func VaultList(
 		for _, name := range d.Vaults.Names() {
 			spec, _ := d.Vaults.Spec(name)
 			v, _ := d.Vaults.Get(name)
-			_, err := v.Meta(ctx, probeKey)
 			targets := spec.Targets
 			if targets == nil {
 				targets = []string{}
@@ -55,7 +50,7 @@ func VaultList(
 				Name:    name,
 				Type:    spec.Type,
 				Targets: targets,
-				Answers: err == nil || errors.Is(err, vault.ErrNotFound),
+				Answers: vault.Answers(ctx, v),
 			})
 		}
 	}

@@ -88,7 +88,7 @@ func Open(
 		if err != nil {
 			return nil, fmt.Errorf("vault %q: %w", spec.Name, err)
 		}
-		s.vaults[spec.Name] = v
+		s.vaults[spec.Name] = traced{v: v, name: spec.Name, typ: spec.Type}
 		s.specs[spec.Name] = spec
 		s.names = append(s.names, spec.Name)
 	}

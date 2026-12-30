@@ -80,7 +80,11 @@ var Defaults = config.Controller{
 		Behind:       1000,
 	},
 	// The vault that secret://default/<key> names. The signer makes its key
-	// at the first start of the controller.
-	Secrets:     config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
+	// at the first start of the controller. Each vault has 3s to answer the
+	// read of its health, so a heartbeat ends in its deadline of 10s.
+	Secrets: config.ControllerSecrets{
+		Vaults:  []vault.Spec{{Name: "default", Type: "nats"}},
+		Timeout: "3s",
+	},
 	Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 }

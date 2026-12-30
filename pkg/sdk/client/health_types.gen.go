@@ -153,6 +153,10 @@ type ComponentEntry struct {
 	// component has none.
 	Parts string `json:"parts,omitempty"`
 
+	// The reason of each active condition, in the order of the conditions, such as
+	// prod does not answer in 3s. Empty for a condition with none.
+	Reasons []string `json:"reasons,omitempty"`
+
 	// Component status.
 	Status string `json:"status,omitempty"`
 

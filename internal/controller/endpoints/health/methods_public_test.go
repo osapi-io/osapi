@@ -327,6 +327,11 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 						Type: "agent", Hostname: "web-02", Status: "Ready",
 						Conditions: []types.ConditionType{"DiskPressure"},
 					},
+					{
+						Type: "controller", Hostname: "hub-02", Status: "Ready",
+						Conditions: []types.ConditionType{"VaultUnreachable", "AuditSinkBehind"},
+						Reasons:    []string{"prod does not answer in 3s", ""},
+					},
 				},
 			},
 			validateFunc: func(got health.StatusResponse) {
@@ -345,6 +350,12 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 						Kind:     "agent",
 						Hostname: "web-02",
 						Text:     "web-02 has DiskPressure",
+					},
+					{
+						Tone:     "warn",
+						Kind:     "controller",
+						Hostname: "hub-02",
+						Text:     "hub-02 has VaultUnreachable (prod does not answer in 3s), AuditSinkBehind",
 					},
 				}, got.Attention)
 				s.Equal("err", got.Registry[0].Health)

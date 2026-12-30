@@ -39,11 +39,9 @@ type SpecPublicTestSuite struct {
 }
 
 // notDSL are the exported functions of the kit that an author of a vault
-// type does not call: the name of a defined type, which a test reads, and
-// the name of an open vault, which the controller reads.
+// type does not call: the name of a defined type, which a test reads.
 var notDSL = map[string]bool{
-	"Name:Type":  true,
-	"Name:named": true,
+	"Name:Type": true,
 }
 
 // TestSpec: each exported function of the kit, pkg/sdk/extension/vault, is

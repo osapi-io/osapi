@@ -79,6 +79,12 @@ export interface ExtensionPowers {
      */
   sends_audit_log?: string[];
   /**
+     * Its vault types, each with the backend that it names, such as acme.store: Each secret in the store of Acme. A vault of such a type stores and reads the secrets of the fleet in that backend, outside osapi.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  stores_secrets?: string[];
+  /**
      * The paths that it writes, as path.Match patterns.
      * @maxItems 64
      * @items.maxLength 512

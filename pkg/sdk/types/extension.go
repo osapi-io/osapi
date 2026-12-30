@@ -235,6 +235,10 @@ type ExtensionPowers struct {
 	// SendsAuditLog are its sink types of the audit log. A sink of such a
 	// type sends each entry of the audit log off the controller.
 	SendsAuditLog []string `json:"sends_audit_log,omitempty" validate:"max=64,dive,max=512" doc:"Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block." label:"Sends audit log"`
+	// StoresSecrets are its vault types, each with the backend that it
+	// names. A vault of such a type stores and reads the secrets of the
+	// fleet in that backend.
+	StoresSecrets []string `json:"stores_secrets,omitempty" validate:"max=64,dive,max=512" doc:"Its vault types, each with the backend that it names, such as acme.store: Each secret in the store of Acme. A vault of such a type stores and reads the secrets of the fleet in that backend, outside osapi." label:"Stores secrets"`
 }
 
 // ExtensionDenial is an extension that a person disabled in the fleet: an entry

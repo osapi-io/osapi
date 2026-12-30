@@ -33,8 +33,6 @@ import (
 // the config of the vault. The controller resolves each reference through
 // one. A value is []byte until secret.Value replaces it (osapi #1240).
 type Vault interface {
-	// Name is the name of the vault in the config, such as default.
-	Name() string
 	// Get is the value of key and its metadata. A key that is not there
 	// is ErrNotFound.
 	Get(ctx context.Context, key string) ([]byte, Meta, error)

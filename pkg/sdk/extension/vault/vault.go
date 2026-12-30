@@ -158,12 +158,7 @@ func Define[C any](
 			if !strings.Contains(name, ".") {
 				env.Store = &Store{NATS: in.NATS, Bucket: in.Bucket, Sealer: in.Sealer}
 			}
-			v, err := open(ctx, cfg, env)
-			if err != nil {
-				return nil, err
-			}
-
-			return named{Vault: v, name: spec.Name}, nil
+			return open(ctx, cfg, env)
 		}
 	}
 
@@ -183,16 +178,4 @@ func Register(
 	vault.RegisterBy(t.t, wiring.Caller())
 
 	return t
-}
-
-// named is a vault of a type with the name of its vault, which the
-// controller knows it by.
-type named struct {
-	Vault
-	name string
-}
-
-// Name is the name of the vault.
-func (n named) Name() string {
-	return n.name
 }

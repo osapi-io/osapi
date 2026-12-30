@@ -57,6 +57,7 @@ func (s *SinksPublicTestSuite) sinkProblems(
 		{Name: "default", Type: "nats"},
 	}
 	c.Controller.Audit = testAudit
+	c.Controller.Secrets.Timeout = "3s"
 	c.Controller.Audit.Sinks = sinks
 	if audit != nil {
 		audit(&c.Controller.Audit)

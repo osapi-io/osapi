@@ -684,6 +684,21 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the extension is a vault type, it stores the secrets in the backend that it names",
+			in:   "acme.store",
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionVault, out.Kind)
+				s.Equal(types.ExtensionPowers{
+					StoresSecrets: []string{"acme.store: Each secret in the store."},
+				}, out.Powers)
+				s.Equal(
+					[]extensioncmd.Step{{Step: "osapi dsl vault get --name acme.store"}},
+					out.More,
+				)
+			},
+		},
+		{
 			name: "when no extension has the name, it is ErrNotFound",
 			in:   "acme.none",
 			validateFunc: func(_ extensioncmd.GetOutput, err error) {

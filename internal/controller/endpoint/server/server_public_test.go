@@ -21,8 +21,10 @@
 package server_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	vaultmocks "github.com/osapi-io/osapi/internal/secret/vault/mocks"
 	"github.com/osapi-io/osapi/internal/wiring"
+	kitvault "github.com/osapi-io/osapi/pkg/sdk/extension/vault"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -489,6 +492,21 @@ func (s *ServerPublicTestSuite) TestServe() {
 			err:  errors.New("nats: timeout"),
 		},
 	})
+	// leaky is a vault of the type of an extension whose read fails with the
+	// value in its error: neither the answer nor the log line has it.
+	leakyCtrl := gomock.NewController(s.T())
+	kitvault.Register(kitvault.Define("acme.leaky", "Each secret in the store of the tests.", nil,
+		func(context.Context, struct{}, kitvault.Env) (kitvault.Vault, error) {
+			m := vaultmocks.NewMockVault(leakyCtrl)
+			m.EXPECT().Get(gomock.Any(), gomock.Any()).
+				Return([]byte("hunter2"), vault.Meta{}, fmt.Errorf("refused hunter2")).AnyTimes()
+
+			return m, nil
+		}))
+	defer vault.Unregister("acme.leaky")
+	leaky, err := vault.Open(context.Background(), vault.Env{},
+		[]vault.Spec{{Name: "leaky", Type: "acme.leaky"}})
+	s.Require().NoError(err)
 	user := token("login:write", "secret:use")
 	references := []struct {
 		name     string
@@ -630,6 +648,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 			wantBody: `{"error":"secret://down/pw: the vault could not be read","reason":"server_error"}`,
 		},
 		{
+			name:     "when a vault of an extension fails with the value in its error, no answer and no log line has it",
+			vaults:   leaky,
+			host:     "web-01",
+			token:    user,
+			password: "secret://leaky/pw",
+			wantCode: http.StatusInternalServerError,
+			wantBody: `{"error":"secret://leaky/pw: the vault could not be read","reason":"server_error"}`,
+		},
+		{
 			name:     "when a reference is in a field of type any, it is a 500 and the handler does not run",
 			vaults:   vaults,
 			host:     "web-01",
@@ -655,7 +682,9 @@ func (s *ServerPublicTestSuite) TestServe() {
 			if tc.vaults != nil {
 				given = append(given, server.Secrets{Vaults: tc.vaults})
 			}
-			srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, given...)
+			var logs bytes.Buffer
+			srv := server.New(slog.New(slog.NewTextHandler(&logs, nil)),
+				authtoken.Keys{signingKey}, nil, given...)
 			e := echo.New()
 			m := g.Method("make")
 			route, path := "/api/login/:hostname", "/api/login/"+tc.host
@@ -691,6 +720,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}
 			s.NotContains(rec.Body.String(), "hunter2", "a refusal never gives a value")
 			s.NotContains(rec.Body.String(), "a\\nb", "a refusal never gives a value")
+			s.NotContains(logs.String(), "hunter2", "a log line never has a value")
 			s.Equal(tc.wantGot, got)
 		})
 	}
@@ -737,7 +767,6 @@ func newVaults(
 				return nil, false
 			}
 			m := vaultmocks.NewMockVault(ctrl)
-			m.EXPECT().Name().Return(name).AnyTimes()
 			m.EXPECT().Get(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, key string) ([]byte, vault.Meta, error) {
 					if v.err != nil {

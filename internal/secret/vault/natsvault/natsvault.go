@@ -305,50 +305,37 @@ func (r record) meta(
 	return vault.Meta{Key: key, Version: r.Version, Changed: r.Changed, By: r.By}
 }
 
-// Get is the value of key, in a vault.get span that names the vault and the
-// key, never the value.
+// Get is the value of key. The vault that osapi opens makes its span.
 func (v *Vault) Get(
 	ctx context.Context,
 	key string,
 ) ([]byte, vault.Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.get", v.attrs(key)...)
-	value, meta, err := v.get(ctx, key)
-
-	return value, meta, opspan.End(span, err)
+	return v.get(ctx, key)
 }
 
-// Meta is the metadata of key, in a vault.meta span that names the vault
-// and the key. It reads one record and opens no value.
+// Meta is the metadata of key. It reads one record and opens no value.
 func (v *Vault) Meta(
 	ctx context.Context,
 	key string,
 ) (vault.Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.meta", v.attrs(key)...)
-	meta, err := v.meta(ctx, key)
-
-	return meta, opspan.End(span, err)
+	return v.meta(ctx, key)
 }
 
-// Put stores value under key, in a vault.put span.
+// Put stores value under key.
 func (v *Vault) Put(
 	ctx context.Context,
 	key string,
 	value []byte,
 ) (vault.Meta, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.put", v.attrs(key)...)
-	meta, err := v.put(ctx, key, value)
-
-	return meta, opspan.End(span, err)
+	return v.put(ctx, key, value)
 }
 
-// Delete removes key, in a vault.delete span.
+// Delete removes key.
 func (v *Vault) Delete(
 	ctx context.Context,
 	key string,
 ) error {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.delete", v.attrs(key)...)
-
-	return opspan.End(span, v.delete(ctx, key))
+	return v.delete(ctx, key)
 }
 
 // Rotate encrypts each value again with ring, in a vault.rotate span.
@@ -356,24 +343,12 @@ func (v *Vault) Rotate(
 	ctx context.Context,
 	ring Keyring,
 ) (int, error) {
-	ctx, span := opspan.Start(ctx, tracerName, "vault.rotate", v.attrs("")...)
+	ctx, span := opspan.Start(ctx, tracerName, "vault.rotate",
+		attribute.String("osapi.vault.name", v.name))
 	n, err := v.rotate(ctx, ring)
 	span.SetAttributes(attribute.Int("osapi.vault.rotated", n))
 
 	return n, opspan.End(span, err)
-}
-
-// attrs are the attributes of a span on key: the vault, and the key when
-// there is one. A value is never an attribute.
-func (v *Vault) attrs(
-	key string,
-) []attribute.KeyValue {
-	out := []attribute.KeyValue{attribute.String("osapi.vault.name", v.name)}
-	if key != "" {
-		out = append(out, attribute.String("osapi.secret.key", key))
-	}
-
-	return out
 }
 
 // tracerName is the tracer of the nats vault.

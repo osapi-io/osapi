@@ -63,13 +63,12 @@ func registerTypes(
 
 			return nil
 		},
-		func(_ context.Context, _ vault.Env, spec vault.Spec, cfg testConfig) (vault.Vault, error) {
+		func(_ context.Context, _ vault.Env, _ vault.Spec, cfg testConfig) (vault.Vault, error) {
 			*built = cfg
 			if cfg.Address == "fail" {
 				return nil, errors.New("no answer")
 			}
 			v := mocks.NewMockVault(ctrl)
-			v.EXPECT().Name().Return(spec.Name).AnyTimes()
 
 			return v, nil
 		},

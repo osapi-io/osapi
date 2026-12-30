@@ -153,9 +153,8 @@ func (s *NATSVaultPublicTestSuite) TestType() {
 				return
 			}
 			s.Require().NoError(err)
-			v, ok := set.Get("default")
+			_, ok := set.Get("default")
 			s.True(ok)
-			s.Equal("default", v.Name())
 			s.Equal(natsvault.TypeName, natsvault.Type.Name())
 			t, ok := vault.Lookup(natsvault.TypeName)
 			s.True(ok)
@@ -865,8 +864,8 @@ func keyFile(
 	return fs, natsvault.Keys{FS: fs, Dir: keyDir}
 }
 
-// TestSpans: each operation of the vault opens its span, which names the
-// vault and the key, and never the value (osapi-io/osapi#1426).
+// TestSpans: the rotation of the vault opens its span, which names the
+// vault, and no span has the value (osapi-io/osapi#1426).
 func (s *NATSVaultPublicTestSuite) TestSpans() {
 	recorder := tracetest.NewSpanRecorder()
 	previous := otel.GetTracerProvider()
@@ -906,7 +905,10 @@ func (s *NATSVaultPublicTestSuite) TestSpans() {
 			)
 		}
 	}
-	for _, name := range []string{"vault.put", "vault.get", "vault.meta", "vault.rotate", "vault.delete"} {
-		s.True(seen[name], name)
+	// The set of the controller makes the span of each other call, for each
+	// type alike: the type makes only vault.rotate, which only it has.
+	s.True(seen["vault.rotate"])
+	for _, name := range []string{"vault.put", "vault.get", "vault.meta", "vault.delete"} {
+		s.False(seen[name], name)
 	}
 }

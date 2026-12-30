@@ -546,6 +546,11 @@ func All() []TypeSpec {
 			JSON: "sends_audit_log",
 			Name: "SendsAuditLog",
 			Type: "[]string",
+		}, {
+			Doc:  "StoresSecrets are its vault types, each with the backend that it names. A vault of such a type stores and reads the secrets of the fleet in that backend.",
+			JSON: "stores_secrets",
+			Name: "StoresSecrets",
+			Type: "[]string",
 		}},
 		Name: "ExtensionPowers",
 	}, {

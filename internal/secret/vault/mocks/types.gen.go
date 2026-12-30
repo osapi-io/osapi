@@ -101,20 +101,6 @@ func (mr *MockVaultMockRecorder) Meta(ctx, key any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Meta", reflect.TypeOf((*MockVault)(nil).Meta), ctx, key)
 }
 
-// Name mocks base method.
-func (m *MockVault) Name() string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Name")
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// Name indicates an expected call of Name.
-func (mr *MockVaultMockRecorder) Name() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Name", reflect.TypeOf((*MockVault)(nil).Name))
-}
-
 // Put mocks base method.
 func (m *MockVault) Put(ctx context.Context, key string, value []byte) (vault.Meta, error) {
 	m.ctrl.T.Helper()

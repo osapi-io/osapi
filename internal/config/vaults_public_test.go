@@ -87,6 +87,7 @@ func (s *VaultsPublicTestSuite) vaultProblems(
 	c.NATS.KV.Bucket = "job-queue"
 	c.NATS.Registry.Bucket = "agent-registry"
 	c.Controller.Secrets.Vaults = specs
+	c.Controller.Secrets.Timeout = "3s"
 	c = withKeys(c)
 
 	var out []config.Problem

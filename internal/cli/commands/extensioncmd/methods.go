@@ -101,6 +101,11 @@ func Get(
 		// A sink of the type sends the audit log off the controller, so the
 		// approval shows it.
 		out.Powers = types.ExtensionPowers{SendsAuditLog: []string{it.Name}}
+	case types.ExtensionVault:
+		// A vault of the type stores the secrets of the fleet in a backend
+		// that its sentence names, so the approval shows both.
+		t, _ := vault.Lookup(it.Name)
+		out.Powers = types.ExtensionPowers{StoresSecrets: []string{it.Name + ": " + t.Doc}}
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
@@ -214,7 +219,7 @@ func sortedPowers(
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
 		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Confined, &p.Routes,
-		&p.Permissions, &p.SendsAuditLog,
+		&p.Permissions, &p.SendsAuditLog, &p.StoresSecrets,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
 	}

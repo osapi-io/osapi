@@ -104,9 +104,8 @@ func (s *OpenPublicTestSuite) TestOpen() {
 			}
 			s.Require().NoError(err)
 			s.Equal([]string{"prod", "default"}, set.Names())
-			v, ok := set.Get("prod")
+			_, ok := set.Get("prod")
 			s.Require().True(ok)
-			s.Equal("prod", v.Name())
 			s.Equal("a", s.built.Address, "build gets the decoded block")
 			spec, ok := set.Spec("prod")
 			s.True(ok)

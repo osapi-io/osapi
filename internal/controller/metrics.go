@@ -368,6 +368,7 @@ func newMetricsProvider(
 					for _, c := range reg.Conditions {
 						if c.Status {
 							entry.Conditions = append(entry.Conditions, c.Type)
+							entry.Reasons = append(entry.Reasons, c.Reason)
 						}
 					}
 					if reg.Process != nil {
@@ -396,6 +397,7 @@ func newMetricsProvider(
 					for _, c := range reg.Conditions {
 						if c.Status {
 							entry.Conditions = append(entry.Conditions, c.Type)
+							entry.Reasons = append(entry.Reasons, c.Reason)
 						}
 					}
 					if reg.Process != nil {

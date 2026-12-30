@@ -371,7 +371,7 @@ func (s *MetricsPublicTestSuite) entry(
 func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 	started := time.Now().Add(-time.Hour)
 	conditions := []job.Condition{
-		{Type: "HighCPU", Status: true},
+		{Type: "HighCPU", Status: true, Reason: "cpu 95%"},
 		{Type: "MemoryPressure", Status: false},
 	}
 	process := &job.ProcessMetrics{CPUPercent: 1.5, RSSBytes: 2048}
@@ -463,6 +463,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal("web-01", got[1].Hostname)
 		s.Equal("Ready", got[1].Status, "an agent with no state is Ready")
 		s.Equal([]types.ConditionType{"HighCPU"}, got[1].Conditions)
+		s.Equal([]string{"cpu 95%"}, got[1].Reasons)
 		s.Equal("v1.2.3-agent", got[1].Version, "an agent's entry has its binary's version")
 		s.Equal(types.FIPSOn, got[1].Crypto.Mode, "an agent's entry has its crypto")
 		s.Equal("nats-1", got[1].NATS.ServerName)
@@ -476,6 +477,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal("ctl-01", got[2].Hostname)
 		s.Equal("Ready", got[2].Status)
 		s.Equal([]types.ConditionType{"HighCPU"}, got[2].Conditions)
+		s.Equal([]string{"cpu 95%"}, got[2].Reasons)
 		s.Equal("v1.2.3-ctl", got[2].Version, "a controller's entry has its binary's version")
 		s.Equal([]types.Extension{{Name: "acme.backup"}}, got[2].Extensions)
 		s.Equal("9b74c989", got[2].BinarySHA256)

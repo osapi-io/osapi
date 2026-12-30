@@ -346,6 +346,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 							Hostname:   "web-01",
 							Status:     "Ready",
 							Conditions: []types.ConditionType{types.ConditionDiskPressure},
+							Reasons:    []string{"/ is 95% full"},
 							Age:        "3h 0m",
 							CPUPercent: 1.2,
 							MemBytes:   100663296,
@@ -389,6 +390,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Equal("agent", second.Type)
 				s.Require().NotNil(second.Conditions)
 				s.Equal([]types.ConditionType{types.ConditionDiskPressure}, second.Conditions)
+				s.Equal([]string{"/ is 95% full"}, second.Reasons)
 			},
 		},
 		{
