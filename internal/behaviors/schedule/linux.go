@@ -386,7 +386,7 @@ func balanced(
 // serviceUnit is the unit that runs command as user, one time each time
 // the timer starts it, with the resource directives of limits. The unit
 // names no Slice=, so systemd runs it in system.slice, outside the slices
-// of osapi (ADR 0051).
+// of osapi (ADR 0060).
 func serviceUnit(
 	name string,
 	user string,
