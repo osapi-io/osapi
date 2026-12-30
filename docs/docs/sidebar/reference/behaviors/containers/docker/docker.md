@@ -92,21 +92,21 @@ None. Declare them with behavior.Config.
 
 ### Output (13)
 
-| FIELD      | TYPE    | DESCRIPTION                                                                                                             |
-| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| id         | string  | The container's full ID                                                                                                 |
-| name       | string  | The container's name                                                                                                    |
-| image      | string  | The image it runs                                                                                                       |
-| state      | string  | running, exited, created, paused or restarting                                                                          |
-| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                     |
-| created    | string  | When it was created, RFC 3339                                                                                           |
-| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                        |
-| ports      | array   | The published ports, host:port-&gt;container port                                                                       |
-| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                 |
-| networks   | array   | The networks, with the container's address and gateway on each                                                          |
-| env_names  | array   | The names of its environment variables; osapi never reads their values                                                  |
-| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                              |
-| oom_killed | boolean | Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                                                     |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| id         | string  | The container's full ID                                                                                                                         |
+| name       | string  | The container's name                                                                                                                            |
+| image      | string  | The image it runs                                                                                                                               |
+| state      | string  | running, exited, created, paused or restarting                                                                                                  |
+| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                                             |
+| created    | string  | When it was created, RFC 3339                                                                                                                   |
+| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                                                |
+| ports      | array   | The published ports, host:port-&gt;container port                                                                                               |
+| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                                         |
+| networks   | array   | The networks, with the container's address and gateway on each                                                                                  |
+| env_names  | array   | The names of its environment variables; osapi never reads their values                                                                          |
+| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                                                      |
+| oom_killed | boolean | Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have |
 
 ### Examples (2)
 
@@ -138,21 +138,21 @@ None. Declare them with behavior.Config.
 
 ### Output (13)
 
-| FIELD      | TYPE    | DESCRIPTION                                                                                                             |
-| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| id         | string  | The container's full ID                                                                                                 |
-| name       | string  | The container's name                                                                                                    |
-| image      | string  | The image it runs                                                                                                       |
-| state      | string  | running, exited, created, paused or restarting                                                                          |
-| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                     |
-| created    | string  | When it was created, RFC 3339                                                                                           |
-| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                        |
-| ports      | array   | The published ports, host:port-&gt;container port                                                                       |
-| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                 |
-| networks   | array   | The networks, with the container's address and gateway on each                                                          |
-| env_names  | array   | The names of its environment variables; osapi never reads their values                                                  |
-| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                              |
-| oom_killed | boolean | Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                                                     |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| id         | string  | The container's full ID                                                                                                                         |
+| name       | string  | The container's name                                                                                                                            |
+| image      | string  | The image it runs                                                                                                                               |
+| state      | string  | running, exited, created, paused or restarting                                                                                                  |
+| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                                             |
+| created    | string  | When it was created, RFC 3339                                                                                                                   |
+| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                                                |
+| ports      | array   | The published ports, host:port-&gt;container port                                                                                               |
+| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                                         |
+| networks   | array   | The networks, with the container's address and gateway on each                                                                                  |
+| env_names  | array   | The names of its environment variables; osapi never reads their values                                                                          |
+| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                                                      |
+| oom_killed | boolean | Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have |
 
 ### Examples (1)
 
