@@ -25,13 +25,14 @@ import "time"
 // liveWriteScenarios run the write methods that no example runs on a live
 // host: a signal to a process that the scenario starts, a command on an
 // agent that refuses commands, a timer of a schedule that runs its command,
-// the limits of a schedule in its unit, a start of a service that does not
-// stay up, the packages that an install and a removal changed, and a reboot
-// of a lab VM.
+// the limits of a schedule in its unit and of a container, a start of a
+// service that does not stay up, the packages that an install and a removal
+// changed, and a reboot of a lab VM.
 func liveWriteScenarios() []scenario {
 	return []scenario{
 		scheduleScenario(),
 		workloadLimitsScenario(),
+		containerLimitsScenario(),
 		serviceSettleScenario(),
 		packageChangesScenario(),
 		{
