@@ -63,12 +63,21 @@ type Rollout interface {
 	) (clusterspec.Progress, error)
 }
 
-// Gate is a kind of gate of a batch: whether it lets its batch start. It can
-// change the record of its gate, such as to mark it pending, and the rollout
-// then writes the record. A new kind of gate is a new Gate in gates, with no
-// change to the batches.
+// Gate is a kind of gate of a batch: whether g, a gate of the batch batch of
+// the record p, lets the batch start. g has the fields of the gate of the
+// plan, such as the time of a condition, and p has the hosts of the batch
+// and their ends. A kind reads the hosts in the registry with d.Agents. It
+// can change g, such as to mark it pending, and the rollout then writes the
+// record. A new kind of gate is a new Gate in gates, with no change to the
+// batches.
 type Gate interface {
-	Open(ctx context.Context, g *clusterspec.GateProgress) (bool, error)
+	Open(
+		ctx context.Context,
+		d Deps,
+		p clusterspec.Progress,
+		batch int,
+		g *clusterspec.GateProgress,
+	) (bool, error)
 }
 
 // Build is a binary of osapi on this host.

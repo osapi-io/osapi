@@ -129,6 +129,7 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 
 func (s *RolloutPublicTestSuite) TearDownSubTest() {
 	cluster.ResetNow()
+	cluster.ResetGates()
 }
 
 // keep makes the store hold p, and apply each change to it, as a read and a
@@ -337,7 +338,10 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
 				s.Equal(cluster.NoteStopped, res.Note)
-				s.Equal(clusterspec.GateProgress{Kind: approvalK}, s.stored.Batches[1].Gates[0])
+				s.Equal(
+					clusterspec.GateProgress{Gate: clusterspec.Gate{Kind: approvalK}},
+					s.stored.Batches[1].Gates[0],
+				)
 			},
 		},
 		{
@@ -618,6 +622,38 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorContains(err, "no bucket")
+			},
+		},
+		{
+			name: "when a gate is of a new kind, its check gets the gate of the plan, the record, " +
+				"the batch and the registry, and opens the batch",
+			key: canaryID,
+			setup: func() {
+				s.keep(
+					record(func(p *clusterspec.Progress) { p.Batches[0].Gates[0].Kind = "steady" }),
+				)
+				gate := mocks.NewMockGate(s.ctrl)
+				gate.EXPECT().Open(gomock.Any(), gomock.Any(), gomock.Any(), 0, gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						d cluster.Deps,
+						p clusterspec.Progress,
+						_ int,
+						g *clusterspec.GateProgress,
+					) (bool, error) {
+						s.Same(s.agents, d.Agents)
+						s.Equal([]string{canaryID}, p.Batches[0].Hosts)
+						s.Equal(clusterspec.Gate{Kind: "steady"}, g.Gate)
+
+						return true, nil
+					})
+				cluster.SetGate("steady", gate)
+				s.online(canaryID, nil)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(s.clock, s.stored.Batches[0].Started)
+				s.Equal([]string{"cluster.rollout.batch 3-1"}, s.actions)
 			},
 		},
 		{

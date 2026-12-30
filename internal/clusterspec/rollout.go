@@ -37,7 +37,7 @@ func NewProgress(
 	for _, b := range r.Batches {
 		bp := BatchProgress{Hosts: slices.Clone(b.Hosts)}
 		for _, g := range b.Gates {
-			bp.Gates = append(bp.Gates, GateProgress{Kind: g.Kind})
+			bp.Gates = append(bp.Gates, GateProgress{Gate: g})
 		}
 		p.Batches = append(p.Batches, bp)
 	}

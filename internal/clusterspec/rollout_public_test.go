@@ -76,7 +76,12 @@ func (s *RolloutPublicTestSuite) TestStatusOf() {
 	}
 	canary := func(p *clusterspec.Progress) {
 		p.Batches[0].Gates[0] = clusterspec.GateProgress{
-			Kind: clusterspec.GateApproval, State: clusterspec.GateApproved, By: "alice", At: at,
+			Gate: clusterspec.Gate{
+				Kind: clusterspec.GateApproval,
+			},
+			State: clusterspec.GateApproved,
+			By:    "alice",
+			At:    at,
 		}
 		p.Batches[0].Started = at
 		p.Hosts[hostA] = clusterspec.HostEnd{State: clusterspec.HostDone, At: at}

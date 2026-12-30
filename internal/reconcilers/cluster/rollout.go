@@ -73,6 +73,9 @@ type approval struct{}
 // approved it.
 func (approval) Open(
 	_ context.Context,
+	_ Deps,
+	_ clusterspec.Progress,
+	_ int,
 	g *clusterspec.GateProgress,
 ) (bool, error) {
 	if g.State == "" {
@@ -211,7 +214,6 @@ func start(
 			attribute.Int("osapi.cluster.hosts", hosts))
 		err = opspan.End(span, err)
 	}()
-	id := clusterspec.GateID(revision, batch)
 	out, err = d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
 		pending, started = nil, false
 		if p.Revision != revision {
@@ -227,7 +229,7 @@ func start(
 		for j := range b.Gates {
 			g := &b.Gates[j]
 			was := g.State
-			ok, err := check(ctx, id, g)
+			ok, err := check(ctx, d, *p, batch, g)
 			if err != nil {
 				return false, err
 			}
@@ -245,6 +247,7 @@ func start(
 	if err != nil {
 		return out, err
 	}
+	id := clusterspec.GateID(revision, batch)
 	for _, kind := range pending {
 		if err := write(ctx, d, "cluster.rollout.gate", id,
 			fmt.Sprintf("batch %d waits for its gate %s", batch+1, kind)); err != nil {
@@ -259,13 +262,16 @@ func start(
 		fmt.Sprintf("batch %d starts: %d hosts", batch+1, hosts))
 }
 
-// check is whether the gate g of the batch id is open, in a
-// cluster.rollout.gate span. A kind with no check is closed.
+// check is whether the gate g of the batch batch of p is open, in a
+// cluster.rollout.gate span. A kind with no check is an error.
 func check(
 	ctx context.Context,
-	id string,
+	d Deps,
+	p clusterspec.Progress,
+	batch int,
 	g *clusterspec.GateProgress,
 ) (open bool, err error) {
+	id := clusterspec.GateID(p.Revision, batch)
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.rollout.gate",
 		attribute.String("osapi.cluster.gate", id),
 		attribute.String("osapi.cluster.gate.kind", string(g.Kind)))
@@ -279,7 +285,7 @@ func check(
 			id, g.Kind)
 	}
 
-	return gate.Open(ctx, g)
+	return gate.Open(ctx, d, p, batch, g)
 }
 
 // run is the turn of the host i of spec in its batch, which started at

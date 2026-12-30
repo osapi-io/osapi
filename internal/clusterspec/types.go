@@ -267,10 +267,12 @@ type BatchProgress struct {
 	Started time.Time      `json:"started,omitzero"`
 }
 
-// GateProgress is the record of one gate: its kind, its state, which is
-// empty until the rollout gets to its batch, and who decided, when and why.
+// GateProgress is the record of one gate: the gate of the plan, with each of
+// its fields, its state, which is empty until the rollout gets to its batch,
+// and who decided, when and why.
 type GateProgress struct {
-	Kind   GateKind  `json:"kind"`
+	Gate
+
 	State  GateState `json:"state,omitempty"`
 	By     string    `json:"by,omitempty"`
 	At     time.Time `json:"at,omitzero"`

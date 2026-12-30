@@ -17,6 +17,7 @@ import (
 	clusterspec "github.com/osapi-io/osapi/internal/clusterspec"
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	job "github.com/osapi-io/osapi/internal/job"
+	cluster "github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	reconciler "github.com/osapi-io/osapi/pkg/sdk/extension/reconciler"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -101,18 +102,18 @@ func (m *MockGate) EXPECT() *MockGateMockRecorder {
 }
 
 // Open mocks base method.
-func (m *MockGate) Open(ctx context.Context, g *clusterspec.GateProgress) (bool, error) {
+func (m *MockGate) Open(ctx context.Context, d cluster.Deps, p clusterspec.Progress, batch int, g *clusterspec.GateProgress) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Open", ctx, g)
+	ret := m.ctrl.Call(m, "Open", ctx, d, p, batch, g)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Open indicates an expected call of Open.
-func (mr *MockGateMockRecorder) Open(ctx, g any) *gomock.Call {
+func (mr *MockGateMockRecorder) Open(ctx, d, p, batch, g any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockGate)(nil).Open), ctx, g)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockGate)(nil).Open), ctx, d, p, batch, g)
 }
 
 // MockAdmission is a mock of Admission interface.

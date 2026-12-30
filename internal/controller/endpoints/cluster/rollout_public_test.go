@@ -261,7 +261,7 @@ func (s *RolloutPublicTestSuite) TestDecide() {
 			validateFunc: func(err error) {
 				s.Require().NoError(err)
 				s.Equal(clusterspec.GateProgress{
-					Kind:  clusterspec.GateApproval,
+					Gate:  clusterspec.Gate{Kind: clusterspec.GateApproval},
 					State: clusterspec.GateApproved,
 					By:    "alice",
 					At:    at,
@@ -357,7 +357,12 @@ func (s *RolloutPublicTestSuite) TestResume() {
 		p := pending(1)
 		p.Batches[0].Started = at
 		p.Batches[1].Gates[0] = clusterspec.GateProgress{
-			Kind: clusterspec.GateApproval, State: clusterspec.GateDenied, By: "bob", Reason: "no",
+			Gate: clusterspec.Gate{
+				Kind: clusterspec.GateApproval,
+			},
+			State:  clusterspec.GateDenied,
+			By:     "bob",
+			Reason: "no",
 		}
 		p.Hosts = map[string]clusterspec.HostEnd{
 			canaryID: {State: clusterspec.HostFailed, Error: "boom"},
@@ -381,7 +386,11 @@ func (s *RolloutPublicTestSuite) TestResume() {
 				s.Require().NoError(err)
 				s.Empty(s.stored.Hosts)
 				s.Equal(clusterspec.GateProgress{
-					Kind: clusterspec.GateApproval, State: clusterspec.GatePending, At: at,
+					Gate: clusterspec.Gate{
+						Kind: clusterspec.GateApproval,
+					},
+					State: clusterspec.GatePending,
+					At:    at,
 				}, s.stored.Batches[1].Gates[0])
 				s.Equal(at, s.stored.Batches[0].Started)
 				s.False(s.stored.Stopped())

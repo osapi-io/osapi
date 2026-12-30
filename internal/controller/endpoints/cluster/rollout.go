@@ -130,7 +130,7 @@ func decide(
 		for j, g := range p.Batches[batch].Gates {
 			if g.Kind == clusterspec.GateApproval && g.State == clusterspec.GatePending {
 				p.Batches[batch].Gates[j] = clusterspec.GateProgress{
-					Kind: g.Kind, State: state, By: authtoken.SubjectFrom(ctx),
+					Gate: g.Gate, State: state, By: authtoken.SubjectFrom(ctx),
 					At: now().UTC(), Reason: reason,
 				}
 
@@ -184,7 +184,7 @@ func Resume(
 			for j, g := range p.Batches[i].Gates {
 				if g.State == clusterspec.GateDenied {
 					p.Batches[i].Gates[j] = clusterspec.GateProgress{
-						Kind: g.Kind, State: clusterspec.GatePending, At: now().UTC(),
+						Gate: g.Gate, State: clusterspec.GatePending, At: now().UTC(),
 					}
 					changed = true
 				}
