@@ -47,6 +47,11 @@ const entry: ExtensionApproval = {
         ],
       },
     },
+    {
+      name: "acme.relay",
+      kind: "sink",
+      powers: { sends_audit_log: ["acme.relay"] },
+    },
     { name: "acme.raid", kind: "collector", powers: {} },
   ],
 };
@@ -95,6 +100,9 @@ describe("ExtensionApprovalCard", () => {
     );
     expect(screen.getByText("Confined").nextSibling?.textContent).toBe(
       "umount: osapi_call_acme_backup_umount_t, osapi-call-acme.backup-umount",
+    );
+    expect(screen.getByText("Sends audit log").nextSibling?.textContent).toBe(
+      "acme.relay",
     );
     expect(screen.queryByText("Writes")).toBeNull();
   });

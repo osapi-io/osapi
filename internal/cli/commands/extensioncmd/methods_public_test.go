@@ -665,11 +665,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the extension is a sink type, osapi dsl sink get shows it",
+			name: "when the extension is a sink type, it sends the audit log, and osapi dsl sink get shows it",
 			in:   "acme.relay",
 			validateFunc: func(out extensioncmd.GetOutput, err error) {
 				s.Require().NoError(err)
 				s.Equal(types.ExtensionSink, out.Kind)
+				s.Equal(types.ExtensionPowers{SendsAuditLog: []string{"acme.relay"}}, out.Powers)
 				s.Equal(
 					[]extensioncmd.Step{{Step: "osapi dsl sink get --name acme.relay"}},
 					out.More,

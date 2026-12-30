@@ -229,6 +229,9 @@ type ExtensionPowers struct {
 	Routes []string `json:"routes,omitempty" validate:"max=64,dive,max=512" doc:"The routes that it serves, such as POST /api/node/{hostname}/acme/backup."`
 	// Permissions are the permissions of its routes.
 	Permissions []string `json:"permissions,omitempty" validate:"max=64,dive,max=512" doc:"The permissions of its routes, such as acme.backup:write."`
+	// SendsAuditLog are its sink types of the audit log. A sink of such a
+	// type sends each entry of the audit log off the controller.
+	SendsAuditLog []string `json:"sends_audit_log,omitempty" validate:"max=64,dive,max=512" doc:"Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block." label:"Sends audit log"`
 }
 
 // ExtensionDenial is an extension that a person disabled in the fleet: an entry

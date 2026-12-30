@@ -69,6 +69,11 @@ const pendingEntry: ExtensionApproval = {
       kind: "behavior",
       powers: { runs_as_root: ["mount"] },
     },
+    {
+      name: "acme.relay",
+      kind: "sink",
+      powers: { sends_audit_log: ["acme.relay"] },
+    },
   ],
 };
 
@@ -319,6 +324,9 @@ describe("Extensions", () => {
       within(section).getByText("github.com/acme/osapi-backup@v0.6.0"),
     ).toBeTruthy();
     expect(within(section).getByText("mount")).toBeTruthy();
+    expect(
+      within(section).getByText("Sends audit log").nextSibling?.textContent,
+    ).toBe("acme.relay");
     expect(
       section.compareDocumentPosition(screen.getByRole("table")) &
         Node.DOCUMENT_POSITION_FOLLOWING,

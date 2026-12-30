@@ -310,6 +310,15 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: max=64,dive,max=512
+        sends_audit_log:
+          description: Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
         writes:
           description: The paths that it writes, as path.Match patterns.
           items:
