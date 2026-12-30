@@ -16,20 +16,22 @@ Read the audit log. `osapi dsl endpoint get --name audit` shows the same.
 | Description | Read the audit log |
 | Area        | audit              |
 
-### Methods (4)
+### Methods (5)
 
-| NAME   | VERB | PATH                      | PERMISSION | OPERATION ID    |
-| ------ | ---- | ------------------------- | ---------- | --------------- |
-| list   | GET  | /api/audit                | audit:read | GetAuditLogs    |
-| export | GET  | /api/audit/export         | audit:read | GetAuditExport  |
-| sinks  | GET  | /api/audit/sinks          | audit:read | GetAuditSinks   |
-| get    | GET  | /api/audit/&#123;id&#125; | audit:read | GetAuditLogByID |
+| NAME   | VERB | PATH                      | PERMISSION  | OPERATION ID    |
+| ------ | ---- | ------------------------- | ----------- | --------------- |
+| list   | GET  | /api/audit                | audit:read  | GetAuditLogs    |
+| export | GET  | /api/audit/export         | audit:read  | GetAuditExport  |
+| sinks  | GET  | /api/audit/sinks          | audit:read  | GetAuditSinks   |
+| local  | POST | /api/audit/local          | audit:write | PostAuditLocal  |
+| get    | GET  | /api/audit/&#123;id&#125; | audit:read  | GetAuditLogByID |
 
-### Types (4)
+### Types (5)
 
 | NAME   | INPUT                                                                          | OUTPUT                                                                           |
 | ------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | list   | ListInput &#123; limit, offset, writes, user, operation, status, target &#125; | ListAuditResponse &#123; total_items, writes, reads, result_counts, items &#125; |
 | export | ExportInput &#123; after, limit &#125;                                         | ExportAuditResponse &#123; items, next &#125;                                    |
 | sinks  | SinksInput                                                                     | SinksResponse &#123; items, total_items &#125;                                   |
+| local  | LocalInput                                                                     |                                                                                  |
 | get    | GetInput &#123; id &#125;                                                      | EntryResponse &#123; entry &#125;                                                |

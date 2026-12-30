@@ -24,7 +24,9 @@ package audit
 
 import (
 	"errors"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -41,6 +43,25 @@ var (
 // audit log.
 var notConfigured503 = endpoint.Unavailable(ErrNotConfigured,
 	"The audit log is not configured on the controller.")
+
+// localWith is the input of a valid entry of a run of osapi cluster, with
+// change applied.
+func localWith(
+	change func(e *LocalEntry),
+) LocalInput {
+	e := LocalEntry{
+		ID:           "550e8400-e29b-41d4-a716-446655440000",
+		Timestamp:    time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC),
+		User:         "ops",
+		Action:       types.LocalActionClusterApply,
+		Target:       "https://controller.example.com:8080",
+		ResponseCode: http.StatusOK,
+		Summary:      "machine=laptop version=v1.0.0 hosts=controller.example.com",
+	}
+	change(&e)
+
+	return LocalInput{Body: e}
+}
 
 // Group is the audit group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -150,6 +171,34 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("").
 		Prints(sampleSinks).
 		Example("--json").
+		Errors(notConfigured503),
+	endpoint.Post[LocalInput, struct{}]("local").
+		AdminOnly().
+		Status(http.StatusNoContent).
+		Handle(Local).
+		Sub("local").
+		ID("PostAuditLocal").
+		NoCommand().
+		Describe("Write the entry of a run of osapi cluster").
+		Explain("osapi cluster apply and osapi cluster reset run on the computer of a person, "+
+			"not on a host of the cluster, and keep the entry of each run until the controller "+
+			"takes it. They call this method with it: the user of the operating system, the "+
+			"action cluster.apply or cluster.reset, the URL of the cluster, the result and the "+
+			"summary. The entry has the actor local and the ID of the run. An ID that the log "+
+			"has is not written again. The audit log also has the entry of the request, with "+
+			"the subject of the token.").
+		Returns("The audit log has the entry.").
+		Fails("no ID", localWith(func(e *LocalEntry) { e.ID = "" })).
+		Fails("an ID that is not a UUID", localWith(func(e *LocalEntry) { e.ID = "not-a-uuid" })).
+		Fails("no time", localWith(func(e *LocalEntry) { e.Timestamp = time.Time{} })).
+		Fails("no user", localWith(func(e *LocalEntry) { e.User = "" })).
+		Fails("a user over 256 characters", localWith(func(e *LocalEntry) { e.User = strings.Repeat("u", 257) })).
+		Fails("an action of no run of osapi cluster", localWith(func(e *LocalEntry) { e.Action = types.LocalAction("token.generate") })).
+		Fails("no target", localWith(func(e *LocalEntry) { e.Target = "" })).
+		Fails("a target over 256 characters", localWith(func(e *LocalEntry) { e.Target = strings.Repeat("t", 257) })).
+		Fails("a code below 100", localWith(func(e *LocalEntry) { e.ResponseCode = 99 })).
+		Fails("a code over 599", localWith(func(e *LocalEntry) { e.ResponseCode = 600 })).
+		Fails("a summary over 2048 characters", localWith(func(e *LocalEntry) { e.Summary = strings.Repeat("s", 2049) })).
 		Errors(notConfigured503),
 	endpoint.Get[GetInput, EntryResponse]("get").
 		AdminOnly().

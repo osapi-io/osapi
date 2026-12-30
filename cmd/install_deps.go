@@ -66,6 +66,7 @@ func installDeps() installcmd.Deps {
 		},
 		Join:      installJoin,
 		UI:        installUI,
+		Hostname:  os.Hostname,
 		Audit:     installAudit,
 		ReadFile:  appFs.ReadFile,
 		BuildInfo: buildinfo.Read,

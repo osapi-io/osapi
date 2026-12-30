@@ -47,6 +47,9 @@ type Deps struct {
 	Join func(ctx context.Context) (string, error)
 	// UI is where a person opens the UI of the controller of this host.
 	UI func() string
+	// Hostname is the name of this host, the target of the entry of an
+	// uninstall.
+	Hostname func() (string, error)
 	// Audit writes an entry to the audit log of the controller, with the
 	// config of the controller that the install wrote.
 	Audit func(ctx context.Context, e audit.Entry) error

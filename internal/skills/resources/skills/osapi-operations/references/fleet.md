@@ -156,6 +156,11 @@ Each entry has `what`: what it did, in words, such as
 job has `operation.words`, such as `pending · list` for `behavior.pending.list`.
 `audit list` and `job list` print them.
 
+`cluster apply` and `cluster reset` write `cluster.apply` and `cluster.reset`,
+of the actor `local`, with the user and the machine. An entry waits in
+`osapi-cluster.audit` until the controller answers. `uninstall` writes
+`osapi.uninstall` first.
+
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
 osapi client audit list --target <name> --json  # the entries of one thing: its exact target

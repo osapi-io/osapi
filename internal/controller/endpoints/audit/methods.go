@@ -229,6 +229,46 @@ func Sinks(
 	return out, nil
 }
 
+// Local writes the entry of a change that osapi cluster made on the
+// computer that ran it, as the run kept it: of the actor local, with its
+// ID, in the trace of the request. An ID that the log has is not written
+// again, so a run that sends an entry two times writes it one time.
+func Local(
+	ctx context.Context,
+	d Deps,
+	in LocalInput,
+) (struct{}, error) {
+	if d.Store == nil {
+		return struct{}{}, notConfigured()
+	}
+	e := in.Body
+	_, err := d.Store.Get(ctx, e.ID)
+	switch {
+	case err == nil:
+		return struct{}{}, nil
+	case !errors.Is(err, auditstore.ErrNotFound):
+		return struct{}{}, endpoint.Internal("failed to read the audit log", err)
+	}
+	entry := auditstore.Entry{
+		ID:             e.ID,
+		Timestamp:      e.Timestamp,
+		User:           e.User,
+		Actor:          auditstore.ActorLocal,
+		Action:         string(e.Action),
+		Target:         e.Target,
+		ResponseCode:   e.ResponseCode,
+		RequestSummary: e.Summary,
+	}
+	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
+		entry.TraceID = sc.TraceID().String()
+	}
+	if err := d.Store.Write(ctx, entry); err != nil {
+		return struct{}{}, endpoint.Internal("failed to write the audit entry", err)
+	}
+
+	return struct{}{}, nil
+}
+
 func notConfigured() error {
 	return endpoint.Errorf(ErrNotConfigured,
 		"the audit log is not configured: set nats.audit.stream on the controller")
@@ -276,7 +316,7 @@ func toEntry(
 		User:           e.User,
 		Actor:          string(cmp.Or(e.Actor, auditstore.ActorUser)),
 		What:           e.Words(),
-		Action:         e.Action,
+		Action:         string(e.Action),
 		Target:         e.Target,
 		Roles:          rolesOf(e),
 		Targets:        e.Targets,

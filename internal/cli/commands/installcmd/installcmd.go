@@ -184,9 +184,12 @@ var Group = command.Register(command.Define(
 			"the broker and the local state of the install. Then the host is new to\n"+
 			"osapi. To join an agent again, delete its\n"+
 			"admission with osapi client admission delete. It does not remove the\n"+
-			"users and the groups.").
+			"users and the groups. Before it stops a unit, it writes the audit\n"+
+			"entry osapi.uninstall, with the user that ran it and the hostname, to\n"+
+			"the audit log of the controller of this host. A host with no controller\n"+
+			"has no audit log, and the log of the command has a warning.").
 		Example("--purge").
 		Prints(sampleUninstall).
-		NoAudit("removes the controller, which writes the audit log, as root on its host").
+		Audits(auditUninstall).
 		Handle(Uninstall),
 ))

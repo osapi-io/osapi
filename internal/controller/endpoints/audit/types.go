@@ -26,6 +26,25 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// LocalInput is the entry of a change that osapi cluster made on the
+// computer that ran it.
+type LocalInput struct {
+	Body LocalEntry `in:"body" validate:"required"`
+}
+
+// LocalEntry is the entry that a run of osapi cluster apply or reset
+// keeps until the controller of its cluster takes it.
+type LocalEntry struct {
+	_            struct{}          `schema:"AuditLocalEntry"`
+	ID           string            `                         json:"id"            validate:"required,uuid"    doc:"The ID of the entry, which the run made. An ID that the audit log has is not written again."`
+	Timestamp    time.Time         `                         json:"timestamp"     validate:"required"         doc:"When the run made the change."`
+	User         string            `                         json:"user"          validate:"required,max=256" doc:"The user of the operating system that ran the command."`
+	Action       types.LocalAction `                         json:"action"        validate:"enum"             doc:"What the run did: cluster.apply or cluster.reset."`
+	Target       string            `                         json:"target"        validate:"required,max=256" doc:"The URL of the cluster."`
+	ResponseCode int               `                         json:"response_code" validate:"min=100,max=599"  doc:"The result of the run: 200, or 500 for a run that failed."`
+	Summary      string            `                         json:"summary"       validate:"max=2048"         doc:"The machine that ran the command, the version of osapi, the hosts, and the error of a run that failed."`
+}
+
 // ListInput is a page of the audit log.
 type ListInput struct {
 	Limit  int `json:"limit"  in:"query" validate:"min=1,max=100" default:"20" doc:"Maximum number of entries to return."`

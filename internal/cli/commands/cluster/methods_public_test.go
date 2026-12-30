@@ -169,6 +169,8 @@ func newControllerAPI() *controllerAPI {
 			kind = "agents"
 		case r.URL.Path == "/api/build/signature":
 			kind = "build"
+		case r.URL.Path == "/api/audit/local":
+			kind = "audit"
 		case !strings.HasPrefix(r.URL.Path, "/api/agent/config/"):
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
@@ -178,7 +180,7 @@ func newControllerAPI() *controllerAPI {
 		if kind == "file" && name == "" && r.Method == http.MethodGet {
 			op = "LIST"
 		}
-		if kind == "cluster" || kind == "file" {
+		if kind == "cluster" || kind == "file" || kind == "audit" {
 			a.got = append(a.got, op+" "+kind)
 		}
 		code := a.status[op+" "+kind]
@@ -197,6 +199,11 @@ func newControllerAPI() *controllerAPI {
 		if code != 0 {
 			w.WriteHeader(code)
 			_, _ = w.Write([]byte(`{"error":"refused"}`))
+
+			return
+		}
+		if kind == "audit" {
+			w.WriteHeader(http.StatusNoContent)
 
 			return
 		}
@@ -1045,6 +1052,37 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		// validateFunc gets the hosts after the run.
 		validateFunc func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error)
 	}{
+		{
+			name: "when the run is done, the controller gets the entry of the run, and no entry stays",
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.got, "POST audit")
+				_, serr := apply.FS.Stat("/home/alice/osapi-cluster.audit")
+				s.Error(serr)
+			},
+		},
+		{
+			name: "when the controller does not take the entry of the run, it stays in the file",
+			api:  func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"action":"cluster.apply"`)
+				s.Contains(string(data), `"target":"https://ops.example.com"`)
+				s.Contains(string(data), "machine=laptop")
+			},
+		},
 		{
 			name: "when the hosts are new, it installs the controller, then the agent with a join token",
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
@@ -4546,6 +4584,8 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 }
 
 func (s *MethodsPublicTestSuite) TestReset() {
+	// resetFS is the file system of a row that reads it after the run.
+	var resetFS avfs.VFS
 	tests := []struct {
 		name         string
 		hosts        map[string]*fakeHost
@@ -4570,6 +4610,47 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				}
 				s.Contains(names, "cluster.reset")
 				s.Contains(names, "cluster.ssh")
+			},
+		},
+		{
+			name: "when the controller of the CLI answers, it gets the entry of the reset before a host is removed",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: {client: {"+
+					"url: https://ops.example.com, tls: {fingerprint: \""+s.api.fingerprint+"\"}, "+
+					"security: {bearer_token: "+oldToken+"}}}\n"), 0o600))
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context,
+					address string,
+					user string,
+					key []byte,
+					ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					s.Contains(s.api.got, "POST audit")
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"POST audit"}, s.api.got)
+			},
+		},
+		{
+			name: "when no controller answers, the entry of the reset stays in the file",
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				resetFS = d.FS
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, rerr := resetFS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"action":"cluster.reset"`)
 			},
 		},
 		{
@@ -4748,6 +4829,7 @@ func (s *MethodsPublicTestSuite) TestReset() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.recorder.Reset()
+			s.api.reset()
 			hosts := map[string]*fakeHost{"192.0.2.10": {}, "192.0.2.11": {}}
 			for addr, h := range tc.hosts {
 				hosts[addr] = h

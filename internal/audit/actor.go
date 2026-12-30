@@ -49,8 +49,8 @@ const (
 	ActorSystem Actor = job.ActorSystem
 	// ActorJoinToken is a join token that admitted a machine.
 	ActorJoinToken Actor = job.ActorJoinToken
-	// ActorLocal is a person who ran a command on the controller's host,
-	// named by the user of the operating system.
+	// ActorLocal is a person who ran a command on the controller's host, or
+	// osapi cluster on a computer, named by the user of the operating system.
 	ActorLocal Actor = "local"
 	// ActorAgent is a machine that asked for a change itself, named by its
 	// machine ID: an enrollment request, a renewal of its NATS user, or a

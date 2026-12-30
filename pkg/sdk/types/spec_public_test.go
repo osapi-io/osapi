@@ -124,6 +124,15 @@ func (s *SpecPublicTestSuite) TestValid() {
 		{name: "when a FIPS mode is not listed", valid: types.FIPSMode("strict").Valid},
 		{name: "when a Signal is listed", valid: types.SignalTerm.Valid, want: true},
 		{name: "when a Signal is not listed", valid: types.Signal("nope").Valid},
+		{
+			name:  "when a LocalAction is listed",
+			valid: types.LocalActionClusterReset.Valid,
+			want:  true,
+		},
+		{
+			name:  "when a LocalAction is not listed",
+			valid: types.LocalAction("token.generate").Valid,
+		},
 		{name: "when a ContainerState is listed", valid: types.ContainerRunning.Valid, want: true},
 		{name: "when a ContainerState is not listed", valid: types.ContainerState("nope").Valid},
 		{name: "when a InterfaceType is listed", valid: types.InterfaceEthernet.Valid, want: true},

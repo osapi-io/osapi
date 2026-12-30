@@ -75,6 +75,21 @@ func decodeSinks(
 	return in, "", true
 }
 
+// decodeLocal reads the local method's input from the request.
+func decodeLocal(
+	c *echo.Context,
+) (audit.LocalInput, string, bool) {
+	var in audit.LocalInput
+	if msg, ok := server.Body(c, &in.Body); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}
+
 // decodeGet reads the get method's input from the request.
 func decodeGet(
 	c *echo.Context,

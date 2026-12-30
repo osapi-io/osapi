@@ -477,7 +477,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					},
 					{
 						Time: at(5), Kind: types.EventAudit, Reason: "cluster.apply",
-						Message: "Cluster apply web-01", Object: "c1",
+						Message: "Applied cluster web-01", Object: "c1",
 						Actor: Actor("reconciler", "reconciler:cluster"),
 					},
 					{

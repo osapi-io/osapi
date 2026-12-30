@@ -76,6 +76,8 @@ var (
 // Wait, WaitHosts, WaitReady, Answered and ErrPin are wait, waitHosts,
 // waitReady, answered and errPin, for a test.
 var (
+	Record    = record
+	Send      = send
 	Wait      = wait
 	WaitHosts = waitHosts
 	WaitReady = waitReady

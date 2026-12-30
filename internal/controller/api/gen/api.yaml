@@ -1402,6 +1402,58 @@ paths:
           input:
             limit: 100
       x-osapi-method: export
+  /api/audit/local:
+    post:
+      description: 'osapi cluster apply and osapi cluster reset run on the computer of a person, not on a host of the cluster, and keep the entry of each run until the controller takes it. They call this method with it: the user of the operating system, the action cluster.apply or cluster.reset, the URL of the cluster, the result and the summary. The entry has the actor local and the ID of the run. An ID that the log has is not written again. The audit log also has the entry of the request, with the subject of the token.'
+      operationId: PostAuditLocal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditLocalEntry'
+        required: true
+      responses:
+        "204":
+          description: The audit log has the entry.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The audit log is not configured on the controller.
+      security:
+        - BearerAuth:
+            - audit:write
+      summary: Write the entry of a run of osapi cluster
+      tags:
+        - Audit_Log_API_audit
+      x-osapi-area: audit
+      x-osapi-method: local
+      x-osapi-program: true
   /api/audit/sinks:
     get:
       description: Returns each sink of controller.audit.sinks, in the order of the config, with its position in the audit stream, its backlog, its last delivery and its last error. The position and the backlog come from the consumer of the sink, so each controller answers the same state.
@@ -15627,6 +15679,56 @@ components:
       required:
         - entry
       type: object
+    AuditLocalEntry:
+      properties:
+        action:
+          $ref: '#/components/schemas/LocalAction'
+        id:
+          description: The ID of the entry, which the run made. An ID that the audit log has is not written again.
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,uuid
+        response_code:
+          description: 'The result of the run: 200, or 500 for a run that failed.'
+          maximum: 599
+          minimum: 100
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: min=100,max=599
+        summary:
+          description: The machine that ran the command, the version of osapi, the hosts, and the error of a run that failed.
+          maxLength: 2048
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: max=2048
+        target:
+          description: The URL of the cluster.
+          maxLength: 256
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=256
+        timestamp:
+          description: When the run made the change.
+          format: date-time
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required
+        user:
+          description: The user of the operating system that ran the command.
+          maxLength: 256
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,max=256
+      required:
+        - id
+        - timestamp
+        - user
+        - action
+        - target
+        - response_code
+        - summary
+      type: object
     AuditSink:
       properties:
         backlog:
@@ -15724,6 +15826,12 @@ components:
         - result_counts
         - items
       type: object
+    LocalAction:
+      description: LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local.
+      enum:
+        - cluster.apply
+        - cluster.reset
+      type: string
     SinksResponse:
       properties:
         items:
@@ -16753,6 +16861,7 @@ components:
             - ListPKICerts
             - ListPKITLS
             - PauseReconciler
+            - PostAuditLocal
             - PostFile
             - PostNodeCertificate
             - PostNodeCommandExec
@@ -16886,6 +16995,7 @@ components:
             - agent:read
             - agent:write
             - audit:read
+            - audit:write
             - build:read
             - build:write
             - catalog:read

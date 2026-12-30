@@ -8,7 +8,10 @@ also removes the configs and all of /var/lib/osapi: the keys, the store of NATS,
 the key of the default vault, the state of the broker and the local state of the
 install. Then the host is new to osapi. To join an agent again, delete its
 admission with osapi client admission delete. It does not remove the users and
-the groups.
+the groups. Before it stops a unit, it writes the audit entry osapi.uninstall,
+with the user that ran it and the hostname, to the audit log of the controller
+of this host. A host with no controller has no audit log, and the log of the
+command has a warning.
 
 ```bash
 osapi uninstall [flags]

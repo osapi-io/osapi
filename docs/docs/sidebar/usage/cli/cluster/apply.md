@@ -145,7 +145,11 @@ reconciler is done with a host whose agent its update restarts only when the new
 process of the agent runs, so the old process does not end the wait. After
 --wait-timeout, 5m by default, it ends with exit code 1, and each host whose
 agent is not Ready has the reason in error: the state of its agent, or that the
-list has no agent with its machine ID.
+list has no agent with its machine ID. The run keeps its audit entry,
+cluster.apply with the user of this computer, its name, the version, the hosts
+and the result, in osapi-cluster.audit beside the osapi config file. It gives
+the entry to the controller at the end, or the next run that reaches the
+controller gives it.
 
 ```bash
 osapi cluster apply [flags]

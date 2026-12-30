@@ -102,6 +102,13 @@ func Apply(
 	if err != nil {
 		return ApplyOutput{}, err
 	}
+	// The entry of the run, with its result, goes to the controller that
+	// answered, or waits for the next run.
+	var c *client.Client
+	defer func() {
+		record(ctx, d, types.LocalActionClusterApply, f, err)
+		send(ctx, d, cmp.Or(c, stored), f.URL)
+	}()
 	key, via, err := keys(d, f.SSH)
 	if err != nil {
 		return ApplyOutput{}, err
@@ -148,7 +155,6 @@ func Apply(
 	var controller *host
 	// agents are the hosts that had an agent before the run.
 	var agents, hosts []joined
-	var c *client.Client
 	var m members
 	for _, h := range order {
 		if h.Remove {
@@ -299,6 +305,12 @@ func Reset(
 	key, via, err := keys(d, f.SSH)
 	if err != nil {
 		return ResetOutput{}, err
+	}
+	// The entry goes before the reset removes the controller that keeps the
+	// log, when the controller of the config of the CLI answers.
+	record(ctx, d, types.LocalActionClusterReset, f, nil)
+	if c, ok := storedClient(d, filepath.Join(filepath.Dir(in.File), clientFile)); ok {
+		send(ctx, d, c, f.URL)
 	}
 
 	out = ResetOutput{Hosts: []HostResult{}}

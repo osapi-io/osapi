@@ -111,10 +111,14 @@ func clusterDeps() cluster.Deps {
 	//nolint:errcheck // with no home, a path under ~/ reads from /, and its read fails with that path
 	home, _ := os.UserHomeDir()
 
+	file := func() string { return viper.GetString("osapiFile") }
+
 	return cluster.Deps{
-		FS:   appFs,
-		File: func() string { return viper.GetString("osapiFile") },
-		Home: home,
+		FS:       appFs,
+		File:     file,
+		Audit:    cluster.Keep(appFs, file),
+		Hostname: os.Hostname,
+		Home:     home,
 		Dial: func(
 			ctx context.Context,
 			address string,

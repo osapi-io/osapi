@@ -70,6 +70,7 @@ const (
 	PermAgentRead           Permission = "agent:read"
 	PermAgentWrite          Permission = "agent:write"
 	PermAuditRead           Permission = "audit:read"
+	PermAuditWrite          Permission = "audit:write"
 	PermBuildRead           Permission = "build:read"
 	PermBuildWrite          Permission = "build:write"
 	PermCatalogRead         Permission = "catalog:read"
@@ -154,6 +155,7 @@ func (Permission) Values() []Permission {
 		PermAgentRead,
 		PermAgentWrite,
 		PermAuditRead,
+		PermAuditWrite,
 		PermBuildRead,
 		PermBuildWrite,
 		PermCatalogRead,

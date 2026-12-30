@@ -131,6 +131,14 @@ func Services() []ServiceSpec {
 			Permission: "audit:read",
 			Result:     "ExportAuditResponse",
 		}, {
+			Doc:        "Write the entry of a run of osapi cluster",
+			Examples:   0,
+			HTTP:       "POST /api/audit/local",
+			Input:      "AuditLocalInput",
+			Name:       "Local",
+			Permission: "audit:write",
+			Program:    true,
+		}, {
 			Doc:        "List the sinks of the audit log",
 			Examples:   1,
 			HTTP:       "GET /api/audit/sinks",
