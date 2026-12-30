@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Limit the resources | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/limits"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Limit the resources | OSAPI"><meta data-rh="true" name="description" content="systemd limits the resources of each component of osapi through cgroups. A"><meta data-rh="true" property="og:description" content="systemd limits the resources of each component of osapi through cgroups. A"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/limits"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/limits" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/limits" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Limit the resources","item":"https://osapi-io.github.io/osapi/sidebar/operate/limits"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ec8833eb.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.9aa21469.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -127,6 +127,92 @@ reports the condition <code>LimitsDiffer</code>, with each such directive in its
 <p>The registration of each component has its limits. Its metrics have the gauge
 <code>osapi_resource_limit</code>, with the labels <code>unit</code> and <code>directive</code>: the value that
 the install read back.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="see-the-limits-of-a-host">See the limits of a host<a href="#see-the-limits-of-a-host" class="hash-link" aria-label="Direct link to See the limits of a host" title="Direct link to See the limits of a host" translate="no">​</a></h2>
+<p><a class="" href="/osapi/sidebar/usage/cli/client/agent/get"><code>osapi client agent get</code></a> shows the limits of
+the host, and the page of the agent in the UI has them in its Limits section.
+The API computes each value, so the CLI and the UI show the same rows. <code>--json</code>
+has them in <code>limits</code>:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent get </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01 </span><span class="token parameter variable" style="color:#6b5cff">--json</span><br></div></code></pre></div></div>
+<ul>
+<li class="">
+<p><code>directives</code> has each directive of each component on the host: the agent,
+<code>osapi-work.slice</code> as the component <code>broker</code>, and each controller and NATS
+server on the host. Each row has <code>set</code>, <code>read</code>, <code>differs</code> and <code>no_effect</code>.</p>
+</li>
+<li class="">
+<p><code>no_effect</code> tells why the kernel does nothing with a directive that systemd
+takes:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Directives</th><th>No effect when</th></tr></thead><tbody><tr><td><code>MemoryMin</code>, <code>MemoryLow</code>, <code>MemoryHigh</code>, <code>MemorySwapMax</code></td><td>the host has cgroup v1 or hybrid</td></tr><tr><td><code>IOWeight</code>, <code>StartupIOWeight</code></td><td>a disk has no <code>bfq</code> and no <code>io.cost</code></td></tr></tbody></table>
+<p>On cgroup v1, systemd applies <code>MemoryMax</code>, <code>CPUWeight</code> and <code>IOWeight</code> as
+<code>MemoryLimit</code>, <code>CPUShares</code> and <code>BlockIOWeight</code>. A disk has <code>io.cost</code> when
+<code>/sys/fs/cgroup/io.cost.qos</code> has <code>enable=1</code> for it.</p>
+</li>
+<li class="">
+<p><code>slice</code> is the use of <code>osapi.slice</code>: the memory now and at its peak, its
+tasks, the CPU time, and the bytes that it read and wrote. It counts each
+component.</p>
+</li>
+<li class="">
+<p><code>pressure</code> is the pressure stall information (PSI) of the host.</p>
+</li>
+<li class="">
+<p>A host with no cgroups, such as macOS, has <code>applies</code> false and <code>reason</code>.</p>
+</li>
+<li class="">
+<p>A systemd host whose agent reports no cgroup facts, because
+<code>agent.facts.disabled</code> has <code>cgroup</code> or the read failed, has <code>applies</code> true,
+its directives and <code>reason</code>. It has no <code>no_effect</code>, <code>slice</code> or <code>pressure</code>.</p>
+</li>
+</ul>
+<p>The agent reads these facts with its other facts, each <code>agent.facts.interval</code>.
+Each host of <code>osapi client agent list --json</code> has <code>limit_conditions</code>: each
+<code>LimitsDiffer</code> and <code>LimitsNear</code> that holds on the host, of its agent and of each
+controller and NATS server on it, with the component. The Agents page has a
+Limits chip, which lists the hosts with one. Thus a host whose NATS nears a cap
+is in the list, also when its agent has no such condition.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-component-near-a-cap">A component near a cap<a href="#a-component-near-a-cap" class="hash-link" aria-label="Direct link to A component near a cap" title="Direct link to A component near a cap" translate="no">​</a></h2>
+<p>The condition <code>LimitsNear</code> holds while a component is near a cap of its unit:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Check</th><th>Key, and its default</th></tr></thead><tbody><tr><td>the RSS of the process is at the percent or more of <code>MemoryHigh</code> or <code>MemoryMax</code></td><td><code>&lt;component&gt;.resources.near_percent</code>: 90</td></tr><tr><td>for the agent, the PSI <code>some</code> of the last 60 seconds of a resource of the host is at it</td><td><code>agent.conditions.pressure_threshold</code>: 20</td></tr></tbody></table>
+<p>A value of 0 turns the check off. The check uses the RSS, not <code>memory.current</code>,
+because <code>memory.current</code> counts the page cache, which the kernel takes back
+first. <code>osapi client health status</code> and the agent page show the condition.</p>
+<p>The metrics of the agent have the use of each slice under the root of the
+cgroups and the PSI of the host:
+<a class="" href="/osapi/sidebar/operate/observe/metrics#application-metrics-reference">Metrics</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-memory-and-the-disk-of-nats">The memory and the disk of NATS<a href="#the-memory-and-the-disk-of-nats" class="hash-link" aria-label="Direct link to The memory and the disk of NATS" title="Direct link to The memory and the disk of NATS" translate="no">​</a></h2>
 <p>The settings of JetStream do not cap the Go heap of NATS. <code>max_memory_store</code>
 caps only the streams with memory storage, and the streams of osapi use file
@@ -169,6 +255,6 @@ namespace, and each unit logs into the default journal there.</p>
 logs of a component.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-host-with-no-systemd">A host with no systemd<a href="#a-host-with-no-systemd" class="hash-link" aria-label="Direct link to A host with no systemd" title="Direct link to A host with no systemd" translate="no">​</a></h2>
 <p>macOS has launchd, which has no cgroups. A map on a host with no systemd sets no
-limit, and the condition <code>LimitsDiffer</code> names its key.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/fleet"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Run the fleet</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/add-a-gohai-extension"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Add a gohai extension</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-slices" class="table-of-contents__link toc-highlight">The slices</a></li><li><a href="#set-a-limit" class="table-of-contents__link toc-highlight">Set a limit</a></li><li><a href="#check-a-limit" class="table-of-contents__link toc-highlight">Check a limit</a></li><li><a href="#the-memory-and-the-disk-of-nats" class="table-of-contents__link toc-highlight">The memory and the disk of NATS</a></li><li><a href="#the-journal" class="table-of-contents__link toc-highlight">The journal</a></li><li><a href="#a-host-with-no-systemd" class="table-of-contents__link toc-highlight">A host with no systemd</a></li></ul></div></div></div></div></main></div></div></div></div>
+limit, and the condition <code>LimitsDiffer</code> names its key.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/fleet"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Run the fleet</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/add-a-gohai-extension"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Add a gohai extension</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-slices" class="table-of-contents__link toc-highlight">The slices</a></li><li><a href="#set-a-limit" class="table-of-contents__link toc-highlight">Set a limit</a></li><li><a href="#check-a-limit" class="table-of-contents__link toc-highlight">Check a limit</a></li><li><a href="#see-the-limits-of-a-host" class="table-of-contents__link toc-highlight">See the limits of a host</a></li><li><a href="#a-component-near-a-cap" class="table-of-contents__link toc-highlight">A component near a cap</a></li><li><a href="#the-memory-and-the-disk-of-nats" class="table-of-contents__link toc-highlight">The memory and the disk of NATS</a></li><li><a href="#the-journal" class="table-of-contents__link toc-highlight">The journal</a></li><li><a href="#a-host-with-no-systemd" class="table-of-contents__link toc-highlight">A host with no systemd</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

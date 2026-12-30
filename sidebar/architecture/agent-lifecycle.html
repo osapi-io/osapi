@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent lifecycle | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent lifecycle | OSAPI"><meta data-rh="true" name="description" content="osapi agents report node conditions that compare values with limits. You can"><meta data-rh="true" property="og:description" content="osapi agents report node conditions that compare values with limits. You can"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent lifecycle","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-lifecycle"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ec8833eb.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.9aa21469.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -69,7 +69,12 @@ is wrong. The operator does not need to read the raw metrics.</p>
 
 
 
-<table><thead><tr><th>Condition</th><th>Default Threshold</th><th>Data Source</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>Memory used &gt; 90%</td><td>Heartbeat memory</td></tr><tr><td><code>HighLoad</code></td><td>Load1 &gt; 2x CPU count</td><td>Heartbeat load</td></tr><tr><td><code>DiskPressure</code></td><td>Any disk &gt; 90% used</td><td>Heartbeat disk</td></tr><tr><td><code>DrainStuck</code></td><td>A drain waits for its consumers &gt; 1m</td><td>Drain</td></tr><tr><td><code>ConsumersUnavailable</code></td><td>A job consumer cannot be made or bound</td><td>Job consumers</td></tr><tr><td><code>KeyMismatch</code></td><td>The agent&#x27;s keys are not the admitted keys</td><td>The controller</td></tr><tr><td><code>FactsIncomplete</code></td><td>A gohai extension has no full fact</td><td>Facts</td></tr><tr><td><code>LimitsDiffer</code></td><td>systemd does not apply a limit as set</td><td>The install</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Condition</th><th>Default Threshold</th><th>Data Source</th></tr></thead><tbody><tr><td><code>MemoryPressure</code></td><td>Memory used &gt; 90%</td><td>Heartbeat memory</td></tr><tr><td><code>HighLoad</code></td><td>Load1 &gt; 2x CPU count</td><td>Heartbeat load</td></tr><tr><td><code>DiskPressure</code></td><td>Any disk &gt; 90% used</td><td>Heartbeat disk</td></tr><tr><td><code>DrainStuck</code></td><td>A drain waits for its consumers &gt; 1m</td><td>Drain</td></tr><tr><td><code>ConsumersUnavailable</code></td><td>A job consumer cannot be made or bound</td><td>Job consumers</td></tr><tr><td><code>KeyMismatch</code></td><td>The agent&#x27;s keys are not the admitted keys</td><td>The controller</td></tr><tr><td><code>FactsIncomplete</code></td><td>A gohai extension has no full fact</td><td>Facts</td></tr><tr><td><code>LimitsDiffer</code></td><td>systemd does not apply a limit as set</td><td>The install</td></tr><tr><td><code>LimitsNear</code></td><td>RSS &gt;= 90% of a cap, or PSI some60 &gt;= 20%</td><td>Process, facts</td></tr></tbody></table>
 <p>The agent evaluates each condition at each heartbeat, and keeps:</p>
 <ul>
 <li class=""><strong>Reason</strong>: an explanation for a person, for example &quot;memory 94% used,
@@ -100,6 +105,14 @@ when the host has no cgroup controller for it. The condition also holds while a
 map sets a directive on a host with no systemd. The reason names each one. The
 controller and NATS report the same condition for their own units
 (<a class="" href="/osapi/sidebar/operate/limits">Limit the resources</a>).</p>
+<p><code>LimitsNear</code> holds while the RSS of the process of the agent is
+<code>agent.resources.near_percent</code> (90) or more of <code>MemoryHigh</code> or <code>MemoryMax</code> of
+its unit, as systemd read it back. It also holds while the PSI <code>some</code> of the
+last 60 seconds of the CPU, the memory or the IO of the host is
+<code>agent.conditions.pressure_threshold</code> (20) or more. The reason names each cap
+and each pressure, with the numbers. The controller and NATS report the RSS part
+for their own units, with their own <code>near_percent</code>
+(<a class="" href="/osapi/sidebar/operate/limits#a-component-near-a-cap">A component near a cap</a>).</p>
 <p><code>KeyMismatch</code> is the one condition that the controller sets, not the agent. It
 holds while the fingerprint of the keys that the agent reports is not the
 fingerprint that the controller admitted for its machine, for example after the
@@ -157,7 +170,14 @@ agents run the new build. The STATE column is the scheduling state: <code>Ready<
 
 
 
-<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>agent.conditions.memory_pressure_threshold</code></td><td>int</td><td><code>90</code></td><td><code>OSAPI_AGENT_CONDITIONS_MEMORY_PRESSURE_THRESHOLD</code></td><td>Memory pressure threshold (percent used).</td></tr><tr><td><code>agent.conditions.high_load_multiplier</code></td><td>float</td><td><code>2</code></td><td><code>OSAPI_AGENT_CONDITIONS_HIGH_LOAD_MULTIPLIER</code></td><td>High load multiplier (load1 / cpu_count).</td></tr><tr><td><code>agent.conditions.disk_pressure_threshold</code></td><td>int</td><td><code>90</code></td><td><code>OSAPI_AGENT_CONDITIONS_DISK_PRESSURE_THRESHOLD</code></td><td>Disk pressure threshold (percent used).</td></tr></tbody></table>
+
+
+
+
+
+
+
+<table><thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Environment</th><th>Description</th></tr></thead><tbody><tr><td><code>agent.conditions.memory_pressure_threshold</code></td><td>int</td><td><code>90</code></td><td><code>OSAPI_AGENT_CONDITIONS_MEMORY_PRESSURE_THRESHOLD</code></td><td>Memory pressure threshold (percent used).</td></tr><tr><td><code>agent.conditions.high_load_multiplier</code></td><td>float</td><td><code>2</code></td><td><code>OSAPI_AGENT_CONDITIONS_HIGH_LOAD_MULTIPLIER</code></td><td>High load multiplier (load1 / cpu_count).</td></tr><tr><td><code>agent.conditions.disk_pressure_threshold</code></td><td>int</td><td><code>90</code></td><td><code>OSAPI_AGENT_CONDITIONS_DISK_PRESSURE_THRESHOLD</code></td><td>Disk pressure threshold (percent used).</td></tr><tr><td><code>agent.conditions.pressure_threshold</code></td><td>int</td><td><code>20</code></td><td><code>OSAPI_AGENT_CONDITIONS_PRESSURE_THRESHOLD</code></td><td>The percent of the last 60 seconds in which a task of the host stalled on the CPU, the memory or the IO (PSI some avg60) at which the agent sets the condition LimitsNear.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="agent-drain">Agent drain<a href="#agent-drain" class="hash-link" aria-label="Direct link to Agent drain" title="Direct link to Agent drain" translate="no">​</a></h2>
 <p>A drain removes an agent cleanly from the agents that get jobs, for maintenance.
 The process continues to run. If an agent stops without a drain, it goes from
