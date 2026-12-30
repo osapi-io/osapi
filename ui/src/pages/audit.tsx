@@ -6,7 +6,10 @@ import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { SearchBox } from "@/components/ui/search-box";
+import { SectionLabel } from "@/components/ui/section-label";
 import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
@@ -16,11 +19,14 @@ import { patchParams } from "@/lib/search-params";
 import {
   getAuditExport,
   getAuditLogs,
+  getAuditSinks,
 } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
 import type {
   AuditEntry,
+  AuditSink,
   ExportAuditResponse,
   ListAuditResponse,
+  SinksResponse,
 } from "@/sdk/gen/schemas";
 
 const PAGE_SIZE = 20;
@@ -38,7 +44,9 @@ interface Filters {
 /**
  * Audit is the audit log, the newest first: a status for the result, the
  * operation in plain words, and who made it. The changes show at first; a
- * chip adds the reads. A row opens its entry at /audit/<id>.
+ * chip adds the reads. A row opens its entry at /audit/<id>. Under the
+ * table, the sinks that the controller pushes the log to, with the fields
+ * of osapi client audit sink list.
  */
 export function Audit() {
   useVimScroll();
@@ -271,7 +279,85 @@ export function Audit() {
         },
       ]}
       page={{ limit: PAGE_SIZE, total }}
-    />
+    >
+      {canCall("GetAuditSinks") && <Sinks />}
+    </ListPage>
+  );
+}
+
+/**
+ * Sinks is each sink of controller.audit.sinks, as osapi client audit sink
+ * list shows it: where it sends, its reconciler, which opens the page of its
+ * loop, the seq of the last entry that it took, the entries that it did not
+ * take yet, and its last delivery and error.
+ */
+function Sinks() {
+  const sinks = usePolling(
+    async () =>
+      unwrap<SinksResponse>(
+        await getAuditSinks(),
+        "Failed to fetch the sinks of the audit log",
+      ),
+    [],
+  );
+  return (
+    <section className="mt-6">
+      <SectionLabel>Sinks</SectionLabel>
+      {sinks.error && <ErrorBanner message={sinks.error} className="mb-4" />}
+      <DataTable<AuditSink>
+        rows={sinks.data?.items ?? []}
+        getRowKey={(s) => s.name}
+        empty="The controller pushes the log to no sink. Add one to controller.audit.sinks."
+        columns={[
+          {
+            header: "Name",
+            cell: (s) => <span className="font-semibold">{s.name}</span>,
+          },
+          {
+            header: "Type",
+            cell: (s) => <Badge variant="muted">{s.type}</Badge>,
+          },
+          {
+            header: "Destination",
+            cell: (s) => (
+              <span className="font-mono text-code">{s.destination}</span>
+            ),
+          },
+          {
+            header: "Reconciler",
+            cell: (s) => (
+              <TextLink to={`/reconcilers/${encodeURIComponent(s.reconciler)}`}>
+                {s.reconciler}
+              </TextLink>
+            ),
+          },
+          { header: "Position", cell: (s) => s.position },
+          { header: "Backlog", cell: (s) => s.backlog },
+          {
+            header: "Delivered",
+            cell: (s) =>
+              s.delivered_at ? <Time value={s.delivered_at} absolute /> : "-",
+          },
+          {
+            header: "Last error",
+            cell: (s) =>
+              s.error ? (
+                <span>
+                  {s.error}
+                  {s.error_at && (
+                    <span className="text-small text-text-muted">
+                      {" "}
+                      <Time value={s.error_at} absolute />
+                    </span>
+                  )}
+                </span>
+              ) : (
+                "-"
+              ),
+          },
+        ]}
+      />
+    </section>
   );
 }
 

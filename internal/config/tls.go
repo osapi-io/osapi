@@ -262,12 +262,15 @@ func (s ServerTLS) Negotiation() *tls.Config {
 	return tlspolicy.Server()
 }
 
+// schemeHTTPS is the scheme of a URL that uses TLS.
+const schemeHTTPS = "https"
+
 // Address is where m listens, with https:// when it serves TLS, as health
 // reports it.
 func (m MetricsServer) Address() string {
 	scheme := "http"
 	if m.TLS.Enabled {
-		scheme = "https"
+		scheme = schemeHTTPS
 	}
 
 	return scheme + "://" + net.JoinHostPort(m.Host, strconv.Itoa(m.Port))

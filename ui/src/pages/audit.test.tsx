@@ -65,10 +65,16 @@ const getAuditLogByID = mock(async (id: string) => ({
   status: 200,
   data: { entry: { ...entries[0], id } },
 }));
+let sinks: Record<string, unknown>[] = [];
+const getAuditSinks = mock(async () => ({
+  status: 200,
+  data: { items: sinks, total_items: sinks.length },
+}));
 void mock.module(auditPath, () => ({
   ...realAudit,
   getAuditLogs,
   getAuditLogByID,
+  getAuditSinks,
 }));
 
 void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
@@ -78,7 +84,9 @@ const { AuditEntryPage } = await import("@/pages/audit-entry");
 
 const auth = {
   canCall: (op: string) =>
-    ["GetAuditLogs", "GetAuditLogByID", "GetAgents"].includes(op),
+    ["GetAuditLogs", "GetAuditLogByID", "GetAgents", "GetAuditSinks"].includes(
+      op,
+    ),
 } as unknown as AuthState;
 
 function Search() {
@@ -258,5 +266,56 @@ describe("Audit", () => {
       await screen.findByRole("heading", { name: "Changed" }),
     ).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Raw/ })).toBeTruthy();
+  });
+});
+
+describe("Audit sinks", () => {
+  test("each sink shows its destination, its reconciler, position, backlog and last error", async () => {
+    sinks = [
+      {
+        name: "siem",
+        type: "webhook",
+        destination: "https://siem.example.com/osapi",
+        reconciler: "audit-sink-siem",
+        position: 1287,
+        backlog: 0,
+        delivered_at: at,
+      },
+      {
+        name: "logs",
+        type: "syslog",
+        destination: "syslog.example.com:6514",
+        reconciler: "audit-sink-logs",
+        position: 1040,
+        backlog: 247,
+        error: "connect to syslog.example.com:6514: connection refused",
+        error_at: at,
+      },
+    ];
+    renderAt("/audit");
+    expect(
+      await screen.findByText("https://siem.example.com/osapi"),
+    ).toBeTruthy();
+    expect(screen.getByText("syslog.example.com:6514")).toBeTruthy();
+    expect(
+      screen.getByText("audit-sink-siem").closest("a")?.getAttribute("href"),
+    ).toBe("/reconcilers/audit-sink-siem");
+    expect(screen.getByText("1287")).toBeTruthy();
+    expect(screen.getByText("247")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "connect to syslog.example.com:6514: connection refused",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("with no sink the section tells where to add one", async () => {
+    sinks = [];
+    renderAt("/audit");
+    expect(
+      await screen.findByText(
+        "The controller pushes the log to no sink. Add one to controller.audit.sinks.",
+      ),
+    ).toBeTruthy();
   });
 });

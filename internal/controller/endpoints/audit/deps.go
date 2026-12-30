@@ -24,6 +24,7 @@ import (
 	"context"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // Deps is what the audit group's handlers use.
@@ -34,6 +35,14 @@ type Deps struct {
 	// Hostnames is the hostname of each machine ID that the agents and the
 	// admission records know. Nil names none.
 	Hostnames func(ctx context.Context) map[string]string
+	// Sinks gives the state of each sink of the audit log. Nil when
+	// nats.audit.stream is not set; sinks then answers 503.
+	Sinks SinkStatus
+}
+
+// SinkStatus gives the state of each sink of the audit log.
+type SinkStatus interface {
+	Status(ctx context.Context) ([]sinks.Status, error)
 }
 
 // Store reads entries of the audit log.

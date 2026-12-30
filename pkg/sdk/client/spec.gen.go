@@ -131,6 +131,13 @@ func Services() []ServiceSpec {
 			Permission: "audit:read",
 			Result:     "ExportAuditResponse",
 		}, {
+			Doc:        "List the sinks of the audit log",
+			Examples:   1,
+			HTTP:       "GET /api/audit/sinks",
+			Name:       "Sinks",
+			Permission: "audit:read",
+			Result:     "SinksResponse",
+		}, {
 			Doc:        "Get a single audit log entry",
 			Examples:   1,
 			HTTP:       "GET /api/audit/{id}",

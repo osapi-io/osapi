@@ -39,12 +39,16 @@ const (
 	ExtensionEndpoint ExtensionKind = "endpoint"
 	// ExtensionReconciler is a reconciler, which runs in the controller.
 	ExtensionReconciler ExtensionKind = "reconciler"
+	// ExtensionSink is a sink type of the audit log, which the controller
+	// pushes the log to.
+	ExtensionSink ExtensionKind = "sink"
 )
 
 // Values are the kinds of an extension.
 func (ExtensionKind) Values() []ExtensionKind {
 	return []ExtensionKind{
 		ExtensionCollector, ExtensionBehavior, ExtensionEndpoint, ExtensionReconciler,
+		ExtensionSink,
 	}
 }
 
@@ -89,7 +93,7 @@ type Extension struct {
 	Name string `json:"name" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
 	// Kind is the kind of the extension: collector, behavior, endpoint or
 	// reconciler.
-	Kind ExtensionKind `json:"kind" doc:"The kind of the extension: collector, behavior, endpoint or reconciler." example:"behavior"`
+	Kind ExtensionKind `json:"kind" doc:"The kind of the extension: collector, behavior, endpoint, reconciler or sink." example:"behavior"`
 	// Module is the Go module of the package of the extension, from the build
 	// information of the binary.
 	Module string `json:"module" doc:"The Go module of the package of the extension, from the build information of the binary." example:"github.com/acme/osapi-backup"`
@@ -179,7 +183,7 @@ type ExtensionPart struct {
 	Name string `json:"name" validate:"required,max=129" doc:"The name of the extension, <vendor>.<name>." example:"acme.backup"`
 	// Kind is the kind of the extension. It is empty on an entry of the
 	// kill switch.
-	Kind ExtensionKind `json:"kind,omitempty" validate:"omitempty,max=16" doc:"The kind of the extension: collector, behavior, endpoint or reconciler." example:"behavior"`
+	Kind ExtensionKind `json:"kind,omitempty" validate:"omitempty,max=16" doc:"The kind of the extension: collector, behavior, endpoint, reconciler or sink." example:"behavior"`
 	// Module is the Go module of the extension. A request for a signature
 	// gives it, and the entry of the module has it as its own.
 	Module string `json:"module,omitempty" validate:"omitempty,max=255" doc:"The Go module of the extension." example:"github.com/acme/osapi-backup" table:"-"`

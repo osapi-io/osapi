@@ -205,6 +205,9 @@ func startServer(
 	// the vault keys.
 	cfg.Signer = config.Signer{KeyDir: t.TempDir(), Timeout: "5s"}
 	cfg.Signer.Socket = signertest.Start(t, cfg.Signer.KeyDir)
+	cfg.Controller.Audit = config.ControllerAudit{
+		Batch: 100, Wait: "100ms", Timeout: "2s", RetryMin: "50ms", RetryMax: "1s", Behind: 1000,
+	}
 
 	return cfg
 }
@@ -302,6 +305,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		// wantHandlers are the request handlers that only the config of the
 		// row has.
 		wantHandlers []*reconciler.Definition
+		// wantSinks are the reconcilers of the audit sinks, which are steps
+		// of each controller too.
+		wantSinks []string
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -623,6 +629,42 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "connect to NATS: ",
 		},
 		{
+			name: "when the config names a sink the controller makes its consumer, with its entry",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Sinks = []config.AuditSink{{
+					Name: "logs", Type: "syslog", Config: map[string]any{"address": "127.0.0.1:1"},
+				}}
+				return cfg
+			},
+			wantSinks: []string{"audit-sink-logs"},
+			validateFunc: func(cfg config.Config) {
+				e := s.auditEntry(cfg, "audit_sink.create")
+				s.Equal("logs", e.Target)
+				s.Equal(audit.ActorSystem, e.Actor)
+			},
+		},
+		{
+			name: "when a wait of the audit sinks is not a duration returns the error",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Wait = "soon"
+				return cfg
+			},
+			wantErr: "controller.audit.wait: ",
+		},
+		{
+			name: "when the consumer of a sink cannot be made returns the error",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.Controller.Audit.Sinks = []config.AuditSink{{
+					Name: "a.b", Type: "syslog", Config: map[string]any{"address": "127.0.0.1:1"},
+				}}
+				return cfg
+			},
+			wantErr: "make the consumer of the audit sink a.b: ",
+		},
+		{
 			name: "when the audit stream fails returns the error",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
@@ -729,7 +771,14 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			}, tc.wantHandlers...)
 			// The health metrics, the index of the jobs, the records of the
 			// dead letters and the heartbeat are steps of each controller.
-			s.Len(got.Steps, len(handlers)+4)
+			s.Len(got.Steps, len(handlers)+4+len(tc.wantSinks))
+			var sinkSteps []string
+			for d := range got.Steps {
+				if strings.HasPrefix(d.Name, "audit-sink-") {
+					sinkSteps = append(sinkSteps, d.Name)
+				}
+			}
+			s.Equal(tc.wantSinks, sinkSteps)
 			s.Contains(got.Steps, reconciler.Lookup(healthmetrics.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(jobindex.Reconciler.Name()))
 			s.Contains(got.Steps, reconciler.Lookup(deadletters.Reconciler.Name()))

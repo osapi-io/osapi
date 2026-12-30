@@ -208,6 +208,274 @@ jq '.items[] | select(.user == "ops@example.com")' audit.json
 jq -c '.items[]' audit.json > audit.jsonl
 ```
 
+## Sinks
+
+A sink gets each audit entry from the controller, with no request. The type of a
+sink sends the entries to a receiver, such as the collector of a SIEM. osapi has
+the types `webhook`, `syslog` and `otlp`, and an extension can add a type
+([A sink type of an extension](#a-sink-type-of-an-extension)). Give the sinks in
+`controller.audit.sinks`. Each sink has a name, a type, where it starts, an
+optional filter, and the `config` block of its type:
+
+```yaml
+controller:
+  audit:
+    sinks:
+      - name: siem
+        type: webhook
+        start: new
+        config:
+          url: https://siem.example.com/osapi
+          secret: secret://default/audit-webhook
+      - name: logs
+        type: syslog
+        start: all
+        actions: [agent., jointoken., PutNode]
+        config:
+          address: syslog.example.com:6514
+          tls:
+            enabled: true
+            ca_file: /etc/osapi/syslog-ca.pem
+      - name: otel
+        type: otlp
+        start: new
+        config:
+          url: https://otel.example.com:4318/v1/logs
+          protocol: http
+          headers:
+            authorization: secret://default/otlp-token
+```
+
+- A webhook posts to an `https://` URL. Its `secret` is a reference to a key in
+  a vault, never the key itself. Put the key in a vault first:
+  `osapi client secret create --vault default --key audit-webhook`.
+- A syslog sink sends to `address`, the host and the port of its server, over
+  TCP. With `tls.enabled`, it uses TLS.
+- An OTLP sink sends to `url` over TLS, with the `protocol` `http` or `grpc`.
+  For `http`, the URL has the path of the logs, such as `/v1/logs`. For `grpc`,
+  it has no path. Each value of `headers` is a reference to a vault, such as the
+  token of the intake of a log store.
+- `tls` takes the settings of each TLS client of osapi: `ca_file`,
+  `fingerprint`, `cert_file` and `key_file`, and `server_name`.
+- `start` is where a new sink starts: `new` gets the entries after the
+  controller makes its consumer, and `all` gets each entry that the audit stream
+  still keeps. It has no default, because a sink is an item of a list. The
+  consumer keeps its start, so a change of `start` changes only a new sink. To
+  start a sink again, rename it.
+- `actions` is a list of prefixes. A sink with a list gets only an entry whose
+  action starts with one of them. The action of an entry is its `action`, such
+  as `agent.admit`, or for a request through the API its `operation_id`, such as
+  `PutNodeHostname`. A sink with no list gets each entry.
+
+`osapi config validate` refuses a sink with no audit stream, two sinks with one
+name, a name that is not lower case letters, digits and hyphens, and a type that
+the build does not have. It refuses a `start` that is not `new` or `all`, and a
+prefix of `actions` that is not letters, digits, `.`, `_` and `-`, or that is
+there twice. It refuses a key of a `config` block that its type does not have, a
+value that breaks the rule of its key, and each problem that the check of the
+type finds. For a webhook, these are a URL that is not `https://` or that has a
+user, and a secret that is not a reference. It refuses a reference that names a
+vault that the config does not have. It also refuses a `wait`, `timeout` or
+`retry_min` of 0, and a `retry_max` below `retry_min`. `osapi cluster validate`
+does the same checks.
+
+<!-- osapi:config controller.audit -->
+
+| Key                                                        | Type   | Default                                                                            | Environment                        | Description                                                                                                                                                                                                          |
+| ---------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controller.audit.sinks`                                   | list   | none: each sink that the controller pushes the log to; empty pushes none           | `OSAPI_CONTROLLER_AUDIT_SINKS`     | The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type.                                                                                                     |
+| `controller.audit.batch`                                   | int    | `100`                                                                              | `OSAPI_CONTROLLER_AUDIT_BATCH`     | The most audit entries in one delivery to a sink.                                                                                                                                                                    |
+| `controller.audit.wait`                                    | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_WAIT`      | How long one read of the audit stream for a sink waits for a new entry (Go duration).                                                                                                                                |
+| `controller.audit.timeout`                                 | string | `10s`                                                                              | `OSAPI_CONTROLLER_AUDIT_TIMEOUT`   | The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this.                                                             |
+| `controller.audit.retry_min`                               | string | `1s`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MIN` | The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure.                                                                                                                |
+| `controller.audit.retry_max`                               | string | `5m`                                                                               | `OSAPI_CONTROLLER_AUDIT_RETRY_MAX` | The longest wait after a delivery to a sink that failed (Go duration).                                                                                                                                               |
+| `controller.audit.behind`                                  | int    | `1000`                                                                             | `OSAPI_CONTROLLER_AUDIT_BEHIND`    | The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind.                                                                                                                       |
+| `controller.audit.sinks[].name`                            | string | none                                                                               | none                               | The name of the sink: lower case letters, digits and hyphens, at most 53. It also names its consumer of the audit stream, sink-<name>, and its reconciler, audit-sink-<name>.                                        |
+| `controller.audit.sinks[].type`                            | string | none                                                                               | none                               | The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension.                                                                |
+| `controller.audit.sinks[].start`                           | string | none: no default: a sink is an item of a list                                      | none                               | Where a new sink starts: new, the entries after the controller makes its consumer, or all, each entry that the audit stream still keeps. The consumer keeps its start, so a change of start changes only a new sink. |
+| `controller.audit.sinks[].actions`                         | list   | none: empty gets each entry                                                        | none                               | The prefixes of the actions that the sink gets, such as agent. or PutNode. The action of an entry is its action, or the operation ID of a request through the API.                                                   |
+| `controller.audit.sinks[].config`                          | map    | none                                                                               | none                               | The settings of the type. The struct of the type gives its keys.                                                                                                                                                     |
+| `controller.audit.sinks[].config.url`                      | string | none                                                                               | none                               | Type otlp: The https:// URL of the OTLP receiver: with the path of the logs, such as https://otel.example.com:4318/v1/logs, for http, and with no path, such as https://otel.example.com:4317, for grpc.             |
+| `controller.audit.sinks[].config.protocol`                 | string | none                                                                               | none                               | Type otlp: The protocol of OTLP: http, protobuf in a POST, or grpc, the Export call of the logs service.                                                                                                             |
+| `controller.audit.sinks[].config.headers`                  | map    | none                                                                               | none                               | Type otlp: The headers of each request, such as authorization. Each value is a reference, secret://<vault>/<key>, so that the config file has no token.                                                              |
+| `controller.audit.sinks[].config.tls.enabled`              | bool   | none                                                                               | none                               | Type otlp: Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                                                                    |
+| `controller.audit.sinks[].config.tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | Type otlp: A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.                                                     |
+| `controller.audit.sinks[].config.tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | Type otlp: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.                                                      |
+| `controller.audit.sinks[].config.tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | Type otlp: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                                                            |
+| `controller.audit.sinks[].config.tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | Type otlp: The PEM private key of cert_file.                                                                                                                                                                         |
+| `controller.audit.sinks[].config.tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | Type otlp: The name to check the server's certificate against, when it is not the host of the address.                                                                                                               |
+| `controller.audit.sinks[].config.tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Type otlp: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.                                          |
+| `controller.audit.sinks[].config.address`                  | string | none                                                                               | none                               | Type syslog: The host and the port of the syslog server, such as syslog.example.com:6514.                                                                                                                            |
+| `controller.audit.sinks[].config.tls.enabled`              | bool   | none                                                                               | none                               | Type syslog: Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                                                                  |
+| `controller.audit.sinks[].config.tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | Type syslog: A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.                                                   |
+| `controller.audit.sinks[].config.tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | Type syslog: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.                                                    |
+| `controller.audit.sinks[].config.tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | Type syslog: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                                                          |
+| `controller.audit.sinks[].config.tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | Type syslog: The PEM private key of cert_file.                                                                                                                                                                       |
+| `controller.audit.sinks[].config.tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | Type syslog: The name to check the server's certificate against, when it is not the host of the address.                                                                                                             |
+| `controller.audit.sinks[].config.tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Type syslog: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.                                        |
+| `controller.audit.sinks[].config.url`                      | string | none                                                                               | none                               | Type webhook: The HTTPS URL that the webhook posts each batch to.                                                                                                                                                    |
+| `controller.audit.sinks[].config.secret`                   | string | none                                                                               | none                               | Type webhook: The reference, secret://<vault>/<key>, of the key of the HMAC-SHA256 signature of each batch, which the header X-Osapi-Signature carries.                                                              |
+| `controller.audit.sinks[].config.tls.enabled`              | bool   | none                                                                               | none                               | Type webhook: Connect with TLS. A URL that starts with https:// uses TLS without it.                                                                                                                                 |
+| `controller.audit.sinks[].config.tls.ca_file`              | string | none: a certificate of the operator; empty trusts the system roots                 | none                               | Type webhook: A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller.                                                  |
+| `controller.audit.sinks[].config.tls.fingerprint`          | string | none: the certificate of the server; empty checks it against the roots and ca_file | none                               | Type webhook: The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name.                                                   |
+| `controller.audit.sinks[].config.tls.cert_file`            | string | none: a certificate of the operator; empty sends none                              | none                               | Type webhook: The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file.                                                                                                         |
+| `controller.audit.sinks[].config.tls.key_file`             | string | none: a certificate of the operator; empty sends none                              | none                               | Type webhook: The PEM private key of cert_file.                                                                                                                                                                      |
+| `controller.audit.sinks[].config.tls.server_name`          | string | none: empty checks the host of the address                                         | none                               | Type webhook: The name to check the server's certificate against, when it is not the host of the address.                                                                                                            |
+| `controller.audit.sinks[].config.tls.insecure_skip_verify` | bool   | none                                                                               | none                               | Type webhook: Accept any certificate of the server, so anyone in the path can read and change the traffic. For a test only: osapi logs a warning at each start that has it on.                                       |
+
+<!-- /osapi:config -->
+
+### How a sink gets the log
+
+Each sink has its own durable consumer of the audit stream, `sink-<name>`. The
+consumer keeps the position of the sink. The controller sends each batch of at
+most `controller.audit.batch` entries, oldest first, and sends the next batch
+only after the sink took the one before it. Thus a sink gets each entry at least
+once, in the order of the log. A new sink starts at the oldest entry that the
+stream keeps.
+
+With more than one controller, each one reads the same consumer. NATS gives the
+entries to one controller at a time, and keeps them with that controller while
+it pulls. A controller that has a batch pulls at each try and during each wait,
+and adds the new entries to the batch. When that controller stops, another one
+continues after three times `controller.audit.timeout`. It gets the batch that
+was on its way first, then the entries after it. Thus each entry goes to a sink
+once, except after a failure. A receiver drops an entry that it got again by its
+`id`.
+
+The log never waits for a sink. A sink that is down or slow only falls behind.
+Its backlog grows to the limits of the stream at most, `nats.audit.max_age` and
+`nats.audit.max_bytes`: an entry that the stream removes is lost for each sink
+that did not get it. A delivery that fails is tried again after
+`controller.audit.retry_min`, then after twice as long each time, up to
+`controller.audit.retry_max`.
+
+The controller sets the condition `AuditSinkBehind` while a sink has
+`controller.audit.behind` entries or more to send. Its reason names each such
+sink.
+
+A webhook posts each batch as one JSON document. Each entry is the entry that
+the stream keeps, with `seq`, its sequence in the stream. A gap in `seq` is an
+entry that the stream removed before the sink got it:
+
+```json
+{
+  "entries": [
+    {
+      "id": "0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39",
+      "timestamp": "2026-12-29T10:00:00Z",
+      "user": "ops@example.com",
+      "method": "POST",
+      "path": "/api/node/hostname",
+      "response_code": 200,
+      "seq": 1287
+    }
+  ]
+}
+```
+
+The header `X-Osapi-Signature` has `sha256=`, then the HMAC-SHA256 of the body
+with the secret, in hex. Check it before you trust the body. An answer of 2xx
+takes the batch. Any other answer, also a redirect, fails the delivery. The
+controller reads the secret from its vault for each batch, so a new value of the
+secret takes effect at the next batch.
+
+A syslog sink sends each entry as one RFC 5424 message, with its length before
+it (octet counting, RFC 6587). The facility is `log audit` and the severity is
+`informational`, so the priority is 110. The time is the time of the entry, the
+host is the host of the controller, the app is `osapi` and the message ID is
+`audit`. The message is the entry as JSON, the same as an entry of a webhook:
+
+```text
+<110>1 2026-12-29T10:00:00.000000Z controller-01 osapi - audit - {"id":"0b6f4a54-3c1d-4b7e-9d8a-2f1e6c5b4a39",...,"seq":1287}
+```
+
+Syslog has no answer. Thus a batch that the TCP connection takes is delivered.
+
+An OTLP sink sends each batch as one `ExportLogsServiceRequest`, so ELK, Loki,
+Splunk or Datadog take the audit log at their OTLP intake, or through an
+OpenTelemetry Collector. Each entry is one log record. Its body is the entry as
+JSON, its time is the time of the entry, and its severity is `INFO`. Its
+attributes are `osapi.audit.seq` and `osapi.audit.action`. The resource has
+`service.name` `osapi-controller` and `host.name`, the host of the controller.
+An answer of 2xx, or a gRPC `OK`, takes the batch. The controller reads each
+header from its vault for each batch.
+
+### A sink type of an extension
+
+A sink type is a part of an extension, as a behavior is. Make a module with a
+sink type, and build osapi with it:
+
+```bash
+osapi extension create --name acme.relay --kind sink --module example.com/acme/osapi-relay --json
+cd acme-relay && go test ./...
+go tool osapi xbuild --with example.com/acme/osapi-relay=. -o bin/osapi --json
+bin/osapi extension get --name acme.relay --json
+```
+
+The type has a name, the struct of its `config` block, a check of the block, and
+the function that opens a sink of it. The `osapi-extension` skill has the steps.
+A sink with `type: acme.relay` then uses it. osapi gives the sink its consumer,
+its retries, its status, its spans and its metrics, as for a built-in type.
+`osapi sdk get --name sink --json` gives each name of the package of the kit.
+
+### Each sink is a reconciler
+
+Each sink is a reconciler of the controller, `audit-sink-<name>`, in each
+controller. Each 10 seconds, it makes the consumer of the sink again when it is
+gone, and reports the error of the last try of a delivery. Thus the Reconcilers
+page and `osapi client reconciler get --name audit-sink-siem` show each sink
+with its last run, its last error and its retries. The reconciler has no pause,
+because the delivery would continue.
+
+### The status of each sink
+
+`osapi client audit sink list` shows each sink: where it sends, its reconciler,
+its position (the `seq` of the last entry that it took), its backlog, and its
+last delivery and its last error. The audit page links the reconciler of each
+sink to its page. The audit page of the UI shows the same fields under the
+table. Each controller answers the same status, because the position and the
+backlog come from the consumer, and the controller that delivers writes the rest
+to the state bucket.
+
+```bash
+osapi client audit sink list --json
+```
+
+Refer to [sink list](../../usage/cli/client/audit/sink/list.md) for the output.
+
+### What a sink sends
+
+The metrics of the controller measure what each sink sends, each with the labels
+`osapi_audit_sink` and `osapi_audit_sink_type`:
+
+| Metric                                             | Is                                                                |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| `osapi_audit_sink_entries_total`                   | the entries that the sink took                                    |
+| `osapi_audit_sink_bytes_total`                     | the bytes of those entries, as JSON                               |
+| `osapi_audit_sink_batches_total`                   | the batches that the sink took                                    |
+| `osapi_audit_sink_failures_total`                  | each try of a delivery that failed                                |
+| `osapi_audit_sink_retries_total`                   | each try of a batch after its first try                           |
+| `osapi_audit_sink_delivery_seconds`                | the time of each try, as a histogram                              |
+| `osapi_audit_sink_backlog`                         | the entries that the sink did not take yet                        |
+| `osapi_audit_sink_last_delivery_timestamp_seconds` | the time of the last delivery that the sink took, in Unix seconds |
+
+The bytes are of the entries as JSON, so the count is the same for each type of
+sink. An alert on `time() - osapi_audit_sink_last_delivery_timestamp_seconds`
+finds a sink that stopped.
+
+### Audit and spans
+
+Each try of a delivery is a span, `audit.sink.deliver`, with the sink, its type,
+the number of entries, the first and the last `seq`, the attempt, and
+`osapi.audit.sink.result`, `delivered` or `failed`. A batch that the filter
+leaves empty sends nothing and has no span. No span attribute and no metric
+label has a secret, the query of a URL or the content of an entry, and a test
+checks it. A delivery writes no audit entry: it changes no state of osapi, and
+each entry of a delivery would be a new entry to deliver. The make and the
+delete of the consumer of a sink write `audit_sink.create` and
+`audit_sink.delete`.
+
 ## Retention
 
 osapi stores audit entries in a NATS JetStream stream, with retention settings
@@ -244,6 +512,6 @@ permission of each method.
 ## Related
 
 - [CLI Reference](../../usage/cli/client/audit/audit.mdx): audit commands (list,
-  get, export)
+  get, export, sink list)
 - [API Reference](/gen/api/audit-log-api-audit): REST API documentation
 - [Configuration](../plan.md#the-config-file): full configuration reference

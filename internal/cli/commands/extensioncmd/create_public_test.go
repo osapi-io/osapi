@@ -237,6 +237,24 @@ func (s *CreatePublicTestSuite) TestCreate() {
 			},
 		},
 		{
+			name: "when the kind is sink, the package imports it, for it has no gen package",
+			in: extensioncmd.CreateInput{
+				Name: "acme.relay", Kind: "sink", OSAPIVersion: "v1.3.0",
+			},
+			validateFunc: func(out extensioncmd.CreateOutput) {
+				s.Contains(
+					s.file("/work/acme-relay/extension.go"),
+					`_ "example.com/acme/osapi-relay/relay"`,
+				)
+				s.Contains(s.file("/work/acme-relay/relay/relay.go"), `sink.Register(sink.Define(`)
+				s.Contains(
+					s.file("/work/acme-relay/relay/relay_public_test.go"),
+					"RelayPublicTestSuite",
+				)
+				s.Contains(out.Files, "relay/relay.go")
+			},
+		},
+		{
 			name: "when the kind is collector, gohai writes its module, which pins gohai",
 			in:   extensioncmd.CreateInput{Name: "acme.raid", Kind: "collector"},
 			validateFunc: func(out extensioncmd.CreateOutput) {

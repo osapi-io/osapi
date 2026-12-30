@@ -36,6 +36,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/cli/command"
@@ -404,6 +405,7 @@ var (
 		{Name: "acme.hello", Kind: types.ExtensionBehavior, SumStatus: types.SumDevel},
 		{Name: "acme.greet", Kind: types.ExtensionEndpoint, SumStatus: types.SumDevel},
 		{Name: "acme.tick", Kind: types.ExtensionReconciler, SumStatus: types.SumDevel},
+		{Name: "acme.relay", Kind: types.ExtensionSink, SumStatus: types.SumDevel},
 	}
 )
 
@@ -469,8 +471,19 @@ func registerParts() func() {
 		func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
 			return reconciler.Result{}, nil
 		}))
+	// The sink type has no doc tag on its field, so validate refuses it.
+	type relay struct {
+		URL string `mapstructure:"url"`
+	}
+	sink.RegisterBy(sink.Define(
+		"acme.relay",
+		"Relays.",
+		nil,
+		func(relay, sink.Env) (sink.Sender, error) { return sink.Sender{}, nil },
+	), "example.com/acme/relay")
 
 	return func() {
+		sink.Unregister("acme.relay")
 		behavior.Unregister("acme.hello")
 		behavior.Unregister("acme.backup")
 		behavior.Unregister("acme.vault")
@@ -652,6 +665,18 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the extension is a sink type, the config of the sinks shows it",
+			in:   "acme.relay",
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionSink, out.Kind)
+				s.Equal(
+					[]extensioncmd.Step{{Step: "osapi config get --key controller.audit.sinks"}},
+					out.More,
+				)
+			},
+		},
+		{
 			name: "when no extension has the name, it is ErrNotFound",
 			in:   "acme.none",
 			validateFunc: func(_ extensioncmd.GetOutput, err error) {
@@ -707,7 +732,7 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 				for _, t := range out.Kinds[0].Terms {
 					parts = append(parts, t.Name)
 				}
-				s.Equal([]string{"behavior", "endpoint", "reconciler", "collector"}, parts)
+				s.Equal([]string{"behavior", "endpoint", "reconciler", "sink", "collector"}, parts)
 			},
 		},
 	}
@@ -760,7 +785,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			validateFunc: func(out extensioncmd.ValidateOutput, err error) {
 				s.ErrorIs(err, command.Fail())
 				s.False(out.Valid)
-				s.Equal(4, out.Extensions)
+				s.Equal(5, out.Extensions)
 				kinds := map[string]bool{}
 				for _, p := range out.Problems {
 					kinds[p.Kind] = true
@@ -768,6 +793,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				}
 				s.Equal(map[string]bool{
 					"collector": true, "behavior": true, "endpoint": true, "reconciler": true,
+					"sink": true,
 				}, kinds)
 				s.Equal(extensioncmd.Problem{
 					Extension: "acme.raid", Kind: "collector", Rule: "fact",

@@ -164,6 +164,7 @@ components:
         - behavior
         - endpoint
         - reconciler
+        - sink
       type: string
     ExtensionPart:
       properties:

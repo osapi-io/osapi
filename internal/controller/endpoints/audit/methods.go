@@ -202,6 +202,33 @@ func target(
 	return t
 }
 
+// Sinks is the state of each sink of the audit log, in the order of the
+// config: its position and its backlog in the audit stream, and its last
+// delivery and its last error.
+func Sinks(
+	ctx context.Context,
+	d Deps,
+	_ SinksInput,
+) (SinksResponse, error) {
+	if d.Sinks == nil {
+		return SinksResponse{}, notConfigured()
+	}
+	statuses, err := d.Sinks.Status(ctx)
+	if err != nil {
+		return SinksResponse{}, err
+	}
+	out := SinksResponse{Items: make([]Sink, 0, len(statuses)), TotalItems: len(statuses)}
+	for _, st := range statuses {
+		out.Items = append(out.Items, Sink{
+			Name: st.Name, Type: st.Type, Destination: st.Destination, Reconciler: st.Reconciler,
+			Position: st.Position, Backlog: st.Backlog,
+			DeliveredAt: st.DeliveredAt, Error: st.Error, ErrorAt: st.ErrorAt,
+		})
+	}
+
+	return out, nil
+}
+
 func notConfigured() error {
 	return endpoint.Errorf(ErrNotConfigured,
 		"the audit log is not configured: set nats.audit.stream on the controller")

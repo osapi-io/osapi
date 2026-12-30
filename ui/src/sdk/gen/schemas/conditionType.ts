@@ -21,4 +21,5 @@ export const ConditionType = {
   ProcessHighCPU: 'ProcessHighCPU',
   KeyMismatch: 'KeyMismatch',
   FactsIncomplete: 'FactsIncomplete',
+  AuditSinkBehind: 'AuditSinkBehind',
 } as const;

@@ -26,11 +26,13 @@ import (
 	"log/slog"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/sinks"
 )
 
 // auditStreams is the part of a NATS client that the audit store uses.
@@ -62,4 +64,38 @@ func newAuditStore(
 		job.ApplyNamespaceToInfraName(namespace, cfg.Stream),
 		job.ApplyNamespaceToSubjects(namespace, cfg.Subject),
 	), nil
+}
+
+// newSinks is the runner of the sinks of controller.audit.sinks on the audit
+// stream of store, which reads the secret of a webhook with resolve at each
+// delivery. It returns nil when the controller keeps no audit log: there is
+// no stream to push. With no sink, the runner still deletes the consumer of
+// each sink that the config no longer names.
+func newSinks(
+	log *slog.Logger,
+	nc sinks.NATS,
+	namespace string,
+	stateBucket string,
+	cfg config.Config,
+	store *audit.StreamStore,
+	resolve config.Resolver,
+	hostname string,
+	meter metric.Meter,
+) (*sinks.Runner, error) {
+	if store == nil {
+		return nil, nil
+	}
+
+	return sinks.New(sinks.Options{
+		Logger:      log,
+		NATS:        nc,
+		Stream:      job.ApplyNamespaceToInfraName(namespace, cfg.NATS.Audit.Stream),
+		Subject:     job.ApplyNamespaceToSubjects(namespace, cfg.NATS.Audit.Subject),
+		StateBucket: stateBucket,
+		Audit:       store,
+		Resolve:     resolve,
+		Hostname:    hostname,
+		Config:      cfg.Controller.Audit,
+		Meter:       meter,
+	})
 }

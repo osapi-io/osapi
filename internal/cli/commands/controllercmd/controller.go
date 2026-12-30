@@ -41,5 +41,11 @@ var Group = command.Register(command.Define(
 		Logs(StartLogs...).
 		Example("--controller-api-port 9000").
 		Flag("controller.api.port", "controller.extensions.separate_approver").
+		Flag("controller.audit.batch").
+		Flag("controller.audit.wait").
+		Flag("controller.audit.timeout").
+		Flag("controller.audit.retry_min").
+		Flag("controller.audit.retry_max").
+		Flag("controller.audit.behind").
 		Setup(Start),
 ))

@@ -62,6 +62,9 @@ type scenario struct {
 	// fixtureAgent replaces keys of the fixture's agent config, such as
 	// command: {enabled: false}.
 	fixtureAgent map[string]any
+	// fixtureController replaces keys of the fixture's controller config,
+	// such as audit: {sinks: [...]}.
+	fixtureController map[string]any
 	// fixtureOperator runs the fixture's NATS server in operator mode, with
 	// the credentials that it makes at its first start: each agent that
 	// joins gets a NATS user of its own.

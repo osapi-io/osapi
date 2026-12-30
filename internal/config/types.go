@@ -426,6 +426,8 @@ type Controller struct {
 	// Reconcilers holds the resync and the workers of each reconciler of
 	// the controller whose definition sets none.
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
+	// Audit holds the sinks that the controller pushes the audit log to.
+	Audit ControllerAudit `mapstructure:"audit,omitempty"`
 }
 
 // Reconcilers holds the resync and the workers of each reconciler of a
@@ -445,6 +447,47 @@ type ControllerExtensions struct {
 	// SeparateApprover refuses an approval by the person who asked for the
 	// signature of the build. Off, for a fleet with one admin.
 	SeparateApprover bool `mapstructure:"separate_approver" doc:"Refuse an approval of an extension by the subject that asked for the signature of the build, so that a second admin approves it. Off by default, because a fleet with one admin cannot then sign a build with an extension."`
+}
+
+// ControllerAudit holds the sinks of the audit log and the settings of their
+// delivery. Each sink has its own durable consumer of the audit stream, so a
+// sink that is down or slow keeps its own position and never holds back the
+// writer of the log.
+type ControllerAudit struct {
+	// Sinks are the sinks, each with its name, type and destination.
+	Sinks []AuditSink `mapstructure:"sinks" validate:"dive" doc:"The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type." choice:"each sink that the controller pushes the log to; empty pushes none"`
+	// Batch is the most entries in one delivery, and the most entries that
+	// a sink has on its way at one time.
+	Batch int `mapstructure:"batch" validate:"min=1,max=1000" doc:"The most audit entries in one delivery to a sink."`
+	// Wait is how long one read of the consumer of a sink waits for an
+	// entry.
+	Wait string `mapstructure:"wait" validate:"go_duration" doc:"How long one read of the audit stream for a sink waits for a new entry (Go duration)."`
+	// Timeout is the longest time of one delivery.
+	Timeout string `mapstructure:"timeout" validate:"go_duration" doc:"The longest time of one delivery to a sink (Go duration). When a controller stops, a different controller continues the delivery after three times this."`
+	// RetryMin and RetryMax are the first and the longest wait after a
+	// delivery that failed. The wait doubles after each failure.
+	RetryMin string `mapstructure:"retry_min" validate:"go_duration" doc:"The wait after the first delivery to a sink that failed (Go duration). It doubles after each failure."`
+	RetryMax string `mapstructure:"retry_max" validate:"go_duration" doc:"The longest wait after a delivery to a sink that failed (Go duration)."`
+	// Behind is the backlog of a sink at which the controller sets the
+	// condition AuditSinkBehind.
+	Behind int `mapstructure:"behind" validate:"min=1" doc:"The backlog of a sink, in entries, at which the controller sets the condition AuditSinkBehind."`
+}
+
+// AuditSink is one sink of controller.audit.sinks: its name, its type,
+// where it starts, the actions that it gets, and the config block of its
+// type.
+type AuditSink struct {
+	// Name names the sink, its consumer of the audit stream and its
+	// reconciler.
+	Name string `mapstructure:"name" validate:"required,max=53" doc:"The name of the sink: lower case letters, digits and hyphens, at most 53. It also names its consumer of the audit stream, sink-<name>, and its reconciler, audit-sink-<name>."`
+	// Type is a registered sink type, such as webhook.
+	Type string `mapstructure:"type" validate:"required" doc:"The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension."`
+	// Start is where a new sink starts in the audit stream.
+	Start string `mapstructure:"start" validate:"required,oneof=new all" doc:"Where a new sink starts: new, the entries after the controller makes its consumer, or all, each entry that the audit stream still keeps. The consumer keeps its start, so a change of start changes only a new sink." choice:"no default: a sink is an item of a list"`
+	// Actions are the prefixes of the actions that the sink gets.
+	Actions []string `mapstructure:"actions" validate:"dive,required,max=128" doc:"The prefixes of the actions that the sink gets, such as agent. or PutNode. The action of an entry is its action, or the operation ID of a request through the API." choice:"empty gets each entry"`
+	// Config is the config block of the type.
+	Config map[string]any `mapstructure:"config" doc:"The settings of the type. The struct of the type gives its keys."`
 }
 
 // ControllerJoin is the join of an agent over NATS: where the agent reaches

@@ -221,6 +221,7 @@ func Validate(
 	}
 	problems = append(problems, vaultProblems(ctx, v, c.Controller.Secrets.Vaults)...)
 	problems = append(problems, referenceProblems(c)...)
+	problems = append(problems, sinkProblems(ctx, v, c)...)
 	if err := c.NATS.sharedBucket(); err != nil {
 		problems = append(problems, Problem{Rule: RuleBucket, Message: err.Error()})
 	}

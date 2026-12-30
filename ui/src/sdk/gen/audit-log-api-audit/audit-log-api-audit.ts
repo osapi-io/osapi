@@ -10,7 +10,8 @@ import type {
   ExportAuditResponse,
   GetAuditExportParams,
   GetAuditLogsParams,
-  ListAuditResponse
+  ListAuditResponse,
+  SinksResponse
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -214,6 +215,64 @@ export const getGetAuditExportUrl = (params?: GetAuditExportParams,) => {
 export const getAuditExport = async (params?: GetAuditExportParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditExportResponse> => {
 
   return apiFetch<getAuditExportResponse>(getGetAuditExportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getAuditSinksResponse200 = {
+  data: SinksResponse
+  status: 200
+}
+
+export type getAuditSinksResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getAuditSinksResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getAuditSinksResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getAuditSinksResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type getAuditSinksResponseSuccess = (getAuditSinksResponse200) & {
+  headers: Headers;
+};
+export type getAuditSinksResponseError = (getAuditSinksResponse401 | getAuditSinksResponse403 | getAuditSinksResponse500 | getAuditSinksResponse503) & {
+  headers: Headers;
+};
+
+export type getAuditSinksResponse = (getAuditSinksResponseSuccess | getAuditSinksResponseError)
+
+export const getGetAuditSinksUrl = () => {
+
+
+
+
+  return `/api/audit/sinks`
+}
+
+/**
+ * Returns each sink of controller.audit.sinks, in the order of the config, with its position in the audit stream, its backlog, its last delivery and its last error. The position and the backlog come from the consumer of the sink, so each controller answers the same state.
+ * @summary List the sinks of the audit log
+ */
+export const getAuditSinks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getAuditSinksResponse> => {
+
+  return apiFetch<getAuditSinksResponse>(getGetAuditSinksUrl(),
   {
     ...options,
     method: 'GET'

@@ -35,6 +35,7 @@ var examples = []struct {
 	{"list-5", "List audit log entries, with --target api", runList5},
 	{"export", "Export the audit log, a page at a time", runExport},
 	{"export-2", "Export the audit log, a page at a time, with --limit 100", runExport2},
+	{"sinks", "List the sinks of the audit log", runSinks},
 	{"get", "Get a single audit log entry", runGet},
 }
 
@@ -131,6 +132,19 @@ func runExport2(
 	c *client.Client,
 ) error {
 	resp, err := c.Audit.Export(ctx, client.AuditExportParams{Limit: 100})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runSinks runs the example sinks: list the sinks of the audit log.
+func runSinks(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Audit.Sinks(ctx)
 	if err != nil {
 		return err
 	}

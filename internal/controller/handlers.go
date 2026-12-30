@@ -96,6 +96,9 @@ type handlerDeps struct {
 	// controller key, which endorses a build key.
 	buildKey      build.Key
 	controllerKey build.Signer
+	// sinks give the state of each sink of the audit log, or are nil when
+	// the controller keeps no audit log.
+	sinks auditEndpoint.SinkStatus
 }
 
 // handlers returns each REST API handler. The UI handler is only there
@@ -130,7 +133,7 @@ func handlers(
 			agentDeps(d),
 			admissionDeps(d),
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
-			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d)},
+			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d), Sinks: d.sinks},
 			jobEndpoint.Deps{Jobs: d.jobs, Hostnames: hostnames(d)},
 			healthEndpoint.Deps{
 				Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d)),

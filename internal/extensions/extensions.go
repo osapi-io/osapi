@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/gohai/pkg/gohai"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -42,7 +43,7 @@ var readBuildInfo = debug.ReadBuildInfo
 
 // List is each extension of this binary, as osapi extension list gives
 // it: each gohai collector, from gohai.ExtensionModules, then each
-// behavior, endpoint group and reconciler whose name has a dot,
+// behavior, endpoint group, reconciler and sink type whose name has a dot,
 // <vendor>.<name>, which no built-in has. Each has the module of its
 // package and the go.sum hash of the module, from the build information of
 // the binary. The status of each hash is empty: Verify gives it.
@@ -73,6 +74,9 @@ func List() []types.Extension {
 	}
 	for _, r := range reconciler.All() {
 		add(r.Name, types.ExtensionReconciler, reconciler.RegisteredBy)
+	}
+	for _, t := range sink.Types() {
+		add(t.Name, types.ExtensionSink, sink.RegisteredBy)
 	}
 
 	return out

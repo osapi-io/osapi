@@ -52,6 +52,22 @@ var auditExportCmd = &cobra.Command{
 	Use:   "export",
 }
 
+var auditSinksCmd = &cobra.Command{
+	Annotations: map[string]string{
+		command.Permission: "audit:read",
+		command.Result:     "The command prints:\n\n```ansi\n$ osapi client audit sink list\n\x1b[1;38;2;0;213;255mAudit sinks (2):\x1b[0m\n  \x1b[38;2;10;143;176mNAME  \x1b[0m\x1b[38;2;10;143;176mTYPE     \x1b[0m\x1b[38;2;10;143;176mDESTINATION                     \x1b[0m\x1b[38;2;10;143;176mRECONCILER       \x1b[0m\x1b[38;2;10;143;176mPOSITION  \x1b[0m\x1b[38;2;10;143;176mBACKLOG  \x1b[0m\x1b[38;2;10;143;176mDELIVERED AT         \x1b[0m\x1b[38;2;10;143;176mERROR                                                   \x1b[0m\x1b[38;2;10;143;176mERROR AT\x1b[0m\n  \x1b[1msiem\x1b[0m  \x1b[1mwebhook\x1b[0m  https://siem.example.com/osapi  audit-sink-siem  1287      0        2026-01-15 09:58:13                                                          \n  \x1b[1mlogs\x1b[0m  \x1b[1msyslog\x1b[0m   syslog.example.com:6514         audit-sink-logs  1040      247      2026-01-15 09:41:02  connect to syslog.example.com:6514: connection refused  2026-01-15 09:58:10\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"name\": \"siem\",\n      \"type\": \"webhook\",\n      \"destination\": \"https://siem.example.com/osapi\",\n      \"reconciler\": \"audit-sink-siem\",\n      \"position\": 1287,\n      \"backlog\": 0,\n      \"delivered_at\": \"2026-01-15T09:58:13Z\"\n    },\n    {\n      \"name\": \"logs\",\n      \"type\": \"syslog\",\n      \"destination\": \"syslog.example.com:6514\",\n      \"reconciler\": \"audit-sink-logs\",\n      \"position\": 1040,\n      \"backlog\": 247,\n      \"delivered_at\": \"2026-01-15T09:41:02Z\",\n      \"error\": \"connect to syslog.example.com:6514: connection refused\",\n      \"error_at\": \"2026-01-15T09:58:10Z\"\n    }\n  ],\n  \"total_items\": 2\n}\n```",
+		command.SubKey:     "sink",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client audit sink list\n  osapi client audit sink list --json",
+	Long:    "The list shows each sink of controller.audit.sinks: its type, where it\nsends, the seq of the last entry that it took, the entries that it did\nnot take yet, and its last delivery and its last error. A sink with a\nbacklog of controller.audit.behind or more sets the condition\nAuditSinkBehind of the controller.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		apicommand.Run(cmd, endpoint.Lookup("audit"), "sinks", audit.SinksInput{})
+	},
+	Short: "List the sinks of the audit log",
+	Use:   "list",
+}
+
 var auditGetCmd = &cobra.Command{
 	Annotations: map[string]string{
 		command.Permission: "audit:read",
@@ -81,5 +97,5 @@ func init() {
 	auditExportCmd.Flags().Int("limit", 1000, "The most entries of the page")
 	auditGetCmd.Flags().String("id", "", "The audit entry ID")
 	_ = auditGetCmd.MarkFlagRequired("id")
-	command.AddCommands(endpoint.Lookup("audit"), auditListCmd, auditExportCmd, auditGetCmd)
+	command.AddCommands(endpoint.Lookup("audit"), auditListCmd, auditExportCmd, auditSinksCmd, auditGetCmd)
 }

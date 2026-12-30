@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -212,6 +213,17 @@ func newReconcilers(
 	}
 	defs := slices.DeleteFunc(reconciler.All(),
 		func(d *reconciler.Definition) bool { return off[d] })
+	// A reconciler that the config makes, such as the reconciler of each
+	// audit sink, is not in the registry: it comes with its step.
+	for d := range steps {
+		if reconciler.Lookup(d.Name) != d {
+			defs = append(defs, d)
+		}
+	}
+	slices.SortFunc(
+		defs,
+		func(a, b *reconciler.Definition) int { return strings.Compare(a.Name, b.Name) },
+	)
 	//nolint:errcheck // the rule min_duration of the key makes it a duration
 	resync, _ := time.ParseDuration(cfg.Controller.Reconcilers.Resync)
 

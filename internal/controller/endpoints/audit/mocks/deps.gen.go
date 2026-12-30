@@ -14,8 +14,48 @@ import (
 	reflect "reflect"
 
 	audit "github.com/osapi-io/osapi/internal/audit"
+	sinks "github.com/osapi-io/osapi/internal/sinks"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockSinkStatus is a mock of SinkStatus interface.
+type MockSinkStatus struct {
+	ctrl     *gomock.Controller
+	recorder *MockSinkStatusMockRecorder
+	isgomock struct{}
+}
+
+// MockSinkStatusMockRecorder is the mock recorder for MockSinkStatus.
+type MockSinkStatusMockRecorder struct {
+	mock *MockSinkStatus
+}
+
+// NewMockSinkStatus creates a new mock instance.
+func NewMockSinkStatus(ctrl *gomock.Controller) *MockSinkStatus {
+	mock := &MockSinkStatus{ctrl: ctrl}
+	mock.recorder = &MockSinkStatusMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockSinkStatus) EXPECT() *MockSinkStatusMockRecorder {
+	return m.recorder
+}
+
+// Status mocks base method.
+func (m *MockSinkStatus) Status(ctx context.Context) ([]sinks.Status, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Status", ctx)
+	ret0, _ := ret[0].([]sinks.Status)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Status indicates an expected call of Status.
+func (mr *MockSinkStatusMockRecorder) Status(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Status", reflect.TypeOf((*MockSinkStatus)(nil).Status), ctx)
+}
 
 // MockStore is a mock of Store interface.
 type MockStore struct {

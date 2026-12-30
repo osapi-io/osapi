@@ -108,6 +108,41 @@ type AuditEntryStepsItem struct {
 	Steps []types.Step `json:"steps"`
 }
 
+// AuditSink is the AuditSink of the spec.
+type AuditSink struct {
+	// The entries of the audit stream that the sink did not take yet.
+	Backlog int `json:"backlog"`
+
+	// When the sink took its last delivery. Absent before its first.
+	DeliveredAt time.Time `json:"delivered_at,omitzero"`
+
+	// Where the sink sends, from its type, with no secret and no query, such as
+	// the URL of a webhook.
+	Destination string `json:"destination"`
+
+	// The error of the last delivery to the sink that failed. Absent when none
+	// failed.
+	Error string `json:"error,omitempty"`
+
+	// When the last delivery to the sink failed. Absent when none failed.
+	ErrorAt time.Time `json:"error_at,omitzero"`
+
+	// The name of the sink, from controller.audit.sinks.
+	Name string `json:"name"`
+
+	// The seq of the last entry of the audit stream that the sink took, 0 before
+	// its first.
+	Position int `json:"position"`
+
+	// The reconciler of the sink, audit-sink-<name>, which osapi client reconciler
+	// get shows with its loop.
+	Reconciler string `json:"reconciler"`
+
+	// The type of the sink: webhook, syslog, otlp, or the type of an extension,
+	// such as acme.relay.
+	Type string `json:"type"`
+}
+
 // ExportAuditResponse is the ExportAuditResponse of the spec.
 type ExportAuditResponse struct {
 	// The audit entries of this page, newest first.
@@ -137,4 +172,13 @@ type ListAuditResponse struct {
 	// The number of requests that change something (each method but GET) that
 	// match each filter but writes.
 	Writes int `json:"writes"`
+}
+
+// SinksResponse is the SinksResponse of the spec.
+type SinksResponse struct {
+	// Each sink of controller.audit.sinks, in the order of the config.
+	Items []AuditSink `json:"items"`
+
+	// The number of sinks.
+	TotalItems int `json:"total_items"`
 }

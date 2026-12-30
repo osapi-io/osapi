@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/guide"
@@ -49,7 +50,7 @@ func DocTable(
 	prefixes []string,
 ) string {
 	rows := [][]string{{"Key", "Type", "Default", "Environment", "Description"}}
-	for _, k := range append(Keys(), VaultKeys()...) {
+	for _, k := range slices.Concat(Keys(), VaultKeys(), SinkKeys()) {
 		if !under(k.Name, prefixes) {
 			continue
 		}

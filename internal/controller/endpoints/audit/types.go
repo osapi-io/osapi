@@ -109,3 +109,27 @@ type HostSteps = struct {
 	Hostname string       `json:"hostname" doc:"The host that answered the job, or the host of the key that a request with no job wrote."`
 	Steps    []types.Step `json:"steps"    doc:"The calls, in the order that the method made them."`
 }
+
+// SinksInput is the input of sinks, which has none.
+type SinksInput struct{}
+
+// Sink is the state of one sink of the audit log.
+type Sink struct {
+	_           struct{}  `title:"Audit sink" schema:"AuditSink"`
+	Name        string    `                                      json:"name"                  doc:"The name of the sink, from controller.audit.sinks."                                                    example:"siem"`
+	Type        string    `                                      json:"type"                  doc:"The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay."         example:"webhook"`
+	Destination string    `                                      json:"destination"           doc:"Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook."       example:"https://siem.example.com/osapi"`
+	Reconciler  string    `                                      json:"reconciler"            doc:"The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop." example:"audit-sink-siem"`
+	Position    uint64    `                                      json:"position"              doc:"The seq of the last entry of the audit stream that the sink took, 0 before its first."                 example:"1287"`
+	Backlog     uint64    `                                      json:"backlog"               doc:"The entries of the audit stream that the sink did not take yet."                                       example:"0"`
+	DeliveredAt time.Time `                                      json:"delivered_at,omitzero" doc:"When the sink took its last delivery. Absent before its first."                                        example:"2026-12-29T10:00:00Z"`
+	Error       string    `                                      json:"error,omitempty"       doc:"The error of the last delivery to the sink that failed. Absent when none failed."                      example:"post to https://siem.example.com/osapi: the sink answered 503 Service Unavailable"`
+	ErrorAt     time.Time `                                      json:"error_at,omitzero"     doc:"When the last delivery to the sink failed. Absent when none failed."                                   example:"2026-12-29T09:58:00Z"`
+}
+
+// SinksResponse is each sink of the audit log, with its state.
+type SinksResponse struct {
+	_          struct{} `title:"Audit sinks"`
+	Items      []Sink   `                    json:"items"       doc:"Each sink of controller.audit.sinks, in the order of the config." empty:"The controller has no sink: add one to controller.audit.sinks."`
+	TotalItems int      `                    json:"total_items" doc:"The number of sinks."                                                                                                                    example:"1"`
+}

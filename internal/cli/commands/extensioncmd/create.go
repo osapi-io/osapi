@@ -65,7 +65,7 @@ var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 // package named gen, so a part named gen has no gen package.
 var reserved = []string{
 	"c", "cmd", "context", "ctx", "d", "error", "extensiontest", "gen", "in",
-	"init", "main", "new", "reconciler", "s", "string", "suite", "tc",
+	"init", "main", "new", "reconciler", "s", "sink", "string", "suite", "tc",
 	"testing", "tests",
 }
 

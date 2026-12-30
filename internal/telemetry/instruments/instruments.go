@@ -69,6 +69,12 @@ const (
 	componentAll        = "all"
 )
 
+// The labels of an audit sink: its name and its type.
+const (
+	labelAuditSink     = "osapi_audit_sink"
+	labelAuditSinkType = "osapi_audit_sink_type"
+)
+
 // The labels of a call of a behavior.
 const (
 	labelBehaviorName   = "osapi_behavior_name"
@@ -101,6 +107,57 @@ var (
 		Unit:      "By",
 		Component: componentController,
 		Doc:       "The max_bytes of the jobs bucket: at this size the controller removes the oldest finished jobs.",
+	}
+	AuditSinkBacklog = Instrument{
+		Name: "audit_sink_backlog", Kind: KindGauge, Component: componentController,
+		Labels: []string{labelAuditSink, labelAuditSinkType},
+		Doc:    "Audit entries that a sink did not get yet, by sink.",
+	}
+	AuditSinkFailures = Instrument{
+		Name:      "audit_sink_failures_total",
+		Kind:      KindCounter,
+		Component: componentController,
+		Labels:    []string{labelAuditSink, labelAuditSinkType},
+		Doc:       "Deliveries to a sink that failed, by sink. The controller tries the batch again after a wait.",
+	}
+	AuditSinkEntries = Instrument{
+		Name: "audit_sink_entries_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{labelAuditSink, labelAuditSinkType},
+		Doc:    "Audit entries that a sink took, by sink.",
+	}
+	AuditSinkBytes = Instrument{
+		Name:      "audit_sink_bytes_total",
+		Kind:      KindCounter,
+		Unit:      "By",
+		Component: componentController,
+		Labels:    []string{labelAuditSink, labelAuditSinkType},
+		Doc:       "Bytes of the audit entries that a sink took, as JSON, by sink. The count is the same for each type of sink.",
+	}
+	AuditSinkBatches = Instrument{
+		Name: "audit_sink_batches_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{labelAuditSink, labelAuditSinkType},
+		Doc:    "Batches of audit entries that a sink took, by sink.",
+	}
+	AuditSinkRetries = Instrument{
+		Name: "audit_sink_retries_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{labelAuditSink, labelAuditSinkType},
+		Doc:    "Tries of a batch after its first try, by sink.",
+	}
+	AuditSinkDelivery = Instrument{
+		Name:      "audit_sink_delivery_seconds",
+		Kind:      KindHistogram,
+		Unit:      "s",
+		Component: componentController,
+		Labels:    []string{labelAuditSink, labelAuditSinkType},
+		Doc:       "The time of each try of a delivery to a sink, in seconds, by sink.",
+	}
+	AuditSinkLastDelivery = Instrument{
+		Name:      "audit_sink_last_delivery_timestamp_seconds",
+		Kind:      KindGauge,
+		Unit:      "s",
+		Component: componentController,
+		Labels:    []string{labelAuditSink, labelAuditSinkType},
+		Doc:       "The time of the last delivery that a sink took, in Unix seconds, by sink. Absent before its first.",
 	}
 	JobsCreated = Instrument{
 		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
@@ -149,6 +206,8 @@ func All() []Instrument {
 	return []Instrument{
 		ComponentUp, SubsystemUp, HeartbeatAge,
 		JobStoreBytes, JobStoreMaxBytes,
+		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
+		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
 		JobsCreated, JobsProcessed, JobsActive, JobDuration,
 		BehaviorCalls, BehaviorDuration, BehaviorChanges,
 	}

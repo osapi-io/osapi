@@ -659,6 +659,15 @@ Use: For the audit, job and reconciler groups, whose responses give the hostname
 next to each machine ID, and the timeline group, whose events give it in place
 of the machine ID.
 
+### `Sinks`
+
+The runner of the sinks of the audit log, internal/audit/sink: the position and
+the backlog of each sink from its consumer of the audit stream, and its last
+delivery and its last error from the state bucket. handlers.go gives it, or nil
+when the controller keeps no audit log. The tests give the mockgen mock.
+
+Use: For the audit group's sink list. A group checks for nil, and answers 503.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token
@@ -1120,7 +1129,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ConditionType is a node or process condition that the agent evaluates, one of
 its Values. Values: MemoryPressure, HighLoad, DiskPressure, DrainStuck,
 ConsumersUnavailable, ProcessMemoryPressure, ProcessHighCPU, KeyMismatch,
-FactsIncomplete.
+FactsIncomplete, AuditSinkBehind.
 
 Use: A field that takes one of these values: types.ConditionType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -1166,7 +1175,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ### `types.ExtensionKind`
 
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
-osapi. Values: collector, behavior, endpoint, reconciler.
+osapi. Values: collector, behavior, endpoint, reconciler, sink.
 
 Use: A field that takes one of these values: types.ExtensionKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

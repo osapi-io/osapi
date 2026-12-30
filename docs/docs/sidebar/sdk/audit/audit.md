@@ -15,6 +15,7 @@ activity.
 | -------------------------------- | -------------------------------- | ------------ | --------------------------------------- |
 | [`List(ctx, params)`](#list)     | `*Response[ListAuditResponse]`   | `audit:read` | List audit log entries.                 |
 | [`Export(ctx, params)`](#export) | `*Response[ExportAuditResponse]` | `audit:read` | Export the audit log, a page at a time. |
+| [`Sinks(ctx)`](#sinks)           | `*Response[SinksResponse]`       | `audit:read` | List the sinks of the audit log.        |
 | [`Get(ctx, id)`](#get)           | `*Response[AuditEntryResponse]`  | `audit:read` | Get a single audit log entry.           |
 
 ### List
@@ -117,6 +118,31 @@ Export the audit log, a page at a time, with --limit 100,
 resp, err := c.Audit.Export(ctx, client.AuditExportParams{Limit: 100})
 ```
 
+### Sinks
+
+```go
+func (s *AuditService) Sinks(
+	ctx context.Context,
+) (*Response[SinksResponse], error)
+```
+
+List the sinks of the audit log.
+
+Returns each sink of controller.audit.sinks, in the order of the config, with
+its position in the audit stream, its backlog, its last delivery and its last
+error. The position and the backlog come from the consumer of the sink, so each
+controller answers the same state.
+
+It sends `GET /api/audit/sinks`, and needs the permission `audit:read`.
+
+The examples of the method's definition:
+
+List the sinks of the audit log, `go run audit.go sinks`:
+
+```go
+resp, err := c.Audit.Sinks(ctx)
+```
+
 ### Get
 
 ```go
@@ -187,6 +213,20 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Hostname` | `string` | The host that answered the job, or the host of the key that a request with no job wrote. |
 | `Steps`    | `[]Step` | The calls, in the order that the method made them.                                       |
 
+### AuditSink
+
+| Field         | Type        | Description                                                                                           |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `Backlog`     | `int`       | The entries of the audit stream that the sink did not take yet.                                       |
+| `DeliveredAt` | `time.Time` | When the sink took its last delivery. Absent before its first.                                        |
+| `Destination` | `string`    | Where the sink sends, from its type, with no secret and no query, such as the URL of a webhook.       |
+| `Error`       | `string`    | The error of the last delivery to the sink that failed. Absent when none failed.                      |
+| `ErrorAt`     | `time.Time` | When the last delivery to the sink failed. Absent when none failed.                                   |
+| `Name`        | `string`    | The name of the sink, from controller.audit.sinks.                                                    |
+| `Position`    | `int`       | The seq of the last entry of the audit stream that the sink took, 0 before its first.                 |
+| `Reconciler`  | `string`    | The reconciler of the sink, audit-sink-<name>, which osapi client reconciler get shows with its loop. |
+| `Type`        | `string`    | The type of the sink: webhook, syslog, otlp, or the type of an extension, such as acme.relay.         |
+
 ### ExportAuditResponse
 
 | Field   | Type           | Description                                         |
@@ -203,6 +243,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `ResultCounts` | `map[string]int` | The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items. |
 | `TotalItems`   | `int`            | The number of audit entries that match each filter.                                                                                                              |
 | `Writes`       | `int`            | The number of requests that change something (each method but GET) that match each filter but writes.                                                            |
+
+### SinksResponse
+
+| Field        | Type          | Description                                                      |
+| ------------ | ------------- | ---------------------------------------------------------------- |
+| `Items`      | `[]AuditSink` | Each sink of controller.audit.sinks, in the order of the config. |
+| `TotalItems` | `int`         | The number of sinks.                                             |
 
 ### Step
 

@@ -418,6 +418,7 @@ const (
 	OperationIDGetAuditExport           OperationID = "GetAuditExport"
 	OperationIDGetAuditLogByID          OperationID = "GetAuditLogByID"
 	OperationIDGetAuditLogs             OperationID = "GetAuditLogs"
+	OperationIDGetAuditSinks            OperationID = "GetAuditSinks"
 	OperationIDGetBuildSignature        OperationID = "GetBuildSignature"
 	OperationIDGetCatalog               OperationID = "GetCatalog"
 	OperationIDGetCluster               OperationID = "GetCluster"
