@@ -40,7 +40,9 @@ const Tick = "tick"
 
 // The limits of a definition.
 const (
-	minEvery    = time.Second
+	minEvery = time.Second
+	// minResync is also the bound of the reconcilers.resync key of each
+	// process: the rule min_duration=1m of config.Reconcilers.
 	minResync   = time.Minute
 	minDeadline = time.Second
 )

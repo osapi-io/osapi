@@ -81,7 +81,7 @@ func (s *Server) StartLoops(
 			s.nc.Refusal,
 		).Check
 	}
-	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	//nolint:errcheck // the rule min_duration of the key makes it a duration
 	resync, _ := time.ParseDuration(s.cfg.Reconcilers.Resync)
 	loops, err := newManagerFn(reconciler.Config{
 		Resync:  resync,

@@ -361,6 +361,18 @@ func init() {
 		return err == nil && d > 0
 	}))
 
+	// min_duration=D validates a Go duration of D or more, for an interval
+	// whose shorter value costs more than it gives, such as a resync.
+	register(instance.RegisterValidation("min_duration", func(fl validator.FieldLevel) bool {
+		least, err := time.ParseDuration(fl.Param())
+		if err != nil {
+			return false
+		}
+		d, err := time.ParseDuration(fl.Field().String())
+
+		return err == nil && d >= least
+	}))
+
 	// file_mode validates a file permission mode as three or four octal digits,
 	// which is what a provider can actually apply. An unparsable mode used to
 	// become 0644 further down, quietly granting more than was asked for.
@@ -655,7 +667,7 @@ func init() {
 	// resolves, a known fact key, a duration that a
 	// parser reads, or a length that is config. The spec shows the type.
 	for _, tag := range []string{
-		"valid_target", "go_duration", "positive_duration",
+		"valid_target", "go_duration", "positive_duration", "min_duration",
 		"signing_key", "no_problem",
 	} {
 		rule.Register(tag, rule.None)
@@ -798,6 +810,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"%q is not a duration of more than zero, such as 1h",
 			fe.Value(),
 		)
+	},
+	"min_duration": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a duration of %s or more", fe.Value(), fe.Param())
 	},
 	"file_mode": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

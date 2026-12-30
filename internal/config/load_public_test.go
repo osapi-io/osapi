@@ -588,6 +588,17 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			want: []config.Problem{{Rule: config.RuleValue, Key: "agent.consumer.max_waiting"}},
 		},
 		{
+			name: "when the resync of the reconcilers of a process is under one minute it is a problem",
+			data: "controller: {reconcilers: {resync: 1s}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "controller.reconcilers.resync"},
+			},
+		},
+		{
+			name: "when the resync of the reconcilers of a process is one minute there are no problems",
+			data: "agent: {reconcilers: {resync: 1m}}\n",
+		},
+		{
 			name: "when the data is not YAML it is one problem",
 			data: "agent: [\n",
 			want: []config.Problem{{Rule: config.RuleParse}},

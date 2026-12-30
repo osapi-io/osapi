@@ -33,8 +33,10 @@ import (
 )
 
 // ConfigSuite checks the config file of osapi on the binary of the suite:
-// a key that osapi does not have stops a command, and each value that the
-// code waits on has its default in the config.
+// config validate refuses a key that osapi does not have and a value that
+// breaks its rule, a command takes a file with a key that osapi does not
+// have, and each value that the code waits on has its default in the
+// config.
 type ConfigSuite struct {
 	suite.Suite
 }
@@ -58,7 +60,7 @@ func (s *ConfigSuite) osapi(
 	return exitOf(runTimed(cmd), &stdout, &stderr)
 }
 
-func (s *ConfigSuite) TestUnknownKey() {
+func (s *ConfigSuite) TestFile() {
 	tests := []struct {
 		name         string
 		file         string
@@ -83,6 +85,15 @@ func (s *ConfigSuite) TestUnknownKey() {
 			args: []string{"client", "health"},
 			validateFunc: func(_ int, out string) {
 				s.NotContains(out, "osapi has no key")
+			},
+		},
+		{
+			name: "when the file has a resync of the reconcilers under one minute, config validate names it",
+			file: "controller:\n  reconcilers:\n    resync: 1s\n",
+			args: []string{"config", "validate", "--json"},
+			validateFunc: func(code int, out string) {
+				s.Equal(1, code)
+				s.Contains(out, `"key":"controller.reconcilers.resync"`)
 			},
 		},
 		{

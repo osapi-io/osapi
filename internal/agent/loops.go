@@ -76,7 +76,7 @@ func (a *Agent) startLoops(
 	}
 	err := reconciler.Provide(reconciler.Lookup(agentfacts.Reconciler.Name()),
 		func() agentfacts.Deps { return agentfacts.Deps{Collect: a.collectFacts} })
-	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	//nolint:errcheck // the rule min_duration of the key makes it a duration
 	resync, _ := time.ParseDuration(a.appConfig.Agent.Reconcilers.Resync)
 	loops, merr := newManagerFn(reconciler.Config{
 		Resync:      resync,

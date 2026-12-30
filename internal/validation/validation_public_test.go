@@ -1034,6 +1034,56 @@ func (s *ValidationPublicTestSuite) TestPositiveDuration() {
 	}
 }
 
+func (s *ValidationPublicTestSuite) TestMinDuration() {
+	tests := []struct {
+		name  string
+		field string
+		tag   string
+		want  bool
+		hint  string
+	}{
+		{
+			name:  "when a duration of the bound passes",
+			field: "1m",
+			tag:   "min_duration=1m",
+			want:  true,
+		},
+		{
+			name:  "when a duration above the bound passes",
+			field: "10m",
+			tag:   "min_duration=1m",
+			want:  true,
+		},
+		{
+			name:  "when a duration under the bound fails",
+			field: "1s",
+			tag:   "min_duration=1m",
+			hint:  `"1s" is not a duration of 1m or more`,
+		},
+		{
+			name:  "when text that is no duration fails",
+			field: "7d",
+			tag:   "min_duration=1m",
+			hint:  `"7d" is not a duration of 1m or more`,
+		},
+		{
+			name:  "when the bound is no duration, each value fails",
+			field: "10m",
+			tag:   "min_duration=x",
+			hint:  `"10m" is not a duration of x or more`,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			msg, ok := validation.Var(context.Background(), tt.field, tt.tag)
+
+			s.Equal(tt.want, ok)
+			s.Contains(msg, tt.hint)
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestPackageVersion() {
 	for version, want := range map[string]bool{
 		"8.5.0-2ubuntu10":  true,

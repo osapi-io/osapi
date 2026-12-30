@@ -212,7 +212,7 @@ func newReconcilers(
 	}
 	defs := slices.DeleteFunc(reconciler.All(),
 		func(d *reconciler.Definition) bool { return off[d] })
-	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	//nolint:errcheck // the rule min_duration of the key makes it a duration
 	resync, _ := time.ParseDuration(cfg.Controller.Reconcilers.Resync)
 
 	return newManagerFn(reconciler.Config{

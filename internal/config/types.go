@@ -434,7 +434,7 @@ type Controller struct {
 type Reconcilers struct {
 	// Resync puts each key that a reconciler saw in its queue again at this
 	// interval, so that a missed event does not stay missed.
-	Resync string `mapstructure:"resync" validate:"positive_duration" doc:"How often a reconciler whose definition sets no Resync puts each key that it saw in its queue again, so that a missed event does not stay missed, as a Go duration of one minute or more."`
+	Resync string `mapstructure:"resync" validate:"min_duration=1m" doc:"How often a reconciler whose definition sets no Resync puts each key that it saw in its queue again, so that a missed event does not stay missed, as a Go duration of one minute or more."`
 	// Workers is how many keys a reconciler reconciles at the same time.
 	Workers int `mapstructure:"workers" validate:"min=1" doc:"How many keys a reconciler whose definition sets no Workers reconciles at the same time."`
 }
