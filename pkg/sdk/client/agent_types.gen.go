@@ -149,6 +149,12 @@ type AgentInfo struct {
 	// agent did not sign has none.
 	Labels map[string]string `json:"labels,omitempty"`
 
+	// The conditions of the resource limits that hold now on the host:
+	// LimitsDiffer and LimitsNear of the agent and of each controller and NATS
+	// server on it. The Limits chip of the Agents page lists each host that has
+	// one.
+	LimitConditions []LimitCondition `json:"limit_conditions,omitempty"`
+
 	// Limits is the property limits.
 	Limits HostLimits `json:"limits,omitzero"`
 
@@ -307,6 +313,18 @@ type JoinResponse struct {
 	// The controller's public signing key, with its suite ID, in base64, which the
 	// agent keeps and checks each job with.
 	ControllerPublicKey string `json:"controller_public_key"`
+}
+
+// LimitCondition is the LimitCondition of the spec.
+type LimitCondition struct {
+	// The component that has the condition: agent, controller or nats.
+	Component string `json:"component"`
+
+	// Why the condition holds, as the component reports it.
+	Reason string `json:"reason,omitempty"`
+
+	// A condition that an agent or a component evaluates.
+	Type types.ConditionType `json:"type"`
 }
 
 // LimitDirective is the LimitDirective of the spec.

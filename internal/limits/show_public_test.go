@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/provider/gohaitest"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ShowPublicTestSuite struct {
@@ -192,6 +193,53 @@ func (s *ShowPublicTestSuite) TestShow() {
 				agent = agentLimits
 			}
 			tt.validateFunc(limits.Show(agent, components, tt.machineID, tt.cg(), tt.serviceMgr))
+		})
+	}
+}
+
+func (s *ShowPublicTestSuite) TestHostConditions() {
+	near := job.Condition{Type: types.ConditionLimitsNear, Status: true, Reason: "MemoryHigh"}
+	differs := job.Condition{Type: types.ConditionLimitsDiffer, Status: true, Reason: "CPUWeight"}
+	tests := []struct {
+		name         string
+		agent        []job.Condition
+		components   []job.ComponentRegistration
+		machineID    string
+		validateFunc func([]limits.HostCondition)
+	}{
+		{
+			name: "when the agent and a NATS server on the host hold a condition of the limits, each is in the list",
+			agent: []job.Condition{
+				differs,
+				{Type: types.ConditionHighLoad, Status: true},
+				{Type: types.ConditionLimitsNear, Status: false},
+			},
+			components: []job.ComponentRegistration{
+				{Type: "nats", MachineID: "m-1", Conditions: []job.Condition{near}},
+				{Type: "controller", MachineID: "m-2", Conditions: []job.Condition{near}},
+			},
+			machineID: "m-1",
+			validateFunc: func(got []limits.HostCondition) {
+				s.Equal([]limits.HostCondition{
+					{Component: "agent", Type: types.ConditionLimitsDiffer, Reason: "CPUWeight"},
+					{Component: "nats", Type: types.ConditionLimitsNear, Reason: "MemoryHigh"},
+				}, got)
+			},
+		},
+		{
+			name: "when the agent has no machine ID, no component is on its host",
+			components: []job.ComponentRegistration{
+				{Type: "nats", Conditions: []job.Condition{near}},
+			},
+			validateFunc: func(got []limits.HostCondition) {
+				s.Nil(got)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(limits.HostConditions(tt.agent, tt.components, tt.machineID))
 		})
 	}
 }

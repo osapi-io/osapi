@@ -148,8 +148,11 @@ osapi client agent get --hostname web-01 --json
   its directives and `reason`. It has no `no_effect`, `slice` or `pressure`.
 
 The agent reads these facts with its other facts, each `agent.facts.interval`.
-The Agents page has a Limits chip, which lists the hosts with `LimitsDiffer` or
-`LimitsNear`.
+Each host of `osapi client agent list --json` has `limit_conditions`: each
+`LimitsDiffer` and `LimitsNear` that holds on the host, of its agent and of each
+controller and NATS server on it, with the component. The Agents page has a
+Limits chip, which lists the hosts with one. Thus a host whose NATS nears a cap
+is in the list, also when its agent has no such condition.
 
 ## A component near a cap
 

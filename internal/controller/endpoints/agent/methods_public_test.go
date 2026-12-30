@@ -537,6 +537,42 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when NATS nears a cap on the host of an agent, the host has the condition in limit_conditions",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{MachineID: "m-1", Hostname: "web-01", Conditions: []job.Condition{
+						{Type: types.ConditionLimitsDiffer, Status: false},
+						{Type: types.ConditionHighLoad, Status: true},
+					}},
+					{MachineID: "m-2", Hostname: "web-02"},
+				}, nil)
+				s.components = []job.ComponentRegistration{
+					{Type: "nats", MachineID: "m-1", Conditions: []job.Condition{
+						{Type: types.ConditionLimitsNear, Status: true, Reason: "MemoryHigh"},
+					}},
+				}
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 2)
+				s.Equal([]limits.HostCondition{
+					{Component: "nats", Type: types.ConditionLimitsNear, Reason: "MemoryHigh"},
+				}, got.Items[0].LimitConditions)
+				s.Nil(got.Items[1].LimitConditions)
+			},
+		},
+		{
+			name: "when the components cannot be read, the error is returned",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				s.componentsErr = errBoom
+			},
+			validateFunc: func(_ agent.ListAgentsResponse, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "list the components of the hosts")
+			},
+		},
+		{
 			name: "when the registry cannot be read, the error is returned",
 			setup: func() {
 				s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, errBoom)
@@ -823,7 +859,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 			setup: func() {
 				s.components = []job.ComponentRegistration{
-					{Type: "controller", MachineID: "m-9", Limits: []job.Limit{
+					{Type: "controller", MachineID: "m-9", Conditions: []job.Condition{
+						{Type: types.ConditionLimitsDiffer, Status: true, Reason: "CPUWeight"},
+					}, Limits: []job.Limit{
 						{
 							Unit:      "osapi-controller.service",
 							Directive: "CPUWeight",
@@ -856,6 +894,13 @@ func (s *MethodsPublicTestSuite) TestGet() {
 						Directive: "CPUWeight", Set: "100", Read: "100",
 					},
 				}, got.Limits.Directives)
+				s.Equal([]limits.HostCondition{
+					{
+						Component: "controller",
+						Type:      types.ConditionLimitsDiffer,
+						Reason:    "CPUWeight",
+					},
+				}, got.LimitConditions)
 			},
 		},
 		{
@@ -1298,6 +1343,7 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.jobs = mocks.NewMockJobs(s.ctrl)
 		s.jobs.EXPECT().ListAgents(gomock.Any()).
 			Return([]job.AgentInfo{{MachineID: "m-1", Hostname: "server1", ConfigVersion: 2}}, nil)
+		s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil)
 		s.jobs.EXPECT().
 			GetAgentConfig(gomock.Any(), "m-1", "server1").
 			Return(job.AgentConfig{Version: 3}, nil)

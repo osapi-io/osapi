@@ -13,27 +13,23 @@ import { useHealth } from "@/hooks/use-health";
 import { useTLS } from "@/hooks/use-tls";
 import { formatAgeSince, shortVersion } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
-import { AgentState, ConditionType, type AgentInfo } from "@/sdk/gen/schemas";
+import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
 
 const VIEW_KEY = "osapi.agents.view";
 const dash = <span className="text-text-muted">-</span>;
 
-// limitTypes are the conditions of the limits of a host, which the Limits
-// chip lists: a directive that systemd does not apply, and a cap that a
-// component nears.
-const limitTypes: string[] = [
-  ConditionType.LimitsDiffer,
-  ConditionType.LimitsNear,
-];
+// hasLimitCondition is whether a component on the host of a, its agent, a
+// controller or a NATS server, holds a condition of the limits. The API
+// gives them in limit_conditions.
 const hasLimitCondition = (a: AgentInfo) =>
-  (a.conditions ?? []).some((c) => limitTypes.includes(c.type));
+  (a.limit_conditions ?? []).length > 0;
 
 /**
  * Agents is the agents of the fleet, as osapi client agent list prints
  * them: a table, which scales to many hosts, or cards, kept in local
  * storage. A chip for each state, with its count, sets ?status=, and a
  * label sets ?label=. The Limits chip sets ?limits=1: the hosts with a
- * condition of the limits, from the conditions of the API. Admission has
+ * condition of the limits, from limit_conditions of the API. Admission has
  * the hosts that ask to join.
  */
 export function Agents() {

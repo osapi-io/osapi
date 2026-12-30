@@ -26,11 +26,11 @@ void mock.module(sdk, () => ({
           version: "v1.4.0",
           build: "release v1.4.0",
           extension_count: "2",
-          conditions: [
+          limit_conditions: [
             {
+              component: "nats",
               type: "LimitsNear",
               reason: "osapi-nats.service: RSS 950 bytes is 95% of MemoryHigh",
-              last_transition_time: "2026-12-29T10:00:00Z",
             },
           ],
         },
@@ -127,7 +127,7 @@ describe("Agents", () => {
     expect(hosts()).toEqual(["web-02"]);
   });
 
-  test("the Limits chip lists the hosts with a condition of the limits, in the URL", async () => {
+  test("the Limits chip lists a host whose NATS nears a cap, from limit_conditions, in the URL", async () => {
     allowed = ["GetAgents"];
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Limits (1)" }));

@@ -29,6 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Host is the resource limits of the components of one host, with the use
@@ -81,6 +82,49 @@ type Pressure struct {
 	SomeAvg10 float64  `json:"some_avg10"           doc:"The percent of the last 10 seconds in which at least one task stalled on the resource."                                      example:"0.5"    label:"Some 10s"`
 	SomeAvg60 float64  `json:"some_avg60"           doc:"The percent of the last 60 seconds in which at least one task stalled on the resource."                                      example:"0.2"    label:"Some 60s"`
 	FullAvg60 *float64 `json:"full_avg60,omitempty" doc:"The percent of the last 60 seconds in which each task that was not idle stalled. A kernel before 5.13 has none for the CPU." example:"0.1"    label:"Full 60s"`
+}
+
+// HostCondition is a condition of the limits that holds now on a host, with
+// the component that has it.
+type HostCondition struct {
+	_ struct{} `schema:"LimitCondition"`
+
+	Component string              `json:"component"        doc:"The component that has the condition: agent, controller or nats." example:"nats"`
+	Type      types.ConditionType `json:"type"             doc:"LimitsDiffer or LimitsNear."                                      example:"LimitsNear"`
+	Reason    string              `json:"reason,omitempty" doc:"Why the condition holds, as the component reports it."`
+}
+
+// HostConditions is each condition of the limits, LimitsDiffer and
+// LimitsNear, that holds now on the host with the machine ID machineID: of
+// its agent, whose conditions are agent, then of each component of
+// components on the host. The API gives them, so a list of the hosts finds
+// a host whose NATS nears a cap, which the conditions of its agent do not
+// have (ADR 0030).
+func HostConditions(
+	agent []job.Condition,
+	components []job.ComponentRegistration,
+	machineID string,
+) []HostCondition {
+	var out []HostCondition
+	add := func(component string, conds []job.Condition) {
+		for _, c := range conds {
+			if c.Status &&
+				(c.Type == types.ConditionLimitsDiffer || c.Type == types.ConditionLimitsNear) {
+				out = append(
+					out,
+					HostCondition{Component: component, Type: c.Type, Reason: c.Reason},
+				)
+			}
+		}
+	}
+	add("agent", agent)
+	for _, c := range components {
+		if machineID != "" && c.MachineID == machineID {
+			add(c.Type, c.Conditions)
+		}
+	}
+
+	return out
 }
 
 // componentOf is the component of a unit of osapi: broker for

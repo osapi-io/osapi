@@ -60,6 +60,10 @@ func List(
 		return ListAgentsResponse{}, err
 	}
 	reached := reaches(agents, in.Target)
+	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return ListAgentsResponse{}, fmt.Errorf("list the components of the hosts: %w", err)
+	}
 
 	spec, read := storedSpec(ctx, d)
 	infos := make([]Info, 0, len(agents))
@@ -68,8 +72,11 @@ func List(
 			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
-		infos = append(infos, withOwners(
-			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read))
+		info := withOwners(
+			withController(ctx, d, buildAgentInfo(&agents[i]), agents[i].Extensions), spec, read)
+		info.LimitConditions = limits.HostConditions(
+			agents[i].Conditions, components, agents[i].MachineID)
+		infos = append(infos, info)
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
@@ -138,6 +145,7 @@ func withLimits(
 		return Info{}, fmt.Errorf("list the components of the host: %w", err)
 	}
 	info.Limits = limits.Show(a.Limits, components, a.MachineID, a.Cgroup, a.ServiceMgr)
+	info.LimitConditions = limits.HostConditions(a.Conditions, components, a.MachineID)
 
 	return info, nil
 }
