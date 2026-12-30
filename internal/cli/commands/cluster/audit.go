@@ -39,36 +39,55 @@ import (
 
 // keptFile is the file of the audit entries of the runs of this computer
 // that wait for the controller of their cluster, in the directory of the
-// config file of the CLI.
+// cluster file, beside the config of the CLI that apply writes. The person
+// who runs osapi can write there, also when the osapi config file is in
+// /etc/osapi.
 const keptFile = "osapi-cluster.audit"
 
 // maxSummary is the longest summary that the controller takes in an entry
 // of a run.
 const maxSummary = 2048
 
+// dirKey is the key of the directory of the cluster file of a run in the
+// context of its entry.
+type dirKey struct{}
+
+// withDir is ctx with dir, the directory of the cluster file of the run,
+// where Keep keeps the entry.
+func withDir(
+	ctx context.Context,
+	dir string,
+) context.Context {
+	return context.WithValue(ctx, dirKey{}, dir)
+}
+
 // Keep is the audit.Recorder of the runs of this computer: it adds the
-// entry to osapi-cluster.audit in the directory of file, with the mode
-// 0600, until a run gives it to the controller of its cluster. A file that
-// does not parse goes to osapi-cluster.audit.bad.
+// entry to osapi-cluster.audit in the directory of the cluster file of the
+// run, with the mode 0600, until a run gives it to the controller of its
+// cluster. A file that does not parse goes to osapi-cluster.audit.bad.
 func Keep(
 	vfs avfs.VFS,
-	file func() string,
 ) audit.Recorder {
 	return func(ctx context.Context, e audit.Entry) error {
-		path := keptPath(file)
+		dir, ok := ctx.Value(dirKey{}).(string)
+		if !ok {
+			return errors.New("the run gave no directory of its cluster file")
+		}
+		path := filepath.Join(dir, keptFile)
 
 		return writeKept(ctx, vfs, path, append(readKept(ctx, vfs, path), e))
 	}
 }
 
-// record keeps, with d.Audit, the entry of action on the cluster of f, as
-// the user of this computer: the machine, the version of osapi, the hosts,
-// and the error of a run that failed. The error holds no secret. A nil
-// d.Audit keeps nothing.
+// record keeps, with d.Audit, the entry of action on the cluster of f in
+// dir, the directory of the cluster file, as the user of this computer:
+// the machine, the version of osapi, the hosts, and the error of a run that
+// failed. The error holds no secret. A nil d.Audit keeps nothing.
 func record(
 	ctx context.Context,
 	d Deps,
 	action types.LocalAction,
+	dir string,
 	f File,
 	failed error,
 ) {
@@ -76,7 +95,7 @@ func record(
 		return
 	}
 	// The run made its change, so its entry is kept also after ctx ended.
-	ctx = context.WithoutCancel(ctx)
+	ctx = withDir(context.WithoutCancel(ctx), dir)
 	machine, err := d.Hostname()
 	if err != nil {
 		machine = "unknown"
@@ -95,14 +114,15 @@ func record(
 	audit.RecordLocal(ctx, d.Audit, string(action), f.URL, summary)
 }
 
-// send gives each kept entry of url to c, the client of the controller of
-// url, and keeps each entry of a different cluster and each one that c does
-// not take. A nil c, a controller that did not answer, keeps each entry. It
+// send gives each kept entry of url in dir, the directory of the cluster
+// file, to c, the client of the controller of url, and keeps each entry of
+// a different cluster and each one that c does not take. A nil c, a controller that did not answer, keeps each entry. It
 // waits at most storedWait, also after ctx ended: the run made its change.
 func send(
 	ctx context.Context,
 	d Deps,
 	c *client.Client,
+	dir string,
 	url string,
 ) {
 	if c == nil {
@@ -110,7 +130,7 @@ func send(
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storedWait)
 	defer cancel()
-	path := keptPath(d.File)
+	path := filepath.Join(dir, keptFile)
 	kept := readKept(ctx, d.FS, path)
 	if len(kept) == 0 {
 		return
@@ -146,14 +166,6 @@ func send(
 			slog.String("subsystem", "cluster"), slog.String("path", path),
 			slog.String("error", err.Error()))
 	}
-}
-
-// keptPath is the file of the kept entries, beside the config file of the
-// CLI.
-func keptPath(
-	file func() string,
-) string {
-	return filepath.Join(filepath.Dir(file()), keptFile)
 }
 
 // readKept is the entries of the file at path, or none when there is no

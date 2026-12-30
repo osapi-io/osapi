@@ -155,6 +155,12 @@ check() {
         case "$audit" in *"$seed"*) fail "the audit log has a key of NATS" ;; esac
     done
 
+    echo "== the controller has the entry of the apply, which the run kept beside its file"
+    jq -se '[.. | objects | select(.action? == "cluster.apply")] | length > 0' <<< "$audit" > /dev/null ||
+        fail "the audit log has no cluster.apply"
+    test ! -e "$CLUSTER_DIR/osapi-cluster.audit" || fail "the controller did not take the kept entry"
+    test ! -e /etc/osapi/osapi-cluster.audit || fail "the run kept its entry in /etc/osapi"
+
     echo "== a second apply changes nothing"
     before=$(starts) spec=$(osapi client cluster get --json | jq -S .spec)
     "$CLUSTER_DIR/osapi-v1.0.0" cluster apply --file "$CLUSTER_DIR/cluster.yaml" > /dev/null

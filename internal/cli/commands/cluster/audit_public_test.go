@@ -46,12 +46,12 @@ import (
 // clusterURL is the URL of the cluster of the entries of the tests.
 const clusterURL = "https://controller.example.com:8080"
 
-// osapiFile is the config file of the CLI of the tests; the kept entries
-// are beside it.
-const osapiFile = "/home/ops/.config/osapi/osapi.yaml"
+// clusterDir is the directory of the cluster file of the tests; the kept
+// entries are in it.
+const clusterDir = "/home/ops/cluster"
 
 // keptPath is the file of the kept entries of the tests.
-const keptPath = "/home/ops/.config/osapi/osapi-cluster.audit"
+const keptPath = "/home/ops/cluster/osapi-cluster.audit"
 
 type AuditPublicTestSuite struct {
 	suite.Suite
@@ -75,10 +75,10 @@ func (s *AuditPublicTestSuite) kept(
 	return out
 }
 
-// fileVFS is a file system with the directory of the config of the CLI.
+// fileVFS is a file system with the directory of the cluster file.
 func (s *AuditPublicTestSuite) fileVFS() avfs.VFS {
 	vfs := memfs.New()
-	s.Require().NoError(vfs.MkdirAll("/home/ops/.config/osapi", 0o700))
+	s.Require().NoError(vfs.MkdirAll(clusterDir, 0o700))
 
 	return vfs
 }
@@ -87,7 +87,9 @@ func (s *AuditPublicTestSuite) TestKeep() {
 	tests := []struct {
 		name string
 		// before is the content of the file before the keep; "" is no file.
-		before       string
+		before string
+		// noDir is a run that gives no directory of its cluster file.
+		noDir        bool
 		validateFunc func(vfs avfs.VFS, err error)
 	}{
 		{
@@ -124,6 +126,15 @@ func (s *AuditPublicTestSuite) TestKeep() {
 				s.Equal("not json", string(bad))
 			},
 		},
+		{
+			name:  "when the run gives no directory of its cluster file, it keeps nothing",
+			noDir: true,
+			validateFunc: func(vfs avfs.VFS, err error) {
+				s.EqualError(err, "the run gave no directory of its cluster file")
+				_, serr := vfs.Stat(keptPath)
+				s.Error(serr)
+			},
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -131,9 +142,12 @@ func (s *AuditPublicTestSuite) TestKeep() {
 			if tc.before != "" {
 				s.Require().NoError(avfs.WriteFile(vfs, keptPath, []byte(tc.before), 0o600))
 			}
-			keep := cluster.Keep(vfs, func() string { return osapiFile })
+			ctx := cluster.WithDir(context.Background(), clusterDir)
+			if tc.noDir {
+				ctx = context.Background()
+			}
 
-			tc.validateFunc(vfs, keep(context.Background(), audit.Entry{ID: "e2", User: "ops"}))
+			tc.validateFunc(vfs, cluster.Keep(vfs)(ctx, audit.Entry{ID: "e2", User: "ops"}))
 		})
 	}
 }
@@ -232,7 +246,7 @@ func (s *AuditPublicTestSuite) TestRecord() {
 				d.Audit = w.Write
 			}
 
-			cluster.Record(context.Background(), d, tc.action, file, tc.failed)
+			cluster.Record(context.Background(), d, tc.action, clusterDir, file, tc.failed)
 
 			tc.validateFunc(entry)
 		})
@@ -358,9 +372,9 @@ func (s *AuditPublicTestSuite) TestSend() {
 			if tc.fail != 0 {
 				fsys = failing(vfs, tc.fail)
 			}
-			d := cluster.Deps{FS: fsys, File: func() string { return osapiFile }}
+			d := cluster.Deps{FS: fsys}
 
-			cluster.Send(context.Background(), d, c, clusterURL)
+			cluster.Send(context.Background(), d, c, clusterDir, clusterURL)
 
 			tc.validateFunc(s.kept(vfs), got)
 		})

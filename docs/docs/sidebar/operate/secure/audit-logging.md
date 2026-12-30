@@ -162,16 +162,16 @@ has an `actor`, the kind of who made the change, an `action` and a `target`. Its
 
 `osapi cluster apply` and `osapi cluster reset` run on the computer of a person,
 not on a host of the cluster, so the run keeps its entry in
-`osapi-cluster.audit`, beside the osapi config file, with the mode 0600. An
-apply gives the entry to the controller at its end, with `POST /api/audit/local`
-and the admin token of the run. A reset gives it before it removes a host, and
-gives a second entry, with 500 and the error, when the reset of a host fails.
-When the controller does not answer, the entry stays in the file, and the next
-run that reaches the controller gives it. The log then also has the entry of the
-request, with the subject of the token. `osapi uninstall` writes its entry
-before it stops the controller and NATS, and a second entry, with 500 and the
-error, when the removal fails. A host with no controller has no audit log, and
-the command logs a warning.
+`osapi-cluster.audit`, beside the cluster file, with the mode 0600. An apply
+gives the entry to the controller at its end, with `POST /api/audit/local` and
+the admin token of the run. A reset gives it before it removes a host, and gives
+a second entry, with 500 and the error, when the reset of a host fails. When the
+controller does not answer, the entry stays in the file, and the next run that
+reaches the controller gives it. The log then also has the entry of the request,
+with the subject of the token. `osapi uninstall` writes its entry before it
+stops the controller and NATS, and a second entry, with 500 and the error, when
+the removal fails. A host with no controller has no audit log, and the command
+logs a warning.
 
 The target of `cert.create` is the name of the certificate, as
 `osapi pki cert list` shows it, such as `nats-metrics`. The summary of
