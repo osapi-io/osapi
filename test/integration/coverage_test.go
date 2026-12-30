@@ -27,6 +27,7 @@ package integration_test
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -92,7 +93,7 @@ func (r suiteRun) runsTest(
 func readRuns() ([]suiteRun, error) {
 	f, err := os.Open(filepath.Join(repoRootDir(), "test", "integration", "runs.txt"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open the runs: %w", err)
 	}
 	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
