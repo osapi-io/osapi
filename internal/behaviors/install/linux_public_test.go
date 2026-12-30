@@ -231,7 +231,9 @@ type (
 		name string
 		host host
 		// executable, when set, replaces the path of the binary that runs.
-		executable   func() (string, error)
+		executable func() (string, error)
+		// spansFunc, when set, gets the spans that the uninstall ended.
+		spansFunc    func(spans []sdktrace.ReadOnlySpan)
 		in           install.DeleteInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -2158,6 +2160,10 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host:   host{files: withConfig, ping: "0 10", selinux: "on", fs: module},
 			policy: func() (string, error) { return longModule, nil },
 			in:     install.UpdateInput{Components: agent, Binary: bin},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				s.Contains(byName(spans)["file.write"],
+					attribute.String("file.path", install.PolicyFile))
+			},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.has(got, "semodule-i:"+install.StageDir+"/osapi.cil")
@@ -2441,10 +2447,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory"}, 255, nil)
 			},
 			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
-				names := map[string][]attribute.KeyValue{}
-				for _, sp := range spans {
-					names[sp.Name()] = append(names[sp.Name()], sp.Attributes()...)
-				}
+				names := byName(spans)
 				s.Contains(names["install.verify"], attribute.StringSlice("osapi.install.units",
 					[]string{
 						"osapi.slice", "osapi-work.slice", "osapi-privileged.socket",
@@ -2808,6 +2811,18 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			tc.validateFunc(r, got, err)
 		})
 	}
+}
+
+// byName is the attributes of spans, by the name of each span.
+func byName(
+	spans []sdktrace.ReadOnlySpan,
+) map[string][]attribute.KeyValue {
+	names := map[string][]attribute.KeyValue{}
+	for _, sp := range spans {
+		names[sp.Name()] = append(names[sp.Name()], sp.Attributes()...)
+	}
+
+	return names
 }
 
 // keepsFiles checks that no record of an install holds a file that the
@@ -3731,6 +3746,10 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 				files: map[string]string{install.PolicyFile: "(module)\n"},
 			},
 			in: install.DeleteInput{Components: []install.Part{install.Agent}},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				s.Contains(byName(spans)["file.remove"],
+					attribute.String("file.path", install.PolicyFile))
+			},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.has(got, "semodule-r:osapi")
@@ -3880,9 +3899,16 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			if tc.executable != nil {
 				install.SetExecutable(tc.executable)
 			}
+			spans := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(previous)
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Delete, p,
 				tc.in)
+			if tc.spansFunc != nil {
+				tc.spansFunc(spans.Ended())
+			}
 			tc.validateFunc(r, got, err)
 		})
 	}

@@ -190,7 +190,7 @@ func (r *run) unselinux(
 		}
 	}
 	r.step("selinux", methodDelete, securitypolicy.Module, loaded)
-	err = r.l.fs.Remove(PolicyFile)
+	err = atomicfile.Remove(ctx, r.l.fs, PolicyFile)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove %s: %w", PolicyFile, err)
 	}
