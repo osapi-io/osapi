@@ -60,14 +60,15 @@ func Destination(
 	return destination(raw)
 }
 
-// Secret is the value of ref, as a sink type reads it through its Env, with
-// resolve as the vaults.
+// Secret is the value of ref, as a sink whose config block is block reads
+// it through its Env, with resolve as the vaults.
 func Secret(
 	ctx context.Context,
 	resolve config.Resolver,
+	block map[string]any,
 	ref string,
 ) ([]byte, error) {
 	r := &Runner{opts: Options{Resolve: resolve}}
 
-	return r.secret(ctx, ref)
+	return r.secretOf(config.AuditSink{Name: "hook", Config: block})(ctx, ref)
 }

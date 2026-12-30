@@ -70,6 +70,8 @@ type Env struct {
 	// Secret reads the value of a reference, secret://<vault>/<key>,
 	// through the signer. A sink reads it for each batch, so a new value
 	// takes effect at the next batch.
+	// It reads only a reference that the config block of the sink names,
+	// and refuses each other.
 	Secret func(ctx context.Context, ref string) ([]byte, error)
 }
 

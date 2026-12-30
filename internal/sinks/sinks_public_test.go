@@ -391,23 +391,40 @@ func (s *SinksPublicTestSuite) TestNew() {
 
 func (s *SinksPublicTestSuite) TestSecret() {
 	tests := []struct {
-		name    string
+		name string
+		// block is the config block of the sink that reads ref.
+		block   map[string]any
 		ref     string
 		want    string
 		wantErr string
 	}{
 		{
-			name: "when the reference names a key of a vault it is the value",
-			ref:  hookRef,
-			want: hookKey,
+			name:  "when the reference names a key of a vault it is the value",
+			block: map[string]any{"secret": hookRef},
+			ref:   hookRef,
+			want:  hookKey,
+		},
+		{
+			name:  "when the config names the reference in a list, the sink can read it",
+			block: map[string]any{"headers": []any{"plain", map[string]any{"x": hookRef}}},
+			ref:   hookRef,
+			want:  hookKey,
+		},
+		{
+			name:    "when the config does not name the reference, the sink cannot read it",
+			block:   map[string]any{"secret": hookRef},
+			ref:     "secret://default/other",
+			wantErr: "the audit sink hook reads only the secrets that its config names",
 		},
 		{
 			name:    "when the value is not a reference the error does not show it",
+			block:   map[string]any{"secret": "hunter2"},
 			ref:     "hunter2",
 			wantErr: "the secret is not a reference, secret://<vault>/<key>",
 		},
 		{
 			name:    "when the reference does not parse it says so",
+			block:   map[string]any{"secret": "secret://default"},
 			ref:     "secret://default",
 			wantErr: "secret://default: a reference is secret://<vault>/<key>",
 		},
@@ -415,7 +432,7 @@ func (s *SinksPublicTestSuite) TestSecret() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got, err := sinks.Secret(context.Background(), resolveHook, tt.ref)
+			got, err := sinks.Secret(context.Background(), resolveHook, tt.block, tt.ref)
 			if tt.wantErr != "" {
 				s.Require().Error(err)
 				s.Contains(err.Error(), tt.wantErr)

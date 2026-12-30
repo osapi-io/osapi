@@ -1745,7 +1745,7 @@ func Packages() []PackageSpec {
 			Kind: "type",
 			Name: "Entry",
 		}, {
-			Decl: "type Env struct {\n\t// Name is the name of the sink in controller.audit.sinks.\n\tName string\n\t// Hostname is the host of the controller.\n\tHostname string\n\t// Secret reads the value of a reference, secret://<vault>/<key>. Read\n\t// it for each batch, so a new value takes effect at the next batch, and\n\t// put it in no error.\n\tSecret func(ctx context.Context, ref string) ([]byte, error)\n}",
+			Decl: "type Env struct {\n\t// Name is the name of the sink in controller.audit.sinks.\n\tName string\n\t// Hostname is the host of the controller.\n\tHostname string\n\t// Secret reads the value of a reference, secret://<vault>/<key>. Read\n\t// it for each batch, so a new value takes effect at the next batch, and\n\t// put it in no error.\n\t// It reads only a reference that the config block of the sink names,\n\t// and refuses each other.\n\tSecret func(ctx context.Context, ref string) ([]byte, error)\n}",
 			Doc:  "Env is what osapi gives a type when it opens a sink.",
 			Kind: "type",
 			Name: "Env",

@@ -323,7 +323,10 @@ func (r *Runner) sinkOf(
 	if errs := t.Check(cfg); len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
-	out, err := t.Open(cfg, sink.Env{Name: spec.Name, Hostname: r.opts.Hostname, Secret: r.secret})
+	out, err := t.Open(
+		cfg,
+		sink.Env{Name: spec.Name, Hostname: r.opts.Hostname, Secret: r.secretOf(spec)},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -332,6 +335,54 @@ func (r *Runner) sinkOf(
 		name: spec.Name, typ: spec.Type, destination: out.Destination,
 		start: spec.Start, actions: spec.Actions, send: out.Send,
 	}, nil
+}
+
+// secretOf is the Secret of the Env of the sink spec: the value of a
+// reference that the config block of spec names. A sink reads no other
+// secret, so an extension sink cannot read the other secrets of the
+// controller.
+func (r *Runner) secretOf(
+	spec config.AuditSink,
+) func(ctx context.Context, ref string) ([]byte, error) {
+	refs := references(spec.Config)
+
+	return func(ctx context.Context, ref string) ([]byte, error) {
+		if vault.IsReference(ref) && !refs[ref] {
+			return nil, fmt.Errorf(
+				"the audit sink %s reads only the secrets that its config names", spec.Name,
+			)
+		}
+
+		return r.secret(ctx, ref)
+	}
+}
+
+// references is each secret reference, secret://<vault>/<key>, of the
+// config block v of a sink, at each depth.
+func references(
+	v any,
+) map[string]bool {
+	out := map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch t := v.(type) {
+		case string:
+			if vault.IsReference(t) {
+				out[t] = true
+			}
+		case map[string]any:
+			for _, e := range t {
+				walk(e)
+			}
+		case []any:
+			for _, e := range t {
+				walk(e)
+			}
+		}
+	}
+	walk(v)
+
+	return out
 }
 
 // secret is the value of the reference ref, from its vault. A value that
