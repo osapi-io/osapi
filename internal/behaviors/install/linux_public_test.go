@@ -2437,6 +2437,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
+			// Each row sees only what its own install deployed.
+			clear(deployed)
 			install.SetWaitFor(0)
 			if tc.policy != nil {
 				install.SetPolicyText(tc.policy)
