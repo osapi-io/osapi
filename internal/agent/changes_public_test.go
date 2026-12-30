@@ -340,10 +340,11 @@ func (s *AgentPublicTestSuite) TestNoteWorkloads() {
 		{
 			name: "a read of the units with an error is no comparison",
 			reads: []read{
-				killed(),
+				killed(), killed("osapi-app"),
 				{unitsErr: errors.New("refused"), containers: killed().containers},
-				killed(),
+				killed("osapi-app"),
 			},
+			want: []string{"oom_killed: unit osapi-app.service"},
 		},
 		{
 			name:     "a host with no provider of docker compares the units",
