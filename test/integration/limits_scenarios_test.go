@@ -23,7 +23,8 @@ package integration_test
 // limitsScenarios read the limits of a host in agent get (ADR 0050): the
 // directives of each component, the use of osapi.slice and the pressure of
 // the host, from its cgroup facts. A host with no cgroups, such as macOS,
-// has a reason and no table.
+// has a reason and no table. A step with a skipIf has no checks, because
+// the run reads the skip only when the checks of its step hold.
 func limitsScenarios() []scenario {
 	return []scenario{
 		{
@@ -36,9 +37,13 @@ func limitsScenarios() []scenario {
 					capture: map[string]string{"agent": "items[state=Ready].hostname"},
 				},
 				{
-					name:   "a host with no cgroups has the reason, not a table",
+					name:   "the limits do not apply on the host",
 					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					skipIf: &check{path: "limits.applies", op: "==", want: "true"},
+				},
+				{
+					name: "a host with no cgroups has the reason, not a table",
+					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					checks: []check{
 						{path: "limits.reason", op: "nonempty"},
 						{path: "limits.directives", op: "absent"},
@@ -56,20 +61,19 @@ func limitsScenarios() []scenario {
 					capture: map[string]string{"agent": "items[state=Ready].hostname"},
 				},
 				{
-					name:   "the limits apply, with the cgroup version and the version of systemd",
+					name:   "the agent reports the cgroup facts of the host",
 					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
-					skipIf: &check{path: "limits.applies", op: "==", want: "false"},
+					skipIf: &check{path: "limits.cgroup_version", op: "absent"},
+				},
+				{
+					name: "the limits apply, with the cgroup version and the version of systemd",
+					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					checks: []check{
+						{path: "limits.applies", op: "==", want: "true"},
 						{path: "limits.cgroup_version", op: "nonempty"},
 						{path: "limits.systemd_version", op: "nonempty"},
 						{path: "limits.reason", op: "absent"},
 					},
-				},
-				{
-					name:   "osapi.slice has its tasks, from pids.current",
-					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
-					skipIf: &check{path: "limits.slice", op: "absent"},
-					checks: []check{{path: "limits.slice.tasks", op: "nonempty"}},
 				},
 				{
 					name: "the cgroup facts are fact keys of one value, which a reference takes",
@@ -80,6 +84,16 @@ func limitsScenarios() []scenario {
 						{path: "items[key=systemd.version].reference", op: "==", want: "true"},
 						{path: "items[key=systemd.version].type", op: "==", want: "int"},
 					},
+				},
+				{
+					name:   "the host has osapi.slice",
+					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					skipIf: &check{path: "limits.slice", op: "absent"},
+				},
+				{
+					name:   "osapi.slice has its tasks, from pids.current",
+					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					checks: []check{{path: "limits.slice.tasks", op: "nonempty"}},
 				},
 			},
 		},
