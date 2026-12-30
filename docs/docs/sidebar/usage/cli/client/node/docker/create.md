@@ -79,7 +79,7 @@ A container with resource limits, which docker inspect shows, on one host:
 $ osapi client node docker create --target web-01 --name osapitest --image alpine:3.20 --command sleep --command 300 --limits-memory 512M --limits-memory-reservation 256M --limits-cpus 1.5 --limits-cpu-weight 200 --limits-tasks 64 --limits-io-weight 50
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mID                                                                [0m[38;2;10;143;176mLIMITS[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  512M 256M 1.5 200 64 50
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight…
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -90,8 +90,8 @@ On each host, where one cannot run it:
 $ osapi client node docker create --target _all --name osapitest --image alpine:3.20 --command sleep --command 300 --limits-memory 512M --limits-memory-reservation 256M --limits-cpus 1.5 --limits-cpu-weight 200 --limits-tasks 64 --limits-io-weight 50
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mID                                                                [0m[38;2;10;143;176mLIMITS[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  512M 256M 1.5 200 64 50
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  512M 256M 1.5 200 64 50
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight…
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapitest[0m  [38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7[0m  memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight…
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 

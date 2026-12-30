@@ -3672,36 +3672,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -3961,36 +3967,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -4162,36 +4174,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -4310,14 +4328,14 @@
               "changed",
               "osapitest",
               "3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ],
             [
               "web-02",
               "changed",
               "osapitest",
               "3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ]
           ],
           "errors": [
@@ -4421,36 +4439,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -4603,36 +4627,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -4785,36 +4815,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -13611,36 +13647,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -13786,36 +13828,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -13919,36 +13967,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -14276,13 +14330,13 @@
               "web-01",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ],
             [
               "web-02",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ]
           ],
           "errors": [
@@ -14377,36 +14431,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -14626,13 +14686,13 @@
               "web-01",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ],
             [
               "web-02",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ]
           ],
           "errors": [
@@ -14694,13 +14754,13 @@
               "web-01",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ],
             [
               "web-02",
               "changed",
               "osapitest",
-              "512M 256M 1.5 200 64 50"
+              "memory=512M memory_reservation=256M cpus=1.5 cpu_weight=200 tasks=64 io_weight=50"
             ]
           ],
           "errors": [
@@ -14795,36 +14855,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -14999,36 +15065,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
@@ -15349,36 +15421,42 @@
               "name": "memory",
               "label": "Memory",
               "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "prefix": "memory=",
               "kind": "value"
             },
             {
               "name": "memory_reservation",
               "label": "Memory reservation",
               "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "prefix": "memory_reservation=",
               "kind": "value"
             },
             {
               "name": "cpus",
               "label": "Cpus",
               "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "prefix": "cpus=",
               "kind": "value"
             },
             {
               "name": "cpu_weight",
               "label": "CPU weight",
               "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "cpu_weight=",
               "kind": "value"
             },
             {
               "name": "tasks",
               "label": "Tasks",
               "doc": "The most processes and threads",
+              "prefix": "tasks=",
               "kind": "value"
             },
             {
               "name": "io_weight",
               "label": "Io weight",
               "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "prefix": "io_weight=",
               "kind": "value"
             }
           ]
