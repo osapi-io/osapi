@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { DockerCreateRequestEnv } from './dockerCreateRequestEnv';
+import type { Limits } from './limits';
 
 export interface DockerCreateRequest {
   /** Start the container once it is created */
@@ -27,6 +28,7 @@ export interface DockerCreateRequest {
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$
      */
   image: string;
+  limits?: Limits;
   /**
      * The container's name
      * @maxLength 255

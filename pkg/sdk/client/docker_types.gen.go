@@ -28,6 +28,9 @@ type DockerEntry struct {
 	// The image it runs.
 	Image string `json:"image,omitempty"`
 
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
+
 	// The mounts, source:destination, with :ro when read only.
 	Mounts []string `json:"mounts,omitempty"`
 
@@ -36,6 +39,10 @@ type DockerEntry struct {
 
 	// The networks, with the container's address and gateway on each.
 	Networks []string `json:"networks,omitempty"`
+
+	// Whether the kernel stopped it because it used more memory than it can have
+	// (an OOM kill), the last time that it stopped.
+	OomKilled bool `json:"oom_killed,omitempty"`
 
 	// The published ports, host:port->container port.
 	Ports []string `json:"ports,omitempty"`
@@ -99,6 +106,9 @@ type DockerResult struct {
 
 	// The container's full ID, for create.
 	ID string `json:"id,omitempty"`
+
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
 
 	// The container.
 	Name string `json:"name,omitempty"`

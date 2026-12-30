@@ -234,10 +234,12 @@ func (c *cli) Create(
 	if err != nil {
 		return Result{}, err
 	}
-	made, err := behavior.Escalate[CreateStepResult](ctx, c.h, Name, "create", CreateStepInput{
+	step := CreateStepInput{
 		Name: in.Name, Image: in.Image, HostName: in.HostName, DNS: in.DNS,
 		Ports: in.Ports, Volumes: in.Volumes, Command: in.Command, Env: file,
-	})
+	}
+	dockerLimits(&step, in.Limits)
+	made, err := behavior.Escalate[CreateStepResult](ctx, c.h, Name, "create", step)
 	if err != nil {
 		return Result{}, err
 	}
@@ -251,7 +253,80 @@ func (c *cli) Create(
 		}
 	}
 
-	return Result{Name: in.Name, ID: made.ID, Changed: true}, nil
+	return Result{Name: in.Name, ID: made.ID, Changed: true, Limits: in.Limits}, nil
+}
+
+// dockerLimits sets the values of the flags of docker create in step that
+// set l: --memory, --memory-reservation, --cpus, --cpu-shares, --pids-limit
+// and --blkio-weight. docker takes a weight of the CPU as CPU shares and of
+// the disks as a blkio weight, of cgroup v1, so each weight converts as
+// systemd converts it there: 100 is 1024 shares, and 500 of blkio, from 10
+// to 1000.
+func dockerLimits(
+	step *CreateStepInput,
+	l types.Limits,
+) {
+	count := func(n int) string {
+		if n <= 0 {
+			return ""
+		}
+
+		return strconv.Itoa(n)
+	}
+	step.Memory = l.Memory
+	step.MemoryReservation = l.MemoryReservation
+	step.CPUs = l.CPUs
+	if l.CPUWeight > 0 {
+		step.CPUShares = count(max(2, l.CPUWeight*1024/100))
+	}
+	step.PidsLimit = count(l.Tasks)
+	if l.IOWeight > 0 {
+		step.BlkioWeight = count(min(1000, max(10, l.IOWeight*5)))
+	}
+}
+
+// limits are the limits of a container that gohai read from its HostConfig,
+// in the units that a create takes: the inverse of dockerLimits.
+func limits(
+	r *gohaidocker.Resources,
+) types.Limits {
+	if r == nil {
+		return types.Limits{}
+	}
+	l := types.Limits{
+		Memory:            size(r.Memory),
+		MemoryReservation: size(r.MemoryReservation),
+		Tasks:             int(r.PidsLimit),
+		IOWeight:          (r.BlkioWeight + 2) / 5,
+	}
+	if r.NanoCPUs > 0 {
+		l.CPUs = strconv.FormatFloat(float64(r.NanoCPUs)/1e9, 'f', -1, 64)
+	}
+	if r.CPUShares > 0 {
+		l.CPUWeight = int((r.CPUShares*100 + 512) / 1024)
+	}
+
+	return l
+}
+
+// size is n bytes as a size of a limit, with the largest of K, M, G and T
+// that divides it, such as 512M, or "" for 0.
+func size(
+	n int64,
+) string {
+	if n <= 0 {
+		return ""
+	}
+	unit := ""
+	for _, u := range []string{"K", "M", "G", "T"} {
+		if n%1024 != 0 {
+			break
+		}
+		n /= 1024
+		unit = u
+	}
+
+	return strconv.FormatInt(n, 10) + unit
 }
 
 // Delete removes the container, also one that runs, as docker rm -f does.
@@ -384,6 +459,7 @@ func entry(
 	e := Entry{
 		ID: g.ID, Name: g.Name, Image: g.Image, State: g.State, Summary: g.Status,
 		Created: g.Created, Health: g.Health, EnvNames: g.EnvNames,
+		Limits: limits(g.Resources), OOMKilled: g.OOMKilled,
 	}
 	for _, p := range g.Ports {
 		if p.HostPort == "" {

@@ -45,15 +45,15 @@ The Docker containers of the host. `osapi dsl behavior get --name docker` and
 
 ### Types (7)
 
-| NAME                     | INPUT                                                                                                        | OUTPUT                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| [list](#method-list)     | ListInput &#123; state &#125;                                                                                | \[]Entry &#123; id, name, image, state, summary, created, health, ports, mounts, networks, env_names &#125; |
-| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                | Entry &#123; id, name, image, state, summary, created, health, ports, mounts, networks, env_names &#125;    |
-| [create](#method-create) | CreateInput &#123; name\*, image\*, container_hostname, dns, command, env, ports, volumes, auto_start &#125; | Result &#123; name, id, changed &#125;                                                                      |
-| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                                             | Result &#123; name, id, changed &#125;                                                                      |
-| [start](#method-start)   | StartInput &#123; name\* &#125;                                                                              | Result &#123; name, id, changed &#125;                                                                      |
-| [stop](#method-stop)     | StopInput &#123; name\*, timeout &#125;                                                                      | Result &#123; name, id, changed &#125;                                                                      |
-| [exec](#method-exec)     | ExecInput &#123; name\*, command\*, env, working_dir &#125;                                                  | ExecResult &#123; stdout, stderr, exit_code, changed &#125;                                                 |
+| NAME                     | INPUT                                                                                                                | OUTPUT                                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [list](#method-list)     | ListInput &#123; state &#125;                                                                                        | \[]Entry &#123; id, name, image, state, summary, created, health, ports, mounts, networks, env_names, limits, oom_killed &#125; |
+| [get](#method-get)       | GetInput &#123; name\* &#125;                                                                                        | Entry &#123; id, name, image, state, summary, created, health, ports, mounts, networks, env_names, limits, oom_killed &#125;    |
+| [create](#method-create) | CreateInput &#123; name\*, image\*, container_hostname, dns, command, env, ports, volumes, auto_start, limits &#125; | Result &#123; name, id, changed, limits &#125;                                                                                  |
+| [delete](#method-delete) | DeleteInput &#123; name\* &#125;                                                                                     | Result &#123; name, id, changed, limits &#125;                                                                                  |
+| [start](#method-start)   | StartInput &#123; name\* &#125;                                                                                      | Result &#123; name, id, changed, limits &#125;                                                                                  |
+| [stop](#method-stop)     | StopInput &#123; name\*, timeout &#125;                                                                              | Result &#123; name, id, changed, limits &#125;                                                                                  |
+| [exec](#method-exec)     | ExecInput &#123; name\*, command\*, env, working_dir &#125;                                                          | ExecResult &#123; stdout, stderr, exit_code, changed &#125;                                                                     |
 
 ### Settings (0)
 
@@ -67,7 +67,7 @@ None. Declare them with behavior.Config.
 | Child spans     | exec docker                                                                                                     |
 | Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                       |
 | Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed |
-| Recorded inputs | name (get, create, delete, start, stop, exec)                                                                   |
+| Recorded inputs | name (get, create, delete, start, stop, exec), limits (create)                                                  |
 
 ## Method list
 
@@ -90,28 +90,30 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | -------------------------- | ----------------------------------------------------------------------- |
 | state | string | no       | one of running stopped all | Only the containers in this state: running, stopped or all, the default |
 
-### Output (11)
+### Output (13)
 
-| FIELD     | TYPE   | DESCRIPTION                                                                      |
-| --------- | ------ | -------------------------------------------------------------------------------- |
-| id        | string | The container's full ID                                                          |
-| name      | string | The container's name                                                             |
-| image     | string | The image it runs                                                                |
-| state     | string | running, exited, created, paused or restarting                                   |
-| summary   | string | What docker says of its state, such as Up 2 minutes                              |
-| created   | string | When it was created, RFC 3339                                                    |
-| health    | string | The state of its health check: healthy, unhealthy or starting; empty without one |
-| ports     | array  | The published ports, host:port-&gt;container port                                |
-| mounts    | array  | The mounts, source:destination, with :ro when read only                          |
-| networks  | array  | The networks, with the container's address and gateway on each                   |
-| env_names | array  | The names of its environment variables; osapi never reads their values           |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                             |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| id         | string  | The container's full ID                                                                                                 |
+| name       | string  | The container's name                                                                                                    |
+| image      | string  | The image it runs                                                                                                       |
+| state      | string  | running, exited, created, paused or restarting                                                                          |
+| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                     |
+| created    | string  | When it was created, RFC 3339                                                                                           |
+| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                        |
+| ports      | array   | The published ports, host:port-&gt;container port                                                                       |
+| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                 |
+| networks   | array   | The networks, with the container's address and gateway on each                                                          |
+| env_names  | array   | The names of its environment variables; osapi never reads their values                                                  |
+| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                              |
+| oom_killed | boolean | Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped |
 
 ### Examples (2)
 
-| EXAMPLE                 | INPUT         | OUTPUT                                                                                                                                                                                                                                                                                                                      |
-| ----------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A host with a container | (none)        | \[created=2026-11-22T10:00:00Z, env_names=\[PATH APP_TOKEN], id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, image=alpine:3.20, mounts=\[/srv/data:/data:ro], name=osapitest, networks=\[bridge 198.51.100.2 via 198.51.100.1], ports=\[0.0.0.0:8080-&gt;80/tcp], state=running, summary=Up 2 minutes] |
-| Only the stopped ones   | state=stopped |                                                                                                                                                                                                                                                                                                                             |
+| EXAMPLE                 | INPUT         | OUTPUT                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A host with a container | (none)        | \[created=2026-11-22T10:00:00Z, env_names=\[PATH APP_TOKEN], id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, image=alpine:3.20, limits=map\[], mounts=\[/srv/data:/data:ro], name=osapitest, networks=\[bridge 198.51.100.2 via 198.51.100.1], oom_killed=false, ports=\[0.0.0.0:8080-&gt;80/tcp], state=running, summary=Up 2 minutes] |
+| Only the stopped ones   | state=stopped |                                                                                                                                                                                                                                                                                                                                                              |
 
 ## Method get
 
@@ -134,27 +136,29 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | ------------------------------------------------------- | -------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9_.-]\*$, max length 255 | The container's name or ID |
 
-### Output (11)
+### Output (13)
 
-| FIELD     | TYPE   | DESCRIPTION                                                                      |
-| --------- | ------ | -------------------------------------------------------------------------------- |
-| id        | string | The container's full ID                                                          |
-| name      | string | The container's name                                                             |
-| image     | string | The image it runs                                                                |
-| state     | string | running, exited, created, paused or restarting                                   |
-| summary   | string | What docker says of its state, such as Up 2 minutes                              |
-| created   | string | When it was created, RFC 3339                                                    |
-| health    | string | The state of its health check: healthy, unhealthy or starting; empty without one |
-| ports     | array  | The published ports, host:port-&gt;container port                                |
-| mounts    | array  | The mounts, source:destination, with :ro when read only                          |
-| networks  | array  | The networks, with the container's address and gateway on each                   |
-| env_names | array  | The names of its environment variables; osapi never reads their values           |
+| FIELD      | TYPE    | DESCRIPTION                                                                                                             |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| id         | string  | The container's full ID                                                                                                 |
+| name       | string  | The container's name                                                                                                    |
+| image      | string  | The image it runs                                                                                                       |
+| state      | string  | running, exited, created, paused or restarting                                                                          |
+| summary    | string  | What docker says of its state, such as Up 2 minutes                                                                     |
+| created    | string  | When it was created, RFC 3339                                                                                           |
+| health     | string  | The state of its health check: healthy, unhealthy or starting; empty without one                                        |
+| ports      | array   | The published ports, host:port-&gt;container port                                                                       |
+| mounts     | array   | The mounts, source:destination, with :ro when read only                                                                 |
+| networks   | array   | The networks, with the container's address and gateway on each                                                          |
+| env_names  | array   | The names of its environment variables; osapi never reads their values                                                  |
+| limits     | object  | Its resource limits, from the HostConfig of docker inspect                                                              |
+| oom_killed | boolean | Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped |
 
 ### Examples (1)
 
-| EXAMPLE     | INPUT          | OUTPUT                                                                                                                                                                                                                                                                                                                   | NOT LIVE                                                                                   |
-| ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| A container | name=osapitest | id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=\[0.0.0.0:8080-&gt;80/tcp], mounts=\[/srv/data:/data:ro], networks=\[bridge 198.51.100.2 via 198.51.100.1], env_names=\[PATH APP_TOKEN] | the container is the one that the docker write examples make, and their reads back read it |
+| EXAMPLE     | INPUT          | OUTPUT                                                                                                                                                                                                                                                                                                                                                    | NOT LIVE                                                                                   |
+| ----------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A container | name=osapitest | id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=\[0.0.0.0:8080-&gt;80/tcp], mounts=\[/srv/data:/data:ro], networks=\[bridge 198.51.100.2 via 198.51.100.1], env_names=\[PATH APP_TOKEN], limits=map\[], oom_killed=false | the container is the one that the docker write examples make, and their reads back read it |
 
 ## Method create
 
@@ -171,7 +175,7 @@ None. Declare them with behavior.Config.
 | Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-### Input (9)
+### Input (10)
 
 | FIELD              | TYPE    | REQUIRED | CONSTRAINTS                                                | DESCRIPTION                                                                                                                                     |
 | ------------------ | ------- | -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,21 +188,24 @@ None. Declare them with behavior.Config.
 | ports              | array   | no       |                                                            | The published ports, each host:container, such as 8080:80                                                                                       |
 | volumes            | array   | no       |                                                            | The bind mounts, each host:container, such as /srv/data:/data                                                                                   |
 | auto_start         | boolean | no       |                                                            | Start the container once it is created                                                                                                          |
+| limits             | object  | no       |                                                            | The resource limits of the container, which docker create sets; none when empty                                                                 |
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                         |
-| ------- | ------- | ----------------------------------- |
-| name    | string  | The container                       |
-| id      | string  | The container's full ID, for create |
-| changed | boolean | Whether the host changed            |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The container                                      |
+| id      | string  | The container's full ID, for create                |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits that create gave the container |
 
-### Examples (2)
+### Examples (3)
 
-| EXAMPLE                       | INPUT                                                   | OUTPUT                                                                                             |
-| ----------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Create a container            | name=osapitest, image=alpine:3.20, command=\[sleep 300] | name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true  |
-| A container that the host has | name=osapitest, image=alpine:3.20, command=\[sleep 300] | name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=false |
+| EXAMPLE                                                      | INPUT                                                                                                                                                   | OUTPUT                                                                                                                                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a container                                           | name=osapitest, image=alpine:3.20, command=\[sleep 300]                                                                                                 | name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true                                                                                                 |
+| A container with resource limits, which docker inspect shows | name=osapitest, image=alpine:3.20, command=\[sleep 300], limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] | name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true, limits=map\[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64] |
+| A container that the host has                                | name=osapitest, image=alpine:3.20, command=\[sleep 300]                                                                                                 | name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=false                                                                                                |
 
 ## Method delete
 
@@ -221,13 +228,14 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | ------------------------------------------------------- | -------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9_.-]\*$, max length 255 | The container's name or ID |
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                         |
-| ------- | ------- | ----------------------------------- |
-| name    | string  | The container                       |
-| id      | string  | The container's full ID, for create |
-| changed | boolean | Whether the host changed            |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The container                                      |
+| id      | string  | The container's full ID, for create                |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits that create gave the container |
 
 ### Examples (2)
 
@@ -257,13 +265,14 @@ None. Declare them with behavior.Config.
 | ----- | ------ | -------- | ------------------------------------------------------- | -------------------------- |
 | name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9_.-]\*$, max length 255 | The container's name or ID |
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                         |
-| ------- | ------- | ----------------------------------- |
-| name    | string  | The container                       |
-| id      | string  | The container's full ID, for create |
-| changed | boolean | Whether the host changed            |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The container                                      |
+| id      | string  | The container's full ID, for create                |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits that create gave the container |
 
 ### Examples (2)
 
@@ -294,13 +303,14 @@ None. Declare them with behavior.Config.
 | name    | string  | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9_.-]\*$, max length 255 | The container's name or ID                                      |
 | timeout | integer | no       | min 0, max 300                                          | Seconds to wait before docker kills it; docker's default when 0 |
 
-### Output (3)
+### Output (4)
 
-| FIELD   | TYPE    | DESCRIPTION                         |
-| ------- | ------- | ----------------------------------- |
-| name    | string  | The container                       |
-| id      | string  | The container's full ID, for create |
-| changed | boolean | Whether the host changed            |
+| FIELD   | TYPE    | DESCRIPTION                                        |
+| ------- | ------- | -------------------------------------------------- |
+| name    | string  | The container                                      |
+| id      | string  | The container's full ID, for create                |
+| changed | boolean | Whether the host changed                           |
+| limits  | object  | The resource limits that create gave the container |
 
 ### Examples (2)
 

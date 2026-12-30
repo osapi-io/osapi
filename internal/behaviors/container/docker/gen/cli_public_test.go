@@ -60,6 +60,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A container with resource limits, which docker inspect shows\" is run",
+			args: []string{"node", "docker", "create", "--target", "server1", "--name", "osapitest", "--image", "alpine:3.20", "--command", "sleep", "--command", "300", "--limits-memory", "512M", "--limits-memory-reservation", "256M", "--limits-cpus", "1.5", "--limits-cpu-weight", "200", "--limits-tasks", "64", "--limits-io-weight", "50"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/docker",
+				Body:   "{\"name\":\"osapitest\",\"image\":\"alpine:3.20\",\"command\":[\"sleep\",\"300\"],\"limits\":{\"memory\":\"512M\",\"memory_reservation\":\"256M\",\"cpus\":\"1.5\",\"cpu_weight\":200,\"tasks\":64,\"io_weight\":50}}",
+			},
+		},
+		{
 			name: "when the example \"A container that the host has\" is run",
 			args: []string{"node", "docker", "create", "--target", "server1", "--name", "osapitest", "--image", "alpine:3.20", "--command", "sleep", "--command", "300"},
 			want: commandtest.Request{

@@ -20215,6 +20215,8 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,image_ref,max=512
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The container's name
           maxLength: 255
@@ -20301,6 +20303,8 @@ components:
         image:
           description: The image it runs
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         mounts:
           description: The mounts, source:destination, with :ro when read only
           items:
@@ -20314,6 +20318,9 @@ components:
           items:
             type: string
           type: array
+        oom_killed:
+          description: Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped
+          type: boolean
         ports:
           description: The published ports, host:port->container port
           items:
@@ -20437,6 +20444,8 @@ components:
         id:
           description: The container's full ID, for create
           type: string
+        limits:
+          $ref: '#/components/schemas/Limits'
         name:
           description: The container
           type: string
@@ -20487,6 +20496,47 @@ components:
           type: array
       required:
         - results
+      type: object
+    Limits:
+      properties:
+        cpu_weight:
+          description: The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100
+          maximum: 10000
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=10000
+        cpus:
+          description: The most CPUs, such as 1.5, with at most two decimals. It is more than 0.
+          pattern: ^[0-9]{1,4}(\.[0-9]{1,2})?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_cpus
+        io_weight:
+          description: The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100
+          maximum: 10000
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=10000
+        memory:
+          description: The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it
+          pattern: ^[1-9][0-9]*[KMGT]?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_size
+        memory_reservation:
+          description: The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits.
+          pattern: ^[1-9][0-9]*[KMGT]?$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,limit_size,limit_reserve
+        tasks:
+          description: The most processes and threads
+          minimum: 1
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1
       type: object
     FileDeleteRequest:
       properties:
@@ -22766,47 +22816,6 @@ components:
         - USR1
         - USR2
       type: string
-    Limits:
-      properties:
-        cpu_weight:
-          description: The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100
-          maximum: 10000
-          minimum: 1
-          type: integer
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=10000
-        cpus:
-          description: The most CPUs, such as 1.5, with at most two decimals. It is more than 0.
-          pattern: ^[0-9]{1,4}(\.[0-9]{1,2})?$
-          type: string
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,limit_cpus
-        io_weight:
-          description: The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100
-          maximum: 10000
-          minimum: 1
-          type: integer
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=10000
-        memory:
-          description: The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it
-          pattern: ^[1-9][0-9]*[KMGT]?$
-          type: string
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,limit_size
-        memory_reservation:
-          description: The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits.
-          pattern: ^[1-9][0-9]*[KMGT]?$
-          type: string
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,limit_size,limit_reserve
-        tasks:
-          description: The most processes and threads
-          minimum: 1
-          type: integer
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1
-      type: object
     ScheduleCollectionResponse:
       properties:
         job_id:

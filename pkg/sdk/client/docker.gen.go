@@ -104,6 +104,9 @@ type DockerCreateInput struct {
 	// not have it.
 	Image string `json:"image"`
 
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
+
 	// The container's name.
 	Name string `json:"name"`
 
