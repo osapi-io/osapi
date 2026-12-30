@@ -852,7 +852,7 @@ func SetCollectFactsNamesFn(
 // and a host with no units.
 func ResetCollectFactsFn() {
 	SetCollectFactsFn(FakeFacts)
-	SetCollectUnitsFn(noUnits)
+	ResetCollectUnitsFn()
 }
 
 // defaultCollectUnitsFn is how the agent reads the units, kept before a
@@ -871,6 +871,12 @@ func SetCollectUnitsFn(
 	fn func(ctx context.Context) (*gohai.Facts, error),
 ) {
 	collectUnitsFn = fn
+}
+
+// ResetCollectUnitsFn puts back the host with no units that agent tests
+// read: no agent test reads the units of the host it runs on.
+func ResetCollectUnitsFn() {
+	SetCollectUnitsFn(noUnits)
 }
 
 // ExportCollectUnits reads the units of this host with gohai.

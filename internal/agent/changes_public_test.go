@@ -400,7 +400,6 @@ func (s *AgentPublicTestSuite) TestCollectUnits() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			agent.SetNewGohaiFn(tt.newGohai)
-			defer agent.ResetNewGohaiFn()
 			tt.validateFunc(agent.ExportCollectUnits(context.Background()))
 		})
 	}
