@@ -173,7 +173,7 @@ var Group = command.Register(command.Define(
 				"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6",
 			},
 		}).
-		Audits(auditCopy).
+		Audits(auditCopy, auditLimits).
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop each component of osapi on this host, and remove it").

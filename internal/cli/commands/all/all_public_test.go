@@ -99,9 +99,7 @@ func (s *AllPublicTestSuite) TestAuditsTested() {
 			if len(m.AuditActions()) == 0 {
 				continue
 			}
-			fn := runtime.FuncForPC(reflect.ValueOf(m.Handler()).Pointer()).Name()
-			dir := filepath.Join("..", path.Base(fn[:strings.LastIndex(fn, ".")]))
-			expected := s.expectedActions(dir)
+			expected := s.expectedActions(handlerDir(m))
 			for _, action := range m.AuditActions() {
 				count++
 				s.Run(g.Path()+" "+m.MethodName()+": "+action, func() {
@@ -111,6 +109,47 @@ func (s *AllPublicTestSuite) TestAuditsTested() {
 		}
 	}
 	s.NotZero(count)
+}
+
+// TestAuditsDeclared holds each action that a test of a package of
+// commands expects of a mock Writer to an Audits of a method whose
+// handler is in that package. A test that calls the handler passes with
+// an action that no method declares, and Run then refuses each run of
+// the command: install recorded install.limits and declared only
+// natsauth.copy.
+func (s *AllPublicTestSuite) TestAuditsDeclared() {
+	declared := map[string]map[string]bool{}
+	for _, g := range command.All() {
+		for _, m := range g.Methods {
+			dir := handlerDir(m)
+			if declared[dir] == nil {
+				declared[dir] = map[string]bool{}
+			}
+			for _, action := range m.AuditActions() {
+				declared[dir][action] = true
+			}
+		}
+	}
+	count := 0
+	for dir := range declared {
+		for action := range s.expectedActions(dir) {
+			count++
+			s.Run(filepath.Base(dir)+": "+action, func() {
+				s.True(declared[dir][action])
+			})
+		}
+	}
+	s.NotZero(count)
+}
+
+// handlerDir is the directory, from this one, of the package of the
+// handler of m.
+func handlerDir(
+	m *command.LocalMethod,
+) string {
+	fn := runtime.FuncForPC(reflect.ValueOf(m.Handler()).Pointer()).Name()
+
+	return filepath.Join("..", path.Base(fn[:strings.LastIndex(fn, ".")]))
 }
 
 // expectedActions are the actions that the tests in dir expect of a mock
