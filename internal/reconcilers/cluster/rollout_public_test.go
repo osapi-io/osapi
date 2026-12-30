@@ -616,6 +616,55 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when another holder held the host first, its hold writes no entry again",
+			key:  canaryID,
+			setup: func() {
+				s.rollout.EXPECT().Progress(gomock.Any()).Return(
+					record(func(p *clusterspec.Progress) {
+						started(p, 0, s.clock.Add(-2*time.Minute))
+					}), uint64(1), nil)
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock.Add(-2*time.Minute))
+					ended(p, canaryID, clusterspec.HostHeld)
+				}))
+				s.agents.EXPECT().GetAgent(gomock.Any(), canaryID).Return(nil, job.ErrNotFound)
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorIs(err, reconciler.ErrEnded)
+				s.Zero(s.writes)
+				s.Empty(s.actions)
+			},
+		},
+		{
+			name: "when the end runs again after another holder ended the host, it writes no " +
+				"entry of the run that lost",
+			key: canaryID,
+			setup: func() {
+				open := record(func(p *clusterspec.Progress) { started(p, 0, s.clock) })
+				s.rollout.EXPECT().Progress(gomock.Any()).Return(open, uint64(1), nil)
+				s.rollout.EXPECT().ChangeProgress(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(
+						_ context.Context,
+						change func(*clusterspec.Progress) (bool, error),
+					) (clusterspec.Progress, error) {
+						lost := clone(open)
+						_, _ = change(&lost) //nolint:errcheck // the write lost to another one
+						won := record(func(p *clusterspec.Progress) {
+							started(p, 0, s.clock)
+							ended(p, canaryID, clusterspec.HostFailed)
+						})
+						_, err := change(&won)
+
+						return won, err
+					})
+				s.online(canaryID, errors.New("the job timed out"))
+			},
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorIs(err, reconciler.ErrEnded)
+				s.Empty(s.actions)
+			},
+		},
+		{
 			name: "when the new record does not write, it is the error",
 			key:  canaryID,
 			setup: func() {

@@ -341,8 +341,10 @@ func run(
 }
 
 // end writes state as the end of the host machineID in the record of the
-// rollout at revision, with its error, and the entries that the end makes: the hold of the host, the stop of the rollout
-// when the host passes its budget, and the end of the rollout.
+// rollout at revision, with its error, and the entries that the end makes:
+// the hold of the host, the stop of the rollout when the host passes its
+// budget, and the end of the rollout. A host that another holder ended first
+// writes no entry.
 func end(
 	ctx context.Context,
 	d Deps,
@@ -351,8 +353,10 @@ func end(
 	state clusterspec.HostState,
 	message string,
 ) error {
-	var stopped, done bool
+	var ended, stopped, done bool
 	p, err := d.Rollout.ChangeProgress(ctx, func(p *clusterspec.Progress) (bool, error) {
+		// A write that lost to another one runs again: only the last run counts.
+		ended, stopped, done = false, false, false
 		if _, ok := p.Hosts[machineID]; ok || p.Revision != revision || p.BatchOf(machineID) < 0 {
 			return false, nil
 		}
@@ -361,7 +365,7 @@ func end(
 			p.Hosts = map[string]clusterspec.HostEnd{}
 		}
 		p.Hosts[machineID] = clusterspec.HostEnd{State: state, Error: message, At: now().UTC()}
-		stopped, done = !was && p.Stopped(), p.Done()
+		ended, stopped, done = true, !was && p.Stopped(), p.Done()
 
 		return true, nil
 	})
@@ -370,7 +374,7 @@ func end(
 	}
 	target := strconv.FormatUint(revision, 10)
 	var errs []error
-	if state == clusterspec.HostHeld {
+	if ended && state == clusterspec.HostHeld {
 		errs = append(errs, write(ctx, d, "cluster.rollout.hold", machineID,
 			fmt.Sprintf("batch %d: %s", p.BatchOf(machineID)+1, message)))
 	}
