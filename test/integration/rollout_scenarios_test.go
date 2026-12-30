@@ -79,10 +79,14 @@ func rolloutScenarios() []scenario {
 			},
 			{
 				// The reconciler of the suite's own server can be paused, which
-				// ends the watch with exit 1 and the reason.
-				name:    "the watch of the spec prints its events, then its result",
-				cli:     []string{"cluster", "status", "--watch", "--json"},
-				anyExit: true,
+				// ends the watch with exit 1 and the reason. The watch has no
+				// stall, so a host of a deployment that is late and not ended,
+				// such as one that is stopped, keeps it with no end: the step
+				// runs only on the suite's own server.
+				name:      "the watch of the spec prints its events, then its result",
+				cli:       []string{"cluster", "status", "--watch", "--json"},
+				anyExit:   true,
+				ownServer: true,
 				checks: []check{
 					{path: "", op: "contains", want: `{"event":"phase","time":`},
 					{path: "", op: "contains", want: `"phase":"wait","state":"running"`},
