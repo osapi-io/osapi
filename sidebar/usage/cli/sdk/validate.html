@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Validate | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/validate"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Validate | OSAPI"><meta data-rh="true" name="description" content="Check the SDK against its rules."><meta data-rh="true" property="og:description" content="Check the SDK against its rules."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/validate"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/validate" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/validate" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Sdk","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/"},{"@type":"ListItem","position":4,"name":"Validate","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/sdk/validate"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ec8833eb.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -30,6 +30,27 @@ Fix: Add an Example to the method&#x27;s definition, and run just generate.</li>
 <li class=""><code>client</code>: Each service that client.Services lists is a field of client.Client,
 and each of its methods is a method of that field. Fix: Run just generate:
 client.Services and the client come from one run.</li>
+<li class=""><code>internal</code>: No exported name of a package of the catalog of the kit declares,
+aliases or uses a type of an internal package of osapi: in a field, a
+parameter, a result or an embedded type. An extension cannot import the type,
+and an alias puts it under the promise of the kit. Fix: Give the kit its own
+type, which holds or forwards to the internal one, as behavior.Behavior does,
+and run just generate. An alias of an internal type goes only in a package
+under runtime/, which is for generated code only.</li>
+<li class=""><code>runtime</code>: Each package of the kit is in the catalog, or is under runtime/ and
+its package doc says that it is for generated code only. The root, which holds
+the catalog, and a mocks package are in neither. The catalog has no package
+under runtime/ and no package whose doc says so. Thus an alias of an internal
+type, which rule internal fails in the catalog, is only under runtime/. Fix:
+Put a package that only generated code calls under pkg/sdk/extension/runtime/,
+and say in its package doc that it is for generated code only. Take a package
+that an author calls out of runtime/, and take those words out of its doc.
+Then run just generate.</li>
+<li class=""><code>oneof</code>: No validate oneof of a request, a config or a struct of the SDK lists
+values of a type of pkg/sdk/types: the type has the values, so they have one
+definition. Fix: Give the field the type, such as types.ExtensionKind, and the
+rule validate:&quot;enum&quot;, which reads the values of the type. Keep oneof only for
+values that no type of pkg/sdk/types has.</li>
 </ul>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi sdk validate</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples">Examples<a href="#examples" class="hash-link" aria-label="Direct link to Examples" title="Direct link to Examples" translate="no">​</a></h2>
