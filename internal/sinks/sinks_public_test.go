@@ -64,9 +64,9 @@ const (
 	state   = "state"
 )
 
-// SinkPublicTestSuite runs each row against a NATS server of its own, with
+// SinksPublicTestSuite runs each row against a NATS server of its own, with
 // the audit stream and the state bucket.
-type SinkPublicTestSuite struct {
+type SinksPublicTestSuite struct {
 	suite.Suite
 
 	url   string
@@ -83,12 +83,12 @@ var users = map[string][]string{
 	"noinfo":   {"$JS.API.CONSUMER.INFO." + stream + ".>"},
 }
 
-func TestSinkPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(SinkPublicTestSuite))
+func TestSinksPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(SinksPublicTestSuite))
 }
 
 // SetupSubTest starts the NATS server of a row.
-func (s *SinkPublicTestSuite) SetupSubTest() {
+func (s *SinksPublicTestSuite) SetupSubTest() {
 	opts := &natsserver.Options{
 		Host: "127.0.0.1", Port: -1, JetStream: true, StoreDir: s.T().TempDir(),
 	}
@@ -145,7 +145,7 @@ func (b *lockedBuffer) String() string {
 }
 
 // client is a connected client of the server of the row, as user.
-func (s *SinkPublicTestSuite) client(
+func (s *SinksPublicTestSuite) client(
 	user string,
 ) *natsclient.Client {
 	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
@@ -184,7 +184,7 @@ func pinSettings(
 
 // runner is a runner of c on the server of the row, with w as its audit
 // log, log as its log, and meter as its meter, each of which can be nil.
-func (s *SinkPublicTestSuite) runner(
+func (s *SinksPublicTestSuite) runner(
 	c config.ControllerAudit,
 	w audit.Writer,
 	log *lockedBuffer,
@@ -196,14 +196,14 @@ func (s *SinkPublicTestSuite) runner(
 // controller is a runner of c on a client of its own, as each controller has
 // one. nats-client keeps the pin of a consumer in its handle, so two runners
 // on one client share the pin.
-func (s *SinkPublicTestSuite) controller(
+func (s *SinksPublicTestSuite) controller(
 	c config.ControllerAudit,
 ) *sinks.Runner {
 	return s.runnerOn(s.client("osapi"), state, c, nil, nil, nil)
 }
 
 // runnerOn is runner with nc as its client and bucket as its state bucket.
-func (s *SinkPublicTestSuite) runnerOn(
+func (s *SinksPublicTestSuite) runnerOn(
 	nc sinks.NATS,
 	bucket string,
 	c config.ControllerAudit,
@@ -230,7 +230,7 @@ func (s *SinkPublicTestSuite) runnerOn(
 
 // publish writes n entries to the audit log, each with the target
 // cert-<i>.
-func (s *SinkPublicTestSuite) publish(
+func (s *SinksPublicTestSuite) publish(
 	n int,
 ) {
 	for i := range n {
@@ -242,7 +242,7 @@ func (s *SinkPublicTestSuite) publish(
 
 // publishAction writes n entries to the audit log, each with action and
 // the target <action>-<i>.
-func (s *SinkPublicTestSuite) publishAction(
+func (s *SinksPublicTestSuite) publishAction(
 	action string,
 	n int,
 ) {
@@ -254,7 +254,7 @@ func (s *SinkPublicTestSuite) publishAction(
 }
 
 // consumer is the config of the consumer of the sink name, or nil.
-func (s *SinkPublicTestSuite) consumer(
+func (s *SinksPublicTestSuite) consumer(
 	name string,
 ) *jetstream.ConsumerConfig {
 	info, err := s.nc.ConsumerInfo(context.Background(), stream, "sink-"+name)
@@ -277,7 +277,7 @@ func counting(
 	return out
 }
 
-func (s *SinkPublicTestSuite) TestNew() {
+func (s *SinksPublicTestSuite) TestNew() {
 	tests := []struct {
 		name    string
 		c       config.ControllerAudit
@@ -389,7 +389,7 @@ func (s *SinkPublicTestSuite) TestNew() {
 	}
 }
 
-func (s *SinkPublicTestSuite) TestSecret() {
+func (s *SinksPublicTestSuite) TestSecret() {
 	tests := []struct {
 		name    string
 		ref     string
@@ -429,7 +429,7 @@ func (s *SinkPublicTestSuite) TestSecret() {
 	}
 }
 
-func (s *SinkPublicTestSuite) TestStart() {
+func (s *SinksPublicTestSuite) TestStart() {
 	tests := []struct {
 		name string
 		// run starts what the row needs, and checks it.
@@ -1067,7 +1067,7 @@ type metricsOf struct {
 
 // sinkMetrics are the metrics of the sinks that reader collects.
 func sinkMetrics(
-	s *SinkPublicTestSuite,
+	s *SinksPublicTestSuite,
 	reader *sdkmetric.ManualReader,
 ) metricsOf {
 	var rm metricdata.ResourceMetrics
@@ -1123,7 +1123,7 @@ func withoutTime(
 
 // failures is the sum of the counter of the failures of the sinks.
 func failures(
-	s *SinkPublicTestSuite,
+	s *SinksPublicTestSuite,
 	reader *sdkmetric.ManualReader,
 ) int64 {
 	var rm metricdata.ResourceMetrics
@@ -1143,7 +1143,7 @@ func failures(
 	return sum
 }
 
-func (s *SinkPublicTestSuite) TestSteps() {
+func (s *SinksPublicTestSuite) TestSteps() {
 	tests := []struct {
 		name string
 		// run starts what the row needs, and checks it.
@@ -1261,7 +1261,7 @@ func (s *SinkPublicTestSuite) TestSteps() {
 	}
 }
 
-func (s *SinkPublicTestSuite) TestStatus() {
+func (s *SinksPublicTestSuite) TestStatus() {
 	tests := []struct {
 		name string
 		run  func()
@@ -1409,7 +1409,7 @@ func (s *SinkPublicTestSuite) TestStatus() {
 
 // backlogGauge is the backlog of the sink name in the gauge.
 func backlogGauge(
-	s *SinkPublicTestSuite,
+	s *SinksPublicTestSuite,
 	reader *sdkmetric.ManualReader,
 	name string,
 ) int64 {
@@ -1433,7 +1433,7 @@ func backlogGauge(
 	return -1
 }
 
-func (s *SinkPublicTestSuite) TestConditions() {
+func (s *SinksPublicTestSuite) TestConditions() {
 	down := func() config.AuditSink {
 		return config.AuditSink{
 			Name: "logs", Type: "syslog", Config: map[string]any{"address": closedAddress(s.T())},
@@ -1502,7 +1502,7 @@ func (s *SinkPublicTestSuite) TestConditions() {
 	}
 }
 
-func (s *SinkPublicTestSuite) TestStop() {
+func (s *SinksPublicTestSuite) TestStop() {
 	tests := []struct {
 		name string
 		run  func()
