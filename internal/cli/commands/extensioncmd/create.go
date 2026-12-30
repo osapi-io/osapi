@@ -66,7 +66,7 @@ var createName = pattern.New(`^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$`)
 var reserved = []string{
 	"c", "cmd", "context", "ctx", "d", "error", "extensiontest", "gen", "in",
 	"init", "main", "new", "reconciler", "s", "sink", "string", "suite", "tc",
-	"testing", "tests",
+	"testing", "tests", "vault",
 }
 
 // goVersion is runtime.Version, which a test replaces.

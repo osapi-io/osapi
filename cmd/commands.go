@@ -77,6 +77,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/sinkdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
+	"github.com/osapi-io/osapi/internal/cli/commands/vaultdsl"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
 	"github.com/osapi-io/osapi/internal/cli/commands/xbuildcmd"
 	"github.com/osapi-io/osapi/internal/config"
@@ -91,6 +92,7 @@ import (
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/skills"
@@ -207,6 +209,7 @@ func init() {
 	command.Provide(chain.Group, chainDeps)
 	command.Provide(reconcilerdsl.Group, reconcilerDSLDeps)
 	command.Provide(sinkdsl.Group, sinkDSLDeps)
+	command.Provide(vaultdsl.Group, vaultDSLDeps)
 	command.Provide(clidocs.Group, func() clidocs.Deps {
 		return clidocs.Deps{
 			Root:   rootCmd,
@@ -292,6 +295,7 @@ const (
 	dslReconciler = "reconciler"
 	dslCommand    = "command"
 	dslSink       = "sink"
+	dslVault      = "vault"
 )
 
 // dslPages are the DSLs of the binary as pages of the docs site, each from the
@@ -345,6 +349,15 @@ func dslPages() []clidocs.DSL {
 				"`osapi dsl sink get` describes the config block of each type. [Audit " +
 				"logging](../../operate/secure/audit-logging.md) tells how to send the log to a sink.",
 			Spec: sink.Spec,
+		},
+		{
+			Slug: dslVault, Title: "Vault DSL", Position: 8,
+			Intro: "Each part of a vault type: a backend that keeps the secrets of the fleet, " +
+				"such as the built-in nats, HashiCorp Vault, a cloud secrets manager or " +
+				"1Password. `osapi dsl vault spec get` prints the same list from this build, " +
+				"and `osapi dsl vault get` describes the config block of each type. " +
+				"[Secrets](../../operate/secure/secrets.md) tells how to use a vault.",
+			Spec: vault.DSL,
 		},
 	}
 }
@@ -434,6 +447,16 @@ func sinkDSLDeps() sinkdsl.Deps {
 		Keys:     config.SinkTypeKeys,
 		Validate: sink.Validate,
 		Spec:     func() guide.Spec { return sink.Spec },
+	}
+}
+
+// vaultDSLDeps is what the vaultdsl commands use.
+func vaultDSLDeps() vaultdsl.Deps {
+	return vaultdsl.Deps{
+		Types:    vault.Types,
+		Keys:     config.VaultTypeKeys,
+		Validate: vault.Validate,
+		Spec:     func() guide.Spec { return vault.DSL },
 	}
 }
 

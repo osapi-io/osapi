@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/extensiongen"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -100,6 +101,11 @@ func Get(
 		// A sink of the type sends the audit log off the controller, so the
 		// approval shows it.
 		out.Powers = types.ExtensionPowers{SendsAuditLog: []string{it.Name}}
+	case types.ExtensionVault:
+		// A vault of the type stores the secrets of the fleet in a backend
+		// that its sentence names, so the approval shows both.
+		t, _ := vault.Lookup(it.Name)
+		out.Powers = types.ExtensionPowers{StoresSecrets: []string{it.Name + ": " + t.Doc}}
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
@@ -213,7 +219,7 @@ func sortedPowers(
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
 		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Confined, &p.Routes,
-		&p.Permissions, &p.SendsAuditLog,
+		&p.Permissions, &p.SendsAuditLog, &p.StoresSecrets,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
 	}
@@ -268,6 +274,14 @@ func Validate(
 		case types.ExtensionSink:
 			t, _ := sink.Lookup(p.Name)
 			for _, r := range sink.Validate(t) {
+				problems = append(problems, Problem{
+					Extension: p.Name, Kind: string(p.Kind),
+					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
+				})
+			}
+		case types.ExtensionVault:
+			t, _ := vault.Lookup(p.Name)
+			for _, r := range vault.Validate(t) {
 				problems = append(problems, Problem{
 					Extension: p.Name, Kind: string(p.Kind),
 					Rule: r.Rule, Message: r.Message, Fix: r.Fix,
@@ -393,7 +407,8 @@ func Generate(
 	if len(out.Parts) == 0 {
 		return GenerateOutput{}, fmt.Errorf(
 			"the module %s registers no part of osapi: register a behavior, an endpoint "+
-				"group, a reconciler or a sink type in the init of a package of the module", module)
+				"group, a reconciler, a sink type or a vault type in the init of a package of the "+
+				"module", module)
 	}
 	xbuildStep := Step{Step: "osapi xbuild --with " + module + "=" + dir}
 	if pkgs, err = packages(ctx, r, dir); err != nil {
@@ -432,6 +447,7 @@ func partsOf(
 		{kindEndpoint, found.Groups},
 		{kindReconciler, found.Reconcilers},
 		{kindSink, found.Sinks},
+		{kindVault, found.Vaults},
 	} {
 		for _, n := range k.names {
 			out = append(out, Part{Kind: k.kind, Name: n})

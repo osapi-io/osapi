@@ -467,6 +467,9 @@ var reviewedNonSensitive = map[string]string{
 		"as one",
 	"key": "node/user's is an SSH public key, which is not a secret; " +
 		"node/sysctl's is a parameter name",
+	"stores_secrets": "the powers of an extension in its approval: the names of " +
+		"its vault types and the backend that each names, such as acme.store: " +
+		"Each secret in the store of Acme; no value of a secret",
 }
 
 // SummaryPublicTestSuite checks the audit deny list against what the

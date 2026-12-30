@@ -1540,6 +1540,67 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/endpoint",
 		Synopsis: "Package endpoint is the DSL of an osapi endpoint group: the routes of the controller that are not the methods of a behavior, such as the Cluster spec.",
 	}, {
+		Doc:  "Package vault is the kit of a vault type: a backend that keeps the\nsecrets of the fleet, such as HashiCorp Vault, a cloud secrets manager or\n1Password. The controller resolves a secret://<vault>/<key> reference\nthrough the vault that it names. A vault of controller.secrets.vaults\nnames its type and has the config block of the type. osapi gives each\nvault the limits of use, the audit entries, a span for each operation and\nthe health condition: a type only reads and writes its keys.\n\nThe built-in type nats is written with this package:\n\n\tvar Type = vault.Register(vault.Define(\n\t\t\"acme.store\", \"Each secret in the store of Acme.\",\n\t\tcheck, // func(cfg Config) error, or nil\n\t\topen,  // func(ctx context.Context, cfg Config, env vault.Env) (vault.Vault, error)\n\t))\n\nConfig is the struct of the config block. Each field has a mapstructure\nname, a doc tag and its validate rules, which osapi config validate and\nosapi cluster validate check. The name of a built-in type has no dot. The\nname of the type of an extension is <vendor>.<name>.",
+		Name: "vault",
+		Names: []NameSpec{{
+			Decl: "var ErrNotFound error",
+			Doc:  "ErrNotFound is the error of a key that the vault does not have: Get, Meta and Delete of such a key return it.",
+			Kind: "var",
+			Name: "ErrNotFound",
+		}, {
+			Decl: "func Actor(ctx context.Context) string",
+			Doc:  "Actor is who asked for the change of ctx, such as the subject of a token, or \"\" when osapi does not know. A type keeps it as the By of the key.",
+			Kind: "func",
+			Name: "Actor",
+		}, {
+			Decl: "type Env struct {\n\t// Name is the name of the vault in controller.secrets.vaults, such as\n\t// prod.\n\tName string\n\t// Store is the store of osapi on the bus. osapi gives it only to a\n\t// built-in type, whose name has no dot. A type of an extension gets nil:\n\t// it keeps each secret in its own backend, and reads only its own config\n\t// block.\n\tStore *Store\n}",
+			Doc:  "Env is what osapi gives a type when it opens a vault.",
+			Kind: "type",
+			Name: "Env",
+		}, {
+			Decl: "type Meta = types.SecretMeta",
+			Doc:  "Meta is what a vault tells about a key, without its value.",
+			Kind: "type",
+			Name: "Meta",
+		}, {
+			Decl: "type Sealer interface {\n\t// Seal encrypts value under the current key of the vault, with aad as\n\t// its additional data, and gives the ID of the key.\n\tSeal(ctx context.Context, vault string, value []byte, aad []byte) (string, []byte, error)\n\t// Open decrypts data, which the key keyID of the vault encrypted with\n\t// aad as its additional data.\n\tOpen(\n\t\tctx context.Context,\n\t\tvault string,\n\t\tkeyID string,\n\t\tdata []byte,\n\t\taad []byte,\n\t) ([]byte, error)\n}",
+			Doc:  "Sealer seals and opens the values of a vault under the key of the vault, which never leaves the signer.",
+			Kind: "type",
+			Name: "Sealer",
+		}, {
+			Decl: "type Store struct {\n\t// NATS is the connection of the controller.\n\tNATS *natsclient.Client\n\t// Bucket is the KV bucket of nats.secrets, with the namespace, such as\n\t// osapi-secrets. Empty when the config names none.\n\tBucket string\n\t// Sealer seals and opens a value under the key of a vault, which the\n\t// signer of the controller holds.\n\tSealer Sealer\n}",
+			Doc:  "Store is the store of osapi on the bus, where the built-in type nats keeps its values.",
+			Kind: "type",
+			Name: "Store",
+		}, {
+			Decl: "type Type struct {\n\t// contains filtered or unexported fields\n}",
+			Doc:  "Type is a defined vault type. Define makes one, and Register adds it to osapi.",
+			Kind: "type",
+			Name: "Type",
+		}, {
+			Decl: "func Define[C any](name string, does string, check func(cfg C) error, open func(ctx context.Context, cfg C, env Env) (Vault, error)) *Type",
+			Doc:  "Define makes a vault type with its name, a sentence that names its backend, check and open. The approval of an extension shows the sentence. check, when it is not nil, gives each problem of a config block that its struct rules cannot give, joined with errors.Join. open makes one vault from its config block. It does not wait for the backend: a backend that does not answer is a condition of the controller.",
+			Kind: "func",
+			Name: "Define",
+		}, {
+			Decl: "func Register(t *Type) *Type",
+			Doc:  "Register adds t to osapi and returns it, so that a package defines and registers its type in one statement, in init: var Type = vault.Register(vault.Define(...)) A second type with the same name stops the start of osapi with an error that names the two packages. A name with no dot from a package outside osapi also stops the start: only a built-in type has such a name.",
+			Kind: "func",
+			Name: "Register",
+		}, {
+			Decl: "func (*Type).Name() string",
+			Doc:  "Name is the name of the type, such as nats.",
+			Kind: "method",
+			Name: "Type.Name",
+		}, {
+			Decl: "type Vault interface {\n\t// Get is the value of key and its metadata. A key that is not there is\n\t// ErrNotFound.\n\tGet(ctx context.Context, key string) ([]byte, Meta, error)\n\t// Meta is the metadata of key, without its value. A key that is not\n\t// there is ErrNotFound. osapi reads a key that is not there to see that\n\t// the backend answers.\n\tMeta(ctx context.Context, key string) (Meta, error)\n\t// Put writes value as the next version of key. Actor(ctx) is who\n\t// changed it.\n\tPut(ctx context.Context, key string, value []byte) (Meta, error)\n\t// Delete deletes key. A key that is not there is ErrNotFound.\n\tDelete(ctx context.Context, key string) error\n\t// List is the metadata of each key, sorted by key. It has no value.\n\tList(ctx context.Context) ([]Meta, error)\n}",
+			Doc:  "Vault is one open vault: a store of secrets, by key. A key is 1 to 128 letters, digits, - or _, which osapi checks before it calls the vault.",
+			Kind: "type",
+			Name: "Vault",
+		}},
+		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/vault",
+		Synopsis: "Package vault is the kit of a vault type: a backend that keeps the secrets of the fleet, such as HashiCorp Vault, a cloud secrets manager or 1Password.",
+	}, {
 		Doc:  "Package extensiontest is the test kit of the extension kit of the SDK.\nCheck runs each example and each refusal of a behavior on a fake host, with\nthe provider of each platform, and fails the test with each problem. A\nbuilt-in behavior of osapi and the behavior of an extension use the same\nchecks:\n\n\tfunc TestBehavior(t *testing.T) {\n\t\textensiontest.Check(t, hello.Behavior)\n\t}\n\nThe fake host has a filesystem in memory and records each program that a\nprovider runs. Each example gives it what the host has before the example,\nand says what the example changes. A provider that does more than its\nexamples say, or less, fails.\n\nIt is a package of its own, as net/http/httptest is, so that a binary does\nnot link the code of the tests.",
 		Name: "extensiontest",
 		Names: []NameSpec{{

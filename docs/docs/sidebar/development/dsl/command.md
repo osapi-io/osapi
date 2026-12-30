@@ -769,7 +769,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ConditionType is a node or process condition that the agent evaluates, one of
 its Values. Values: MemoryPressure, HighLoad, DiskPressure, DrainStuck,
 ConsumersUnavailable, ProcessMemoryPressure, ProcessHighCPU, KeyMismatch,
-FactsIncomplete, AuditSinkBehind, LimitsDiffer, AuditBehind.
+FactsIncomplete, AuditSinkBehind, LimitsDiffer, AuditBehind, VaultUnreachable.
 
 Use: A field that takes one of these values: types.ConditionType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -815,7 +815,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 ### `types.ExtensionKind`
 
 ExtensionKind is the kind of an extension: a gohai collector, or a part of
-osapi. Values: collector, behavior, endpoint, reconciler, sink.
+osapi. Values: collector, behavior, endpoint, reconciler, sink, vault.
 
 Use: A field that takes one of these values: types.ExtensionKind with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

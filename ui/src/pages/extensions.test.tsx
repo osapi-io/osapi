@@ -74,6 +74,13 @@ const pendingEntry: ExtensionApproval = {
       kind: "sink",
       powers: { sends_audit_log: ["acme.relay"] },
     },
+    {
+      name: "acme.store",
+      kind: "vault",
+      powers: {
+        stores_secrets: ["acme.store: Each secret in the store of Acme."],
+      },
+    },
   ],
 };
 
@@ -327,6 +334,9 @@ describe("Extensions", () => {
     expect(
       within(section).getByText("Sends audit log").nextSibling?.textContent,
     ).toBe("acme.relay");
+    expect(
+      within(section).getByText("Stores secrets").nextSibling?.textContent,
+    ).toBe("acme.store: Each secret in the store of Acme.");
     expect(
       section.compareDocumentPosition(screen.getByRole("table")) &
         Node.DOCUMENT_POSITION_FOLLOWING,

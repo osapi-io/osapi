@@ -148,6 +148,43 @@ tells which algorithms, and how the binary starts in FIPS 140-3 mode.
 A password is not sealed: the controller hashes it, and the job has only the
 hash.
 
+## A vault in a different backend
+
+Each vault of `controller.secrets.vaults` has a type. osapi ships the type
+`nats`, which keeps each value sealed in the bus. A vault type of an extension
+keeps the secrets in a different backend, such as HashiCorp Vault, a cloud
+secrets manager or 1Password. Build osapi with the extension. Then give the
+vault its type and the config block of the type:
+
+```yaml
+controller:
+  secrets:
+    vaults:
+      - name: default
+        type: nats
+      - name: prod
+        type: acme.store
+        targets: [group:prod]
+        config:
+          dir: /var/lib/osapi/store
+```
+
+`osapi dsl vault list` shows each vault type of the binary.
+`osapi dsl vault get --name <type>` shows each key of the config block of a
+type, and `osapi config validate` checks the block. A reference names the vault,
+not the type, so a reference stays the same when the keys move to a different
+type.
+
+The approval of an extension with a vault type shows the power `stores_secrets`.
+A vault of the type stores and reads the secrets of the fleet in the backend
+that the type names.
+
+At each heartbeat, the controller reads the health of each vault for at most
+`controller.secrets.timeout`, 3s by default. A vault that does not answer sets
+the condition `VaultUnreachable` of the controller, with the name of the vault.
+The Health page and `osapi client health status` show it.
+`osapi client secret vault list` shows whether each vault answers.
+
 ## What comes next
 
 More parts of the secrets are in progress, in

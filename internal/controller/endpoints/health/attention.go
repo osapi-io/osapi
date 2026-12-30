@@ -83,7 +83,12 @@ func attention(
 			})
 		case len(e.Conditions) > 0:
 			conds := make([]string, 0, len(e.Conditions))
-			for _, c := range e.Conditions {
+			for i, c := range e.Conditions {
+				if i < len(e.Reasons) && e.Reasons[i] != "" {
+					conds = append(conds, string(c)+" ("+e.Reasons[i]+")")
+
+					continue
+				}
 				conds = append(conds, string(c))
 			}
 			lines = append(lines, Attention{

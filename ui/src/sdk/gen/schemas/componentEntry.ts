@@ -44,6 +44,8 @@ export interface ComponentEntry {
   nats?: NATSConnection;
   /** The sub-components that are ok, of all, such as 2/3. Absent when the component has none. */
   parts?: string;
+  /** The reason of each active condition, in the order of the conditions, such as prod does not answer in 3s. Empty for a condition with none. */
+  reasons?: string[];
   /** Component status. */
   status?: string;
   /** Component type (agent, controller, nats), or the name of a sub-component, such as api. */

@@ -36,6 +36,7 @@ const powers: [keyof ExtensionPowers, string][] = [
   ["routes", "Routes"],
   ["permissions", "Permissions"],
   ["sends_audit_log", "Sends audit log"],
+  ["stores_secrets", "Stores secrets"],
 ];
 
 /**

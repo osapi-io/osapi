@@ -611,6 +611,9 @@ func (c Config) JoinURLs() []string {
 type ControllerSecrets struct {
 	// Vaults are the vaults, each with its name, type and targets.
 	Vaults []vault.Spec `mapstructure:"vaults" validate:"dive" doc:"The vaults that a reference such as secret://default/registry-token names, each with name, type, targets and config. The signer holds the key of each vault of type nats."`
+	// Timeout is the longest that the controller waits for each vault to
+	// answer the read of its health, at each heartbeat.
+	Timeout string `mapstructure:"timeout" validate:"positive_duration" doc:"The longest that the controller waits for a vault to answer the read of its health at each heartbeat, as a Go duration. A vault that does not answer in this time sets the condition VaultUnreachable of the controller."`
 }
 
 // UIConfig holds settings for the embedded management UI.

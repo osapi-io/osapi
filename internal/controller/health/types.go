@@ -130,6 +130,8 @@ type ComponentEntry struct {
 	Hostname   string
 	Status     string
 	Conditions []types.ConditionType
+	// Reasons are the reason of each of Conditions, in its order.
+	Reasons    []string
 	Age        string
 	CPUPercent float64
 	MemBytes   int64

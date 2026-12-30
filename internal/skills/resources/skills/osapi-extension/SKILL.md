@@ -2,10 +2,11 @@
 name: osapi-extension
 description: >-
   Write an osapi extension, a behavior, an endpoint group, a reconciler, a sink
-  type of the audit log or a gohai collector in a Go module outside osapi, test
-  it, build osapi with it, and put the build on the hosts. Use when asked to add
-  a behavior, a route, a reconciler or a receiver of the audit log to osapi
-  outside its repository, to start an extension module,
+  type of the audit log, a vault type or a gohai collector in a Go module
+  outside osapi, test it, build osapi with it, and put the build on the hosts.
+  Use when asked to add a behavior, a route, a reconciler, a receiver of the
+  audit log or a backend of the secrets to osapi outside its repository, to
+  start an extension module,
   to build osapi with an extension, to see or stop an extension in the fleet,
   or when osapi extension validate, osapi extension generate or go test refuses
   an extension.
@@ -14,11 +15,11 @@ description: >-
 # Write an extension
 
 An extension is a part of osapi in a Go module outside osapi: a behavior, an
-endpoint group, a reconciler, a sink type of the audit log or a gohai collector.
-The `init` of its package registers each part. `osapi xbuild` builds an osapi
-binary that has the extension. A part of an extension gets what a built-in part
-gets: a route, a command, a permission, a part of the API spec, audit entries
-and spans.
+endpoint group, a reconciler, a sink type of the audit log, a vault type or a
+gohai collector. The `init` of its package registers each part. `osapi xbuild`
+builds an osapi binary that has the extension. A part of an extension gets what
+a built-in part gets: a route, a command, a permission, a part of the API spec,
+audit entries and spans.
 
 Decide first:
 
@@ -45,6 +46,7 @@ skill: a copy is not correct after the next release.
 | `go tool osapi dsl endpoint spec get --json`    | Each option, method, error and field tag of an endpoint group   |
 | `go tool osapi dsl reconciler spec get --json`  | Each option of a reconciler, its handler, a fix and the checks  |
 | `go tool osapi dsl sink spec get --json`        | Each part of a sink type: its config, open, `Env` and `Send`    |
+| `go tool osapi dsl vault spec get --json`       | Each part of a vault type: its config, open, `Env` and `Vault`  |
 | `go tool osapi sdk get --name <package> --json` | Each name of a package of the extension kit, such as `behavior` |
 | `go tool osapi dsl behavior list --json`        | The built-in behaviors, which a behavior can require            |
 | `osapi extension create --help`                 | The files that create writes                                    |
@@ -63,10 +65,10 @@ cd <vendor>-<name> && go tool osapi extension generate --json && go test ./...
 ```
 
 The name is your organization, a dot, and the part, such as `acme.hello`. The
-kind is `behavior`, `endpoint`, `reconciler`, `sink` or `collector`. The test
-passes with no change. create writes the part, its test, a `tool` directive that
-pins osapi, a package that imports the part, and a CI workflow. Its output has
-`files`, then `next`, the steps to run next.
+kind is `behavior`, `endpoint`, `reconciler`, `sink`, `vault` or `collector`.
+The test passes with no change. create writes the part, its test, a `tool`
+directive that pins osapi, a package that imports the part, and a CI workflow.
+Its output has `files`, then `next`, the steps to run next.
 
 The module requires the version of the osapi that runs create. A development
 build of osapi has no version that `go get` can fetch: give
@@ -104,6 +106,9 @@ obey it:
   config struct a `mapstructure` name, a `doc` tag and its `validate` rules.
   Read a secret only with `Env.Secret`, for each batch, and put none in an
   error. An error of `Send` makes osapi try the batch again.
+- A vault type: `go tool osapi dsl vault spec get --json`. Its sentence names
+  its backend, which the approval shows. Return `vault.ErrNotFound` for a key
+  that is not there. Put no value in an error.
 
 ## 3. Generate and test it
 
@@ -113,10 +118,10 @@ go test ./...
 ```
 
 generate writes the gen package of each behavior and each endpoint group: its
-routes, its spec, its decoders, its commands and their tests. A reconciler and a
-sink type have no generated code. Run generate after each change to a behavior
-or a group, and commit each gen directory. The CI workflow of the module fails
-when a gen directory is not current.
+routes, its spec, its decoders, its commands and their tests. A reconciler, a
+sink type and a vault type have no generated code. Run generate after each
+change to a behavior or a group, and commit each gen directory. The CI workflow
+of the module fails when a gen directory is not current.
 
 Change the test of the part to yours, with a row for each case:
 
@@ -128,6 +133,7 @@ Change the test of the part to yours, with a row for each case:
 - A reconciler: call `Reconcile` with a request, and check its result.
 - A sink type: call `Check` with a config block, and `Open`, then `Send` a batch
   to a fake receiver, and check what it got.
+- A vault type: call `Open`, then `Put`, `Get` and `Delete` a key.
 
 Fix each problem, and run it again until it passes.
 
@@ -144,8 +150,9 @@ A development build of osapi refuses. Then also give
 the rules of its kind, and exits 1 with each problem and its fix. `get` gives
 `privileged`, and `more`, the commands that show the rest of the part.
 
-A sink of `controller.audit.sinks` with `type: <vendor>.<name>` and a `config`
-block uses a sink type. `bin/osapi config validate --json` checks the block.
+A sink of `controller.audit.sinks` or a vault of `controller.secrets.vaults`
+with `type: <vendor>.<name>` and a `config` block uses the type.
+`bin/osapi config validate --json` checks the block.
 
 Then build one binary for each platform of the hosts, from a tag of the module:
 

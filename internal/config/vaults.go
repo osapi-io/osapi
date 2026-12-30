@@ -37,7 +37,7 @@ const vaultsKey = "controller.secrets.vaults"
 
 // vaultProblems are the problems of each vault of specs: two vaults with one
 // name, a type that is not registered, a config block that
-// its type does not take or whose values break their rules, and a spec that
+// its type does not take or whose values break their rules, and a block that
 // the check of its type refuses.
 func vaultProblems(
 	ctx context.Context,
@@ -79,8 +79,8 @@ func vaultProblems(
 				ctx, err, RuleVault, t.Config, fmt.Sprintf("%s[%d].config", vaultsKey, i),
 			)...)
 		}
-		if err := t.Check(spec); err != nil {
-			add(i, "", err.Error())
+		for _, err := range t.Check(cfg) {
+			add(i, ".config", err.Error())
 		}
 	}
 
@@ -101,6 +101,24 @@ func VaultKeys() []Key {
 			keys = append(keys, k)
 		}
 	}
+	for i := range keys {
+		keys[i].Env = ""
+	}
+
+	return keys
+}
+
+// VaultTypeKeys lists the settings of the config block of the vault type t,
+// by their names in the block, as Keys lists a key of osapi. A config that
+// is not a struct has no keys: osapi dsl vault validate reports it as the
+// rule config. osapi dsl vault get shows them.
+func VaultTypeKeys(
+	t vault.Type,
+) []Key {
+	if t.Config == nil || t.Config.Kind() != reflect.Struct {
+		return nil
+	}
+	keys := walk(t.Config, "", reflect.New(t.Config).Elem())
 	for i := range keys {
 		keys[i].Env = ""
 	}

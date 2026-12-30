@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -406,6 +407,7 @@ var (
 		{Name: "acme.greet", Kind: types.ExtensionEndpoint, SumStatus: types.SumDevel},
 		{Name: "acme.tick", Kind: types.ExtensionReconciler, SumStatus: types.SumDevel},
 		{Name: "acme.relay", Kind: types.ExtensionSink, SumStatus: types.SumDevel},
+		{Name: "acme.store", Kind: types.ExtensionVault, SumStatus: types.SumDevel},
 	}
 )
 
@@ -436,13 +438,13 @@ func registerParts() func() {
 		{Name: "run", Verb: types.VerbWrite, Action: true},
 	}
 	behavior.Register(backup)
-	vault := behavior.Define("acme.vault", "The vault", behavior.Node)
-	vault.GroupNames = []string{"vault"}
-	vault.Relaxed = []behavior.Relax{behavior.ProtectSystem}
-	vault.RootCalls = []*behavior.RootCall{
+	safe := behavior.Define("acme.vault", "The vault", behavior.Node)
+	safe.GroupNames = []string{"vault"}
+	safe.Relaxed = []behavior.Relax{behavior.ProtectSystem}
+	safe.RootCalls = []*behavior.RootCall{
 		{Name: "wipe", Program: "shred", WritePaths: []string{"/var/vault/*"}},
 	}
-	vault.Steps = []*behavior.PrivilegedStep{
+	safe.Steps = []*behavior.PrivilegedStep{
 		{
 			Name: "write", WritePaths: []string{"*"},
 			Relaxed: []behavior.Relax{behavior.ProtectKernelTunables}, RootEq: true,
@@ -450,7 +452,7 @@ func registerParts() func() {
 		{Name: "status", RunsPrograms: []string{"vault-status"}, ReadOnly: true},
 		{Name: "remove", WritePaths: []string{"/var/vault/*"}, RootEq: true},
 	}
-	behavior.Register(vault)
+	behavior.Register(safe)
 	seal := behavior.Define("acme.seal", "The seal", behavior.Node)
 	seal.Relaxed = []behavior.Relax{behavior.ProtectKernelModules}
 	seal.RootCalls = []*behavior.RootCall{{
@@ -460,8 +462,8 @@ func registerParts() func() {
 	}}
 	behavior.Register(seal)
 	keeper := behavior.Define("acme.keeper", "The keeper", behavior.Node,
-		behavior.UsesSteps(vault, "write"), behavior.UsesCalls(seal, "seal"))
-	keeper.Requires = []*behavior.Behavior{vault, seal}
+		behavior.UsesSteps(safe, "write"), behavior.UsesCalls(seal, "seal"))
+	keeper.Requires = []*behavior.Behavior{safe, seal}
 	behavior.Register(keeper)
 	behavior.Register(behavior.Define("plain", "A built-in", behavior.Node))
 	type in struct{}
@@ -481,9 +483,13 @@ func registerParts() func() {
 		nil,
 		func(relay, sink.Env) (sink.Sender, error) { return sink.Sender{}, nil },
 	), "example.com/acme/relay")
+	// The vault type has no open, so validate refuses it.
+	vault.RegisterBy(vault.Define[struct{}]("acme.store", "Each secret in the store.", nil, nil),
+		"example.com/acme/store")
 
 	return func() {
 		sink.Unregister("acme.relay")
+		vault.Unregister("acme.store")
 		behavior.Unregister("acme.hello")
 		behavior.Unregister("acme.backup")
 		behavior.Unregister("acme.vault")
@@ -678,6 +684,21 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the extension is a vault type, it stores the secrets in the backend that it names",
+			in:   "acme.store",
+			validateFunc: func(out extensioncmd.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(types.ExtensionVault, out.Kind)
+				s.Equal(types.ExtensionPowers{
+					StoresSecrets: []string{"acme.store: Each secret in the store."},
+				}, out.Powers)
+				s.Equal(
+					[]extensioncmd.Step{{Step: "osapi dsl vault get --name acme.store"}},
+					out.More,
+				)
+			},
+		},
+		{
 			name: "when no extension has the name, it is ErrNotFound",
 			in:   "acme.none",
 			validateFunc: func(_ extensioncmd.GetOutput, err error) {
@@ -733,7 +754,10 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 				for _, t := range out.Kinds[0].Terms {
 					parts = append(parts, t.Name)
 				}
-				s.Equal([]string{"behavior", "endpoint", "reconciler", "sink", "collector"}, parts)
+				s.Equal(
+					[]string{"behavior", "endpoint", "reconciler", "sink", "vault", "collector"},
+					parts,
+				)
 			},
 		},
 	}
@@ -786,7 +810,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			validateFunc: func(out extensioncmd.ValidateOutput, err error) {
 				s.ErrorIs(err, command.Fail())
 				s.False(out.Valid)
-				s.Equal(5, out.Extensions)
+				s.Equal(6, out.Extensions)
 				kinds := map[string]bool{}
 				for _, p := range out.Problems {
 					kinds[p.Kind] = true
@@ -794,7 +818,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 				}
 				s.Equal(map[string]bool{
 					"collector": true, "behavior": true, "endpoint": true, "reconciler": true,
-					"sink": true,
+					"sink": true, "vault": true,
 				}, kinds)
 				s.Equal(extensioncmd.Problem{
 					Extension: "acme.raid", Kind: "collector", Rule: "fact",

@@ -5,7 +5,7 @@
 package extension
 
 import (
-{{- if or (eq .Kind "reconciler") (eq .Kind "sink")}}
+{{- if or (eq .Kind "reconciler") (eq .Kind "sink") (eq .Kind "vault")}}
 	_ "{{.Module}}/{{.Package}}"
 {{- else}}
 	_ "{{.Module}}/{{.Package}}/gen"

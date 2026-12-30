@@ -57,7 +57,14 @@ $ osapi client extension approval get --id 3f2a9c1d0b7e4a56
   [38;2;89;76;216mModule:[0m  github.com/acme/osapi-backup
 
 [1;38;2;107;92;255mPowers:[0m
-  [38;2;89;76;216mSends audit log:[0m  acme.relay
+  [38;2;10;143;176mSends audit log:[0m  acme.relay
+
+[1;38;2;0;213;255macme.store:[0m
+  [38;2;176;48;176mKind:[0m    vault
+  [38;2;176;48;176mModule:[0m  github.com/acme/osapi-backup
+
+[1;38;2;255;0;255mPowers:[0m
+  [38;2;176;48;176mStores secrets:[0m  acme.store: Each secret in the store of Acme.
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -97,6 +104,14 @@ With `--json`, the API's response:
       "module": "github.com/acme/osapi-backup",
       "powers": {
         "sends_audit_log": ["acme.relay"]
+      }
+    },
+    {
+      "name": "acme.store",
+      "kind": "vault",
+      "module": "github.com/acme/osapi-backup",
+      "powers": {
+        "stores_secrets": ["acme.store: Each secret in the store of Acme."]
       }
     }
   ],

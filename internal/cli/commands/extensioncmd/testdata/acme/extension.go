@@ -27,5 +27,6 @@ import (
 	_ "example.com/acme/greet/gen"
 	_ "example.com/acme/hello/gen"
 	_ "example.com/acme/relay"
+	_ "example.com/acme/store"
 	_ "example.com/acme/tick"
 )

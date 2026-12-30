@@ -251,6 +251,18 @@ func auditSinkScenarios() []scenario {
 							op:   "has",
 							want: "AuditSinkBehind",
 						},
+						// The reason names the sink, and the default vault
+						// answers.
+						{
+							path: "registry[type=controller].reasons",
+							op:   "contains",
+							want: "int-down",
+						},
+						{
+							path: "registry[type=controller].conditions",
+							op:   "lacks",
+							want: "VaultUnreachable",
+						},
 					},
 					wait:  time.Minute,
 					pause: 2 * time.Second,

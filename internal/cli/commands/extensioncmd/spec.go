@@ -68,6 +68,12 @@ var extensionSpec = guide.Spec{
 		},
 		{
 			Kind: specPart,
+			Name: kindVault,
+			Does: "A vault type: a backend that keeps the secrets of the fleet, which the controller resolves a secret://<vault>/<key> reference from, written on pkg/sdk/extension/vault as the built-in nats is. Its definition has a name, a sentence that names its backend, the struct of its config block, a check of the block and the function that opens a vault. A vault of controller.secrets.vaults names the type, and osapi config validate checks its block. osapi gives each vault its spans, its audit entries and its health condition. osapi dsl vault spec get has each part of the DSL.",
+			When: "To keep the secrets of the fleet in a backend that no built-in type reaches, such as HashiCorp Vault, a cloud secrets manager or 1Password.",
+		},
+		{
+			Kind: specPart,
 			Name: kindCollector,
 			Does: "A gohai extension: a collector whose fact the agent keeps next to its built-in facts. Its module pins gohai, and go tool gohai extension spec get has each part of it.",
 			When: "To read a fact of a host that no collector of gohai has.",

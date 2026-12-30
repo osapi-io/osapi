@@ -15057,6 +15057,7 @@ components:
         - AuditSinkBehind
         - LimitsDiffer
         - AuditBehind
+        - VaultUnreachable
       type: string
     CryptoAlgorithm:
       properties:
@@ -15226,6 +15227,7 @@ components:
         - endpoint
         - reconciler
         - sink
+        - vault
       type: string
     FIPSMode:
       description: FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.
@@ -16131,6 +16133,15 @@ components:
             validate: max=64,dive,max=512
         sends_audit_log:
           description: Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+          items:
+            maxLength: 512
+            type: string
+          maxItems: 64
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: max=64,dive,max=512
+        stores_secrets:
+          description: 'Its vault types, each with the backend that it names, such as acme.store: Each secret in the store of Acme. A vault of such a type stores and reads the secrets of the fleet in that backend, outside osapi.'
           items:
             maxLength: 512
             type: string
@@ -17920,6 +17931,11 @@ components:
           description: The sub-components that are ok, of all, such as 2/3. Absent when the component has none.
           example: 2/2
           type: string
+        reasons:
+          description: The reason of each active condition, in the order of the conditions, such as prod does not answer in 3s. Empty for a condition with none.
+          items:
+            type: string
+          type: array
         status:
           description: Component status.
           example: Ready

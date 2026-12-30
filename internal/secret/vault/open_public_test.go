@@ -63,6 +63,11 @@ func (s *OpenPublicTestSuite) TestOpen() {
 			wantErr: `vault "a": two vaults have the name`,
 		},
 		{
+			name:    "when a type has no open refuses",
+			specs:   []vault.Spec{{Name: "a", Type: "closed"}},
+			wantErr: `vault "a": the type closed has no open`,
+		},
+		{
 			name:    "when a type is not registered refuses",
 			specs:   []vault.Spec{{Name: "a", Type: "nope"}},
 			wantErr: `vault "a": type "nope" is not a type of vault`,
@@ -73,9 +78,11 @@ func (s *OpenPublicTestSuite) TestOpen() {
 			wantErr: `vault "a": config: `,
 		},
 		{
-			name:    "when the check of the type fails refuses",
-			specs:   []vault.Spec{{Name: "a", Type: "test", Targets: []string{"bad"}}},
-			wantErr: `vault "a": bad key`,
+			name: "when the check of the type fails refuses",
+			specs: []vault.Spec{
+				{Name: "a", Type: "test", Config: map[string]any{"address": "bad"}},
+			},
+			wantErr: `vault "a": config: bad address` + "\n" + "bad port",
 		},
 		{
 			name: "when a vault does not open refuses",
@@ -97,9 +104,8 @@ func (s *OpenPublicTestSuite) TestOpen() {
 			}
 			s.Require().NoError(err)
 			s.Equal([]string{"prod", "default"}, set.Names())
-			v, ok := set.Get("prod")
+			_, ok := set.Get("prod")
 			s.Require().True(ok)
-			s.Equal("prod", v.Name())
 			s.Equal("a", s.built.Address, "build gets the decoded block")
 			spec, ok := set.Spec("prod")
 			s.True(ok)

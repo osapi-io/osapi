@@ -15,7 +15,8 @@ of a development build of osapi: give --osapi-path for a checkout of osapi, or
 
 A collector is a gohai extension, so gohai extension create writes its module,
 which pins gohai. A sink is a sink type of the audit log, which a sink of
-controller.audit.sinks names.
+controller.audit.sinks names. A vault is a vault type, a backend of the secrets
+of the fleet, which a vault of controller.secrets.vaults names.
 
 ```bash
 osapi extension create [flags]
@@ -27,6 +28,7 @@ osapi extension create [flags]
 osapi extension create --name acme.hello --kind behavior
 osapi extension create --name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json
 osapi extension create --name acme.relay --kind sink --dir ./osapi-relay --json
+osapi extension create --name acme.store --kind vault --dir ./osapi-store --json
 ```
 
 ## Result
@@ -87,7 +89,7 @@ With `--json`, the command prints:
 | Flag              | Description                                                                                                                      | Default |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--dir`           | The directory to write, which has no go.mod (default: &lt;vendor&gt;-&lt;name&gt;)                                               |         |
-| `--kind`          | The kind of the extension: behavior, endpoint, reconciler, sink or collector (required)                                          |         |
+| `--kind`          | The kind of the extension: behavior, endpoint, reconciler, sink, vault or collector (required)                                   |         |
 | `--module`        | The module path of the extension (default: example.com/&lt;vendor&gt;/osapi-&lt;name&gt;, or gohai-&lt;name&gt; for a collector) |         |
 | `--name`          | The name of the extension, &lt;vendor&gt;.&lt;name&gt;, such as acme.hello (required)                                            |         |
 | `--osapi-path`    | A checkout of osapi, which the module uses with a replace directive                                                              |         |

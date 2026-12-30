@@ -48,5 +48,6 @@ var Group = command.Register(command.Define(
 		Flag("controller.audit.retry_min").
 		Flag("controller.audit.retry_max").
 		Flag("controller.audit.behind").
+		Flag("controller.secrets.timeout").
 		Setup(Start),
 ))

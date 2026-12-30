@@ -23,17 +23,16 @@ package vault
 import (
 	"context"
 	"reflect"
-	"time"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Vault is a store of secrets, by key. A type, such as nats, makes it from
 // the config of the vault. The controller resolves each reference through
 // one. A value is []byte until secret.Value replaces it (osapi #1240).
 type Vault interface {
-	// Name is the name of the vault in the config, such as default.
-	Name() string
 	// Get is the value of key and its metadata. A key that is not there
 	// is ErrNotFound.
 	Get(ctx context.Context, key string) ([]byte, Meta, error)
@@ -50,17 +49,7 @@ type Vault interface {
 }
 
 // Meta is what a vault tells about a key, without its value.
-type Meta struct {
-	// Key is the name of the key in its vault, such as registry-token.
-	Key string `json:"key"`
-	// Version is 1 for the first value of the key, and one more for each
-	// Put after it.
-	Version uint64 `json:"version"`
-	// Changed is when the last Put occurred.
-	Changed time.Time `json:"changed"`
-	// By is who did the last Put, from Actor. Empty when it is not known.
-	By string `json:"by,omitempty"`
-}
+type Meta = types.SecretMeta
 
 // Spec is one vault of controller.secrets.vaults: its name, its type, the
 // targets that its secrets can go to, the key of a type that encrypts, and
@@ -117,6 +106,6 @@ type Type struct {
 	// mapstructure name, a doc tag and its validate rules.
 	Config reflect.Type
 
-	check func(spec Spec) error
+	check func(cfg any) error
 	build func(ctx context.Context, env Env, spec Spec, cfg any) (Vault, error)
 }

@@ -25,10 +25,10 @@ The command prints:
 ```ansi
 $ osapi client extension approval list
 [1;38;2;0;213;255mApprovals (3):[0m
-  [38;2;10;143;176mID                [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mMODULE                        [0m[38;2;10;143;176mMODULE VERSION  [0m[38;2;10;143;176mEXTENSIONS               [0m[38;2;10;143;176mREQUESTED BY  [0m[38;2;10;143;176mREQUESTED  [0m[38;2;10;143;176mDECIDED BY  [0m[38;2;10;143;176mDECIDED[0m
-  [38;2;138;138;138m3f2a9c1d0b7e4a56[0m  pending   github.com/acme/osapi-backup  v0.5.0          acme.backup, acme.relay  alice         2h 0m
-  [38;2;138;138;138ma81c0f3e9d2b4c67[0m  approved  github.com/acme/gohai-raid    v1.2.0          acme.raid                alice         5d 1h      bob         5d 0h
-  [38;2;138;138;138m752c9bf7f5fa52d3[0m  denied                                  v0.4.0          acme.backup                                       alice       1h 0m
+  [38;2;10;143;176mID                [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mMODULE                        [0m[38;2;10;143;176mMODULE VERSION  [0m[38;2;10;143;176mEXTENSIONS                           [0m[38;2;10;143;176mREQUESTED BY  [0m[38;2;10;143;176mREQUESTED  [0m[38;2;10;143;176mDECIDED BY  [0m[38;2;10;143;176mDECIDED[0m
+  [38;2;138;138;138m3f2a9c1d0b7e4a56[0m  pending   github.com/acme/osapi-backup  v0.5.0          acme.backup, acme.relay, acme.store  alice         2h 0m
+  [38;2;138;138;138ma81c0f3e9d2b4c67[0m  approved  github.com/acme/gohai-raid    v1.2.0          acme.raid                            alice         5d 1h      bob         5d 0h
+  [38;2;138;138;138m752c9bf7f5fa52d3[0m  denied                                  v0.4.0          acme.backup                                                   alice       1h 0m
   [38;2;10;143;176mState counts:[0m  approved:1, denied:1, pending:1
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -77,6 +77,14 @@ With `--json`, the API's response:
           "module": "github.com/acme/osapi-backup",
           "powers": {
             "sends_audit_log": ["acme.relay"]
+          }
+        },
+        {
+          "name": "acme.store",
+          "kind": "vault",
+          "module": "github.com/acme/osapi-backup",
+          "powers": {
+            "stores_secrets": ["acme.store: Each secret in the store of Acme."]
           }
         }
       ],

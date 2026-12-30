@@ -23,16 +23,22 @@ package controller_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret/vault"
+	"github.com/osapi-io/osapi/internal/secret/vault/mocks"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/signer/signertest"
 )
@@ -133,4 +139,117 @@ func (s *VaultsPublicTestSuite) read(
 	s.Require().NoError(err)
 
 	return data
+}
+
+// probed is a set of the vaults names, of a type of the tests whose read of
+// the probe gives err of each vault, and the config with timeout.
+func (s *VaultsPublicTestSuite) probed(
+	errs map[string]error,
+	names ...string,
+) (*vault.Set, config.Config) {
+	ctrl := gomock.NewController(s.T())
+	vault.Register(vault.Define[struct{}]("probed", "A store of the tests of the health", nil,
+		func(_ context.Context, _ vault.Env, spec vault.Spec, _ struct{}) (vault.Vault, error) {
+			m := mocks.NewMockVault(ctrl)
+			m.EXPECT().Meta(gomock.Any(), vault.ProbeKey).
+				Return(vault.Meta{}, errs[spec.Name]).AnyTimes()
+
+			return m, nil
+		},
+	))
+	s.T().Cleanup(func() { vault.Unregister("probed") })
+	specs := make([]vault.Spec, 0, len(names))
+	for _, n := range names {
+		specs = append(specs, vault.Spec{Name: n, Type: "probed"})
+	}
+	set, err := vault.Open(context.Background(), vault.Env{}, specs)
+	s.Require().NoError(err)
+	var cfg config.Config
+	cfg.Controller.Secrets.Timeout = "1s"
+
+	return set, cfg
+}
+
+func (s *VaultsPublicTestSuite) TestVaultConditions() {
+	tests := []struct {
+		name string
+		errs map[string]error
+		// names are the vaults; none gives the controller no condition.
+		names        []string
+		validateFunc func(conds func(ctx context.Context) []job.Condition)
+	}{
+		{
+			name: "when the controller has no vault, it has no condition of the vaults",
+			validateFunc: func(conds func(ctx context.Context) []job.Condition) {
+				s.Nil(conds)
+			},
+		},
+		{
+			name:  "when each vault answers, VaultUnreachable is false",
+			errs:  map[string]error{"dev": vault.ErrNotFound},
+			names: []string{"default", "dev"},
+			validateFunc: func(conds func(ctx context.Context) []job.Condition) {
+				got := conds(context.Background())
+				s.Require().Len(got, 1)
+				s.Equal("VaultUnreachable", string(got[0].Type))
+				s.False(got[0].Status)
+				s.Empty(got[0].Reason)
+			},
+		},
+		{
+			name:  "when a vault does not answer, VaultUnreachable is true and names it, and keeps its time",
+			errs:  map[string]error{"prod": errors.New("connection refused")},
+			names: []string{"default", "prod"},
+			validateFunc: func(conds func(ctx context.Context) []job.Condition) {
+				first := conds(context.Background())
+				s.Require().Len(first, 1)
+				s.True(first[0].Status)
+				s.Equal("prod does not answer in 1s", first[0].Reason)
+				time.Sleep(time.Millisecond)
+				again := conds(context.Background())
+				s.Equal(first[0].LastTransitionTime, again[0].LastTransitionTime)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var set *vault.Set
+			var cfg config.Config
+			if len(tc.names) > 0 {
+				set, cfg = s.probed(tc.errs, tc.names...)
+			}
+
+			tc.validateFunc(controller.ExportVaultConditions(set, cfg))
+		})
+	}
+}
+
+func (s *VaultsPublicTestSuite) TestAllConditions() {
+	tests := []struct {
+		name string
+		from []func(ctx context.Context) []job.Condition
+		want []string
+	}{
+		{name: "when no part has conditions, there are none"},
+		{
+			name: "when parts have conditions, each is in their order, and a nil part adds none",
+			from: []func(ctx context.Context) []job.Condition{
+				func(context.Context) []job.Condition { return []job.Condition{{Type: "AuditSinkBehind"}} },
+				nil,
+				func(context.Context) []job.Condition { return []job.Condition{{Type: "VaultUnreachable"}} },
+			},
+			want: []string{"AuditSinkBehind", "VaultUnreachable"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var got []string
+			for _, c := range controller.ExportAllConditions(tc.from...)(context.Background()) {
+				got = append(got, string(c.Type))
+			}
+			s.Equal(tc.want, got)
+		})
+	}
 }

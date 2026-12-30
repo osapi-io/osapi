@@ -24,6 +24,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
+	"sync"
+	"time"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
@@ -32,6 +35,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // vaultKeys makes the key of a vault when it has none, and gives the ID of
@@ -123,4 +127,55 @@ func makeVaultKeys(
 	}
 
 	return nil
+}
+
+// vaultConditions are the conditions of the vaults of set, or none when the
+// controller has no vault.
+func vaultConditions(
+	set *vault.Set,
+	cfg config.Config,
+) func(ctx context.Context) []job.Condition {
+	if set == nil || len(set.Names()) == 0 {
+		return nil
+	}
+	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	timeout, _ := time.ParseDuration(cfg.Controller.Secrets.Timeout)
+	h := &vaultHealth{set: set, timeout: timeout}
+
+	return h.Conditions
+}
+
+// vaultHealth is the condition VaultUnreachable of the vaults of set.
+type vaultHealth struct {
+	set     *vault.Set
+	timeout time.Duration
+	// mu holds prev, the condition of the last call of Conditions.
+	mu   sync.Mutex
+	prev []job.Condition
+}
+
+// Conditions is VaultUnreachable: true while a vault does not answer the
+// read of its health within timeout, with each such vault in its reason.
+func (h *vaultHealth) Conditions(
+	ctx context.Context,
+) []job.Condition {
+	silent := h.set.Silent(ctx, h.timeout)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	reasons := make([]string, 0, len(silent))
+	for _, name := range silent {
+		reasons = append(reasons, name+" does not answer in "+h.timeout.String())
+	}
+	c := job.Condition{
+		Type:               types.ConditionVaultUnreachable,
+		Status:             len(silent) > 0,
+		Reason:             strings.Join(reasons, "; "),
+		LastTransitionTime: time.Now(),
+	}
+	if len(h.prev) == 1 && h.prev[0].Status == c.Status {
+		c.LastTransitionTime = h.prev[0].LastTransitionTime
+	}
+	h.prev = []job.Condition{c}
+
+	return h.prev
 }

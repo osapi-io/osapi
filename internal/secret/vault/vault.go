@@ -39,48 +39,73 @@ import (
 )
 
 var (
-	mu    sync.RWMutex
-	types = map[string]Type{}
+	mu         sync.RWMutex
+	registered = map[string]Type{}
 	// registeredBy is the package that registered each name.
 	registeredBy = map[string]string{}
 )
 
-// Define is a type of vault: name, what it is in one line, and build, which
-// makes a vault from its spec and its config block as a C. check, when it
-// is not nil, checks the spec of a vault of the type, such as that it names
-// its key. The config check runs it, and Open runs it before build.
+// osapiPackage starts the path of each package of osapi.
+const osapiPackage = "github.com/osapi-io/osapi/"
+
+// Define is a type of vault: name, what it is in one line, check and
+// build. check, when it is not nil, gives each problem of a config block
+// that its struct rules cannot give, joined with errors.Join. build makes a
+// vault from its spec and its config block as a C.
 func Define[C any](
 	name string,
 	doc string,
-	check func(spec Spec) error,
+	check func(cfg C) error,
 	build func(ctx context.Context, env Env, spec Spec, cfg C) (Vault, error),
 ) Type {
-	return Type{
-		Name:   name,
-		Doc:    doc,
-		Config: reflect.TypeFor[C](),
-		check:  check,
-		build: func(ctx context.Context, env Env, spec Spec, cfg any) (Vault, error) {
-			return build(ctx, env, spec, cfg.(C))
-		},
+	t := Type{Name: name, Doc: doc, Config: reflect.TypeFor[C]()}
+	if check != nil {
+		t.check = func(cfg any) error { return check(cfg.(C)) }
 	}
+	if build != nil {
+		t.build = func(ctx context.Context, env Env, spec Spec, cfg any) (Vault, error) {
+			return build(ctx, env, spec, cfg.(C))
+		}
+	}
+
+	return t
 }
 
 // Register adds t to the types that the controller and the config check
-// know, and returns it. Two types with one name are a mistake in the code:
-// Register reports it to wiring, with the two packages, and keeps the first.
+// know, as registered by the package that calls it, and returns it.
 func Register(
 	t Type,
 ) Type {
+	return RegisterBy(t, wiring.Caller())
+}
+
+// RegisterBy adds t to the types, as registered by the package by, and
+// returns it. Two types with one name are a mistake in the code:
+// RegisterBy reports it to wiring, with the two packages, and keeps the
+// first. A name with no dot is a built-in, which gets the store of osapi,
+// so RegisterBy reports such a name from a package outside osapi, and
+// does not add it.
+func RegisterBy(
+	t Type,
+	by string,
+) Type {
 	mu.Lock()
 	defer mu.Unlock()
-	by := wiring.Caller()
-	if _, ok := types[t.Name]; ok {
+	if !strings.Contains(t.Name, ".") && !strings.HasPrefix(by, osapiPackage) {
+		wiring.Report(fmt.Errorf(
+			"vault type %q of %s has no dot: name the type of an extension <vendor>.<name>",
+			t.Name,
+			by,
+		))
+
+		return t
+	}
+	if _, ok := registered[t.Name]; ok {
 		wiring.Duplicate("vault type", t.Name, registeredBy[t.Name], by)
 
 		return t
 	}
-	types[t.Name] = t
+	registered[t.Name] = t
 	registeredBy[t.Name] = by
 
 	return t
@@ -93,8 +118,18 @@ func Unregister(
 ) {
 	mu.Lock()
 	defer mu.Unlock()
-	delete(types, name)
+	delete(registered, name)
 	delete(registeredBy, name)
+}
+
+// RegisteredBy is the package that registered the type name, or "".
+func RegisteredBy(
+	name string,
+) string {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	return registeredBy[name]
 }
 
 // Lookup is the registered type name.
@@ -103,7 +138,7 @@ func Lookup(
 ) (Type, bool) {
 	mu.RLock()
 	defer mu.RUnlock()
-	t, ok := types[name]
+	t, ok := registered[name]
 
 	return t, ok
 }
@@ -112,8 +147,8 @@ func Lookup(
 func Types() []Type {
 	mu.RLock()
 	defer mu.RUnlock()
-	out := make([]Type, 0, len(types))
-	for _, t := range types {
+	out := make([]Type, 0, len(registered))
+	for _, t := range registered {
 		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -130,7 +165,7 @@ func TypeOf(
 	if ok {
 		return t, nil
 	}
-	names := make([]string, 0, len(types))
+	names := make([]string, 0, len(registered))
 	for _, t := range Types() {
 		names = append(names, t.Name)
 	}
@@ -141,8 +176,8 @@ func TypeOf(
 	)
 }
 
-// Decode is the config block of spec as the struct of t: a pointer to a
-// new value of t.Config. A key that the struct does not have is an error,
+// Decode is the config block of spec as the struct of t, a value of
+// t.Config. A key that the struct does not have is an error,
 // so a typo does not pass.
 func (t Type) Decode(
 	spec Spec,
@@ -167,19 +202,24 @@ func (t Type) Decode(
 		)
 	}
 
-	return out.Interface(), nil
+	return out.Elem().Interface(), nil
 }
 
-// Check is the check of the type on spec, or nil for a type with none.
+// Check is each problem of cfg, a value that Decode gave, by the check of
+// t, or nil for a type with no check.
 func (t Type) Check(
-	spec Spec,
-) error {
+	cfg any,
+) []error {
 	if t.check == nil {
 		return nil
 	}
-	if err := t.check(spec); err != nil {
-		return fmt.Errorf("vault %q: %w", spec.Name, err)
+	err := t.check(cfg)
+	if err == nil {
+		return nil
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		return joined.Unwrap()
 	}
 
-	return nil
+	return []error{err}
 }

@@ -121,47 +121,6 @@ func (s *NATSVaultPublicTestSuite) sealed(
 	return data
 }
 
-func (s *NATSVaultPublicTestSuite) TestType() {
-	tests := []struct {
-		name     string
-		spec     vault.Spec
-		noSealer bool
-		wantErr  string
-	}{
-		{
-			name: "when the vault is of type nats, it opens it with the sealer",
-			spec: vault.Spec{Name: "default", Type: "nats"},
-		},
-		{
-			name:     "when the controller gives no sealer, it refuses the vault",
-			spec:     vault.Spec{Name: "default", Type: "nats"},
-			noSealer: true,
-			wantErr:  `vault "default": a nats vault needs the signer, which holds its key`,
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			env := vault.Env{NATS: startNATS(s.T()), Bucket: testBucket}
-			if !tc.noSealer {
-				_, env.Sealer = keyFile(s.T())
-			}
-			set, err := vault.Open(s.ctx, env, []vault.Spec{tc.spec})
-			if tc.wantErr != "" {
-				s.EqualError(err, tc.wantErr)
-
-				return
-			}
-			s.Require().NoError(err)
-			v, ok := set.Get("default")
-			s.True(ok)
-			s.Equal("default", v.Name())
-			s.Equal(natsvault.TypeName, natsvault.Type.Name)
-			s.Equal("Config", natsvault.Type.Config.Name())
-		})
-	}
-}
-
 func (s *NATSVaultPublicTestSuite) TestOpen() {
 	tests := []struct {
 		name     string
@@ -863,8 +822,8 @@ func keyFile(
 	return fs, natsvault.Keys{FS: fs, Dir: keyDir}
 }
 
-// TestSpans: each operation of the vault opens its span, which names the
-// vault and the key, and never the value (osapi-io/osapi#1426).
+// TestSpans: the rotation of the vault opens its span, which names the
+// vault, and no span has the value (osapi-io/osapi#1426).
 func (s *NATSVaultPublicTestSuite) TestSpans() {
 	recorder := tracetest.NewSpanRecorder()
 	previous := otel.GetTracerProvider()
@@ -904,7 +863,10 @@ func (s *NATSVaultPublicTestSuite) TestSpans() {
 			)
 		}
 	}
-	for _, name := range []string{"vault.put", "vault.get", "vault.meta", "vault.rotate", "vault.delete"} {
-		s.True(seen[name], name)
+	// The set of the controller makes the span of each other call, for each
+	// type alike: the type makes only vault.rotate, which only it has.
+	s.True(seen["vault.rotate"])
+	for _, name := range []string{"vault.put", "vault.get", "vault.meta", "vault.delete"} {
+		s.False(seen[name], name)
 	}
 }

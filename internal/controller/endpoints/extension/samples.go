@@ -95,6 +95,11 @@ var (
 		}, {
 			Name: "acme.relay", Kind: types.ExtensionSink, Module: sampleBackup,
 			Powers: types.ExtensionPowers{SendsAuditLog: []string{"acme.relay"}},
+		}, {
+			Name: "acme.store", Kind: types.ExtensionVault, Module: sampleBackup,
+			Powers: types.ExtensionPowers{
+				StoresSecrets: []string{"acme.store: Each secret in the store of Acme."},
+			},
 		}},
 		RequestedBy: sampleSubject,
 		RequestedAt: time.Date(2026, time.January, 15, 8, 0, 0, 0, time.UTC),

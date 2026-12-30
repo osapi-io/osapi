@@ -300,7 +300,10 @@ func (s *AllPublicTestSuite) TestEveryDSLHasTheSharedParts() {
 			s.NoError(err)
 		})
 	}
-	s.Equal([]string{"behavior", "chain", "command", "endpoint", "reconciler", "sink"}, names)
+	s.Equal(
+		[]string{"behavior", "chain", "command", "endpoint", "reconciler", "sink", "vault"},
+		names,
+	)
 }
 
 // packageDoc is a comment line that starts the doc of a package.

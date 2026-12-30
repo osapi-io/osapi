@@ -586,3 +586,18 @@ func ExportBuildDeps(
 ) buildEndpoint.Deps {
 	return buildDeps(handlerDeps{jobs: jobs, buildKey: key, controllerKey: controllerKey})
 }
+
+// ExportVaultConditions calls vaultConditions.
+func ExportVaultConditions(
+	set *vault.Set,
+	cfg config.Config,
+) func(ctx context.Context) []job.Condition {
+	return vaultConditions(set, cfg)
+}
+
+// ExportAllConditions calls allConditions.
+func ExportAllConditions(
+	from ...func(ctx context.Context) []job.Condition,
+) func(ctx context.Context) []job.Condition {
+	return allConditions(from...)
+}

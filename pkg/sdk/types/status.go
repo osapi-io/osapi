@@ -202,6 +202,11 @@ const (
 	// or while the last write to the audit log failed. While an entry waits,
 	// the controller refuses each request that changes something.
 	ConditionAuditBehind ConditionType = "AuditBehind"
+	// ConditionVaultUnreachable is set by the controller, not the agent,
+	// while a vault of controller.secrets.vaults does not answer the read of
+	// its health within controller.secrets.timeout. Its reason names each
+	// such vault.
+	ConditionVaultUnreachable ConditionType = "VaultUnreachable"
 )
 
 // Values are each scheduling state of an agent.
@@ -222,6 +227,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionProcessMemoryPressure, ConditionProcessHighCPU, ConditionKeyMismatch,
 		ConditionFactsIncomplete, ConditionAuditSinkBehind, ConditionLimitsDiffer,
 		ConditionAuditBehind,
+		ConditionVaultUnreachable,
 	}
 }
 

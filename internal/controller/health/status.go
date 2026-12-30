@@ -545,6 +545,7 @@ func (h *Health) populateMetrics(
 			}
 			if len(e.Conditions) > 0 {
 				entry.Conditions = append([]types.ConditionType(nil), e.Conditions...)
+				entry.Reasons = append([]string(nil), e.Reasons...)
 			}
 			// A sub-component is named for its component, such as
 			// controller.api; under its component it is api.

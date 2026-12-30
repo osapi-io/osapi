@@ -68,7 +68,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "valid config",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-bearer-token",
@@ -106,7 +107,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "missing signing key",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-bearer-token",
@@ -131,7 +133,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "signing key one character under the minimum",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-bearer-token",
@@ -158,7 +161,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "signing key at the minimum length",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-bearer-token",
@@ -198,7 +202,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "committed example placeholder signing key",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-bearer-token",
@@ -225,7 +230,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			name: "when there is no bearer token, it is valid: only the CLI needs one, when it calls",
 			config: config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "",
@@ -624,7 +630,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			defer config.ResetRegisterValidatorsFn()
 			c := &config.Config{
 				Controller: config.Controller{
-					Audit: testAudit,
+					Audit:   testAudit,
+					Secrets: config.ControllerSecrets{Timeout: "3s"},
 					Client: config.Client{
 						Security: config.ClientSecurity{
 							BearerToken: "test-token",
@@ -647,7 +654,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 	valid := func() config.Config {
 		return config.Config{
 			Controller: config.Controller{
-				Audit: testAudit,
+				Audit:   testAudit,
+				Secrets: config.ControllerSecrets{Timeout: "3s"},
 				Client: config.Client{
 					Security: config.ClientSecurity{BearerToken: "test-bearer-token"},
 				},
@@ -835,7 +843,8 @@ func (s *ConfigPublicTestSuite) validConfig(
 ) config.Config {
 	return config.Config{
 		Controller: config.Controller{
-			Audit: testAudit,
+			Audit:   testAudit,
+			Secrets: config.ControllerSecrets{Timeout: "3s"},
 			Client: config.Client{
 				Security: config.ClientSecurity{BearerToken: "test-bearer-token"},
 			},

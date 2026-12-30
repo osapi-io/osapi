@@ -323,7 +323,7 @@ func All() []TypeSpec {
 			Name: "Name",
 			Type: "string",
 		}, {
-			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint or reconciler.",
+			Doc:  "Kind is the kind of the extension: collector, behavior, endpoint, reconciler, sink or vault.",
 			JSON: "kind",
 			Name: "Kind",
 			Type: "ExtensionKind",
@@ -546,6 +546,11 @@ func All() []TypeSpec {
 			JSON: "sends_audit_log",
 			Name: "SendsAuditLog",
 			Type: "[]string",
+		}, {
+			Doc:  "StoresSecrets are its vault types, each with the backend that it names. A vault of such a type stores and reads the secrets of the fleet in that backend.",
+			JSON: "stores_secrets",
+			Name: "StoresSecrets",
+			Type: "[]string",
 		}},
 		Name: "ExtensionPowers",
 	}, {
@@ -749,6 +754,30 @@ func All() []TypeSpec {
 		Doc:    RowStatus("").Doc(),
 		Name:   "RowStatus",
 		Values: names(RowStatus("").Values()),
+	}, {
+		Doc: "SecretMeta is what a vault tells about the key of a secret, without its value: a vault type gives it, and the controller reads it.",
+		Fields: []FieldSpec{{
+			Doc:  "Key is the name of the key in its vault, such as registry-token.",
+			JSON: "key",
+			Name: "Key",
+			Type: "string",
+		}, {
+			Doc:  "Version is 1 for the first value of the key, and one more for each Put after it.",
+			JSON: "version",
+			Name: "Version",
+			Type: "uint64",
+		}, {
+			Doc:  "Changed is when the last Put occurred.",
+			JSON: "changed",
+			Name: "Changed",
+			Type: "time.Time",
+		}, {
+			Doc:  "By is who did the last Put, from the actor of its context. Empty when it is not known.",
+			JSON: "by",
+			Name: "By",
+			Type: "string",
+		}},
+		Name: "SecretMeta",
 	}, {
 		Doc:    Signal("").Doc(),
 		Name:   "Signal",

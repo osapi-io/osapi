@@ -1,0 +1,14 @@
+# Vault
+
+List, describe and validate the vault types, and print their DSL.
+
+A vault type is a backend that keeps the secrets of the fleet, such as the
+built-in nats, HashiCorp Vault, a cloud secrets manager or 1Password. A vault of
+controller.secrets.vaults names its type and has the config block of the type.
+These commands read the types in the binary: the built-in types and those of
+each extension. Thus they need no config file and no controller.
+`osapi client secret vault list` shows the vaults that a controller has.
+
+import DocCardList from '@theme/DocCardList';
+
+<DocCardList />
