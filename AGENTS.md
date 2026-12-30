@@ -64,6 +64,7 @@ a command into a skill.
 | [build-an-endpoint](internal/skills/resources/dev-skills/build-an-endpoint/SKILL.md)   | Build or change an endpoint group of the controller                       |
 | [build-a-command](internal/skills/resources/dev-skills/build-a-command/SKILL.md)       | Build or change a local command group                                     |
 | [build-a-reconciler](internal/skills/resources/dev-skills/build-a-reconciler/SKILL.md) | Build or change a reconciler                                              |
+| [build-a-sink](internal/skills/resources/dev-skills/build-a-sink/SKILL.md)             | Build or change a sink type of the audit log                              |
 | [build-a-dsl](internal/skills/resources/dev-skills/build-a-dsl/SKILL.md)               | Change what the DSLs share, or add a DSL                                  |
 
 The skills of `dev-skills/` are for a checkout of osapi. `osapi skill install`

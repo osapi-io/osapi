@@ -162,10 +162,15 @@ osapi client job list --json                    # each job, with operation.words
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 osapi client audit sink list --json             # each sink: position, backlog, last error
+osapi dsl sink list --json                      # each sink type of this build
+osapi dsl sink get --name webhook --json        # each key of the config block of a type
 ```
 
 The controller pushes each entry to the sinks of `controller.audit.sinks`: a
 webhook, a syslog server, an OTLP log receiver, or a sink type of an extension.
+`dsl sink list` gives each sink type of the binary, and `dsl sink get` gives
+each key of the config block of a type: its name, its type, whether it is
+required, its default and its doc. These read the binary, with no controller.
 `audit sink list` gives the position, the backlog, the last error and the
 reconciler of each sink. `reconciler get --name audit-sink-<name> --json` gives
 the loop of a sink, with its last error and its retries. A sink with

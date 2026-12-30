@@ -44,6 +44,7 @@ skill: a copy is not correct after the next release.
 | `go tool osapi dsl behavior spec get --json`    | Each option, method, example and field tag of a behavior        |
 | `go tool osapi dsl endpoint spec get --json`    | Each option, method, error and field tag of an endpoint group   |
 | `go tool osapi dsl reconciler spec get --json`  | Each option of a reconciler, its handler, a fix and the checks  |
+| `go tool osapi dsl sink spec get --json`        | Each part of a sink type: its config, open, `Env` and `Send`    |
 | `go tool osapi sdk get --name <package> --json` | Each name of a package of the extension kit, such as `behavior` |
 | `go tool osapi dsl behavior list --json`        | The built-in behaviors, which a behavior can require            |
 | `osapi extension create --help`                 | The files that create writes                                    |
@@ -99,8 +100,8 @@ obey it:
   in the controller, with the credentials of the controller.
 - A reconciler: `go tool osapi dsl reconciler spec get --json`. A reconciler of
   an extension runs in the controller.
-- A sink type: `go tool osapi sdk get --name sink --json`. Give each field of
-  the config struct a `mapstructure` name, a `doc` tag and its `validate` rules.
+- A sink type: `go tool osapi dsl sink spec get --json`. Give each field of the
+  config struct a `mapstructure` name, a `doc` tag and its `validate` rules.
   Read a secret only with `Env.Secret`, for each batch, and put none in an
   error. An error of `Send` makes osapi try the batch again.
 

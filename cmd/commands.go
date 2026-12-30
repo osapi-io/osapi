@@ -291,6 +291,7 @@ const (
 	dslEndpoint   = "endpoint"
 	dslReconciler = "reconciler"
 	dslCommand    = "command"
+	dslSink       = "sink"
 )
 
 // dslPages are the DSLs of the binary as pages of the docs site, each from the
@@ -335,6 +336,15 @@ func dslPages() []clidocs.DSL {
 				"`osapi dsl command spec get` prints the same list from this build. " +
 				"[Building a command](../commands.md) tells how to write one.",
 			Spec: sdktypes.Append(command.Spec),
+		},
+		{
+			Slug: dslSink, Title: "Sink DSL", Position: 7,
+			Intro: "Each part of a sink type of the audit log: a receiver that the controller " +
+				"pushes each audit entry to, such as a webhook, a syslog server or an OTLP log " +
+				"receiver. `osapi dsl sink spec get` prints the same list from this build, and " +
+				"`osapi dsl sink get` describes the config block of each type. [Audit " +
+				"logging](../../operate/secure/audit-logging.md) tells how to send the log to a sink.",
+			Spec: sink.Spec,
 		},
 	}
 }
