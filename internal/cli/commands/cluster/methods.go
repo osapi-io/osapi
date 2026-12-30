@@ -308,10 +308,9 @@ func Reset(
 	}
 	// The entry goes before the reset removes the controller that keeps the
 	// log, when the controller of the config of the CLI answers.
+	c, _ := storedClient(d, filepath.Join(filepath.Dir(in.File), clientFile))
 	record(ctx, d, types.LocalActionClusterReset, f, nil)
-	if c, ok := storedClient(d, filepath.Join(filepath.Dir(in.File), clientFile)); ok {
-		send(ctx, d, c, f.URL)
-	}
+	send(ctx, d, c, f.URL)
 
 	out = ResetOutput{Hosts: []HostResult{}}
 	hosts := f.ordered()
@@ -324,6 +323,11 @@ func Reset(
 			res.Error, err = err.Error(), nil
 		}
 		if err != nil {
+			// The agents go first, so the controller still answers for the
+			// entry of the failure when an agent fails.
+			record(ctx, d, types.LocalActionClusterReset, f, err)
+			send(ctx, d, c, f.URL)
+
 			return out, err
 		}
 		out.Hosts = append(out.Hosts, res)

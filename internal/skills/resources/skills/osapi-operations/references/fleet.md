@@ -159,7 +159,8 @@ job has `operation.words`, such as `pending · list` for `behavior.pending.list`
 `cluster apply` and `cluster reset` write `cluster.apply` and `cluster.reset`,
 of the actor `local`, with the user and the machine. An entry waits in
 `osapi-cluster.audit` until the controller answers. `uninstall` writes
-`osapi.uninstall` first.
+`osapi.uninstall` first. A reset or an uninstall that fails writes a second
+entry, with 500 and the error.
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter

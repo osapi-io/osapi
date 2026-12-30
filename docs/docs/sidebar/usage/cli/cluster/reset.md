@@ -13,7 +13,8 @@ To join an agent of the host to a different controller again, delete its
 admission there. Before it removes a host, it gives the audit entry
 cluster.reset to the controller of osapi.yaml beside the cluster file, when it
 answers. Else the entry stays in osapi-cluster.audit beside the osapi config
-file.
+file. When the reset of a host fails, it gives a second cluster.reset, with the
+code 500 and the error, in the same way.
 
 ```bash
 osapi cluster reset [flags]

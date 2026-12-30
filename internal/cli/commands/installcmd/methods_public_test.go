@@ -768,16 +768,17 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		name string
 		host hostOf
 		in   installcmd.UninstallInput
-		// audits is whether the uninstall writes its entry.
-		audits bool
+		// audits is the number of the entries that the uninstall writes: its
+		// entry before the change, and the entry of a failure after it.
+		audits int
 		// setup gives the call of the uninstall, which comes after the entry.
 		setup        func(p *mocks.MockProvider) *gomock.Call
-		validateFunc func(out installcmd.UninstallOutput, entry audit.Entry, err error)
+		validateFunc func(out installcmd.UninstallOutput, entries []audit.Entry, err error)
 	}{
 		{
 			name:   "when it purges, it writes its entry, then removes each component with its state",
 			in:     installcmd.UninstallInput{Purge: true},
-			audits: true,
+			audits: 1,
 			setup: func(p *mocks.MockProvider) *gomock.Call {
 				return p.EXPECT().Uninstall(gomock.Any(), install.DeleteInput{
 					Components: []install.Part{
@@ -786,33 +787,38 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 					Purge: true,
 				}).Return(install.Result{Changed: true, Steps: []install.Step{step("agent")}}, nil)
 			},
-			validateFunc: func(out installcmd.UninstallOutput, entry audit.Entry, err error) {
+			validateFunc: func(out installcmd.UninstallOutput, entries []audit.Entry, err error) {
 				s.Require().NoError(err)
 				s.True(out.Changed)
 				s.Len(out.Steps, 1)
-				s.Equal(audit.ActorLocal, entry.Actor)
-				s.Equal("hub", entry.Target)
-				s.Equal("purge=true", entry.RequestSummary)
-				s.Equal(http.StatusOK, entry.ResponseCode)
+				s.Require().Len(entries, 1)
+				s.Equal(audit.ActorLocal, entries[0].Actor)
+				s.Equal("hub", entries[0].Target)
+				s.Equal("purge=true", entries[0].RequestSummary)
+				s.Equal(http.StatusOK, entries[0].ResponseCode)
 			},
 		},
 		{
-			name:   "when the uninstall fails, it is the error, after the entry",
-			audits: true,
+			name:   "when the uninstall fails, it is the error, and a second entry has the failure",
+			audits: 2,
 			setup: func(p *mocks.MockProvider) *gomock.Call {
 				return p.EXPECT().
 					Uninstall(gomock.Any(), gomock.Any()).
 					Return(install.Result{}, errBoom)
 			},
-			validateFunc: func(_ installcmd.UninstallOutput, entry audit.Entry, err error) {
+			validateFunc: func(_ installcmd.UninstallOutput, entries []audit.Entry, err error) {
 				s.ErrorIs(err, errBoom)
-				s.Equal("purge=false", entry.RequestSummary)
+				s.Require().Len(entries, 2)
+				s.Equal("purge=false", entries[0].RequestSummary)
+				s.Equal(http.StatusOK, entries[0].ResponseCode)
+				s.Equal("purge=false error="+errBoom.Error(), entries[1].RequestSummary)
+				s.Equal(http.StatusInternalServerError, entries[1].ResponseCode)
 			},
 		},
 		{
 			name: "when the hostname does not read, it is the error, and nothing is removed",
 			host: hostOf{hostnameErr: errBoom},
-			validateFunc: func(_ installcmd.UninstallOutput, _ audit.Entry, err error) {
+			validateFunc: func(_ installcmd.UninstallOutput, _ []audit.Entry, err error) {
 				s.ErrorIs(err, errBoom)
 				s.ErrorContains(err, "read the hostname")
 			},
@@ -820,7 +826,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		{
 			name: "when the user is not root, it is refused",
 			host: hostOf{euid: 1000},
-			validateFunc: func(_ installcmd.UninstallOutput, _ audit.Entry, err error) {
+			validateFunc: func(_ installcmd.UninstallOutput, _ []audit.Entry, err error) {
 				s.ErrorIs(err, installcmd.ErrNotRoot)
 			},
 		},
@@ -829,21 +835,27 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			p := mocks.NewMockProvider(ctrl)
-			// The entry comes before the uninstall stops a unit.
-			var entry audit.Entry
+			// The entry comes before the uninstall stops a unit, and the entry of
+			// a failure after it.
+			var entries []audit.Entry
 			w := auditmocks.NewMockWriter(ctrl)
-			if tc.audits {
-				written := w.EXPECT().Write(gomock.Any(), audittest.Action("osapi.uninstall")).
-					DoAndReturn(func(_ context.Context, e audit.Entry) error {
-						entry = e
+			keep := func(_ context.Context, e audit.Entry) error {
+				entries = append(entries, e)
 
-						return nil
-					})
-				tc.setup(p).After(written)
+				return nil
+			}
+			if tc.audits > 0 {
+				written := w.EXPECT().Write(gomock.Any(), audittest.Action("osapi.uninstall")).
+					DoAndReturn(keep)
+				call := tc.setup(p).After(written)
+				if tc.audits > 1 {
+					w.EXPECT().Write(gomock.Any(), audittest.Action("osapi.uninstall")).
+						DoAndReturn(keep).After(call)
+				}
 			}
 			tc.host.audit = w.Write
 			out, err := installcmd.Uninstall(context.Background(), deps(tc.host, p), tc.in)
-			tc.validateFunc(out, entry, err)
+			tc.validateFunc(out, entries, err)
 		})
 	}
 }

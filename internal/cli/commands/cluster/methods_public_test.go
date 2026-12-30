@@ -29,6 +29,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -4651,6 +4652,50 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				data, rerr := resetFS.ReadFile("/home/alice/osapi-cluster.audit")
 				s.Require().NoError(rerr)
 				s.Contains(string(data), `"action":"cluster.reset"`)
+			},
+		},
+		{
+			name: "when the reset of an agent fails and the controller answers, it gets the entry of the failure",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uninstall": {Code: 1, Stderr: []byte("run it as root")},
+			}}},
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: {client: {"+
+					"url: https://ops.example.com, tls: {fingerprint: \""+s.api.fingerprint+"\"}, "+
+					"security: {bearer_token: "+oldToken+"}}}\n"), 0o600))
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				resetFS = d.FS
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "exited 1: run it as root")
+				s.Equal([]string{"POST audit", "POST audit"}, s.api.got)
+				_, rerr := resetFS.Stat("/home/alice/osapi-cluster.audit")
+				s.ErrorIs(rerr, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the reset of an agent fails and no controller answers, the file keeps the entry of the failure",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uninstall": {Code: 1, Stderr: []byte("run it as root")},
+			}}},
+			edit: func(d *cluster.Deps) {
+				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				resetFS = d.FS
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "exited 1: run it as root")
+				data, rerr := resetFS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				var kept []audit.Entry
+				s.Require().NoError(json.Unmarshal(data, &kept))
+				s.Require().Len(kept, 2)
+				s.Equal(http.StatusOK, kept[0].ResponseCode)
+				s.Equal("cluster.reset", kept[1].Action)
+				s.Equal(http.StatusInternalServerError, kept[1].ResponseCode)
+				s.Contains(kept[1].RequestSummary, "error=")
+				s.Contains(kept[1].RequestSummary, "run it as root")
 			},
 		},
 		{

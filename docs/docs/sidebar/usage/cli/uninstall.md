@@ -11,7 +11,8 @@ admission with osapi client admission delete. It does not remove the users and
 the groups. Before it stops a unit, it writes the audit entry osapi.uninstall,
 with the user that ran it and the hostname, to the audit log of the controller
 of this host. A host with no controller has no audit log, and the log of the
-command has a warning.
+command has a warning. When the removal fails, it writes a second
+osapi.uninstall, with the code 500 and the error.
 
 ```bash
 osapi uninstall [flags]

@@ -187,7 +187,9 @@ var Group = command.Register(command.Define(
 			"users and the groups. Before it stops a unit, it writes the audit\n"+
 			"entry osapi.uninstall, with the user that ran it and the hostname, to\n"+
 			"the audit log of the controller of this host. A host with no controller\n"+
-			"has no audit log, and the log of the command has a warning.").
+			"has no audit log, and the log of the command has a warning. When the\n"+
+			"removal fails, it writes a second osapi.uninstall, with the code 500\n"+
+			"and the error.").
 		Example("--purge").
 		Prints(sampleUninstall).
 		Audits(auditUninstall).

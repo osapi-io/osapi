@@ -282,9 +282,14 @@ func Uninstall(
 	if err != nil {
 		return UninstallOutput{}, fmt.Errorf("read the hostname: %w", err)
 	}
-	audit.RecordLocal(ctx, d.Audit, auditUninstall, host, fmt.Sprintf("purge=%t", in.Purge))
+	summary := fmt.Sprintf("purge=%t", in.Purge)
+	audit.RecordLocal(ctx, d.Audit, auditUninstall, host, summary)
 	r, err := behavior.Call(ctx, install.Behavior, install.Delete, p,
 		install.DeleteInput{Components: everything, Purge: in.Purge})
+	if err != nil {
+		// A removal that fails can leave the controller up for its result.
+		audit.RecordLocalFailure(ctx, d.Audit, auditUninstall, host, summary, err)
+	}
 
 	return UninstallOutput{Changed: r.Changed, Steps: r.Steps}, err
 }

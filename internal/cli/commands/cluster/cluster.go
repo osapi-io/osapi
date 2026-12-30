@@ -268,7 +268,9 @@ var Group = command.Register(command.Define(
 			"admission there.\n"+
 			"Before it removes a host, it gives the audit entry cluster.reset to the\n"+
 			"controller of osapi.yaml beside the cluster file, when it answers. Else\n"+
-			"the entry stays in osapi-cluster.audit beside the osapi config file.").
+			"the entry stays in osapi-cluster.audit beside the osapi config file.\n"+
+			"When the reset of a host fails, it gives a second cluster.reset, with\n"+
+			"the code 500 and the error, in the same way.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleReset).
 		Fails("no cluster file", ResetInput{}).
