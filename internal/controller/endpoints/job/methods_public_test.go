@@ -186,7 +186,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the caller gives no limit, it reads the default page and masks secrets",
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{
 						Jobs: []*job.QueuedJob{
 							queued(),
@@ -226,7 +226,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					"data": map[string]any{"command": "curl", "args": []any{"marker"}},
 				}
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
 			},
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
@@ -259,7 +259,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			name: "when the job client fails, the caller gets a message without its error",
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Nil()).
 					Return(nil, errors.New("nats: timeout"))
 			},
 			validateFunc: func(_ jobgroup.ListJobsResponse, err error) {
@@ -271,7 +271,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			scope: []string{"group:web"},
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Not(gomock.Nil())).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Not(gomock.Nil())).
 					DoAndReturn(func(
 						_ context.Context, _ types.JobStatus, _ bool, _ int, _ int, keep func(string) bool,
 					) (*client.ListJobsResult, error) {
@@ -295,7 +295,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			in:   jobgroup.ListInput{Writes: true},
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), true, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), true, 10, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{TotalCount: 2}, nil)
 			},
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
@@ -309,7 +309,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				j := queued()
 				j.HostsDone, j.HostsExpected = 2, 3
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), false, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), false, 10, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{Jobs: []*job.QueuedJob{j}, TotalCount: 1}, nil)
 			},
 			validateFunc: func(got jobgroup.ListJobsResponse, err error) {
@@ -324,6 +324,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			// The input as the route decodes it, with the default of each field.
+			_, ok := server.Defaults(&tc.in)
+			s.Require().True(ok)
 			tc.validateFunc(jobgroup.List(ctx, s.deps(), tc.in))
 		})
 	}
@@ -1185,6 +1188,9 @@ func (s *MethodsPublicTestSuite) TestDeadLetters() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			// The input as the route decodes it, with the default of each field.
+			_, ok := server.Defaults(&tc.in)
+			s.Require().True(ok)
 			tc.validateFunc(jobgroup.DeadLetters(ctx, s.deps(), tc.in))
 		})
 	}
@@ -1330,7 +1336,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			token:  token("job:read"),
 			setup: func() {
 				s.jobs.EXPECT().
-					ListJobs(gomock.Any(), types.JobStatus(""), true, client.DefaultPageSize, 0, gomock.Nil()).
+					ListJobs(gomock.Any(), types.JobStatus(""), true, 10, 0, gomock.Nil()).
 					Return(&client.ListJobsResult{TotalCount: 0}, nil)
 			},
 			wantCode: http.StatusOK,
@@ -1339,6 +1345,22 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:     "when writes is not a boolean, it is a 400",
 			method:   http.MethodGet,
 			path:     "/api/job?writes=maybe",
+			token:    token("job:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when the limit is 0, it is a 400",
+			method:   http.MethodGet,
+			path:     "/api/job?limit=0",
+			token:    token("job:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when the limit of the dead letters is 0, it is a 400",
+			method:   http.MethodGet,
+			path:     "/api/job/deadletter?limit=0",
 			token:    token("job:read"),
 			setup:    func() {},
 			wantCode: http.StatusBadRequest,

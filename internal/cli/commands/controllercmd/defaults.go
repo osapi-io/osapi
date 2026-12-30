@@ -29,7 +29,7 @@ import (
 // controller start owns: a key that the config file and the environment do
 // not set takes its value from here. osapi config default get prints them.
 var Defaults = config.Controller{
-	Client: config.Client{URL: "https://localhost:8080"},
+	Client: config.Client{URL: "https://localhost:8080", Timeout: "10m"},
 	API: config.APIServer{
 		Port:       8080,
 		JobTimeout: "30s",
@@ -65,5 +65,6 @@ var Defaults = config.Controller{
 	},
 	// The vault that secret://default/<key> names. The signer makes its key
 	// at the first start of the controller.
-	Secrets: config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
+	Secrets:     config.ControllerSecrets{Vaults: []vault.Spec{{Name: "default", Type: "nats"}}},
+	Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 }

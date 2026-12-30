@@ -102,20 +102,16 @@ func collectFacts(
 	return gohaiFacts(ctx, gohai.WithCollectors(names...))
 }
 
-// defaultFactsInterval is the fallback fact refresh period when no config
-// value is set or the configured value is unparseable.
-var defaultFactsInterval = 60 * time.Second
-
-// factsIntervalOf is the facts interval s, a Go duration, or the default
-// when s is empty, does not parse or is not above zero.
+// factsIntervalOf is the facts interval s, a Go duration. The rule
+// positive_duration of agent.facts.interval, and of the config that the
+// controller writes, makes s a duration above zero.
 func factsIntervalOf(
 	s string,
 ) time.Duration {
-	if d, err := time.ParseDuration(s); err == nil && d > 0 {
-		return d
-	}
+	//nolint:errcheck // the rule of the key makes s a duration above zero
+	d, _ := time.ParseDuration(s)
 
-	return defaultFactsInterval
+	return d
 }
 
 // currentFactsInterval is the facts interval that the controller's config

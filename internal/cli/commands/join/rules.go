@@ -21,25 +21,15 @@
 package join
 
 import (
-	"time"
-
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
-// The rules of the inputs: a token admits only before it expires, and
-// the labels of a token become the labels of an agent, which a target
-// such as group:web names.
+// The rules of the inputs: the labels of a token become the labels of an
+// agent, which a target such as group:web names. positive_duration, the
+// rule of a token that admits only before it expires, is a rule of
+// validation, as the config takes it too.
 func init() {
-	rule.Declare(rule.Custom{
-		Tag: "positive_duration",
-		Check: func(v string) bool {
-			d, err := time.ParseDuration(v)
-			return err == nil && d > 0
-		},
-		Schema:  rule.None,
-		Message: "is not a duration of more than zero, such as 1h",
-	})
 	rule.Declare(rule.Custom{
 		Tag:     "label_key",
 		Check:   validation.LabelKey,

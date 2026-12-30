@@ -64,7 +64,8 @@ type RootCall struct {
 	// own behavior runs.
 	Name string
 	// Runtime is the longest that the call runs, set with MaxRuntime. Zero
-	// is DefaultRuntime. The transient unit of the call stops after it.
+	// is agent.broker.runtime. The transient unit of the call stops after
+	// it.
 	Runtime time.Duration
 	// Method is the method that declared the call with Method.Root. Empty
 	// is a call of each method of the behavior.

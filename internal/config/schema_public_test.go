@@ -502,7 +502,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(config.Validate(&tt.config))
+			c := withKeys(tt.config)
+			tt.validateFunc(validated(&c))
 		})
 	}
 
@@ -563,9 +564,9 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			n := base()
 			tt.change(&n)
-			c := s.validConfig(n)
+			c := withKeys(s.validConfig(n))
 
-			err := config.Validate(&c)
+			err := validated(&c)
 			if tt.wantErr == "" {
 				s.NoError(err)
 				return
@@ -630,7 +631,8 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 				},
 			}
 
-			err := config.Validate(c)
+			k := withKeys(*c)
+			err := validated(&k)
 			tt.validateFunc(err)
 		})
 	}
@@ -746,8 +748,9 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			c := valid()
 			tt.set(&c)
+			c = withKeys(c)
 
-			err := config.Validate(&c)
+			err := validated(&c)
 
 			if tt.wantErr == "" {
 				s.NoError(err)
@@ -758,6 +761,57 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			s.Contains(err.Error(), tt.wantErr)
 		})
 	}
+}
+
+// validated is each problem of c, as config.Validate finds them, as one
+// error with the rule of the first, or nil.
+func validated(
+	c *config.Config,
+) error {
+	problems := config.Validate(context.Background(), c)
+	if len(problems) == 0 {
+		return nil
+	}
+	msgs := make([]string, 0, len(problems))
+	for _, p := range problems {
+		msgs = append(msgs, p.String())
+	}
+
+	return &config.Error{Rule: problems[0].Rule, Err: errors.New(strings.Join(msgs, "; "))}
+}
+
+// withKeys is c with a value of each key that has no zero value, as the
+// defaults give it: the durations that the code waits on, the workers of
+// the reconcilers, and the suite.
+func withKeys(
+	c config.Config,
+) config.Config {
+	set := func(v *string, d string) {
+		if *v == "" {
+			*v = d
+		}
+	}
+	set(&c.Controller.Client.Timeout, "10m")
+	set(&c.Controller.API.JobTimeout, "30s")
+	set(&c.Controller.PKI.RotationGracePeriod, "24h")
+	set(&c.Controller.PKI.RetiredKeyLifetime, "168h")
+	set(&c.Agent.Consumer.AckWait, "2m")
+	set(&c.Agent.Facts.Interval, "60s")
+	set(&c.Agent.Pending.RescueAfter, "90s")
+	set(&c.Agent.Exec.Timeout, "10m")
+	set(&c.Agent.Broker.Runtime, "5m")
+	set(&c.Agent.PKI.JoinTimeout, "1m")
+	set(&c.Crypto.Suite, "hybrid")
+	for _, r := range []*config.Reconcilers{
+		&c.Controller.Reconcilers, &c.Agent.Reconcilers, &c.NATS.Server.Reconcilers,
+	} {
+		set(&r.Resync, "10m")
+		if r.Workers == 0 {
+			r.Workers = 1
+		}
+	}
+
+	return c
 }
 
 // validConfig returns a config that passes Validate, with nats replaced.

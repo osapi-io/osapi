@@ -49,7 +49,7 @@ func TestEncryptionPublicTestSuite(t *testing.T) {
 
 func (s *EncryptionPublicTestSuite) TearDownSubTest() {
 	pki.ResetEncryptionKeyFns()
-	s.Require().NoError(pki.UseSuite(""))
+	s.Require().NoError(pki.UseSuite("hybrid"))
 }
 
 func (s *EncryptionPublicTestSuite) TearDownTest() {

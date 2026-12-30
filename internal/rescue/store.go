@@ -1648,10 +1648,8 @@ func (s *Store) keepFile(
 	if err != nil {
 		return fmt.Errorf("keep %s: %w", path, err)
 	}
-	mode := info.Mode().Perm() & cmp.Or(r.perm, 0o600)
-	if mode == 0 {
-		mode = 0o600
-	}
+	//hiddendefault:allow a snapshot of a file with no mode bits is for root only, not a setting
+	mode := cmp.Or(info.Mode().Perm()&cmp.Or(r.perm, 0o600), 0o600)
 	if err := s.fs.WriteFile(filepath.Join(dir, name), content, mode); err != nil {
 		return fmt.Errorf("keep %s: %w", path, err)
 	}

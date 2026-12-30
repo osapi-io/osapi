@@ -1675,7 +1675,7 @@ func Packages() []PackageSpec {
 			Name: "Once",
 		}, {
 			Decl: "func Resync(interval time.Duration) Option",
-			Doc:  "Resync puts each key that the reconciler saw in the queue again at interval, so that a missed event does not stay missed. Zero is no resync.",
+			Doc:  "Resync puts each key that the reconciler saw in the queue again at interval, so that a missed event does not stay missed. Zero is no resync. With no Resync, it is the reconcilers.resync key of the process, such as agent.reconcilers.resync.",
 			Kind: "func",
 			Name: "Resync",
 		}, {
@@ -1690,7 +1690,7 @@ func Packages() []PackageSpec {
 			Name: "WatchKeys",
 		}, {
 			Decl: "func Workers(n int) Option",
-			Doc:  "Workers is how many keys the reconciler reconciles at the same time.",
+			Doc:  "Workers is how many keys the reconciler reconciles at the same time. With no Workers, it is the reconcilers.workers key of the process.",
 			Kind: "func",
 			Name: "Workers",
 		}, {

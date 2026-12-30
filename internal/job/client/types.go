@@ -179,8 +179,6 @@ var (
 )
 
 const (
-	// DefaultPageSize is the default number of jobs per page.
-	DefaultPageSize = 10
 	// MaxPageSize is the maximum allowed page size.
 	MaxPageSize = 100
 )

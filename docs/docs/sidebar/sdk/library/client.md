@@ -189,11 +189,11 @@ the spec.
 | `WithTimeout(timeout)`         | Set the longest wait for one whole response |
 
 `WithLogger` defaults to `slog.Default()`. `WithHTTPTransport` sets the base
-transport for HTTP requests. `WithTimeout` defaults to `client.DefaultTimeout`,
-10 minutes. This is more than the longest call of the API, a command that runs
-for its limit of 300 seconds. Thus the timeout stops only a call to a controller
-that does not answer. Zero sets no limit, and then only the context of the call
-stops it.
+transport for HTTP requests. A client with no `WithTimeout` has no limit, and
+only the context of the call stops a call. Give the client a timeout, such as 10
+minutes. This is more than the longest call of the API, a command that runs for
+its limit of 300 seconds. Thus the timeout stops only a call to a controller
+that does not answer. The CLI gives its client `controller.client.timeout`.
 
 ## Targeting
 

@@ -21,17 +21,78 @@
 package clusterspec
 
 import (
+	"context"
 	"fmt"
 	"path"
 	"slices"
 	"sort"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation"
 )
+
+// The rules of the config of the Cluster spec that osapi cluster validate
+// reports, beside the rules of config.Validate.
+const (
+	// RuleCluster is the rule of the cluster file itself.
+	RuleCluster = "cluster"
+	// RuleSpec is the rule of a key of config that the spec does not take.
+	RuleSpec = "spec"
+)
+
+// Checks are the rules of osapi cluster validate, in the order that it
+// applies them: the cluster file, each key of config, then each rule of
+// config.Validate on the config of each component of each host. The rule
+// file is of the file on a host, so only the install on the host checks it.
+var Checks = append(guide.Checks{
+	{
+		Rule: RuleCluster,
+		Requires: "The cluster file exists, is YAML with the fields of a cluster file, one host has NATS " +
+			"and one has the controller, each host has an agent, and no address is in it two times.",
+		Fix: "Correct the file at the line or the host that the message names. osapi cluster apply --help " +
+			"describes the file.",
+	},
+	{
+		Rule: RuleSpec,
+		Requires: "Each key of config, of the file and of a host, is a key of the component, of the type of " +
+			"its key, and passes its rule. A key that can cut a host from the cluster stays in the file " +
+			"of the host, and a secret is a reference, secret://<vault>/<key>. The config of a host " +
+			"has only the components that the host runs.",
+		Fix: "Correct or remove the key that the message names. osapi config get --key <key> shows its " +
+			"type and its rule.",
+	},
+}, slices.DeleteFunc(slices.Clone(config.Checks), func(c guide.Check) bool {
+	return c.Rule == config.RuleFile
+})...)
+
+// Problem is one rule that the config of a component of a host of the spec
+// breaks, with the fields of a problem of osapi config validate.
+type Problem struct {
+	// Host is the address of the host.
+	Host string `json:"host"`
+	// Component is the component whose config breaks the rule.
+	Component HostRole `json:"component"`
+	Rule      string   `json:"rule"`
+	// Key is the config key that breaks the rule, when the rule is about
+	// one key.
+	Key     string `json:"key,omitempty"`
+	Message string `json:"message"`
+	// Fix is how to fix it, from the check of Rule.
+	Fix string `json:"fix" table:"-"`
+}
+
+// String is the problem as one line: its host, its component, then its key
+// and its message.
+func (p Problem) String() string {
+	return "hosts: " + p.Host + ": config." + string(p.Component) + ": " +
+		config.Problem{Key: p.Key, Message: p.Message}.String()
+}
 
 // The forms of a machine ID and of a SHA-256, as the patterns of their
 // fields say.
@@ -122,8 +183,10 @@ func HostKeys(
 }
 
 // Check is each rule that s breaks and that a tag cannot say, as one error
-// that wraps ErrInvalid, or nil. The rule cluster_spec of a request runs it.
+// that wraps ErrInvalid, or nil: the rules of the hosts and the binaries,
+// then Problems. The rule cluster_spec of a request runs it.
 func Check(
+	ctx context.Context,
 	s Spec,
 ) error {
 	var problems []string
@@ -160,7 +223,9 @@ func Check(
 				fmt.Sprintf("hosts: %d hosts have the role %s, not one", n, role))
 		}
 	}
-	problems = append(problems, s.Config.Problems()...)
+	for _, p := range s.Problems(ctx) {
+		problems = append(problems, p.String())
+	}
 	if len(problems) == 0 {
 		return nil
 	}
@@ -199,50 +264,147 @@ func agentProblems(
 	return problems
 }
 
-// Problems are the KeyProblems of the keys of each component of c.
-func (c Config) Problems() []string {
-	return slices.Concat(
-		KeyProblems(RoleNATS, c.NATS),
-		KeyProblems(RoleController, c.Controller),
-		KeyProblems(RoleAgent, c.Agent),
-	)
+// Problems are the HostProblems of each host of s that stays in the
+// cluster, with the keys that KeysOf gives it.
+func (s Spec) Problems(
+	ctx context.Context,
+) []Problem {
+	var out []Problem
+	for _, h := range s.Hosts {
+		if h.Remove {
+			continue
+		}
+		out = append(out, HostProblems(ctx, h.Address, h.Roles, h.Config,
+			func(r HostRole) map[string]any { return s.KeysOf(h, r) })...)
+	}
+
+	return out
 }
 
-// KeyProblems are the rules that the config of role breaks: the KeyProblem
-// of each key, a secret that is not a reference, and a value that breaks the
-// rule of its key.
+// HostProblems are the problems of the config of the host at address with
+// roles, whose own config is own and whose keys of a role keys gives: the
+// config of own for a component that the host does not run, which has no
+// effect, then for each component, each key that the spec does not take,
+// and, when it takes each key, each rule that config.Validate finds in the
+// config of the component, from the defaults and the keys. Thus the spec
+// and the config files have one set of rules.
+func HostProblems(
+	ctx context.Context,
+	address string,
+	roles []HostRole,
+	own Config,
+	keys func(HostRole) map[string]any,
+) []Problem {
+	var out []Problem
+	for _, role := range HostRole("").Values() {
+		if len(own.Of(role)) > 0 && !slices.Contains(roles, role) {
+			out = append(out, Problem{
+				Host: address, Component: role, Rule: RuleSpec,
+				Message: "the host does not run " + string(role) + ", so these keys have no effect",
+				Fix:     Checks.Fix(RuleSpec),
+			})
+		}
+	}
+	for _, role := range roles {
+		values := keys(role)
+		problems := keyIssues(role, values)
+		if len(problems) == 0 {
+			problems = config.CheckData(ctx, fileOf(values))
+		}
+		for _, p := range problems {
+			out = append(out, Problem{
+				Host:      address,
+				Component: role,
+				Rule:      p.Rule,
+				Key:       p.Key,
+				Message:   p.Message,
+				Fix:       p.Fix,
+			})
+		}
+	}
+
+	return out
+}
+
+// fileOf is values, keys of a config by their names, as a config file of
+// YAML.
+func fileOf(
+	values map[string]any,
+) []byte {
+	root := map[string]any{}
+	for name, v := range values {
+		at := root
+		parts := strings.Split(name, ".")
+		for _, p := range parts[:len(parts)-1] {
+			next, ok := at[p].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				at[p] = next
+			}
+			at = next
+		}
+		at[parts[len(parts)-1]] = v
+	}
+	//nolint:errcheck // a map of values that YAML or JSON gave encodes
+	data, _ := yaml.Marshal(root)
+
+	return data
+}
+
+// KeyProblems are the rules that the config of role breaks, each as
+// config.<role>: <key> <why>: the KeyProblem of each key, a secret that is
+// not a reference, a value that is not of the type of its key, and a value
+// that breaks the rule of its key.
 func KeyProblems(
 	role HostRole,
-	values map[string]string,
+	values map[string]any,
 ) []string {
+	issues := keyIssues(role, values)
+	if len(issues) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(issues))
+	for _, p := range issues {
+		out = append(out, fmt.Sprintf("config.%s: %s", role, p))
+	}
+
+	return out
+}
+
+// keyIssues are the problems of KeyProblems, each of the rule spec.
+func keyIssues(
+	role HostRole,
+	values map[string]any,
+) []config.Problem {
 	keys := keysByName()
 	names := make([]string, 0, len(values))
 	for n := range values {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	var problems []string
+	var problems []config.Problem
 	v := validation.Instance()
+	add := func(name, why string) {
+		problems = append(problems, config.Problem{
+			Rule: RuleSpec, Key: name, Message: why, Fix: Checks.Fix(RuleSpec),
+		})
+	}
 	for _, n := range names {
-		at := fmt.Sprintf("config.%s: %s", role, n)
 		if why := keyProblem(role, n, keys); why != "" {
-			problems = append(problems, at+" "+why)
+			add(n, why)
+
 			continue
 		}
 		k := keys[n]
-		switch {
+		ref, _ := values[n].(string)
+		switch value, err := k.Decode(values[n]); {
+		case k.Secret && !strings.HasPrefix(ref, "secret://"):
+			add(n, "is a secret: give a reference, secret://<vault>/<key>")
 		case k.Secret:
-			if !strings.HasPrefix(values[n], "secret://") {
-				problems = append(problems,
-					at+" is a secret: give a reference, secret://<vault>/<key>")
-			}
-		default:
-			value, err := k.FromText(values[n])
-			if err != nil {
-				problems = append(problems, at+" is not of the type "+k.Type)
-			} else if k.Validate != "" && v.Var(value, k.Validate) != nil {
-				problems = append(problems, at+" breaks the rule "+k.Validate)
-			}
+		case err != nil:
+			add(n, "is not of the type "+k.Type)
+		case k.Validate != "" && v.Var(value, k.Validate) != nil:
+			add(n, "breaks the rule "+k.Validate)
 		}
 	}
 
@@ -259,8 +421,8 @@ func KeyProblem(
 }
 
 // keyProblem is KeyProblem with keys, the keys of osapi by their names: a
-// key that is not of the component, a key of a list or a map, a key of
-// hostKeys, and a secret that no component resolves.
+// key that is not of the component, a key of hostKeys, and a secret that no
+// component resolves.
 func keyProblem(
 	role HostRole,
 	name string,
@@ -271,10 +433,8 @@ func keyProblem(
 	switch {
 	case !ok:
 		return "is no key of osapi: osapi config list has the keys"
-	case first != string(role) && first != "nats" && first != "telemetry":
+	case !slices.Contains(sections[role], first):
 		return "is not a key of the " + string(role)
-	case k.Type == "list" || k.Type == "map":
-		return "holds a " + k.Type + ", which the spec does not take"
 	case hostKey(name) != "":
 		return hostKey(name)
 	case k.Secret && !slices.Contains(resolved, name):
@@ -283,6 +443,18 @@ func keyProblem(
 
 	return ""
 }
+
+// sections are the sections of the config that the file of each component
+// has: its own, NATS, the telemetry, the crypto and debug, and for the
+// agent the settings of the behaviors.
+var sections = map[HostRole][]string{
+	RoleNATS:       shared,
+	RoleController: append([]string{string(RoleController)}, shared...),
+	RoleAgent:      append([]string{string(RoleAgent), "behaviors"}, shared...),
+}
+
+// shared are the sections of the config that the file of each component has.
+var shared = []string{string(RoleNATS), "telemetry", "crypto", "debug"}
 
 // keysByName are the keys of osapi by their names.
 func keysByName() map[string]config.Key {

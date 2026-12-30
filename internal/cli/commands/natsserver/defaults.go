@@ -48,7 +48,8 @@ var Defaults = config.NATS{
 		// (osapi-io/osapi#1413).
 		TLS: config.ServerTLS{Enabled: true},
 		// No profiles, but on the port that a person sets enabled for.
-		Pprof: config.NATSServerPprof{Port: 6060},
+		Pprof:       config.NATSServerPprof{Port: 6060},
+		Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 	},
 	Stream: config.NATSStream{
 		// A message lives as long as its job: nats.kv.ttl.

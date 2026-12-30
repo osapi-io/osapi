@@ -121,6 +121,54 @@ func (s *TypesPublicTestSuite) TestPlatform() {
 	}
 }
 
+func (s *TypesPublicTestSuite) TestKeysOf() {
+	tests := []struct {
+		name    string
+		cluster clusterspec.Config
+		host    clusterspec.Config
+		role    clusterspec.HostRole
+		want    map[string]any
+	}{
+		{
+			name:    "when only the spec has the keys, the host has them",
+			cluster: clusterspec.Config{Agent: map[string]any{"agent.max_jobs": 8}},
+			role:    clusterspec.RoleAgent,
+			want:    map[string]any{"agent.max_jobs": 8},
+		},
+		{
+			name: "when the host has a key of the spec, the key of the host replaces it",
+			cluster: clusterspec.Config{Agent: map[string]any{
+				"agent.max_jobs": 8, "agent.facts.disabled": []any{"docker"},
+			}},
+			host: clusterspec.Config{Agent: map[string]any{"agent.max_jobs": 16}},
+			role: clusterspec.RoleAgent,
+			want: map[string]any{"agent.max_jobs": 16, "agent.facts.disabled": []any{"docker"}},
+		},
+		{
+			name: "when only the host has the keys, it has them",
+			host: clusterspec.Config{NATS: map[string]any{"nats.server.metrics.port": 9092}},
+			role: clusterspec.RoleNATS,
+			want: map[string]any{"nats.server.metrics.port": 9092},
+		},
+		{
+			name:    "when neither has a key of the role, the host has none",
+			cluster: clusterspec.Config{Agent: map[string]any{"agent.max_jobs": 8}},
+			role:    clusterspec.RoleController,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			sp := clusterspec.Spec{Config: tc.cluster}
+
+			got := sp.KeysOf(clusterspec.Host{Config: tc.host}, tc.role)
+
+			s.Equal(tc.want, got)
+			s.Equal(tc.cluster.Agent, sp.Config.Agent)
+		})
+	}
+}
+
 func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }

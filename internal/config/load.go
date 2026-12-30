@@ -51,8 +51,9 @@ const (
 
 // Load reads the config file at path into v and c, with every key's default
 // and environment variable applied, then checks it. It is what each
-// process runs: a missing file or a value that breaks a rule is an error, with the
-// rule of the first problem and the message of each.
+// process runs: a missing file or a value that breaks a rule is an error,
+// with the rule of the first problem and the message of each. A key that
+// osapi does not have is not: a start warns of it with WarnUnknown.
 func Load(
 	v *viper.Viper,
 	path string,
@@ -84,7 +85,7 @@ func LoadOptional(
 func firstProblem(
 	c *Config,
 ) error {
-	problems := Problems(context.Background(), c)
+	problems := Validate(context.Background(), c)
 	if len(problems) == 0 {
 		// Each key that the process makes from now on is of this suite.
 		return pki.UseSuite(c.Crypto.Suite)
@@ -94,9 +95,10 @@ func firstProblem(
 }
 
 // Check reads the config file at path into v and c as Load does, and returns
-// every problem, each with its rule and fix, not only the first. It is what
-// osapi config validate runs. A file that cannot be read or parsed is one
-// problem, because nothing after it can be checked.
+// every problem, each with its rule and fix, not only the first: each key of
+// the file that osapi does not have, then each rule that c breaks. It is
+// what osapi config validate runs. A file that cannot be read or parsed is
+// one problem, because nothing after it can be checked.
 func Check(
 	ctx context.Context,
 	v *viper.Viper,
@@ -107,13 +109,14 @@ func Check(
 		return withFixes([]Problem{{Rule: RuleOf(err), Message: err.Error()}})
 	}
 
-	return Problems(ctx, c)
+	return append(Unknown(path), Validate(ctx, c)...)
 }
 
 // CheckData is Check for data, the content of a config file of YAML that is
 // not written yet, such as the file of a component that the install writes
-// from the Cluster spec. It applies each default, as a start does, but no
-// environment variable, and it gives no behavior its settings.
+// from the Cluster spec, or the config of a host that osapi cluster validate
+// builds. It applies each default, as a start does, but no environment
+// variable. The rule file is of a file on the host, so it does not run.
 func CheckData(
 	ctx context.Context,
 	data []byte,
@@ -123,11 +126,13 @@ func CheckData(
 		return withFixes([]Problem{{Rule: RuleParse, Message: err.Error()}})
 	}
 
-	return Problems(ctx, &c)
+	return append(UnknownData(data), Validate(ctx, &c)...)
 }
 
 // Decode is the config of data, the content of a config file of YAML, with
-// each default and no environment variable. It does not check it.
+// each default and no environment variable, and the settings of each
+// behavior and endpoint group in it. It does not check it, and it gives no
+// owner its settings.
 func Decode(
 	data []byte,
 ) (Config, error) {
@@ -139,17 +144,23 @@ func Decode(
 		}
 	}
 	var c Config
-	err := v.ReadConfig(bytes.NewReader(data))
-	if err == nil {
-		defaultReplicas(v)
-		err = v.Unmarshal(&c, decodeHook())
+	if err := v.ReadConfig(bytes.NewReader(data)); err != nil {
+		return c, err
 	}
+	defaultReplicas(v)
+	if err := v.Unmarshal(&c, decodeHook()); err != nil {
+		return c, err
+	}
+	settings, err := settingsOf(v)
+	c.settings = settings
 
 	return c, err
 }
 
 // DefaultFile is the config file that osapi reads when -f and
 // OSAPI_OSAPIFILE name none.
+//
+//hiddendefault:allow the default of the flag --osapi-file, which --help shows
 const DefaultFile = "/etc/osapi/osapi.yaml"
 
 // read is Read, with a missing file as an error, but the default file: a
@@ -171,9 +182,14 @@ func read(
 	return nil
 }
 
-// Problems are the rules that c, as read, breaks: each value against its
-// validate tag, each behavior setting against its tag, and the buckets.
-func Problems(
+// Validate is each rule that c, as read, breaks, with its fix: each value
+// against its validate tag, each setting of a behavior and an endpoint group
+// against its tag, the vaults, the references, the buckets and the URLs of
+// NATS. It is the one check of a config: of a start, of osapi config
+// validate, of the install of a config from the Cluster spec and of osapi
+// cluster validate. The settings are those that c has, or, for a config that
+// Read and Decode did not make, those of each owner.
+func Validate(
 	ctx context.Context,
 	c *Config,
 ) []Problem {
@@ -194,7 +210,11 @@ func Problems(
 		if o.SettingsType() == nil {
 			continue
 		}
-		if err := v.Struct(o.CurrentSettings()); err != nil {
+		settings := o.CurrentSettings()
+		if s, ok := c.settings[o.SettingsKey()]; ok {
+			settings = s
+		}
+		if err := v.Struct(settings); err != nil {
 			problems = append(problems,
 				valueProblems(ctx, err, RuleSetting, o.SettingsType(), o.SettingsKey())...)
 		}
@@ -256,10 +276,29 @@ func Read(
 	}
 
 	// Each behavior's and endpoint group's settings are decoded into its own
-	// struct and handed to it, where its methods read them. UnmarshalKey
-	// would read only the file's part of the section, missing defaults and
-	// the environment, so the section is rebuilt from each key's resolved
-	// value first.
+	// struct and handed to it, where its methods read them.
+	settings, err := settingsOf(v)
+	if err != nil {
+		return found, broke(RuleParse, fmt.Errorf("parse %s: %w", path, err))
+	}
+	c.settings = settings
+	for _, o := range settingsOwners() {
+		if s, ok := settings[o.SettingsKey()]; ok {
+			o.SetSettings(s)
+		}
+	}
+
+	return found, nil
+}
+
+// settingsOf are the settings of each behavior and endpoint group in v, each
+// as the struct that its owner declares, by the key of the owner.
+// UnmarshalKey would read only the file's part of a section, missing the
+// defaults and the environment, so each section is built from the resolved
+// value of each key first.
+func settingsOf(
+	v *viper.Viper,
+) (map[string]any, error) {
 	owners := map[string]settingsOwner{}
 	for _, o := range settingsOwners() {
 		owners[o.SettingsKey()] = o
@@ -279,19 +318,17 @@ func Read(
 			section.Set(strings.TrimPrefix(k.Name, o.SettingsKey()+"."), val)
 		}
 	}
+	out := make(map[string]any, len(sections))
 	for key, section := range sections {
 		o := owners[key]
 		settings := reflect.New(o.SettingsType())
 		if err := section.Unmarshal(settings.Interface()); err != nil {
-			return found, broke(
-				RuleParse,
-				fmt.Errorf("parse %s: %s: %w", path, o.SettingsKey(), err),
-			)
+			return nil, fmt.Errorf("%s: %w", o.SettingsKey(), err)
 		}
-		o.SetSettings(settings.Elem().Interface())
+		out[key] = settings.Elem().Interface()
 	}
 
-	return found, nil
+	return out, nil
 }
 
 // Source is where key's value in v came from: the environment, the config

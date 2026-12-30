@@ -742,6 +742,14 @@ again. The check does not read a Go string or a fenced code block. It also fails
 an em dash on each line of the source of the UI, but not in the client that
 orval generates in `ui/src/sdk/gen`.
 
+`just hidden-default-check` (`internal/hiddendefault`) fails a default that the
+code holds and the config does not: a constant or a variable named `default` or
+`fallback` with a value, an `if` that puts a constant in place of a zero number,
+and a `cmp.Or` that ends in one. Give the value a config key, with its default
+in the owner of its section, or delete it. A value that is not a setting, such
+as the default of a flag or a fact of the host, takes
+`//hiddendefault:allow <reason>` on the line before it.
+
 ### Test layers
 
 - **Unit tests** (`*_test.go`, `*_public_test.go`). They are fast and use mocked

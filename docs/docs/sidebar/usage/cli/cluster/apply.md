@@ -98,40 +98,41 @@ with its go.sum hash. A module with no decision stops the run with the ID of its
 request: approve it with osapi client extension approval approve --id
 &lt;id&gt;, then run apply again. Then it writes the Cluster spec to the
 controller with the admin token. The spec has the tracing and the config of the
-file in the config of each component. The install does not set the keys of
-config: the Cluster reconciler writes them at the first reconcile of each host.
-At the end it writes osapi.yaml in the directory of the cluster file, with
-mode 0600. The file has the URL, the fingerprint of the certificate and the
-admin token, and keeps each other key and comment that it had. Give it to osapi
-with -f. A run that cannot write the file stops before it connects to a host. So
-does a run whose file would be the config of an agent of this computer. When the
-run itself installs that agent, the config of the agent stays, and only the
-output has the token. It prints the URL, the admin token, the revision of the
-spec and the path of that file. A host with remove: true leaves the cluster. The
-run opens no connection to it: the Cluster reconciler removes osapi from it,
-with its configs and its state, and deletes its admission record. A host that is
-off waits until it answers. The machine ID of the host comes from machine_id of
-its line, from the Cluster spec, or from the agent with its name or address.
-With none, the run stops. Delete the line when osapi client reconciler get
---name cluster shows the note removed. To add the host again, delete remove and
-machine_id from its line. A line that goes with no remove changes nothing on the
-host: the run names each such host that the controller still admits, with the
-line that removes it. The run then waits until the Cluster reconciler is done
-with the new revision of the spec on each host that stays. It ends with exit
-code 1 when no other host is done in 5 minutes, when the reconciler ended the
-work on each host that is left, or when the reconciler is paused. It still
-prints its output, with the reason of each late host in error, and it wrote
-osapi.yaml before the wait. Fix the cause that the error names. The reconciler
-tries a host with an error again by itself, and osapi client reconciler run
---name cluster tries each host now. osapi client reconciler get --name cluster
-shows the result of each host. For a host with no admitted agent, start its
-agent or run apply again. With --wait, it then reads the list of the agents
-until the agent of each host that stays is Ready. The reconciler is done with a
-host whose agent its update restarts only when the new process of the agent
-runs, so the old process does not end the wait. After --wait-timeout, 5m by
-default, it ends with exit code 1, and each host whose agent is not Ready has
-the reason in error: the state of its agent, or that the list has no agent with
-its machine ID.
+file in the config of each component, each value as the type of its key, and the
+config of each host in its line. A key of the config of a host replaces the same
+key of the file for that host. The install does not set the keys of config: the
+Cluster reconciler writes them at the first reconcile of each host. At the end
+it writes osapi.yaml in the directory of the cluster file, with mode 0600. The
+file has the URL, the fingerprint of the certificate and the admin token, and
+keeps each other key and comment that it had. Give it to osapi with -f. A run
+that cannot write the file stops before it connects to a host. So does a run
+whose file would be the config of an agent of this computer. When the run itself
+installs that agent, the config of the agent stays, and only the output has the
+token. It prints the URL, the admin token, the revision of the spec and the path
+of that file. A host with remove: true leaves the cluster. The run opens no
+connection to it: the Cluster reconciler removes osapi from it, with its configs
+and its state, and deletes its admission record. A host that is off waits until
+it answers. The machine ID of the host comes from machine_id of its line, from
+the Cluster spec, or from the agent with its name or address. With none, the run
+stops. Delete the line when osapi client reconciler get --name cluster shows the
+note removed. To add the host again, delete remove and machine_id from its line.
+A line that goes with no remove changes nothing on the host: the run names each
+such host that the controller still admits, with the line that removes it. The
+run then waits until the Cluster reconciler is done with the new revision of the
+spec on each host that stays. It ends with exit code 1 when no other host is
+done in 5 minutes, when the reconciler ended the work on each host that is left,
+or when the reconciler is paused. It still prints its output, with the reason of
+each late host in error, and it wrote osapi.yaml before the wait. Fix the cause
+that the error names. The reconciler tries a host with an error again by itself,
+and osapi client reconciler run --name cluster tries each host now. osapi client
+reconciler get --name cluster shows the result of each host. For a host with no
+admitted agent, start its agent or run apply again. With --wait, it then reads
+the list of the agents until the agent of each host that stays is Ready. The
+reconciler is done with a host whose agent its update restarts only when the new
+process of the agent runs, so the old process does not end the wait. After
+--wait-timeout, 5m by default, it ends with exit code 1, and each host whose
+agent is not Ready has the reason in error: the state of its agent, or that the
+list has no agent with its machine ID.
 
 ```bash
 osapi cluster apply [flags]

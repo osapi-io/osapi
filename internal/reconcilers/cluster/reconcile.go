@@ -285,13 +285,15 @@ func Input(
 			continue
 		}
 		in.Components = append(in.Components, p)
+		// The keys of the host replace the same keys of the spec.
+		keys := s.KeysOf(h, clusterspec.HostRole(p))
 		switch p {
 		case install.NATS:
-			in.NATSKeys = s.Config.NATS
+			in.NATSKeys = keys
 		case install.Controller:
-			in.ControllerKeys = s.Config.Controller
+			in.ControllerKeys = keys
 		case install.Agent:
-			in.AgentKeys = s.Config.Agent
+			in.AgentKeys = keys
 		}
 	}
 	if slices.Contains(h.Roles, clusterspec.RoleController) {

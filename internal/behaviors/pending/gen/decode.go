@@ -13,6 +13,9 @@ func decodeList(
 	c *echo.Context,
 ) (ListRequest, string, bool) {
 	var in ListRequest
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Param(c, "hostname", &in.Hostname); !ok {
 		return in, msg, false
 	}

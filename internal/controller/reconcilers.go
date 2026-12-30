@@ -212,8 +212,12 @@ func newReconcilers(
 	}
 	defs := slices.DeleteFunc(reconciler.All(),
 		func(d *reconciler.Definition) bool { return off[d] })
+	//nolint:errcheck // the rule min_duration of the key makes it a duration
+	resync, _ := time.ParseDuration(cfg.Controller.Reconcilers.Resync)
 
 	return newManagerFn(reconciler.Config{
+		Resync:      resync,
+		Workers:     cfg.Controller.Reconcilers.Workers,
 		Definitions: defs,
 		KV:          conn.NATS,
 		Bucket:      kv.Bucket,

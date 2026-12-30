@@ -153,7 +153,6 @@ func (s *FactsPublicTestSuite) TearDownTest() {
 }
 
 func (s *FactsPublicTestSuite) TearDownSubTest() {
-	agent.ResetDefaultFactsInterval()
 	agent.ResetMarshalJSON()
 	agent.ResetUnmarshalJSON()
 	agent.ResetCollectFactsFn()
@@ -527,12 +526,6 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 			interval: "10m",
 			want:     10 * time.Minute,
 		},
-		{name: "when the facts interval is empty, it uses the default", want: time.Hour},
-		{
-			name:     "when the facts interval is not valid, it uses the default",
-			interval: "7d",
-			want:     time.Hour,
-		},
 		{
 			name:     "when the controller's config gives a new interval, it replaces the file's",
 			interval: "10m", config: "5m", want: 5 * time.Minute,
@@ -546,7 +539,6 @@ func (s *FactsPublicTestSuite) TestFactsRun() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			agent.SetDefaultFactsInterval(time.Hour)
 			a := s.newAgent(config.AgentFacts{Interval: tt.interval}, nil)
 			agent.SetAgentMachineID(a, "test-machine-id")
 			s.mockFactsKV.EXPECT().

@@ -441,11 +441,12 @@ paths:
           in: query
           name: limit
           schema:
+            default: 100
             maximum: 1000
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=1000
+            validate: min=1,max=1000
       responses:
         "200":
           content:

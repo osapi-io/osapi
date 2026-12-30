@@ -34,6 +34,7 @@ var Group = command.Register(command.Define(
 	"key", "List, make and rotate the keys of osapi on this host",
 	command.Under(command.ParentPKI),
 	command.Uses[Deps](),
+	command.Config("crypto", Defaults),
 	command.Method[ListInput, ListOutput]("list").
 		Short("List the keys, with their state, algorithm and fingerprint or ID").
 		Long("Run this on the host. It reads each key of osapi that the config names:\n"+

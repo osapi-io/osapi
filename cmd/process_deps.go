@@ -75,7 +75,7 @@ func agentDeps() agentcmd.Deps {
 		LogLevel:   logLevel,
 		Version:    appVersion(),
 		FS:         appFs,
-		Runner:     exec.New(logger),
+		Runner:     exec.New(logger, execTimeout()),
 		Platform:   host,
 		Audit:      localAudit,
 		Notify:     initsys.Notify,

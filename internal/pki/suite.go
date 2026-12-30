@@ -38,9 +38,6 @@ import (
 // ID of its suite, and a reader takes the algorithms of the row of that ID.
 // Thus a later algorithm is a new row and a rotation, not a new format.
 
-// DefaultSuite is the name of the suite of crypto.suite when it is not set.
-const DefaultSuite = "hybrid"
-
 // algEd25519 is the name of Ed25519.
 const algEd25519 = "Ed25519"
 
@@ -207,13 +204,10 @@ func SuiteNames() []string {
 }
 
 // UseSuite makes the suite that name names the suite of each key that the
-// process makes from now on. An empty name is DefaultSuite.
+// process makes from now on: crypto.suite of the config.
 func UseSuite(
 	name string,
 ) error {
-	if name == "" {
-		name = DefaultSuite
-	}
 	s, err := SuiteByName(name)
 	if err != nil {
 		return err

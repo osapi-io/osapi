@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "group", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/group",
+				Path:   "/api/node/server1/group?limit=100",
 				Body:   "",
 			},
 		},
@@ -37,7 +37,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "group", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/group",
+				Path:   "/api/node/server1/group?limit=100",
 				Body:   "",
 			},
 		},

@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "docker", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/docker",
+				Path:   "/api/node/server1/docker?limit=100",
 				Body:   "",
 			},
 		},
@@ -37,7 +37,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "docker", "list", "--target", "server1", "--state", "stopped"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/docker?state=stopped",
+				Path:   "/api/node/server1/docker?limit=100&state=stopped",
 				Body:   "",
 			},
 		},

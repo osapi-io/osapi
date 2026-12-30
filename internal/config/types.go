@@ -37,6 +37,10 @@ type Config struct {
 	Crypto     Crypto      `mapstructure:"crypto"`
 	// Debug enable or disable debug option set from CLI.
 	Debug bool `mapstructure:"debug" doc:"Enable verbose logging."`
+	// settings are the settings of each behavior and endpoint group, by the
+	// key of its owner, as Read and Decode read them: the config, not the
+	// keys of a section.
+	settings map[string]any
 }
 
 // NotificationsConfig holds settings for the pluggable condition notification
@@ -72,7 +76,7 @@ type Signer struct {
 type Crypto struct {
 	// Suite is the row of the suite table of each key that the process
 	// makes: at its first start, and at each rotation.
-	Suite string `mapstructure:"suite" doc:"The suite of each key that the process makes, at its first start and at each rotation: a row of the suite table. hybrid signs with Ed25519 and ML-DSA-65, and seals with HPKE MLKEM768-P256. A reader reads each suite of its table, so a new suite takes a rotation, not a new format." validate:"omitempty,suite" choice:"empty is hybrid, the default suite"`
+	Suite string `mapstructure:"suite" doc:"The suite of each key that the process makes, at its first start and at each rotation: a row of the suite table. hybrid signs with Ed25519 and ML-DSA-65, and seals with HPKE MLKEM768-P256. A reader reads each suite of its table, so a new suite takes a rotation, not a new format." validate:"suite"`
 }
 
 // Telemetry configuration settings.
@@ -306,6 +310,9 @@ type NATSServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// Pprof serves the Go profiles of the NATS process on 127.0.0.1.
 	Pprof NATSServerPprof `mapstructure:"pprof"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the NATS server whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
 }
 
 // NATSServerPprof is the listener of the Go profiles of the NATS process,
@@ -416,6 +423,20 @@ type Controller struct {
 	// Extensions holds the rules of the approval of the extensions of a
 	// build.
 	Extensions ControllerExtensions `mapstructure:"extensions,omitempty"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the controller whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
+}
+
+// Reconcilers holds the resync and the workers of each reconciler of a
+// process whose definition sets none of its own. Resync or Workers of a
+// definition replaces them for that reconciler.
+type Reconcilers struct {
+	// Resync puts each key that a reconciler saw in its queue again at this
+	// interval, so that a missed event does not stay missed.
+	Resync string `mapstructure:"resync" validate:"min_duration=1m" doc:"How often a reconciler whose definition sets no Resync puts each key that it saw in its queue again, so that a missed event does not stay missed, as a Go duration of one minute or more."`
+	// Workers is how many keys a reconciler reconciles at the same time.
+	Workers int `mapstructure:"workers" validate:"min=1" doc:"How many keys a reconciler whose definition sets no Workers reconciles at the same time."`
 }
 
 // ControllerExtensions holds the rules of the approval of the extensions of
@@ -562,14 +583,18 @@ type APIServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// JobTimeout is how long the controller waits for agent responses
 	// before returning partial results. Uses Go duration format.
-	// Defaults to 30s when empty.
-	JobTimeout string `mapstructure:"job_timeout" doc:"How long to wait for agent responses before returning partial results. Go duration format." validate:"omitempty,go_duration"`
+	JobTimeout string `mapstructure:"job_timeout" doc:"How long to wait for agent responses before returning partial results. Go duration format." validate:"positive_duration"`
 }
 
 // Client configuration settings.
 type Client struct {
 	// URL the client will connect to
 	URL string `mapstructure:"url" doc:"Base URL the CLI client connects to."`
+	// Timeout is the longest that one request of the CLI waits for its whole
+	// answer. It is more than the longest call of the API, a command that
+	// runs for its limit of 300 seconds, so it ends only a call to a
+	// controller that does not answer.
+	Timeout string `mapstructure:"timeout" validate:"positive_duration" doc:"The longest that one request of the CLI waits for its whole answer, as a Go duration. It is more than the longest call of the API, so it ends only a call to a controller that does not answer."`
 	// Security contains security-related configuration for the client, such as access tokens.
 	Security ClientSecurity `mapstructure:"security"`
 	// TLS is what the client trusts on an https:// URL.
@@ -672,7 +697,7 @@ type AgentConsumer struct {
 	// MaxDeliver is the maximum number of redelivery attempts before sending to DLQ.
 	MaxDeliver int `mapstructure:"max_deliver" doc:"Maximum redelivery attempts before sending to DLQ."`
 	// AckWait is the time to wait for an ACK before redelivering.
-	AckWait string `mapstructure:"ack_wait" doc:"Time to wait for an ACK before redelivering." validate:"omitempty,go_duration"` // e.g. "30s", "1m"
+	AckWait string `mapstructure:"ack_wait" doc:"Time to wait for an ACK before redelivering." validate:"positive_duration"` // e.g. "30s", "1m"
 	// MaxAckPending is the maximum outstanding unacknowledged messages.
 	MaxAckPending int `mapstructure:"max_ack_pending" doc:"Maximum outstanding unacknowledged messages."`
 	// MaxWaiting is the most pull requests that wait at one time on the
@@ -693,13 +718,27 @@ type AgentConsumer struct {
 type AgentPending struct {
 	// RescueAfter is how long a change stays pending before the rescue on
 	// the host rolls it back.
-	RescueAfter string `mapstructure:"rescue_after" doc:"How long a change that can cut the agent off, such as a netplan change, stays pending before the rescue on the host rolls it back, unless the controller confirms it. Go duration format." validate:"omitempty,go_duration"`
+	RescueAfter string `mapstructure:"rescue_after" doc:"How long a change that can cut the agent off, such as a netplan change, stays pending before the rescue on the host rolls it back, unless the controller confirms it. Go duration format." validate:"positive_duration"`
+}
+
+// AgentBroker configures the root broker of the agent. The broker reads no
+// config, so the install writes these keys into its unit.
+type AgentBroker struct {
+	// Runtime bounds a privileged call or step whose definition sets no
+	// MaxRuntime. The transient unit of the run stops after it.
+	Runtime string `mapstructure:"runtime" validate:"positive_duration" doc:"The longest that a privileged call or step of a behavior runs when its definition sets no MaxRuntime, as a Go duration. The transient unit of the run stops after it. The broker reads no config, so the install writes it into the unit of the broker."`
+}
+
+// AgentExec configures the commands that osapi runs on a host.
+type AgentExec struct {
+	// Timeout bounds a command whose caller gave no deadline of its own.
+	Timeout string `mapstructure:"timeout" validate:"positive_duration" doc:"The longest that a command runs when its caller gives no deadline of its own, as a Go duration: long enough for a package installation over a slow mirror, short enough that a command that waits on a prompt does not outlive the agent."`
 }
 
 // AgentFacts configuration for the agent's facts collection settings.
 type AgentFacts struct {
 	// Interval is how often the agent collects and publishes facts.
-	Interval string `mapstructure:"interval" validate:"omitempty,go_duration" doc:"How often the agent collects and publishes facts."` // e.g. "5m", "1h"
+	Interval string `mapstructure:"interval" validate:"positive_duration" doc:"How often the agent collects and publishes facts."` // e.g. "5m", "1h"
 	// Disabled are the gohai collectors that the agent does not run for its
 	// facts: a built-in one, such as network, or a gohai extension of the
 	// binary, such as acme.raid.
@@ -725,6 +764,9 @@ type ProcessConditions struct {
 type AgentPKI struct {
 	// KeyDir is the directory for agent keypair storage.
 	KeyDir string `mapstructure:"key_dir" doc:"Directory of the agent's key pair."`
+	// JoinTimeout bounds the join over HTTPS. The agent then asks to be
+	// admitted over NATS.
+	JoinTimeout string `mapstructure:"join_timeout" validate:"positive_duration" doc:"The longest that the join of the agent over HTTPS waits for the controller, as a Go duration. After it, the agent asks to be admitted over NATS."`
 }
 
 // ControllerPKI holds PKI configuration for the controller.
@@ -736,11 +778,11 @@ type ControllerPKI struct {
 	AutoAdmit bool `mapstructure:"auto_admit" doc:"Admit each machine that asks to join, with no operator (dev/test only)."`
 	// RotationGracePeriod is how long both old and new keys are accepted
 	// during key rotation. Uses Go duration format.
-	RotationGracePeriod string `mapstructure:"rotation_grace_period" doc:"Grace period during key rotation where both old and new keys are accepted. Go duration format." validate:"omitempty,go_duration"`
+	RotationGracePeriod string `mapstructure:"rotation_grace_period" doc:"Grace period during key rotation where both old and new keys are accepted. Go duration format." validate:"positive_duration"`
 	// RetiredKeyLifetime is how long a controller key that a switch before
 	// the last one replaced still verifies the jobs that it signed. Uses Go
 	// duration format.
-	RetiredKeyLifetime string `mapstructure:"retired_key_lifetime" doc:"How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format." validate:"omitempty,go_duration"`
+	RetiredKeyLifetime string `mapstructure:"retired_key_lifetime" doc:"How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Go duration format." validate:"positive_duration"`
 	// DeleteAfter deletes an admitted machine that has not reported for
 	// this long. Empty is never. Uses Go duration format.
 	DeleteAfter string `mapstructure:"delete_after" doc:"Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format." validate:"omitempty,go_duration" choice:"empty keeps a machine that stops reporting"`
@@ -761,6 +803,11 @@ type AgentConfig struct {
 	Facts AgentFacts `mapstructure:"facts,omitempty"`
 	// Pending settings for the changes that can cut the agent off.
 	Pending AgentPending `mapstructure:"pending,omitempty"`
+	// Exec settings for the commands that the agent runs.
+	Exec AgentExec `mapstructure:"exec,omitempty"`
+	// Broker settings for the root broker, which the install writes into
+	// its unit.
+	Broker AgentBroker `mapstructure:"broker,omitempty"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
 	// MaxJobs is the most jobs of each kind, reads or changes, that the
@@ -779,4 +826,7 @@ type AgentConfig struct {
 	// PKI holds PKI enrollment and signing settings.
 	PKI     AgentPKI      `mapstructure:"pki,omitempty"`
 	Metrics MetricsServer `mapstructure:"metrics"`
+	// Reconcilers holds the resync and the workers of each reconciler of
+	// the agent whose definition sets none.
+	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
 }

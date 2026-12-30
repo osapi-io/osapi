@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -47,6 +48,10 @@ import (
 // brokerTimeout bounds one request to the root broker, such as a package
 // install.
 const brokerTimeout = 30 * time.Minute
+
+// brokerRuntime is the value of --runtime of the broker:
+// agent.broker.runtime, which the install writes into the unit.
+var brokerRuntime string
 
 // agentPrivilegedServeCmd is the root broker: systemd starts it as root
 // for each connection to its socket, with the connection as its standard
@@ -77,6 +82,10 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		if bin, err = filepath.EvalSymlinks(bin); err != nil {
 			return fmt.Errorf("find this binary: %w", err)
 		}
+		runtime, err := time.ParseDuration(brokerRuntime)
+		if err != nil || runtime <= 0 {
+			return fmt.Errorf("--runtime %q: a Go duration above zero", brokerRuntime)
+		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), brokerTimeout)
 		defer cancel()
 		// Each call and step runs in a transient unit, which the broker
@@ -99,6 +108,9 @@ var agentPrivilegedServeCmd = &cobra.Command{
 			Stop:        stop,
 			Record:      privileged.Record,
 			Unmountable: privileged.SELinuxRefuses,
+			ReadTimeout: privileged.RequestTimeout,
+			Grace:       privileged.StopGrace,
+			Runtime:     runtime,
 		}
 
 		return s.Serve(ctx, struct {
@@ -128,7 +140,7 @@ var agentPrivilegedRunCmd = &cobra.Command{
 				Logger:   log,
 				FS:       osfs.New(),
 				// The step runs as root, so it runs each program itself.
-				Exec: exec.New(log),
+				Exec: exec.New(log, execTimeout()),
 				Now:  time.Now,
 			})
 		if err == nil {
@@ -146,6 +158,9 @@ var agentPrivilegedRunCmd = &cobra.Command{
 
 func init() {
 	clicommand.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd)
+	agentPrivilegedServeCmd.Flags().
+		StringVar(&brokerRuntime, "runtime", agentcmd.Defaults.Broker.Runtime,
+			"The runtime of a call or a step that sets no MaxRuntime: agent.broker.runtime, which the install gives")
 	// The broker and the steps read no config: the agent owns it.
 	skipConfigCmds["osapi agent privileged"] = true
 }

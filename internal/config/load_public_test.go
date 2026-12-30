@@ -97,6 +97,13 @@ func (s *LoadPublicTestSuite) TestLoad() {
 		validateFunc func(v *viper.Viper, c config.Config)
 	}{
 		{
+			name: "when the file has a key that osapi does not have, the start takes the file",
+			body: validConfig("nosuchsection:", "  a: 1"),
+			validateFunc: func(_ *viper.Viper, c config.Config) {
+				s.Equal(8080, c.Controller.API.Port)
+			},
+		},
+		{
 			name: "when the file is valid, the defaults apply",
 			body: validConfig(),
 			validateFunc: func(v *viper.Viper, c config.Config) {
@@ -581,6 +588,17 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			want: []config.Problem{{Rule: config.RuleValue, Key: "agent.consumer.max_waiting"}},
 		},
 		{
+			name: "when the resync of the reconcilers of a process is under one minute it is a problem",
+			data: "controller: {reconcilers: {resync: 1s}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "controller.reconcilers.resync"},
+			},
+		},
+		{
+			name: "when the resync of the reconcilers of a process is one minute there are no problems",
+			data: "agent: {reconcilers: {resync: 1m}}\n",
+		},
+		{
 			name: "when the data is not YAML it is one problem",
 			data: "agent: [\n",
 			want: []config.Problem{{Rule: config.RuleParse}},
@@ -589,6 +607,21 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			name: "when a value is not of the type of its key it is one problem",
 			data: "agent: {max_jobs: [1, 2]}\n",
 			want: []config.Problem{{Rule: config.RuleParse}},
+		},
+		{
+			name: "when a setting of a behavior in the data breaks its rule, it is a problem of the data, not of the process",
+			data: "behaviors: {kv: {level: 9}}\n",
+			want: []config.Problem{{Rule: config.RuleSetting, Key: "behaviors.kv.level"}},
+		},
+		{
+			name: "when a setting of a behavior is not of its type, it is one problem",
+			data: "behaviors: {kv: {level: [1]}}\n",
+			want: []config.Problem{{Rule: config.RuleParse}},
+		},
+		{
+			name: "when the data has a key that osapi does not have, it is a problem of the rule key",
+			data: "agent: {nosuchkey: 1}\n",
+			want: []config.Problem{{Rule: config.RuleKey, Key: "agent.nosuchkey"}},
 		},
 	}
 

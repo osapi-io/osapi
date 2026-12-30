@@ -184,7 +184,7 @@ func (suite *RunCmdFullPublicTestSuite) TestRunCmdFull() {
 				ctx, cancel = tc.ctxFunc()
 			}
 			defer cancel()
-			em := exec.New(suite.logger)
+			em := exec.New(suite.logger, 10*time.Minute)
 
 			result, err := em.RunCmdFull(
 				ctx,

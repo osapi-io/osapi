@@ -16,14 +16,14 @@ type ClusterBinary struct {
 
 // ClusterConfig is the ClusterConfig of the spec.
 type ClusterConfig struct {
-	// The keys of the agent.
-	Agent map[string]string `json:"agent,omitempty"`
+	// The keys of the agent, each as the type of its key.
+	Agent map[string]any `json:"agent,omitempty"`
 
-	// The keys of the controller.
-	Controller map[string]string `json:"controller,omitempty"`
+	// The keys of the controller, each as the type of its key.
+	Controller map[string]any `json:"controller,omitempty"`
 
-	// The keys of the NATS server.
-	NATS map[string]string `json:"nats,omitempty"`
+	// The keys of the NATS server, each as the type of its key.
+	NATS map[string]any `json:"nats,omitempty"`
 }
 
 // ClusterDetail is the ClusterDetail of the spec.
@@ -39,6 +39,9 @@ type ClusterDetail struct {
 type ClusterHost struct {
 	// The address of the host, a host or host:port.
 	Address string `json:"address"`
+
+	// Config is the property config.
+	Config ClusterConfig `json:"config,omitzero"`
 
 	// The behaviors that the host enables with osapi agent privileged enable.
 	Enabled []string `json:"enabled,omitempty"`

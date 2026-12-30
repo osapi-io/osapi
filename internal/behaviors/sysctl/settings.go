@@ -29,4 +29,4 @@ type Settings struct {
 }
 
 // defaults are the settings sysctl takes when nothing sets them.
-var defaults = Settings{Dir: DefaultDir}
+var defaults = Settings{Dir: ConfDir}

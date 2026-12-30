@@ -29,10 +29,10 @@ import (
 // ListInput is a page of the job queue, and the status to filter by, and
 // whether to list only the jobs that change a host.
 type ListInput struct {
-	Status types.JobStatus `json:"status"           in:"query" validate:"omitempty,enum"          doc:"Filter jobs by status."`
-	Writes bool            `json:"writes,omitempty" in:"query" validate:"omitempty"               doc:"Only the jobs that change a host: the jobs on the modify queue."`
-	Limit  int             `json:"limit"            in:"query" validate:"omitempty,min=1,max=100" doc:"Maximum number of jobs per page (1-100)."                        default:"10"`
-	Offset int             `json:"offset"           in:"query" validate:"omitempty,min=0"         doc:"Number of jobs to skip for pagination."                          default:"0"`
+	Status types.JobStatus `json:"status"           in:"query" validate:"omitempty,enum" doc:"Filter jobs by status."`
+	Writes bool            `json:"writes,omitempty" in:"query" validate:"omitempty"      doc:"Only the jobs that change a host: the jobs on the modify queue."`
+	Limit  int             `json:"limit"            in:"query" validate:"min=1,max=100"  doc:"Maximum number of jobs per page (1-100)."                        default:"10"`
+	Offset int             `json:"offset"           in:"query" validate:"min=0"          doc:"Number of jobs to skip for pagination."                          default:"0"`
 }
 
 // GetInput names the job to read.
@@ -135,8 +135,8 @@ type TimelineEvent = struct {
 
 // DeadLetterListInput is a page of the dead letters.
 type DeadLetterListInput struct {
-	Limit  int `json:"limit"  in:"query" validate:"omitempty,min=1,max=100" doc:"The most dead letters to list, the newest first (1-100)." default:"20"`
-	Offset int `json:"offset" in:"query" validate:"omitempty,min=0"         doc:"Number of dead letters to skip for pagination."           default:"0"`
+	Limit  int `json:"limit"  in:"query" validate:"min=1,max=100" doc:"The most dead letters to list, the newest first (1-100)." default:"20"`
+	Offset int `json:"offset" in:"query" validate:"min=0"         doc:"Number of dead letters to skip for pagination."           default:"0"`
 }
 
 // DeadLetterGetInput names one dead letter.

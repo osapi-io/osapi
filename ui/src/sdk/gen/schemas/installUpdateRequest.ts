@@ -12,7 +12,7 @@ import type { Part } from './part';
 
 export interface InstallUpdateRequest {
   /**
-     * With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text
+     * With managed, the keys of the config of the agent, by their names in osapi config, each with its value as the type of its key
      * @maximum 256
      */
   agent_keys?: InstallUpdateRequestAgentKeys;
@@ -29,7 +29,7 @@ export interface InstallUpdateRequest {
      */
   components: Part[];
   /**
-     * With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text
+     * With managed, the keys of the config of the controller, by their names in osapi config, each with its value as the type of its key
      * @maximum 256
      */
   controller_keys?: InstallUpdateRequestControllerKeys;
@@ -46,7 +46,7 @@ export interface InstallUpdateRequest {
   /** The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none */
   managed?: boolean;
   /**
-     * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text
+     * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as the type of its key
      * @maximum 256
      */
   nats_keys?: InstallUpdateRequestNatsKeys;

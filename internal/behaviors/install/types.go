@@ -70,9 +70,9 @@ type UpdateInput struct {
 	SHA256            string            `json:"sha256,omitempty"              validate:"required_with=Object,omitempty,sha256_hex"                 doc:"The SHA-256 of the object, which the install checks as root before the copy; give it with object"`
 	AllowUnsigned     bool              `json:"allow_unsigned,omitempty"      validate:"omitempty"                                                 doc:"Install the binary of object with no signature of the fleet: a development build. Without it, the agent installs only a binary that a build key of the fleet signed, which osapi cluster apply and osapi xbuild --sign ask for"`
 	Managed           bool              `json:"managed,omitempty"             validate:"omitempty"                                                 doc:"The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none"`
-	NATSKeys          map[string]string `json:"nats_keys,omitempty"           validate:"omitempty,max=256,dive,keys,nats_config_key,endkeys"       doc:"With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text"`
-	ControllerKeys    map[string]string `json:"controller_keys,omitempty"     validate:"omitempty,max=256,dive,keys,controller_config_key,endkeys" doc:"With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text"`
-	AgentKeys         map[string]string `json:"agent_keys,omitempty"          validate:"omitempty,max=256,dive,keys,agent_config_key,endkeys"      doc:"With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text"`
+	NATSKeys          map[string]any    `json:"nats_keys,omitempty"           validate:"omitempty,max=256,dive,keys,nats_config_key,endkeys"       doc:"With managed, the keys of the config of NATS, by their names in osapi config, each with its value as the type of its key"`
+	ControllerKeys    map[string]any    `json:"controller_keys,omitempty"     validate:"omitempty,max=256,dive,keys,controller_config_key,endkeys" doc:"With managed, the keys of the config of the controller, by their names in osapi config, each with its value as the type of its key"`
+	AgentKeys         map[string]any    `json:"agent_keys,omitempty"          validate:"omitempty,max=256,dive,keys,agent_config_key,endkeys"      doc:"With managed, the keys of the config of the agent, by their names in osapi config, each with its value as the type of its key"`
 	// KeepConfig leaves the config of the agent that the host has as it is,
 	// with its labels and its tracing: the run is for the units. Only a
 	// caller in this process sets it: no request, flag or page has it.
@@ -100,8 +100,11 @@ type GetInput struct {
 	Privileged []string `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
 	Restart    bool     `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
 	URL        string   `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
-	// NATSAuth is as UpdateInput has it: only osapi install sets it.
-	NATSAuth secret.Value `json:"-"`
+	// NATSAuth and Credentials are as UpdateInput has them: only osapi
+	// install sets them. With Credentials, the plan has the change of the
+	// TLS keys of each config that the host has.
+	NATSAuth    secret.Value `json:"-"`
+	Credentials []string     `json:"-"`
 }
 
 // DeleteInput names the components to remove.

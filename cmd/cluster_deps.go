@@ -137,7 +137,7 @@ func clusterDeps() cluster.Deps {
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 		BuildInfo:   buildinfo.Read,
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
-			return client.New(url, token, client.WithHTTPTransport(t))
+			return client.New(url, token, client.WithHTTPTransport(t), clientTimeout())
 		},
 		Tracer: startTracer,
 	}

@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/nats-io/nats.go"
 
@@ -75,7 +76,11 @@ func (a *Agent) startLoops(
 	}
 	err := reconciler.Provide(reconciler.Lookup(agentfacts.Reconciler.Name()),
 		func() agentfacts.Deps { return agentfacts.Deps{Collect: a.collectFacts} })
+	//nolint:errcheck // the rule min_duration of the key makes it a duration
+	resync, _ := time.ParseDuration(a.appConfig.Agent.Reconcilers.Resync)
 	loops, merr := newManagerFn(reconciler.Config{
+		Resync:      resync,
+		Workers:     a.appConfig.Agent.Reconcilers.Workers,
 		Process:     reconciler.ProcessAgent,
 		Definitions: []*reconciler.Definition{reconciler.Lookup(agentfacts.Reconciler.Name())},
 		Log:         a.logger,

@@ -121,11 +121,11 @@ func (s *JobsPublicTestSuite) TestNew() {
 			},
 		},
 		{
-			name: "no timeout waits the default, not zero",
+			name: "when the options give no timeout, the client has none of its own",
 			opts: &client.Options{JobsBucket: "jobs"},
 			validateFunc: func(c *client.Client, err error) {
 				s.Require().NoError(err)
-				s.Equal(client.DefaultTimeout, client.TimeoutOf(c))
+				s.Zero(client.TimeoutOf(c))
 			},
 		},
 	}
@@ -1737,25 +1737,6 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 			},
 		},
 		{
-			name:    "no limit is the default page",
-			records: many(client.DefaultPageSize + 1),
-			setupMocks: func() {
-				s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _, key string) (jetstream.KeyValueEntry, error) {
-						e := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-						e.EXPECT().Value().
-							Return([]byte(`{"id":"` + strings.TrimPrefix(key, "jobs.") + `"}`))
-
-						return e, nil
-					}).
-					Times(client.DefaultPageSize)
-			},
-			validateFunc: func(result *client.ListJobsResult, err error) {
-				s.Require().NoError(err)
-				s.Len(result.Jobs, client.DefaultPageSize)
-			},
-		},
-		{
 			name: "a job whose record is older than the TTL of the store, or that went, is not listed",
 			ttl:  time.Hour,
 			records: []stored{
@@ -1803,11 +1784,16 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 			c, err := newTrusted(s.mockNATSClient, &client.Options{JobsBucket: "jobs"})
 			s.Require().NoError(err)
 
+			// A row with no limit has the default of the route, 10.
+			limit := tt.limit
+			if limit == 0 {
+				limit = 10
+			}
 			tt.validateFunc(c.ListJobs(
 				s.ctx,
 				tt.statusFilter,
 				tt.writes,
-				tt.limit,
+				limit,
 				tt.offset,
 				tt.keep,
 			))

@@ -148,11 +148,6 @@ func (a *Agent) writeStatusEvent(
 	return a.jobClient.WriteStatusEvent(ctx, jobID, event, a.currentHostname(), data)
 }
 
-// defaultAckWait is used to size the InProgress keepalive interval when the
-// configured AckWait is missing or unparsable. It matches the default set in
-// cmd/root.go.
-const defaultAckWait = 2 * time.Minute
-
 // inProgressInterval overrides the computed InProgress keepalive interval.
 // Zero means derive it from the consumer's AckWait, halved. Exposed for
 // tests via export_test.go.
@@ -168,10 +163,9 @@ var inProgressInterval time.Duration
 func keepAliveInterval(
 	c config.AgentConsumer,
 ) time.Duration {
-	wait, err := time.ParseDuration(c.AckWait)
-	if err != nil || wait <= 0 {
-		wait = defaultAckWait
-	}
+	// The rule positive_duration of ack_wait makes it a duration above zero.
+	//nolint:errcheck // see above
+	wait, _ := time.ParseDuration(c.AckWait)
 	for _, b := range c.BackOff {
 		if d, err := time.ParseDuration(b); err == nil && d > 0 && d < wait {
 			wait = d
@@ -193,6 +187,11 @@ func (a *Agent) startInProgressKeepAlive(
 	interval := inProgressInterval
 	if interval <= 0 {
 		interval = keepAliveInterval(a.appConfig.Agent.Consumer)
+	}
+	// The rule of ack_wait makes the interval above zero. A consumer with
+	// none, as a test can make, has no keepalive.
+	if interval <= 0 {
+		return func() {}
 	}
 
 	done := make(chan struct{})
@@ -239,7 +238,7 @@ func (a *Agent) keepAlive(
 }
 
 // jobTimeout is the longest that a job runs. It is longer than each bound of
-// the work inside a job, such as exec.DefaultCommandTimeout, so it ends only a
+// the work inside a job, such as agent.exec.timeout, so it ends only a
 // job that one of those does not end. Tests swap it.
 var jobTimeout = 15 * time.Minute
 

@@ -210,7 +210,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=500
+            validate: min=1,max=500
         - description: 'The next of the page before: the page has the events older than it. Empty for the first page.'
           in: query
           name: after

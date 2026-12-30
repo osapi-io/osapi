@@ -28,8 +28,8 @@ import (
 
 // ListInput is a page of the audit log.
 type ListInput struct {
-	Limit  int `json:"limit"  in:"query" validate:"omitempty,min=1,max=100" default:"20" doc:"Maximum number of entries to return."`
-	Offset int `json:"offset" in:"query" validate:"omitempty,min=0"         default:"0"  doc:"Number of entries to skip."`
+	Limit  int `json:"limit"  in:"query" validate:"min=1,max=100" default:"20" doc:"Maximum number of entries to return."`
+	Offset int `json:"offset" in:"query" validate:"min=0"         default:"0"  doc:"Number of entries to skip."`
 	// The filters. An entry is listed when it matches each filter that is
 	// set. The list reads the whole log and counts the entries that match.
 	Writes    bool   `json:"writes,omitempty"    in:"query" validate:"omitempty"                 doc:"Only the requests that change something: each method but GET."`
@@ -42,8 +42,8 @@ type ListInput struct {
 // ExportInput is a page of the export of the audit log: the entries older
 // than the cursor after, newest first.
 type ExportInput struct {
-	After string `json:"after,omitempty" in:"query" validate:"omitempty,max=20"         pattern:"^[0-9]*$" doc:"The next of the page before: the page has the entries after it. Empty for the first page."`
-	Limit int    `json:"limit,omitempty" in:"query" validate:"omitempty,min=1,max=1000"                    doc:"The most entries of the page."                                                             default:"1000"`
+	After string `json:"after,omitempty" in:"query" validate:"omitempty,max=20" pattern:"^[0-9]*$" doc:"The next of the page before: the page has the entries after it. Empty for the first page."`
+	Limit int    `json:"limit,omitempty" in:"query" validate:"min=1,max=1000"                      doc:"The most entries of the page."                                                             default:"1000"`
 }
 
 // GetInput names the audit entry to read.

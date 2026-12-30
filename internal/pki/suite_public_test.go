@@ -50,7 +50,7 @@ func (s *SuitePublicTestSuite) SetupTest() {
 }
 
 func (s *SuitePublicTestSuite) TearDownSubTest() {
-	s.Require().NoError(pki.UseSuite(""))
+	s.Require().NoError(pki.UseSuite("hybrid"))
 }
 
 func (s *SuitePublicTestSuite) TearDownTest() {
@@ -121,7 +121,7 @@ func (s *SuitePublicTestSuite) TestSuiteByName() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tt.wantID, got.ID)
-			s.Equal(pki.DefaultSuite, got.Name)
+			s.Equal("hybrid", got.Name)
 			s.Equal("Ed25519 and ML-DSA-65", got.SignName())
 			s.Equal("FIPS 186-5, FIPS 204", got.SignStandard())
 			s.Equal("HPKE MLKEM768-P256, then AES-256-GCM", got.SealName)
@@ -140,7 +140,11 @@ func (s *SuitePublicTestSuite) TestUseSuite() {
 		wantID       byte
 		wantContains string
 	}{
-		{name: "an empty name is the default suite", wantID: 1},
+		{name: "the name of a row makes the keys of the process in it", suite: "hybrid", wantID: 1},
+		{
+			name:         "an empty name is no suite",
+			wantContains: `unknown suite ""`,
+		},
 		{name: "a new row makes the keys of the process in it", suite: "mldsa", wantID: 2},
 		{
 			name:         "a name that the table does not have",

@@ -160,7 +160,8 @@ func needs(
 }
 
 // UpdateStepInput is UpdateInput as the step install takes it: each label
-// and each key of a config as key=value, and the SHA-256 of the binary at
+// as key=value, each key of a config as key=<the value as JSON>, and the
+// SHA-256 of the binary at
 // Staged with no object, which the agent wrote there. A field of a step is
 // a string, a list of strings or a bool.
 type UpdateStepInput struct {
@@ -242,39 +243,68 @@ func stepInputOf(
 		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
-		Labels: pairs(in.Labels), Managed: in.Managed, NATSKeys: pairs(in.NATSKeys),
-		ControllerKeys: pairs(in.ControllerKeys), AgentKeys: pairs(in.AgentKeys),
+		Labels: pairs(in.Labels, func(v string) string { return v }), Managed: in.Managed,
+		NATSKeys: pairs(in.NATSKeys, asJSON), ControllerKeys: pairs(in.ControllerKeys, asJSON),
+		AgentKeys:  pairs(in.AgentKeys, asJSON),
 		KeepConfig: in.KeepConfig,
 	}
 }
 
-// pairs is m as key=value, in the order of the keys.
-func pairs(
-	m map[string]string,
+// pairs is m as key=value, each value as text gives it, in the order of
+// the keys.
+func pairs[V any](
+	m map[string]V,
+	text func(V) string,
 ) []string {
 	if len(m) == 0 {
 		return nil
 	}
 	out := make([]string, 0, len(m))
 	for _, k := range slices.Sorted(maps.Keys(m)) {
-		out = append(out, k+"="+m[k])
+		out = append(out, k+"="+text(m[k]))
 	}
 
 	return out
 }
 
-// unpairs is the map of pairs, each key=value, or nil for none. A value
-// can hold =: the key ends at the first one.
-func unpairs(
+// asJSON is v, a value of a key of a config, as JSON. A value of a config
+// that YAML or JSON gave is a value that JSON has.
+func asJSON(
+	v any,
+) string {
+	//nolint:errcheck // a value that YAML or JSON gave encodes
+	data, _ := json.Marshal(v)
+
+	return string(data)
+}
+
+// fromJSON is text, a value as asJSON gives it, or the text when it is not
+// JSON, which the check of the key then refuses.
+func fromJSON(
+	text string,
+) any {
+	var v any
+	if json.Unmarshal([]byte(text), &v) != nil {
+		return text
+	}
+
+	return v
+}
+
+// unpairs is the map of pairs, each key=value, with each value as value
+// gives it, or nil for none. A value can hold =: the key ends at the first
+// one.
+func unpairs[V any](
 	pairs []string,
-) map[string]string {
-	var out map[string]string
+	value func(string) V,
+) map[string]V {
+	var out map[string]V
 	for _, p := range pairs {
 		k, v, _ := strings.Cut(p, "=")
 		if out == nil {
-			out = map[string]string{}
+			out = map[string]V{}
 		}
-		out[k] = v
+		out[k] = value(v)
 	}
 
 	return out
@@ -283,13 +313,26 @@ func unpairs(
 // update is in as the chain takes it.
 func (in UpdateStepInput) update() UpdateInput {
 	return UpdateInput{
-		Components: components(in.Components), Binary: in.Binary, Join: secret.Value(in.Join),
-		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
-		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
-		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
-		Labels: unpairs(in.Labels), Managed: in.Managed, NATSKeys: unpairs(in.NATSKeys),
-		ControllerKeys: unpairs(in.ControllerKeys), AgentKeys: unpairs(in.AgentKeys),
-		KeepConfig: in.KeepConfig,
+		Components:        components(in.Components),
+		Binary:            in.Binary,
+		Join:              secret.Value(in.Join),
+		Privileged:        in.Privileged,
+		Restart:           in.Restart,
+		URL:               in.URL,
+		SHA256:            in.SHA256,
+		Tracing:           in.Tracing,
+		TracingTLS:        in.TracingTLS,
+		TracingServerName: in.TracingServerName,
+		TracingCAFile:     in.TracingCAFile,
+		Labels:            unpairs(in.Labels, func(v string) string { return v }),
+		Managed:           in.Managed,
+		NATSKeys: unpairs(
+			in.NATSKeys,
+			fromJSON,
+		),
+		ControllerKeys: unpairs(in.ControllerKeys, fromJSON),
+		AgentKeys:      unpairs(in.AgentKeys, fromJSON),
+		KeepConfig:     in.KeepConfig,
 	}
 }
 
@@ -349,7 +392,9 @@ func chain(
 	h behavior.Host,
 ) (*linux, error) {
 	if h.FileState == nil {
-		lh, err := localHost(h.Logger)
+		// The chain keeps the exec of h: it takes only the state of the
+		// local host, so the exec of lh has no timeout of its own.
+		lh, err := localHost(h.Logger, 0)
 		if err != nil {
 			return nil, err
 		}

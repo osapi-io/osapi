@@ -162,6 +162,13 @@ func (s *TimelinePublicTestSuite) TestRoutes() {
 			wantCode: http.StatusBadRequest,
 		},
 		{
+			name:     "when the limit is 0, it is a 400",
+			path:     "/api/timeline?limit=0",
+			token:    operator,
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
 			name:     "when the limit is over 500, it is a 400",
 			path:     "/api/timeline?limit=501",
 			token:    operator,

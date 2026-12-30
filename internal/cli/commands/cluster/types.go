@@ -70,6 +70,23 @@ type DroppedHost struct {
 	Line      string `json:"line"       label:"Line that removes it" doc:"The line that takes the host out of the cluster."`
 }
 
+// ValidateInput is the cluster file of osapi cluster validate.
+type ValidateInput struct {
+	File string `json:"file" validate:"omitempty" doc:"The cluster file of osapi cluster apply. The default is osapi-cluster.yaml in the directory of the osapi config file."`
+}
+
+// ValidateOutput is whether the cluster file is valid, each problem, and the
+// fix of each rule that a problem breaks, in the shape of osapi config
+// validate.
+type ValidateOutput struct {
+	_        struct{}              `title:"Cluster file"`
+	File     string                `                     json:"file"`
+	Valid    bool                  `                     json:"valid"`
+	Problems []clusterspec.Problem `                     json:"problems"`
+	// Fixes are the fix of each rule a problem breaks, by rule.
+	Fixes map[string]any `json:"fixes,omitempty"`
+}
+
 // ResetInput is the cluster file of osapi cluster reset.
 type ResetInput struct {
 	File string `json:"file" validate:"required" doc:"The cluster file of osapi cluster apply."`
@@ -207,14 +224,16 @@ type Hosts []Host
 // the components that it runs, its labels, and the behaviors that the root
 // broker of its agent runs work for. Remove takes it out of the cluster, and
 // only its line can have the machine ID, for a host that the controller
-// cannot tell from its address.
+// cannot tell from its address. Config is the keys of the host, each over
+// the same key of the config of the file, for this host.
 type Host struct {
-	Address    string            `yaml:"address"    validate:"required"`
-	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
-	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
-	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,behavior_name"`
-	Remove     bool              `yaml:"remove"`
-	MachineID  string            `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
+	Address    string             `yaml:"address"    validate:"required"`
+	Roles      []Role             `yaml:"roles"      validate:"required,min=1,dive,enum"`
+	Labels     map[string]string  `yaml:"labels"     validate:"omitempty,max=5"`
+	Privileged []string           `yaml:"privileged" validate:"omitempty,dive,max=64,behavior_name"`
+	Remove     bool               `yaml:"remove"`
+	MachineID  string             `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
+	Config     clusterspec.Config `yaml:"config"`
 }
 
 // Role is a component that a host runs.

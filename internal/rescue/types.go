@@ -33,10 +33,6 @@ import (
 // each job.
 const Dir = "/var/lib/osapi/agent/pending"
 
-// DefaultDelay is how long a change stays pending before the rescue rolls it
-// back, when the agent's config does not set agent.pending.rescue_after.
-const DefaultDelay = 90 * time.Second
-
 // File is one file that a change touches.
 type File struct {
 	// Path is the file.

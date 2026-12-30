@@ -36,7 +36,7 @@ func init() {
 	logListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = logListCmd.MarkFlagRequired("target")
 	logListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
-	logListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	logListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	logListCmd.Flags().String("unit", "", "Only the entries of this systemd unit, such as nginx.service")
 	logListCmd.Flags().String("since", "", "Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago")
 	logListCmd.Flags().String("priority", "", "Only the entries at this priority or above (emerg, alert, crit, err, warning, notice, info, debug)")

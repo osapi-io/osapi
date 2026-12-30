@@ -67,6 +67,7 @@ var notDSL = map[string]bool{
 	"ReadFile":                     true,
 	"RenderTags":                   true,
 	"Strings":                      true,
+	"Values":                       true,
 	"List":                         true,
 	"Secret":                       true,
 	"Secrets":                      true,

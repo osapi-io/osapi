@@ -654,9 +654,10 @@ as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
 
 <!-- osapi:config agent.pki -->
 
-| Key                 | Type   | Default                    | Environment               | Description                        |
-| ------------------- | ------ | -------------------------- | ------------------------- | ---------------------------------- |
-| `agent.pki.key_dir` | string | `/var/lib/osapi/agent/pki` | `OSAPI_AGENT_PKI_KEY_DIR` | Directory of the agent's key pair. |
+| Key                      | Type   | Default                    | Environment                    | Description                                                                                                                                      |
+| ------------------------ | ------ | -------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent.pki.key_dir`      | string | `/var/lib/osapi/agent/pki` | `OSAPI_AGENT_PKI_KEY_DIR`      | Directory of the agent's key pair.                                                                                                               |
+| `agent.pki.join_timeout` | string | `1m`                       | `OSAPI_AGENT_PKI_JOIN_TIMEOUT` | The longest that the join of the agent over HTTPS waits for the controller, as a Go duration. After it, the agent asks to be admitted over NATS. |
 
 <!-- /osapi:config -->
 
@@ -664,13 +665,13 @@ as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
 
 <!-- osapi:config controller.pki -->
 
-| Key                                    | Type   | Default                                          | Environment                                  | Description                                                                                                                                                                                                                        |
-| -------------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controller.pki.key_dir`               | string | `/var/lib/osapi/controller/pki`                  | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory of the files that the controller makes: its self-signed certificates, its token signing key and its pending audit entries. The signer keeps the controller key.                                                          |
-| `controller.pki.auto_admit`            | bool   | `false`                                          | `OSAPI_CONTROLLER_PKI_AUTO_ADMIT`            | Admit each machine that asks to join, with no operator (dev/test only).                                                                                                                                                            |
-| `controller.pki.rotation_grace_period` | string | `24h`                                            | `OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD` | Grace period during key rotation where both old and new keys are accepted. Go duration format.                                                                                                                                     |
-| `controller.pki.retired_key_lifetime`  | string | `168h`                                           | `OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME`  | How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Empty is 168h. Go duration format. |
-| `controller.pki.delete_after`          | string | none: empty keeps a machine that stops reporting | `OSAPI_CONTROLLER_PKI_DELETE_AFTER`          | Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format.                                                                                                                  |
+| Key                                    | Type   | Default                                          | Environment                                  | Description                                                                                                                                                                                                         |
+| -------------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controller.pki.key_dir`               | string | `/var/lib/osapi/controller/pki`                  | `OSAPI_CONTROLLER_PKI_KEY_DIR`               | Directory of the files that the controller makes: its self-signed certificates, its token signing key and its pending audit entries. The signer keeps the controller key.                                           |
+| `controller.pki.auto_admit`            | bool   | `false`                                          | `OSAPI_CONTROLLER_PKI_AUTO_ADMIT`            | Admit each machine that asks to join, with no operator (dev/test only).                                                                                                                                             |
+| `controller.pki.rotation_grace_period` | string | `24h`                                            | `OSAPI_CONTROLLER_PKI_ROTATION_GRACE_PERIOD` | Grace period during key rotation where both old and new keys are accepted. Go duration format.                                                                                                                      |
+| `controller.pki.retired_key_lifetime`  | string | `168h`                                           | `OSAPI_CONTROLLER_PKI_RETIRED_KEY_LIFETIME`  | How long after a rotation of the controller's key replaced it a retired key still verifies the jobs that it signed, such as 168h. After it, job list and job get show such a job as unreadable. Go duration format. |
+| `controller.pki.delete_after`          | string | none: empty keeps a machine that stops reporting | `OSAPI_CONTROLLER_PKI_DELETE_AFTER`          | Delete an admitted machine that has not reported for this long, such as 720h. Empty is never. Go duration format.                                                                                                   |
 
 <!-- /osapi:config -->
 

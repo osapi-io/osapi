@@ -21,6 +21,7 @@
 package config
 
 import (
+	"bytes"
 	"log/slog"
 	"slices"
 	"strings"
@@ -41,6 +42,29 @@ func Unknown(
 	if f.ReadInConfig() != nil {
 		return nil
 	}
+
+	return unknownKeys(f.AllKeys())
+}
+
+// UnknownData is Unknown for data, the content of a config file of YAML.
+// Data that it cannot read has none, because CheckData reports it.
+func UnknownData(
+	data []byte,
+) []Problem {
+	f := viper.New()
+	f.SetConfigType("yaml")
+	if f.ReadConfig(bytes.NewReader(data)) != nil {
+		return nil
+	}
+
+	return unknownKeys(f.AllKeys())
+}
+
+// unknownKeys is a problem for each of names, the keys of a file, that
+// osapi does not have, sorted by key.
+func unknownKeys(
+	names []string,
+) []Problem {
 	keys := Keys()
 	has := func(name string) bool {
 		return slices.ContainsFunc(keys, func(k Key) bool {
@@ -50,7 +74,7 @@ func Unknown(
 		})
 	}
 	var out []Problem
-	for _, name := range f.AllKeys() {
+	for _, name := range names {
 		if !has(name) {
 			out = append(out, Problem{
 				Rule:    RuleKey,
@@ -69,8 +93,11 @@ func Unknown(
 }
 
 // WarnUnknown logs a warning for each key of the file at path that osapi does
-// not have. A start calls it and goes on: if a release drops a key, each
-// agent that has the key must still start after the upgrade.
+// not have. A start calls it and goes on: the install of an upgrade writes the
+// config with the release that runs it, so a key that the next release drops
+// is in the file at the first start of that release. That start must not
+// stop a managed host, which no reconcile could reach then. osapi config
+// validate, osapi cluster validate and the install refuse the key.
 func WarnUnknown(
 	log *slog.Logger,
 	path string,

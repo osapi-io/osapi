@@ -146,7 +146,9 @@ func Setup(
 		return nil, nil, err
 	}
 
-	execManager := exec.New(log)
+	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	execTimeout, _ := time.ParseDuration(cfg.Agent.Exec.Timeout)
+	execManager := exec.New(log, execTimeout)
 	e := hostEnv{
 		log:       log,
 		fs:        fs,

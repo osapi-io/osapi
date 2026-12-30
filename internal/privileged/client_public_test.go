@@ -79,10 +79,13 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	s.ln, err = net.Listen("unix", s.socket)
 	s.Require().NoError(err)
 	srv := &privileged.Server{
-		Platform: behavior.PlatformDebian,
-		AgentUID: uint32(os.Getuid()),
-		Enabled:  s.enabled,
-		Binary:   "/opt/osapi",
+		ReadTimeout: privileged.RequestTimeout,
+		Grace:       privileged.StopGrace,
+		Runtime:     5 * time.Minute,
+		Platform:    behavior.PlatformDebian,
+		AgentUID:    uint32(os.Getuid()),
+		Enabled:     s.enabled,
+		Binary:      "/opt/osapi",
 		Run: func(_ context.Context, argv []string, _ string) (privileged.Output, error) {
 			s.argv = append(s.argv, argv)
 

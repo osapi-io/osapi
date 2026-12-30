@@ -73,7 +73,7 @@ func init() {
 	sshkeyListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sshkeyListCmd.MarkFlagRequired("target")
 	sshkeyListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
-	sshkeyListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	sshkeyListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	sshkeyListCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyListCmd.MarkFlagRequired("name")
 	sshkeyCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")

@@ -583,7 +583,7 @@ func (s *InitsysPublicTestSuite) TestBrokerService() {
 			bin:  "/usr/local/bin/osapi",
 			want: []string{
 				"# Written by a test.\n[Unit]\nDescription=osapi root broker\n",
-				"ExecStart=/usr/local/bin/osapi agent privileged serve\n" +
+				"ExecStart=/usr/local/bin/osapi agent privileged serve --runtime 5m\n" +
 					"StandardInput=socket\nStandardOutput=socket\n",
 				"CapabilityBoundingSet=\n",
 				"NoNewPrivileges=yes\n",
@@ -594,7 +594,7 @@ func (s *InitsysPublicTestSuite) TestBrokerService() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got := string(initsys.BrokerService(tc.bin, svc.Header))
+			got := string(initsys.BrokerService(tc.bin, "5m", svc.Header))
 			for _, w := range tc.want {
 				s.Contains(got, w)
 			}

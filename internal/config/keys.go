@@ -21,11 +21,13 @@
 package config
 
 import (
+	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"sync"
 
-	"github.com/spf13/cast"
+	"github.com/go-viper/mapstructure/v2"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -58,24 +60,37 @@ type Key struct {
 	Group string `json:"group,omitempty"`
 	// Flag is the agent start flag bound to a behavior setting.
 	Flag string `json:"flag,omitempty"`
+	// goType is the type of the field of the key, which Decode checks a
+	// value against.
+	goType reflect.Type
 }
 
-// FromText is text, a value of k as text, such as a value of the Cluster
-// spec, as a value of the type of k: a bool, an int, a float, or the text
-// for each other type. Text that is not of the type is an error.
-func (k Key) FromText(
-	text string,
+// Decode is v, a value of k as YAML or JSON gives it, such as a value of
+// the Cluster spec, as the type of the field of k: a bool, a number, a
+// text, a list or a map, each item as the type of its own. It converts no
+// type into another, so the text "8" is not an int, and a whole number of
+// JSON, such as 8.0, is. A value that is not of the type is an error.
+func (k Key) Decode(
+	v any,
 ) (any, error) {
-	switch k.Type {
-	case kindBool:
-		return cast.ToBoolE(text)
-	case kindInt:
-		return cast.ToIntE(text)
-	case kindFloat:
-		return cast.ToFloat64E(text)
+	if k.goType == nil {
+		return nil, fmt.Errorf("%s has no type", k.Name)
+	}
+	if f, ok := v.(float64); ok && k.Type == kindInt && f != math.Trunc(f) {
+		return nil, fmt.Errorf("%v is not a whole number", f)
+	}
+	out := reflect.New(k.goType)
+	//nolint:errcheck // a pointer to a value is a result that it takes
+	d, _ := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		Result:      out.Interface(),
+		ErrorUnused: true,
+		DecodeHook:  mapstructure.StringToTimeDurationHookFunc(),
+	})
+	if err := d.Decode(v); err != nil {
+		return nil, err
 	}
 
-	return text, nil
+	return out.Elem().Interface(), nil
 }
 
 // EnvName is the environment variable that sets key: OSAPI_, then the key in
@@ -242,6 +257,7 @@ func walk(
 			Validate: f.Tag.Get("validate"),
 			Doc:      f.Tag.Get("doc"),
 			Secret:   f.Tag.Get("mask") == "password",
+			goType:   ft,
 		})
 	}
 

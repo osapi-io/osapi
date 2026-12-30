@@ -35,7 +35,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -48,9 +47,6 @@ func List(
 	in ListInput,
 ) (ListJobsResponse, error) {
 	limit := in.Limit
-	if limit == 0 {
-		limit = client.DefaultPageSize
-	}
 
 	// A scoped token sees only the jobs whose target is in its scope, and
 	// the totals count only those.
@@ -451,9 +447,6 @@ func DeadLetters(
 	in DeadLetterListInput,
 ) (DeadLetterList, error) {
 	limit := in.Limit
-	if limit == 0 {
-		limit = 20
-	}
 	scoped := len(authtoken.TargetsFrom(ctx)) > 0
 	// A scoped token sees only some of the dead letters, so a page of them
 	// all can hold fewer than a page of its own, or none. It reads them all

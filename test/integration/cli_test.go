@@ -539,6 +539,13 @@ func (f *fixtures) value(
 		})
 	case v == "/etc/osapi/osapi.yaml" || v == "./osapi.yaml":
 		return configPath
+	case c.path == "cluster validate" && v == "osapi-cluster.yaml":
+		return f.once("cluster validate "+v, func() string {
+			path := filepath.Join(f.dir, "osapi-cluster.yaml")
+			f.s.Require().NoError(os.WriteFile(path, []byte(validateFile), 0o600))
+
+			return path
+		})
 	case c.path == "client cluster update" && v == "cluster.yaml":
 		return f.once(v, f.clusterFile)
 	case c.path == "client cluster update" && v == "3":
@@ -564,12 +571,37 @@ func (f *fixtures) value(
 
 // clusterSpec is a Cluster spec of one host, with the machine ID of the host
 // of NATS, which the route compares.
+// validateFile is the cluster file of the examples of cluster validate: a
+// config of the file with a list, and a host whose config replaces a key of
+// it. The command reads only the file.
+const validateFile = `url: https://ops.example.com
+ssh: {user: alice}
+config:
+  agent:
+    agent.max_jobs: 8
+    agent.facts.disabled: [docker]
+hosts:
+  - {address: 192.0.2.10, roles: [nats, controller, agent]}
+  - address: 192.0.2.11
+    roles: [agent]
+    config:
+      agent:
+        agent.max_jobs: 16
+`
+
 const clusterSpec = `url: https://ops.example.com
 version: 0.3.0
+config:
+  agent:
+    agent.max_jobs: 8
+    agent.facts.disabled: [docker]
 hosts:
   - address: 192.0.2.1
     machine_id: %q
     roles: [nats, controller, agent]
+    config:
+      agent:
+        agent.max_jobs: 16
 `
 
 // clusterFile writes the file of the example of cluster update, and is its

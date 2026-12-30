@@ -44,8 +44,9 @@ The rules:
   controller.secrets.vaults, or correct the reference. For a NATS password, put
   the value in the file or in its environment variable.
 - `key`: Each key of the file is a key of osapi, as osapi config list shows
-  them. A misspelled key, or a key that a release removed, does nothing. Fix:
-  Correct the name of the key, or remove it. osapi config list shows each key.
+  them. A misspelled key, or a key that a release removed, would do nothing, so
+  a start refuses it. Fix: Correct the name of the key, or remove it. osapi
+  config list shows each key.
 
 ```bash
 osapi config validate

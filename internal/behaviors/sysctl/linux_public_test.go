@@ -116,7 +116,7 @@ func (suite *LinuxPublicTestSuite) SetupTest() {
 			testMachineID,
 		),
 		suite.mockExec,
-	).WithHost(behavior.Host{Escalator: suite.mockEsc})
+	).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 }
 
 func (suite *LinuxPublicTestSuite) SetupSubTest() {
@@ -169,8 +169,9 @@ func (suite *LinuxPublicTestSuite) TestWithDir() {
 			wantPath: "/srv/sysctl.d/osapi-vm.swappiness.conf",
 		},
 		{
-			name:     "when it is empty the default stays",
-			wantPath: sysctl.DefaultDir + "/osapi-vm.swappiness.conf",
+			name:     "when it is the drop-ins of sysctl the files go there",
+			dir:      sysctl.ConfDir,
+			wantPath: sysctl.ConfDir + "/osapi-vm.swappiness.conf",
 		},
 	}
 
@@ -1369,7 +1370,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(behavior.Host{Escalator: suite.mockEsc})
+				).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -1421,7 +1422,7 @@ func (suite *LinuxPublicTestSuite) TestUpdate() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(behavior.Host{Escalator: suite.mockEsc})
+				).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.UpdateResult,
@@ -1923,7 +1924,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(behavior.Host{Escalator: suite.mockEsc})
+				).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 			},
 			validateFunc: func(
 				result *sysctl.DeleteResult,
@@ -1968,7 +1969,7 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						testMachineID,
 					),
 					suite.mockExec,
-				).WithHost(behavior.Host{Escalator: suite.mockEsc})
+				).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 				stateData := managedStateJSON(
 					"net.ipv4.ip_forward", "1",
 					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
@@ -2092,7 +2093,7 @@ func (suite *LinuxPublicTestSuite) failing(
 		vfs,
 		managedfile.NewDebian(vfs, suite.mockStateKV, "file-state", suite.mockExec, testMachineID),
 		suite.mockExec,
-	).WithHost(behavior.Host{Escalator: suite.mockEsc})
+	).WithDir(sysctl.ConfDir).WithHost(behavior.Host{Escalator: suite.mockEsc})
 }
 
 // kernel gives the fake /proc/sys the parameters and values given.

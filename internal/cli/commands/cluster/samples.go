@@ -20,11 +20,44 @@
 
 package cluster
 
+import (
+	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/config"
+)
+
 // The addresses of the hosts of the samples.
 const (
 	sampleController = "192.0.2.10"
 	sampleAgent      = "192.0.2.11"
 )
+
+// sampleValid is the output of osapi cluster validate of a valid file.
+var sampleValid = ValidateOutput{
+	File: "osapi-cluster.yaml", Valid: true, Problems: []clusterspec.Problem{},
+}
+
+// sampleInvalid is the output of osapi cluster validate of a file whose
+// config of a host breaks two rules.
+var sampleInvalid = ValidateOutput{
+	File: "osapi-cluster.yaml",
+	Problems: []clusterspec.Problem{
+		{
+			Host: sampleController, Component: clusterspec.RoleController,
+			Rule: config.RuleValue, Key: "controller.api.tls.key_file",
+			Message: `breaks its rule "required_with=CertFile"`,
+			Fix:     config.Checks.Fix(config.RuleValue),
+		},
+		{
+			Host: sampleAgent, Component: clusterspec.RoleAgent,
+			Rule: clusterspec.RuleSpec, Key: "agent.max_jobs", Message: "is not of the type int",
+			Fix: clusterspec.Checks.Fix(clusterspec.RuleSpec),
+		},
+	},
+	Fixes: map[string]any{
+		clusterspec.RuleSpec: clusterspec.Checks.Fix(clusterspec.RuleSpec),
+		config.RuleValue:     config.Checks.Fix(config.RuleValue),
+	},
+}
 
 // The sample outputs of the examples, which the docs pages show.
 var sampleApply = ApplyOutput{

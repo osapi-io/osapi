@@ -31,12 +31,14 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 // TestPrivileged runs agent privileged disable and enable as root on the
 // host of the suite's own server: the broker refuses a write of a behavior
-// that is not enabled, and does it again once it is enabled, and enabling a
-// behavior with a group adds the group to the agent's unit. It changes what
+// that is not enabled, and does it again once it is enabled, enabling a
+// behavior with a group adds the group to the agent's unit, and an enable
+// gives the broker the runtime of the config of the agent. It changes what
 // each other test can do, so it runs only with OSAPI_INTEGRATION_PRIVILEGED=1,
 // in a run of its own (osapi-io/osapi#1949).
 func (s *BehaviorSmokeSuite) TestPrivileged() {
@@ -162,6 +164,24 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 
 		s.privileged("enable", joined)
 		s.Contains(agentGroups(s), group)
+	})
+	s.Run("an enable gives the broker the runtime of the config of the agent", func() {
+		stdout, stderr, code := runService(
+			"-f", serviceConfig, "config", "get", "--key", "agent.broker.runtime", "--json",
+		)
+		s.Require().NoError(exitError(code, stderr))
+		var out struct {
+			Setting struct {
+				Value string `json:"value"`
+			} `json:"setting"`
+		}
+		s.Require().NoError(parseJSON(stdout, &out))
+		s.Require().NotEmpty(out.Setting.Value)
+
+		s.privileged("enable", "sysctl")
+		unit, err := exec.Command("systemctl", "cat", initsys.BrokerServiceName).Output()
+		s.Require().NoError(err)
+		s.Contains(string(unit), "agent privileged serve --runtime "+out.Setting.Value+"\n")
 	})
 }
 

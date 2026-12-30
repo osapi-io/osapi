@@ -803,6 +803,9 @@ func (r *run) agent(
 		return err
 	}
 	cfg := r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing())
+	// runs is the config that the agent runs with: the unit of the broker
+	// takes agent.broker.runtime of it.
+	runs := cfg.body
 	switch {
 	case in.KeepConfig:
 		// The write of a new config keeps the config that the host has.
@@ -820,9 +823,15 @@ func (r *run) agent(
 		if err != nil {
 			return err
 		}
+		runs = cfg.body
+	}
+	runtime, err := brokerRuntime(runs)
+	if err != nil {
+		return err
 	}
 
-	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, internalbehavior.GroupsOf(names)))
+	return r.component(ctx, agentUnit, cfg,
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), runtime))
 }
 
 // managed is f, the config of component c that a new install writes, as a
@@ -843,7 +852,7 @@ func (l *linux) managed(
 	in UpdateInput,
 	c Part,
 	f fileItem,
-	keys map[string]string,
+	keys map[string]any,
 	kept ...string,
 ) (fileItem, error) {
 	if !in.Managed {
@@ -868,10 +877,18 @@ func (l *linux) managed(
 		if err := yaml.Unmarshal(data, &have); err != nil {
 			return f, fmt.Errorf("parse %s: %w", f.path, err)
 		}
-		// A host with no file keeps the settings of the new config.
+		// A host with no file keeps the settings of the new config. The file
+		// keeps only the keys of the release that runs the install. An
+		// upgrade writes it with the release before the new one, so a start
+		// warns of a key that its release does not have, and does not stop.
 		for _, k := range kept {
-			path := strings.Split(k, ".")
-			setKey(out, path, valueAt(have, path))
+			setKey(out, strings.Split(k, "."), nil)
+		}
+		for _, name := range keysUnder(kept) {
+			path := strings.Split(name, ".")
+			if v := valueAt(have, path); v != nil {
+				setKey(out, path, v)
+			}
 		}
 		// The URL of NATS follows the URL of the spec, on the port of the file.
 		for _, k := range clusterspec.HostKeys(clusterspec.HostRole(c)) {
@@ -889,14 +906,10 @@ func (l *linux) managed(
 		return f, fmt.Errorf("%w: %s is not there, and NATS is not on the host of the "+
 			"controller: run osapi cluster apply, which writes it", ErrConfig, f.path)
 	}
-	byName := map[string]config.Key{}
-	for _, k := range config.Keys() {
-		byName[k.Name] = k
-	}
+	// KeyProblems refused a value that is not of the type of its key, so
+	// each value goes in the file as YAML or JSON gave it.
 	for _, name := range slices.Sorted(maps.Keys(keys)) {
-		//nolint:errcheck // KeyProblems refused a value that is not of the type of its key
-		v, _ := byName[name].FromText(keys[name])
-		setKey(out, strings.Split(name, "."), v)
+		setKey(out, strings.Split(name, "."), keys[name])
 	}
 	f.body, f.config = encode(out), false
 	if problems := config.CheckData(ctx, f.body); len(problems) > 0 {
@@ -910,6 +923,23 @@ func (l *linux) managed(
 	}
 
 	return f, nil
+}
+
+// keysUnder are the keys of osapi that are each of prefixes, or under one,
+// in the order of the keys.
+func keysUnder(
+	prefixes []string,
+) []string {
+	var out []string
+	for _, k := range config.Keys() {
+		if slices.ContainsFunc(prefixes, func(p string) bool {
+			return k.Name == p || strings.HasPrefix(k.Name, p+".")
+		}) {
+			out = append(out, k.Name)
+		}
+	}
+
+	return out
 }
 
 // agentConfigOf is the config of the agent that the install writes: a new

@@ -675,7 +675,7 @@ paths:
             minimum: 1
             type: integer
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=500
+            validate: min=1,max=500
       responses:
         "200":
           content:

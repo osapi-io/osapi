@@ -95,7 +95,7 @@ func verifyThisRelease(
 // privileged step in this process, which runs as root. The state of each
 // file that it writes goes in the local state, as no NATS runs yet.
 func installProvider() (install.Provider, error) {
-	h, err := privileged.LocalHost(logger)
+	h, err := privileged.LocalHost(logger, execTimeout())
 	if err != nil {
 		return nil, err
 	}

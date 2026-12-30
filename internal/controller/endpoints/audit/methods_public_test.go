@@ -371,6 +371,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 			ctx, request := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)).
 				Tracer("test").
 				Start(authtoken.WithTargets(context.Background(), tc.scope), "GET /api/audit")
+			// The input as the route decodes it, with the default of each field.
+			_, ok := server.Defaults(&tc.in)
+			s.Require().True(ok)
 			got, err := audit.List(ctx, s.deps(!tc.noStore), tc.in)
 			request.End()
 
@@ -509,6 +512,9 @@ func (s *MethodsPublicTestSuite) TestExport() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			// The input as the route decodes it, with the default of each field.
+			_, ok := server.Defaults(&tc.in)
+			s.Require().True(ok)
 			tc.validateFunc(audit.Export(ctx, s.deps(!tc.noStore), tc.in))
 		})
 	}
@@ -716,6 +722,20 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusOK,
 			wantBody: `{"total_items":0,"writes":0,"reads":0,` +
 				`"result_counts":{"failed":0,"ok":0,"refused":0,"rejected":0},"items":[]}`,
+		},
+		{
+			name:     "when the limit is 0, list is a 400",
+			path:     "/api/audit?limit=0",
+			token:    token("audit:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when the limit is 0, export is a 400",
+			path:     "/api/audit/export?limit=0",
+			token:    token("audit:read"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
 		},
 		{
 			name:     "when the limit is over 100, it is a 400",

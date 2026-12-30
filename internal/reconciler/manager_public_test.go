@@ -1282,6 +1282,41 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the definition sets no workers and no resync, the keys of its process give them",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				for _, k := range []string{"agents.slow-1", "agents.slow-2"} {
+					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
+					s.Require().NoError(err)
+				}
+				m, err := reconciler.New(reconciler.Config{
+					KV:     nc,
+					Bucket: reconcileBucket,
+					Host:   "controller-01",
+					Definitions: []*reconciler.Definition{define(
+						&s.Suite,
+						"web",
+						c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+					)},
+					Buckets: map[reconciler.Bucket]string{
+						reconciler.BucketRegistry: registryBucket,
+					},
+					Log:     slog.New(slog.DiscardHandler),
+					Resync:  30 * time.Millisecond,
+					Workers: 2,
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				s.T().Cleanup(cancel)
+				m.Start(ctx)
+
+				s.Eventually(func() bool { return c.count("agents.slow-1") >= 2 },
+					wait, 10*time.Millisecond)
+				s.Equal(2, c.mostAtOnce())
+			},
+		},
+		{
 			name: "when a key is deleted, the reconciler reconciles it, forgets it and removes its result",
 			validateFunc: func(nc *natsclient.Client) {
 				c := &calls{}

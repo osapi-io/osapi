@@ -38,13 +38,13 @@ import (
 // Tick is the key that an Every source puts in the queue.
 const Tick = "tick"
 
-// The defaults and the limits of a definition.
+// The limits of a definition.
 const (
-	DefaultResync  = 10 * time.Minute
-	DefaultWorkers = 1
-	minEvery       = time.Second
-	minResync      = time.Minute
-	minDeadline    = time.Second
+	minEvery = time.Second
+	// minResync is also the bound of the reconcilers.resync key of each
+	// process: the rule min_duration=1m of config.Reconcilers.
+	minResync   = time.Minute
+	minDeadline = time.Second
 )
 
 // Handler reconciles one key with the deps of its reconciler.
@@ -80,10 +80,15 @@ type Definition struct {
 	Process Process
 	// Mode is which controllers run it: ModeLeader or ModeEach.
 	Mode Mode
-	// Workers is how many keys it reconciles at the same time.
+	// Workers is how many keys it reconciles at the same time, or 0 for
+	// Config.Workers, the reconcilers.workers key of its process.
 	Workers int
 	// Resync puts each key that it saw in the queue again at this interval.
+	// When OwnResync is false, it is Config.Resync, the reconcilers.resync
+	// key of its process.
 	Resync time.Duration
+	// OwnResync is a definition that sets Resync, also to zero.
+	OwnResync bool
 	// Deadline is how long one run of its handler can take, or 0 for no
 	// deadline.
 	Deadline time.Duration
@@ -115,8 +120,6 @@ func Define[D any](
 		Does:     does,
 		Process:  ProcessController,
 		Mode:     ModeLeader,
-		Workers:  DefaultWorkers,
-		Resync:   DefaultResync,
 		depsType: reflect.TypeFor[D](),
 		zero:     func() any { var z D; return z },
 	}
@@ -187,10 +190,11 @@ func Once() Option {
 
 // Resync puts each key that the reconciler saw in the queue again at
 // interval, so that a missed event does not stay missed. Zero is no resync.
+// With no Resync, it is the reconcilers.resync key of the process.
 func Resync(
 	interval time.Duration,
 ) Option {
-	return func(d *Definition) { d.Resync = interval }
+	return func(d *Definition) { d.Resync, d.OwnResync = interval, true }
 }
 
 // Each runs the reconciler in each controller, not only in the one that
@@ -229,7 +233,8 @@ func NoPause() Option {
 
 // Workers is how many keys the reconciler reconciles at the same time. A
 // fix waits for an agent's answer, so a reconciler of many hosts needs
-// more than one.
+// more than one. With no Workers, it is the reconcilers.workers key of the
+// process.
 func Workers(
 	n int,
 ) Option {

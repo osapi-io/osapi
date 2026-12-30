@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "log", "source", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/log/source",
+				Path:   "/api/node/server1/log/source?limit=100",
 				Body:   "",
 			},
 		},

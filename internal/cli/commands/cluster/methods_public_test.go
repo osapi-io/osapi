@@ -1438,6 +1438,25 @@ telemetry:
 			},
 		},
 		{
+			name: "when the config of a host breaks a rule, apply changes no host, and the check is a span of the apply",
+			file: clusterFile + "config: {controller: {controller.api.tls.cert_file: /etc/tls/api.crt}}\n",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"hosts: 192.0.2.10: config.controller: controller.api.tls.key_file",
+				)
+				s.Empty(hosts["192.0.2.10"].got)
+				s.Empty(hosts["192.0.2.11"].got)
+				spans := map[string]sdktrace.ReadOnlySpan{}
+				for _, sp := range s.recorder.Ended() {
+					spans[sp.Name()] = sp
+				}
+				s.Require().Contains(spans, "cluster.validate")
+				s.Equal(spans["cluster.apply"].SpanContext().SpanID(),
+					spans["cluster.validate"].Parent().SpanID())
+			},
+		},
+		{
 			name: "when the config of the CLI is not YAML, it fails before it connects",
 			edit: func(d *cluster.Deps) {
 				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: ["), 0o600))
@@ -2275,8 +2294,8 @@ telemetry:
 					"--url https://ops.example.com --tracing hub.example.com:4317")
 				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install --json "+
 					"--agent --join - --privileged install,sysctl,hostname --tracing hub.example.com:4317")
-				keys := map[string]string{
-					"telemetry.tracing.enabled":       "true",
+				keys := map[string]any{
+					"telemetry.tracing.enabled":       true,
 					"telemetry.tracing.exporter":      "otlp",
 					"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
 				}
@@ -2305,14 +2324,14 @@ telemetry:
 				"  tls: {enabled: true, server_name: hub.example.com, ca_file: /etc/ssl/collector.pem}\n",
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Require().NoError(clusterspec.Check(s.api.spec))
+				s.Require().NoError(clusterspec.Check(context.Background(), s.api.spec))
 				in := reconciler.Input(s.api.spec, s.api.spec.Hosts[0], job.AgentInfo{})
-				for _, got := range []map[string]string{in.NATSKeys, in.ControllerKeys, in.AgentKeys} {
-					s.Equal(map[string]string{
-						"telemetry.tracing.enabled":         "true",
+				for _, got := range []map[string]any{in.NATSKeys, in.ControllerKeys, in.AgentKeys} {
+					s.Equal(map[string]any{
+						"telemetry.tracing.enabled":         true,
 						"telemetry.tracing.exporter":        "otlp",
 						"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
-						"telemetry.tracing.tls.enabled":     "true",
+						"telemetry.tracing.tls.enabled":     true,
 						"telemetry.tracing.tls.server_name": "hub.example.com",
 						"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
 					}, got)
@@ -2325,15 +2344,15 @@ telemetry:
 				"config: {controller: {controller.pki.delete_after: 24h}, agent: {agent.max_jobs: 8}}\n",
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Require().NoError(clusterspec.Check(s.api.spec))
-				with := func(kv ...string) map[string]string {
-					keys := map[string]string{
-						"telemetry.tracing.enabled":       "true",
+				s.Require().NoError(clusterspec.Check(context.Background(), s.api.spec))
+				with := func(kv ...any) map[string]any {
+					keys := map[string]any{
+						"telemetry.tracing.enabled":       true,
 						"telemetry.tracing.exporter":      "otlp",
 						"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
 					}
 					for i := 0; i < len(kv); i += 2 {
-						keys[kv[i]] = kv[i+1]
+						keys[kv[i].(string)] = kv[i+1]
 					}
 
 					return keys
@@ -2341,7 +2360,7 @@ telemetry:
 				s.Equal(clusterspec.Config{
 					NATS:       with(),
 					Controller: with("controller.pki.delete_after", "24h"),
-					Agent:      with("agent.max_jobs", "8"),
+					Agent:      with("agent.max_jobs", 8.0),
 				}, s.api.spec.Config)
 				for _, h := range hosts {
 					s.NotContains(strings.Join(h.got, "\n"), "delete_after")
@@ -2354,7 +2373,7 @@ telemetry:
 				"url: https://traces.example.com}\n",
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Require().NoError(clusterspec.Check(s.api.spec))
+				s.Require().NoError(clusterspec.Check(context.Background(), s.api.spec))
 				const key = "telemetry.tracing.url"
 				s.Equal("https://traces.example.com", s.api.spec.Config.Controller[key])
 				s.NotContains(s.api.spec.Config.NATS, key)
@@ -4346,6 +4365,132 @@ telemetry:
 			in.AllowUnsigned = tc.unsigned
 			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestValidate() {
+	const badHost = "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+		"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+		"  - address: 192.0.2.11\n    roles: [agent]\n" +
+		"    config: {agent: {agent.max_jobs: many}}\n" +
+		"config: {controller: {controller.api.tls.cert_file: /etc/tls/api.crt}}\n"
+	tests := []struct {
+		name         string
+		file         string
+		in           cluster.ValidateInput
+		edit         func(d *cluster.Deps)
+		validateFunc func(out cluster.ValidateOutput, err error)
+	}{
+		{
+			name: "when the file obeys each rule, it is valid and connects to no host",
+			in:   cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.ValidateOutput{
+					File:     "/home/alice/cluster.yaml",
+					Valid:    true,
+					Problems: []clusterspec.Problem{},
+				}, out)
+			},
+		},
+		{
+			name: "when the config of a host breaks rules, each problem has its host, its component, " +
+				"its rule, its key and its fix, and the command fails",
+			file: badHost,
+			in:   cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.False(out.Valid)
+				s.Require().Len(out.Problems, 2)
+				s.Equal("192.0.2.10", out.Problems[0].Host)
+				s.Equal(clusterspec.RoleController, out.Problems[0].Component)
+				s.Equal(config.RuleValue, out.Problems[0].Rule)
+				s.Equal("controller.api.tls.key_file", out.Problems[0].Key)
+				s.Equal(config.Checks.Fix(config.RuleValue), out.Problems[0].Fix)
+				s.Equal(clusterspec.Problem{
+					Host: "192.0.2.11", Component: clusterspec.RoleAgent,
+					Rule: clusterspec.RuleSpec, Key: "agent.max_jobs",
+					Message: "is not of the type int",
+					Fix:     clusterspec.Checks.Fix(clusterspec.RuleSpec),
+				}, out.Problems[1])
+				s.Equal(map[string]any{
+					config.RuleValue:     config.Checks.Fix(config.RuleValue),
+					clusterspec.RuleSpec: clusterspec.Checks.Fix(clusterspec.RuleSpec),
+				}, out.Fixes)
+				spans := 0
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.validate" {
+						spans++
+						s.Contains(sp.Attributes(), attribute.Int("osapi.cluster.problems", 2))
+						for _, a := range sp.Attributes() {
+							s.NotContains(a.Value.String(), "/etc/tls/api.crt")
+						}
+					}
+				}
+				s.Equal(1, spans)
+			},
+		},
+		{
+			name: "when a host has config of a component that it does not run, it is a problem",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - address: 192.0.2.11\n    roles: [agent]\n" +
+				"    config: {nats: {nats.server.metrics.port: 9093}}\n",
+			in: cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.Equal([]clusterspec.Problem{{
+					Host: "192.0.2.11", Component: clusterspec.RoleNATS,
+					Rule:    clusterspec.RuleSpec,
+					Message: "the host does not run nats, so these keys have no effect",
+					Fix:     clusterspec.Checks.Fix(clusterspec.RuleSpec),
+				}}, out.Problems)
+			},
+		},
+		{
+			name: "when there is no file at the path, it is one problem of the rule cluster",
+			validateFunc: func(out cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.Equal("/home/alice/osapi-cluster.yaml", out.File)
+				s.Require().Len(out.Problems, 1)
+				s.Equal(clusterspec.RuleCluster, out.Problems[0].Rule)
+				s.Contains(out.Problems[0].Message, "read the cluster file")
+				s.Equal(
+					clusterspec.Checks.Fix(clusterspec.RuleCluster),
+					out.Fixes[clusterspec.RuleCluster],
+				)
+			},
+		},
+		{
+			name: "when the tracer does not start, it is the error",
+			in:   cluster.ValidateInput{File: "/home/alice/cluster.yaml"},
+			edit: func(d *cluster.Deps) {
+				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ValidateOutput, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.recorder.Reset()
+			hosts := map[string]*fakeHost{"192.0.2.10": {}, "192.0.2.11": {}}
+			d := s.deps(hosts, tc.file)
+			if tc.edit != nil {
+				tc.edit(&d)
+			}
+
+			out, err := cluster.Validate(s.T().Context(), d, tc.in)
+
+			tc.validateFunc(out, err)
+			for _, h := range hosts {
+				s.Empty(h.got)
+			}
 		})
 	}
 }

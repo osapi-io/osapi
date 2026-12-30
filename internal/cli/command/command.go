@@ -41,6 +41,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/reference"
@@ -648,6 +649,27 @@ func Report(
 	err error,
 ) {
 	deps.Error(err)
+}
+
+// Values is pairs, the flag of a map[string]any field such as the keys of a
+// config, with each value read as YAML: 8 is a number, true a bool, [a, b]
+// a list, and other text a text. A value that is not YAML is its text.
+func Values(
+	pairs map[string]string,
+) map[string]any {
+	if len(pairs) == 0 {
+		return nil
+	}
+	out := make(map[string]any, len(pairs))
+	for k, text := range pairs {
+		var v any
+		if yaml.Unmarshal([]byte(text), &v) != nil {
+			v = text
+		}
+		out[k] = v
+	}
+
+	return out
 }
 
 // Strings is values as a list of T, for a flag of a []T field whose T is a

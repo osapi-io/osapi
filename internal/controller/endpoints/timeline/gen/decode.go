@@ -14,6 +14,9 @@ func decodeList(
 	c *echo.Context,
 ) (timeline.ListInput, string, bool) {
 	var in timeline.ListInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "kind", &in.Kind); !ok {
 		return in, msg, false
 	}

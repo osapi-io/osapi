@@ -84,8 +84,15 @@ const (
 	// stdoutYAML is the config of an agent with a tracing to stdout.
 	stdoutYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n" +
 		"telemetry: {tracing: {enabled: true, exporter: stdout}}\n"
-	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
-	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
+	// runtimeYAML is the config of an agent whose broker has a runtime
+	// that is not the default.
+	runtimeYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+		"broker: {runtime: 20m}}\n"
+	// brokerTypeYAML is the config of an agent that parses as YAML, with a
+	// broker that is not of its type: it does not decode.
+	brokerTypeYAML = "agent:\n  broker: 7\n"
+	natsCert       = "/var/lib/osapi/nats/pki/tls/nats.crt"
+	natsCreds      = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
 	// natsCopy is the copy of the credentials of NATS that the controller
 	// reads.
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
@@ -366,6 +373,9 @@ func (s *LinuxPublicTestSuite) provider(
 			name := "unit.update"
 			if create {
 				name = "unit.create"
+			}
+			if h.deployed != nil {
+				h.deployed["unit:"+u.Name] = u.Content
 			}
 
 			return h.changed[name], call(name, u.Name)
@@ -697,7 +707,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
-						"labels: {group: db, rack: r1}, nats: {host: hub}}\n",
+						"labels: {group: db, rack: r1}, nats: {client_name: hub}}\n",
 				},
 				ping:     "0 2147483647",
 				deployed: deployed,
@@ -710,7 +720,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Equal("# Written by osapi install.\nagent:\n"+
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
-					"    nats:\n        host: hub\n", deployed[install.AgentConfig])
+					"    nats:\n        client_name: hub\n", deployed[install.AgentConfig])
 			},
 		},
 		{
@@ -764,6 +774,47 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal(stdoutYAML, deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the input keeps the config, the broker gets the runtime of the config " +
+				"of the host",
+			host: host{
+				files:    map[string]string{install.AgentConfig: runtimeYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, KeepConfig: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(runtimeYAML, deployed[install.AgentConfig])
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+			},
+		},
+		{
+			name: "when the host has a config, the broker gets the runtime of it",
+			host: host{
+				files:    map[string]string{install.AgentConfig: runtimeYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+			},
+		},
+		{
+			name: "when the config of the host does not decode, it is the error and it deploys " +
+				"no unit of the agent",
+			host: host{
+				files: map[string]string{install.AgentConfig: brokerTypeYAML},
+				ping:  "0 2147483647",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "read "+install.AgentConfig)
+				s.NotContains([]string(*got), "unit.create:privileged@")
 			},
 		},
 		{
@@ -1469,24 +1520,27 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: map[string]string{
 					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
-						"labels: {group: db}, nats: {host: hub}, max_jobs: 2, mine: true}\n",
+						"labels: {group: db}, nats: {client_name: hub, host: hub}, max_jobs: 2, mine: true}\n",
 				},
 				ping:     "0 2147483647",
 				deployed: deployed,
 			},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				Labels:    map[string]string{"group": "web"},
-				AgentKeys: map[string]string{"agent.max_jobs": "8", "agent.facts.interval": "5m"},
+				Labels: map[string]string{"group": "web"},
+				AgentKeys: map[string]any{
+					"agent.max_jobs": 8.0, "agent.facts.interval": "5m",
+					"agent.facts.disabled": []any{"docker"},
+				},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal("# Written by osapi install.\nagent:\n"+
-					"    facts:\n        interval: 5m\n"+
+					"    facts:\n        disabled:\n            - docker\n        interval: 5m\n"+
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
 					"    max_jobs: 8\n"+
-					"    nats:\n        host: hub\n"+
+					"    nats:\n        client_name: hub\n"+
 					"    pki:\n        key_dir: /var/lib/osapi/agent/pki\n",
 					deployed[install.AgentConfig])
 			},
@@ -1496,11 +1550,11 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{
-					"telemetry.tracing.enabled":         "true",
+				AgentKeys: map[string]any{
+					"telemetry.tracing.enabled":         true,
 					"telemetry.tracing.exporter":        "otlp",
 					"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
-					"telemetry.tracing.tls.enabled":     "true",
+					"telemetry.tracing.tls.enabled":     true,
 					"telemetry.tracing.tls.server_name": "hub.example.com",
 					"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
 				},
@@ -1518,19 +1572,19 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the controller is of the Cluster spec, its config keeps its NATS settings",
 			host: host{
 				files: withMap(natsReady, install.ControllerConfig,
-					"controller: {nats: {host: hub, auth: {type: user_pass, username: c}}, "+
+					"controller: {nats: {client_name: hub, auth: {type: user_pass, username: c}}, "+
 						"api: {port: 9090, host: 192.0.2.9}}\n"),
 				ping: "0 2147483647", deployed: deployed,
 			},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "5m"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				got := deployed[install.ControllerConfig]
 				s.Contains(got, "    nats:\n        auth:\n            type: user_pass\n"+
-					"            username: c\n        host: hub\n")
+					"            username: c\n        client_name: hub\n")
 				s.Contains(got, "        job_timeout: 5m\n")
 				s.Contains(got, "        port: 9090\n")
 				s.NotContains(got, "192.0.2.9")
@@ -1557,7 +1611,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				Components: agent,
 				Binary:     bin,
 				Managed:    true,
-				AgentKeys: map[string]string{
+				AgentKeys: map[string]any{
 					"agent.metrics.tls.cert_file": "/etc/osapi/tls/agent.crt",
 				},
 			},
@@ -1573,7 +1627,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.max_jobs": "0"},
+				AgentKeys: map[string]any{"agent.max_jobs": 0},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1592,7 +1646,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.max_jobs": "many"},
+				AgentKeys: map[string]any{"agent.max_jobs": "many"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1604,7 +1658,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: natsReady, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "soon"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "soon"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrConfig)
@@ -1616,9 +1670,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{
+				AgentKeys: map[string]any{
 					"agent.nats.client_name": "evil", "agent.join": "nats://evil:4222",
-					"controller.api.port": "1", "agent.nope": "x",
+					"controller.api.port": 1, "agent.nope": "x",
 				},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
@@ -1636,7 +1690,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: natsReady, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
-				ControllerKeys: map[string]string{
+				ControllerKeys: map[string]any{
 					"controller.client.security.bearer_token": "a-token",
 				},
 			},
@@ -1654,7 +1708,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
-				NATSKeys: map[string]string{"nats.server.metrics.port": "9094"},
+				NATSKeys: map[string]any{"nats.server.metrics.port": 9094},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1702,7 +1756,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
-				AgentKeys: map[string]string{"agent.hostname": "web"},
+				AgentKeys: map[string]any{"agent.hostname": "web"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorContains(err, "agent_keys[agent.hostname]")
@@ -1890,7 +1944,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 			in: install.UpdateInput{
 				Components: controller, Binary: bin, Managed: true, URL: "https://ops.example.com",
-				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+				ControllerKeys: map[string]any{"controller.api.job_timeout": "5m"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -2383,6 +2437,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
+			// Each row sees only what its own install deployed.
+			clear(deployed)
 			install.SetWaitFor(0)
 			if tc.policy != nil {
 				install.SetPolicyText(tc.policy)
@@ -2571,6 +2627,48 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: natsCopy,
+				})
+			},
+		},
+		{
+			name: "when the install gives TLS credentials, the plan changes the TLS keys of the config " +
+				"of NATS and of the controller that the host has",
+			host: host{files: map[string]string{
+				install.NATSConfig:       "nats:\n    kv:\n        ttl: 24h\n",
+				install.ControllerConfig: "controller:\n    api:\n        port: 8080\n",
+			}},
+			in: install.GetInput{
+				Components:  []install.Part{install.NATS, install.Controller},
+				URL:         "https://ops.example.com",
+				Credentials: []string{"api", "nats"},
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.NATSConfig, Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file",
+					Method:   "update",
+					Item:     install.ControllerConfig,
+					Changed:  true,
+				})
+			},
+		},
+		{
+			name: "when the install gives no TLS credentials, the plan keeps the config that the host has",
+			host: host{files: map[string]string{
+				install.NATSConfig:       "nats:\n    kv:\n        ttl: 24h\n",
+				install.ControllerConfig: "controller:\n    api:\n        port: 8080\n",
+			}},
+			in: install.GetInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.NATSConfig,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.ControllerConfig,
 				})
 			},
 		},
@@ -2788,6 +2886,17 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: install.AgentConfig, Changed: true,
 				})
+			},
+		},
+		{
+			name: "when the config of the agent does not decode, the plan is the error",
+			host: host{
+				ping: "0 10", state: "running", enabled: true,
+				files: map[string]string{install.AgentConfig: brokerTypeYAML},
+			},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "agent.broker.runtime of "+install.AgentConfig)
 			},
 		},
 		{

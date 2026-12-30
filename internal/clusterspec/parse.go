@@ -65,7 +65,7 @@ func Parse(
 		return Spec{}, fmt.Errorf("%w: %s", ErrInvalid, msg)
 	}
 
-	return s, Check(s)
+	return s, Check(ctx, s)
 }
 
 // Decode is the spec in data, YAML or JSON, with no check of its rules, for

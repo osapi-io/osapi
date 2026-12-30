@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/user/osapitest/sshkey",
+				Path:   "/api/node/server1/user/osapitest/sshkey?limit=100",
 				Body:   "",
 			},
 		},
@@ -37,7 +37,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/user/osapitest/sshkey",
+				Path:   "/api/node/server1/user/osapitest/sshkey?limit=100",
 				Body:   "",
 			},
 		},
@@ -46,7 +46,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/user/osapitest/sshkey",
+				Path:   "/api/node/server1/user/osapitest/sshkey?limit=100",
 				Body:   "",
 			},
 		},
@@ -55,7 +55,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "user", "sshkey", "list", "--target", "server1", "--name", "osapitest"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/user/osapitest/sshkey",
+				Path:   "/api/node/server1/user/osapitest/sshkey?limit=100",
 				Body:   "",
 			},
 		},

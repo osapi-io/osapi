@@ -102,6 +102,7 @@ func Install(
 			install.GetInput{
 				Components: components, Privileged: in.Privileged,
 				Restart: in.Restart, URL: in.URL, NATSAuth: in.NATSAuth,
+				Credentials: in.TLSCredentials,
 			})
 
 		return output(r, nil), err

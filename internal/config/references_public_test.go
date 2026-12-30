@@ -147,8 +147,9 @@ func (s *ReferencesPublicTestSuite) TestProblems() {
 		s.Run(tc.name, func() {
 			c := referenceConfig()
 			tc.setup(&c)
+			c = withKeys(c)
 
-			problems := config.Problems(context.Background(), &c)
+			problems := config.Validate(context.Background(), &c)
 			got := make([]config.Problem, 0, len(problems))
 			for _, p := range problems {
 				p.Fix = ""

@@ -33,6 +33,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	// The owner of the crypto section, whose suite each config has.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -251,7 +253,7 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 			var c config.Config
 			_, err := config.Read(viper.New(), path, &c)
 			s.Require().NoError(err)
-			s.Empty(config.Problems(context.Background(), &c))
+			s.Empty(config.Validate(context.Background(), &c))
 		})
 	}
 }

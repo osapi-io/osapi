@@ -22,7 +22,10 @@
 // install osapi on the hosts of a cluster file over SSH, and remove it.
 package cluster
 
-import "github.com/osapi-io/osapi/internal/cli/command"
+import (
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // Group is the cluster group's definition: osapi cluster apply and reset.
 var Group = command.Register(command.Define(
@@ -140,9 +143,11 @@ var Group = command.Register(command.Define(
 			"stops the run with the ID of its request: approve it with osapi client\n"+
 			"extension approval approve --id <id>, then run apply again. Then it writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing and the\n"+
-			"config of the file in the config of each component. The install does\n"+
-			"not set the keys of config: the Cluster reconciler writes them at the\n"+
-			"first reconcile of each host.\n"+
+			"config of the file in the config of each component, each value as the\n"+
+			"type of its key, and the config of each host in its line. A key of the\n"+
+			"config of a host replaces the same key of the file for that host. The\n"+
+			"install does not set the keys of config: the Cluster reconciler writes\n"+
+			"them at the first reconcile of each host.\n"+
 			"At the end it writes osapi.yaml in the directory of the cluster file,\n"+
 			"with mode 0600. The file has the URL, the fingerprint of the\n"+
 			"certificate and the admin token, and keeps each other key and comment\n"+
@@ -210,6 +215,27 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
+	command.Method[ValidateInput, ValidateOutput]("validate").
+		Short("Check a cluster file before osapi cluster apply runs it").
+		Long("Run this on your computer. It reads the cluster file and checks it with\n"+
+			"each rule that apply checks before it connects to a host, and changes\n"+
+			"nothing. For each host that stays and each of its components, it builds the\n"+
+			"config that the Cluster reconciler gives the host: the defaults, then the\n"+
+			"config of the file with the keys of tracing and of tls.api, then the config\n"+
+			"of the host. Then it checks each key, and runs the rules of osapi config\n"+
+			"validate on the config. The rule file is of the file on the host, so the\n"+
+			"install on the host checks it. The command exits 1 when the file is not\n"+
+			"valid, and lists each problem with its host, its component, its rule, its\n"+
+			"key and its message, then the fix of each rule. Each problem in `--json`\n"+
+			"has `host`, `component`, `rule`, `key` (when the problem is about one\n"+
+			"key), `message` and `fix`. With no --file, the file is osapi-cluster.yaml\n"+
+			"in the directory of the osapi config file.\n\nThe rules:\n\n"+clusterspec.Checks.Help()).
+		Example("--file osapi-cluster.yaml").
+		Prints(sampleValid).
+		Example("--file osapi-cluster.yaml --json", "A file whose config of a host breaks two rules "+
+			"exits 1.").
+		Prints(sampleInvalid).
+		Handle(Validate),
 	command.Method[ResetInput, ResetOutput]("reset").
 		Short("Remove osapi from each host of a cluster file").
 		Long("Run this on your computer, with the cluster file of osapi cluster\n"+

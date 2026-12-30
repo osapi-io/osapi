@@ -46,7 +46,7 @@ type TimelineInput struct {
 	Component types.ComponentType `json:"component,omitempty" in:"query" validate:"omitempty,enum"          doc:"Only the events of this type of component: controller or nats. An agent writes its timeline to its own record, which osapi client agent get shows."`
 	Host      string              `json:"host,omitempty"      in:"query" validate:"omitempty,min=1,max=255" doc:"Only the events of the component on this host."`
 	After     string              `json:"after,omitempty"     in:"query" validate:"omitempty,max=19"        doc:"The next of the page before: the page has the events older than it. Empty for the first page."                                                      pattern:"^[0-9]*$"`
-	Limit     int                 `json:"limit,omitempty"     in:"query" validate:"omitempty,min=1,max=500" doc:"The most events of the page."                                                                                                                                          default:"100"`
+	Limit     int                 `json:"limit,omitempty"     in:"query" validate:"min=1,max=500"           doc:"The most events of the page."                                                                                                                                          default:"100"`
 }
 
 // TimelineResponse is a page of the timeline of the controllers and the NATS

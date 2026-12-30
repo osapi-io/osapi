@@ -38,6 +38,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/sshexec"
@@ -229,6 +231,44 @@ func Apply(
 	}
 
 	return out, err
+}
+
+// Validate checks the cluster file with each rule that osapi cluster apply
+// checks first: the rules of the file, then each key of config and the
+// config of each component of each host, with the rules of osapi config
+// validate. It changes nothing and connects to no host. An invalid file is
+// its output and command.Fail, so the command exits 1 after it prints.
+func Validate(
+	ctx context.Context,
+	d Deps,
+	in ValidateInput,
+) (ValidateOutput, error) {
+	stop, err := d.Tracer(ctx, tracerName)
+	if err != nil {
+		return ValidateOutput{}, err
+	}
+	//nolint:errcheck // the check is done: a flush that fails loses only its spans
+	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
+	path := cmp.Or(in.File, filepath.Join(filepath.Dir(d.File()), defaultFile))
+	_, problems, err := check(ctx, d.FS, path)
+	if err != nil {
+		problems = []clusterspec.Problem{{
+			Rule: clusterspec.RuleCluster, Message: err.Error(),
+			Fix: clusterspec.Checks.Fix(clusterspec.RuleCluster),
+		}}
+	}
+	out := ValidateOutput{File: path, Valid: len(problems) == 0, Problems: problems}
+	if out.Valid {
+		out.Problems = []clusterspec.Problem{}
+
+		return out, nil
+	}
+	out.Fixes = map[string]any{}
+	for _, p := range problems {
+		out.Fixes[p.Rule] = p.Fix
+	}
+
+	return out, command.Fail()
 }
 
 // Reset removes osapi from each host of the cluster file over SSH, with

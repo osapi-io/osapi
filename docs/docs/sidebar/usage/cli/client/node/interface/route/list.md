@@ -142,7 +142,7 @@ It needs the `interface:read` permission.
 
 | Flag           | Description                                                                                                                  | Default |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--limit`      | The most items for each host; 100 when it is not set                                                                         |         |
+| `--limit`      | The most items for each host; 100 when it is not set                                                                         | `100`   |
 | `--name`       | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                            |         |
 | `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |

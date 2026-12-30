@@ -22,12 +22,7 @@
 package config
 
 import (
-	"context"
-	"reflect"
-
 	"github.com/go-playground/validator/v10"
-
-	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // regsiterValidatorsFn function to switch when testing
@@ -39,29 +34,4 @@ func registerValidators(
 ) error {
 	// NOTE(retr0h): hook for future validators
 	return nil
-}
-
-// Validate validates a structs exposed fields.
-func Validate(
-	c *Config,
-) error {
-	v := validation.Instance()
-
-	err := registerValidatorsFn(v)
-	if err != nil {
-		return err
-	}
-
-	if err := v.Struct(c); err != nil {
-		return broke(
-			RuleValue,
-			joined(valueProblems(context.Background(), err, RuleValue, reflect.TypeOf(*c), "")),
-		)
-	}
-
-	if err := broke(RuleURLs, c.natsURLs()); err != nil {
-		return err
-	}
-
-	return broke(RuleBucket, c.NATS.sharedBucket())
 }

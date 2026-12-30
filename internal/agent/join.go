@@ -28,6 +28,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/tlspolicy"
@@ -101,7 +102,10 @@ func (a *Agent) join(
 	}
 	req.Sign(a.pkiManager.PrivateKey())
 
-	c := client.New("https://"+j.host, "", client.WithHTTPTransport(pinned(j.fingerprint)))
+	//nolint:errcheck // the rule positive_duration of the key makes it a duration
+	timeout, _ := time.ParseDuration(a.appConfig.Agent.PKI.JoinTimeout)
+	c := client.New("https://"+j.host, "",
+		client.WithHTTPTransport(pinned(j.fingerprint)), client.WithTimeout(timeout))
 	resp, err := c.Agent.Join(ctx, client.AgentJoinInput{
 		Token:         j.token,
 		MachineID:     req.MachineID,

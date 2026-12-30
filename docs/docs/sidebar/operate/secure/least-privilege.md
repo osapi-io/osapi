@@ -96,9 +96,10 @@ For each request, the broker:
    It never holds a program, a path or a sandbox setting.
 1. Runs the call or the step in a transient unit of its own, named
    `osapi-privileged-<behavior>-<pid>-<n>`, with an empty environment. The unit
-   stops after the runtime that the call or the step declares, 5 minutes when it
-   declares none. The broker also stops the unit when the agent closes the
-   connection.
+   stops after the runtime that the call or the step declares, or
+   `agent.broker.runtime` when it declares none. The broker reads no config, so
+   the install gives it the key with `--runtime` in the unit of the broker. The
+   broker also stops the unit when the agent closes the connection.
 1. Gives back at most 1 MiB of output. When the output is longer, the broker
    drops the rest and marks the response.
 1. Writes one record to the journal: the behavior, the call or the step, the

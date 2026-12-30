@@ -34,6 +34,6 @@ func init() {
 	_ = sourceListCmd.MarkFlagRequired("target")
 	sourceListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sourceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
-	sourceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	sourceListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	command.AddCommands(Group, sourceListCmd)
 }

@@ -154,7 +154,10 @@ func (r *run) planNATS(
 		return err
 	}
 
-	return r.planService(ctx, natsUnit, natsConfig(natsURL(in.URL, nil), tracing{}), natsUnits(bin))
+	cfg := withKeys(r.l, natsConfig(natsURL(in.URL, nil), tracing{}),
+		CredentialKeys(NATS, in.Credentials, true))
+
+	return r.planService(ctx, natsUnit, cfg, natsUnits(bin))
 }
 
 // planController is the plan of the controller, whose unit runs bin, with
@@ -175,7 +178,13 @@ func (r *run) planController(
 		return err
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
-	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, nil, tracing{}),
+	// The TLS keys of the config, as the update writes them.
+	keys := CredentialKeys(Controller, in.Credentials, has(in.Components, NATS))
+	cfg := withKeys(r.l, controllerConfig(false, in.URL, nil, tracing{}), keys)
+	if u := natsURL(in.URL, nil); keys["nats.server.tls.cert_file"] != "" && u != "" {
+		cfg = withKeys(r.l, cfg, map[string][]any{"controller.nats.urls": {u}})
+	}
+	if err := r.planService(ctx, controllerUnit, cfg,
 		controllerUnits(bin, statErr == nil)); err != nil {
 		return err
 	}
@@ -275,10 +284,15 @@ func (r *run) planAgent(
 		return err
 	}
 
+	runtime, err := brokerRuntime(r.l.agentConfigOf("", nil, tracing{}).body)
+	if err != nil {
+		return err
+	}
+
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, internalbehavior.GroupsOf(names)))
+		agentUnits(bin, internalbehavior.GroupsOf(names), runtime))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -613,7 +627,7 @@ func (r *run) remove(
 		units, files = controllerUnits("", false), []string{ControllerConfig}
 		states = []string{ControllerDir, SignerDir}
 	case Agent:
-		units = agentUnits("", nil)
+		units = agentUnits("", nil, "")
 		files = []string{AgentConfig, privileged.EnabledPath}
 		states = []string{
 			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),

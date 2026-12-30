@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -73,7 +74,7 @@ func (s *RunPrivilegedCmdFullPublicTestSuite) TestRunPrivilegedCmdFull() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			e := exec.New(slog.Default())
+			e := exec.New(slog.Default(), 10*time.Minute)
 			tt.validateFunc(e.RunPrivilegedCmdFull(context.Background(), tt.cmd, tt.args, tt.stdin))
 		})
 	}

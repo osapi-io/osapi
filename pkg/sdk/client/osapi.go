@@ -54,14 +54,10 @@ type Client struct {
 	timeout       time.Duration
 }
 
-// DefaultTimeout is the longest that one request waits for its whole answer
-// when New gets no WithTimeout. It is more than the longest call of the API,
-// a command that runs for its limit of 300 seconds, so it ends only a call to
-// a controller that does not answer.
-const DefaultTimeout = 10 * time.Minute
-
 // WithTimeout sets the longest that one request waits for its whole answer.
-// Zero is no limit, and then only the context of the call ends it.
+// Zero is no limit, and then only the context of the call ends it. A client
+// with no WithTimeout has no limit, so give one, such as 10 minutes: more
+// than the longest call of the API.
 func WithTimeout(
 	timeout time.Duration,
 ) Option {
@@ -119,7 +115,6 @@ func New(
 		baseURL:       baseURL,
 		logger:        slog.Default(),
 		baseTransport: cloneTransport(http.DefaultTransport),
-		timeout:       DefaultTimeout,
 	}
 
 	for _, opt := range opts {

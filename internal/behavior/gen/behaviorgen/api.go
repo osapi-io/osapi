@@ -383,14 +383,17 @@ func validationCases(
 		}
 	}
 
-	// A list refuses a limit over the most that a host sends, and a match
-	// that is not a pattern.
+	// A list refuses a limit of zero, which would keep each item, a limit
+	// over the most that a host sends, and a match that is not a pattern.
 	if m.List() {
 		sep := "?"
 		if strings.Contains(base.path, "?") {
 			sep = "&"
 		}
 		c := base
+		c.path += fmt.Sprintf("%s%s=0", sep, behavior.FieldLimit)
+		add(c, "when the limit is 0, it is a 400")
+		c = base
 		c.path += fmt.Sprintf("%s%s=%d", sep, behavior.FieldLimit, behavior.MaxLimit+1)
 		add(c, fmt.Sprintf("when the limit is over %d, it is a 400", behavior.MaxLimit))
 		if m.MatchKey() != "" {

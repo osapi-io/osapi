@@ -6,7 +6,7 @@
  */
 
 /**
- * The keys of the controller.
+ * The keys of the controller, each as the type of its key.
  * @maximum 256
  */
-export type ClusterConfigController = {[key: string]: string};
+export type ClusterConfigController = { [key: string]: unknown };

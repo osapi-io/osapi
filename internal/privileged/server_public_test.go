@@ -169,8 +169,10 @@ func (s *ServerPublicTestSuite) server(
 
 			return f.stopErr
 		},
-		Record: func(e privileged.Entry) { s.entries = append(s.entries, e) },
-		Grace:  time.Millisecond,
+		Record:      func(e privileged.Entry) { s.entries = append(s.entries, e) },
+		Grace:       time.Millisecond,
+		ReadTimeout: privileged.RequestTimeout,
+		Runtime:     5 * time.Minute,
 	}
 }
 
@@ -652,7 +654,9 @@ func (s *ServerPublicTestSuite) TestServe() {
 		s.Run(tc.name, func() {
 			s.enable(tc.enabled, tc.mode)
 			srv := s.server(tc.platform, tc.answers)
-			srv.ReadTimeout = tc.readTimeout
+			if tc.readTimeout > 0 {
+				srv.ReadTimeout = tc.readTimeout
+			}
 			if tc.noRecord {
 				srv.Record = nil
 			}

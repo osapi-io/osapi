@@ -356,9 +356,6 @@ func (c *Client) listJobs(
 	offset int,
 	keep func(target string) bool,
 ) (*ListJobsResult, error) {
-	if limit <= 0 {
-		limit = DefaultPageSize
-	}
 	// Cap limit to MaxPageSize
 	limit = min(limit, MaxPageSize)
 

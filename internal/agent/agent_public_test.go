@@ -231,6 +231,7 @@ func (s *AgentPublicTestSuite) SetupTest() {
 			Hostname: "test-agent",
 			MaxJobs:  5,
 			PKI:      config.AgentPKI{KeyDir: keyDir},
+			Facts:    config.AgentFacts{Interval: "60s"},
 			Consumer: config.AgentConsumer{
 				AckWait:       "30s",
 				BackOff:       []string{"1s", "2s", "5s"},
@@ -918,9 +919,15 @@ func (s *AgentPublicTestSuite) TestStart() {
 					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(context.Canceled).
 					Times(4)
+				s.appConfig.Agent.Reconcilers = config.Reconcilers{Resync: "7m", Workers: 3}
 				agent.SetNewManagerFn(func(
-					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
+					c reconciler.Config, _ map[*reconciler.Definition]reconciler.Step,
 				) (*reconciler.Manager, error) {
+					// The keys of the agent give each reconciler with no value
+					// of its own its resync and its workers.
+					s.Equal(7*time.Minute, c.Resync)
+					s.Equal(3, c.Workers)
+
 					return nil, errors.New("no handler")
 				})
 

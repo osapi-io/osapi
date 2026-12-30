@@ -74,8 +74,8 @@ var sixLabels = map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "
 const newSum = "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"
 
 // manyKeys are 257 keys of a config, one over the most that an input takes.
-func manyKeys() map[string]string {
-	keys := make(map[string]string, 257)
+func manyKeys() map[string]any {
+	keys := make(map[string]any, 257)
 	for i := range 257 {
 		keys[fmt.Sprintf("agent.key%d", i)] = "x"
 	}
@@ -370,15 +370,15 @@ var Behavior = behavior.Register(behavior.Define(
 		}, "max").
 		Fails("A key of NATS that osapi does not have", UpdateInput{
 			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
-			NATSKeys: map[string]string{"nats.example": "x"},
+			NATSKeys: map[string]any{"nats.example": "x"},
 		}, "nats_config_key").
 		Fails("A key of the controller that each host keeps", UpdateInput{
 			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", Managed: true,
-			ControllerKeys: map[string]string{"controller.api.port": "8080"},
+			ControllerKeys: map[string]any{"controller.api.port": "8080"},
 		}, "controller_config_key").
 		Fails("A key of the controller in the keys of the agent", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
-			AgentKeys: map[string]string{"controller.api.port": "8080"},
+			AgentKeys: map[string]any{"controller.api.port": "8080"},
 		}, "agent_config_key").
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",

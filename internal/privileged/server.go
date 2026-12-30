@@ -23,6 +23,7 @@ package privileged
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -79,12 +80,16 @@ type Server struct {
 	// Unmountable reports a path that systemd cannot hide in the unit of a
 	// call on this host, such as SELinuxRefuses. Nil is none.
 	Unmountable func(path string) bool
-	// ReadTimeout is the longest that it waits for the request. Zero is
+	// ReadTimeout is the longest that it waits for the request, such as
 	// RequestTimeout.
 	ReadTimeout time.Duration
 	// Grace is how long it waits past the runtime of a call or a step,
-	// before it stops the run. Zero is StopGrace.
+	// before it stops the run, such as StopGrace.
 	Grace time.Duration
+	// Runtime is the runtime of a call or a step whose definition sets no
+	// MaxRuntime: agent.broker.runtime, which the install gives the broker
+	// with --runtime.
+	Runtime time.Duration
 }
 
 // errClosed is the cause of the end of a run whose agent closed the
@@ -186,9 +191,6 @@ func (s *Server) readRequest(
 	br *bufio.Reader,
 ) (Request, error) {
 	timeout := s.ReadTimeout
-	if timeout <= 0 {
-		timeout = RequestTimeout
-	}
 	type line struct {
 		data []byte
 		err  error
@@ -324,7 +326,7 @@ func (s *Server) call(
 			"osapi has no path for %s", c.Program)
 	}
 
-	return s.run(ctx, b.Name, behavior.RuntimeOf(c.Runtime),
+	return s.run(ctx, b.Name, cmp.Or(c.Runtime, s.Runtime),
 		g.From.CallUnit(c, s.Unmountable), append([]string{path}, req.Args...), req.Stdin)
 }
 
@@ -362,7 +364,7 @@ func (s *Server) step(
 		return refuse("the method sends only an input that the Arg and Data of the step "+
 			"take; declare each field with .Arg or .Data on its behavior.Privileged", "%v", err)
 	}
-	resp := s.run(ctx, b.Name, behavior.RuntimeOf(g.Step.Runtime),
+	resp := s.run(ctx, b.Name, cmp.Or(g.Step.Runtime, s.Runtime),
 		g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...),
 		append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...),
 		string(req.Input))
@@ -413,9 +415,6 @@ func (s *Server) run(
 		"RuntimeMaxSec="+strconv.FormatInt(runtime.Milliseconds(), 10)+"ms")
 	argv = UnitArgv(unit, props, argv)
 	grace := s.Grace
-	if grace <= 0 {
-		grace = StopGrace
-	}
 	runCtx, cancel := context.WithTimeout(ctx, runtime+grace)
 	defer cancel()
 	runStart := time.Now()

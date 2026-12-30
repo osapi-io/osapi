@@ -120,6 +120,10 @@ func schemaFor(
 		}
 
 		return &Schema{Type: schemaObject, AdditionalProperties: values}, nil
+	case reflect.Interface:
+		// An any, such as a value of a key of a config, is each type of
+		// JSON.
+		return &Schema{}, nil
 	case reflect.Struct:
 		if open[t] {
 			return &Schema{Type: schemaObject, Description: "a " + t.Name() + ", as above"}, nil

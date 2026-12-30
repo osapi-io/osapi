@@ -51,6 +51,7 @@ var (
 	Form     = server.Form
 	Body     = server.Body
 	Valid    = server.Valid
+	Defaults = server.Defaults
 )
 
 // Serve is the handler of method of g: it decodes the request, runs run and

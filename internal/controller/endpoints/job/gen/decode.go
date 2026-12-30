@@ -14,6 +14,9 @@ func decodeList(
 	c *echo.Context,
 ) (job.ListInput, string, bool) {
 	var in job.ListInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "status", &in.Status); !ok {
 		return in, msg, false
 	}
@@ -38,6 +41,9 @@ func decodeDeadletters(
 	c *echo.Context,
 ) (job.DeadLetterListInput, string, bool) {
 	var in job.DeadLetterListInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}

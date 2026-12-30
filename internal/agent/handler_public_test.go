@@ -2206,11 +2206,6 @@ func (s *HandlerPublicTestSuite) TestKeepAliveInterval() {
 			consumer: config.AgentConsumer{AckWait: "2m", BackOff: []string{"soon", "0s", "40s"}},
 			want:     20 * time.Second,
 		},
-		{
-			name:     "when ack_wait does not parse, half of the default",
-			consumer: config.AgentConsumer{AckWait: "later"},
-			want:     time.Minute,
-		},
 	}
 
 	for _, tt := range tests {

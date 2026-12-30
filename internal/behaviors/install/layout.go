@@ -574,6 +574,20 @@ func encode(
 	return append([]byte("# "+header[0]+"\n"), body...)
 }
 
+// brokerRuntime is agent.broker.runtime of body, a config of the agent,
+// with the default of the key when body does not set it, or the error of
+// a body that does not decode.
+func brokerRuntime(
+	body []byte,
+) (string, error) {
+	c, err := config.Decode(body)
+	if err != nil {
+		return "", fmt.Errorf("agent.broker.runtime of %s: %w", AgentConfig, err)
+	}
+
+	return c.Agent.Broker.Runtime, nil
+}
+
 // decode is the map of body, a config that encode wrote.
 func decode(
 	body []byte,
@@ -637,10 +651,12 @@ func controllerUnits(
 
 // agentUnits are the units of the agent, the root broker and the rescue,
 // the agent last. groups are the groups of the enabled behaviors, which
-// the agent joins.
+// the agent joins. runtime is agent.broker.runtime, which the unit of the
+// broker gives it: the broker reads no config.
 func agentUnits(
 	bin string,
 	groups []string,
+	runtime string,
 ) []unit {
 	agent := initsys.Service{
 		Name: "osapi-" + agentUnit, Description: "osapi agent",
@@ -655,7 +671,7 @@ func agentUnits(
 		{brokerSocket, initsys.BrokerSocket(privileged.Socket, header)},
 		{
 			unitName(initsys.BrokerServiceName[:len(initsys.BrokerServiceName)-len(".service")]),
-			initsys.BrokerService(bin, header),
+			initsys.BrokerService(bin, runtime, header),
 		},
 		{rescueBootUnit, initsys.SystemdOneshot(initsys.Service{
 			Name:        "osapi-" + rescueBootUnit,

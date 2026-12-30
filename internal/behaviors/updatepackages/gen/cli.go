@@ -52,7 +52,7 @@ func init() {
 	_ = updatesListCmd.MarkFlagRequired("target")
 	updatesListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	updatesListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
-	updatesListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
+	updatesListCmd.Flags().Int("limit", 100, "The most items for each host; 100 when it is not set")
 	updatesUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = updatesUpdateCmd.MarkFlagRequired("target")
 	updatesUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")

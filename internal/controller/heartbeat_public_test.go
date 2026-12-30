@@ -124,6 +124,7 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 				return &identity.Identity{MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"}, nil
 			})
 			cfg := startServer(s.T())
+			cfg.Controller.Reconcilers = config.Reconcilers{Resync: "7m", Workers: 3}
 			nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
 			s.Require().NoError(err)
 			defer nc.Close()
@@ -146,8 +147,10 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 				reconciler.Each(),
 				reconciler.Every(time.Hour),
 			)
+			var made reconciler.Config
 			controller.SetNewManagerFn(func(c reconciler.Config) (*reconciler.Manager, error) {
 				c.Definitions = append(c.Definitions, held)
+				made = c
 
 				return reconciler.New(c)
 			})
@@ -183,6 +186,10 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 			}
 
 			<-running
+			// The keys of the controller give each reconciler with no value
+			// of its own its resync and its workers.
+			s.Equal(7*time.Minute, made.Resync)
+			s.Equal(3, made.Workers)
 
 			c.Stop(context.Background())
 

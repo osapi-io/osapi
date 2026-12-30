@@ -28,7 +28,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "package", "updates", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/package/updates",
+				Path:   "/api/node/server1/package/updates?limit=100",
 				Body:   "",
 			},
 		},
@@ -37,7 +37,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "package", "updates", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/package/updates",
+				Path:   "/api/node/server1/package/updates?limit=100",
 				Body:   "",
 			},
 		},
@@ -46,7 +46,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			args: []string{"node", "package", "updates", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/package/updates",
+				Path:   "/api/node/server1/package/updates?limit=100",
 				Body:   "",
 			},
 		},

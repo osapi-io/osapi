@@ -23,6 +23,9 @@ func decodeUpload(
 	c *echo.Context,
 ) (file.UploadInput, string, bool) {
 	var in file.UploadInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Form(c, &in); !ok {
 		return in, msg, false
 	}
@@ -53,6 +56,9 @@ func decodeUpdate(
 	c *echo.Context,
 ) (file.UpdateInput, string, bool) {
 	var in file.UpdateInput
+	if msg, ok := server.Defaults(&in); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Form(c, &in); !ok {
 		return in, msg, false
 	}

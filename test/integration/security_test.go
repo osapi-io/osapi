@@ -168,6 +168,20 @@ func (s *SecurityDefaultsSuite) TestAPI() {
 				)
 			},
 		},
+		{
+			name: "a limit of 0 is 400, not a page with no bound",
+			validateFunc: func() {
+				admin := s.tokenFor(signingKey, types.RoleAdmin)
+				for _, path := range []string{
+					"/api/audit?limit=0", "/api/audit/export?limit=0", "/api/timeline?limit=0",
+					"/api/job?limit=0", "/api/job/deadletter?limit=0",
+				} {
+					s.Run(path, func() {
+						s.Equal(http.StatusBadRequest, s.get(s.client(), s.base+path, admin))
+					})
+				}
+			},
+		},
 	}
 
 	for _, tc := range tests {

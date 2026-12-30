@@ -216,10 +216,10 @@ type ConfigSetInput struct {
 type ConfigRequest struct {
 	_ struct{} `schema:"AgentConfigRequest"`
 
-	Labels        map[string]string `json:"labels,omitempty"         validate:"omitempty,hand_labels"    doc:"The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away."`
-	MaxJobs       int               `json:"max_jobs,omitempty"       validate:"omitempty,min=1,max=1000" doc:"The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's."`
-	LogLevel      types.LogLevel    `json:"log_level,omitempty"      validate:"omitempty,enum"           doc:"The level that the agent logs at: debug, info, warn or error. Empty keeps the level of the agent's config file."`
-	FactsInterval string            `json:"facts_interval,omitempty" validate:"omitempty,go_duration"    doc:"How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file."`
+	Labels        map[string]string `json:"labels,omitempty"         validate:"omitempty,hand_labels"       doc:"The labels that a person sets on the agent, as key=value. They replace the labels of the agent's config file with the same keys, and a key that the request does not have goes away. For a host of the Cluster spec, the labels of the spec for the host stay, and a key of them is refused: the cluster file owns it. A key of the join token of such a host that neither the spec nor the request has also goes away."`
+	MaxJobs       int               `json:"max_jobs,omitempty"       validate:"omitempty,min=1,max=1000"    doc:"The most jobs of each kind, reads or changes, that the agent runs at the same time. It replaces max_jobs of the agent's config file; empty keeps the file's."`
+	LogLevel      types.LogLevel    `json:"log_level,omitempty"      validate:"omitempty,enum"              doc:"The level that the agent logs at: debug, info, warn or error. Empty keeps the level of the agent's config file."`
+	FactsInterval string            `json:"facts_interval,omitempty" validate:"omitempty,positive_duration" doc:"How often the agent collects its facts, as a Go duration such as 5m. Empty keeps the interval of the agent's config file."`
 }
 
 // ConfigResponse is the config that the controller holds for an

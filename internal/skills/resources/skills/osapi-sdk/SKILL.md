@@ -59,7 +59,8 @@ are written on ([The extension kit](#the-extension-kit)).
 ## A call
 
 ```go
-c := client.New("https://osapi.example.com", token)
+// The client has no timeout of its own: give it one.
+c := client.New("https://osapi.example.com", token, client.WithTimeout(10*time.Minute))
 
 resp, err := c.Hostname.Get(ctx, string(types.TargetAll))
 var apiErr *client.APIError

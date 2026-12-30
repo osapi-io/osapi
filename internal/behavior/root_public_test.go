@@ -314,22 +314,6 @@ func (s *RootPublicTestSuite) TestRoot() {
 	}
 }
 
-func (s *RootPublicTestSuite) TestRuntimeOf() {
-	tests := []struct {
-		name string
-		in   time.Duration
-		want time.Duration
-	}{
-		{name: "when the runtime is zero, it is the default of 5 minutes", want: 5 * time.Minute},
-		{name: "when the runtime is set", in: time.Second, want: time.Second},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, behavior.RuntimeOf(tc.in))
-		})
-	}
-}
-
 func (s *RootPublicTestSuite) TestMethodRoot() {
 	tests := []struct {
 		name         string

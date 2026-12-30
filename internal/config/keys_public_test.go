@@ -158,7 +158,7 @@ func (s *KeysPublicTestSuite) TestKeys() {
 					Default:  8080,
 					Validate: "min=1,max=65535",
 					Doc:      byName["controller.api.port"].Doc,
-				}, byName["controller.api.port"])
+				}, config.Untyped(byName["controller.api.port"]))
 			},
 		},
 		{
@@ -206,7 +206,7 @@ func (s *KeysPublicTestSuite) TestKeys() {
 					Doc:      "Where it writes.",
 					Behavior: "kv",
 					Flag:     "kv-dir",
-				}, byName["behaviors.kv.dir"])
+				}, config.Untyped(byName["behaviors.kv.dir"]))
 				s.Equal("kv-limit-max", byName["behaviors.kv.limit.max"].Flag)
 				s.Equal(10, byName["behaviors.kv.limit.max"].Default)
 			},
@@ -235,52 +235,96 @@ func (s *KeysPublicTestSuite) TestKeys() {
 	}
 }
 
-func (s *KeysPublicTestSuite) TestFromText() {
+func (s *KeysPublicTestSuite) TestDecode() {
 	tests := []struct {
-		name    string
-		key     config.Key
-		text    string
+		name string
+		key  string
+		// made is a key that the test makes, not one of the config.
+		made    bool
+		value   any
 		want    any
-		wantErr bool
+		wantErr string
 	}{
+		{name: "when the key is a bool, it is the bool", key: "debug", value: true, want: true},
+		{name: "when the key is an int, it is the int", key: "agent.max_jobs", value: 8, want: 8},
 		{
-			name: "when the key is a bool, it is the bool",
-			key:  config.Key{Type: "bool"},
-			text: "true",
-			want: true,
+			name:  "when the key is an int and JSON gives a whole number, it is the int",
+			key:   "agent.max_jobs",
+			value: 8.0,
+			want:  8,
 		},
 		{
-			name: "when the key is an int, it is the int",
-			key:  config.Key{Type: "int"},
-			text: "8",
-			want: 8,
+			name:  "when the key is a float, it is the float",
+			key:   "agent.conditions.high_load_multiplier",
+			value: 2.5,
+			want:  2.5,
 		},
 		{
-			name: "when the key is a float, it is the float",
-			key:  config.Key{Type: "float"},
-			text: "2.5",
-			want: 2.5,
+			name:  "when the key is a text, it is the text",
+			key:   "agent.facts.interval",
+			value: "5m",
+			want:  "5m",
 		},
 		{
-			name: "when the key is a string, it is the text",
-			key:  config.Key{Type: "string"},
-			text: "5m",
-			want: "5m",
+			name:  "when the key is a list, each item is of the type of the list",
+			key:   "agent.facts.disabled",
+			value: []any{"docker"},
+			want:  []string{"docker"},
 		},
 		{
-			name:    "when the text is not of the type, it is an error",
-			key:     config.Key{Type: "int"},
-			text:    "many",
-			wantErr: true,
+			name:  "when the key is a map, each value is of the type of the map",
+			key:   "agent.labels",
+			value: map[string]any{"group": "web"},
+			want:  map[string]string{"group": "web"},
+		},
+		{
+			name:    "when the text is a number of an int key, it is an error",
+			key:     "agent.max_jobs",
+			value:   "8",
+			wantErr: "expected type 'int'",
+		},
+		{
+			name:    "when a number is not whole for an int key, it is an error",
+			key:     "agent.max_jobs",
+			value:   8.5,
+			wantErr: "8.5 is not a whole number",
+		},
+		{
+			name:    "when a text is a list key, it is an error",
+			key:     "agent.facts.disabled",
+			value:   "docker",
+			wantErr: "source data must be an array or slice",
+		},
+		{
+			name:    "when an item of a list of a struct has a field that it does not have, it is an error",
+			key:     "controller.secrets.vaults",
+			value:   []any{map[string]any{"name": "default", "nope": 1}},
+			wantErr: "invalid keys: nope",
+		},
+		{
+			name:    "when the key was not read from the config, it has no type",
+			key:     "made.by.hand",
+			made:    true,
+			value:   1,
+			wantErr: "made.by.hand has no type",
 		},
 	}
 
+	keys := map[string]config.Key{}
+	for _, k := range config.Keys() {
+		keys[k.Name] = k
+	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, err := tc.key.FromText(tc.text)
+			k := keys[tc.key]
+			if tc.made {
+				k = config.Key{Name: tc.key}
+			}
 
-			if tc.wantErr {
-				s.Error(err)
+			got, err := k.Decode(tc.value)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
 
 				return
 			}

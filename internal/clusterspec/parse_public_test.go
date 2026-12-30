@@ -48,9 +48,13 @@ hosts:
     machine_id: d530664edc1c431eb5ef1e9dfd6617a5
     roles: [agent]
     labels: { group: web }
+    config:
+      agent:
+        agent.max_jobs: 16
 config:
   agent:
-    agent.max_jobs: "8"
+    agent.max_jobs: 8
+    agent.facts.disabled: [docker]
 `
 
 func (s *ParsePublicTestSuite) TestParse() {
@@ -68,7 +72,9 @@ func (s *ParsePublicTestSuite) TestParse() {
 				s.Equal("0.3.0", sp.Version)
 				s.Require().Len(sp.Hosts, 2)
 				s.Equal("web", sp.Hosts[1].Labels["group"])
-				s.Equal("8", sp.Config.Agent["agent.max_jobs"])
+				s.Equal(8.0, sp.Config.Agent["agent.max_jobs"])
+				s.Equal([]any{"docker"}, sp.Config.Agent["agent.facts.disabled"])
+				s.Equal(16.0, sp.Hosts[1].Config.Agent["agent.max_jobs"])
 			},
 		},
 		{

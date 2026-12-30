@@ -389,9 +389,9 @@ the capabilities that the root program needs, the only ones in the bounding set
 of its unit. As runs the program as a user of the host, not as root, with no
 capability; validate refuses As("root"). Stdin lets the call read data on its
 standard input, such as a secret; the broker gives standard input to no other
-call. MaxRuntime is the longest that the call runs, 5 minutes when it is not
-set; the unit of the call stops after it. Relaxes turns off settings of the
-sandbox of the unit of this call only; validate refuses ProtectSystem and
+call. MaxRuntime is the longest that the call runs, agent.broker.runtime when it
+is not set; the unit of the call stops after it. Relaxes turns off settings of
+the sandbox of the unit of this call only; validate refuses ProtectSystem and
 NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a
 call that no shape makes safe: the page of the behavior says so. A
 RootEquivalent call still has an exact shape, which the probes test.
@@ -417,9 +417,9 @@ names the programs that it runs as root, and Needs the capabilities that it
 needs, the only ones in the bounding set of its unit. Relaxes turns off settings
 of the sandbox of the unit of this step only, as the option Relaxes does for
 each unit of the behavior; ProtectSystem needs RootEquivalent. MaxRuntime is the
-longest that the step runs, 5 minutes when it is not set. Read marks a read
-step, which writes nothing and returns no secret, and which a read method may
-run. RootEquivalent marks a step that no check makes safe.
+longest that the step runs, agent.broker.runtime when it is not set. Read marks
+a read step, which writes nothing and returns no secret, and which a read method
+may run. RootEquivalent marks a step that no check makes safe.
 
 Use: On each step: an Arg or a Data for each field, and Writes for each path
 that it writes, or WritesNothing.

@@ -180,6 +180,8 @@ func minVersion(
 
 // defaultGroups is the name of the groups that crypto/tls offers when a
 // config sets none.
+//
+//hiddendefault:allow the name that the report gives the groups of Go, not a value of osapi
 const defaultGroups = "crypto/tls default"
 
 // Verdict is r in one line, for a table: its mode, then what is not

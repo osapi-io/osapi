@@ -89,8 +89,8 @@ type InstallUpdateParams struct {
 // path goes in the path, and each other field in the body.
 type InstallUpdateInput struct {
 	// With managed, the keys of the config of the agent, by their names in osapi
-	// config, each with its value as text.
-	AgentKeys map[string]string `json:"agent_keys,omitempty"`
+	// config, each with its value as the type of its key.
+	AgentKeys map[string]any `json:"agent_keys,omitempty"`
 
 	// Install the binary of object with no signature of the fleet: a development
 	// build. Without it, the agent installs only a binary that a build key of the
@@ -104,8 +104,8 @@ type InstallUpdateInput struct {
 	Components []Part `json:"components"`
 
 	// With managed, the keys of the config of the controller, by their names in
-	// osapi config, each with its value as text.
-	ControllerKeys map[string]string `json:"controller_keys,omitempty"`
+	// osapi config, each with its value as the type of its key.
+	ControllerKeys map[string]any `json:"controller_keys,omitempty"`
 
 	// The NATS join string (nats:// or tls://) of the agent, which its new config
 	// gets; refused when the host has the config of the agent, or when it is not a
@@ -123,8 +123,8 @@ type InstallUpdateInput struct {
 	Managed bool `json:"managed,omitempty"`
 
 	// With managed, the keys of the config of NATS, by their names in osapi
-	// config, each with its value as text.
-	NATSKeys map[string]string `json:"nats_keys,omitempty"`
+	// config, each with its value as the type of its key.
+	NATSKeys map[string]any `json:"nats_keys,omitempty"`
 
 	// The object of the new osapi binary, from osapi client file upload, which the
 	// install copies to binary first. It is an osapi binary for Linux and for the

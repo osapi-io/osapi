@@ -83,7 +83,7 @@ type ReloadInput struct{}
 // conf files, with a check of the parameter in the file, apply, which sets
 // one parameter, and reload, which sets each parameter from the files again.
 func steps() []behavior.Option {
-	return append(managedfile.StepsChecked(true, checkConf, DefaultDir+"/"+rescue.SysctlFiles),
+	return append(managedfile.StepsChecked(true, checkConf, ConfDir+"/"+rescue.SysctlFiles),
 		behavior.Privileged("apply", applyStep).
 			Describe("Set one kernel parameter with sysctl -w").
 			Arg("key", stepKey).
