@@ -49,14 +49,14 @@ func TestStorePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StorePublicTestSuite))
 }
 
-func (s *StorePublicTestSuite) SetupTest() {
+func (s *StorePublicTestSuite) SetupSubTest() {
 	client.SetIndexIdle(10 * time.Millisecond)
 	s.mockCtrl = gomock.NewController(s.T())
 	s.nc = jobmocks.NewMockNATSClient(s.mockCtrl)
 	s.purger = jobmocks.NewMockStorePurger(s.mockCtrl)
 }
 
-func (s *StorePublicTestSuite) TearDownTest() {
+func (s *StorePublicTestSuite) TearDownSubTest() {
 	client.ResetIndexIdle()
 	s.mockCtrl.Finish()
 }
@@ -227,6 +227,87 @@ func (s *StorePublicTestSuite) TestPutJob() {
 						Return(uint64(3), nil),
 				)
 			},
+		},
+		{
+			// The watch gives the event that finished the job after the
+			// index read the store. Before, the removal read the index at
+			// once, found no finished job, and the store was full.
+			name: "an index that lags the store waits for the newest event, and removes the job that it finished",
+			setupMocks: func() {
+				watchStore(s.mockCtrl, s.nc, 0,
+					[]stored{{key: "jobs.old", value: `{"id":"old"}`}},
+					[]stored{
+						{key: "status.old.started.web-01.0", value: `{}`},
+						{key: "status.old.completed.web-01.1", value: `{}`, late: true},
+					})
+				gomock.InOrder(
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(0), errFull).
+						Times(2),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.old.>").
+						Return(nil),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.old.>").
+						Return(nil),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.old").
+						Return(nil),
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(3), nil),
+				)
+			},
+		},
+		{
+			name: "an index that does not get the newest event in the timeout of the client is ErrStoreFull",
+			setupMocks: func() {
+				s.nc.EXPECT().
+					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+					Return(uint64(0), errFull).
+					Times(2)
+				// The store has an event that the watch never gives.
+				s.nc.EXPECT().
+					StreamLastMsg(gomock.Any(), "KV_jobs", "$KV.jobs.status.>").
+					Return(&jetstream.RawStreamMsg{Sequence: 9}, nil)
+				s.bucket()
+			},
+			wantErr: "wait for the index of the jobs: context deadline exceeded",
+		},
+		{
+			name: "a read of the newest entry of the store that fails is ErrStoreFull",
+			setupMocks: func() {
+				s.nc.EXPECT().
+					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+					Return(uint64(0), errFull).
+					Times(2)
+				s.nc.EXPECT().
+					StreamLastMsg(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.>").
+					Return(nil, errors.New("read refused"))
+				s.bucket()
+			},
+			wantErr: "list the jobs to remove: read the newest entry of the job store: read refused",
+		},
+		{
+			name: "a watch that ends before the index gets the newest entry is ErrStoreFull",
+			setupMocks: func() {
+				s.nc.EXPECT().
+					KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+					Return(uint64(0), errFull).
+					Times(2)
+				records := make(chan jetstream.KeyValueEntry)
+				close(records)
+				s.nc.EXPECT().StreamInfo(gomock.Any(), "KV_jobs").
+					Return(&jetstream.StreamInfo{}, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(records, nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").
+					Return(feed(s.mockCtrl, nil), nil)
+				s.nc.EXPECT().StreamLastMsg(gomock.Any(), "KV_jobs", gomock.Any()).
+					Return(&jetstream.RawStreamMsg{Sequence: 1}, nil).
+					AnyTimes()
+			},
+			wantErr: "list the jobs to remove: the watch of the job store ended",
 		},
 		{
 			name: "a store of jobs that are not finished is ErrStoreFull",

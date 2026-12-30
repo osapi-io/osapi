@@ -50,6 +50,10 @@ var indexIdle = time.Second
 // gave each key. The next read starts them again.
 var errWatchEnded = errors.New("the watch of the job store ended")
 
+// indexWatches are the patterns of the watches of the index: the records
+// and the status events.
+var indexWatches = []string{"jobs.>", "status.>"}
+
 // indexed is what the index of the jobs knows of one job.
 type indexed struct {
 	// rev is the revision of the record, the order in which the jobs were
@@ -105,6 +109,11 @@ type jobIndex struct {
 	running bool
 	waiting int
 	ready   chan struct{}
+	// revs is the revision of the newest entry that each watch of
+	// indexWatches applied. moved, when a read waits for revs, closes at the
+	// next entry.
+	revs  []uint64
+	moved chan struct{}
 	// stop ends the watches.
 	stop context.CancelFunc
 }
@@ -127,7 +136,7 @@ func (c *Client) follow(
 	}
 	watchCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	var watches []<-chan jetstream.KeyValueEntry
-	for _, pattern := range []string{"jobs.>", "status.>"} {
+	for _, pattern := range indexWatches {
 		ch, err := c.natsClient.KVWatch(watchCtx, c.jobsBucket, pattern)
 		if err != nil {
 			stop()
@@ -139,18 +148,20 @@ func (c *Client) follow(
 	x.gen++
 	x.jobs, x.maxAge = map[string]*indexed{}, info.Config.MaxAge
 	x.running, x.waiting, x.ready, x.stop = true, len(watches), make(chan struct{}), stop
-	for _, ch := range watches {
-		go c.drain(x.gen, ch, indexIdle)
+	x.revs = make([]uint64, len(watches))
+	for i, ch := range watches {
+		go c.drain(x.gen, i, ch, indexIdle)
 	}
 
 	return nil
 }
 
-// drain puts each entry of updates in the index of gen, until updates
-// closes. The watch has read each key at the entry with no entry after it,
-// or after wait when no entry came.
+// drain puts each entry of updates, the watch of indexWatches[watch], in
+// the index of gen, until updates closes. The watch has read each key at
+// the entry with no entry after it, or after wait when no entry came.
 func (c *Client) drain(
 	gen int,
+	watch int,
 	updates <-chan jetstream.KeyValueEntry,
 	wait time.Duration,
 ) {
@@ -166,6 +177,7 @@ func (c *Client) drain(
 			}
 			got = true
 			c.apply(gen, entry)
+			c.reached(gen, watch, entry.Revision())
 			if !read && entry.Delta() == 0 {
 				read = true
 				c.read(gen)
@@ -195,6 +207,93 @@ func (c *Client) read(
 	}
 }
 
+// reached records that the watch of gen at watch applied the entry at
+// rev, and wakes each read that waits for the index to move.
+func (c *Client) reached(
+	gen int,
+	watch int,
+	rev uint64,
+) {
+	x := &c.index
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if gen != x.gen {
+		return
+	}
+	x.revs[watch] = max(x.revs[watch], rev)
+	x.wake()
+}
+
+// wake ends the wait of each read that waits for the index to move. The
+// caller holds x.mu.
+func (x *jobIndex) wake() {
+	if x.moved != nil {
+		close(x.moved)
+		x.moved = nil
+	}
+}
+
+// caughtUp waits until each watch of the index applied the newest entry of
+// the store that it watches, so that a read of the index has each job and
+// each event that the store had when caughtUp started. A watch gives an
+// entry some time after the store wrote it. Thus a job that was just
+// written and finished can be in the store and not yet in the index. The
+// wait ends at the timeout of the client.
+func (c *Client) caughtUp(
+	ctx context.Context,
+) error {
+	if err := c.follow(ctx); err != nil {
+		return err
+	}
+	want := make([]uint64, len(indexWatches))
+	for i, pattern := range indexWatches {
+		msg, err := c.natsClient.StreamLastMsg(
+			ctx, "KV_"+c.jobsBucket, "$KV."+c.jobsBucket+"."+pattern,
+		)
+		switch {
+		case errors.Is(err, jetstream.ErrMsgNotFound):
+		case err != nil:
+			return fmt.Errorf("read the newest entry of the job store: %w", err)
+		default:
+			want[i] = msg.Sequence
+		}
+	}
+	if c.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.timeout)
+		defer cancel()
+	}
+
+	x := &c.index
+	for {
+		x.mu.Lock()
+		if !x.running {
+			x.mu.Unlock()
+
+			return errWatchEnded
+		}
+		behind := false
+		for i, rev := range want {
+			behind = behind || x.revs[i] < rev
+		}
+		if !behind {
+			x.mu.Unlock()
+
+			return nil
+		}
+		if x.moved == nil {
+			x.moved = make(chan struct{})
+		}
+		moved := x.moved
+		x.mu.Unlock()
+		select {
+		case <-moved:
+		case <-ctx.Done():
+			return fmt.Errorf("wait for the index of the jobs: %w", ctx.Err())
+		}
+	}
+}
+
 // ended records that a watch of gen stopped, and stops the other. The next
 // follow starts both again.
 func (c *Client) ended(
@@ -213,6 +312,7 @@ func (c *Client) ended(
 			x.waiting = 0
 			close(x.ready)
 		}
+		x.wake()
 	}
 }
 
