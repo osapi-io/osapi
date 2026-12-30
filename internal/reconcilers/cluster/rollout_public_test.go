@@ -407,6 +407,27 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when the rollout stopped after the read, a host of the next batch waits for " +
+				"nothing",
+			key: secondID,
+			setup: func() {
+				s.rollout.EXPECT().Progress(gomock.Any()).Return(
+					record(
+						func(p *clusterspec.Progress) { started(p, 0, s.clock) },
+					), uint64(1), nil)
+				s.keep(record(func(p *clusterspec.Progress) {
+					started(p, 0, s.clock)
+					ended(p, canaryID, clusterspec.HostFailed)
+				}))
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(cluster.NoteStopped, res.Note)
+				s.Zero(s.writes)
+				s.Empty(s.actions)
+			},
+		},
+		{
 			name: "when an admin denied the gate of the plan, the rollout stopped",
 			key:  canaryID,
 			setup: func() {

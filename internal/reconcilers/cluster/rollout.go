@@ -138,12 +138,16 @@ func staged(
 	return res, err
 }
 
-// waitNote is what a host of batch of p waits for: the first batch before it
-// whose hosts do not each have an end, or else a gate of its batch.
+// waitNote is what a host of batch of p waits for: nothing when the rollout
+// stopped, the first batch before it whose hosts do not each have an end, or
+// else a gate of its batch.
 func waitNote(
 	p clusterspec.Progress,
 	batch int,
 ) string {
+	if p.Stopped() {
+		return NoteStopped
+	}
 	for j := range batch {
 		if !p.Ended(j) {
 			return "waits for batch " + strconv.Itoa(j+1)
