@@ -412,7 +412,8 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			},
 		},
 		{
-			name: "when the job bucket is full each purge is a stream.purge span of nats-client",
+			name: "when the job bucket is full each purge is a stream.purge span and each " +
+				"read of the newest entry a stream.last_msg span of nats-client",
 			setup: func() (config.NATS, config.NATSConnection) {
 				recorder = tracetest.NewSpanRecorder()
 				otel.SetTracerProvider(
@@ -427,21 +428,25 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				s.fill(ctx, c)
 				request.End()
 
-				purged := []string{}
+				// subjects holds the subject of each span of the request, by
+				// the name of the span.
+				subjects := map[string][]string{}
 				for _, sp := range recorder.Ended() {
-					if sp.Name() != "stream.purge" {
+					if sp.SpanContext().TraceID() != request.SpanContext().TraceID() {
 						continue
 					}
 					for _, a := range sp.Attributes() {
 						if a.Key == "messaging.destination.name" {
-							purged = append(purged, a.Value.AsString())
+							subjects[sp.Name()] = append(subjects[sp.Name()], a.Value.AsString())
 						}
 					}
 				}
-				s.NotEmpty(purged)
-				for _, subject := range purged {
+				s.NotEmpty(subjects["stream.purge"])
+				for _, subject := range subjects["stream.purge"] {
 					s.True(strings.HasPrefix(subject, "$KV."+c.JobsBucket+"."))
 				}
+				s.Contains(subjects["stream.last_msg"], "$KV."+c.JobsBucket+".jobs.>")
+				s.Contains(subjects["stream.last_msg"], "$KV."+c.JobsBucket+".status.>")
 			},
 		},
 		{

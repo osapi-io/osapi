@@ -227,3 +227,18 @@ func (mr *MockNATSClientMockRecorder) StreamInfo(ctx, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamInfo", reflect.TypeOf((*MockNATSClient)(nil).StreamInfo), ctx, name)
 }
+
+// StreamLastMsg mocks base method.
+func (m *MockNATSClient) StreamLastMsg(ctx context.Context, name, subject string) (*jetstream.RawStreamMsg, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StreamLastMsg", ctx, name, subject)
+	ret0, _ := ret[0].(*jetstream.RawStreamMsg)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StreamLastMsg indicates an expected call of StreamLastMsg.
+func (mr *MockNATSClientMockRecorder) StreamLastMsg(ctx, name, subject any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamLastMsg", reflect.TypeOf((*MockNATSClient)(nil).StreamLastMsg), ctx, name, subject)
+}

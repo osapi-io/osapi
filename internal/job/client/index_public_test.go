@@ -39,11 +39,13 @@ import (
 
 // stored is an entry of a watch of the job store: value at key, or a
 // delete of key when value is "". at is when the store wrote it; the zero
-// time is now.
+// time is now. A late entry comes after the others, and the watch gives it
+// some time after them, as a watch that lags the store does.
 type stored struct {
 	key   string
 	value string
 	at    time.Time
+	late  bool
 }
 
 // watchStore makes nc give the job store "jobs", with the TTL ttl, to the
@@ -60,15 +62,32 @@ func watchStore(
 		Return(&jetstream.StreamInfo{Config: jetstream.StreamConfig{MaxAge: ttl}}, nil)
 	nc.EXPECT().KVWatch(gomock.Any(), "jobs", "jobs.>").Return(feed(ctrl, records), nil)
 	nc.EXPECT().KVWatch(gomock.Any(), "jobs", "status.>").Return(feed(ctrl, events), nil)
+	// The newest entry of each watch is the last of its entries.
+	for pattern, entries := range map[string][]stored{"jobs.>": records, "status.>": events} {
+		last := nc.EXPECT().StreamLastMsg(gomock.Any(), "KV_jobs", "$KV.jobs."+pattern).AnyTimes()
+		if len(entries) == 0 {
+			last.Return(nil, jetstream.ErrMsgNotFound)
+		} else {
+			last.Return(&jetstream.RawStreamMsg{Sequence: uint64(len(entries))}, nil)
+		}
+	}
 }
 
 // feed is a watch that sends each of entries, with the count of the
-// entries after it as its delta, and stays open.
+// entries after it that are not late as its delta, and stays open. It
+// sends the late entries 50 milliseconds after the others.
 func feed(
 	ctrl *gomock.Controller,
 	entries []stored,
 ) <-chan jetstream.KeyValueEntry {
 	ch := make(chan jetstream.KeyValueEntry, len(entries))
+	var late []jetstream.KeyValueEntry
+	early := len(entries)
+	for i, e := range entries {
+		if e.late {
+			early = min(early, i)
+		}
+	}
 	for i, e := range entries {
 		op, at := jetstream.KeyValuePut, e.at
 		if e.value == "" {
@@ -83,9 +102,18 @@ func feed(
 		m.EXPECT().Operation().Return(op).AnyTimes()
 		m.EXPECT().Revision().Return(uint64(i + 1)).AnyTimes()
 		m.EXPECT().Created().Return(at).AnyTimes()
-		m.EXPECT().Delta().Return(uint64(len(entries) - 1 - i)).AnyTimes()
-		ch <- m
+		m.EXPECT().Delta().Return(uint64(max(early-1-i, 0))).AnyTimes()
+		if i < early {
+			ch <- m
+		} else {
+			late = append(late, m)
+		}
 	}
+	time.AfterFunc(50*time.Millisecond, func() {
+		for _, m := range late {
+			ch <- m
+		}
+	})
 
 	return ch
 }

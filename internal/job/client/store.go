@@ -117,16 +117,21 @@ func finished(
 // job with a status event in the timeout of the client stays too: its
 // status counts only the hosts that wrote an event, so a host of a
 // broadcast that has not acknowledged it yet can still read it. The index
-// of the jobs gives the jobs, oldest first. It returns how many jobs it
-// removed.
+// of the jobs gives the jobs, oldest first, after it applied the newest
+// record and the newest status event of the store. It returns how many
+// jobs it removed.
 func (c *Client) evictFinished(
 	ctx context.Context,
 ) (int, error) {
-	now := nowFn()
-	jobs, err := c.jobs(ctx, func(s summary) bool { return s.record })
+	err := c.caughtUp(ctx)
+	var jobs []summary
+	if err == nil {
+		jobs, err = c.jobs(ctx, func(s summary) bool { return s.record })
+	}
 	if err != nil {
 		return 0, fmt.Errorf("list the jobs to remove: %w", err)
 	}
+	now := nowFn()
 
 	want := max(len(jobs)/evictShare, 1)
 	stream := "KV_" + c.jobsBucket
