@@ -96,31 +96,39 @@ var clientCmd = &cobra.Command{
 			slog.String("controller.client.url", appConfig.Controller.Client.URL),
 		)
 
-		// The bearer token can be a reference, which the command resolves
-		// from the vaults of its config.
-		if err := resolveReferences(cmd.Context(), "controller.client"); err != nil {
-			return cli.Fatal("failed to resolve the bearer token", err)
-		}
+		sdkClient, err = newClient(cmd.Context())
 
-		appConfig.Controller.Client.TLS.Warn(logger, "controller.client.tls")
-		base, err := cli.TLSTransport(appConfig.Controller.Client.TLS)
-		if err != nil {
-			return cli.Fatal("failed to read controller.client.tls", err)
-		}
-		sdkClient = client.New(
-			appConfig.Controller.Client.URL,
-			appConfig.Controller.Client.Security.BearerToken,
-			client.WithLogger(logger),
-			client.WithHTTPTransport(cli.TraceTransport{Base: base}),
-			clientTimeout(),
-		)
-
-		return nil
+		return err
 	},
 	PersistentPostRun: func(_ *cobra.Command, _ []string) {
 		// The trace of a result that had no summary line to carry it.
 		cli.FlushTraceID()
 	},
+}
+
+// newClient is the client of the SDK of the controller of the config of the
+// CLI. The bearer token can be a reference, which it resolves from the vaults
+// of the config. osapi client and osapi cluster status use it.
+func newClient(
+	ctx context.Context,
+) (*client.Client, error) {
+	if err := resolveReferences(ctx, "controller.client"); err != nil {
+		return nil, cli.Fatal("failed to resolve the bearer token", err)
+	}
+
+	appConfig.Controller.Client.TLS.Warn(logger, "controller.client.tls")
+	base, err := cli.TLSTransport(appConfig.Controller.Client.TLS)
+	if err != nil {
+		return nil, cli.Fatal("failed to read controller.client.tls", err)
+	}
+
+	return client.New(
+		appConfig.Controller.Client.URL,
+		appConfig.Controller.Client.Security.BearerToken,
+		client.WithLogger(logger),
+		client.WithHTTPTransport(cli.TraceTransport{Base: base}),
+		clientTimeout(),
+	), nil
 }
 
 // clientTimeout is the timeout of each request of the CLI:

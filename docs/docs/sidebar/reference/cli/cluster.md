@@ -6,15 +6,15 @@ title: osapi cluster
 
 # osapi cluster
 
-Install osapi on the hosts of a cluster file over SSH.
+Install osapi on the hosts of a cluster file over SSH, and show their state.
 `osapi dsl command get --name cluster` shows the same.
 
 ## Group
 
-|             |                                                       |
-| ----------- | ----------------------------------------------------- |
-| Name        | cluster                                               |
-| Description | Install osapi on the hosts of a cluster file over SSH |
+|             |                                                                             |
+| ----------- | --------------------------------------------------------------------------- |
+| Name        | cluster                                                                     |
+| Description | Install osapi on the hosts of a cluster file over SSH, and show their state |
 
 ## [osapi cluster apply](../../usage/cli/cluster/apply.md)
 
@@ -45,6 +45,19 @@ Install osapi on the hosts of a cluster file over SSH.
 | FLAG   | TYPE   | VALIDATE  | HELP                                                                                                                  |
 | ------ | ------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | --file | string | omitempty | The cluster file of osapi cluster apply. The default is osapi-cluster.yaml in the directory of the osapi config file. |
+
+## [osapi cluster status](../../usage/cli/cluster/status.md)
+
+|             |                                                                  |
+| ----------- | ---------------------------------------------------------------- |
+| Method      | status                                                           |
+| Description | Show the state of each host of the Cluster spec, and its rollout |
+
+### Flags (1)
+
+| FLAG    | TYPE | VALIDATE  | HELP                                                                                                                                                                                                                                                                                |
+| ------- | ---- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --watch | bool | omitempty | Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done. |
 
 ## [osapi cluster reset](../../usage/cli/cluster/reset.md)
 

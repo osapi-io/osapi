@@ -18,18 +18,26 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-
 package cluster
 
 // tally counts the hosts of o in each state, and gives Attention each host
 // with an error, at the end of a run.
 func (o *ApplyOutput) tally() {
-	o.StateCounts = map[HostState]int{}
-	o.Attention = nil
-	for _, h := range o.Hosts {
-		o.StateCounts[h.State]++
+	o.StateCounts, o.Attention = tally(o.Hosts)
+}
+
+// tally is the count of hosts in each state, and each host with an error.
+func tally(
+	hosts []HostResult,
+) (map[HostState]int, []HostResult) {
+	counts := map[HostState]int{}
+	var attention []HostResult
+	for _, h := range hosts {
+		counts[h.State]++
 		if h.Error != "" {
-			o.Attention = append(o.Attention, h)
+			attention = append(attention, h)
 		}
 	}
+
+	return counts, attention
 }

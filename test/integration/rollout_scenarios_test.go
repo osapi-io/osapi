@@ -21,10 +21,12 @@
 package integration_test
 
 // rolloutScenarios are the refusals of the decisions of the rollout of the
-// Cluster spec, and its health check, on a controller whose spec has no
-// rollout block, such as the spec of the suite's own server: no record of a
-// rollout, so no gate to decide and no revision to resume. The gates, the
-// batches and the budget are in TestReconcile of internal/reconcilers/cluster.
+// Cluster spec, its health check, and osapi cluster status, on a controller
+// whose spec has no rollout block, such as the spec of the suite's own
+// server: no record of a rollout, so no gate to decide and no revision to
+// resume. The gates, the batches and the budget are in TestReconcile of
+// internal/reconcilers/cluster, and the watch through a gate in TestStatus of
+// internal/cli/commands/cluster.
 func rolloutScenarios() []scenario {
 	return []scenario{{
 		name: "a spec with no rollout has no gate to decide and nothing to resume",
@@ -63,6 +65,29 @@ func rolloutScenarios() []scenario {
 				checks: []check{
 					{path: "!all", op: "contains", want: "api error (409)"},
 					{path: "!all", op: "contains", want: "the rollout is of another revision"},
+				},
+			},
+			{
+				name: "the status of the spec has its revision, the count of its hosts, and no rollout",
+				cli:  []string{"cluster", "status", "--json"},
+				checks: []check{
+					{path: "revision", op: "nonempty"},
+					{path: "hosts", op: "nonempty"},
+					{path: "", op: "absent", want: `"rollout"`},
+					{path: "", op: "absent", want: `"event"`},
+				},
+			},
+			{
+				// The reconciler of the suite's own server can be paused, which
+				// ends the watch with exit 1 and the reason.
+				name:    "the watch of the spec prints its events, then its result",
+				cli:     []string{"cluster", "status", "--watch", "--json"},
+				anyExit: true,
+				checks: []check{
+					{path: "", op: "contains", want: `{"event":"phase","time":`},
+					{path: "", op: "contains", want: `"phase":"wait","state":"running"`},
+					{path: "revision", op: "nonempty"},
+					{path: "", op: "absent", want: `"rollout":`},
 				},
 			},
 			{

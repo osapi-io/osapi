@@ -36,7 +36,7 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
-// Deps is what osapi cluster apply uses. The CLI gives it with
+// Deps is what the commands of the cluster group use. The CLI gives it with
 // command.Provide in cmd/commands.go; a test gives fakes.
 type Deps struct {
 	// FS reads the cluster file, the private key and this binary, and writes
@@ -95,6 +95,9 @@ type Deps struct {
 	// Tracer starts the tracer of the service name, and returns what stops
 	// it.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
+	// Controller is the client of the controller of the config of the CLI,
+	// as osapi client has it, which osapi cluster status reads.
+	Controller func(ctx context.Context) (*client.Client, error)
 	// Live is the live view of the command title, which shows its phases,
 	// its hosts and its rollout while it runs: cli.NewLive on the standard
 	// output, in production. With none, the command shows only its output.

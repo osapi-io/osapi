@@ -122,7 +122,7 @@ var sampleLate = tallied(ApplyOutput{
 		{Address: sampleController, State: HostUpdated, Roles: sampleApply.Hosts[0].Roles},
 		{
 			Address: sampleAgent, State: HostUpdated, Roles: []Role{RoleAgent},
-			Error: "the registry has no admitted agent for it",
+			Error: noAgent,
 		},
 	},
 	Binaries: sampleApply.Binaries[:1],
@@ -159,6 +159,50 @@ var sampleUpgrade = tallied(ApplyOutput{
 	Binaries: sampleApply.Binaries[:1],
 	Removed:  []string{"osapi-v0.9.0-linux-amd64"},
 })
+
+// sampleStatus is the output of osapi cluster status of a spec with no plan,
+// whose second host has no agent in the registry.
+var sampleStatus = statusOf(StatusOutput{
+	Revision: 3,
+	Hosts: []HostResult{
+		{
+			Address: sampleController, State: HostDone,
+			Roles: []Role{RoleNATS, RoleController, RoleAgent},
+		},
+		{
+			Address: sampleAgent, State: HostLate, Roles: []Role{RoleAgent},
+			Error: noAgent,
+		},
+	},
+})
+
+// sampleStatusRollout is the output of osapi cluster status --watch of a
+// rollout that waits at the gate of its second batch.
+var sampleStatusRollout = statusOf(StatusOutput{
+	Revision: 7,
+	Hosts: []HostResult{
+		{
+			Address: sampleController, State: HostDone,
+			Roles: []Role{RoleNATS, RoleController, RoleAgent},
+		},
+		{Address: sampleAgent, State: HostDone, Roles: []Role{RoleAgent}},
+		{Address: "192.0.2.12", State: HostWaiting, Roles: []Role{RoleAgent}},
+	},
+	Rollout: &RolloutResult{
+		Revision: 7, State: "waiting", Gate: "7-2", MaxFailures: 1,
+		Next: "osapi client cluster rollout approve --id 7-2",
+	},
+})
+
+// statusOf is o with the count of its hosts in each state, and the hosts
+// that need attention.
+func statusOf(
+	o StatusOutput,
+) StatusOutput {
+	o.StateCounts, o.Attention = tally(o.Hosts)
+
+	return o
+}
 
 // tallied is o with the count of its hosts in each state, and the hosts that
 // need attention, as apply gives them at its end.

@@ -492,6 +492,8 @@ osapi client cluster rollout get --json                   # each batch, gate and
 osapi client cluster rollout approve --id 7-2 --json      # open the pending gate
 osapi client cluster rollout deny --id 7-2 --reason "the canary logs errors" --json
 osapi client cluster rollout resume --revision 7 --json   # retry the failed and held hosts
+osapi cluster status --json                               # the state of each host, once
+osapi cluster status --watch --json                       # the events, until it ends
 ```
 
 `state` of the rollout is `none`, `running`, `waiting` (a gate is pending, and
@@ -505,6 +507,13 @@ runs, and ends when it is `waiting`, `stopped` or `done`: `rollout` of its
 output has the state and `next`, the command that the rollout waits for. A
 rollout that stopped exits 1. The health check `rollout` is `waiting` or `error`
 then, and `osapi_cluster_rollout_hosts` counts the hosts in each state.
+
+`osapi cluster status` reads the stored spec from the controller of the config
+of the CLI. It gives `state_counts`, `attention`, `hosts` and `rollout`, as
+apply does. With `--watch` it shows the live view of apply again, and a gate
+that waits does not end it. It ends when each host is `done`, or the rollout is
+`done` or `stopped`, and exits 1 for `stopped`, or for a late host that the
+reconciler cannot get done.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:

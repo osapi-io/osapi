@@ -18,8 +18,9 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package cluster is osapi cluster apply and osapi cluster reset, which
-// install osapi on the hosts of a cluster file over SSH, and remove it.
+// Package cluster is osapi cluster apply, validate, status and reset, which
+// install osapi on the hosts of a cluster file over SSH, check the file, show
+// the state of the hosts, and remove osapi.
 package cluster
 
 import (
@@ -28,9 +29,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Group is the cluster group's definition: osapi cluster apply and reset.
+// Group is the cluster group's definition: osapi cluster apply, validate,
+// status and reset.
 var Group = command.Register(command.Define(
-	"cluster", "Install osapi on the hosts of a cluster file over SSH",
+	"cluster", "Install osapi on the hosts of a cluster file over SSH, and show their state",
 	command.Uses[Deps](),
 	command.Method[ApplyInput, ApplyOutput]("apply").
 		Short("Install or update osapi on each host of a cluster file").
@@ -261,6 +263,31 @@ var Group = command.Register(command.Define(
 			"exits 1.").
 		Prints(sampleInvalid).
 		Handle(Validate),
+	command.Method[StatusInput, StatusOutput]("status").
+		Short("Show the state of each host of the Cluster spec, and its rollout").
+		Long("Run this on your computer. It reads the Cluster spec from the controller of\n"+
+			"the config of the CLI, as osapi client does. It prints the count of the\n"+
+			"hosts of the spec in each state at its revision: done, waiting, running,\n"+
+			"late, failed or held. It lists only the hosts that need attention, with\n"+
+			"the reason. Each host is in hosts of --json. For a spec with a plan, it\n"+
+			"also prints the rollout: its state, the gate that waits for an admin, the\n"+
+			"failures, and the command that the rollout waits for.\n\n"+
+			"With --watch, it shows the live view of osapi cluster apply until each\n"+
+			"host is done, or the rollout is done or stopped. Use it to see a rollout\n"+
+			"again after apply ended, such as at a gate that waits for an approval:\n"+
+			"the view continues when an admin approves the gate. On a terminal the\n"+
+			"view updates in place. Off a terminal, or with NO_COLOR, it prints one\n"+
+			"line for each event. With --json it prints one JSON object for each\n"+
+			"event, then the result. It exits 1 when the rollout stopped, or when the\n"+
+			"Cluster reconciler cannot get a late host done: each late host is ended\n"+
+			"at the revision, or the reconciler is paused.\n\n"+
+			"It changes nothing. Each read has the audit entry of its request on the\n"+
+			"controller.").
+		Example("", "The state of each host once").
+		Prints(sampleStatus).
+		Example("--watch", "The live view, which a gate that waits for an admin does not end").
+		Prints(sampleStatusRollout).
+		Handle(Status),
 	command.Method[ResetInput, ResetOutput]("reset").
 		Short("Remove osapi from each host of a cluster file").
 		Long("Run this on your computer, with the cluster file of osapi cluster\n"+

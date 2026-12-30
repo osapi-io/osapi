@@ -58,7 +58,7 @@ osapi-extension:
   references: 3000
 osapi-operations:
   skill: 5700
-  references: 110700
+  references: 111400
   tasks:
     - task: check the health of osapi
       steps: 2

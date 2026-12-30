@@ -200,6 +200,12 @@ const (
 	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
 		"a host that has only an agent has: the spec of the suite's own server has one host, " +
 		"with each role"
+	skipClusterStatus = "its --watch waits for each host of the Cluster spec, and the Cluster " +
+		"reconciler of the suite's own server is paused after the example of cluster update"
+	// statusTests read the state once and watch it against the spec of the
+	// suite, and the unit tests watch a rollout through its gate.
+	statusTests = "the status steps of the rollout scenario in rollout_scenarios_test.go, and " +
+		"TestStatus of internal/cli/commands/cluster"
 	// rolloutTests run the decisions through the routes and the handlers, and
 	// the gates, the batches and the budget in the Cluster reconciler.
 	rolloutTests = "TestRoutes, TestDecide and TestResume of internal/controller/endpoints/cluster, " +
@@ -227,6 +233,7 @@ var cliPolicies = map[string]cliPolicy{
 	"agent privileged disable":       {skip: skipPrivileged, elsewhere: privilegedTests},
 	"cluster apply":                  {skip: skipCluster, elsewhere: clusterTests},
 	"cluster reset":                  {skip: skipCluster, elsewhere: clusterTests},
+	"cluster status":                 {skip: skipClusterStatus, elsewhere: statusTests},
 	"client cluster rollout approve": {skip: skipRollout, elsewhere: rolloutTests},
 	"client cluster rollout deny":    {skip: skipRollout, elsewhere: rolloutTests},
 	"client cluster rollout resume":  {skip: skipRollout, elsewhere: rolloutTests},

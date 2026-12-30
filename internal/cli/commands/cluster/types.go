@@ -63,6 +63,28 @@ type ApplyOutput struct {
 	Removed []string `json:"removed,omitempty" doc:"The binaries of osapi, osapi-<version>-<os>-<arch>, that the run removed from the object store before its uploads: the Cluster spec on the controller did not name them, so no host moves to them, and the run did not upload them. A file with another name stays." label:"Removed binaries"`
 }
 
+// StatusInput is whether osapi cluster status watches the Cluster spec.
+type StatusInput struct {
+	Watch bool `json:"watch" validate:"omitempty" doc:"Show the live view of the hosts and of the rollout until each host of the spec is done at its revision, or the rollout is done or stopped. A gate that waits for an admin does not end it. It exits 1 when the rollout stopped, or when the reconciler cannot get a late host done."`
+}
+
+// StatusOutput is the state of each host of the Cluster spec at its
+// revision, and the rollout of the spec.
+type StatusOutput struct {
+	_ struct{} `title:"Cluster"`
+	// Revision is the revision of the Cluster spec.
+	Revision int `json:"revision" doc:"The revision of the Cluster spec, 0 when the controller has none."`
+	// StateCounts is the count of the hosts of the spec in each state.
+	StateCounts map[HostState]int `json:"state_counts" label:"Hosts" doc:"The count of the hosts of the spec that stay, in each state: done, waiting, running, late, failed or held."`
+	// Hosts is each host of the spec that stays, with its state. Only
+	// --json shows the list.
+	Hosts []HostResult `json:"hosts" render:"-"`
+	// Attention is each host of Hosts with an error.
+	Attention []HostResult `json:"attention,omitempty" label:"Hosts that need attention" doc:"Each host that is late, or failed or held in the rollout. The error tells what to do."`
+	// Rollout is the rollout of the spec, for a spec with a plan.
+	Rollout *RolloutResult `json:"rollout,omitempty" doc:"The rollout of the plan of the spec: its state, the gate that waits for an admin, the failures, the failures that it allows, and the command that it waits for." label:"Rollout"`
+}
+
 // RolloutResult is the rollout of the spec that apply wrote, at the end of
 // its wait, and the command that it waits for.
 type RolloutResult struct {
@@ -130,7 +152,8 @@ type HostResult struct {
 	Error string `json:"error,omitempty"`
 }
 
-// HostState is what the command did on a host.
+// HostState is what a command of the cluster group did on a host, or the
+// state of the host at the revision of the Cluster spec.
 type HostState string
 
 // The states of a host.
@@ -159,6 +182,24 @@ const (
 	HostLeaving HostState = "leaving"
 	// HostUnreachable is a host with remove that reset cannot connect to.
 	HostUnreachable HostState = "unreachable"
+	// HostDone is a host that the Cluster reconciler is done with at the
+	// revision of the spec.
+	HostDone HostState = "done"
+	// HostWaiting is a host that waits for the Cluster reconciler, for its
+	// batch, or for its agent to be Ready.
+	HostWaiting HostState = "waiting"
+	// HostRunning is a host of a batch that runs, whose update has no end.
+	HostRunning HostState = "running"
+	// HostLate is a host that the Cluster reconciler ran at the revision and
+	// is not done with, or that a paused reconciler does not run.
+	HostLate HostState = "late"
+	// HostFailed is a host whose update ended with an error.
+	HostFailed HostState = "failed"
+	// HostHeld is a host of the rollout whose agent was not in the registry
+	// one minute after its batch started.
+	HostHeld HostState = "held"
+	// HostReady is a host whose agent is Ready.
+	HostReady HostState = "ready"
 )
 
 // File is a cluster file: the hosts of osapi, and how to reach them.

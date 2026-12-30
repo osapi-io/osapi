@@ -154,20 +154,15 @@ type hostWait struct {
 	watching bool
 }
 
-// hostState is the state of a host in the live view, and its reason.
+// noAgent is why a host that the reconciler ran at the revision is not done
+// with, when its result has no error.
+const noAgent = "the registry has no admitted agent for it"
+
+// hostState is the state of a host in the wait, and its reason.
 type hostState struct {
-	state  string
+	state  HostState
 	reason string
 }
-
-// The states of a host in the wait, besides those of a rollout.
-const (
-	// stateLate is a host that the reconciler ran at the revision and is not
-	// done with, or that a paused reconciler does not run.
-	stateLate = "late"
-	// stateReady is a host whose agent is Ready.
-	stateReady = "ready"
-)
 
 // read reads the hosts of the spec, one time, and the result of each host.
 func (w *hostWait) read(
@@ -198,7 +193,7 @@ func (w *hostWait) read(
 	w.late, w.over, w.states = map[string]string{}, true, map[string]hostState{}
 	for _, h := range w.hosts {
 		if st, ok := staged[h.MachineID]; ok {
-			w.states[h.Address] = hostState{state: string(st.State), reason: st.Error}
+			w.states[h.Address] = hostState{state: HostState(st.State), reason: st.Error}
 			// A host of the plan waits only while the rollout runs: a rollout
 			// that waits at a gate, stopped or is done ends the wait for it,
 			// unless w watches it through a gate.
@@ -219,7 +214,7 @@ func (w *hostWait) read(
 			continue
 		}
 		if at && r.Outcome == string(reconciler.OutcomeDone) {
-			w.states[h.Address] = hostState{state: cli.PhaseDone}
+			w.states[h.Address] = hostState{state: HostDone}
 			continue
 		}
 		ended := at && r.Outcome == string(reconciler.OutcomeEnded)
@@ -234,15 +229,15 @@ func (w *hostWait) read(
 		case r.Error != "":
 			w.late[h.Address] = r.Error
 		default:
-			w.late[h.Address] = "the registry has no admitted agent for it"
+			w.late[h.Address] = noAgent
 		}
 		switch {
 		case ended:
-			w.states[h.Address] = hostState{state: cli.PhaseFailed, reason: w.late[h.Address]}
+			w.states[h.Address] = hostState{state: HostFailed, reason: w.late[h.Address]}
 		case !at && !got.Data.Paused:
-			w.states[h.Address] = hostState{state: string(client.HostStateWaiting)}
+			w.states[h.Address] = hostState{state: HostWaiting}
 		default:
-			w.states[h.Address] = hostState{state: stateLate, reason: w.late[h.Address]}
+			w.states[h.Address] = hostState{state: HostLate, reason: w.late[h.Address]}
 		}
 	}
 	w.over = w.over || got.Data.Paused
@@ -255,7 +250,7 @@ func (w *hostWait) read(
 func (w *hostWait) show() {
 	for _, h := range w.hosts {
 		if st, ok := w.states[h.Address]; ok {
-			w.live.Host(h.Address, st.state, st.reason)
+			w.live.Host(h.Address, string(st.state), st.reason)
 		}
 	}
 	if r := w.rollout; r != nil {
@@ -372,7 +367,7 @@ func (w *readyWait) read(
 		case h.Remove:
 			continue
 		case state == types.AgentReady:
-			w.live.Host(h.Address, stateReady, "")
+			w.live.Host(h.Address, string(HostReady), "")
 
 			continue
 		case !ok:
@@ -380,7 +375,7 @@ func (w *readyWait) read(
 		default:
 			w.late[h.Address] = "its agent is " + string(state) + ", not Ready"
 		}
-		w.live.Host(h.Address, string(client.HostStateWaiting), w.late[h.Address])
+		w.live.Host(h.Address, string(HostWaiting), w.late[h.Address])
 	}
 
 	return nil
@@ -439,20 +434,16 @@ func (w *hostWait) fail(
 func (w *hostWait) summarize(
 	out *ApplyOutput,
 ) {
-	r := w.rollout
-	if r == nil {
+	out.Rollout = w.result()
+	if w.rollout == nil {
 		return
-	}
-	out.Rollout = &RolloutResult{
-		Revision: r.Revision, State: string(r.State), Gate: r.Gate,
-		Failures: r.Failures, MaxFailures: r.MaxFailures,
 	}
 	addresses := map[string]string{}
 	for _, h := range w.hosts {
 		addresses[h.MachineID] = h.Address
 	}
 	ended := map[string]string{}
-	for _, b := range r.Batches {
+	for _, b := range w.rollout.Batches {
 		for _, h := range b.Hosts {
 			if h.State == client.HostStateFailed || h.State == client.HostStateHeld {
 				ended[addresses[h.MachineID]] = string(h.State) + ": " + h.Error
@@ -464,13 +455,25 @@ func (w *hostWait) summarize(
 			out.Hosts[i].Error = why
 		}
 	}
+}
+
+// result is the rollout of the last read, with the command that it waits
+// for, or nil for a spec with no plan.
+func (w *hostWait) result() *RolloutResult {
+	r := w.rollout
+	if r == nil {
+		return nil
+	}
+	out := &RolloutResult{
+		Revision: r.Revision, State: string(r.State), Gate: r.Gate,
+		Failures: r.Failures, MaxFailures: r.MaxFailures,
+	}
 	switch {
 	case r.Gate != "":
-		out.Rollout.Next = "osapi client cluster rollout approve --id " + r.Gate
+		out.Next = "osapi client cluster rollout approve --id " + r.Gate
 	case r.Resumable:
-		out.Rollout.Next = fmt.Sprintf(
-			"osapi client cluster rollout resume --revision %d",
-			r.Revision,
-		)
+		out.Next = fmt.Sprintf("osapi client cluster rollout resume --revision %d", r.Revision)
 	}
+
+	return out
 }
