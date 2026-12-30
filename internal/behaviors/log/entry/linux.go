@@ -28,14 +28,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai/source"
+
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
 // linux reads the journal with journalctl. The journal is what journald
-// holds now, not a fact of the host, so it is not gohai's.
+// holds now, not a fact of the host, so it is not gohai's. The version of
+// systemd is a fact, which src reads.
 type linux struct {
 	exec behavior.Exec
+	src  source.Sources
 }
 
 // newLinux is the provider on each Linux host. A container has no journald
@@ -48,7 +52,7 @@ func newLinux(
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &linux{exec: h.Exec}, nil
+	return &linux{exec: h.Exec, src: h.Sources()}, nil
 }
 
 // Entries runs journalctl --output=json with the filters of opts. A
@@ -60,8 +64,8 @@ func (l *linux) Entries(
 	opts ListInput,
 ) ([]Entry, error) {
 	a := args(opts)
-	if strings.HasPrefix(opts.Unit, "osapi-") && l.namespaced(ctx) {
-		a = append([]string{"--namespace=+" + initsys.Namespace}, a...)
+	if strings.HasPrefix(opts.Unit, "osapi-") {
+		a = append(initsys.JournalNamespace(ctx, l.src), a...)
 	}
 	out, err := l.exec.RunCmd(ctx, "journalctl", a)
 	if err != nil {
@@ -69,22 +73,6 @@ func (l *linux) Entries(
 	}
 
 	return parse(out), nil
-}
-
-// namespaced is whether the journalctl of the host reads a namespace: its
-// systemd is 245 or later. The first line of journalctl --version is
-// systemd and its version, such as systemd 255 (255.4-1ubuntu8).
-func (l *linux) namespaced(
-	ctx context.Context,
-) bool {
-	out, err := l.exec.RunCmd(ctx, "journalctl", []string{"--version"})
-	fields := strings.Fields(out)
-	if err != nil || len(fields) < 2 {
-		return false
-	}
-	v, err := strconv.Atoi(fields[1])
-
-	return err == nil && v >= initsys.NamespaceSystemd
 }
 
 // newest is how many entries journalctl reads: one more than the largest
