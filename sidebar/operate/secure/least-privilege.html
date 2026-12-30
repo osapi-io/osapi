@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.bf008717.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.94b729e7.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.de0ec986.js" defer="defer"></script>
 </head>
 <body>
@@ -466,10 +466,12 @@ refused, because a declaration does not have it. Add it to the declaration, not
 to the policy, so that the two policies get it.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-policy-of-a-call">The policy of a call<a href="#the-policy-of-a-call" class="hash-link" aria-label="Direct link to The policy of a call" title="Direct link to The policy of a call" translate="no">​</a></h3>
 <p>The policy also has a domain and a profile for the unit of each declared call.
-The broker starts the unit in them, with <code>SELinuxContext=-</code> and
-<code>AppArmorProfile=-</code>, as the unit of the agent does. Thus the kernel limits a
-call a second time, under the <a href="#the-sandbox-of-a-call" class="">sandbox of its unit</a>.
-Each name has the behavior that declares the call and the program, such as
+The broker starts the unit in them, with <code>SELinuxContext=</code> and
+<code>AppArmorProfile=-</code>. For a transient unit, systemd takes the SELinux context
+with no <code>-</code>: a host with no SELinux does not use it, and the install loads the
+domain on a host with SELinux. Thus the kernel limits a call a second time,
+under the <a href="#the-sandbox-of-a-call" class="">sandbox of its unit</a>. Each name has the
+behavior that declares the call and the program, such as
 <code>osapi_call_ntp_systemctl_t</code> and <code>osapi-call-ntp-systemctl</code>. The calls of one
 behavior that run one program share them.</p>
 <p>osapi writes the domain and the profile from what the calls declare:</p>
