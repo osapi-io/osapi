@@ -39,6 +39,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/verify"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 )
 
@@ -167,6 +168,95 @@ var routeCases = map[string]routeCase{
 			"--sign and cluster apply send, and the suite runs neither",
 		test: "TestRoutes and TestSign of internal/controller/endpoints/build, and TestBuild " +
 			"of internal/cli/commands/xbuildcmd, which signs a build",
+	},
+}
+
+// methodCase is how the suite covers a method of a behavior that the run
+// deployment does not run on a platform.
+type methodCase struct {
+	// test is the test that runs it.
+	test string
+	// skip is why the suite does not run it: test is then the check that
+	// runs it in place of the suite.
+	skip string
+}
+
+// fakeHost is the test of a behavior's package that runs each example on the
+// fake host: TestBehaviorPublicTestSuite, with extensiontest.Check.
+func fakeHost(
+	dir string,
+) string {
+	return "TestBehaviorPublicTestSuite of " + dir + ", which runs each example on the fake host"
+}
+
+// internalCase is the case of a method of an internal behavior: it has no
+// command, so verify has nothing to run, and each behavior that requires it
+// calls its provider in its own jobs.
+func internalCase(
+	dir string,
+	requiredBy string,
+) methodCase {
+	return methodCase{
+		skip: "an internal behavior has no command, so verify runs none of its methods",
+		test: "the examples of " + requiredBy + ", which call its provider, and " + fakeHost(dir),
+	}
+}
+
+// methodCases are the methods, as "<behavior> <method>", that verify does
+// not run on a VM of CI.
+var methodCases = map[string]methodCase{
+	"managedfile get": internalCase("pkg/sdk/extension/behaviors/managedfile",
+		"file, certificate, sysctl, ntp, service and schedule"),
+	"managedfile status": internalCase("pkg/sdk/extension/behaviors/managedfile",
+		"file, certificate, sysctl, ntp, service and schedule"),
+	"managedfile update": internalCase("pkg/sdk/extension/behaviors/managedfile",
+		"file, certificate, sysctl, ntp, service and schedule"),
+	"managedfile delete": internalCase("pkg/sdk/extension/behaviors/managedfile",
+		"file, certificate, sysctl, ntp, service and schedule"),
+	"netconfig get": internalCase("pkg/sdk/extension/behaviors/netconfig",
+		"interface, route and dns"),
+	"netconfig update": internalCase("pkg/sdk/extension/behaviors/netconfig",
+		"interface, route and dns"),
+	"netconfig delete": internalCase("pkg/sdk/extension/behaviors/netconfig",
+		"interface, route and dns"),
+	"object get": internalCase("pkg/sdk/extension/behaviors/object",
+		"file, certificate, service and schedule"),
+	"install update": {
+		skip: "a disruptive write: it installs osapi again on the host of the test and restarts it",
+		test: "osapi install, which runs its provider: in TestMain of the run server, and in the " +
+			"scenarios \"" + scenarioKinds["install"] + "\" and \"" + scenarioKinds["upgrade"] +
+			"\" of the run services",
+	},
+	"install delete": {
+		skip: "a disruptive write: it removes osapi from the host of the test",
+		test: "osapi uninstall, which runs its provider, in the scenario \"" +
+			scenarioKinds["install"] + "\" of the run services",
+	},
+	"power reboot": {
+		skip: "a disruptive write: the host goes down, and the test with it",
+		test: "the scenario \"a reboot of a lab VM brings its agent back on a new boot\" of " +
+			"the run deployment, and " + fakeHost("internal/behaviors/power"),
+	},
+	"power shutdown": {
+		skip: "a disruptive write: the host goes down, and nothing starts it again",
+		test: fakeHost("internal/behaviors/power"),
+	},
+	"docker get": {
+		test: "TestBehaviorSmokeSuite/TestWrites: the read back of each write example of docker " +
+			"gets the container that the example made",
+	},
+	"pending get": {
+		skip: "no write leaves a change pending on a live host: the controller confirms it",
+		test: fakeHost("internal/behaviors/pending"),
+	},
+	"process signal": {
+		test: "the scenario \"a signal stops a process that a command started\" of the runs " +
+			"server and deployment",
+	},
+	"updates update": {
+		skip: "a mirror can publish new metadata between two refreshes, so a second refresh " +
+			"can report changed: true",
+		test: fakeHost("internal/behaviors/updatepackages"),
 	},
 }
 
@@ -395,9 +485,34 @@ func providerOf(
 	return linux
 }
 
+// verifyRuns reports whether the run deployment runs m of b on a host of
+// family f. BehaviorSmokeSuite runs a method only through verify: each read
+// of verify.Reads, and each example of verify.KeyedReads and verify.Writes
+// that runs on f and is not NotLive.
+func verifyRuns(
+	b *behavior.Behavior,
+	m *behavior.Method,
+	f behavior.PlatformName,
+) bool {
+	if slices.Contains(verify.Reads(b), m) {
+		return true
+	}
+	if !slices.Contains(verify.KeyedReads(b), m) && !slices.Contains(verify.Writes(b), m) {
+		return false
+	}
+	for _, ex := range m.Examples {
+		if ex.NotLive == "" && b.ExampleRunsOn(ex, f) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // TestEachMethodRunsOnEachPlatform fails a method of a behavior whose
-// provider of a platform no VM of CI gets, or that has no example that runs
-// on such a VM. The run deployment runs each example on each VM.
+// provider of a platform the run deployment does not run on a VM of CI, and
+// that has no entry in methodCases. The run deployment runs on each VM what
+// verifyRuns tells.
 func (s *CoverageTestSuite) TestEachMethodRunsOnEachPlatform() {
 	data, err := os.ReadFile(
 		filepath.Join(repoRootDir(), ".github", "workflows", "go-int.yml"),
@@ -415,6 +530,7 @@ func (s *CoverageTestSuite) TestEachMethodRunsOnEachPlatform() {
 		families = append(families, f)
 	}
 	count := 0
+	cased := map[string]bool{}
 	for _, b := range behavior.All() {
 		for _, m := range b.Methods {
 			for _, pp := range b.Platforms {
@@ -424,21 +540,68 @@ func (s *CoverageTestSuite) TestEachMethodRunsOnEachPlatform() {
 				count++
 				runs := false
 				for _, f := range families {
-					if providerOf(b, f) != pp {
-						continue
-					}
-					for _, ex := range m.Examples {
-						runs = runs || b.ExampleRunsOn(ex, f)
-					}
+					runs = runs || (providerOf(b, f) == pp && verifyRuns(b, m, f))
 				}
-				s.T().Logf("%s %s: no VM of CI runs an example of its provider of %s: add a VM "+
-					"of the platform to the job vm of go-int.yml, or an example", b.Name, m.Name,
-					pp.Name)
-				s.True(runs)
+				if runs {
+					continue
+				}
+				key := b.Name + " " + m.Name
+				_, ok := methodCases[key]
+				cased[key] = true
+				s.T().Logf("%s: no VM of CI runs it with its provider of %s: add a VM of the "+
+					"platform to the job vm of go-int.yml, an example that verify runs, or an "+
+					"entry in methodCases", key, pp.Name)
+				s.True(ok)
 			}
 		}
 	}
 	s.NotZero(count)
+	for key, mc := range methodCases {
+		s.T().Logf("methodCases names %s, which the run deployment runs on each platform", key)
+		s.True(cased[key])
+		s.T().Logf("%s: name the test that runs it", key)
+		s.NotEmpty(mc.test)
+		if mc.skip != "" {
+			s.T().Logf("%s: say why the suite cannot run it", key)
+			s.GreaterOrEqual(len(mc.skip), 40)
+		}
+	}
+}
+
+// TestVerifyRuns tells what the run deployment runs of a method on a host of
+// Debian.
+func (s *CoverageTestSuite) TestVerifyRuns() {
+	tests := []struct {
+		name     string
+		behavior string
+		method   string
+		want     bool
+	}{
+		{name: "a read of verify.Reads", behavior: "hostname", method: "get", want: true},
+		{name: "a write with an example", behavior: "hostname", method: "update", want: true},
+		{name: "a method of an internal behavior", behavior: "managedfile", method: "get"},
+		{name: "a disruptive write", behavior: "power", method: "reboot"},
+		{name: "a keyed read whose examples are NotLive", behavior: "docker", method: "get"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var b *behavior.Behavior
+			var m *behavior.Method
+			for _, each := range behavior.All() {
+				if each.Name != tc.behavior {
+					continue
+				}
+				for _, em := range each.Methods {
+					if em.Name == tc.method {
+						b, m = each, em
+					}
+				}
+			}
+			s.Require().NotNil(m)
+			s.Equal(tc.want, verifyRuns(b, m, family.Debian))
+		})
+	}
 }
 
 // TestEachScenarioRuns fails a scenario that no run of CI runs, and a kind
