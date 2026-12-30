@@ -36,186 +36,75 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[ApplyInput, ApplyOutput]("apply").
 		Short("Install or update osapi on each host of a cluster file").
-		Long("Run this on your computer. It reads the cluster file and checks it. With\n"+
-			"no --file, the file is osapi-cluster.yaml in the directory of the osapi\n"+
-			"config file, and that config file does not need to exist yet. A cluster\n"+
-			"file with no url gets https://<address>:8080, with the address of the\n"+
-			"host of the controller. It connects to each host over SSH as the user\n"+
-			"of the file, with its key\n"+
-			"and then the keys of the SSH agent at SSH_AUTH_SOCK. With no key in\n"+
-			"the file, it uses only the SSH agent. A key with a passphrase needs\n"+
-			"the SSH agent. With ssh.jump, it goes through that jump host to each\n"+
-			"host, as ProxyJump of OpenSSH does. The key of each host, and of the\n"+
-			"jump host, must be in ~/.ssh/known_hosts, and the user needs sudo with\n"+
-			"no password. It copies osapi of this build to a host whose binary does\n"+
-			"not have its SHA-256: this binary, or for a host of another OS or CPU\n"+
-			"the path of binaries in the file, or else the binary of the release of\n"+
-			"this build. A binary with extensions, which osapi xbuild built, has no\n"+
-			"release: the run refuses a platform with no path in binaries, and\n"+
-			"downloads nothing. It verifies the checksums.txt of the release, and each\n"+
-			"binary that it downloads, with attestations.jsonl of the release: the\n"+
-			"release workflow of osapi signed them for the tag of this build. When\n"+
-			"one does not pass, the run stops before it copies the binary, and the\n"+
-			"error has the file and the reason. A download needs GitHub, and\n"+
-			"tuf-repo-cdn.sigstore.dev for the public keys of Sigstore. The run does\n"+
-			"not verify this binary or a path of binaries. When the controller of\n"+
-			"the config of the CLI answers, the run asks it to sign each binary\n"+
-			"before the copy, and copies the signature beside it as\n"+
-			"/usr/local/bin/osapi.sig, also on a host that has the binary, which\n"+
-			"osapi install on a host that has osapi checks. When that controller\n"+
-			"does not answer, the run refuses a build for a host that has osapi,\n"+
-			"before the copy. The first run has no controller: the first install\n"+
-			"trusts the binary, and the run signs it after the controller starts.\n"+
-			"--allow-unsigned installs a development build: the run signs nothing,\n"+
-			"each install gets --allow-unsigned, and the spec lets the agents take\n"+
-			"the binary with no signature. The output has the source\n"+
-			"of the binary of each platform, whether the run verified it, and the\n"+
-			"build key that signed it. A host\n"+
-			"whose binary has the SHA-256 of checksums.txt needs no download of it,\n"+
-			"and a run downloads the binary of each platform once. Then it runs osapi\n"+
-			"install --url on the host of NATS and the controller, and makes an admin\n"+
-			"token. A second run keeps the token of osapi.yaml in the directory of\n"+
-			"the cluster file, when it is an admin token for the URL that lives for\n"+
-			"30 days more, and the controller accepts it. A new\n"+
-			"build restarts NATS, which signs the permissions of its roles again, so\n"+
-			"a new subject or bucket is not refused. The two roles can also be on two\n"+
-			"hosts. It then runs osapi install --nats on the one, copies the\n"+
-			"credentials and the certificate that NATS made to the other on the\n"+
-			"standard input of the session, runs osapi install --controller there,\n"+
-			"and copies the public key of the controller to the host of NATS. Each\n"+
-			"host must reach port 4222 of the host of NATS, at its address in the\n"+
-			"file. Neither role moves to a different host later: the run refuses it\n"+
-			"before it changes a host, and so it refuses a new address of a NATS that\n"+
-			"has a host of its own. It also refuses a host with a key file of an\n"+
-			"osapi from before the hybrid keys, such as controller.key, because this\n"+
-			"build does not read it. Such a cluster needs a new install: run osapi\n"+
-			"cluster reset with the file, then osapi cluster apply. On each other host it\n"+
-			"runs osapi install --agent with a join token of one use, with the\n"+
-			"labels of the host, which goes on the standard input of the session,\n"+
-			"never in a file or an argument. Each\n"+
-			"install gets the privileged behaviors of its host, and\n"+
-			"the tracing of the file, with its TLS. With tls in the file, it first\n"+
-			"writes osapi-cluster.conf, a drop-in of the unit of NATS and of the\n"+
-			"controller, which loads the cert_file and the key_file of tls.nats and\n"+
-			"tls.api on that host as credentials, and the install gets\n"+
-			"--tls-credentials, which names them in the TLS of each config. The\n"+
-			"controller loads those of NATS when NATS is on its host, and connects to\n"+
-			"NATS at the host of the url, which the certificate names. A unit that\n"+
-			"runs starts again after the install when a file of tls differs from the\n"+
-			"copy that the unit loaded, such as a renewed certificate. tls.api\n"+
-			"needs an https url. On a host that has the config of\n"+
-			"an agent, it runs the install again with no join token. Thus a second\n"+
-			"run gives each host the build of this run and the labels of the file,\n"+
-			"and the install restarts each component whose binary or config\n"+
-			"changed. Such a host is updated in the output, or unchanged when the\n"+
-			"run changed nothing on it: its build, its configs, its units, its\n"+
-			"drop-ins and its labels had the values of the run. A spec that is the\n"+
-			"one of the controller gets no new revision, and the output has the\n"+
-			"revision of the controller. After the spec, it reads the config that\n"+
-			"the controller keeps for the agent of each such host, and sets the\n"+
-			"labels of the file there when they differ: the agent applies them at\n"+
-			"once, with no restart. A label that a person set with osapi client\n"+
-			"agent config update stays, and a label that only the earlier spec had\n"+
-			"goes away. The config file of an agent gets no labels. Each\n"+
-			"host names its agent with hostname: two hosts with one name stop the\n"+
-			"run, and so does an agent that has neither the name nor an address of\n"+
-			"its host. For an\n"+
-			"https URL, it trusts only the certificate whose fingerprint the host\n"+
-			"of the controller reports, so a self-signed one works. Then it\n"+
-			"enables install on each host, with osapi agent privileged enable, at\n"+
-			"each run. The Cluster reconciler upgrades and fixes a host through its\n"+
-			"agent with install update. The broker runs that work only when the\n"+
-			"enabled list names install. install is root equivalent. It writes the\n"+
-			"units, the configs and the binaries of the services that root starts.\n"+
-			"It also loads the SELinux module and the AppArmor profile. Thus each\n"+
-			"host of a cluster has one root-equivalent behavior enabled, also when\n"+
-			"the cluster file gives it no privileged list. The privileged list of a\n"+
-			"host names what its agent can do as root beyond that. Then it reads\n"+
-			"the machine ID of the agent with osapi pki key get. It removes from\n"+
-			"the object store each binary of the name osapi-<version>-<os>-<arch>\n"+
-			"that the Cluster spec on the controller does not name and that the run\n"+
-			"does not upload, because no host moves to it. A file with another name\n"+
-			"stays. The output names each binary that it removed. It uploads\n"+
-			"the binary of each platform to the object store as\n"+
-			"osapi-<version>-<os>-<arch>, and asks the controller to sign it with\n"+
-			"the build key of the fleet: a release with its version, after its\n"+
-			"attestation passed, and a build of osapi xbuild with the module of each\n"+
-			"extension and the powers that each declares. The admin token has\n"+
-			"build:sign. The controller signs a build only when an admin approved each\n"+
-			"module at its version with its go.sum hash. A module with no decision\n"+
-			"stops the run with the ID of its request: approve it with osapi client\n"+
-			"extension approval approve --id <id>, then run apply again. Then it writes the Cluster spec to the\n"+
-			"controller with the admin token. The spec has the tracing and the\n"+
-			"config of the file in the config of each component, each value as the\n"+
-			"type of its key, and the config of each host in its line. A key of the\n"+
-			"config of a host replaces the same key of the file for that host. The\n"+
-			"install does not set the keys of config: the Cluster reconciler writes\n"+
-			"them at the first reconcile of each host.\n"+
-			"At the end it writes osapi.yaml in the directory of the cluster file,\n"+
-			"with mode 0600. The file has the URL, the fingerprint of the\n"+
-			"certificate and the admin token, and keeps each other key and comment\n"+
-			"that it had. Give it to osapi with -f. A run that cannot write the file\n"+
-			"stops before it connects to a host. So does a run whose file would be\n"+
-			"the config of an agent of this computer. When the run itself installs\n"+
-			"that agent, the config of the agent stays, and only the output has the\n"+
-			"token. It prints the URL, the admin token, the revision of the spec and\n"+
-			"the path of that file.\n"+
-			"A host with remove: true leaves the cluster. The run opens no\n"+
-			"connection to it: the Cluster reconciler removes osapi from it, with\n"+
-			"its configs and its state, and deletes its admission record. A host\n"+
-			"that is off waits until it answers. The machine ID of the host comes\n"+
-			"from machine_id of its line, from the Cluster spec, or from the agent\n"+
-			"with its name or address. With none, the run stops. Delete the line\n"+
-			"when osapi client reconciler get --name cluster shows the note removed.\n"+
-			"To add the host again, delete remove and machine_id from its line. A\n"+
-			"line that goes with no remove changes nothing on the host: the run\n"+
-			"names each such host that the controller still admits, with the line\n"+
-			"that removes it.\n"+
-			"A rollout block stages the change in batches. The plan has each host\n"+
-			"with only the role agent and no remove, in the order of the file, and\n"+
-			"the spec keeps it: each item of batches makes a batch of its size, a\n"+
-			"count of hosts or a percent of the plan, rounded up, and the last item\n"+
-			"repeats until each host has a batch. A host of the plan that has an\n"+
-			"agent gets no build and no install over SSH: it is planned in the\n"+
-			"output, and the Cluster reconciler updates it in its batch. A new host\n"+
-			"gets the install over SSH, and the hosts of NATS and the controller are\n"+
-			"updated first, as with no rollout. A batch starts when each host of the\n"+
-			"batch before it is done, failed or held, and each of its gates is open:\n"+
-			"an approval gate waits for osapi client cluster rollout approve. More\n"+
-			"failed hosts than max_failures stop the rollout. A host whose agent is\n"+
-			"not in the registry a minute after its batch starts is held, not\n"+
-			"failed. osapi client cluster rollout resume retries the failed and the\n"+
-			"held hosts.\n"+
-			"The run then waits until the Cluster reconciler is done with the new\n"+
-			"revision of the spec on each host that stays. It ends with exit code 1\n"+
-			"when no other host is done in 5 minutes, when the reconciler ended the\n"+
-			"work on each host that is left, or when the reconciler is paused. It\n"+
-			"still prints its output, with the reason of each late host in error,\n"+
-			"and it wrote osapi.yaml before the wait. Fix the cause that the error\n"+
-			"names. The reconciler tries a host with an error again by itself, and\n"+
-			"osapi client reconciler run --name cluster tries each host now. osapi\n"+
-			"client reconciler get --name cluster shows the result of each host.\n"+
-			"For a host with no admitted agent, start its agent or run apply again.\n"+
-			"With --wait, it then reads the list of the agents until the agent of\n"+
-			"each host that stays is Ready. The reconciler is done with a host whose\n"+
-			"agent its update restarts only when the new process of the agent runs,\n"+
-			"so the old process does not end the wait. After --wait-timeout, 5m by\n"+
-			"default, it ends with exit code 1, and each host whose agent is not\n"+
-			"Ready has the reason in error: the state of its agent, or that the list\n"+
-			"has no agent with its machine ID.\n"+
-			"While it runs, it shows each phase: check, connect, install, spec,\n"+
-			"wait and, with --wait, ready. On a terminal the view updates in place,\n"+
-			"with the count of the hosts in each state, the batch and the gate of a\n"+
-			"rollout, and each host that failed, is held or is late. Off a\n"+
-			"terminal, or with NO_COLOR, it prints one line for each event. With\n"+
-			"--json it prints one JSON object for each event, then the result. The\n"+
-			"output counts the hosts in each state, and lists only the hosts that\n"+
-			"need attention. Each host is in hosts of --json.\n"+
-			"The run keeps its audit entry, cluster.apply with the user of this\n"+
-			"computer, its name, the version, the hosts and the result, in\n"+
-			"osapi-cluster.audit beside the osapi config file. It gives the entry to\n"+
-			"the controller at the end, or the next run that reaches the controller\n"+
-			"gives it.").
+		Long("Run this on your computer. It installs or updates osapi on each host of the\n"+
+			"cluster file over SSH, writes the Cluster spec to the controller, and waits\n"+
+			"until the Cluster reconciler gives each host its config. With no --file, the\n"+
+			"file is osapi-cluster.yaml in the directory of the osapi config file, which\n"+
+			"does not need to exist yet. A second run of the same file and build changes\n"+
+			"nothing.\n\n"+
+			"The steps:\n\n"+
+			"- check: It checks the file with the rules of osapi cluster validate. A file\n"+
+			"with no url gets https://<address>:8080 of the host of the controller. The run\n"+
+			"stops when it cannot write osapi.yaml beside the file, or when that is the\n"+
+			"config of an agent of this computer.\n"+
+			"- connect: It connects to each host over SSH as the user of the file, with\n"+
+			"its key, then the keys of the SSH agent at SSH_AUTH_SOCK, through ssh.jump when\n"+
+			"the file has it. A key with a passphrase needs the SSH agent. The user needs\n"+
+			"sudo with no password.\n"+
+			"- install: It copies this build to each host whose binary has a different\n"+
+			"SHA-256. A host of another OS or CPU gets its path in binaries, or the binary\n"+
+			"of the release of this build. It runs osapi install --url on the host of NATS\n"+
+			"and the controller, and makes an admin token. It keeps the admin token of\n"+
+			"osapi.yaml when it lives for 30 days more and the controller accepts it. It\n"+
+			"runs osapi install --agent\n"+
+			"on each other host, with a join token of one use on the standard input. A host\n"+
+			"that has an agent gets the install again with no join token. Each install gets\n"+
+			"the privileged behaviors of its host, and the tracing and the tls of the file.\n"+
+			"NATS and the controller can be on two hosts, but neither role moves to another\n"+
+			"host.\n"+
+			"- spec: It uploads the binary of each platform, and writes the Cluster spec.\n"+
+			"It sets the labels of the file in the config of each agent: a label that a\n"+
+			"person set with osapi client agent config update stays. Two hosts whose agents\n"+
+			"have one hostname stop the run. Then it writes osapi.yaml beside the file,\n"+
+			"with mode 0600: the URL, the fingerprint of the certificate and the admin\n"+
+			"token. Give it to osapi with -f.\n"+
+			"- wait: It waits until the Cluster reconciler is done with the revision of the\n"+
+			"spec on each host that stays.\n"+
+			"- ready: With --wait, it waits until the agent of each host is Ready.\n\n"+
+			"Safety:\n\n"+
+			"- Verification: The key of each host must be in ~/.ssh/known_hosts. A binary\n"+
+			"of a release must have the SHA-256 of checksums.txt and the attestation of the\n"+
+			"release workflow of osapi, else the run stops before the copy. The run does not\n"+
+			"verify this binary or a path of binaries. For an https url, it trusts only the\n"+
+			"certificate whose fingerprint the host of the controller reports.\n"+
+			"- Signatures: The controller of the config of the CLI signs each binary before\n"+
+			"the copy, as /usr/local/bin/osapi.sig. When it does not answer, the run refuses\n"+
+			"a build for a host that has osapi. A build with extensions needs an approval of\n"+
+			"each module: osapi client extension approval approve --id <id>.\n"+
+			"--allow-unsigned installs a development build with no signature.\n"+
+			"- The first install: The first run has no controller, so the first install\n"+
+			"trusts the binary. The run signs it after the controller starts.\n"+
+			"- Root: Each run enables install, which is root equivalent, on each host. The\n"+
+			"Cluster reconciler upgrades and fixes each host through it.\n\n"+
+			"A host with remove: true leaves the cluster: the run does not connect to it,\n"+
+			"and the reconciler removes osapi from it. A line that goes with no remove\n"+
+			"changes nothing on its host, and the output names each such host. A rollout\n"+
+			"block changes the hosts with only the role agent in batches, and the\n"+
+			"reconciler updates each one in its batch. Approve a gate with osapi client\n"+
+			"cluster rollout approve.\n\n"+
+			"While it runs, it shows each phase. On a terminal the view updates in place,\n"+
+			"with the count of the hosts in each state, the batch and the gate of a rollout,\n"+
+			"and each host that failed, is held or is late. Off a terminal, or with\n"+
+			"NO_COLOR, it prints one line for each event. With --json it prints one JSON\n"+
+			"object for each event, then the result. osapi cluster status --watch shows the\n"+
+			"view again. The output counts the hosts in each state, and lists each host\n"+
+			"that needs attention, with the reason. Each host is in hosts of --json.\n\n"+
+			"The run exits 1 when a host is late after 5 minutes with no progress, when the\n"+
+			"reconciler is paused or ended the work on each late host, when the rollout\n"+
+			"stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that\n"+
+			"the error names. The run keeps its audit entry, cluster.apply, in\n"+
+			"osapi-cluster.audit beside the osapi config file, and gives it to the\n"+
+			"controller at the end.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
