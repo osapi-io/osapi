@@ -916,14 +916,20 @@ only where it runs: `OSAPI_INTEGRATION_OSAPIFILE`, `OSAPI_INTEGRATION_TARGET`,
 `OSAPI_INTEGRATION_HOST_SHELL` and `OSAPI_INTEGRATION_CLIENT`.
 
 `TestCoverageTestSuite`, in `test/integration/coverage_test.go`, has no build
-tag. It fails for a switch that the workflow sets, and a run that no step of the
-workflow runs.
+tag. It fails for:
+
+- a switch that the workflow sets, a switch that no run sets, and a run that no
+  step of the workflow runs;
+- an operation of the spec that no command and no behavior sends, and that
+  `routeCases` does not have with the test that sends it;
+- a method of a behavior whose provider of a platform no VM of the `vm` job gets
+  with an example;
+- a scenario that no run of CI runs.
 
 These variables change what the suite does:
 
 | Variable                            | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OSAPI_INTEGRATION_BEHAVIOR`        | The name of one behavior, such as `sysctl`. The suite verifies it: `BehaviorSmokeSuite` runs only its reads, refusals and examples. At the end, the suite prints the report of verify, as `osapi dsl behavior verify --json` prints it: each example that failed or that the policy of the agent recorded, with the declaration that its evidence points to. A name of no behavior fails the suite                                                                                                                                                                                                                                                                                                                                                                      |
 | `OSAPI_INTEGRATION_CLIENT`          | `sdk` sends each request of the CLI through the typed method of the SDK for its operation. The default is `cli`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `OSAPI_INTEGRATION_HOST_SHELL`      | The command that reaches the target as a user with passwordless `sudo`, such as `ssh -F ../osapi-lab/.lab/ssh/config ubuntu-1`. Against a deployment, the report of verify reads the records of the policy of the agent through it. The suite's own server is on its host, so the suite reads them there                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `OSAPI_INTEGRATION_NATS`            | `cluster` runs the suite's own controller and agent against a cluster of three NATS servers, in place of osapi's NATS server. The suite starts them with `go tool nats-server`, with a CA of its own and the files of `osapi nats auth operator create`, and runs `osapi nats setup` with `nats.replicas: 3`. The controller runs as a process. As root, the agent joins the cluster with `osapi install --agent` and a join string of the cluster, else it runs as a process. A scenario in operator mode, such as the revocation, runs on a cluster of its own, with its controller and its agent on different servers. The tests of osapi's NATS server skip. CI runs it in a row of `go-int.yml`, with the CLI client, the join scenarios and no writes of the host |
@@ -941,6 +947,9 @@ OSAPI_INTEGRATION_OSAPIFILE=../osapi-lab/.lab/config/cli.yaml \
 OSAPI_INTEGRATION_TARGET=ubuntu-1 \
 just int-run deployment
 ```
+
+Each subtest of `BehaviorSmokeSuite` has the name of its behavior. Thus
+`GOFLAGS=-run=TestBehaviorSmokeSuite/Test.*/sysctl_` verifies one behavior.
 
 Against the lab, the agents keep their own config. The lab installs each agent
 with each behavior enabled, `command` too, so the command tests run there as

@@ -30,20 +30,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/verify"
 )
-
-// verifyBehavior is OSAPI_INTEGRATION_BEHAVIOR: the one behavior whose
-// reads and write examples the suite runs, or "" for each.
-var verifyBehavior = os.Getenv("OSAPI_INTEGRATION_BEHAVIOR")
-
-// verifies reports whether the suite runs the reads and the examples of b.
-func verifies(
-	b *behavior.Behavior,
-) bool {
-	return verifyBehavior == "" || b.Name == verifyBehavior
-}
 
 // runner is the runner of verify against the target, as osapi dsl
 // behavior verify runs it: each command runs as runCLIStdin runs it, and
@@ -77,15 +65,11 @@ func (s *BehaviorSmokeSuite) check(
 	s.Empty(f.Problems)
 }
 
-// SetupSuite fails a run whose OSAPI_INTEGRATION_BEHAVIOR names no
-// behavior: it would run nothing, and pass.
+// SetupSuite keeps the start of the run, and the prefix of its objects.
 func (s *BehaviorSmokeSuite) SetupSuite() {
 	s.started = time.Now()
 	// The process ID makes two runs that start at once differ.
 	s.prefix = fmt.Sprintf("int-%d-%06d-", os.Getpid(), time.Now().UnixNano()%1_000_000)
-	if verifyBehavior != "" && behavior.Lookup(verifyBehavior) == nil {
-		s.FailNow("OSAPI_INTEGRATION_BEHAVIOR names no behavior: " + verifyBehavior)
-	}
 }
 
 // TearDownSuite prints the report of verify, as osapi dsl behavior verify
@@ -103,13 +87,12 @@ func (s *BehaviorSmokeSuite) TearDownSuite() {
 		records, from = verify.Records(context.Background(), verify.Output, shell, os.Geteuid(),
 			s.started)
 	}
-	scope := "each behavior"
-	if verifyBehavior != "" {
-		scope = verifyBehavior
-	}
 	// A report is JSON data.
 	//nolint:errcheck // see above
-	out, _ := json.MarshalIndent(verify.NewReport(scope, target, from, s.findings, records),
-		"", "  ")
+	out, _ := json.MarshalIndent(
+		verify.NewReport("each behavior", target, from, s.findings, records),
+		"",
+		"  ",
+	)
 	fmt.Fprintf(os.Stderr, "\nthe report of verify:\n%s\n", out)
 }

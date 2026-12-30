@@ -61,7 +61,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 	writes := runWrites || os.Getenv("OSAPI_INTEGRATION_WRITE_BEHAVIORS") == "1"
 	count := 0
 	for _, b := range behavior.All() {
-		if !b.CLI || !verifies(b) {
+		if !b.CLI {
 			continue
 		}
 		for _, m := range b.Methods {
@@ -116,10 +116,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 			}
 		}
 	}
-	// One behavior can have no refusal that runs live.
-	if verifyBehavior == "" {
-		s.NotZero(count)
-	}
+	s.NotZero(count)
 }
 
 // ruleRefuses reports whether the validate tags of the input of m refuse
@@ -141,9 +138,6 @@ func (s *BehaviorSmokeSuite) ruleRefuses(
 // it runs with the writes.
 func (s *BehaviorSmokeSuite) TestKeyedReads() {
 	for _, b := range behavior.All() {
-		if !verifies(b) {
-			continue
-		}
 		for _, m := range verify.KeyedReads(b) {
 			if !s.served(b, m) {
 				continue
