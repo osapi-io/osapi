@@ -212,10 +212,11 @@ func (l *linux) running(
 	return f.body
 }
 
-// verify runs systemd-analyze verify on each unit of units and each slice of
-// ls, in a temporary directory, before the install writes them. A unit that
-// systemd refuses fails the install, and the host keeps the units that it
-// has. A template has no unit to verify, only its instances.
+// verify runs systemd-analyze verify on each unit of units, the templates
+// too, and each slice of ls, in a temporary directory, before the install
+// writes them. A unit that systemd refuses fails the install, and the host
+// keeps the units that it has. A socket needs the template of its service:
+// without it, systemd refuses the socket on a host that has no template yet.
 func (r *run) verify(
 	ctx context.Context,
 	units []unit,
@@ -223,12 +224,7 @@ func (r *run) verify(
 ) (err error) {
 	files := slices.Clone(ls.slices)
 	for _, u := range units {
-		if !strings.HasSuffix(u.name, "@") {
-			files = append(
-				files,
-				fileItem{path: initsys.SystemdPath("osapi-" + u.name), body: u.body},
-			)
-		}
+		files = append(files, fileItem{path: initsys.SystemdPath("osapi-" + u.name), body: u.body})
 	}
 	names := make([]string, 0, len(files))
 	for _, f := range files {

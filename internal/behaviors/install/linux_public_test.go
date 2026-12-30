@@ -32,6 +32,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -480,6 +481,10 @@ func (s *LinuxPublicTestSuite) provider(
 		})
 	exec.EXPECT().RunCmd(gomock.Any(), "systemd-analyze", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			for _, a := range args[1:] {
+				*got = append(*got, "systemd-analyze.unit:"+filepath.Base(a))
+			}
+
 			return "refused", call("systemd-analyze", args[0])
 		})
 	exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", gomock.Any()).AnyTimes().
@@ -2431,7 +2436,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(names["install.verify"], attribute.StringSlice("osapi.install.units",
 					[]string{
 						"osapi.slice", "osapi-work.slice", "osapi-privileged.socket",
-						"osapi-rescue-boot.service", "osapi-agent.service",
+						"osapi-privileged@.service", "osapi-rescue-boot.service",
+						"osapi-rescue@.service", "osapi-netplan-check@.service",
+						"osapi-agent.service",
 					}))
 				s.Contains(names["install.readback"], attribute.Int("osapi.install.limits", 5))
 				s.Contains(
@@ -2465,6 +2472,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.has(
 					got,
 					"systemd-analyze:verify",
+					"systemd-analyze.unit:osapi-privileged.socket",
+					"systemd-analyze.unit:osapi-privileged@.service",
 					"file.deploy:"+componentSlice,
 					"systemctl:daemon-reload",
 					"unit.create:nats",
