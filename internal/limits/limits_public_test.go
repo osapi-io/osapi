@@ -24,7 +24,6 @@ import (
 	"errors"
 	"math"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -115,30 +114,36 @@ func (s *LimitsPublicTestSuite) TestRead() {
 }
 
 func (s *LimitsPublicTestSuite) TestUnapplied() {
+	maps := map[string]int{
+		"agent.resources.systemd":        2,
+		"agent.broker.resources.systemd": 1,
+		"nats.resources.systemd":         0,
+	}
 	tests := []struct {
 		name         string
+		goos         string
 		maps         map[string]int
 		validateFunc func([]string)
 	}{
 		{
 			name: "when the host has no systemd, each key that sets a directive has no effect, in order",
-			maps: map[string]int{
-				"agent.resources.systemd":        2,
-				"agent.broker.resources.systemd": 1,
-				"nats.resources.systemd":         0,
-			},
+			goos: "darwin",
+			maps: maps,
 			validateFunc: func(got []string) {
-				if runtime.GOOS == "linux" {
-					// Each Linux family of osapi has systemd.
-					s.Empty(got)
-
-					return
-				}
 				s.Equal([]string{"agent.broker.resources.systemd", "agent.resources.systemd"}, got)
 			},
 		},
 		{
+			name: "when the host is Linux, which has systemd, each key has its effect",
+			goos: "linux",
+			maps: maps,
+			validateFunc: func(got []string) {
+				s.Empty(got)
+			},
+		},
+		{
 			name: "when no key sets a directive, there are none",
+			goos: "darwin",
 			maps: map[string]int{"agent.resources.systemd": 0},
 			validateFunc: func(got []string) {
 				s.Empty(got)
@@ -148,7 +153,7 @@ func (s *LimitsPublicTestSuite) TestUnapplied() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(limits.Unapplied(tc.maps))
+			tc.validateFunc(limits.Unapplied(tc.goos, tc.maps))
 		})
 	}
 }

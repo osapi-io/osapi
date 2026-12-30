@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -149,7 +150,7 @@ func (s *Server) registration(
 		Crypto:        crypto,
 		StateBucket:   s.stateBucket,
 		Limits:        func() ([]job.Limit, error) { return limits.Read(hostFS, initsys.NATSLimits) },
-		Unapplied: limits.Unapplied(map[string]int{
+		Unapplied: limits.Unapplied(runtime.GOOS, map[string]int{
 			"nats.resources.systemd": len(s.resources.Systemd),
 		}),
 	}

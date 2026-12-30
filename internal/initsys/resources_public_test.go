@@ -202,6 +202,15 @@ func (s *ResourcesPublicTestSuite) TestLines() {
 			},
 		},
 		{
+			name: "when a number is an int64 or a uint64, as a decoder can give it, the line has it",
+			d: initsys.Directives{
+				"TasksMax": int64(64), "MemoryHigh": uint64(1 << 30),
+			},
+			validateFunc: func(got []string) {
+				s.Equal([]string{"MemoryHigh=1073741824", "TasksMax=64"}, got)
+			},
+		},
+		{
 			name: "when a directive is refused, it has no line",
 			d: initsys.Directives{
 				"User":       "root",

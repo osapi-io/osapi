@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -129,7 +130,7 @@ func newHeartbeat(
 		Limits: func() ([]job.Limit, error) {
 			return limits.Read(hostFS, initsys.ControllerLimits)
 		},
-		Unapplied: limits.Unapplied(map[string]int{
+		Unapplied: limits.Unapplied(runtime.GOOS, map[string]int{
 			"controller.resources.systemd": len(cfg.Controller.Resources.Systemd),
 		}),
 	})

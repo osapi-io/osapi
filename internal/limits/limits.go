@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,12 +64,14 @@ func Read(
 }
 
 // Unapplied are the keys of maps, each of which sets a directive, that no
-// systemd applies: each of them on a host with no systemd, such as macOS,
-// where launchd has no cgroups, and none on Linux.
+// systemd applies on goos, the runtime.GOOS of the host: each of them on a
+// host with no systemd, such as macOS, where launchd has no cgroups, and
+// none on Linux.
 func Unapplied(
+	goos string,
 	maps map[string]int,
 ) []string {
-	if runtime.GOOS == "linux" {
+	if goos == "linux" {
 		return nil
 	}
 	var keys []string

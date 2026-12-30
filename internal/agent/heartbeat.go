@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai"
@@ -218,7 +219,7 @@ func (a *Agent) writeRegistration(
 		a.drainCondition(),
 		a.consumersCondition(),
 		a.factsCondition(),
-		limits.Condition(reg.Limits, limitsErr, limits.Unapplied(map[string]int{
+		limits.Condition(reg.Limits, limitsErr, limits.Unapplied(runtime.GOOS, map[string]int{
 			"agent.resources.systemd":        len(cfg.Agent.Resources.Systemd),
 			"agent.broker.resources.systemd": len(cfg.Agent.Broker.Resources.Systemd),
 		}), a.prevConditions),

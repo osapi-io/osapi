@@ -173,6 +173,12 @@ func (s *ReadbackPublicTestSuite) TestDiffers() {
 			validateFunc: agrees,
 		},
 		{
+			name:         "when a percent reads back above it, within 0.1 percent of the memory, it agrees",
+			r:            back(initsys.Directives{"MemoryMax": "50%"}),
+			read:         "4294971392",
+			validateFunc: agrees,
+		},
+		{
 			name: "when a percent reads back past 0.1 percent of the memory, it differs",
 			r:    back(initsys.Directives{"MemoryMax": "50%"}),
 			read: "4000000000",
