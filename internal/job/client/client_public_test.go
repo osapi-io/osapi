@@ -29,6 +29,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -1240,7 +1241,9 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			data: nil,
 			setupMocks: func() *client.Client {
 				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1"})
-				c := s.newClientWithRegistry()
+				// server1 does not answer, so the client waits its whole
+				// timeout, and the timeout is short.
+				c := s.newClient(50*time.Millisecond, "registry")
 
 				// Response has no hostname field, so it falls back to the "unknown" key.
 				noHostnameResp := `{"status":"completed"}`
@@ -1367,36 +1370,42 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			c := tt.setupMocks()
-			if tt.withMeter {
-				c.SetMeterProvider(sdkmetric.NewMeterProvider())
-			}
-
-			ctx := s.ctx
-			if tt.cancelAfter != 0 {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithCancel(s.ctx)
-				time.AfterFunc(tt.cancelAfter, cancel)
-			}
-			jobID, results, err := c.QueryBroadcast(
-				ctx,
-				target,
-				category,
-				operation,
-				tt.data,
-			)
-
-			if tt.expectedErr != "" {
-				s.Error(err)
-				s.Contains(err.Error(), tt.expectedErr)
-				s.Empty(jobID)
-				s.Nil(results)
-			} else {
-				s.NoError(err)
-				if tt.validateFunc != nil {
-					tt.validateFunc(jobID, results)
+			// The bubble has its own clock: the client's timeout and the
+			// cancel of a row fire only when the client waits, thus after it
+			// read each answer that the watch holds. Each channel that the
+			// client waits on is made in the bubble, by setupMocks.
+			synctest.Test(s.T(), func(*testing.T) {
+				c := tt.setupMocks()
+				if tt.withMeter {
+					c.SetMeterProvider(sdkmetric.NewMeterProvider())
 				}
-			}
+
+				ctx := s.ctx
+				if tt.cancelAfter != 0 {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithCancel(s.ctx)
+					time.AfterFunc(tt.cancelAfter, cancel)
+				}
+				jobID, results, err := c.QueryBroadcast(
+					ctx,
+					target,
+					category,
+					operation,
+					tt.data,
+				)
+
+				if tt.expectedErr != "" {
+					s.Error(err)
+					s.Contains(err.Error(), tt.expectedErr)
+					s.Empty(jobID)
+					s.Nil(results)
+				} else {
+					s.NoError(err)
+					if tt.validateFunc != nil {
+						tt.validateFunc(jobID, results)
+					}
+				}
+			})
 		})
 	}
 }
@@ -2269,9 +2278,7 @@ func setupPublishAndCollectMocks(
 		// Return a channel that never sends anything, causing timeout with 0 responses
 		ch := make(chan jetstream.KeyValueEntry)
 
-		mockKV.EXPECT().
-			KVWatch(gomock.Any(), "jobs", gomock.Any()).
-			Return(ch, nil)
+		expectResponseWatch(mockKV, ch, false)
 		return
 	}
 
@@ -2287,9 +2294,7 @@ func setupPublishAndCollectMocks(
 		mockEntry.EXPECT().Value().Return([]byte(responseData))
 		ch <- mockEntry
 
-		mockKV.EXPECT().
-			KVWatch(gomock.Any(), "jobs", gomock.Any()).
-			Return(ch, nil)
+		expectResponseWatch(mockKV, ch, false)
 		return
 	}
 
@@ -2306,10 +2311,28 @@ func setupPublishAndCollectMocks(
 	if opts.closeWatch {
 		close(ch)
 	}
+	expectResponseWatch(mockKV, ch, opts.closeWatch)
+}
 
+// expectResponseWatch expects the watch of the responses, and gives it ch.
+// Unless ch is closed, the watch ends when its ctx ends, as a watch of
+// nats-client does, thus the copy of signingNATS ends with the call.
+func expectResponseWatch(
+	mockKV *jobmocks.MockNATSClient,
+	ch chan jetstream.KeyValueEntry,
+	closed bool,
+) {
 	mockKV.EXPECT().
 		KVWatch(gomock.Any(), "jobs", gomock.Any()).
-		Return(ch, nil)
+		DoAndReturn(func(
+			ctx context.Context, _, _ string, _ ...jetstream.WatchOpt,
+		) (<-chan jetstream.KeyValueEntry, error) {
+			if !closed {
+				context.AfterFunc(ctx, func() { close(ch) })
+			}
+
+			return ch, nil
+		})
 }
 
 // setupPublishAndWaitMocksWithOpts configures mocks with fine-grained control.
