@@ -35,6 +35,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -43,6 +44,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/telemetry/httplog"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
@@ -216,6 +218,91 @@ func (s *Server) RegisterLimits(
 			return nil
 		}),
 	)
+}
+
+// RegisterCgroup registers the gauges of the use of each systemd slice under
+// the root of the cgroups and of the pressure of the host, from read, the
+// cgroup facts of the last facts of the agent. A host with no cgroups, and a
+// value that the host does not give, have no point.
+func (s *Server) RegisterCgroup(
+	read func() *job.Cgroup,
+) {
+	meter := s.meterProvider.Meter("osapi")
+	gauge := func(in instruments.Instrument, observe func(*job.Cgroup, metric.Float64Observer)) {
+		//nolint:errcheck // a valid name gives no error
+		_, _ = meter.Float64ObservableGauge(
+			in.Name,
+			metric.WithDescription(in.Doc),
+			metric.WithUnit(in.Unit),
+			metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
+				if cg := read(); cg != nil {
+					observe(cg, o)
+				}
+
+				return nil
+			}),
+		)
+	}
+	point := func(o metric.Float64Observer, v float64, kv ...string) {
+		attrs := make([]attribute.KeyValue, 0, len(kv)/2)
+		for i := 0; i < len(kv); i += 2 {
+			attrs = append(attrs, attribute.String(kv[i], kv[i+1]))
+		}
+		o.Observe(v, metric.WithAttributes(attrs...))
+	}
+	gauge(instruments.SliceMemory, func(cg *job.Cgroup, o metric.Float64Observer) {
+		for name, sl := range cg.Slices {
+			if sl.MemoryCurrent != nil {
+				point(o, float64(*sl.MemoryCurrent), "slice", name, "kind", "current")
+			}
+			if sl.MemoryPeak != nil {
+				point(o, float64(*sl.MemoryPeak), "slice", name, "kind", "peak")
+			}
+		}
+	})
+	gauge(instruments.SliceCPU, func(cg *job.Cgroup, o metric.Float64Observer) {
+		for name, sl := range cg.Slices {
+			if sl.CPUUsageUsec != nil {
+				point(o, float64(*sl.CPUUsageUsec)/1e6, "slice", name)
+			}
+		}
+	})
+	gauge(instruments.SliceIO, func(cg *job.Cgroup, o metric.Float64Observer) {
+		for name, sl := range cg.Slices {
+			if sl.IO == nil {
+				continue
+			}
+			var read, wrote uint64
+			for _, io := range sl.IO {
+				read, wrote = read+io.RBytes, wrote+io.WBytes
+			}
+			point(o, float64(read), "slice", name, "direction", "read")
+			point(o, float64(wrote), "slice", name, "direction", "write")
+		}
+	})
+	gauge(instruments.HostPressure, func(cg *job.Cgroup, o metric.Float64Observer) {
+		if cg.Pressure == nil {
+			return
+		}
+		for resource, r := range map[string]*cgroup.PressureResource{
+			"cpu": cg.Pressure.CPU, "memory": cg.Pressure.Memory, "io": cg.Pressure.IO,
+		} {
+			if r == nil {
+				continue
+			}
+			for kind, st := range map[string]*cgroup.Stall{"some": r.Some, "full": r.Full} {
+				if st == nil {
+					continue
+				}
+				// The kernel gives a percent, and a ratio is from 0 to 1.
+				for window, v := range map[string]float64{
+					"avg10": st.Avg10, "avg60": st.Avg60, "avg300": st.Avg300,
+				} {
+					point(o, v/100, "resource", resource, "kind", kind, "window", window)
+				}
+			}
+		}
+	})
 }
 
 // MeterProvider returns the isolated OTEL MeterProvider for this server.

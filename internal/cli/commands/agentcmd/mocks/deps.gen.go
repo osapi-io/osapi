@@ -44,6 +44,20 @@ func (m *MockAgent) EXPECT() *MockAgentMockRecorder {
 	return m.recorder
 }
 
+// Cgroup mocks base method.
+func (m *MockAgent) Cgroup() *job.Cgroup {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Cgroup")
+	ret0, _ := ret[0].(*job.Cgroup)
+	return ret0
+}
+
+// Cgroup indicates an expected call of Cgroup.
+func (mr *MockAgentMockRecorder) Cgroup() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cgroup", reflect.TypeOf((*MockAgent)(nil).Cgroup))
+}
+
 // IsReady mocks base method.
 func (m *MockAgent) IsReady(ctx context.Context) error {
 	m.ctrl.T.Helper()

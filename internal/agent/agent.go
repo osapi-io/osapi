@@ -130,6 +130,12 @@ func (a *Agent) SetMeterProvider(
 	behavior.SetMeterProvider(mp)
 }
 
+// Cgroup is the cgroup facts of the last facts of the agent, for the
+// metrics of the use of each slice, or nil on a host with no cgroups.
+func (a *Agent) Cgroup() *job.Cgroup {
+	return a.cachedCgroup.Load()
+}
+
 // LastHeartbeatTime returns the timestamp of the last successful
 // heartbeat write. Returns zero time if no heartbeat has been written.
 func (a *Agent) LastHeartbeatTime() time.Time {

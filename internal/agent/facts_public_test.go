@@ -508,7 +508,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
-				cg := agent.ExportCachedCgroup(s.testAgent)
+				cg := s.testAgent.Cgroup()
 				s.Require().NotNil(cg)
 				s.Equal("v2", cg.Version)
 				s.Equal(255, cg.SystemdVersion)
@@ -526,7 +526,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
-				cg := agent.ExportCachedCgroup(s.testAgent)
+				cg := s.testAgent.Cgroup()
 				s.Require().NotNil(cg)
 				s.Equal("v1", cg.Version)
 				s.Equal(239, cg.SystemdVersion)
@@ -542,7 +542,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
-				s.Nil(agent.ExportCachedCgroup(s.testAgent))
+				s.Nil(s.testAgent.Cgroup())
 			},
 		},
 		{
@@ -558,7 +558,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 					Return(uint64(1), nil)
 			},
 			validateFunc: func() {
-				cg := agent.ExportCachedCgroup(s.testAgent)
+				cg := s.testAgent.Cgroup()
 				s.Require().NotNil(cg)
 				s.Nil(cg.Schedulers)
 			},

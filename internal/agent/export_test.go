@@ -1546,13 +1546,6 @@ func SetCachedCgroup(
 	a.cachedCgroup.Store(cg)
 }
 
-// ExportCachedCgroup is the cgroup facts of the last facts of a.
-func ExportCachedCgroup(
-	a *Agent,
-) *job.Cgroup {
-	return a.cachedCgroup.Load()
-}
-
 // ExportRefused calls a.refused.
 func ExportRefused(
 	a *Agent,

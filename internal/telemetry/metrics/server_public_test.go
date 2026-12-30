@@ -38,6 +38,7 @@ import (
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/labstack/echo/v5"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	"github.com/stretchr/testify/suite"
 	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
 
@@ -585,6 +586,91 @@ func (s *ServerPublicTestSuite) TestRegisterLimits() {
 				s.Require().NoError(fs.WriteFile("/limits.json", []byte(file), 0o644))
 			}
 			srv.RegisterLimits(fs, "/limits.json")
+			s.Require().NoError(srv.Start())
+			time.Sleep(100 * time.Millisecond)
+
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			s.Require().NoError(err)
+			body, err := io.ReadAll(resp.Body)
+			s.Require().NoError(err)
+			s.NoError(resp.Body.Close())
+			tc.validateFunc(string(body))
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			srv.Stop(ctx)
+		})
+	}
+}
+
+func (s *ServerPublicTestSuite) TestRegisterCgroup() {
+	u := func(v uint64) *uint64 { return &v }
+	tests := []struct {
+		name         string
+		cg           *job.Cgroup
+		validateFunc func(string)
+	}{
+		{
+			name: "when the agent has cgroup facts, each slice and each pressure is a point",
+			cg: &job.Cgroup{Info: cgroup.Info{
+				Slices: map[string]cgroup.Slice{
+					"osapi.slice": {
+						MemoryCurrent: u(4096), MemoryPeak: u(8192), CPUUsageUsec: u(2500000),
+						IO: map[string]cgroup.IOStat{
+							"8:0":   {RBytes: 1, WBytes: 2},
+							"253:0": {RBytes: 10, WBytes: 20},
+						},
+					},
+					"user.slice": {},
+				},
+				Pressure: &cgroup.Pressure{
+					Memory: &cgroup.PressureResource{
+						Some: &cgroup.Stall{Avg10: 50, Avg60: 25, Avg300: 10},
+					},
+				},
+			}},
+			validateFunc: func(body string) {
+				s.Contains(body, `osapi_slice_memory_bytes{kind="current",`)
+				s.Contains(body, `slice="osapi.slice"} 4096`)
+				s.Contains(body, `slice="osapi.slice"} 8192`)
+				s.Contains(body, `osapi_slice_cpu_seconds{`)
+				s.Contains(body, `slice="osapi.slice"} 2.5`)
+				s.Contains(body, `osapi_slice_io_bytes{direction="read",`)
+				s.Contains(body, `slice="osapi.slice"} 11`)
+				s.Contains(body, `slice="osapi.slice"} 22`)
+				s.Contains(body, `osapi_host_pressure_ratio{kind="some",`)
+				s.Contains(body, `resource="memory",window="avg10"} 0.5`)
+				s.Contains(body, `resource="memory",window="avg60"} 0.25`)
+				s.Contains(body, `resource="memory",window="avg300"} 0.1`)
+				s.NotContains(body, `slice="user.slice"`)
+				s.NotContains(body, `kind="full"`)
+			},
+		},
+		{
+			name: "when the host has no cgroups, there is no point",
+			validateFunc: func(body string) {
+				s.NotContains(body, "osapi_slice_memory_bytes{")
+				s.NotContains(body, "osapi_host_pressure_ratio{")
+			},
+		},
+		{
+			name: "when the host has no PSI and its slices give nothing, there is no point",
+			cg: &job.Cgroup{
+				Info: cgroup.Info{Slices: map[string]cgroup.Slice{"system.slice": {}}},
+			},
+			validateFunc: func(body string) {
+				s.NotContains(body, "osapi_slice_cpu_seconds{")
+				s.NotContains(body, "osapi_host_pressure_ratio{")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			port := s.getFreePort()
+			srv, err := metrics.New("127.0.0.1", port, slog.Default())
+			s.Require().NoError(err)
+			srv.RegisterCgroup(func() *job.Cgroup { return tc.cg })
 			s.Require().NoError(srv.Start())
 			time.Sleep(100 * time.Millisecond)
 
