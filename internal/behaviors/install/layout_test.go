@@ -194,38 +194,53 @@ func (s *LayoutTestSuite) TestGoldenUnits() {
 	} {
 		files[filepath.Base(f.path)] = f.body
 	}
+	golden := func(want string, got string) {
+		s.Equal(want, got)
+	}
 	tests := []struct {
-		name string
-		file string
+		name         string
+		file         string
+		validateFunc func(want string, got string)
 	}{
 		{
-			name: "when NATS has limits, its unit has them in osapi.slice",
-			file: "osapi-nats.service",
+			name:         "when NATS has limits, its unit has them in osapi.slice",
+			file:         "osapi-nats.service",
+			validateFunc: golden,
 		},
 		{
-			name: "when the controller has limits, its unit has them in osapi.slice",
-			file: "osapi-controller.service",
+			name:         "when the controller has limits, its unit has them in osapi.slice",
+			file:         "osapi-controller.service",
+			validateFunc: golden,
 		},
 		{
-			name: "when the controller logs into the namespace, its signer does too, in osapi.slice",
-			file: "osapi-signer.service",
+			name:         "when the controller logs into the namespace, its signer does too, in osapi.slice",
+			file:         "osapi-signer.service",
+			validateFunc: golden,
 		},
 		{
-			name: "when the agent has limits, its unit has them in osapi.slice",
-			file: "osapi-agent.service",
+			name:         "when the agent has limits, its unit has them in osapi.slice",
+			file:         "osapi-agent.service",
+			validateFunc: golden,
 		},
 		{
-			name: "when the broker runs, its template is in osapi-work.slice",
-			file: "osapi-privileged@.service",
+			name:         "when the broker runs, its template is in osapi-work.slice",
+			file:         "osapi-privileged@.service",
+			validateFunc: golden,
 		},
 		{
-			name: "when the rescue runs at boot, it is in osapi.slice",
-			file: "osapi-rescue-boot.service",
+			name:         "when the rescue runs at boot, it is in osapi.slice",
+			file:         "osapi-rescue-boot.service",
+			validateFunc: golden,
 		},
-		{name: "when osapi.slice is written, it has no limit", file: "osapi.slice"},
 		{
-			name: "when the broker has a map, osapi-work.slice has its limits",
-			file: "osapi-work.slice",
+			name:         "when osapi.slice is written, it has no limit",
+			file:         "osapi.slice",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the broker has a map, osapi-work.slice has its limits",
+			file:         "osapi-work.slice",
+			validateFunc: golden,
 		},
 	}
 
@@ -240,7 +255,7 @@ func (s *LayoutTestSuite) TestGoldenUnits() {
 			}
 			want, err := os.ReadFile(path)
 			s.Require().NoError(err)
-			s.Equal(string(want), string(got))
+			tc.validateFunc(string(want), string(got))
 		})
 	}
 }

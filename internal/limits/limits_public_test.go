@@ -116,9 +116,9 @@ func (s *LimitsPublicTestSuite) TestRead() {
 
 func (s *LimitsPublicTestSuite) TestUnapplied() {
 	tests := []struct {
-		name string
-		maps map[string]int
-		want []string
+		name         string
+		maps         map[string]int
+		validateFunc func([]string)
 	}{
 		{
 			name: "when the host has no systemd, each key that sets a directive has no effect, in order",
@@ -127,23 +127,28 @@ func (s *LimitsPublicTestSuite) TestUnapplied() {
 				"agent.broker.resources.systemd": 1,
 				"nats.resources.systemd":         0,
 			},
-			want: []string{"agent.broker.resources.systemd", "agent.resources.systemd"},
+			validateFunc: func(got []string) {
+				if runtime.GOOS == "linux" {
+					// Each Linux family of osapi has systemd.
+					s.Empty(got)
+
+					return
+				}
+				s.Equal([]string{"agent.broker.resources.systemd", "agent.resources.systemd"}, got)
+			},
 		},
 		{
 			name: "when no key sets a directive, there are none",
 			maps: map[string]int{"agent.resources.systemd": 0},
+			validateFunc: func(got []string) {
+				s.Empty(got)
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			if runtime.GOOS == "linux" {
-				// Each Linux family of osapi has systemd.
-				s.Empty(limits.Unapplied(tc.maps))
-
-				return
-			}
-			s.Equal(tc.want, limits.Unapplied(tc.maps))
+			tc.validateFunc(limits.Unapplied(tc.maps))
 		})
 	}
 }
@@ -231,47 +236,47 @@ func (s *LimitsPublicTestSuite) TestCondition() {
 }
 
 func (s *LimitsPublicTestSuite) TestValue() {
+	isNumber := func(want float64) func(float64, bool) {
+		return func(got float64, ok bool) {
+			s.True(ok)
+			s.Equal(want, got)
+		}
+	}
+	noNumber := func(_ float64, ok bool) {
+		s.False(ok)
+	}
 	tests := []struct {
-		name   string
-		read   string
-		want   float64
-		wantOK bool
+		name         string
+		read         string
+		validateFunc func(float64, bool)
 	}{
 		{
-			name:   "when the read is bytes, it is them",
-			read:   "536870912",
-			want:   536870912,
-			wantOK: true,
+			name:         "when the read is bytes, it is them",
+			read:         "536870912",
+			validateFunc: isNumber(536870912),
 		},
 		{
-			name:   "when the read is infinity, it is +Inf",
-			read:   "infinity",
-			want:   math.Inf(1),
-			wantOK: true,
+			name:         "when the read is infinity, it is +Inf",
+			read:         "infinity",
+			validateFunc: isNumber(math.Inf(1)),
 		},
 		{
-			name:   "when the read is a time, it is its seconds",
-			read:   "1min 30s",
-			want:   90,
-			wantOK: true,
+			name:         "when the read is a time, it is its seconds",
+			read:         "1min 30s",
+			validateFunc: isNumber(90),
 		},
 		{
-			name:   "when the read is a time in ms, it is its seconds",
-			read:   "500ms",
-			want:   0.5,
-			wantOK: true,
+			name:         "when the read is a time in ms, it is its seconds",
+			read:         "500ms",
+			validateFunc: isNumber(0.5),
 		},
-		{name: "when the read is empty, it is no number", read: ""},
-		{name: "when the read is no number, it is none", read: "[not set]"},
+		{name: "when the read is empty, it is no number", read: "", validateFunc: noNumber},
+		{name: "when the read is no number, it is none", read: "[not set]", validateFunc: noNumber},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, ok := limits.Value(job.Limit{Read: tc.read})
-			s.Equal(tc.wantOK, ok)
-			if tc.wantOK {
-				s.Equal(tc.want, got)
-			}
+			tc.validateFunc(limits.Value(job.Limit{Read: tc.read}))
 		})
 	}
 }

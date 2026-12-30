@@ -607,25 +607,32 @@ func (s *InitsysPublicTestSuite) TestBrokerSocket() {
 
 func (s *InitsysPublicTestSuite) TestSystemdSlice() {
 	tests := []struct {
-		name  string
-		lines []string
-		want  string
+		name         string
+		lines        []string
+		validateFunc func(string)
 	}{
 		{
 			name: "when a slice has no limit, it has an empty section",
-			want: "# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n",
+			validateFunc: func(got string) {
+				s.Equal(
+					"# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n",
+					got,
+				)
+			},
 		},
 		{
 			name:  "when a slice has limits, each is a line of its section",
 			lines: []string{"MemoryHigh=1G", "TasksMax=64"},
-			want: "# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n" +
-				"MemoryHigh=1G\nTasksMax=64\n",
+			validateFunc: func(got string) {
+				s.Equal("# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n"+
+					"MemoryHigh=1G\nTasksMax=64\n", got)
+			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, string(initsys.SystemdSlice("osapi components", svc.Header, tc.lines)))
+			tc.validateFunc(string(initsys.SystemdSlice("osapi components", svc.Header, tc.lines)))
 		})
 	}
 }
