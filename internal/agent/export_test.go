@@ -859,7 +859,9 @@ func ResetCollectFactsFn() {
 var defaultCollectWorkloadsFn = collectWorkloadsFn
 
 // noWorkloads is a host with no containers and no units.
-func noWorkloads(context.Context) (*gohai.Facts, error) {
+func noWorkloads(
+	context.Context,
+) (*gohai.Facts, error) {
 	return &gohai.Facts{}, nil
 }
 

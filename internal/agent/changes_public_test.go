@@ -232,7 +232,9 @@ func (s *AgentPublicTestSuite) TestNoteFacts() {
 
 // killed are the workloads of a host, the container web and the unit
 // osapi-app.service, with each that kill names stopped for memory.
-func killed(kill ...string) *gohai.Facts {
+func killed(
+	kill ...string,
+) *gohai.Facts {
 	result := "exit-code"
 	if slices.Contains(kill, "osapi-app") {
 		result = "oom-kill"
@@ -250,7 +252,10 @@ func killed(kill ...string) *gohai.Facts {
 
 // failedRead is a read of the workloads whose collector name failed, or
 // gave only a part of its workloads.
-func failedRead(name string, status gohai.Status) *gohai.Facts {
+func failedRead(
+	name string,
+	status gohai.Status,
+) *gohai.Facts {
 	return &gohai.Facts{Status: map[string]gohai.Status{name: status}}
 }
 
