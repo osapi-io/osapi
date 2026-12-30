@@ -62,10 +62,20 @@ func (s *SpecPublicTestSuite) TestSpec() {
 	tests := []struct {
 		name string
 		dirs []string
+		// validateFunc gets the functions of dirs that have no term.
+		validateFunc func(missing []string)
 	}{
 		{
 			name: "when the package and the kit are read, each part of the DSL has a term",
 			dirs: []string{".", filepath.Join("..", "..", "..", "pkg", "sdk", "extension", "sink")},
+			validateFunc: func(missing []string) {
+				s.Empty(missing)
+				for _, t := range sink.Spec.Terms {
+					s.NotEmpty(t.Kind)
+					s.NotEmpty(t.Does)
+					s.NotEmpty(t.When)
+				}
+			},
 		},
 	}
 
@@ -75,12 +85,8 @@ func (s *SpecPublicTestSuite) TestSpec() {
 			for _, dir := range tc.dirs {
 				missing = append(missing, untermed(s, dir)...)
 			}
-			s.Empty(missing)
-			for _, t := range sink.Spec.Terms {
-				s.NotEmpty(t.Kind)
-				s.NotEmpty(t.Does)
-				s.NotEmpty(t.When)
-			}
+
+			tc.validateFunc(missing)
 		})
 	}
 }

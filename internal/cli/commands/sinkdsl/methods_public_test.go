@@ -89,25 +89,31 @@ func (s *MethodsPublicTestSuite) TestList() {
 		name string
 		// extension registers the type of an extension, whose source the
 		// list reads.
-		extension bool
-		want      []sinkdsl.Summary
+		extension    bool
+		validateFunc func(sinkdsl.ListOutput, error)
 	}{
 		{
 			name: "when the binary has types, each is an item with what it does",
-			want: []sinkdsl.Summary{
-				{Name: "relay", Does: "Posts each batch to the relay."},
-				{Name: "acme.relay", Does: "Posts each batch to the relay of Acme."},
+			validateFunc: func(got sinkdsl.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]sinkdsl.Summary{
+					{Name: "relay", Does: "Posts each batch to the relay."},
+					{Name: "acme.relay", Does: "Posts each batch to the relay of Acme."},
+				}, got.Items)
 			},
 		},
 		{
 			name:      "when a type is of an extension, its item has its vendor and module@version",
 			extension: true,
-			want: []sinkdsl.Summary{
-				{Name: "relay", Does: "Posts each batch to the relay."},
-				{
-					Name: "acme.relay", Does: "Posts each batch to the relay of Acme.",
-					Source: "acme github.com/osapi-io/osapi@(devel)",
-				},
+			validateFunc: func(got sinkdsl.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]sinkdsl.Summary{
+					{Name: "relay", Does: "Posts each batch to the relay."},
+					{
+						Name: "acme.relay", Does: "Posts each batch to the relay of Acme.",
+						Source: "acme github.com/osapi-io/osapi@(devel)",
+					},
+				}, got.Items)
 			},
 		},
 	}
@@ -120,42 +126,46 @@ func (s *MethodsPublicTestSuite) TestList() {
 			}
 			got, err := sinkdsl.List(context.Background(), deps(nil), sinkdsl.ListInput{})
 
-			s.Require().NoError(err)
-			s.Equal(tc.want, got.Items)
+			tc.validateFunc(got, err)
 		})
 	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
-		name    string
-		in      string
-		want    sinkdsl.GetOutput
-		wantErr error
+		name         string
+		in           string
+		validateFunc func(sinkdsl.GetOutput, error)
 	}{
 		{
 			name: "when the type is there, it is each key of its config block",
 			in:   "relay",
-			want: sinkdsl.GetOutput{
-				Name: "relay",
-				Does: "Posts each batch to the relay.",
-				Keys: []sinkdsl.Key{
-					{
-						Name: "url", Type: "string", Required: true,
-						Validate: "required,http_url", Doc: "The URL of the relay.",
+			validateFunc: func(got sinkdsl.GetOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(sinkdsl.GetOutput{
+					Name: "relay",
+					Does: "Posts each batch to the relay.",
+					Keys: []sinkdsl.Key{
+						{
+							Name: "url", Type: "string", Required: true,
+							Validate: "required,http_url", Doc: "The URL of the relay.",
+						},
+						{
+							Name: "token", Type: "string", Validate: "required_with=URL",
+							Doc: "The reference of the token.",
+						},
+						{Name: "verbose", Type: "bool", Default: false, Doc: "Send each field."},
 					},
-					{
-						Name: "token", Type: "string", Validate: "required_with=URL",
-						Doc: "The reference of the token.",
-					},
-					{Name: "verbose", Type: "bool", Default: false, Doc: "Send each field."},
-				},
+				}, got)
 			},
 		},
 		{
-			name:    "when no type has the name, it is not found",
-			in:      "nosuch",
-			wantErr: sinkdsl.ErrNotFound,
+			name: "when no type has the name, it is not found",
+			in:   "nosuch",
+			validateFunc: func(_ sinkdsl.GetOutput, err error) {
+				s.ErrorIs(err, sinkdsl.ErrNotFound)
+				s.ErrorContains(err, "osapi dsl sink list")
+			},
 		},
 	}
 
@@ -163,66 +173,83 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		s.Run(tc.name, func() {
 			got, err := sinkdsl.Get(context.Background(), deps(nil), sinkdsl.GetInput{Name: tc.in})
 
-			if tc.wantErr != nil {
-				s.ErrorIs(err, tc.wantErr)
-				s.ErrorContains(err, "osapi dsl sink list")
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tc.want, got)
+			tc.validateFunc(got, err)
 		})
 	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
 	tests := []struct {
-		name string
+		name         string
+		validateFunc func(sinkdsl.SpecOutput, error)
 	}{
-		{name: "when the spec is read, it is each section of the sink DSL, the last not yet"},
+		{
+			name: "when the spec is read, it is each section of the sink DSL, the last not yet",
+			validateFunc: func(got sinkdsl.SpecOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(sink.Spec.Sections(), got.Kinds)
+				s.Equal(guide.KindNotYet, got.Kinds[len(got.Kinds)-1].Kind)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			got, err := sinkdsl.Spec(context.Background(), deps(nil), sinkdsl.SpecInput{})
 
-			s.Require().NoError(err)
-			s.Equal(sink.Spec.Sections(), got.Kinds)
-			s.Equal(guide.KindNotYet, got.Kinds[len(got.Kinds)-1].Kind)
+			tc.validateFunc(got, err)
 		})
 	}
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
 	tests := []struct {
-		name     string
-		deps     sinkdsl.Deps
-		want     sinkdsl.ValidateOutput
-		wantFail bool
+		name         string
+		deps         sinkdsl.Deps
+		validateFunc func(sinkdsl.ValidateOutput, error)
 	}{
 		{
 			name: "when each type keeps each rule, it is valid",
 			deps: deps(nil),
-			want: sinkdsl.ValidateOutput{Types: 2, Valid: true, Problems: []sink.Problem{}},
+			validateFunc: func(got sinkdsl.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					sinkdsl.ValidateOutput{Types: 2, Valid: true, Problems: []sink.Problem{}},
+					got,
+				)
+			},
 		},
 		{
 			name: "when each built-in type of the binary is checked, it is valid",
 			deps: sinkdsl.Deps{Types: sink.Types, Validate: sink.Validate},
-			want: sinkdsl.ValidateOutput{Types: 3, Valid: true, Problems: []sink.Problem{}},
+			validateFunc: func(got sinkdsl.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal(
+					sinkdsl.ValidateOutput{Types: 3, Valid: true, Problems: []sink.Problem{}},
+					got,
+				)
+			},
 		},
 		{
 			name: "when a type breaks a rule, it is each problem with the fix of its rule, and fails",
 			deps: deps([]sink.Problem{{
 				Type: "acme.relay", Rule: sink.RuleDoc, Message: "no doc", Fix: "Give it one.",
 			}}),
-			want: sinkdsl.ValidateOutput{
-				Types: 2,
-				Problems: []sink.Problem{{
-					Type: "acme.relay", Rule: sink.RuleDoc, Message: "no doc", Fix: "Give it one.",
-				}},
-				Fixes: map[string]any{sink.RuleDoc: "Give it one."},
+			validateFunc: func(got sinkdsl.ValidateOutput, err error) {
+				s.ErrorAs(err, &command.FailedError{})
+				s.Equal(sinkdsl.ValidateOutput{
+					Types: 2,
+					Problems: []sink.Problem{
+						{
+							Type:    "acme.relay",
+							Rule:    sink.RuleDoc,
+							Message: "no doc",
+							Fix:     "Give it one.",
+						},
+					},
+					Fixes: map[string]any{sink.RuleDoc: "Give it one."},
+				}, got)
 			},
-			wantFail: true,
 		},
 	}
 
@@ -230,12 +257,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 		s.Run(tc.name, func() {
 			got, err := sinkdsl.Validate(context.Background(), tc.deps, sinkdsl.ValidateInput{})
 
-			if tc.wantFail {
-				s.ErrorAs(err, &command.FailedError{})
-			} else {
-				s.Require().NoError(err)
-			}
-			s.Equal(tc.want, got)
+			tc.validateFunc(got, err)
 		})
 	}
 }

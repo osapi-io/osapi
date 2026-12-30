@@ -417,51 +417,56 @@ func (s *SinksPublicTestSuite) TestSinkKeys() {
 }
 
 func (s *SinksPublicTestSuite) TestSinkTypeKeys() {
+	typeOf := func(name string) sink.Type {
+		t, err := sink.TypeOf(name)
+		s.Require().NoError(err)
+
+		return t
+	}
 	tests := []struct {
 		name string
-		typ  string
-		key  string
-		want config.Key
+		typ  sink.Type
+		// validateFunc gets each key of the type by its name, without the
+		// Go type that a Key keeps.
+		validateFunc func(map[string]config.Key)
 	}{
 		{
 			name: "when a key is required it has its rules and its doc, by its name in the block",
-			typ:  "webhook",
-			key:  "url",
-			want: config.Key{
-				Name:     "url",
-				Type:     "string",
-				Validate: "required,http_url",
-				Doc:      "The HTTPS URL that the webhook posts each batch to.",
+			typ:  typeOf("webhook"),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Equal(config.Key{
+					Name:     "url",
+					Type:     "string",
+					Validate: "required,http_url",
+					Doc:      "The HTTPS URL that the webhook posts each batch to.",
+				}, keys["url"])
 			},
 		},
 		{
 			name: "when a key is a switch its default is false",
-			typ:  "syslog",
-			key:  "tls.enabled",
-			want: config.Key{
-				Name:    "tls.enabled",
-				Type:    "bool",
-				Default: false,
-				Doc:     "Connect with TLS. A URL that starts with https:// uses TLS without it.",
+			typ:  typeOf("syslog"),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Equal(config.Key{
+					Name:    "tls.enabled",
+					Type:    "bool",
+					Default: false,
+					Doc:     "Connect with TLS. A URL that starts with https:// uses TLS without it.",
+				}, keys["tls.enabled"])
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			t, err := sink.TypeOf(tt.typ)
-			s.Require().NoError(err)
-			for _, k := range config.SinkTypeKeys(t) {
-				if k.Name == tt.key {
-					s.Equal(tt.want, config.Key{
-						Name: k.Name, Type: k.Type, Default: k.Default,
-						Validate: k.Validate, Doc: k.Doc, Env: k.Env,
-					})
-
-					return
+			keys := map[string]config.Key{}
+			for _, k := range config.SinkTypeKeys(tt.typ) {
+				keys[k.Name] = config.Key{
+					Name: k.Name, Type: k.Type, Default: k.Default,
+					Validate: k.Validate, Doc: k.Doc, Env: k.Env,
 				}
 			}
-			s.Failf("no key", "%s has no key %s", tt.typ, tt.key)
+
+			tt.validateFunc(keys)
 		})
 	}
 }
