@@ -456,9 +456,8 @@ start the agent of a held host, then resume. A resume puts those hosts back in
 their batch and a denied gate back to `pending`. Apply waits while the rollout
 runs, and ends when it is `waiting`, `stopped` or `done`: `rollout` of its
 output has the state and `next`, the command that the rollout waits for. A
-rollout that stopped exits 1. The health check `rollout` is `waiting` or
-`error` then, and `osapi_cluster_rollout_hosts` counts the hosts in each
-state.
+rollout that stopped exits 1. The health check `rollout` is `waiting` or `error`
+then, and `osapi_cluster_rollout_hosts` counts the hosts in each state.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:
