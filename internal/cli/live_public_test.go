@@ -39,6 +39,10 @@ type LivePublicTestSuite struct {
 	suite.Suite
 }
 
+func (suite *LivePublicTestSuite) TearDownSubTest() {
+	cli.ResetTerminal()
+}
+
 // clock is a clock that starts at 09:00 UTC on 30 December 2026 and moves
 // one second at each read, so the times of the events are the same each run.
 func clock() func() time.Time {
@@ -245,7 +249,6 @@ func (suite *LivePublicTestSuite) TestNewLive() {
 			name: "a terminal with color gets the board, which it draws again in place",
 			run: func() string {
 				cli.SetTerminal(80, 24)
-				defer cli.ResetTerminal()
 
 				return cli.Capture(func() { send(cli.NewLive(os.Stdout, "Cluster apply", false)) })
 			},
