@@ -145,11 +145,17 @@ reconciler is done with a host whose agent its update restarts only when the new
 process of the agent runs, so the old process does not end the wait. After
 --wait-timeout, 5m by default, it ends with exit code 1, and each host whose
 agent is not Ready has the reason in error: the state of its agent, or that the
-list has no agent with its machine ID. The run keeps its audit entry,
-cluster.apply with the user of this computer, its name, the version, the hosts
-and the result, in osapi-cluster.audit beside the osapi config file. It gives
-the entry to the controller at the end, or the next run that reaches the
-controller gives it.
+list has no agent with its machine ID. While it runs, it shows each phase:
+check, connect, install, spec, wait and, with --wait, ready. On a terminal the
+view updates in place, with the count of the hosts in each state, the batch and
+the gate of a rollout, and each host that failed, is held or is late. Off a
+terminal, or with NO_COLOR, it prints one line for each event. With --json it
+prints one JSON object for each event, then the result. The output counts the
+hosts in each state, and lists only the hosts that need attention. Each host is
+in hosts of --json. The run keeps its audit entry, cluster.apply with the user
+of this computer, its name, the version, the hosts and the result, in
+osapi-cluster.audit beside the osapi config file. It gives the entry to the
+controller at the end, or the next run that reaches the controller gives it.
 
 ```bash
 osapi cluster apply [flags]
@@ -192,14 +198,10 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     1
   [38;2;10;143;176mConfig:[0m       osapi.yaml
+  [38;2;10;143;176mHosts:[0m        installed:2
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
-  192.0.2.10  nats, controller, agent  installed
-  192.0.2.11  agent                    installed
-
-[1;38;2;255;209;0mBinaries (2):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+[1;38;2;255;0;255mBinaries (2):[0m
+  [38;2;176;48;176mPLATFORM     [0m[38;2;176;48;176mSOURCE                [0m[38;2;176;48;176mVERIFIED                [0m[38;2;176;48;176mBUILD KEY[0m
   linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
   linux/arm64  release v1.0.0        yes                     not signed
 ```
@@ -212,6 +214,9 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 1,
   "config": "osapi.yaml",
+  "state_counts": {
+    "installed": 2
+  },
   "hosts": [
     {
       "address": "192.0.2.10",
@@ -248,14 +253,10 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     1
   [38;2;10;143;176mConfig:[0m       osapi.yaml
+  [38;2;10;143;176mHosts:[0m        unchanged:2
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
-  192.0.2.10  nats, controller, agent  unchanged
-  192.0.2.11  agent                    unchanged
-
-[1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+[1;38;2;255;0;255mBinaries (1):[0m
+  [38;2;176;48;176mPLATFORM     [0m[38;2;176;48;176mSOURCE                [0m[38;2;176;48;176mVERIFIED                [0m[38;2;176;48;176mBUILD KEY[0m
   linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
@@ -267,6 +268,9 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 1,
   "config": "osapi.yaml",
+  "state_counts": {
+    "unchanged": 2
+  },
   "hosts": [
     {
       "address": "192.0.2.10",
@@ -298,17 +302,13 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     2
   [38;2;10;143;176mConfig:[0m       osapi.yaml
+  [38;2;10;143;176mHosts:[0m        leaving:1, updated:1
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
-  192.0.2.10  nats, controller, agent  updated
-  192.0.2.11  agent                    leaving
-
-[1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+[1;38;2;255;0;255mBinaries (1):[0m
+  [38;2;176;48;176mPLATFORM     [0m[38;2;176;48;176mSOURCE                [0m[38;2;176;48;176mVERIFIED                [0m[38;2;176;48;176mBUILD KEY[0m
   linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 
-[1;38;2;69;174;23mDropped hosts, which keep osapi (1):[0m
+[1;38;2;255;209;0mDropped hosts, which keep osapi (1):[0m
   [1m192.0.2.12[0m
     [38;2;138;138;138mMachine ID: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46[0m
     [38;2;138;138;138mLine that removes it: - {address: 192.0.2.12, machine_id:[0m
@@ -323,6 +323,10 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 2,
   "config": "osapi.yaml",
+  "state_counts": {
+    "leaving": 1,
+    "updated": 1
+  },
   "hosts": [
     {
       "address": "192.0.2.10",
@@ -360,11 +364,11 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     3
   [38;2;10;143;176mConfig:[0m       osapi.yaml
+  [38;2;10;143;176mHosts:[0m        updated:2
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE    [0m[38;2;176;48;176mERROR[0m
-  192.0.2.10  nats, controller, agent  updated
-  192.0.2.11  agent                    updated  the registry has no admitted agent for it
+[1;38;2;255;0;255mHosts that need attention (1):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES  [0m[38;2;176;48;176mSTATE    [0m[38;2;176;48;176mERROR[0m
+  192.0.2.11  agent  updated  the registry has no admitted agent for it
 
 [1;38;2;255;209;0mBinaries (1):[0m
   [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
@@ -379,12 +383,23 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 3,
   "config": "osapi.yaml",
+  "state_counts": {
+    "updated": 2
+  },
   "hosts": [
     {
       "address": "192.0.2.10",
       "roles": ["nats", "controller", "agent"],
       "state": "updated"
     },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "updated",
+      "error": "the registry has no admitted agent for it"
+    }
+  ],
+  "attention": [
     {
       "address": "192.0.2.11",
       "roles": ["agent"],
@@ -410,11 +425,11 @@ $ osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     4
   [38;2;10;143;176mConfig:[0m       osapi.yaml
+  [38;2;10;143;176mHosts:[0m        unchanged:1, updated:1
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE      [0m[38;2;176;48;176mERROR[0m
-  192.0.2.10  nats, controller, agent  unchanged
-  192.0.2.11  agent                    updated    its agent is Cordoned, not Ready
+[1;38;2;255;0;255mHosts that need attention (1):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES  [0m[38;2;176;48;176mSTATE    [0m[38;2;176;48;176mERROR[0m
+  192.0.2.11  agent  updated  its agent is Cordoned, not Ready
 
 [1;38;2;255;209;0mBinaries (1):[0m
   [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
@@ -429,12 +444,24 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 4,
   "config": "osapi.yaml",
+  "state_counts": {
+    "unchanged": 1,
+    "updated": 1
+  },
   "hosts": [
     {
       "address": "192.0.2.10",
       "roles": ["nats", "controller", "agent"],
       "state": "unchanged"
     },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "updated",
+      "error": "its agent is Cordoned, not Ready"
+    }
+  ],
+  "attention": [
     {
       "address": "192.0.2.11",
       "roles": ["agent"],
@@ -460,15 +487,11 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mAdmin token:[0m       eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m          5
   [38;2;10;143;176mConfig:[0m            osapi.yaml
+  [38;2;10;143;176mHosts:[0m             updated:2
   [38;2;10;143;176mRemoved binaries:[0m  osapi-v0.9.0-linux-amd64
 
-[1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
-  192.0.2.10  nats, controller, agent  updated
-  192.0.2.11  agent                    updated
-
-[1;38;2;255;209;0mBinaries (1):[0m
-  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED                [0m[38;2;176;143;0mBUILD KEY[0m
+[1;38;2;255;0;255mBinaries (1):[0m
+  [38;2;176;48;176mPLATFORM     [0m[38;2;176;48;176mSOURCE                [0m[38;2;176;48;176mVERIFIED                [0m[38;2;176;48;176mBUILD KEY[0m
   linux/amd64  /usr/local/bin/osapi  not a verified release  not signed
 ```
 
@@ -480,6 +503,9 @@ With `--json`, the command prints:
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 5,
   "config": "osapi.yaml",
+  "state_counts": {
+    "updated": 2
+  },
   "hosts": [
     {
       "address": "192.0.2.10",

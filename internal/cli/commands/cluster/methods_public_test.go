@@ -63,6 +63,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	// The groups own the defaults of the config, which config.Load checks.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
@@ -974,6 +975,12 @@ func (s *MethodsPublicTestSuite) TestApply() {
 	var gets []string
 	// opened and closed count the SSH agents of a row that counts them.
 	var opened, closed int
+	// lines are the plain lines of the live view of a row that shows it.
+	var lines bytes.Buffer
+	live := func(d *cluster.Deps) {
+		lines.Reset()
+		d.Live = func(title string) *cli.Live { return cli.NewLive(&lines, title, false) }
+	}
 	record := func(d *cluster.Deps) {
 		gets = nil
 		get := d.Get
@@ -1105,6 +1112,52 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(string(data), "the join failed")
 				s.NotContains(string(data), adminToken)
 				s.NotContains(string(data), "token=t")
+			},
+		},
+		{
+			name: "the live view shows each phase of the run, and each host in it",
+			edit: live,
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("check: running\n"+
+					"check: done\n"+
+					"connect: running, 2 hosts\n"+
+					"connect: 192.0.2.10 connected\n"+
+					"connect: 192.0.2.11 connected\n"+
+					"connect: done\n"+
+					"install: running, 2 hosts\n"+
+					"install: 192.0.2.10 running\n"+
+					"install: 192.0.2.10 installed\n"+
+					"install: 192.0.2.11 running\n"+
+					"install: 192.0.2.11 installed\n"+
+					"install: done\n"+
+					"spec: running\n"+
+					"spec: done\n"+
+					"wait: running, 2 hosts\n"+
+					"wait: 192.0.2.10 done\n"+
+					"wait: 192.0.2.11 done\n"+
+					"wait: done\n", lines.String())
+			},
+		},
+		{
+			name: "when a phase fails, the live view shows it failed with the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"--join -": {Code: 1, Stderr: []byte("the join failed")},
+			}}},
+			edit: live,
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the join failed")
+				s.Contains(lines.String(), "install: 192.0.2.11 running\ninstall: failed: ")
+				s.Contains(lines.String(), "the join failed")
+			},
+		},
+		{
+			name: "the output counts the hosts in each state, and names only those that need attention",
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[cluster.HostState]int{cluster.HostInstalled: 2}, out.StateCounts)
+				s.Empty(out.Attention)
+				s.Len(out.Hosts, 2)
 			},
 		},
 		{

@@ -129,6 +129,14 @@ osapi cluster apply --file osapi-cluster.yaml --json
 osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge on each host
 ```
 
+While apply runs, it shows its phases: `check`, `connect`, `install`, `spec`,
+`wait`, and `ready` with `--wait`. With `--json` it prints one JSON object on
+its own line for each event, then its result on the last line. An event has
+`event` (`phase`, `host` or `rollout`), `time`, `phase` and `state`, and `host`,
+`error`, `hosts`, `batch`, `batches` and `gate` when they apply. Read the result
+with `tail -n 1`. The result has `state_counts`, the count of the hosts in each
+state, `hosts`, each host, and `attention`, each host with an `error`.
+
 At its end, apply waits until the Cluster reconciler is done on each host that
 stays, at the revision of the spec that it wrote. `revision` of the result of a
 host in `osapi client reconciler get --name cluster --json` is the one that the

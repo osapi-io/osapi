@@ -38,12 +38,19 @@ type ApplyInput struct {
 // token, the config of the CLI that has both, and what the command did on each
 // host.
 type ApplyOutput struct {
-	_        struct{}     `title:"Cluster"`
-	URL      string       `                json:"url"      label:"URL"`
-	Token    string       `                json:"token"    label:"Admin token"`
-	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote, or of the spec of the controller when it was the same."`
-	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
-	Hosts    []HostResult `                json:"hosts"`
+	_        struct{} `title:"Cluster"`
+	URL      string   `                json:"url"      label:"URL"`
+	Token    string   `                json:"token"    label:"Admin token"`
+	Revision int      `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote, or of the spec of the controller when it was the same."`
+	Config   string   `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
+	// StateCounts is the count of the hosts of the file in each state.
+	StateCounts map[HostState]int `json:"state_counts" label:"Hosts" doc:"The count of the hosts of the file in each state."`
+	// Hosts is each host of the file, with what the run did on it. Only
+	// --json shows the list: a person reads the counts and Attention.
+	Hosts []HostResult `json:"hosts" render:"-"`
+	// Attention is each host of Hosts with an error: a late host, a failed
+	// or held host of the rollout, or an agent that is not Ready.
+	Attention []HostResult `json:"attention,omitempty" label:"Hosts that need attention" doc:"Each host with an error: late, failed or held in the rollout, or with an agent that is not Ready. The error tells what to do."`
 	// Binaries are the binaries that the run installed, by platform.
 	Binaries []BinaryResult `json:"binaries"`
 	// Dropped are the hosts that the spec had and that the file does not

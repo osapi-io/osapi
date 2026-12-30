@@ -38,6 +38,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
@@ -60,6 +61,26 @@ const binary = "/usr/local/bin/osapi"
 
 // adminSubject is the subject of the admin token that the command makes.
 const adminSubject = "osapi-cluster-apply"
+
+// The phases of apply and of status, as the live view names them.
+const (
+	// phaseCheck reads the cluster file and checks it.
+	phaseCheck = "check"
+	// phaseConnect connects to each host over SSH.
+	phaseConnect = "connect"
+	// phaseInstall copies the build to each host and runs its install.
+	phaseInstall = "install"
+	// phaseSpec uploads the binaries, writes the Cluster spec, the labels and
+	// the config of the CLI.
+	phaseSpec = "spec"
+	// phaseWait waits for the Cluster reconciler and the rollout.
+	phaseWait = "wait"
+	// phaseReady waits for the agents to be Ready.
+	phaseReady = "ready"
+)
+
+// connected is the state of a host that the run reached over SSH.
+const connected = "connected"
 
 // Apply installs osapi on each host of the cluster file, over SSH: osapi
 // install --url on the host of NATS and the controller, and osapi install
@@ -88,17 +109,23 @@ func Apply(
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
 	defer func() { err = opspan.End(span, err) }()
+	live := d.live("Cluster apply")
+	defer func() {
+		live.End(err)
+		out.tally()
+	}()
+	live.Start(phaseCheck, 0)
 
 	path := cmp.Or(in.File, filepath.Join(filepath.Dir(d.File()), defaultFile))
 	f, err := Load(ctx, d.FS, path)
 	if err != nil {
 		return ApplyOutput{}, err
 	}
-	cli := filepath.Join(filepath.Dir(path), clientFile)
-	if err := checkClient(d.FS, path, cli); err != nil {
+	clientPath := filepath.Join(filepath.Dir(path), clientFile)
+	if err := checkClient(d.FS, path, clientPath); err != nil {
 		return ApplyOutput{}, err
 	}
-	stored, err := checkStored(ctx, d, f, cli)
+	stored, err := checkStored(ctx, d, f, clientPath)
 	if err != nil {
 		return ApplyOutput{}, err
 	}
@@ -117,6 +144,7 @@ func Apply(
 	out = ApplyOutput{URL: f.URL, Hosts: []HostResult{}}
 	order := f.ordered()
 	shells := map[string]Shell{}
+	live.Start(phaseConnect, f.Hosts.staying())
 	for _, h := range order {
 		if h.Remove {
 			continue
@@ -130,10 +158,12 @@ func Apply(
 			return out, err
 		}
 		shells[h.Address] = sh
+		live.Host(h.Address, connected, "")
 	}
 	if err := checkKeys(ctx, f, shells); err != nil {
 		return out, err
 	}
+	live.Start(phaseInstall, len(order))
 	st := newStore(d, f)
 	st.unsigned = in.AllowUnsigned
 	if !in.AllowUnsigned {
@@ -160,10 +190,12 @@ func Apply(
 		if h.Remove {
 			out.Hosts = append(out.Hosts,
 				HostResult{Address: h.Address, Roles: h.Roles, State: HostLeaving})
+			live.Host(h.Address, string(HostLeaving), "")
 
 			continue
 		}
 		sh := shells[h.Address]
+		live.Host(h.Address, cli.PhaseRunning, "")
 		state, err := apply(ctx, f, st, h, sh, controller, auth)
 		if err != nil {
 			return out, err
@@ -183,7 +215,7 @@ func Apply(
 					return out, err
 				}
 			}
-			token, err := adminToken(ctx, d, f.URL, cli, controller)
+			token, err := adminToken(ctx, d, f.URL, clientPath, controller)
 			if err != nil {
 				return out, err
 			}
@@ -200,7 +232,9 @@ func Apply(
 		}
 		hosts = append(hosts, joined{Host: h, sh: sh})
 		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
+		live.Host(h.Address, string(state), "")
 	}
+	live.Start(phaseSpec, 0)
 	keep := m.binaries
 	for p := range st.sums {
 		keep = append(keep, objectName(d.Version, p))
@@ -220,22 +254,25 @@ func Apply(
 	for i, h := range out.Hosts {
 		if h.State == HostUnchanged && slices.Contains(relabeled, h.Address) {
 			out.Hosts[i].State = HostUpdated
+			live.Host(h.Address, string(HostUpdated), "")
 		}
 	}
 	out.Binaries = st.results()
-	// This computer is a host of the file, and the run installed its agent: cli
-	// is the config of that agent now, and the output has the token.
-	if !agentIn(d.FS, filepath.Dir(cli)) {
-		if err := writeClient(ctx, d.FS, cli, f.URL, controller.pin, out.Token); err != nil {
+	// This computer is a host of the file, and the run installed its agent:
+	// clientPath is the config of that agent now, and the output has the token.
+	if !agentIn(d.FS, filepath.Dir(clientPath)) {
+		if err := writeClient(ctx, d.FS, clientPath, f.URL, controller.pin, out.Token); err != nil {
 			return out, err
 		}
-		out.Config = cli
+		out.Config = clientPath
 	}
-	err = waitHosts(ctx, c, &out)
+	live.Start(phaseWait, f.Hosts.staying())
+	err = waitHosts(ctx, c, &out, live)
 	if err == nil && in.Wait {
 		//nolint:errcheck // the rule go_duration of the input refused another value
 		timeout, _ := time.ParseDuration(in.WaitTimeout)
-		err = waitReady(ctx, c, &out, timeout)
+		live.Start(phaseReady, f.Hosts.staying())
+		err = waitReady(ctx, c, &out, timeout, live)
 	}
 
 	return out, err

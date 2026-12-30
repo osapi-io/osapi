@@ -31,6 +31,7 @@ import (
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
@@ -94,6 +95,21 @@ type Deps struct {
 	// Tracer starts the tracer of the service name, and returns what stops
 	// it.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
+	// Live is the live view of the command title, which shows its phases,
+	// its hosts and its rollout while it runs: cli.NewLive on the standard
+	// output, in production. With none, the command shows only its output.
+	Live func(title string) *cli.Live
+}
+
+// live is the live view of the command title, or nil with no Live.
+func (d Deps) live(
+	title string,
+) *cli.Live {
+	if d.Live == nil {
+		return nil
+	}
+
+	return d.Live(title)
 }
 
 // Shell is one connection to a host over SSH. *sshexec.Client is one.

@@ -21,6 +21,7 @@
 package cluster_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -35,6 +36,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -131,11 +133,17 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 		// wantRollout is the rollout of the output.
 		wantRollout *cluster.RolloutResult
 		wantErr     error
+		// wantLines are the plain lines of the live view, when the row
+		// checks them.
+		wantLines string
 	}{
 		{
 			name:      "when each host that stays is done at the revision or a later one, it ends",
 			answers:   []results{{"web-01": done, "web-02": at("done", 4, "")}},
 			wantReads: 1,
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 done\n",
 		},
 		{
 			name: "when a host is done later, it waits for it",
@@ -164,6 +172,9 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				"192.0.2.11": "the registry has no admitted agent for it",
 			},
 			wantErr: command.Fail(),
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 late: the fix failed on web-01\n" +
+				"wait: 192.0.2.11 late: the registry has no admitted agent for it\n",
 		},
 		{
 			name: "when another host gets there, the 5 minutes start again",
@@ -186,6 +197,9 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			wantReads: 1,
 			wantLate:  map[string]string{"192.0.2.11": "no such behavior"},
 			wantErr:   command.Fail(),
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 failed: no such behavior\n",
 		},
 		{
 			name: "when a late host is ended at an earlier revision, it waits for it",
@@ -250,6 +264,10 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				Revision: 3, State: "waiting", Gate: "3-2", MaxFailures: 1,
 				Next: "osapi client cluster rollout approve --id 3-2",
 			},
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 waiting\n" +
+				"wait: rollout waiting, batch 1 of 1, gate 3-2\n",
 		},
 		{
 			name:    "when the rollout runs, it waits for the hosts of the plan",
@@ -280,6 +298,10 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				Next: "osapi client cluster rollout resume --revision 3",
 			},
 			wantErr: command.Fail(),
+			wantLines: "wait: running, 2 hosts\n" +
+				"wait: 192.0.2.10 done\n" +
+				"wait: 192.0.2.11 failed: the job timed out\n" +
+				"wait: rollout stopped, batch 1 of 1\n",
 		},
 		{
 			name:    "when a held host ends the rollout, the run passes and names the resume",
@@ -390,7 +412,11 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 				{Address: "192.0.2.12", State: cluster.HostLeaving},
 			}}
 
-			err := cluster.WaitHosts(ctx, client.New(srv.URL, "token"), &out)
+			var lines bytes.Buffer
+			live := cli.NewLive(&lines, "Cluster apply", false)
+			live.Start("wait", 2)
+
+			err := cluster.WaitHosts(ctx, client.New(srv.URL, "token"), &out, live)
 
 			s.ErrorIs(err, tc.wantErr)
 			s.Equal(tc.wantReads, reads)
@@ -405,6 +431,9 @@ func (s *WaitPublicTestSuite) TestWaitHosts() {
 			wait := s.span("cluster.wait")
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.revision", 3))
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.late", len(tc.wantLate)))
+			if tc.wantLines != "" {
+				s.Equal(tc.wantLines, lines.String())
+			}
 		})
 	}
 }
@@ -442,15 +471,15 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 		down int
 		// stop ends the context before the first read.
 		stop bool
-		// validateFunc gets the output, how many times the list was read, and
-		// the error. The clock of the test goes one minute at each look, so 5
-		// minutes are 5 reads.
-		validateFunc func(out cluster.ApplyOutput, reads int, err error)
+		// validateFunc gets the output, how many times the list was read, the
+		// error, and the plain lines of the live view. The clock of the test
+		// goes one minute at each look, so 5 minutes are 5 reads.
+		validateFunc func(out cluster.ApplyOutput, reads int, err error, lines string)
 	}{
 		{
 			name:    "when the agent of each host that stays is Ready, it ends",
 			answers: []agents{{"web-01": ready, "web-02": ready}},
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.NoError(err)
 				s.Equal(1, reads)
 				s.Empty(lateOf(out))
@@ -462,17 +491,21 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 				{"web-01": ready, "web-02": types.AgentPending},
 				{"web-01": ready, "web-02": ready},
 			},
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, lines string) {
 				s.NoError(err)
 				s.Equal(2, reads)
 				s.Empty(lateOf(out))
+				s.Equal("ready: running, 2 hosts\n"+
+					"ready: 192.0.2.10 ready\n"+
+					"ready: 192.0.2.11 waiting: its agent is Pending, not Ready\n"+
+					"ready: 192.0.2.11 ready\n", lines)
 			},
 		},
 		{
 			name:    "when a read of the spec fails, it reads again",
 			answers: []agents{{"web-01": ready, "web-02": ready}},
 			down:    1,
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.NoError(err)
 				s.Equal(1, reads)
 				s.Empty(lateOf(out))
@@ -481,7 +514,7 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 		{
 			name:    "when an agent is not Ready after the timeout, each late host has its reason",
 			answers: []agents{{"web-01": types.AgentDraining}},
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.ErrorIs(err, command.Fail())
 				s.Equal(5, reads)
 				s.Equal(map[string]string{
@@ -493,7 +526,7 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 		{
 			name:    "when the controller stops to answer, the reasons are those of the last answer",
 			answers: []agents{{"web-01": ready, "web-02": types.AgentCordoned}, nil},
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.ErrorIs(err, command.Fail())
 				s.Equal(5, reads)
 				s.Equal(map[string]string{"192.0.2.11": "its agent is Cordoned, not Ready"},
@@ -503,7 +536,7 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 		{
 			name:    "when the controller never answers, each host that stays has the error of the read",
 			answers: []agents{nil},
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.ErrorIs(err, command.Fail())
 				s.Equal(5, reads)
 				s.Equal(map[string]string{
@@ -516,7 +549,7 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 			name:    "when the context ends, it is the error",
 			answers: []agents{nil},
 			stop:    true,
-			validateFunc: func(out cluster.ApplyOutput, reads int, err error) {
+			validateFunc: func(out cluster.ApplyOutput, reads int, err error, _ string) {
 				s.ErrorIs(err, context.Canceled)
 				s.Zero(reads)
 				s.Empty(lateOf(out))
@@ -581,9 +614,13 @@ func (s *WaitPublicTestSuite) TestWaitReady() {
 				{Address: "192.0.2.12", State: cluster.HostLeaving},
 			}}
 
-			err := cluster.WaitReady(ctx, client.New(srv.URL, "token"), &out, 5*time.Minute)
+			var lines bytes.Buffer
+			live := cli.NewLive(&lines, "Cluster apply", false)
+			live.Start("ready", 2)
 
-			tc.validateFunc(out, reads, err)
+			err := cluster.WaitReady(ctx, client.New(srv.URL, "token"), &out, 5*time.Minute, live)
+
+			tc.validateFunc(out, reads, err, lines.String())
 			wait := s.span("cluster.wait.ready")
 			s.Contains(wait.Attributes(), attribute.String("osapi.timeout", "5m0s"))
 			s.Contains(wait.Attributes(), attribute.Int("osapi.cluster.late", len(lateOf(out))))

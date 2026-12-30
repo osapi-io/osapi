@@ -243,6 +243,18 @@ func (hs Hosts) with(
 	return Host{}
 }
 
+// staying is the count of the hosts of hs with no remove.
+func (hs Hosts) staying() int {
+	n := 0
+	for _, h := range hs {
+		if !h.Remove {
+			n++
+		}
+	}
+
+	return n
+}
+
 // has reports whether h has the role r.
 func (h Host) has(
 	r Role,

@@ -201,6 +201,14 @@ var Group = command.Register(command.Define(
 			"default, it ends with exit code 1, and each host whose agent is not\n"+
 			"Ready has the reason in error: the state of its agent, or that the list\n"+
 			"has no agent with its machine ID.\n"+
+			"While it runs, it shows each phase: check, connect, install, spec,\n"+
+			"wait and, with --wait, ready. On a terminal the view updates in place,\n"+
+			"with the count of the hosts in each state, the batch and the gate of a\n"+
+			"rollout, and each host that failed, is held or is late. Off a\n"+
+			"terminal, or with NO_COLOR, it prints one line for each event. With\n"+
+			"--json it prints one JSON object for each event, then the result. The\n"+
+			"output counts the hosts in each state, and lists only the hosts that\n"+
+			"need attention. Each host is in hosts of --json.\n"+
 			"The run keeps its audit entry, cluster.apply with the user of this\n"+
 			"computer, its name, the version, the hosts and the result, in\n"+
 			"osapi-cluster.audit beside the osapi config file. It gives the entry to\n"+

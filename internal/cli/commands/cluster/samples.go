@@ -60,7 +60,7 @@ var sampleInvalid = ValidateOutput{
 }
 
 // The sample outputs of the examples, which the docs pages show.
-var sampleApply = ApplyOutput{
+var sampleApply = tallied(ApplyOutput{
 	URL:      "https://ops.example.com",
 	Token:    "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
 	Revision: 1,
@@ -76,11 +76,11 @@ var sampleApply = ApplyOutput{
 		{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
 		{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true},
 	},
-}
+})
 
 // sampleSame is the output of a second run of the same file and build, which
 // changed no host and no spec.
-var sampleSame = ApplyOutput{
+var sampleSame = tallied(ApplyOutput{
 	URL:      sampleApply.URL,
 	Token:    sampleApply.Token,
 	Revision: 1,
@@ -90,11 +90,11 @@ var sampleSame = ApplyOutput{
 		{Address: sampleAgent, State: HostUnchanged, Roles: []Role{RoleAgent}},
 	},
 	Binaries: sampleApply.Binaries[:1],
-}
+})
 
 // sampleDrop is the output of a run whose file has a host with remove, and
 // no longer has a host that the controller admits.
-var sampleDrop = ApplyOutput{
+var sampleDrop = tallied(ApplyOutput{
 	URL:      sampleApply.URL,
 	Token:    sampleApply.Token,
 	Revision: 2,
@@ -110,10 +110,10 @@ var sampleDrop = ApplyOutput{
 		Line: "- {address: 192.0.2.12, machine_id: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, " +
 			"roles: [agent], remove: true}",
 	}},
-}
+})
 
 // sampleLate is the output of a run that ended its wait with a late host.
-var sampleLate = ApplyOutput{
+var sampleLate = tallied(ApplyOutput{
 	URL:      sampleApply.URL,
 	Token:    sampleApply.Token,
 	Revision: 3,
@@ -126,11 +126,11 @@ var sampleLate = ApplyOutput{
 		},
 	},
 	Binaries: sampleApply.Binaries[:1],
-}
+})
 
 // sampleNotReady is the output of a run with --wait whose agent did not get
 // Ready.
-var sampleNotReady = ApplyOutput{
+var sampleNotReady = tallied(ApplyOutput{
 	URL:      sampleApply.URL,
 	Token:    sampleApply.Token,
 	Revision: 4,
@@ -143,11 +143,11 @@ var sampleNotReady = ApplyOutput{
 		},
 	},
 	Binaries: sampleApply.Binaries[:1],
-}
+})
 
 // sampleUpgrade is the output of a run of a new build, which removed the
 // binary of a build that the Cluster spec on the controller did not name.
-var sampleUpgrade = ApplyOutput{
+var sampleUpgrade = tallied(ApplyOutput{
 	URL:      sampleApply.URL,
 	Token:    sampleApply.Token,
 	Revision: 5,
@@ -158,6 +158,16 @@ var sampleUpgrade = ApplyOutput{
 	},
 	Binaries: sampleApply.Binaries[:1],
 	Removed:  []string{"osapi-v0.9.0-linux-amd64"},
+})
+
+// tallied is o with the count of its hosts in each state, and the hosts that
+// need attention, as apply gives them at its end.
+func tallied(
+	o ApplyOutput,
+) ApplyOutput {
+	o.tally()
+
+	return o
 }
 
 // sampleReset is the output of the example of reset.
