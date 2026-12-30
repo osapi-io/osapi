@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 )
 
@@ -558,6 +559,48 @@ func (s *LoadPublicTestSuite) TestDecode() {
 				s.Error(err)
 			},
 		},
+		{
+			name: "when the data has a map of resources, each component has its map, with the directives in lower case",
+			data: "agent: {resources: {systemd: {MemoryHigh: 512M}}, broker: {resources: {systemd: {TasksMax: 64}}}}\n" +
+				"controller: {resources: {systemd: {CPUWeight: 50}}}\n" +
+				"nats: {resources: {systemd: {IOWeight: 200}, gomemlimit_percent: 80}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(initsys.Directives{"memoryhigh": "512M"}, c.Agent.Resources.Systemd)
+				s.Equal(initsys.Directives{"tasksmax": 64}, c.Agent.Broker.Resources.Systemd)
+				s.Equal(initsys.Directives{"cpuweight": 50}, c.Controller.Resources.Systemd)
+				s.Equal(initsys.Directives{"ioweight": 200}, c.NATS.Resources.Systemd)
+				s.Equal(80, c.NATS.Resources.GOMEMLimitPercent)
+				s.Equal(90, c.Agent.Resources.GOMEMLimitPercent)
+			},
+		},
+		{
+			name: "when the data has no map of resources, each map is empty",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Empty(c.Agent.Resources.Systemd)
+				s.Empty(c.Agent.Broker.Resources.Systemd)
+				s.Empty(c.Controller.Resources.Systemd)
+				s.Empty(c.NATS.Resources.Systemd)
+			},
+		},
+		{
+			name: "when the data has no caps of NATS, the pending bytes are 64 MiB and NATS sizes the store",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(64<<20, c.NATS.Server.MaxPending)
+				s.Zero(c.NATS.Server.JetStream.MaxFileStore)
+			},
+		},
+		{
+			name: "when the data caps NATS, it has the caps",
+			data: "nats: {server: {max_pending: 16777216, jetstream: {max_file_store: 2147483648}}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(16<<20, c.NATS.Server.MaxPending)
+				s.Equal(2<<30, c.NATS.Server.JetStream.MaxFileStore)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -622,6 +665,46 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			name: "when the data has a key that osapi does not have, it is a problem of the rule key",
 			data: "agent: {nosuchkey: 1}\n",
 			want: []config.Problem{{Rule: config.RuleKey, Key: "agent.nosuchkey"}},
+		},
+		{
+			name: "when each map of resources has resource directives of their types there are no problems",
+			data: "agent: {resources: {systemd: {MemoryHigh: 512M, CPUWeight: 100}}, " +
+				"broker: {resources: {systemd: {TasksMax: infinity}}}}\n" +
+				"nats: {resources: {systemd: {MemoryMax: 50%}}}\n",
+		},
+		{
+			name: "when a map of resources has a directive that is not a resource directive it is a problem with its key",
+			data: "controller: {resources: {systemd: {ExecStart: /bin/sh}}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "controller.resources.systemd"},
+			},
+		},
+		{
+			name: "when a value of the map of the broker is not of the type of its directive it is a problem with its key",
+			data: "agent: {broker: {resources: {systemd: {CPUWeight: 0}}}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "agent.broker.resources.systemd"},
+			},
+		},
+		{
+			name: "when a value of a map of resources has a line break it is a problem with its key",
+			data: "nats: {resources: {systemd: {MemoryHigh: \"1G\\nUser=root\"}}}\n",
+			want: []config.Problem{{Rule: config.RuleValue, Key: "nats.resources.systemd"}},
+		},
+		{
+			name: "when the pending bytes or the store of NATS are under 0, each is a problem with its key",
+			data: "nats: {server: {max_pending: -1, jetstream: {max_file_store: -1}}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "nats.server.jetstream.max_file_store"},
+				{Rule: config.RuleValue, Key: "nats.server.max_pending"},
+			},
+		},
+		{
+			name: "when the percent of GOMEMLIMIT is over 100 it is a problem with its key",
+			data: "agent: {resources: {gomemlimit_percent: 101}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "agent.resources.gomemlimit_percent"},
+			},
 		},
 	}
 

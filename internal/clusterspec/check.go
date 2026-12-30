@@ -442,6 +442,10 @@ func keyIssues(
 		case k.Secret:
 		case err != nil:
 			add(n, "is not of the type "+k.Type)
+		case problemOf(value) != "":
+			// A value whose type says what is wrong, such as a map of
+			// resource directives, tells it.
+			add(n, "breaks a rule: "+problemOf(value))
 		case k.Validate != "" && v.Var(value, k.Validate) != nil:
 			add(n, "breaks the rule "+k.Validate)
 		}
@@ -503,4 +507,16 @@ func keysByName() map[string]config.Key {
 	}
 
 	return keys
+}
+
+// problemOf is what the type of v says is wrong with v, or "" for a value
+// whose type does not say, such as a text.
+func problemOf(
+	v any,
+) string {
+	if p, ok := v.(interface{ Problem() string }); ok {
+		return p.Problem()
+	}
+
+	return ""
 }

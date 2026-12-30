@@ -68,7 +68,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Runs journalctl --output=json --reverse: the newest 1001 entries, newest "+
 			"first, of one unit when unit says, since a time when since says, and at a "+
 			"priority or above when priority says. The limit keeps the newest of them, "+
-			"100 when it is not set. A priority is its name, such as err or info. The "+
+			"100 when it is not set. A priority is its name, such as err or info. For a unit "+
+			"of osapi on systemd 245 or later, it also reads the namespace osapi of the "+
+			"journal, where the components of osapi log. The "+
 			"hand-written log domain read the Debian family only; this reads each Linux "+
 			"host that has journald.").
 		Example("The newest entries", ListInput{}, []Entry{nginxEntry, sshdEntry},

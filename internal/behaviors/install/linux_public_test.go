@@ -32,6 +32,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -43,6 +44,7 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
@@ -63,6 +65,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -146,6 +149,8 @@ type host struct {
 	failAgain map[string]error
 	// ping is the range of ping that the host has.
 	ping string
+	// show is what systemctl show prints for each unit.
+	show map[string]string
 	// state is the state of each service.
 	state string
 	// enabled is whether each service starts at boot.
@@ -203,7 +208,11 @@ type (
 		// policy, when set, replaces the SELinux module of osapi.
 		policy func() (string, error)
 		// specsErr, when set, is the error of the collectors of the binary.
-		specsErr     error
+		specsErr error
+		// facts, when set, replaces the facts of a limit of SetupTest.
+		facts func()
+		// spansFunc, when set, gets the spans that the install ended.
+		spansFunc    func(spans []sdktrace.ReadOnlySpan)
 		in           install.UpdateInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -447,6 +456,12 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.Lchown(path, 0, 999))
 	}
 
+	// The state of each component, which the install makes with the
+	// directory behavior and writes the limits of its unit in.
+	for _, dir := range []string{install.AgentDir, install.NATSStoreDir, install.ControllerDir} {
+		s.Require().NoError(fs.MkdirAll(dir, 0o755))
+	}
+
 	exec := hostmocks.NewMockExec(ctrl)
 	exec.EXPECT().RunCmd(gomock.Any(), "semodule", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
@@ -459,6 +474,22 @@ func (s *LinuxPublicTestSuite) provider(
 	exec.EXPECT().RunCmd(gomock.Any(), "systemd-run", gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("systemd-run", strings.Join(args, " "))
+		})
+	exec.EXPECT().RunCmd(gomock.Any(), "systemctl", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("systemctl", strings.Join(args, " "))
+		})
+	exec.EXPECT().RunCmd(gomock.Any(), "systemd-analyze", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			for _, a := range args[1:] {
+				*got = append(*got, "systemd-analyze.unit:"+filepath.Base(a))
+			}
+
+			return "refused", call("systemd-analyze", args[0])
+		})
+	exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) ([]byte, error) {
+			return []byte(h.show[args[1]]), call("systemctl.show", args[1])
 		})
 	if h.apparmor != "" {
 		s.Require().NoError(fs.MkdirAll("/sys/module/apparmor/parameters", 0o755))
@@ -580,6 +611,8 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 		return []byte("cred"), nil
 	})
 	install.SetExecutable(func() (string, error) { return bin, nil })
+	// A host with 8 GiB, on cgroup v2 with each controller of a limit.
+	install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory", "pids"}, 255, nil)
 }
 
 // build is a reader of the build info of a binary whose main package is main,
@@ -618,6 +651,21 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	signs := memfs.New()
 	// big is a binary over the 1 MiB that the guard of a step reads.
 	big := strings.Repeat("a", 1<<20+1)
+	// limited is a host whose configs set the maps of resources, unlimited
+	// one whose configs set none, and readOnly one where the limits of NATS
+	// are a directory, so they do not write.
+	limited, unlimited, readOnly, noTmp := memfs.New(), memfs.New(), memfs.New(), memfs.New()
+	// noTmp has a directory where systemd-analyze verify writes a unit.
+	s.Require().NoError(noTmp.MkdirAll(install.StateDir+"/osapi.slice/x", 0o755))
+	s.Require().NoError(readOnly.MkdirAll(initsys.NATSLimits+"/x", 0o755))
+	deployedLimits, deployedNoGo, deployedOld := map[string]string{}, map[string]string{}, map[string]string{}
+	componentSlice, workSlice := "/etc/systemd/system/osapi.slice", "/etc/systemd/system/osapi-work.slice"
+	natsLimitYAML := "nats: {resources: {systemd: {MemoryHigh: 512M}}}\n"
+	limitedFiles := withMap(withMap(withMap(natsReady, install.NATSConfig, natsLimitYAML),
+		install.ControllerConfig, "controller: {resources: {systemd: {CPUWeight: 100}}}\n"),
+		install.AgentConfig, "agent: {join: \"tls://nats.example.com:4222?token=t\", "+
+			"resources: {systemd: {MemoryHigh: 50%, IOWeight: 200}}, "+
+			"broker: {resources: {systemd: {TasksMax: 64}}}}\n")
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -2364,6 +2412,272 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.ErrorContains(err, "invalid syntax")
 			},
 		},
+		{
+			name: "when the configs set maps of resources, each unit has its directives in its slice, " +
+				"systemd-analyze verify takes them first, and the install reads each back after the restart",
+			host: host{
+				fs: limited, files: limitedFiles, ping: "0 2147483647", deployed: deployedLimits,
+				changed: map[string]bool{"file.deploy:" + componentSlice: true},
+				show: map[string]string{
+					"osapi-nats.service":       "MemoryHigh=536870912\n",
+					"osapi-controller.service": "CPUWeight=50\n",
+					"osapi-agent.service":      "IOWeight=200\nMemoryHigh=4294967296\n",
+					"osapi-work.slice":         "TasksMax=64\n",
+				},
+			},
+			facts: func() {
+				install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory"}, 255, nil)
+			},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				names := map[string][]attribute.KeyValue{}
+				for _, sp := range spans {
+					names[sp.Name()] = append(names[sp.Name()], sp.Attributes()...)
+				}
+				s.Contains(names["install.verify"], attribute.StringSlice("osapi.install.units",
+					[]string{
+						"osapi.slice", "osapi-work.slice", "osapi-privileged.socket",
+						"osapi-privileged@.service", "osapi-rescue-boot.service",
+						"osapi-rescue@.service", "osapi-netplan-check@.service",
+						"osapi-agent.service",
+					}))
+				s.Contains(names["install.readback"], attribute.Int("osapi.install.limits", 5))
+				s.Contains(
+					names["install.readback"],
+					attribute.Int("osapi.install.limits_differ", 2),
+				)
+			},
+			in: install.UpdateInput{Components: all, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(deployedLimits["unit:nats"], "\nSlice=osapi.slice\nMemoryHigh=512M\n"+
+					"LogNamespace=osapi\nEnvironment=GOMEMLIMIT=483183820\n\n[Install]")
+				s.Contains(deployedLimits["unit:controller"],
+					"\nSlice=osapi.slice\nCPUWeight=100\nLogNamespace=osapi\n\n")
+				s.Contains(
+					deployedLimits["unit:signer"],
+					"\nSlice=osapi.slice\nLogNamespace=osapi\n\n",
+				)
+				s.Contains(deployedLimits["unit:agent"], "\nSlice=osapi.slice\nIOWeight=200\n"+
+					"MemoryHigh=50%\nLogNamespace=osapi\nEnvironment=GOMEMLIMIT=3865470566\n\n")
+				s.Contains(deployedLimits["unit:rescue-boot"], "\nSlice=osapi.slice\n")
+				s.NotContains(deployedLimits["unit:rescue-boot"], "LogNamespace")
+				s.Contains(deployedLimits["unit:privileged@"], "\nSlice=osapi-work.slice\n")
+				s.Equal(
+					"# Written by osapi install.\n[Unit]\nDescription=osapi components\n\n[Slice]\n",
+					deployedLimits[componentSlice],
+				)
+				s.Equal("# Written by osapi install.\n[Unit]\n"+
+					"Description=osapi calls and steps of the root broker\n\n[Slice]\nTasksMax=64\n",
+					deployedLimits[workSlice])
+				s.has(
+					got,
+					"systemd-analyze:verify",
+					"systemd-analyze.unit:osapi-privileged.socket",
+					"systemd-analyze.unit:osapi-privileged@.service",
+					"file.deploy:"+componentSlice,
+					"systemctl:daemon-reload",
+					"unit.create:nats",
+					"systemctl.show:osapi-nats.service",
+					"systemctl.show:osapi-agent.service",
+					"systemctl.show:osapi-work.slice",
+				)
+				s.Less(slices.Index([]string(*got), "systemd-analyze:verify"),
+					slices.Index([]string(*got), "unit.create:agent"))
+				s.Equal([]install.Limit{
+					{
+						Unit:      "osapi-nats.service",
+						Directive: "MemoryHigh",
+						Set:       "512M",
+						Read:      "536870912",
+					},
+					{
+						Unit:      "osapi-controller.service",
+						Directive: "CPUWeight",
+						Set:       "100",
+						Read:      "50",
+						Differs:   "set 100, read 50",
+					},
+					{Unit: "osapi-agent.service", Directive: "IOWeight", Set: "200", Read: "200"},
+					{
+						Unit: "osapi-agent.service", Directive: "MemoryHigh", Set: "50%",
+						Read: "4294967296",
+					},
+					{
+						Unit: "osapi-work.slice", Directive: "TasksMax", Set: "64", Read: "64",
+						Differs: "the host has no pids controller",
+					},
+				}, r.Limits)
+				data, err := limited.ReadFile(initsys.AgentLimits)
+				s.Require().NoError(err)
+				s.JSONEq(
+					`[{"unit":"osapi-agent.service","directive":"IOWeight","set":"200","read":"200"},`+
+						`{"unit":"osapi-agent.service","directive":"MemoryHigh","set":"50%","read":"4294967296"},`+
+						`{"unit":"osapi-work.slice","directive":"TasksMax","set":"64","read":"64",`+
+						`"differs":"the host has no pids controller"}]`,
+					string(data),
+				)
+				data, err = limited.ReadFile(initsys.NATSLimits)
+				s.Require().NoError(err)
+				s.JSONEq(`[{"unit":"osapi-nats.service","directive":"MemoryHigh","set":"512M",`+
+					`"read":"536870912"}]`, string(data))
+			},
+		},
+		{
+			name: "when the configs set no map of resources, the install verifies the units, reads back " +
+				"nothing, and the limits of each component are empty",
+			host: host{fs: unlimited, files: withConfig, ping: "0 2147483647"},
+			in:   install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Empty(r.Limits)
+				s.Contains(*got, "systemd-analyze:verify")
+				s.NotContains(*got, "systemctl.show:osapi-agent.service")
+				data, err := unlimited.ReadFile(initsys.AgentLimits)
+				s.Require().NoError(err)
+				s.JSONEq(`[]`, string(data))
+			},
+		},
+		{
+			name: "when systemd-analyze verify refuses a unit, the install fails and writes no unit of it",
+			host: host{
+				files: withMap(natsReady, install.NATSConfig, natsLimitYAML),
+				fail:  map[string]error{"systemd-analyze": errBoom},
+			},
+			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(
+					err,
+					"systemd-analyze verify refuses the units osapi.slice, osapi-nats.service",
+				)
+				s.ErrorContains(err, "refused")
+				s.NotContains(*got, "unit.create:nats")
+				s.NotContains(*got, "file.deploy:"+install.NATSConfig)
+			},
+		},
+		{
+			name: "when a map of a config of the host breaks a rule, the install fails before it writes a unit",
+			host: host{files: withMap(natsReady, install.NATSConfig,
+				"nats: {resources: {systemd: {ExecStart: /bin/sh}}}\n")},
+			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				// viper reads each key in lower case.
+				s.ErrorContains(err, "nats.resources.systemd of /etc/osapi/nats.yaml: "+
+					"execstart is not a resource directive that osapi takes")
+				s.NotContains(*got, "unit.create:nats")
+			},
+		},
+		{
+			name: "when the map of the broker breaks a rule, the install fails before it writes a unit",
+			host: host{
+				ping: "0 2147483647",
+				files: map[string]string{install.AgentConfig: "agent: {join: " +
+					"\"tls://nats.example.com:4222?token=t\", broker: {resources: {systemd: {User: root}}}}\n"},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "agent.broker.resources.systemd of "+install.AgentConfig+
+					": user is not a resource directive that osapi takes")
+				s.NotContains(*got, "unit.create:agent")
+			},
+		},
+		{
+			name: "when MemoryHigh is a percent and the memory of the host does not read, the install fails",
+			host: host{files: withMap(natsReady, install.NATSConfig,
+				"nats: {resources: {systemd: {MemoryHigh: 50%}}}\n")},
+			facts: func() { install.SetHostFacts(0, "", nil, 0, errBoom) },
+			in:    install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "GOMEMLIMIT of osapi-nats.service")
+			},
+		},
+		{
+			name: "when gomemlimit_percent is 0, the unit has MemoryHigh and no GOMEMLIMIT",
+			host: host{
+				files: withMap(natsReady, install.NATSConfig, "nats: {resources: "+
+					"{systemd: {MemoryHigh: 1G}, gomemlimit_percent: 0}}\n"),
+				deployed: deployedNoGo,
+				show:     map[string]string{"osapi-nats.service": "MemoryHigh=1073741824\n"},
+			},
+			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(deployedNoGo["unit:nats"], "\nMemoryHigh=1G\nLogNamespace=osapi\n\n")
+				s.NotContains(deployedNoGo["unit:nats"], "GOMEMLIMIT")
+				s.Equal([]install.Limit{
+					{
+						Unit:      "osapi-nats.service",
+						Directive: "MemoryHigh",
+						Set:       "1G",
+						Read:      "1073741824",
+					},
+				}, r.Limits)
+			},
+		},
+		{
+			name: "when systemctl show fails, or systemd has no such directive, each directive says why it differs",
+			host: host{
+				files: withMap(natsReady, install.NATSConfig, natsLimitYAML),
+				fail:  map[string]error{"systemctl.show": errBoom},
+			},
+			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]install.Limit{{
+					Unit: "osapi-nats.service", Directive: "MemoryHigh", Set: "512M",
+					Differs: "systemctl show failed: boom",
+				}}, r.Limits)
+			},
+		},
+		{
+			name: "when the host has cgroup v1 with no memory controller and systemd 239, a memory directive " +
+				"says so, and the unit logs into the default journal",
+			host: host{
+				files:    withMap(natsReady, install.NATSConfig, natsLimitYAML),
+				show:     map[string]string{"osapi-nats.service": "MemoryHigh=536870912\n"},
+				deployed: deployedOld,
+			},
+			facts: func() { install.SetHostFacts(8<<30, "v1", []string{"cpu", "blkio"}, 239, nil) },
+			in:    install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("the host has no memory controller", r.Limits[0].Differs)
+				s.Contains(deployedOld["unit:nats"], "\nMemoryHigh=512M\nEnvironment=GOMEMLIMIT=")
+				s.NotContains(deployedOld["unit:nats"], "LogNamespace")
+			},
+		},
+		{
+			name: "when the map of the controller breaks a rule, the install fails before it writes a unit",
+			host: host{files: withMap(natsReady, install.ControllerConfig,
+				"controller: {resources: {systemd: {IOWeight: 0}}}\n")},
+			in: install.UpdateInput{Components: controller, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "controller.resources.systemd of "+install.ControllerConfig)
+				s.NotContains(*got, "unit.create:controller")
+			},
+		},
+		{
+			name: "when a unit for systemd-analyze verify does not write, the install fails",
+			host: host{fs: noTmp, files: withMap(natsReady, install.NATSConfig, natsLimitYAML)},
+			in:   install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "verify the units")
+				s.NotContains(*got, "systemd-analyze:verify")
+			},
+		},
+		{
+			name: "when the limits of a component do not write, it is the error",
+			host: host{
+				fs:    readOnly,
+				files: withMap(natsReady, install.NATSConfig, natsLimitYAML),
+				show:  map[string]string{"osapi-nats.service": "MemoryHigh=536870912\n"},
+			},
+			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "write "+initsys.NATSLimits)
+			},
+		},
 	}
 	fails := make([]updateRow, 0, 32)
 	for _, name := range []string{
@@ -2451,6 +2765,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			if tc.readFile != nil {
 				install.SetReadFile(tc.readFile)
 			}
+			if tc.facts != nil {
+				tc.facts()
+			}
 			spans := tracetest.NewSpanRecorder()
 			previous := otel.GetTracerProvider()
 			defer otel.SetTracerProvider(previous)
@@ -2473,6 +2790,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					tc.in)
 			}
 			s.keepsFiles(spans, chain, r, err)
+			if tc.spansFunc != nil {
+				tc.spansFunc(spans.Ended())
+			}
 			tc.validateFunc(r, got, err)
 		})
 	}
@@ -3053,7 +3373,47 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		}
 	}
 
+	sliceBody := string(
+		initsys.SystemdSlice("osapi components", []string{"Written by osapi install."}, nil),
+	)
 	fails = append(fails, getRow{
+		name: "when the read of the owner of osapi.slice fails, it is the error",
+		host: host{
+			files:     withMap(natsReady, "/etc/systemd/system/osapi.slice", sliceBody),
+			modes:     map[string]fs.FileMode{"/etc/systemd/system/osapi.slice": 0o644},
+			failAgain: map[string]error{"user.list:": errBoom},
+		},
+		in: install.GetInput{Components: []install.Part{install.NATS}},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorIs(err, errBoom)
+		},
+	}, getRow{
+		name: "when the map of NATS breaks a rule, the plan is the error",
+		host: host{files: withMap(natsReady, install.NATSConfig,
+			"nats: {resources: {systemd: {User: root}}}\n")},
+		in: install.GetInput{Components: []install.Part{install.NATS}},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorContains(err, "nats.resources.systemd of "+install.NATSConfig)
+		},
+	}, getRow{
+		name: "when the map of the controller breaks a rule, the plan is the error",
+		host: host{files: withMap(natsReady, install.ControllerConfig,
+			"controller: {resources: {systemd: {CPUWeight: 0}}}\n")},
+		in: install.GetInput{Components: []install.Part{install.Controller}},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorContains(err, "controller.resources.systemd of "+install.ControllerConfig)
+		},
+	}, getRow{
+		name: "when the map of the agent breaks a rule, the plan is the error",
+		host: host{ping: "0 10", files: map[string]string{
+			install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+				"resources: {systemd: {TasksMax: 10%}}}\n",
+		}},
+		in: install.GetInput{Components: []install.Part{install.Agent}},
+		validateFunc: func(_ install.Result, _ *calls, err error) {
+			s.ErrorContains(err, "agent.resources.systemd of "+install.AgentConfig)
+		},
+	}, getRow{
 		name: "when the read of the owner of the SELinux module fails, it is the error",
 		host: host{
 			ping: "0 10", selinux: "loaded",
@@ -3210,6 +3570,13 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			base64.StdEncoding.EncodeToString([]byte(stdin)) +
 			" " + bin + " agent privileged run install uninstall"
 	}
+	// units are the units of each component, as a host with each of them
+	// has them.
+	units := map[string]string{
+		"/etc/systemd/system/osapi-nats.service":       "[Unit]\n",
+		"/etc/systemd/system/osapi-controller.service": "[Unit]\n",
+		"/etc/systemd/system/osapi-agent.service":      "[Unit]\n",
+	}
 	tests := []deleteRow{
 		{
 			name: "when the agent runs its own uninstall, a timer of systemd does it later",
@@ -3235,8 +3602,56 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			},
 		},
 		{
+			name: "when each component goes, its units go, and then the slices of osapi",
+			in:   install.DeleteInput{Components: all},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(
+					got,
+					"unit.remove:agent",
+					"file.undeploy:/etc/systemd/system/osapi-work.slice",
+					"unit.remove:nats",
+					"file.undeploy:/etc/systemd/system/osapi.slice",
+				)
+				s.Less(slices.Index([]string(*got), "unit.remove:nats"),
+					slices.Index([]string(*got), "file.undeploy:/etc/systemd/system/osapi.slice"))
+			},
+		},
+		{
+			name: "when osapi.slice cannot be removed, it is the error",
+			host: host{
+				fail: map[string]error{"file.undeploy:/etc/systemd/system/osapi.slice": errBoom},
+			},
+			in: install.DeleteInput{Components: all},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when only the agent goes, osapi-work.slice goes with it and osapi.slice stays",
+			host: host{files: units},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "file.undeploy:/etc/systemd/system/osapi-work.slice")
+				s.NotContains(*got, "file.undeploy:/etc/systemd/system/osapi.slice")
+			},
+		},
+		{
+			name: "when NATS and the controller go after the agent went, osapi.slice goes too",
+			host: host{files: map[string]string{
+				"/etc/systemd/system/osapi-nats.service":       "[Unit]\n",
+				"/etc/systemd/system/osapi-controller.service": "[Unit]\n",
+			}},
+			in: install.DeleteInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "unit.remove:nats", "file.undeploy:/etc/systemd/system/osapi.slice")
+			},
+		},
+		{
 			name: "when the agent removes only another component, it does it at once",
-			host: host{later: true},
+			host: host{later: true, files: units},
 			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -3288,6 +3703,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		},
 		{
 			name: "when it does not purge, the configs and the state stay",
+			host: host{files: units},
 			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -3524,6 +3940,7 @@ func (s *LinuxPublicTestSuite) TestValidRemoteFiles() {
 }
 
 func (s *LinuxPublicTestSuite) TearDownSubTest() {
+	install.ResetHostFacts()
 	install.ResetExecutable()
 	install.ResetPolicyText()
 	install.ResetReadFile()
@@ -3532,6 +3949,7 @@ func (s *LinuxPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *LinuxPublicTestSuite) TearDownTest() {
+	install.ResetHostFacts()
 	install.ResetExecutable()
 	install.ResetReadFile()
 }

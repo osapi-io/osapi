@@ -31,11 +31,37 @@ names. In the config of the agent that the host has, it sets the labels of
 `--labels`, removes each other label, and keeps each other key. It restarts a
 component only when its unit, its config or the binary changed; `--restart`
 restarts each one. When NATS makes no certificate in a minute, the install
-fails: read its log (`journalctl -u osapi-nats`). The install copies the NATS
-credentials that the controller uses from `/var/lib/osapi/nats/pki/nats-auth`
-into `/var/lib/osapi/controller/nats-auth` at each run. It then copies
-`controller.pub`, the key of the controller, into the key directory of NATS.
-Install each other agent with a join string ([join.md](join.md)).
+fails: read its log (`journalctl --namespace osapi -u osapi-nats`). The install
+copies the NATS credentials that the controller uses from
+`/var/lib/osapi/nats/pki/nats-auth` into `/var/lib/osapi/controller/nats-auth`
+at each run. It then copies `controller.pub`, the key of the controller, into
+the key directory of NATS. Install each other agent with a join string
+([join.md](join.md)).
+
+Each component runs in `osapi.slice`. The root broker and each call and step
+that it runs run in `osapi-work.slice`. The map `<component>.resources.systemd`
+of the agent, the controller and NATS, and `agent.broker.resources.systemd` for
+`osapi-work.slice`, has the resource directives of systemd that the install
+writes, such as `MemoryHigh: 1G` or `CPUWeight: 100`. Each map is empty by
+default. `osapi config list --json` lists the keys, and `osapi config validate`
+refuses a directive that is not a resource directive. With `MemoryHigh`, the
+install sets `GOMEMLIMIT` to `<component>.resources.gomemlimit_percent` of it.
+The install runs `systemd-analyze verify` on each unit before it writes it, and
+reads each directive back with `systemctl show` after the restart: `.limits` of
+`install --json`, each with `set`, `read` and `differs`. A directive with
+`differs` sets the condition `LimitsDiffer` of the component
+(`health status --json`), and each limit is a point of the gauge
+`osapi_resource_limit`.
+
+On systemd 245 or later, the agent, the controller, the signer and NATS log into
+the journal namespace `osapi`: read their logs with
+`journalctl --namespace osapi -u <unit>`, or with
+[`osapi client node log list --unit <unit> --json`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/node/log/list),
+which reads the namespace for a unit of osapi. On systemd 239 they log into the
+default journal. The map takes `LogRateLimitIntervalSec` and
+`LogRateLimitBurst`. `nats.server.max_pending` caps the memory of NATS for each
+slow connection, and `nats.server.jetstream.max_file_store` caps its store on
+the disk.
 
 NATS and the controller can run on two hosts. `osapi cluster apply` then runs
 these two commands. Each host must reach port 4222 of NATS:

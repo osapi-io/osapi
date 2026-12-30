@@ -1,0 +1,5 @@
+# Written by osapi install.
+[Unit]
+Description=osapi components
+
+[Slice]

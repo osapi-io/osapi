@@ -22,6 +22,7 @@ package clusterspec_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -32,6 +33,7 @@ import (
 	// the config of a host applies.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/initsys"
 )
 
 type CheckPublicTestSuite struct {
@@ -496,6 +498,32 @@ func (s *CheckPublicTestSuite) TestKeyProblems() {
 			want: []string{
 				"config.agent: agent.hostname is the name of one host: each agent would get the same one",
 				"config.agent: agent.max_jobs is not of the type int",
+			},
+		},
+		{
+			name: "when a map of resources has resource directives of their types, as YAML and JSON give them, there is none",
+			role: clusterspec.RoleNATS,
+			values: map[string]any{
+				"nats.resources.systemd": map[string]any{
+					"MemoryHigh": "1G",
+					"CPUWeight":  float64(100),
+				},
+			},
+		},
+		{
+			name: "when a map of resources has a directive that is not a resource directive, a wrong type and a line break, each is in the line of the key",
+			role: clusterspec.RoleController,
+			values: map[string]any{
+				"controller.resources.systemd": map[string]any{
+					"User": "root", "TasksMax": true, "MemoryHigh": "1G\nExecStart=/bin/sh",
+				},
+			},
+			want: []string{
+				"config.controller: controller.resources.systemd breaks a rule: " +
+					"the value of MemoryHigh has a line break, which adds a line to the unit; " +
+					"the value of TasksMax is not a text or a whole number of zero or more; " +
+					"User is not a resource directive that osapi takes; give one of " +
+					strings.Join(initsys.ResourceNames(), ", "),
 			},
 		},
 	}

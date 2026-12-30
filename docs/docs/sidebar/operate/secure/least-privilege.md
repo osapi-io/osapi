@@ -530,6 +530,7 @@ UMask=0077
 Environment=HOME=/var/lib/osapi/agent
 SELinuxContext=-system_u:system_r:osapi_agent_t:s0
 AppArmorProfile=-osapi-agent
+Slice=osapi.slice
 ```
 
 - `NoNewPrivileges=yes` stops each set-user-ID program, sudo too.
@@ -552,6 +553,9 @@ AppArmorProfile=-osapi-agent
   write: the state directory of the agent. dnf5 on Fedora writes its state under
   `$HOME/.local/state`. The `osapi` user has no home, and `ProtectHome=yes`
   hides `/home`.
+
+`Slice=osapi.slice` and the lines of `agent.resources.systemd` are last
+([Limit the resources](../limits.md)).
 
 The unit is the same for each host. When an enabled behavior reads through a
 group, such as `systemd-journal` for the logs, the unit gets

@@ -281,6 +281,7 @@ export * from './imageResult';
 export * from './installDeleteRequest';
 export * from './installDeleteResponse';
 export * from './installGetResponse';
+export * from './installLimit';
 export * from './installResult';
 export * from './installStep';
 export * from './installUpdateRequest';

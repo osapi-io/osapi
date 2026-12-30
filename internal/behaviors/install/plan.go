@@ -61,7 +61,10 @@ func (l *linux) Plan(
 	ctx context.Context,
 	in GetInput,
 ) (Result, error) {
-	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
+	r := &run{
+		l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{},
+		limits: map[Part]limitSet{},
+	}
 	bin, err := executable()
 	if err != nil {
 		return r.result, fmt.Errorf("find the binary that runs: %w", err)
@@ -156,8 +159,12 @@ func (r *run) planNATS(
 
 	cfg := withKeys(r.l, natsConfig(natsURL(in.URL, nil), tracing{}),
 		CredentialKeys(NATS, in.Credentials, true))
+	ls, err := r.limitsOf(ctx, NATS, cfg)
+	if err != nil {
+		return err
+	}
 
-	return r.planService(ctx, natsUnit, cfg, natsUnits(bin))
+	return r.planService(ctx, natsUnit, cfg, natsUnits(bin, ls.lines), ls)
 }
 
 // planController is the plan of the controller, whose unit runs bin, with
@@ -184,8 +191,12 @@ func (r *run) planController(
 	if u := natsURL(in.URL, nil); keys["nats.server.tls.cert_file"] != "" && u != "" {
 		cfg = withKeys(r.l, cfg, map[string][]any{"controller.nats.urls": {u}})
 	}
+	ls, err := r.limitsOf(ctx, Controller, cfg)
+	if err != nil {
+		return err
+	}
 	if err := r.planService(ctx, controllerUnit, cfg,
-		controllerUnits(bin, statErr == nil)); err != nil {
+		controllerUnits(bin, statErr == nil, ls.lines), ls); err != nil {
 		return err
 	}
 	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
@@ -291,8 +302,14 @@ func (r *run) planAgent(
 
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
-	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, internalbehavior.GroupsOf(names), runtime))
+	cfg := agentConfig("", nil, tracing{})
+	ls, err := r.limitsOf(ctx, Agent, cfg)
+	if err != nil {
+		return err
+	}
+
+	return r.planService(ctx, agentUnit, cfg,
+		agentUnits(bin, internalbehavior.GroupsOf(names), runtime, ls.lines), ls)
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -403,19 +420,25 @@ func (r *run) planDirs(
 	return nil
 }
 
-// planService is the plan of the config and the units of a component, and
-// of its start, as component takes them: for the agent also the rescue at
-// boot and the socket of the broker.
+// planService is the plan of the config, the slices and the units of a
+// component, and of its start, as component takes them: for the agent also
+// the rescue at boot and the socket of the broker.
 func (r *run) planService(
 	ctx context.Context,
 	name string,
 	cfg fileItem,
 	units []unit,
+	ls limitSet,
 ) error {
 	if err := r.planFile(ctx, cfg); err != nil {
 		return err
 	}
 	changed := r.last().Changed
+	for _, f := range ls.slices {
+		if err := r.planFile(ctx, f); err != nil {
+			return err
+		}
+	}
 	for _, u := range units {
 		data, err := r.l.fs.ReadFile(initsys.SystemdPath("osapi-" + u.name))
 		if err != nil {
@@ -557,6 +580,13 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
+	// With each component gone, osapi.slice goes too, also when an earlier
+	// uninstall removed the other components.
+	if r.lastComponents(in.Components) {
+		if err := r.removeFile(ctx, componentSlice.path); err != nil {
+			return r.result, err
+		}
+	}
 	// With each component gone, the purge removes the sum of the binary and
 	// then the rest of the state, the local state of each file included.
 	// The host is then new to osapi.
@@ -612,6 +642,23 @@ func (l *linux) uninstallLater(
 	return r.result, nil
 }
 
+// lastComponents reports whether parts are the last components of the
+// host: each other component has no unit. A unit that does not stat stays.
+func (r *run) lastComponents(
+	parts []Part,
+) bool {
+	for _, c := range Part("").Values() {
+		if has(parts, c) {
+			continue
+		}
+		if _, err := r.l.fs.Stat(initsys.SystemdPath(Service(c))); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+	}
+
+	return true
+}
+
 // remove takes a component away.
 func (r *run) remove(
 	ctx context.Context,
@@ -622,12 +669,12 @@ func (r *run) remove(
 	var files, states []string
 	switch c {
 	case NATS:
-		units, files, states = natsUnits(""), []string{NATSConfig}, []string{NATSStoreDir}
+		units, files, states = natsUnits("", nil), []string{NATSConfig}, []string{NATSStoreDir}
 	case Controller:
-		units, files = controllerUnits("", false), []string{ControllerConfig}
+		units, files = controllerUnits("", false, nil), []string{ControllerConfig}
 		states = []string{ControllerDir, SignerDir}
 	case Agent:
-		units = agentUnits("", nil, "")
+		units = agentUnits("", nil, "", nil)
 		files = []string{AgentConfig, privileged.EnabledPath}
 		states = []string{
 			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),
@@ -643,6 +690,10 @@ func (r *run) remove(
 		r.step(service.Name, methodDelete, units[i].name, err == nil && res.Changed)
 	}
 	if c == Agent {
+		// The slice of the broker goes with the broker.
+		if err := r.removeFile(ctx, workSlice(nil).path); err != nil {
+			return err
+		}
 		if err := r.unping(ctx); err != nil {
 			return err
 		}

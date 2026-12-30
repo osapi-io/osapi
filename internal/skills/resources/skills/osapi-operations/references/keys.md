@@ -32,7 +32,7 @@ reads the key files through the group `osapi-admin`, as `pki key list` does.
 
 ```sh
 osapi controller signer start --json   # run the signer; its unit runs this, with logs as JSON
-journalctl -u osapi-signer             # one record of each request: op, key, peer_uid, code
+journalctl --namespace osapi -u osapi-signer   # one record of each request: op, key, peer_uid, code
 ```
 
 Each request of the controller has the audit entry `signer.<op>`, such as

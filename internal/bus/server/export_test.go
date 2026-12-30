@@ -204,3 +204,6 @@ func SetNewSelfSigned(
 func ResetNewSelfSigned() {
 	newSelfSigned = config.NewSelfSigned
 }
+
+// ExportWithCaps is withCaps, for a test.
+var ExportWithCaps = withCaps

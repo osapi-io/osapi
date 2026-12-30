@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"time"
 
 	"github.com/osapi-io/gohai/pkg/gohai"
@@ -32,7 +33,9 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/extensions"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -134,6 +137,7 @@ func (a *Agent) writeRegistration(
 	cfg, version := a.settings()
 	certs := a.certificates(cfg)
 	report := cryptoreport.Agent(cfg, certs)
+	lims, limitsErr := a.readLimits()
 	reg := job.AgentRegistration{
 		MachineID:       a.machineID,
 		Hostname:        a.currentHostname(),
@@ -152,6 +156,7 @@ func (a *Agent) writeRegistration(
 		Certificates:    certs,
 		Crypto:          &report,
 		NATS:            natsconn.From(a.natsClient.Connection()),
+		Limits:          lims,
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	if next := a.natsCertNext.Load(); next != nil {
@@ -214,6 +219,10 @@ func (a *Agent) writeRegistration(
 		a.drainCondition(),
 		a.consumersCondition(),
 		a.factsCondition(),
+		limits.Condition(reg.Limits, limitsErr, limits.Unapplied(runtime.GOOS, map[string]int{
+			"agent.resources.systemd":        len(cfg.Agent.Resources.Systemd),
+			"agent.broker.resources.systemd": len(cfg.Agent.Broker.Resources.Systemd),
+		}), a.prevConditions),
 	}
 	a.prevConditions = conditions
 
@@ -331,6 +340,17 @@ func (a *Agent) writeSeen(
 	a.seenWrittenAt = time.Now()
 
 	return nil
+}
+
+// readLimits are the limits of the unit of the agent and of
+// osapi-work.slice, as the install read them back, and the error of their
+// file, or none for an agent with no file system.
+func (a *Agent) readLimits() ([]job.Limit, error) {
+	if a.appFs == nil {
+		return nil, nil
+	}
+
+	return limits.Read(a.appFs, initsys.AgentLimits)
 }
 
 // certificates are the certificates that the agent of cfg serves, as its

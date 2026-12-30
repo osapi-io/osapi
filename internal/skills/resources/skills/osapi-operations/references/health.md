@@ -59,7 +59,9 @@ with the numbers that tripped them. The thresholds are under `agent.conditions`.
 over 64 KiB, with its status and its error. The controller reports
 `AuditSinkBehind` while a sink of the audit log has `controller.audit.behind`
 entries or more to send: `audit sink list --json` gives the backlog and the last
-error of each sink.
+error of each sink. `LimitsDiffer` names each resource limit of a unit of osapi
+that systemd does not apply as set, and each map of resources on a host with no
+systemd ([components.md](components.md)).
 
 Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
 `agent get --json`, `.registry[].nats` of `health status --json` for each

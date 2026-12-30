@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,10 +36,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
 	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
@@ -514,6 +517,86 @@ func (s *ServerPublicTestSuite) TestRegisterSubsystems() {
 			)
 			defer cancel()
 
+			srv.Stop(ctx)
+		})
+	}
+}
+
+func (s *ServerPublicTestSuite) TestRegisterLimits() {
+	tests := []struct {
+		name   string
+		limits []job.Limit
+		// file is the file of the limits, when it is not limits.
+		file         string
+		validateFunc func(string)
+	}{
+		{
+			name: "when the install read limits back, each that is a number is a point with its unit and its directive",
+			limits: []job.Limit{
+				{
+					Unit:      "osapi-nats.service",
+					Directive: "MemoryHigh",
+					Set:       "512M",
+					Read:      "536870912",
+				},
+				{
+					Unit:      "osapi-work.slice",
+					Directive: "TasksMax",
+					Set:       "infinity",
+					Read:      "infinity",
+				},
+				{Unit: "osapi-agent.service", Directive: "MemoryMin", Set: "1G"},
+			},
+			validateFunc: func(body string) {
+				s.Contains(body, `osapi_resource_limit{directive="MemoryHigh",`)
+				s.Contains(body, `unit="osapi-nats.service"} 5.36870912e+08`)
+				s.Contains(body, `unit="osapi-work.slice"} +Inf`)
+				s.NotContains(body, `directive="MemoryMin"`)
+			},
+		},
+		{
+			name: "when there are no limits, there is no point",
+			validateFunc: func(body string) {
+				s.NotContains(body, "osapi_resource_limit{")
+			},
+		},
+		{
+			name: "when the file of the limits does not parse, there is no point",
+			file: "{",
+			validateFunc: func(body string) {
+				s.NotContains(body, "osapi_resource_limit{")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			port := s.getFreePort()
+			srv, err := metrics.New("127.0.0.1", port, slog.Default())
+			s.Require().NoError(err)
+			fs := memfs.New()
+			file := tc.file
+			if tc.limits != nil {
+				data, err := json.Marshal(tc.limits)
+				s.Require().NoError(err)
+				file = string(data)
+			}
+			if file != "" {
+				s.Require().NoError(fs.WriteFile("/limits.json", []byte(file), 0o644))
+			}
+			srv.RegisterLimits(fs, "/limits.json")
+			s.Require().NoError(srv.Start())
+			time.Sleep(100 * time.Millisecond)
+
+			resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", port)) //nolint:gosec
+			s.Require().NoError(err)
+			body, err := io.ReadAll(resp.Body)
+			s.Require().NoError(err)
+			s.NoError(resp.Body.Close())
+			tc.validateFunc(string(body))
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
 			srv.Stop(ctx)
 		})
 	}

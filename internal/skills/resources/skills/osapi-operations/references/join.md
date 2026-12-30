@@ -77,9 +77,9 @@ sudo osapi agent policy status --json
 ```
 
 When the host is not in `osapi client agent list` after a minute, read the log
-of the service (`journalctl -u osapi-agent`). After the join, the host keeps its
-keys and its NATS user in `agent.pki.key_dir`, and each start reads them: the
-join string is used one time.
+of the service (`journalctl --namespace osapi -u osapi-agent`). After the join,
+the host keeps its keys and its NATS user in `agent.pki.key_dir`, and each start
+reads them: the join string is used one time.
 
 A host with no join string asks to be admitted, and waits as `pending`:
 

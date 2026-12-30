@@ -77,6 +77,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				s.Equal("u.service", unit)
 				s.Equal(with(
 					privileged.Property{Name: "Type", Value: "exec"},
+					privileged.Property{Name: "Slice", Value: "osapi-work.slice"},
 					privileged.Property{Name: "NoNewPrivileges", Value: true},
 					privileged.Property{Name: "ProtectKernelTunables", Value: false},
 					privileged.Property{Name: "PrivateTmp", Value: true},
@@ -129,6 +130,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				s.Equal("u.service", unit)
 				s.Equal(with(
 					privileged.Property{Name: "Type", Value: "exec"},
+					privileged.Property{Name: "Slice", Value: "osapi-work.slice"},
 					privileged.Property{Name: "CapabilityBoundingSet", Value: ^uint64(1 << 21)},
 					privileged.Property{
 						Name:  "RestrictAddressFamilies",

@@ -165,6 +165,8 @@ var Behavior = behavior.Register(behavior.Define(
 				},
 				{Behavior: "sysctl", Method: "create", Item: pingRange, Changed: false},
 				{Behavior: "file", Method: "update", Item: AgentConfig, Changed: true},
+				{Behavior: "file", Method: "update", Item: componentSlice.path, Changed: true},
+				{Behavior: "file", Method: "update", Item: workSlice(nil).path, Changed: true},
 				{Behavior: "service", Method: "create", Item: "privileged.socket", Changed: true},
 				{Behavior: "service", Method: "create", Item: "privileged@", Changed: true},
 				{Behavior: "service", Method: "create", Item: "rescue-boot", Changed: true},
@@ -278,6 +280,8 @@ var Behavior = behavior.Register(behavior.Define(
 					Changed:  true,
 				},
 				{Behavior: "file", Method: "update", Item: AgentConfig, Changed: true},
+				{Behavior: "file", Method: "update", Item: componentSlice.path, Changed: true},
+				{Behavior: "file", Method: "update", Item: workSlice(nil).path, Changed: true},
 				{Behavior: "service", Method: "create", Item: "privileged.socket", Changed: true},
 				{Behavior: "service", Method: "create", Item: "privileged@", Changed: true},
 				{Behavior: "service", Method: "create", Item: "rescue-boot", Changed: true},
@@ -416,6 +420,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{Behavior: "service", Method: "delete", Item: "nats", Changed: false},
 				{Behavior: "file", Method: "delete", Item: NATSConfig, Changed: false},
 				{Behavior: "directory", Method: "delete", Item: NATSStoreDir, Changed: false},
+				{Behavior: "file", Method: "delete", Item: componentSlice.path, Changed: false},
 			}}, exampleHost...).
 		Fails("No component", DeleteInput{}, "components").
 		Fails("An empty list of components", DeleteInput{Components: []Part{}}, "min").

@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { InstallLimit } from './installLimit';
 import type { InstallStep } from './installStep';
 import type { RowStatus } from './rowStatus';
 
@@ -14,6 +15,8 @@ export interface InstallResult {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
+  /** Each resource directive of the units that the install wrote, as systemctl show read it back after the restart */
+  limits?: InstallLimit[];
   /** The services that the install started again */
   restarted?: string[];
   status: RowStatus;

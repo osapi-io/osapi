@@ -21,10 +21,20 @@
 package install
 
 import (
+	"flag"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/initsys"
 )
+
+// update writes the golden units again:
+//
+//	go test ./internal/behaviors/install -run TestLayoutTestSuite/TestGoldenUnits -update
+var update = flag.Bool("update", false, "write the golden units again")
 
 type LayoutTestSuite struct {
 	suite.Suite
@@ -71,7 +81,7 @@ func (s *LayoutTestSuite) TestBrokerRuntime() {
 				s.Require().NoError(err)
 				s.Equal("7m", got)
 				s.Contains(
-					string(agentUnits("/usr/local/bin/osapi", nil, got)[1].body),
+					string(agentUnits("/usr/local/bin/osapi", nil, got, nil)[1].body),
 					"agent privileged serve --runtime 7m\n",
 				)
 			},
@@ -124,7 +134,7 @@ func (s *LayoutTestSuite) TestNATSUnits() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Contains(string(natsUnits("/usr/local/bin/osapi")[0].body), tc.want)
+			s.Contains(string(natsUnits("/usr/local/bin/osapi", nil)[0].body), tc.want)
 		})
 	}
 }
@@ -153,6 +163,99 @@ func (s *LayoutTestSuite) TestSetKey() {
 		s.Run(tc.name, func() {
 			setKey(tc.m, []string{"agent", "labels"}, tc.v)
 			s.Equal(tc.want, tc.m)
+		})
+	}
+}
+
+// TestGoldenUnits holds each unit of the install, with the limits of a
+// config that sets each map, on a systemd with the namespace of the journal,
+// to its golden file in testdata/units.
+func (s *LayoutTestSuite) TestGoldenUnits() {
+	nats := []string{
+		initsys.SliceLine, "MemoryHigh=1G", "TasksMax=4096", initsys.NamespaceLine,
+		"Environment=GOMEMLIMIT=966367641",
+	}
+	controller := []string{
+		initsys.SliceLine, "CPUWeight=100", "LogRateLimitBurst=1000",
+		"LogRateLimitIntervalSec=30s", initsys.NamespaceLine,
+	}
+	agent := []string{initsys.SliceLine, "IOWeight=200", initsys.NamespaceLine}
+	units := natsUnits("/usr/local/bin/osapi", nats)
+	units = append(units, controllerUnits("/usr/local/bin/osapi", true, controller)...)
+	units = append(
+		units,
+		agentUnits("/usr/local/bin/osapi", []string{"systemd-journal"}, "5m", agent)...)
+	files := map[string][]byte{}
+	for _, u := range units {
+		files[filepath.Base(initsys.SystemdPath("osapi-"+u.name))] = u.body
+	}
+	for _, f := range []fileItem{
+		componentSlice, workSlice(initsys.Directives{"MemoryHigh": "2G", "TasksMax": 256}),
+	} {
+		files[filepath.Base(f.path)] = f.body
+	}
+	golden := func(want string, got string) {
+		s.Equal(want, got)
+	}
+	tests := []struct {
+		name         string
+		file         string
+		validateFunc func(want string, got string)
+	}{
+		{
+			name:         "when NATS has limits, its unit has them in osapi.slice",
+			file:         "osapi-nats.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the controller has limits, its unit has them in osapi.slice",
+			file:         "osapi-controller.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the controller logs into the namespace, its signer does too, in osapi.slice",
+			file:         "osapi-signer.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the agent has limits, its unit has them in osapi.slice",
+			file:         "osapi-agent.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the broker runs, its template is in osapi-work.slice",
+			file:         "osapi-privileged@.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the rescue runs at boot, it is in osapi.slice",
+			file:         "osapi-rescue-boot.service",
+			validateFunc: golden,
+		},
+		{
+			name:         "when osapi.slice is written, it has no limit",
+			file:         "osapi.slice",
+			validateFunc: golden,
+		},
+		{
+			name:         "when the broker has a map, osapi-work.slice has its limits",
+			file:         "osapi-work.slice",
+			validateFunc: golden,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join("testdata", "units", tc.file)
+			got, ok := files[tc.file]
+			s.Require().True(ok)
+			if *update {
+				s.Require().NoError(os.MkdirAll(filepath.Dir(path), 0o755))
+				s.Require().NoError(os.WriteFile(path, got, 0o600))
+			}
+			want, err := os.ReadFile(path)
+			s.Require().NoError(err)
+			tc.validateFunc(string(want), string(got))
 		})
 	}
 }

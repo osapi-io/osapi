@@ -131,7 +131,7 @@ var (
 		"DynamicUser", "NoNewPrivileges", "PrivateDevices", "PrivateTmp",
 		"ProtectControlGroups", "ProtectKernelModules", "ProtectKernelTunables",
 	}
-	stringSettings = []string{"ProtectHome", "ProtectSystem", "User"}
+	stringSettings = []string{"ProtectHome", "ProtectSystem", "Slice", "User"}
 	listSettings   = []string{
 		"Environment", "InaccessiblePaths", "ReadOnlyPaths", "ReadWritePaths",
 	}

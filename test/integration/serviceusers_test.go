@@ -142,8 +142,9 @@ func (s *ServiceUsersSuite) TestSignerKeys() {
 		{
 			name: "when the signer answered a request, its journal has the record",
 			validateFunc: func() {
-				out, err := exec.Command("journalctl", "-u", "osapi-signer", "--no-pager",
-					"-o", "cat").CombinedOutput()
+				// The signer logs into the namespace of osapi (ADR 0050).
+				out, err := exec.Command("journalctl", "--namespace=+osapi", "-u", "osapi-signer",
+					"--no-pager", "-o", "cat").CombinedOutput()
 				s.Require().NoError(err)
 				s.Contains(string(out), "signer request")
 				s.Contains(string(out), "code=ok")

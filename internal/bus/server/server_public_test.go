@@ -45,6 +45,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/nats-io/jwt/v2"
+	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/require"
@@ -238,6 +239,40 @@ func (s *ServerPublicTestSuite) TearDownSubTest() {
 	server.ResetNatsauthSignUpdate()
 	server.ResetResigned()
 	server.ResetNewManagerFn()
+}
+
+func (s *ServerPublicTestSuite) TestWithCaps() {
+	tests := []struct {
+		name         string
+		sc           config.NATSServer
+		validateFunc func(opts *natsserver.Options)
+	}{
+		{
+			name: "when the config caps the pending bytes and the store, the server has the caps",
+			sc: config.NATSServer{
+				MaxPending: 16 << 20, JetStream: config.NATSServerJetStream{MaxFileStore: 2 << 30},
+			},
+			validateFunc: func(opts *natsserver.Options) {
+				s.Equal(int64(16<<20), opts.MaxPending)
+				s.Equal(int64(2<<30), opts.JetStreamMaxStore)
+			},
+		},
+		{
+			name: "when the store has no cap, NATS sizes it",
+			sc:   config.NATSServer{MaxPending: 64 << 20},
+			validateFunc: func(opts *natsserver.Options) {
+				s.Zero(opts.JetStreamMaxStore)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			opts := &natsserver.Options{}
+			server.ExportWithCaps(opts, tc.sc)
+			tc.validateFunc(opts)
+		})
+	}
 }
 
 func (s *ServerPublicTestSuite) TestNew() {

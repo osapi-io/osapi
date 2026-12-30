@@ -26,6 +26,7 @@ import (
 	"net"
 	neturl "net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -599,16 +600,19 @@ func decode(
 	return out
 }
 
-// natsUnits is the unit of NATS. A start of it returns when NATS is ready,
-// after it signed its credentials: the install then copies them.
+// natsUnits is the unit of NATS, with the lines of limits. A start of it
+// returns when NATS is ready, after it signed its credentials: the install
+// then copies them.
 func natsUnits(
 	bin string,
+	limits []string,
 ) []unit {
 	return []unit{{natsUnit, initsys.SystemdUnit(initsys.Service{
 		Name: "osapi-" + natsUnit, Description: "osapi NATS server",
 		Args:    []string{bin, "-f", NATSConfig, cmdNATS, cmdStart},
 		Header:  header,
 		Sandbox: append([]string{"Type=notify"}, initsys.NATSSandbox()...),
+		Limits:  limits,
 	})}}
 }
 
@@ -616,10 +620,12 @@ func natsUnits(
 // controller last. The controller starts after the signer, which holds its
 // keys, and a stop or a restart of the controller does the same to the
 // signer. withNATS is whether NATS runs on this host: then the controller
-// starts after it.
+// starts after it. limits are the lines of the limits of the controller; the
+// signer is in osapi.slice with no limit of its own.
 func controllerUnits(
 	bin string,
 	withNATS bool,
+	limits []string,
 ) []unit {
 	controller := "osapi-" + controllerUnit + ".service"
 	signer := initsys.Service{
@@ -631,6 +637,7 @@ func controllerUnits(
 		Prepare: []string{bin, "-f", ControllerConfig, cmdController, cmdSigner, cmdAdopt},
 		Sandbox: append([]string{"Type=notify"}, initsys.SignerSandbox()...),
 		PartOf:  controller,
+		Limits:  signerLimits(limits),
 	}
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
@@ -638,6 +645,7 @@ func controllerUnits(
 		Header:  header,
 		Sandbox: initsys.ControllerSandbox(),
 		Needs:   []string{"osapi-" + signerUnit + ".service"},
+		Limits:  limits,
 	}
 	if withNATS {
 		s.Needs = append(s.Needs, "osapi-"+natsUnit+".service")
@@ -649,20 +657,39 @@ func controllerUnits(
 	}
 }
 
+// signerLimits are the lines of the limits of the signer, from limits, those
+// of the controller: osapi.slice, and the namespace of the journal when the
+// controller logs into it. The signer has no map of its own.
+func signerLimits(
+	limits []string,
+) []string {
+	lines := []string{initsys.SliceLine}
+	if slices.Contains(limits, initsys.NamespaceLine) {
+		lines = append(lines, initsys.NamespaceLine)
+	}
+
+	return lines
+}
+
 // agentUnits are the units of the agent, the root broker and the rescue,
 // the agent last. groups are the groups of the enabled behaviors, which
 // the agent joins. runtime is agent.broker.runtime, which the unit of the
-// broker gives it: the broker reads no config.
+// broker gives it: the broker reads no config. limits are the lines of the
+// limits of the agent; the rescue is in osapi.slice with no limit of its
+// own, and the broker in osapi-work.slice.
 func agentUnits(
 	bin string,
 	groups []string,
 	runtime string,
+	limits []string,
 ) []unit {
 	agent := initsys.Service{
 		Name: "osapi-" + agentUnit, Description: "osapi agent",
 		Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdStart},
 		Header: header,
+		Limits: limits,
 	}
+	slice := []string{initsys.SliceLine}
 	agent.Sandbox = initsys.AgentSandbox(groups)
 	// The agent gets root only through the broker: start its socket first.
 	agent.Needs = []string{initsys.BrokerSocketName}
@@ -678,16 +705,19 @@ func agentUnits(
 			Description: "osapi rescue of the pending changes at boot",
 			Args:        []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--all"},
 			Header:      header,
+			Limits:      slice,
 		}, "osapi-"+agentUnit)},
 		{unitName(rescue.TemplateUnit), initsys.SystemdInstance(initsys.Service{
 			Name: rescue.TemplateUnit, Description: "osapi rescue of job",
 			Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--wait"},
 			Header: header,
+			Limits: slice,
 		}, "--job", "Type=notify", "Restart=on-failure")},
 		{unitName(rescue.CheckTemplate), initsys.SystemdInstance(initsys.Service{
 			Name: rescue.CheckTemplate, Description: "osapi check of the config of job",
 			Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--check"},
 			Header: header,
+			Limits: slice,
 		}, "--job", "Type=oneshot")},
 		{agentUnit, initsys.SystemdUnit(agent)},
 	}

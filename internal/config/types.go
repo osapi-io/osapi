@@ -22,6 +22,7 @@ package config
 
 import (
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -167,8 +168,10 @@ type NATSServerUser struct {
 type NATS struct {
 	// Replicas is the replicas of each stream and bucket whose own replicas
 	// is not set.
-	Replicas   int            `mapstructure:"replicas"             validate:"omitempty,min=1,max=5" doc:"The replicas of each stream and bucket of osapi that sets none of its own: 1 for one server, 3 for a cluster of three. One server refuses more than 1."`
-	Server     NATSServer     `mapstructure:"server,omitempty"`
+	Replicas int        `mapstructure:"replicas"         validate:"omitempty,min=1,max=5" doc:"The replicas of each stream and bucket of osapi that sets none of its own: 1 for one server, 3 for a cluster of three. One server refuses more than 1."`
+	Server   NATSServer `mapstructure:"server,omitempty"`
+	// Resources are the limits of the unit of the NATS server.
+	Resources  Resources      `mapstructure:"resources"`
 	Stream     NATSStream     `mapstructure:"stream,omitempty"`
 	KV         NATSKV         `mapstructure:"kv,omitempty"`
 	DLQ        NATSDLQ        `mapstructure:"dlq,omitempty"`
@@ -310,6 +313,9 @@ type NATSServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// Pprof serves the Go profiles of the NATS process on 127.0.0.1.
 	Pprof NATSServerPprof `mapstructure:"pprof"`
+	// MaxPending is the most bytes that the server keeps in memory for each
+	// connection that reads too slowly.
+	MaxPending int `mapstructure:"max_pending" validate:"min=0" doc:"The most bytes that the server keeps in memory for each connection that reads too slowly. A connection that is over it is a slow consumer, and the server closes it. The memory of NATS grows by this much for each slow connection. 0 is 64 MiB, as NATS sets it."`
 	// Reconcilers holds the resync and the workers of each reconciler of
 	// the NATS server whose definition sets none.
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
@@ -329,7 +335,9 @@ type NATSServerPprof struct {
 // embedded server. With no KeyFile, the store is not encrypted.
 type NATSServerJetStream struct {
 	// KeyFile is the file of the key that encrypts the store.
-	KeyFile string `mapstructure:"key_file" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. When the file does not exist, NATS makes the key at its first start, only while store_dir has no stream. The install makes the directory /var/lib/osapi/nats/pki/jetstream for it. FIPS 140-3 only mode refuses it: osapi seals each secret that it writes to NATS." choice:"empty leaves the store unencrypted; a file that does not exist gets a key that NATS makes at its first start" validate:"omitempty,no_fips_only"`
+	// MaxFileStore is the most bytes of the store in store_dir.
+	MaxFileStore int    `mapstructure:"max_file_store" validate:"min=0"                  doc:"The most bytes of the JetStream store in store_dir, on the disk. JetStream refuses a stream or a bucket whose max_bytes the store has no room for. 0 is 75 percent of the free disk of store_dir at the start, as NATS sets it."                                                                                                                                           choice:"0 is 75 percent of the free disk of store_dir at the start"`
+	KeyFile      string `mapstructure:"key_file"       validate:"omitempty,no_fips_only" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. When the file does not exist, NATS makes the key at its first start, only while store_dir has no stream. The install makes the directory /var/lib/osapi/nats/pki/jetstream for it. FIPS 140-3 only mode refuses it: osapi seals each secret that it writes to NATS." choice:"empty leaves the store unencrypted; a file that does not exist gets a key that NATS makes at its first start"`
 }
 
 // NATSStream configuration for JetStream stream settings.
@@ -428,6 +436,8 @@ type Controller struct {
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
 	// Audit holds the sinks that the controller pushes the audit log to.
 	Audit ControllerAudit `mapstructure:"audit,omitempty"`
+	// Resources are the limits of the unit of the controller.
+	Resources Resources `mapstructure:"resources"`
 }
 
 // Reconcilers holds the resync and the workers of each reconciler of a
@@ -770,6 +780,28 @@ type AgentBroker struct {
 	// Runtime bounds a privileged call or step whose definition sets no
 	// MaxRuntime. The transient unit of the run stops after it.
 	Runtime string `mapstructure:"runtime" validate:"positive_duration" doc:"The longest that a privileged call or step of a behavior runs when its definition sets no MaxRuntime, as a Go duration. The transient unit of the run stops after it. The broker reads no config, so the install writes it into the unit of the broker."`
+	// Resources are the limits of the broker and of each call and step that
+	// it runs, which the install writes on osapi-work.slice.
+	Resources BrokerResources `mapstructure:"resources"`
+}
+
+// BrokerResources are the resource limits of the root broker. The broker
+// reads no config, so the install of the agent writes them on
+// osapi-work.slice, where the broker and each call and step that it runs
+// are (ADR 0050).
+type BrokerResources struct {
+	// Systemd are the resource directives of systemd on osapi-work.slice.
+	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install of the agent writes on osapi-work.slice, where the root broker and each call and step that it runs are, such as MemoryHigh: 1G. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. The refusal names each directive that the map takes." choice:"empty sets no limit on osapi-work.slice"`
+}
+
+// Resources are the resource limits of the unit of a component, which the
+// install writes in the unit (ADR 0050).
+type Resources struct {
+	// Systemd are the resource directives of systemd in the unit.
+	Systemd initsys.Directives `mapstructure:"systemd" validate:"no_problem" doc:"The resource directives of systemd that the install writes in the unit of the component, such as MemoryHigh: 512M or CPUWeight: 100. A directive that is not a resource directive, such as ExecStart, a value that is not of the type of its directive, and a value with a line break are refused. The refusal names each directive that the map takes." choice:"empty sets no limit in the unit"`
+	// GOMEMLimitPercent is GOMEMLIMIT of the component, a percent of the
+	// MemoryHigh of Systemd.
+	GOMEMLimitPercent int `mapstructure:"gomemlimit_percent" validate:"min=0,max=100" doc:"GOMEMLIMIT of the component, which the install sets in its unit when systemd sets MemoryHigh, as a percent of MemoryHigh. The garbage collector of Go then frees memory before the kernel slows the process. 0 sets no GOMEMLIMIT."`
 }
 
 // AgentExec configures the commands that osapi runs on a host.
@@ -851,6 +883,8 @@ type AgentConfig struct {
 	// Broker settings for the root broker, which the install writes into
 	// its unit.
 	Broker AgentBroker `mapstructure:"broker,omitempty"`
+	// Resources are the limits of the unit of the agent.
+	Resources Resources `mapstructure:"resources"`
 	// Hostname identifies this agent instance for routing.
 	Hostname string `mapstructure:"hostname" doc:"Agent hostname for direct routing. Defaults to the system hostname when empty." choice:"empty is the host's own hostname"`
 	// MaxJobs is the most jobs of each kind, reads or changes, that the

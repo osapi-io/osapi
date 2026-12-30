@@ -25,6 +25,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -47,7 +48,78 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 		err     error
 		want    []entry.Entry
 		wantErr string
+		// unit is the unit of the list, and version what systemctl
+		// --version prints for gohai, or versionErr its error. A host with
+		// no version has no cgroups, so gohai reads no version.
+		unit       string
+		version    string
+		versionErr error
+		// args are the arguments of the read, when they are not the
+		// defaults.
+		args []string
 	}{
+		{
+			name:    "when the unit is of osapi on systemd 245 or later, the read has the namespace of osapi",
+			unit:    "osapi-agent.service",
+			version: "systemd 255 (255.4-1ubuntu8)\n+PAM +AUDIT\n",
+			args: []string{
+				"--namespace=+osapi", "--output=json", "--unit=osapi-agent.service",
+				"--reverse", "-n", "1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:    "when the unit is of osapi on systemd 239, the read has no namespace",
+			unit:    "osapi-agent.service",
+			version: "systemd 239 (239-82.el8)\n",
+			args: []string{
+				"--output=json",
+				"--unit=osapi-agent.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name: "when the host has no cgroups, gohai reads no version of systemd, and the read " +
+				"has no namespace",
+			unit: "osapi-agent.service",
+			args: []string{
+				"--output=json",
+				"--unit=osapi-agent.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:       "when the version of systemd does not read, the read has no namespace",
+			unit:       "osapi-nats.service",
+			versionErr: errors.New("exit 1"),
+			args: []string{
+				"--output=json",
+				"--unit=osapi-nats.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:    "when the version of systemd is not a number, the read has no namespace",
+			unit:    "osapi-nats.service",
+			version: "systemd x\n",
+			args: []string{
+				"--output=json",
+				"--unit=osapi-nats.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
 		{
 			name: "when a line is not JSON it is left out",
 			out:  "not json\n" + `{"MESSAGE":"ok","PRIORITY":"3"}` + "\n\n",
@@ -91,13 +163,24 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			exec.EXPECT().
-				RunCmd(gomock.Any(), "journalctl", []string{"--output=json", "--reverse", "-n", "1001"}).
-				Return(tc.out, tc.err)
-			p, err := entry.ExportNewLinux(behavior.Host{Exec: exec})
+			args := tc.args
+			if args == nil {
+				args = []string{"--output=json", "--reverse", "-n", "1001"}
+			}
+			fs := memfs.New()
+			if tc.version != "" || tc.versionErr != nil {
+				s.Require().NoError(fs.MkdirAll("/sys/fs/cgroup", 0o755))
+				s.Require().NoError(
+					fs.WriteFile("/sys/fs/cgroup/cgroup.controllers", []byte("cpu memory\n"), 0o644),
+				)
+				exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", []string{"--version"}).
+					Return([]byte(tc.version), tc.versionErr)
+			}
+			exec.EXPECT().RunCmd(gomock.Any(), "journalctl", args).Return(tc.out, tc.err)
+			p, err := entry.ExportNewLinux(behavior.Host{Exec: exec, FS: fs})
 			s.Require().NoError(err)
 
-			got, err := p.Entries(context.Background(), entry.ListInput{})
+			got, err := p.Entries(context.Background(), entry.ListInput{Unit: tc.unit})
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 

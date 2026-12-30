@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -36,7 +37,9 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/heartbeat"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkeyrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/natsfollow"
@@ -146,6 +149,10 @@ func (s *Server) registration(
 		Loops:         func() []job.Loop { return s.loops.Loops() },
 		Crypto:        crypto,
 		StateBucket:   s.stateBucket,
+		Limits:        func() ([]job.Limit, error) { return limits.Read(hostFS, initsys.NATSLimits) },
+		Unapplied: limits.Unapplied(runtime.GOOS, map[string]int{
+			"nats.resources.systemd": len(s.resources.Systemd),
+		}),
 	}
 }
 

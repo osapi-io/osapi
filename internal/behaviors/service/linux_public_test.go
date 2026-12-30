@@ -926,14 +926,19 @@ func (s *LinuxPublicTestSuite) TestAct() {
 		journal = "app: starting\napp: cannot open /etc/app.conf\n"
 	)
 	tests := []struct {
-		name         string
-		action       string
-		service      string
-		unit         string
-		settle       string
-		reads        []string
-		journalErr   error
-		cancelled    bool
+		name       string
+		action     string
+		service    string
+		unit       string
+		settle     string
+		reads      []string
+		journalErr error
+		cancelled  bool
+		// systemd is what systemctl --version prints for gohai on a host
+		// with cgroups, and journalArgs the arguments of the read of the
+		// journal on it.
+		systemd      string
+		journalArgs  []string
 		validateFunc func(changed bool, err error, journalRead bool)
 	}{
 		{
@@ -957,6 +962,32 @@ func (s *LinuxPublicTestSuite) TestAct() {
 				s.EqualError(err, "osapi-app.service did not stay up: it is failed; "+
 					"the newest lines of its journal:\napp: starting\napp: cannot open /etc/app.conf")
 				s.False(changed)
+				s.True(journalRead)
+			},
+		},
+		{
+			name: "when the service dies at once on systemd 245 or later, the journal is read " +
+				"with the namespace of osapi",
+			action:  "start",
+			settle:  "300ms",
+			reads:   []string{dead, failed},
+			systemd: "systemd 255 (255.4-1ubuntu8)\n",
+			journalArgs: []string{
+				"--namespace=+osapi", "--unit=osapi-app.service", "--output=cat", "-n", "2",
+			},
+			validateFunc: func(_ bool, err error, journalRead bool) {
+				s.ErrorContains(err, "app: cannot open /etc/app.conf")
+				s.True(journalRead)
+			},
+		},
+		{
+			name:    "when the service dies at once on systemd 239, the journal is read with no namespace",
+			action:  "start",
+			settle:  "300ms",
+			reads:   []string{dead, failed},
+			systemd: "systemd 239 (239-82.el8)\n",
+			validateFunc: func(_ bool, err error, journalRead bool) {
+				s.ErrorContains(err, "app: cannot open /etc/app.conf")
 				s.True(journalRead)
 			},
 		},
@@ -1060,9 +1091,19 @@ func (s *LinuxPublicTestSuite) TestAct() {
 			).Return([]byte{}, nil).Times(len(tc.reads))
 			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{tc.action, unit}).
 				Return("", nil)
+			if tc.systemd != "" {
+				s.Require().NoError(s.fs.MkdirAll("/sys/fs/cgroup", 0o755))
+				s.Require().NoError(s.fs.WriteFile("/sys/fs/cgroup/cgroup.controllers",
+					[]byte("cpu memory\n"), 0o644))
+				s.exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", []string{"--version"}).
+					Return([]byte(tc.systemd), nil)
+			}
+			journalArgs := tc.journalArgs
+			if journalArgs == nil {
+				journalArgs = []string{"--unit=" + unit, "--output=cat", "-n", "2"}
+			}
 			journalRead := false
-			s.exec.EXPECT().RunCmd(gomock.Any(), "journalctl",
-				[]string{"--unit=" + unit, "--output=cat", "-n", "2"}).
+			s.exec.EXPECT().RunCmd(gomock.Any(), "journalctl", journalArgs).
 				DoAndReturn(func(context.Context, string, []string) (string, error) {
 					journalRead = true
 

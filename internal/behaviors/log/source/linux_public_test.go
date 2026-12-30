@@ -25,6 +25,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -39,27 +40,63 @@ type LinuxPublicTestSuite struct {
 
 func (s *LinuxPublicTestSuite) TestSources() {
 	tests := []struct {
-		name         string
-		validateFunc func()
+		name string
+		// version is what systemctl --version prints for gohai on a host
+		// with cgroups, or none for a host with no cgroups.
+		version      string
+		args         []string
+		out          string
+		err          error
+		validateFunc func([]string, error)
 	}{
 		{
-			name: "when the journal cannot be read, it fails",
-			validateFunc: func() {
-				exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-				exec.EXPECT().
-					RunCmd(gomock.Any(), "journalctl", []string{"--field=SYSLOG_IDENTIFIER"}).
-					Return("", errors.New("exit 1"))
-				p, err := source.ExportNewLinux(behavior.Host{Exec: exec})
+			name:    "when the systemd of the host is 245 or later, the read has the namespace of osapi",
+			version: "systemd 255 (255.4-1ubuntu8)\n",
+			args:    []string{"--namespace=+osapi", "--field=SYSLOG_IDENTIFIER"},
+			out:     "sshd\nosapi\n\n",
+			validateFunc: func(got []string, err error) {
 				s.Require().NoError(err)
-
-				_, err = p.Sources(context.Background())
+				s.Equal([]string{"osapi", "sshd"}, got)
+			},
+		},
+		{
+			name:    "when the systemd of the host is 239, the read has no namespace",
+			version: "systemd 239 (239-82.el8)\n",
+			args:    []string{"--field=SYSLOG_IDENTIFIER"},
+			out:     "sshd\n",
+			validateFunc: func(got []string, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"sshd"}, got)
+			},
+		},
+		{
+			name: "when the journal cannot be read, it fails",
+			args: []string{"--field=SYSLOG_IDENTIFIER"},
+			err:  errors.New("exit 1"),
+			validateFunc: func(_ []string, err error) {
 				s.EqualError(err, "read the journal's sources: exit 1")
 			},
 		},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
+			if tc.version != "" {
+				s.Require().NoError(fs.MkdirAll("/sys/fs/cgroup", 0o755))
+				s.Require().NoError(
+					fs.WriteFile("/sys/fs/cgroup/cgroup.controllers", []byte("cpu memory\n"), 0o644),
+				)
+				exec.EXPECT().RunReadCmd(gomock.Any(), "systemctl", []string{"--version"}).
+					Return([]byte(tc.version), nil)
+			}
+			exec.EXPECT().RunCmd(gomock.Any(), "journalctl", tc.args).Return(tc.out, tc.err)
+			p, err := source.ExportNewLinux(behavior.Host{Exec: exec, FS: fs})
+			s.Require().NoError(err)
+
+			tc.validateFunc(p.Sources(context.Background()))
+		})
 	}
 }
 

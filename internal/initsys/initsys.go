@@ -69,7 +69,42 @@ type Service struct {
 	// before each start, outside the sandbox, such as the move of the keys
 	// of the controller to its signer. Empty runs nothing.
 	Prepare []string
+	// Limits are the lines of the [Service] section that put the unit in
+	// its slice and limit its resources, such as Slice=osapi.slice and
+	// MemoryHigh=512M.
+	Limits []string
 }
+
+// The slices of osapi (ADR 0050). Each component runs in Slice. The root
+// broker, and each call and step that it runs, run in WorkSlice: because
+// of the dash in its name, systemd makes it a child of Slice.
+const (
+	Slice     = "osapi.slice"
+	WorkSlice = "osapi-work.slice"
+)
+
+// SliceLine is the line that puts a unit in Slice.
+const SliceLine = "Slice=" + Slice
+
+// Namespace is the namespace of the journal of the components of osapi,
+// which systemd 245 or later has (NamespaceSystemd). journald keeps the
+// logs of a namespace apart, with caps of their own, so the logs of osapi
+// do not take the place of the other logs of the host. journalctl reads it
+// with --namespace osapi.
+const (
+	Namespace        = "osapi"
+	NamespaceLine    = "LogNamespace=" + Namespace
+	NamespaceSystemd = 245
+)
+
+// The files where the install writes the limits of the unit of each
+// component as it read them back, in the state of the component, where its
+// heartbeat reads them.
+const (
+	AgentLimits      = "/var/lib/osapi/agent/limits.json"
+	NATSLimits       = "/var/lib/osapi/nats/limits.json"
+	ControllerLimits = ControllerDir + "/limits.json"
+)
 
 // The users of the units of the components.
 const (
@@ -248,7 +283,7 @@ func BrokerSocket(
 
 // BrokerService is the template unit of the root broker: it runs bin as
 // osapi agent privileged serve as root, with the connection as its
-// standard input and output, in a sandbox. It starts each call and step in
+// standard input and output, in a sandbox, in WorkSlice. It starts each call and step in
 // a transient unit of its own, which it asks systemd for on the private
 // socket of systemd. runtime is agent.broker.runtime: the broker reads no
 // config, so the unit gives it with --runtime.
@@ -264,9 +299,9 @@ func BrokerService(
 	fmt.Fprintf(&b, "[Unit]\nDescription=osapi root broker\n\n"+
 		"[Service]\nExecStart=%s\nStandardInput=socket\nStandardOutput=socket\n"+
 		"StandardError=journal\nRuntimeDirectory=osapi/privileged/%%i\n"+
-		"RuntimeDirectoryMode=0700\n%s",
+		"RuntimeDirectoryMode=0700\nSlice=%s\n%s",
 		execStart([]string{bin, "agent", "privileged", "serve", "--runtime", runtime}),
-		sandbox(brokerSandbox))
+		WorkSlice, sandbox(brokerSandbox))
 
 	return []byte(b.String())
 }
@@ -332,7 +367,7 @@ func SystemdUnit(
 		"ExecStart=%s\nRestart=always\nRestartSec=5\n%s\n"+
 			"[Install]\nWantedBy=multi-user.target\n",
 		execStart(s.Args),
-		sandbox(s.Sandbox),
+		sandbox(slices.Concat(s.Sandbox, s.Limits)),
 	)
 
 	return []byte(b.String())
@@ -351,11 +386,12 @@ func SystemdOneshot(
 	fmt.Fprintf(
 		&b,
 		"[Unit]\nDescription=%s\nAfter=network.target\nBefore=%s.service\n\n"+
-			"[Service]\nType=oneshot\nExecStart=%s\n\n"+
+			"[Service]\nType=oneshot\nExecStart=%s\n%s\n"+
 			"[Install]\nWantedBy=multi-user.target\n",
 		s.Description,
 		before,
 		execStart(s.Args),
+		sandbox(s.Limits),
 	)
 
 	return []byte(b.String())
@@ -384,9 +420,23 @@ func SystemdInstance(
 		execStart(s.Args),
 		flag,
 	)
-	for _, l := range settings {
-		b.WriteString(l + "\n")
+	b.WriteString(sandbox(slices.Concat(settings, s.Limits)))
+
+	return []byte(b.String())
+}
+
+// SystemdSlice is the unit file of a slice of osapi, such as Slice, with
+// the lines of its [Slice] section, such as MemoryHigh=1G.
+func SystemdSlice(
+	description string,
+	header []string,
+	lines []string,
+) []byte {
+	var b strings.Builder
+	for _, l := range header {
+		b.WriteString("# " + l + "\n")
 	}
+	fmt.Fprintf(&b, "[Unit]\nDescription=%s\n\n[Slice]\n%s", description, sandbox(lines))
 
 	return []byte(b.String())
 }

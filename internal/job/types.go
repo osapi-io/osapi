@@ -408,6 +408,28 @@ type ComponentRegistration struct {
 	// BinarySHA256 is the SHA-256 of the binary of a controller, which the
 	// API looks up in the signatures of the fleet. It is not signed.
 	BinarySHA256 string `json:"binary_sha256,omitempty"`
+	// Limits are the resource limits of the unit of the component, as the
+	// install read them back after the restart (ADR 0050).
+	Limits []Limit `json:"limits,omitempty"`
+}
+
+// Limit is one resource directive of a unit of osapi, as the install wrote
+// it and as systemctl show read it back after the restart (ADR 0050). The
+// install writes the limits of each component in its state, in this shape,
+// and the heartbeat of the component reads them.
+type Limit struct {
+	// Unit is the unit, such as osapi-nats.service or osapi-work.slice.
+	Unit string `json:"unit"`
+	// Directive is the resource directive of systemd, such as MemoryHigh.
+	Directive string `json:"directive"`
+	// Set is the value in the unit, such as 512M.
+	Set string `json:"set"`
+	// Read is the value that systemctl show read back, such as 536870912,
+	// or empty when the systemd of the host does not have the directive.
+	Read string `json:"read"`
+	// Differs is why systemd does not apply the value as set, such as the
+	// host has no memory controller, or empty when it applies it.
+	Differs string `json:"differs,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.
@@ -448,6 +470,9 @@ type AgentRegistration struct {
 	// MissingPrograms are the programs that the agent's behaviors declare
 	// and that the host lacks.
 	MissingPrograms []string `json:"missing_programs,omitempty"`
+	// Limits are the resource limits of the unit of the agent and of
+	// osapi-work.slice, as the install read them back after the restart.
+	Limits []Limit `json:"limits,omitempty"`
 	// PendingChanges is the number of the changes on the host that wait for
 	// the controller's confirm, as pending list reads them, or nil when the
 	// agent could not read them.

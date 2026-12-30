@@ -1,0 +1,13 @@
+# Written by osapi install.
+[Unit]
+Description=osapi rescue of the pending changes at boot
+After=network.target
+Before=osapi-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --all
+Slice=osapi.slice
+
+[Install]
+WantedBy=multi-user.target

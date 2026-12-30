@@ -6539,6 +6539,44 @@
           "label": "Restarted",
           "doc": "The services that the install started again",
           "kind": "values"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "Each resource directive of the units that the install wrote, as systemctl show read it back after the restart",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "unit",
+              "label": "Unit",
+              "doc": "The unit, such as osapi-nats.service or osapi-work.slice",
+              "kind": "value"
+            },
+            {
+              "name": "directive",
+              "label": "Directive",
+              "doc": "The resource directive of systemd, such as MemoryHigh",
+              "kind": "value"
+            },
+            {
+              "name": "set",
+              "label": "Set",
+              "doc": "The value in the unit, such as 512M",
+              "kind": "value"
+            },
+            {
+              "name": "read",
+              "label": "Read",
+              "doc": "The value that systemctl show read back after the restart, such as 536870912; empty when the systemd of the host does not have the directive",
+              "kind": "value"
+            },
+            {
+              "name": "differs",
+              "label": "Differs",
+              "doc": "Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -6616,6 +6654,18 @@
                     "behavior": "file",
                     "changed": true,
                     "item": "/etc/osapi/osapi.yaml",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi-work.slice",
                     "method": "update"
                   },
                   {
@@ -6764,6 +6814,18 @@
                     "method": "update"
                   },
                   {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi-work.slice",
+                    "method": "update"
+                  },
+                  {
                     "behavior": "service",
                     "changed": true,
                     "item": "privileged.socket",
@@ -6848,19 +6910,22 @@
             "HOSTNAME",
             "STATUS",
             "STEPS",
-            "RESTARTED"
+            "RESTARTED",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, file, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              "",
               ""
             ],
             [
               "web-02",
               "ok",
-              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, file, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              "",
               ""
             ]
           ],
@@ -6929,6 +6994,44 @@
           "label": "Restarted",
           "doc": "The services that the install started again",
           "kind": "values"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "Each resource directive of the units that the install wrote, as systemctl show read it back after the restart",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "unit",
+              "label": "Unit",
+              "doc": "The unit, such as osapi-nats.service or osapi-work.slice",
+              "kind": "value"
+            },
+            {
+              "name": "directive",
+              "label": "Directive",
+              "doc": "The resource directive of systemd, such as MemoryHigh",
+              "kind": "value"
+            },
+            {
+              "name": "set",
+              "label": "Set",
+              "doc": "The value in the unit, such as 512M",
+              "kind": "value"
+            },
+            {
+              "name": "read",
+              "label": "Read",
+              "doc": "The value that systemctl show read back after the restart, such as 536870912; empty when the systemd of the host does not have the directive",
+              "kind": "value"
+            },
+            {
+              "name": "differs",
+              "label": "Differs",
+              "doc": "Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -7012,6 +7115,18 @@
                     "method": "update"
                   },
                   {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi-work.slice",
+                    "method": "update"
+                  },
+                  {
                     "behavior": "service",
                     "changed": true,
                     "item": "privileged.socket",
@@ -7166,6 +7281,18 @@
                     "method": "update"
                   },
                   {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/systemd/system/osapi-work.slice",
+                    "method": "update"
+                  },
+                  {
                     "behavior": "service",
                     "changed": true,
                     "item": "privileged.socket",
@@ -7256,20 +7383,23 @@
             "HOSTNAME",
             "STATUS",
             "STEPS",
-            "RESTARTED"
+            "RESTARTED",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "file, group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
-              "osapi-agent"
+              "file, group, user, group, directory, directory, directory, directory, directory, file, file, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "osapi-agent",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "file, group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
-              "osapi-agent"
+              "file, group, user, group, directory, directory, directory, directory, directory, file, file, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "osapi-agent",
+              ""
             ]
           ],
           "errors": [
@@ -7337,6 +7467,44 @@
           "label": "Restarted",
           "doc": "The services that the install started again",
           "kind": "values"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "Each resource directive of the units that the install wrote, as systemctl show read it back after the restart",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "unit",
+              "label": "Unit",
+              "doc": "The unit, such as osapi-nats.service or osapi-work.slice",
+              "kind": "value"
+            },
+            {
+              "name": "directive",
+              "label": "Directive",
+              "doc": "The resource directive of systemd, such as MemoryHigh",
+              "kind": "value"
+            },
+            {
+              "name": "set",
+              "label": "Set",
+              "doc": "The value in the unit, such as 512M",
+              "kind": "value"
+            },
+            {
+              "name": "read",
+              "label": "Read",
+              "doc": "The value that systemctl show read back after the restart, such as 536870912; empty when the systemd of the host does not have the directive",
+              "kind": "value"
+            },
+            {
+              "name": "differs",
+              "label": "Differs",
+              "doc": "Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -7367,6 +7535,12 @@
                     "changed": false,
                     "item": "/var/lib/osapi/nats",
                     "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "delete"
                   }
                 ]
               },
@@ -7392,6 +7566,12 @@
                     "changed": false,
                     "item": "/var/lib/osapi/nats",
                     "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "delete"
                   }
                 ]
               },
@@ -7406,19 +7586,22 @@
             "HOSTNAME",
             "STATUS",
             "STEPS",
-            "RESTARTED"
+            "RESTARTED",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "service, file, directory",
+              "service, file, directory, file",
+              "",
               ""
             ],
             [
               "web-02",
               "ok",
-              "service, file, directory",
+              "service, file, directory, file",
+              "",
               ""
             ]
           ],

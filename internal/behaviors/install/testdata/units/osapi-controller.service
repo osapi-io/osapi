@@ -1,0 +1,43 @@
+# Written by osapi install.
+[Unit]
+Description=osapi controller
+After=network-online.target
+Wants=network-online.target
+Wants=osapi-signer.service
+After=osapi-signer.service
+Wants=osapi-nats.service
+After=osapi-nats.service
+
+[Service]
+ExecStart=/usr/local/bin/osapi -f /etc/osapi/controller.yaml controller start
+Restart=always
+RestartSec=5
+User=osapi-controller
+Group=osapi-controller
+SupplementaryGroups=osapi-signer
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+SystemCallFilter=~@clock syslog
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/proc/kmsg -/dev/kmsg
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+ReadWritePaths=/var/lib/osapi/controller
+ConfigurationDirectory=osapi
+UMask=0077
+Slice=osapi.slice
+CPUWeight=100
+LogRateLimitBurst=1000
+LogRateLimitIntervalSec=30s
+LogNamespace=osapi
+
+[Install]
+WantedBy=multi-user.target

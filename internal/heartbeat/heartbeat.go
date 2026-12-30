@@ -38,6 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
@@ -71,6 +72,9 @@ type Heartbeat struct {
 	extensions      []types.Extension
 	gohaiVersion    string
 	binarySHA256    string
+	limits          func() ([]job.Limit, error)
+	unapplied       []string
+	prevLimits      []job.Condition
 	// registered is true after the first registration that NATS took.
 	registered bool
 	// stateBucket gets the events of the timeline, or is "" for none.
@@ -131,6 +135,14 @@ type Options struct {
 	// API looks up in the signatures of the fleet, or "" when it does not
 	// read.
 	BinarySHA256 string
+	// Limits are the resource limits of the unit of the component, as the
+	// install read them back, and the error of a file of limits that does
+	// not read. Nil is none.
+	Limits func() ([]job.Limit, error)
+	// Unapplied are the keys of the maps of resources of the component that
+	// set a directive on a host with no systemd, as limits.Unapplied gives
+	// them.
+	Unapplied []string
 }
 
 // deregisterTimeout is the longest wait for the delete of the registration
@@ -161,6 +173,8 @@ func New(
 		extensions:      opts.Extensions,
 		gohaiVersion:    opts.GohaiVersion,
 		binarySHA256:    opts.BinarySHA256,
+		limits:          opts.Limits,
+		unapplied:       opts.Unapplied,
 	}
 }
 
@@ -204,6 +218,13 @@ func (h *Heartbeat) Write(
 	}
 	if h.conditions != nil {
 		reg.Conditions = append(reg.Conditions, h.conditions(ctx)...)
+	}
+	if h.limits != nil {
+		var err error
+		reg.Limits, err = h.limits()
+		c := limits.Condition(reg.Limits, err, h.unapplied, h.prevLimits)
+		h.prevLimits = []job.Condition{c}
+		reg.Conditions = append(reg.Conditions, c)
 	}
 
 	data, err := heartbeatMarshalFn(reg)

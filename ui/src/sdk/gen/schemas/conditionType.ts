@@ -22,4 +22,5 @@ export const ConditionType = {
   KeyMismatch: 'KeyMismatch',
   FactsIncomplete: 'FactsIncomplete',
   AuditSinkBehind: 'AuditSinkBehind',
+  LimitsDiffer: 'LimitsDiffer',
 } as const;
