@@ -15078,6 +15078,7 @@ components:
         - LimitsDiffer
         - AuditBehind
         - VaultUnreachable
+        - LimitsNear
       type: string
     CryptoAlgorithm:
       properties:
