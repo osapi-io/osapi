@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Schedule | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/schedule"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Schedule | OSAPI"><meta data-rh="true" name="description" content="The commands that osapi runs at the times of a calendar."><meta data-rh="true" property="og:description" content="The commands that osapi runs at the times of a calendar."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/schedule"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/schedule" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/schedule" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Schedule","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/schedule/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e2a6f9d5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -192,7 +192,7 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Entry { name, object, schedule, user }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { name, object, schedule, user }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, object*, schedule*, user, content_type, vars }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { name*, object, schedule, user, content_type, vars }</td><td>Result { name, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput</td><td>[]Entry { name, object, schedule, user, limits }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { name, object, schedule, user, limits }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, object*, schedule*, user, content_type, vars, limits }</td><td>Result { name, changed, limits }</td></tr><tr><td><a href="#method-update" class="">update</a></td><td>UpdateInput { name*, object, schedule, user, content_type, vars, limits }</td><td>Result { name, changed, limits }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, changed, limits }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -225,7 +225,7 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.schedule.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, exec journalctl, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, update, delete)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.schedule.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>behavior.object.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, behavior.service.&lt;method&gt;, exec systemd-analyze, exec systemctl, exec journalctl, file.write, file.remove, file.chmod, kv.get, kv.put</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, update, delete), limits (create, update)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-list">Method list<a href="#method-list" class="hash-link" aria-label="Direct link to Method list" title="Direct link to Method list" translate="no">​</a></h2>
 
 
@@ -279,7 +279,7 @@ that its examples make.</p>
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>list</td></tr><tr><td>Verb</td><td>read</td></tr><tr><td>Description</td><td>List the schedules that osapi deployed</td></tr><tr><td>Detail</td><td>Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.</td></tr><tr><td>HTTP</td><td>GET</td></tr><tr><td>Route</td><td>/api/node/{hostname}/schedule</td></tr><tr><td>Permission</td><td>schedule:read</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/schedule/list">osapi client node schedule list</a></td></tr><tr><td>Input type</td><td>ListInput</td></tr><tr><td>Output type</td><td>[]Entry</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-0">Input (0)<a href="#input-0" class="hash-link" aria-label="Direct link to Input (0)" title="Direct link to Input (0)" translate="no">​</a></h3>
 <p>None. The method takes no input; its command needs only --target.</p>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-5">Output (5)<a href="#output-5" class="hash-link" aria-label="Direct link to Output (5)" title="Direct link to Output (5)" translate="no">​</a></h3>
 
 
 
@@ -310,7 +310,12 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>object</td><td>string</td><td>The object of its command</td></tr><tr><td>schedule</td><td>string</td><td>Its calendar, as systemd OnCalendar= takes it</td></tr><tr><td>user</td><td>string</td><td>The user its command runs as</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>object</td><td>string</td><td>The object of its command</td></tr><tr><td>schedule</td><td>string</td><td>Its calendar, as systemd OnCalendar= takes it</td></tr><tr><td>user</td><td>string</td><td>The user its command runs as</td></tr><tr><td>limits</td><td>object</td><td>The resource limits of its command</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2">Examples (2)<a href="#examples-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
@@ -332,7 +337,7 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule that osapi deployed</td><td>(none)</td><td>[name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=root]</td></tr><tr><td>A host where osapi deployed none</td><td>(none)</td><td></td></tr></tbody></table>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule that osapi deployed</td><td>(none)</td><td>[limits=map[], name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=root]</td></tr><tr><td>A host where osapi deployed none</td><td>(none)</td><td></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -405,7 +410,7 @@ that its examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, such as backup</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-1">Output (4)<a href="#output-4-1" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-5-1">Output (5)<a href="#output-5-1" class="hash-link" aria-label="Direct link to Output (5)" title="Direct link to Output (5)" translate="no">​</a></h3>
 
 
 
@@ -436,7 +441,12 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>object</td><td>string</td><td>The object of its command</td></tr><tr><td>schedule</td><td>string</td><td>Its calendar, as systemd OnCalendar= takes it</td></tr><tr><td>user</td><td>string</td><td>The user its command runs as</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>object</td><td>string</td><td>The object of its command</td></tr><tr><td>schedule</td><td>string</td><td>Its calendar, as systemd OnCalendar= takes it</td></tr><tr><td>user</td><td>string</td><td>The user its command runs as</td></tr><tr><td>limits</td><td>object</td><td>The resource limits of its command</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
@@ -453,7 +463,7 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule that osapi deployed</td><td>name=osapitest</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=root</td></tr></tbody></table>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule that osapi deployed</td><td>name=osapitest</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=root, limits=map[]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-create">Method create<a href="#method-create" class="hash-link" aria-label="Direct link to Method create" title="Direct link to Method create" translate="no">​</a></h2>
 
 
@@ -505,7 +515,7 @@ that its examples make.</p>
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a schedule</td></tr><tr><td>Detail</td><td>Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused, by the controller for a raw object and by the host for a template. An object of content type template, or content_type template, is rendered with the agent&#x27;s facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/schedule</td></tr><tr><td>Permission</td><td>schedule:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/schedule/create">osapi client node schedule create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-6">Input (6)<a href="#input-6" class="hash-link" aria-label="Direct link to Input (6)" title="Direct link to Input (6)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-7">Input (7)<a href="#input-7" class="hash-link" aria-label="Direct link to Input (7)" title="Direct link to Input (7)" translate="no">​</a></h3>
 
 
 
@@ -560,8 +570,6 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, and the name of its units, such as backup for osapi-backup.timer</td></tr><tr><td>object</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.</td></tr><tr><td>schedule</td><td>string</td><td>yes</td><td>pattern ^[A-Za-z0-9*.,:/<del>+_][A-Za-z0-9*.,:/</del>+_ -]{0,254}$</td><td>A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily</td></tr><tr><td>user</td><td>string</td><td>no</td><td>pattern ^[a-z_][a-z0-9_-]*$?$</td><td>The user the command runs as; root when empty</td></tr><tr><td>content_type</td><td>string</td><td>no</td><td>one of raw template</td><td>The content type: raw, or template to render the object with the agent&#x27;s facts and vars; the object&#x27;s own when empty</td></tr><tr><td>vars</td><td>object</td><td>no</td><td></td><td>The vars of a template, as key=value; a key or a value has no line breaks</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
 
@@ -569,6 +577,8 @@ that its examples make.</p>
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, and the name of its units, such as backup for osapi-backup.timer</td></tr><tr><td>object</td><td>string</td><td>yes</td><td>min length 1, max length 255</td><td>The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.</td></tr><tr><td>schedule</td><td>string</td><td>yes</td><td>pattern ^[A-Za-z0-9*.,:/<del>+_][A-Za-z0-9*.,:/</del>+_ -]{0,254}$</td><td>A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily</td></tr><tr><td>user</td><td>string</td><td>no</td><td>pattern ^[a-z_][a-z0-9_-]*$?$</td><td>The user the command runs as; root when empty</td></tr><tr><td>content_type</td><td>string</td><td>no</td><td>one of raw template</td><td>The content type: raw, or template to render the object with the agent&#x27;s facts and vars; the object&#x27;s own when empty</td></tr><tr><td>vars</td><td>object</td><td>no</td><td></td><td>The vars of a template, as key=value; a key or a value has no line breaks</td></tr><tr><td>limits</td><td>object</td><td>no</td><td></td><td>The resource limits of the command, which osapi writes in its service unit; none when empty</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
 
@@ -582,8 +592,6 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-6">Examples (6)<a href="#examples-6" class="hash-link" aria-label="Direct link to Examples (6)" title="Direct link to Examples (6)" translate="no">​</a></h3>
 
 
 
@@ -596,6 +604,8 @@ that its examples make.</p>
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits of its command after the write</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-7">Examples (7)<a href="#examples-7" class="hash-link" aria-label="Direct link to Examples (7)" title="Direct link to Examples (7)" translate="no">​</a></h3>
 
 
 
@@ -624,7 +634,24 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=true</td></tr><tr><td>A schedule with a user</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=nobody</td><td>name=osapitest, changed=true</td></tr><tr><td>A calendar with a time zone</td><td>name=osapitest, object=osapitest.cmd, schedule=Mon..Fri 08:00 America/Los_Angeles</td><td>name=osapitest, changed=true</td></tr><tr><td>A command with % and $, which systemd runs as they are</td><td>name=osapitest, object=osapitest.date, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=true</td></tr><tr><td>A template, rendered with its vars</td><td>name=osapitest, object=osapitest.tmpl, schedule=*-*-* 02:00:00, content_type=template, vars=map[target:/srv]</td><td>name=osapitest, changed=true</td></tr><tr><td>A schedule that has the content</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=false</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A schedule</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A schedule with a user</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, user=nobody</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A calendar with a time zone</td><td>name=osapitest, object=osapitest.cmd, schedule=Mon..Fri 08:00 America/Los_Angeles</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A command with % and $, which systemd runs as they are</td><td>name=osapitest, object=osapitest.date, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A template, rendered with its vars</td><td>name=osapitest, object=osapitest.tmpl, schedule=*-*-* 02:00:00, content_type=template, vars=map[target:/srv]</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A schedule with resource limits, which its service unit has</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td><td>name=osapitest, changed=true, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td></tr><tr><td>A schedule that has the content</td><td>name=osapitest, object=osapitest.cmd, schedule=*-*-* 02:00:00</td><td>name=osapitest, changed=false, limits=map[]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-update">Method update<a href="#method-update" class="hash-link" aria-label="Direct link to Method update" title="Direct link to Method update" translate="no">​</a></h2>
 
 
@@ -676,7 +703,7 @@ that its examples make.</p>
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Deploy a schedule that osapi deployed again</td></tr><tr><td>Detail</td><td>Writes the units of the schedule again, with the fields that the request gives and the schedule&#x27;s own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/schedule/{name}</td></tr><tr><td>Permission</td><td>schedule:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/schedule/update">osapi client node schedule update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-6-1">Input (6)<a href="#input-6-1" class="hash-link" aria-label="Direct link to Input (6)" title="Direct link to Input (6)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-7-1">Input (7)<a href="#input-7-1" class="hash-link" aria-label="Direct link to Input (7)" title="Direct link to Input (7)" translate="no">​</a></h3>
 
 
 
@@ -731,8 +758,6 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, such as backup</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object of the command; the schedule&#x27;s own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.</td></tr><tr><td>schedule</td><td>string</td><td>no</td><td>pattern ^[A-Za-z0-9*.,:/<del>+_][A-Za-z0-9*.,:/</del>+_ -]{0,254}$</td><td>A new calendar; the schedule&#x27;s own when empty</td></tr><tr><td>user</td><td>string</td><td>no</td><td>pattern ^[a-z_][a-z0-9_-]*$?$</td><td>The user the command runs as; the schedule&#x27;s own when empty</td></tr><tr><td>content_type</td><td>string</td><td>no</td><td>one of raw template</td><td>The content type, raw or template; the object&#x27;s own when empty</td></tr><tr><td>vars</td><td>object</td><td>no</td><td></td><td>The vars of a template, as key=value; a key or a value has no line breaks</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
 
@@ -740,6 +765,8 @@ that its examples make.</p>
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, such as backup</td></tr><tr><td>object</td><td>string</td><td>no</td><td>min length 1, max length 255</td><td>The object of the command; the schedule&#x27;s own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.</td></tr><tr><td>schedule</td><td>string</td><td>no</td><td>pattern ^[A-Za-z0-9*.,:/<del>+_][A-Za-z0-9*.,:/</del>+_ -]{0,254}$</td><td>A new calendar; the schedule&#x27;s own when empty</td></tr><tr><td>user</td><td>string</td><td>no</td><td>pattern ^[a-z_][a-z0-9_-]*$?$</td><td>The user the command runs as; the schedule&#x27;s own when empty</td></tr><tr><td>content_type</td><td>string</td><td>no</td><td>one of raw template</td><td>The content type, raw or template; the object&#x27;s own when empty</td></tr><tr><td>vars</td><td>object</td><td>no</td><td></td><td>The vars of a template, as key=value; a key or a value has no line breaks</td></tr><tr><td>limits</td><td>object</td><td>no</td><td></td><td>The resource limits of the command, in place of all of the schedule&#x27;s own; the schedule&#x27;s own when empty</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-1">Output (3)<a href="#output-3-1" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
 
@@ -753,8 +780,6 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-4">Examples (4)<a href="#examples-4" class="hash-link" aria-label="Direct link to Examples (4)" title="Direct link to Examples (4)" translate="no">​</a></h3>
 
 
 
@@ -767,6 +792,8 @@ that its examples make.</p>
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits of its command after the write</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-6">Examples (6)<a href="#examples-6" class="hash-link" aria-label="Direct link to Examples (6)" title="Direct link to Examples (6)" translate="no">​</a></h3>
 
 
 
@@ -785,7 +812,29 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A new object</td><td>name=osapitest, object=osapitest-v2.cmd</td><td>name=osapitest, changed=true</td></tr><tr><td>A new calendar, with the same object</td><td>name=osapitest, schedule=Mon..Fri 08:00</td><td>name=osapitest, changed=true</td></tr><tr><td>A new user</td><td>name=osapitest, user=nobody</td><td>name=osapitest, changed=true</td></tr><tr><td>A schedule that has the content</td><td>name=osapitest, object=osapitest.cmd</td><td>name=osapitest, changed=false</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A new object</td><td>name=osapitest, object=osapitest-v2.cmd</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A new calendar, with the same object</td><td>name=osapitest, schedule=Mon..Fri 08:00</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A new user</td><td>name=osapitest, user=nobody</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>New resource limits</td><td>name=osapitest, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td><td>name=osapitest, changed=true, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td></tr><tr><td>A new user, with the limits of the schedule</td><td>name=osapitest, user=nobody</td><td>name=osapitest, changed=true, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td></tr><tr><td>A schedule that has the content</td><td>name=osapitest, object=osapitest.cmd</td><td>name=osapitest, changed=false, limits=map[]</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
@@ -858,7 +907,7 @@ that its examples make.</p>
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[^-], max length 64</td><td>The schedule, such as backup</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-2">Output (2)<a href="#output-2-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-2">Output (3)<a href="#output-3-2" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
 
@@ -879,7 +928,12 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The schedule</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits of its command after the write</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
@@ -901,6 +955,6 @@ that its examples make.</p>
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a schedule</td><td>name=osapitest</td><td>name=osapitest, changed=true</td></tr><tr><td>A schedule that osapi did not deploy</td><td>name=osapitest</td><td>name=osapitest, changed=false</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/config/ntp"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NTP</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/sysctl"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Sysctl</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-5" class="table-of-contents__link toc-highlight">Methods (5)</a></li><li><a href="#types-5" class="table-of-contents__link toc-highlight">Types (5)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-4-1" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-6" class="table-of-contents__link toc-highlight">Input (6)</a></li><li><a href="#output-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-6" class="table-of-contents__link toc-highlight">Examples (6)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-6-1" class="table-of-contents__link toc-highlight">Input (6)</a></li><li><a href="#output-2-1" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-4" class="table-of-contents__link toc-highlight">Examples (4)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-2-2" class="table-of-contents__link toc-highlight">Output (2)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Remove a schedule</td><td>name=osapitest</td><td>name=osapitest, changed=true, limits=map[]</td></tr><tr><td>A schedule that osapi did not deploy</td><td>name=osapitest</td><td>name=osapitest, changed=false, limits=map[]</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/config/ntp"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NTP</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/config/sysctl"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Sysctl</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-5" class="table-of-contents__link toc-highlight">Methods (5)</a></li><li><a href="#types-5" class="table-of-contents__link toc-highlight">Types (5)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-0" class="table-of-contents__link toc-highlight">Input (0)</a></li><li><a href="#output-5" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-5-1" class="table-of-contents__link toc-highlight">Output (5)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-7" class="table-of-contents__link toc-highlight">Input (7)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-7" class="table-of-contents__link toc-highlight">Examples (7)</a></li></ul></li><li><a href="#method-update" class="table-of-contents__link toc-highlight">Method update</a><ul><li><a href="#input-7-1" class="table-of-contents__link toc-highlight">Input (7)</a></li><li><a href="#output-3-1" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-6" class="table-of-contents__link toc-highlight">Examples (6)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-3-2" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

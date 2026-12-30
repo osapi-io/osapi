@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Schedule | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/schedule"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Schedule | OSAPI"><meta data-rh="true" name="description" content="The behaviors that schedule calls, and each call that its examples make."><meta data-rh="true" property="og:description" content="The behaviors that schedule calls, and each call that its examples make."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/schedule"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/schedule" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/config/schedule" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Chains","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/"},{"@type":"ListItem","position":3,"name":"Schedule","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/config/schedule"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e2a6f9d5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -467,6 +467,78 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule create</td><td>content_type=template name=osapitest object=osapitest.tmpl schedule=&quot;…</td><td>changed=true name=osapitest</td></tr><tr><td>└─ object get</td><td>name=osapitest.tmpl</td><td>content=&quot;/usr/local/bin/backup {{ .Vars.target }}\n&quot; content_type=raw…</td></tr><tr><td>└─ service create</td><td>content=&lt;7 lines&gt; name=osapitest</td><td>changed=true name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;7 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osapitest…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.service</td></tr><tr><td>└─ service create</td><td>content=&lt;9 lines&gt; name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osapitest…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.timer</td></tr><tr><td>└─ service enable</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>└─ service start</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-schedule-with-resource-limits-which-its-service-unit-has-create">A schedule with resource limits, which its service unit has (create)<a href="#a-schedule-with-resource-limits-which-its-service-unit-has-create" class="hash-link" aria-label="Direct link to A schedule with resource limits, which its service unit has (create)" title="Direct link to A schedule with resource limits, which its service unit has (create)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule create</td><td>limits={&quot;cpu_weight&quot;:200,&quot;cpus&quot;:&quot;1.5&quot;,&quot;io_weight&quot;:50,&quot;memory&quot;:&quot;512M&quot;,…</td><td>changed=true limits={&quot;cpu_weight&quot;:200,&quot;cpus&quot;:&quot;1.5&quot;,&quot;io_weight&quot;:50,&quot;me…</td></tr><tr><td>└─ object get</td><td>name=osapitest.cmd</td><td>content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…</td></tr><tr><td>└─ service create</td><td>content=&lt;13 lines&gt; name=osapitest</td><td>changed=true name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;13 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memor…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.service</td></tr><tr><td>└─ service create</td><td>content=&lt;9 lines&gt; name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memory…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.timer</td></tr><tr><td>└─ service enable</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr><tr><td>└─ service start</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-schedule-that-has-the-content-create">A schedule that has the content (create)<a href="#a-schedule-that-has-the-content-create" class="hash-link" aria-label="Direct link to A schedule that has the content (create)" title="Direct link to A schedule that has the content (create)" translate="no">​</a></h2>
 
 
@@ -740,6 +812,140 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule update</td><td>name=osapitest user=nobody</td><td>changed=true name=osapitest</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>└─ object get</td><td>name=osapitest.cmd</td><td>content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…</td></tr><tr><td>└─ service update</td><td>content=&lt;7 lines&gt; name=osapitest</td><td>changed=true name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;7 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osapitest…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.service</td></tr><tr><td>└─ service update</td><td>content=&lt;9 lines&gt; name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osapitest…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.timer</td></tr><tr><td>└─ service restart</td><td>name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="new-resource-limits-update">New resource limits (update)<a href="#new-resource-limits-update" class="hash-link" aria-label="Direct link to New resource limits (update)" title="Direct link to New resource limits (update)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule update</td><td>limits={&quot;cpu_weight&quot;:200,&quot;cpus&quot;:&quot;1.5&quot;,&quot;io_weight&quot;:50,&quot;memory&quot;:&quot;512M&quot;,…</td><td>changed=true limits={&quot;cpu_weight&quot;:200,&quot;cpus&quot;:&quot;1.5&quot;,&quot;io_weight&quot;:50,&quot;me…</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>└─ object get</td><td>name=osapitest.cmd</td><td>content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…</td></tr><tr><td>└─ service update</td><td>content=&lt;13 lines&gt; name=osapitest</td><td>changed=true name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;13 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memor…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.service</td></tr><tr><td>└─ service update</td><td>content=&lt;9 lines&gt; name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;object&quot;:&quot;osa…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memory…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.timer</td></tr><tr><td>└─ service restart</td><td>name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr></tbody></table>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-new-user-with-the-limits-of-the-schedule-update">A new user, with the limits of the schedule (update)<a href="#a-new-user-with-the-limits-of-the-schedule-update" class="hash-link" aria-label="Direct link to A new user, with the limits of the schedule (update)" title="Direct link to A new user, with the limits of the schedule (update)" translate="no">​</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule update</td><td>name=osapitest user=nobody</td><td>changed=true limits={&quot;cpu_weight&quot;:200,&quot;cpus&quot;:&quot;1.5&quot;,&quot;io_weight&quot;:50,&quot;me…</td></tr><tr><td>└─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr><tr><td>└─ object get</td><td>name=osapitest.cmd</td><td>content=/usr/local/bin/backup content_type=raw name=osapitest.cmd sh…</td></tr><tr><td>└─ service update</td><td>content=&lt;13 lines&gt; name=osapitest</td><td>changed=true name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;13 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memor…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.service</td></tr><tr><td>└─ service update</td><td>content=&lt;9 lines&gt; name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; metadata={&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;memory…</td><td>changed=true path=/etc/systemd/system/osapi-osapitest.timer</td></tr><tr><td>└─ service restart</td><td>name=osapitest.timer</td><td>changed=true name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=true record={&quot;metadata&quot;:{&quot;behavior&quot;:&quot;schedule&quot;,&quot;limits&quot;:&quot;{&quot;…</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-schedule-that-has-the-content-update">A schedule that has the content (update)<a href="#a-schedule-that-has-the-content-update" class="hash-link" aria-label="Direct link to A schedule that has the content (update)" title="Direct link to A schedule that has the content (update)" translate="no">​</a></h2>
 
 
@@ -880,6 +1086,6 @@
 
 
 
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule delete</td><td>name=osapitest</td><td>changed=false name=osapitest</td></tr><tr><td>└─ service delete</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=osapitest</td><td>changed=false name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/config/ntp"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NTP</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/sysctl"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Sysctl</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#a-schedule-that-osapi-deployed-list" class="table-of-contents__link toc-highlight">A schedule that osapi deployed (list)</a></li><li><a href="#a-host-where-osapi-deployed-none-list" class="table-of-contents__link toc-highlight">A host where osapi deployed none (list)</a></li><li><a href="#a-schedule-that-osapi-deployed-get" class="table-of-contents__link toc-highlight">A schedule that osapi deployed (get)</a></li><li><a href="#a-schedule-create" class="table-of-contents__link toc-highlight">A schedule (create)</a></li><li><a href="#a-schedule-with-a-user-create" class="table-of-contents__link toc-highlight">A schedule with a user (create)</a></li><li><a href="#a-calendar-with-a-time-zone-create" class="table-of-contents__link toc-highlight">A calendar with a time zone (create)</a></li><li><a href="#a-command-with--and--which-systemd-runs-as-they-are-create" class="table-of-contents__link toc-highlight">A command with % and $, which systemd runs as they are (create)</a></li><li><a href="#a-template-rendered-with-its-vars-create" class="table-of-contents__link toc-highlight">A template, rendered with its vars (create)</a></li><li><a href="#a-schedule-that-has-the-content-create" class="table-of-contents__link toc-highlight">A schedule that has the content (create)</a></li><li><a href="#a-new-object-update" class="table-of-contents__link toc-highlight">A new object (update)</a></li><li><a href="#a-new-calendar-with-the-same-object-update" class="table-of-contents__link toc-highlight">A new calendar, with the same object (update)</a></li><li><a href="#a-new-user-update" class="table-of-contents__link toc-highlight">A new user (update)</a></li><li><a href="#a-schedule-that-has-the-content-update" class="table-of-contents__link toc-highlight">A schedule that has the content (update)</a></li><li><a href="#remove-a-schedule-delete" class="table-of-contents__link toc-highlight">Remove a schedule (delete)</a></li><li><a href="#a-schedule-that-osapi-did-not-deploy-delete" class="table-of-contents__link toc-highlight">A schedule that osapi did not deploy (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>schedule delete</td><td>name=osapitest</td><td>changed=false name=osapitest</td></tr><tr><td>└─ service delete</td><td>name=osapitest.timer</td><td>changed=false name=osapitest.timer</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.timer</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=osapitest</td><td>changed=false name=osapitest</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-osapitest.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/config/ntp"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">NTP</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/sysctl"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Sysctl</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#a-schedule-that-osapi-deployed-list" class="table-of-contents__link toc-highlight">A schedule that osapi deployed (list)</a></li><li><a href="#a-host-where-osapi-deployed-none-list" class="table-of-contents__link toc-highlight">A host where osapi deployed none (list)</a></li><li><a href="#a-schedule-that-osapi-deployed-get" class="table-of-contents__link toc-highlight">A schedule that osapi deployed (get)</a></li><li><a href="#a-schedule-create" class="table-of-contents__link toc-highlight">A schedule (create)</a></li><li><a href="#a-schedule-with-a-user-create" class="table-of-contents__link toc-highlight">A schedule with a user (create)</a></li><li><a href="#a-calendar-with-a-time-zone-create" class="table-of-contents__link toc-highlight">A calendar with a time zone (create)</a></li><li><a href="#a-command-with--and--which-systemd-runs-as-they-are-create" class="table-of-contents__link toc-highlight">A command with % and $, which systemd runs as they are (create)</a></li><li><a href="#a-template-rendered-with-its-vars-create" class="table-of-contents__link toc-highlight">A template, rendered with its vars (create)</a></li><li><a href="#a-schedule-with-resource-limits-which-its-service-unit-has-create" class="table-of-contents__link toc-highlight">A schedule with resource limits, which its service unit has (create)</a></li><li><a href="#a-schedule-that-has-the-content-create" class="table-of-contents__link toc-highlight">A schedule that has the content (create)</a></li><li><a href="#a-new-object-update" class="table-of-contents__link toc-highlight">A new object (update)</a></li><li><a href="#a-new-calendar-with-the-same-object-update" class="table-of-contents__link toc-highlight">A new calendar, with the same object (update)</a></li><li><a href="#a-new-user-update" class="table-of-contents__link toc-highlight">A new user (update)</a></li><li><a href="#new-resource-limits-update" class="table-of-contents__link toc-highlight">New resource limits (update)</a></li><li><a href="#a-new-user-with-the-limits-of-the-schedule-update" class="table-of-contents__link toc-highlight">A new user, with the limits of the schedule (update)</a></li><li><a href="#a-schedule-that-has-the-content-update" class="table-of-contents__link toc-highlight">A schedule that has the content (update)</a></li><li><a href="#remove-a-schedule-delete" class="table-of-contents__link toc-highlight">Remove a schedule (delete)</a></li><li><a href="#a-schedule-that-osapi-did-not-deploy-delete" class="table-of-contents__link toc-highlight">A schedule that osapi did not deploy (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

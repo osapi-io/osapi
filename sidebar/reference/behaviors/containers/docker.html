@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container | OSAPI"><meta data-rh="true" name="description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><meta data-rh="true" property="og:description" content="The Docker containers of the host. osapi dsl behavior get --name docker and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Container","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/containers/docker/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e2a6f9d5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -218,7 +218,7 @@
 
 
 
-<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput { state }</td><td>[]Entry { id, name, image, state, summary, created, health, ports, mounts, networks, env_names }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { id, name, image, state, summary, created, health, ports, mounts, networks, env_names }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, image*, container_hostname, dns, command, env, ports, volumes, auto_start }</td><td>Result { name, id, changed }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, id, changed }</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>StartInput { name* }</td><td>Result { name, id, changed }</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>StopInput { name*, timeout }</td><td>Result { name, id, changed }</td></tr><tr><td><a href="#method-exec" class="">exec</a></td><td>ExecInput { name*, command*, env, working_dir }</td><td>ExecResult { stdout, stderr, exit_code, changed }</td></tr></tbody></table>
+<table><thead><tr><th>NAME</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td><a href="#method-list" class="">list</a></td><td>ListInput { state }</td><td>[]Entry { id, name, image, state, summary, created, health, ports, mounts, networks, env_names, limits, oom_killed }</td></tr><tr><td><a href="#method-get" class="">get</a></td><td>GetInput { name* }</td><td>Entry { id, name, image, state, summary, created, health, ports, mounts, networks, env_names, limits, oom_killed }</td></tr><tr><td><a href="#method-create" class="">create</a></td><td>CreateInput { name*, image*, container_hostname, dns, command, env, ports, volumes, auto_start, limits }</td><td>Result { name, id, changed, limits }</td></tr><tr><td><a href="#method-delete" class="">delete</a></td><td>DeleteInput { name* }</td><td>Result { name, id, changed, limits }</td></tr><tr><td><a href="#method-start" class="">start</a></td><td>StartInput { name* }</td><td>Result { name, id, changed, limits }</td></tr><tr><td><a href="#method-stop" class="">stop</a></td><td>StopInput { name*, timeout }</td><td>Result { name, id, changed, limits }</td></tr><tr><td><a href="#method-exec" class="">exec</a></td><td>ExecInput { name*, command*, env, working_dir }</td><td>ExecResult { stdout, stderr, exit_code, changed }</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="settings-0">Settings (0)<a href="#settings-0" class="hash-link" aria-label="Direct link to Settings (0)" title="Direct link to Settings (0)" translate="no">​</a></h3>
 <p>None. Declare them with behavior.Config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="telemetry">Telemetry<a href="#telemetry" class="hash-link" aria-label="Direct link to Telemetry" title="Direct link to Telemetry" translate="no">​</a></h2>
@@ -251,7 +251,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.docker.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec docker</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, delete, start, stop, exec)</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Span</td><td>behavior.docker.&lt;method&gt;</td></tr><tr><td>Child spans</td><td>exec docker</td></tr><tr><td>Metrics</td><td>osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total</td></tr><tr><td>Attributes</td><td>osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed</td></tr><tr><td>Recorded inputs</td><td>name (get, create, delete, start, stop, exec), limits (create)</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-list">Method list<a href="#method-list" class="hash-link" aria-label="Direct link to Method list" title="Direct link to Method list" translate="no">​</a></h2>
 
 
@@ -324,7 +324,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>state</td><td>string</td><td>no</td><td>one of running stopped all</td><td>Only the containers in this state: running, stopped or all, the default</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-11">Output (11)<a href="#output-11" class="hash-link" aria-label="Direct link to Output (11)" title="Direct link to Output (11)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-13">Output (13)<a href="#output-13" class="hash-link" aria-label="Direct link to Output (13)" title="Direct link to Output (13)" translate="no">​</a></h3>
 
 
 
@@ -390,7 +390,17 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>id</td><td>string</td><td>The container&#x27;s full ID</td></tr><tr><td>name</td><td>string</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>The image it runs</td></tr><tr><td>state</td><td>string</td><td>running, exited, created, paused or restarting</td></tr><tr><td>summary</td><td>string</td><td>What docker says of its state, such as Up 2 minutes</td></tr><tr><td>created</td><td>string</td><td>When it was created, RFC 3339</td></tr><tr><td>health</td><td>string</td><td>The state of its health check: healthy, unhealthy or starting; empty without one</td></tr><tr><td>ports</td><td>array</td><td>The published ports, host:port-&gt;container port</td></tr><tr><td>mounts</td><td>array</td><td>The mounts, source:destination, with :ro when read only</td></tr><tr><td>networks</td><td>array</td><td>The networks, with the container&#x27;s address and gateway on each</td></tr><tr><td>env_names</td><td>array</td><td>The names of its environment variables; osapi never reads their values</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>id</td><td>string</td><td>The container&#x27;s full ID</td></tr><tr><td>name</td><td>string</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>The image it runs</td></tr><tr><td>state</td><td>string</td><td>running, exited, created, paused or restarting</td></tr><tr><td>summary</td><td>string</td><td>What docker says of its state, such as Up 2 minutes</td></tr><tr><td>created</td><td>string</td><td>When it was created, RFC 3339</td></tr><tr><td>health</td><td>string</td><td>The state of its health check: healthy, unhealthy or starting; empty without one</td></tr><tr><td>ports</td><td>array</td><td>The published ports, host:port-&gt;container port</td></tr><tr><td>mounts</td><td>array</td><td>The mounts, source:destination, with :ro when read only</td></tr><tr><td>networks</td><td>array</td><td>The networks, with the container&#x27;s address and gateway on each</td></tr><tr><td>env_names</td><td>array</td><td>The names of its environment variables; osapi never reads their values</td></tr><tr><td>limits</td><td>object</td><td>Its resource limits, from the HostConfig of docker inspect</td></tr><tr><td>oom_killed</td><td>boolean</td><td>Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2">Examples (2)<a href="#examples-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
@@ -412,7 +422,7 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A host with a container</td><td>(none)</td><td>[created=2026-11-22T10:00:00Z, env_names=[PATH APP_TOKEN], id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, image=alpine:3.20, mounts=[/srv/data:/data:ro], name=osapitest, networks=[bridge 198.51.100.2 via 198.51.100.1], ports=[0.0.0.0:8080-&gt;80/tcp], state=running, summary=Up 2 minutes]</td></tr><tr><td>Only the stopped ones</td><td>state=stopped</td><td></td></tr></tbody></table>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>A host with a container</td><td>(none)</td><td>[created=2026-11-22T10:00:00Z, env_names=[PATH APP_TOKEN], id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, image=alpine:3.20, limits=map[], mounts=[/srv/data:/data:ro], name=osapitest, networks=[bridge 198.51.100.2 via 198.51.100.1], oom_killed=false, ports=[0.0.0.0:8080-&gt;80/tcp], state=running, summary=Up 2 minutes]</td></tr><tr><td>Only the stopped ones</td><td>state=stopped</td><td></td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-get">Method get<a href="#method-get" class="hash-link" aria-label="Direct link to Method get" title="Direct link to Method get" translate="no">​</a></h2>
 
 
@@ -485,7 +495,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-11-1">Output (11)<a href="#output-11-1" class="hash-link" aria-label="Direct link to Output (11)" title="Direct link to Output (11)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-13-1">Output (13)<a href="#output-13-1" class="hash-link" aria-label="Direct link to Output (13)" title="Direct link to Output (13)" translate="no">​</a></h3>
 
 
 
@@ -551,7 +561,17 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>id</td><td>string</td><td>The container&#x27;s full ID</td></tr><tr><td>name</td><td>string</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>The image it runs</td></tr><tr><td>state</td><td>string</td><td>running, exited, created, paused or restarting</td></tr><tr><td>summary</td><td>string</td><td>What docker says of its state, such as Up 2 minutes</td></tr><tr><td>created</td><td>string</td><td>When it was created, RFC 3339</td></tr><tr><td>health</td><td>string</td><td>The state of its health check: healthy, unhealthy or starting; empty without one</td></tr><tr><td>ports</td><td>array</td><td>The published ports, host:port-&gt;container port</td></tr><tr><td>mounts</td><td>array</td><td>The mounts, source:destination, with :ro when read only</td></tr><tr><td>networks</td><td>array</td><td>The networks, with the container&#x27;s address and gateway on each</td></tr><tr><td>env_names</td><td>array</td><td>The names of its environment variables; osapi never reads their values</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>id</td><td>string</td><td>The container&#x27;s full ID</td></tr><tr><td>name</td><td>string</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>The image it runs</td></tr><tr><td>state</td><td>string</td><td>running, exited, created, paused or restarting</td></tr><tr><td>summary</td><td>string</td><td>What docker says of its state, such as Up 2 minutes</td></tr><tr><td>created</td><td>string</td><td>When it was created, RFC 3339</td></tr><tr><td>health</td><td>string</td><td>The state of its health check: healthy, unhealthy or starting; empty without one</td></tr><tr><td>ports</td><td>array</td><td>The published ports, host:port-&gt;container port</td></tr><tr><td>mounts</td><td>array</td><td>The mounts, source:destination, with :ro when read only</td></tr><tr><td>networks</td><td>array</td><td>The networks, with the container&#x27;s address and gateway on each</td></tr><tr><td>env_names</td><td>array</td><td>The names of its environment variables; osapi never reads their values</td></tr><tr><td>limits</td><td>object</td><td>Its resource limits, from the HostConfig of docker inspect</td></tr><tr><td>oom_killed</td><td>boolean</td><td>Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-1">Examples (1)<a href="#examples-1" class="hash-link" aria-label="Direct link to Examples (1)" title="Direct link to Examples (1)" translate="no">​</a></h3>
 
 
@@ -570,7 +590,7 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th><th>NOT LIVE</th></tr></thead><tbody><tr><td>A container</td><td>name=osapitest</td><td>id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=[0.0.0.0:8080-&gt;80/tcp], mounts=[/srv/data:/data:ro], networks=[bridge 198.51.100.2 via 198.51.100.1], env_names=[PATH APP_TOKEN]</td><td>the container is the one that the docker write examples make, and their reads back read it</td></tr></tbody></table>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th><th>NOT LIVE</th></tr></thead><tbody><tr><td>A container</td><td>name=osapitest</td><td>id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, name=osapitest, image=alpine:3.20, state=running, summary=Up 2 minutes, created=2026-11-22T10:00:00Z, ports=[0.0.0.0:8080-&gt;80/tcp], mounts=[/srv/data:/data:ro], networks=[bridge 198.51.100.2 via 198.51.100.1], env_names=[PATH APP_TOKEN], limits=map[], oom_killed=false</td><td>the container is the one that the docker write examples make, and their reads back read it</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-create">Method create<a href="#method-create" class="hash-link" aria-label="Direct link to Method create" title="Direct link to Method create" translate="no">​</a></h2>
 
 
@@ -622,7 +642,7 @@
 
 
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Create a container</td></tr><tr><td>Detail</td><td>Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. A host whose enabled list does not name command refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker&#x27;s standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/docker</td></tr><tr><td>Permission</td><td>docker:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/docker/create">osapi client node docker create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-9">Input (9)<a href="#input-9" class="hash-link" aria-label="Direct link to Input (9)" title="Direct link to Input (9)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-10">Input (10)<a href="#input-10" class="hash-link" aria-label="Direct link to Input (10)" title="Direct link to Input (10)" translate="no">​</a></h3>
 
 
 
@@ -698,8 +718,6 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$, max length 512</td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it</td></tr><tr><td>container_hostname</td><td>string</td><td>no</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9.-]*$, max length 253</td><td>The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.</td></tr><tr><td>dns</td><td>array</td><td>no</td><td></td><td>The DNS servers of the container</td></tr><tr><td>command</td><td>array</td><td>no</td><td></td><td>The command, in place of the image&#x27;s own. A record keeps only the length and the SHA-256 of its JSON</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>The environment variables of the container. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>ports</td><td>array</td><td>no</td><td></td><td>The published ports, each host:container, such as 8080:80</td></tr><tr><td>volumes</td><td>array</td><td>no</td><td></td><td>The bind mounts, each host:container, such as /srv/data:/data</td></tr><tr><td>auto_start</td><td>boolean</td><td>no</td><td></td><td>Start the container once it is created</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3">Output (3)<a href="#output-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
 
 
 
@@ -707,6 +725,8 @@
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name</td></tr><tr><td>image</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$, max length 512</td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it</td></tr><tr><td>container_hostname</td><td>string</td><td>no</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9.-]*$, max length 253</td><td>The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.</td></tr><tr><td>dns</td><td>array</td><td>no</td><td></td><td>The DNS servers of the container</td></tr><tr><td>command</td><td>array</td><td>no</td><td></td><td>The command, in place of the image&#x27;s own. A record keeps only the length and the SHA-256 of its JSON</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>The environment variables of the container. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>ports</td><td>array</td><td>no</td><td></td><td>The published ports, each host:container, such as 8080:80</td></tr><tr><td>volumes</td><td>array</td><td>no</td><td></td><td>The bind mounts, each host:container, such as /srv/data:/data</td></tr><tr><td>auto_start</td><td>boolean</td><td>no</td><td></td><td>Start the container once it is created</td></tr><tr><td>limits</td><td>object</td><td>no</td><td></td><td>The resource limits of the container, which docker create sets; none when empty</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -725,8 +745,6 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -739,6 +757,8 @@
 
 
 
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits that create gave the container</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-3">Examples (3)<a href="#examples-3" class="hash-link" aria-label="Direct link to Examples (3)" title="Direct link to Examples (3)" translate="no">​</a></h3>
 
 
 
@@ -747,7 +767,24 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Create a container</td><td>name=osapitest, image=alpine:3.20, command=[sleep 300]</td><td>name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true</td></tr><tr><td>A container that the host has</td><td>name=osapitest, image=alpine:3.20, command=[sleep 300]</td><td>name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=false</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Create a container</td><td>name=osapitest, image=alpine:3.20, command=[sleep 300]</td><td>name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true</td></tr><tr><td>A container with resource limits, which docker inspect shows</td><td>name=osapitest, image=alpine:3.20, command=[sleep 300], limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td><td>name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=true, limits=map[cpu_weight:200 cpus:1.5 io_weight:50 memory:512M memory_reservation:256M tasks:64]</td></tr><tr><td>A container that the host has</td><td>name=osapitest, image=alpine:3.20, command=[sleep 300]</td><td>name=osapitest, id=3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7, changed=false</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="method-delete">Method delete<a href="#method-delete" class="hash-link" aria-label="Direct link to Method delete" title="Direct link to Method delete" translate="no">​</a></h2>
 
 
@@ -820,7 +857,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-1">Output (3)<a href="#output-3-1" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-1">Output (4)<a href="#output-4-1" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -846,8 +883,13 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-2">Examples (2)<a href="#examples-2-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits that create gave the container</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-1">Examples (2)<a href="#examples-2-1" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -941,7 +983,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-2">Output (3)<a href="#output-3-2" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-2">Output (4)<a href="#output-4-2" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -967,8 +1009,13 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-3">Examples (2)<a href="#examples-2-3" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits that create gave the container</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-2">Examples (2)<a href="#examples-2-2" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -1069,7 +1116,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr><tr><td>timeout</td><td>integer</td><td>no</td><td>min 0, max 300</td><td>Seconds to wait before docker kills it; docker&#x27;s default when 0</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-3-3">Output (3)<a href="#output-3-3" class="hash-link" aria-label="Direct link to Output (3)" title="Direct link to Output (3)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-3">Output (4)<a href="#output-4-3" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -1095,8 +1142,13 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-4">Examples (2)<a href="#examples-2-4" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
+
+
+
+
+
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>The container</td></tr><tr><td>id</td><td>string</td><td>The container&#x27;s full ID, for create</td></tr><tr><td>changed</td><td>boolean</td><td>Whether the host changed</td></tr><tr><td>limits</td><td>object</td><td>The resource limits that create gave the container</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="examples-2-3">Examples (2)<a href="#examples-2-3" class="hash-link" aria-label="Direct link to Examples (2)" title="Direct link to Examples (2)" translate="no">​</a></h3>
 
 
 
@@ -1211,7 +1263,7 @@
 
 
 <table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$, max length 255</td><td>The container&#x27;s name or ID</td></tr><tr><td>command</td><td>array</td><td>yes</td><td></td><td>The command and its arguments. A record keeps only the length and the SHA-256 of its JSON</td></tr><tr><td>env</td><td>object</td><td>no</td><td></td><td>Environment variables for the command. A secret: a reference, secret://&lt;vault&gt;/&lt;key&gt;, or the value.</td></tr><tr><td>working_dir</td><td>string</td><td>no</td><td>pattern ^/</td><td>The directory the command runs in</td></tr></tbody></table>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4">Output (4)<a href="#output-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-4-4">Output (4)<a href="#output-4-4" class="hash-link" aria-label="Direct link to Output (4)" title="Direct link to Output (4)" translate="no">​</a></h3>
 
 
 
@@ -1259,6 +1311,6 @@
 
 
 
-<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Run a command</td><td>name=osapitest, command=[echo hello]</td><td>stdout=hello , stderr=, exit_code=0, changed=true</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/security/user/sshkey"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User SSH key</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/containers/image"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Container image</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-7" class="table-of-contents__link toc-highlight">Methods (7)</a></li><li><a href="#types-7" class="table-of-contents__link toc-highlight">Types (7)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-11" class="table-of-contents__link toc-highlight">Output (11)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-11-1" class="table-of-contents__link toc-highlight">Output (11)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-9" class="table-of-contents__link toc-highlight">Input (9)</a></li><li><a href="#output-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-2" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-3-1" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-start" class="table-of-contents__link toc-highlight">Method start</a><ul><li><a href="#input-1-3" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-3-2" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-2-3" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-stop" class="table-of-contents__link toc-highlight">Method stop</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-3-3" class="table-of-contents__link toc-highlight">Output (3)</a></li><li><a href="#examples-2-4" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-exec" class="table-of-contents__link toc-highlight">Method exec</a><ul><li><a href="#input-4" class="table-of-contents__link toc-highlight">Input (4)</a></li><li><a href="#output-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-1-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>EXAMPLE</th><th>INPUT</th><th>OUTPUT</th></tr></thead><tbody><tr><td>Run a command</td><td>name=osapitest, command=[echo hello]</td><td>stdout=hello , stderr=, exit_code=0, changed=true</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/behaviors/security/user/sshkey"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User SSH key</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/behaviors/containers/image"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Container image</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#behavior" class="table-of-contents__link toc-highlight">Behavior</a><ul><li><a href="#methods-7" class="table-of-contents__link toc-highlight">Methods (7)</a></li><li><a href="#types-7" class="table-of-contents__link toc-highlight">Types (7)</a></li><li><a href="#settings-0" class="table-of-contents__link toc-highlight">Settings (0)</a></li></ul></li><li><a href="#telemetry" class="table-of-contents__link toc-highlight">Telemetry</a></li><li><a href="#method-list" class="table-of-contents__link toc-highlight">Method list</a><ul><li><a href="#input-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-13" class="table-of-contents__link toc-highlight">Output (13)</a></li><li><a href="#examples-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-get" class="table-of-contents__link toc-highlight">Method get</a><ul><li><a href="#input-1-1" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-13-1" class="table-of-contents__link toc-highlight">Output (13)</a></li><li><a href="#examples-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li><li><a href="#method-create" class="table-of-contents__link toc-highlight">Method create</a><ul><li><a href="#input-10" class="table-of-contents__link toc-highlight">Input (10)</a></li><li><a href="#output-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-3" class="table-of-contents__link toc-highlight">Examples (3)</a></li></ul></li><li><a href="#method-delete" class="table-of-contents__link toc-highlight">Method delete</a><ul><li><a href="#input-1-2" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-4-1" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-2-1" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-start" class="table-of-contents__link toc-highlight">Method start</a><ul><li><a href="#input-1-3" class="table-of-contents__link toc-highlight">Input (1)</a></li><li><a href="#output-4-2" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-2-2" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-stop" class="table-of-contents__link toc-highlight">Method stop</a><ul><li><a href="#input-2" class="table-of-contents__link toc-highlight">Input (2)</a></li><li><a href="#output-4-3" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-2-3" class="table-of-contents__link toc-highlight">Examples (2)</a></li></ul></li><li><a href="#method-exec" class="table-of-contents__link toc-highlight">Method exec</a><ul><li><a href="#input-4" class="table-of-contents__link toc-highlight">Input (4)</a></li><li><a href="#output-4-4" class="table-of-contents__link toc-highlight">Output (4)</a></li><li><a href="#examples-1-1" class="table-of-contents__link toc-highlight">Examples (1)</a></li></ul></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

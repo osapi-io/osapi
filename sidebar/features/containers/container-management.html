@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Container management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/containers/container-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Container management | OSAPI"><meta data-rh="true" name="description" content="osapi manages the Docker containers and images of a host with two behaviors:"><meta data-rh="true" property="og:description" content="osapi manages the Docker containers and images of a host with two behaviors:"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/containers/container-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/containers/container-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/containers/container-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Container management","item":"https://osapi-io.github.io/osapi/sidebar/features/containers/container-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e2a6f9d5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -109,6 +109,49 @@ reports <code>skipped</code>.</p>
 Refer to the CLI reference of
 <a class="" href="/osapi/sidebar/usage/cli/client/node/docker">docker</a> and
 <a class="" href="/osapi/sidebar/usage/cli/client/node/image">image</a> for usage and examples.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="resource-limits">Resource limits<a href="#resource-limits" class="hash-link" aria-label="Direct link to Resource limits" title="Direct link to Resource limits" translate="no">​</a></h3>
+<p>A container runs in the cgroup that docker gives it, outside the slices of
+osapi. Give it limits with the <code>--limits-*</code> flags of create. The agent gives
+them to <code>docker create</code>:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Flag</th><th>docker create</th></tr></thead><tbody><tr><td><code>--limits-memory</code></td><td><code>--memory</code></td></tr><tr><td><code>--limits-memory-reservation</code></td><td><code>--memory-reservation</code></td></tr><tr><td><code>--limits-cpus</code></td><td><code>--cpus</code></td></tr><tr><td><code>--limits-cpu-weight</code></td><td><code>--cpu-shares</code></td></tr><tr><td><code>--limits-tasks</code></td><td><code>--pids-limit</code></td></tr><tr><td><code>--limits-io-weight</code></td><td><code>--blkio-weight</code></td></tr></tbody></table>
+<p>A weight is from 1 to 10000, as for a unit of systemd. docker takes the weights
+of cgroup v1, so a weight of 100 is 1024 CPU shares and a blkio weight of 500.
+<code>list</code> and <code>get</code> show the limits of each container from <code>docker inspect</code>, also
+of a container that osapi did not create. <code>oom_killed</code> is true when the kernel
+stopped the container because it used more memory than it can have.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">Configuration<a href="#configuration" class="hash-link" aria-label="Direct link to Configuration" title="Direct link to Configuration" translate="no">​</a></h2>
 <p>The behaviors need no section of their own in <code>osapi.yaml</code>. Enable <code>docker</code> and
 <code>image</code> on the host with <code>osapi agent privileged enable</code>, so that the root
@@ -132,6 +175,6 @@ method, its input, its output and its examples</li>
 <li class=""><a class="" href="/osapi/sidebar/features/platform/job-system">Job System</a>: how asynchronous jobs work</li>
 <li class=""><a class="" href="/osapi/sidebar/operate/secure/authentication">Authentication &amp; RBAC</a>: permissions
 and roles</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/security/user-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User &amp; group management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/command/command-execution"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Command execution</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-it-does" class="table-of-contents__link toc-highlight">What it does</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/security/user-management"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">User &amp; group management</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/command/command-execution"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Command execution</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-it-does" class="table-of-contents__link toc-highlight">What it does</a></li><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a><ul><li><a href="#resource-limits" class="table-of-contents__link toc-highlight">Resource limits</a></li></ul></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

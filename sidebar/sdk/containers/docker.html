@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Docker | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/containers/docker"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Docker | OSAPI"><meta data-rh="true" name="description" content="c.Docker calls the API&#x27;s Docker group. The Docker containers of the host."><meta data-rh="true" property="og:description" content="c.Docker calls the API&#x27;s Docker group. The Docker containers of the host."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/containers/docker"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/containers/docker" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/containers/docker" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Docker","item":"https://osapi-io.github.io/osapi/sidebar/sdk/containers/docker"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.e2a6f9d5.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ab87b498.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.e07c18b2.js" defer="defer"></script>
 </head>
 <body>
@@ -220,7 +220,12 @@ permission <code>docker:execute</code>.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>AutoStart</code></td><td><code>bool</code></td><td>Start the container once it is created.</td></tr><tr><td><code>Command</code></td><td><code>[]string</code></td><td>The command, in place of the image&#x27;s own. A record keeps only the length and the SHA-256 of its JSON.</td></tr><tr><td><code>ContainerHostname</code></td><td><code>string</code></td><td>The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.</td></tr><tr><td><code>DNS</code></td><td><code>[]string</code></td><td>The DNS servers of the container.</td></tr><tr><td><code>Env</code></td><td><code>map[string]string</code></td><td>The environment variables of the container. A secret: a reference, secret://<vault>/<key>, or the value.</key></vault></td></tr><tr><td><code>Image</code></td><td><code>string</code></td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container&#x27;s name.</td></tr><tr><td><code>Ports</code></td><td><code>[]string</code></td><td>The published ports, each host:container, such as 8080:80.</td></tr><tr><td><code>Volumes</code></td><td><code>[]string</code></td><td>The bind mounts, each host:container, such as /srv/data:/data.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>AutoStart</code></td><td><code>bool</code></td><td>Start the container once it is created.</td></tr><tr><td><code>Command</code></td><td><code>[]string</code></td><td>The command, in place of the image&#x27;s own. A record keeps only the length and the SHA-256 of its JSON.</td></tr><tr><td><code>ContainerHostname</code></td><td><code>string</code></td><td>The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.</td></tr><tr><td><code>DNS</code></td><td><code>[]string</code></td><td>The DNS servers of the container.</td></tr><tr><td><code>Env</code></td><td><code>map[string]string</code></td><td>The environment variables of the container. A secret: a reference, secret://<vault>/<key>, or the value.</key></vault></td></tr><tr><td><code>Image</code></td><td><code>string</code></td><td>The image to run, such as alpine:3.20; docker pulls it when the host does not have it.</td></tr><tr><td><code>Limits</code></td><td><code>Limits</code></td><td></td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container&#x27;s name.</td></tr><tr><td><code>Ports</code></td><td><code>[]string</code></td><td>The published ports, each host:container, such as 8080:80.</td></tr><tr><td><code>Volumes</code></td><td><code>[]string</code></td><td>The bind mounts, each host:container, such as /srv/data:/data.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dockerentry">DockerEntry<a href="#dockerentry" class="hash-link" aria-label="Direct link to DockerEntry" title="Direct link to DockerEntry" translate="no">​</a></h3>
 
 
@@ -307,7 +312,17 @@ permission <code>docker:execute</code>.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Created</code></td><td><code>string</code></td><td>When it was created, RFC 3339.</td></tr><tr><td><code>EnvNames</code></td><td><code>[]string</code></td><td>The names of its environment variables; osapi never reads their values.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Health</code></td><td><code>string</code></td><td>The state of its health check: healthy, unhealthy or starting; empty without one.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The container&#x27;s full ID.</td></tr><tr><td><code>Image</code></td><td><code>string</code></td><td>The image it runs.</td></tr><tr><td><code>Mounts</code></td><td><code>[]string</code></td><td>The mounts, source:destination, with :ro when read only.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container&#x27;s name.</td></tr><tr><td><code>Networks</code></td><td><code>[]string</code></td><td>The networks, with the container&#x27;s address and gateway on each.</td></tr><tr><td><code>Ports</code></td><td><code>[]string</code></td><td>The published ports, host:port-&gt;container port.</td></tr><tr><td><code>State</code></td><td><code>string</code></td><td>running, exited, created, paused or restarting.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr><tr><td><code>Summary</code></td><td><code>string</code></td><td>What docker says of its state, such as Up 2 minutes.</td></tr><tr><td><code>Truncated</code></td><td><code>bool</code></td><td>True when the host had more items that match than the limit: give a match, or a larger limit.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Created</code></td><td><code>string</code></td><td>When it was created, RFC 3339.</td></tr><tr><td><code>EnvNames</code></td><td><code>[]string</code></td><td>The names of its environment variables; osapi never reads their values.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Health</code></td><td><code>string</code></td><td>The state of its health check: healthy, unhealthy or starting; empty without one.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The container&#x27;s full ID.</td></tr><tr><td><code>Image</code></td><td><code>string</code></td><td>The image it runs.</td></tr><tr><td><code>Limits</code></td><td><code>Limits</code></td><td></td></tr><tr><td><code>Mounts</code></td><td><code>[]string</code></td><td>The mounts, source:destination, with :ro when read only.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container&#x27;s name.</td></tr><tr><td><code>Networks</code></td><td><code>[]string</code></td><td>The networks, with the container&#x27;s address and gateway on each.</td></tr><tr><td><code>OomKilled</code></td><td><code>bool</code></td><td>Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped.</td></tr><tr><td><code>Ports</code></td><td><code>[]string</code></td><td>The published ports, host:port-&gt;container port.</td></tr><tr><td><code>State</code></td><td><code>string</code></td><td>running, exited, created, paused or restarting.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr><tr><td><code>Summary</code></td><td><code>string</code></td><td>What docker says of its state, such as Up 2 minutes.</td></tr><tr><td><code>Truncated</code></td><td><code>bool</code></td><td>True when the host had more items that match than the limit: give a match, or a larger limit.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dockerexecinput">DockerExecInput<a href="#dockerexecinput" class="hash-link" aria-label="Direct link to DockerExecInput" title="Direct link to DockerExecInput" translate="no">​</a></h3>
 
 
@@ -428,7 +443,12 @@ permission <code>docker:execute</code>.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Changed</code></td><td><code>bool</code></td><td>Whether the host changed.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The container&#x27;s full ID, for create.</td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Changed</code></td><td><code>bool</code></td><td>Whether the host changed.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The container&#x27;s full ID, for create.</td></tr><tr><td><code>Limits</code></td><td><code>Limits</code></td><td></td></tr><tr><td><code>Name</code></td><td><code>string</code></td><td>The container.</td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="dockerstopinput">DockerStopInput<a href="#dockerstopinput" class="hash-link" aria-label="Direct link to DockerStopInput" title="Direct link to DockerStopInput" translate="no">​</a></h3>
 
 
@@ -451,6 +471,48 @@ permission <code>docker:execute</code>.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Name</code></td><td><code>string</code></td><td>The name of the path. The container&#x27;s name or ID.</td></tr><tr><td><code>Timeout</code></td><td><code>int</code></td><td>Seconds to wait before docker kills it; docker&#x27;s default when 0.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="limits">Limits<a href="#limits" class="hash-link" aria-label="Direct link to Limits" title="Direct link to Limits" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>CPUWeight</code></td><td><code>int</code></td><td>The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100.</td></tr><tr><td><code>Cpus</code></td><td><code>string</code></td><td>The most CPUs, such as 1.5, with at most two decimals. It is more than 0.</td></tr><tr><td><code>IoWeight</code></td><td><code>int</code></td><td>The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100.</td></tr><tr><td><code>Memory</code></td><td><code>string</code></td><td>The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it.</td></tr><tr><td><code>MemoryReservation</code></td><td><code>string</code></td><td>The memory that the kernel keeps for the workload when the host is short of memory, such as 256M. It is at most the memory of the same limits.</td></tr><tr><td><code>Tasks</code></td><td><code>int</code></td><td>The most processes and threads.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rowstatus">RowStatus<a href="#rowstatus" class="hash-link" aria-label="Direct link to RowStatus" title="Direct link to RowStatus" translate="no">​</a></h3>
 <p>What happened on the host. ok: it ran and succeeded. failed: it ran and did not
 succeed. skipped: the OS family of the host does not support it. not_found: a
@@ -460,6 +522,6 @@ waits for the confirm of the controller.</p>
 <p>A <code>string</code>, one of <code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>not_found</code>, <code>timeout</code>, <code>pending</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/docker.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/docker.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/security/user_ssh_key"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">UserSSHKey</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/containers/image"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Image</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#create" class="table-of-contents__link toc-highlight">Create</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li><li><a href="#exec" class="table-of-contents__link toc-highlight">Exec</a></li><li><a href="#start" class="table-of-contents__link toc-highlight">Start</a></li><li><a href="#stop" class="table-of-contents__link toc-highlight">Stop</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#containerstate" class="table-of-contents__link toc-highlight">ContainerState</a></li><li><a href="#dockercreateinput" class="table-of-contents__link toc-highlight">DockerCreateInput</a></li><li><a href="#dockerentry" class="table-of-contents__link toc-highlight">DockerEntry</a></li><li><a href="#dockerexecinput" class="table-of-contents__link toc-highlight">DockerExecInput</a></li><li><a href="#dockerexecresult" class="table-of-contents__link toc-highlight">DockerExecResult</a></li><li><a href="#dockerresult" class="table-of-contents__link toc-highlight">DockerResult</a></li><li><a href="#dockerstopinput" class="table-of-contents__link toc-highlight">DockerStopInput</a></li><li><a href="#rowstatus" class="table-of-contents__link toc-highlight">RowStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/security/user_ssh_key"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">UserSSHKey</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/containers/image"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Image</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#list" class="table-of-contents__link toc-highlight">List</a></li><li><a href="#create" class="table-of-contents__link toc-highlight">Create</a></li><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li><li><a href="#exec" class="table-of-contents__link toc-highlight">Exec</a></li><li><a href="#start" class="table-of-contents__link toc-highlight">Start</a></li><li><a href="#stop" class="table-of-contents__link toc-highlight">Stop</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#containerstate" class="table-of-contents__link toc-highlight">ContainerState</a></li><li><a href="#dockercreateinput" class="table-of-contents__link toc-highlight">DockerCreateInput</a></li><li><a href="#dockerentry" class="table-of-contents__link toc-highlight">DockerEntry</a></li><li><a href="#dockerexecinput" class="table-of-contents__link toc-highlight">DockerExecInput</a></li><li><a href="#dockerexecresult" class="table-of-contents__link toc-highlight">DockerExecResult</a></li><li><a href="#dockerresult" class="table-of-contents__link toc-highlight">DockerResult</a></li><li><a href="#dockerstopinput" class="table-of-contents__link toc-highlight">DockerStopInput</a></li><li><a href="#limits" class="table-of-contents__link toc-highlight">Limits</a></li><li><a href="#rowstatus" class="table-of-contents__link toc-highlight">RowStatus</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
