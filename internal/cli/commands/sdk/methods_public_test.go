@@ -22,6 +22,7 @@ package sdk_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -49,6 +50,7 @@ func (s *MethodsPublicTestSuite) deps(
 		Services: func() []client.ServiceSpec { return ss },
 		Packages: func() []extension.PackageSpec { return []extension.PackageSpec{kit} },
 		Runtime:  func() []extension.PackageSpec { return []extension.PackageSpec{generated} },
+		Structs:  func() []reflect.Type { return []reflect.Type{reflect.TypeFor[sdk.GetInput]()} },
 	}
 }
 

@@ -12,7 +12,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { useStatus } from "@/hooks/use-status";
 import { useTLS } from "@/hooks/use-tls";
 import { processLabel, processPage } from "@/lib/reconciler";
-import type { CryptoAlgorithm, PKITLSSection } from "@/sdk/gen/schemas";
+import {
+  ComponentType,
+  type CryptoAlgorithm,
+  type PKITLSSection,
+} from "@/sdk/gen/schemas";
 
 /** A process of the fleet: its section of pki tls. */
 type Process = PKITLSSection;
@@ -138,7 +142,7 @@ function About({ modules }: { modules: string[] }) {
 }
 
 // The order of the groups, as Reconcilers has them by process.
-const kinds = ["controller", "nats", "agent"];
+const kinds: string[] = Object.values(ComponentType);
 
 /**
  * Crypto is one place that says whether osapi uses approved algorithms in

@@ -1027,7 +1027,8 @@ that has no sensible default.
 - **Enum constraints** use `validate:"enum"` on a field whose type is a closed
   set, with `Values()` and `Valid()`, such as `types.ContentType`. The spec gets
   the values from the type. Use `validate:"oneof=a b c"` only on a field with no
-  such type.
+  such type. `osapi sdk validate` fails on a `oneof` of a config or a request
+  that lists the values of a type of `pkg/sdk/types`.
 - **Cross-field validation** uses `required_without` or `excluded_with` for
   fields that exclude each other, such as the `object` and the `content` of a
   service unit.

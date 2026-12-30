@@ -28,6 +28,7 @@ package sdkspec
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/guide"
@@ -151,6 +152,8 @@ const (
 	RuleInternal = "internal"
 	// RuleRuntime keeps the packages for generated code only under runtime/.
 	RuleRuntime = "runtime"
+	// RuleOneof keeps one list of the values of each type for values.
+	RuleOneof = "oneof"
 )
 
 // runtimeDir is the directory of the kit for generated code only.
@@ -188,6 +191,11 @@ var Checks = guide.Checks{
 		Requires: "Each package of the kit is in the catalog, or is under runtime/ and its package doc says that it is " + extension.GeneratedOnly + ". The root, which holds the catalog, and a mocks package are in neither. The catalog has no package under runtime/ and no package whose doc says so. Thus an alias of an internal type, which rule internal fails in the catalog, is only under runtime/.",
 		Fix:      "Put a package that only generated code calls under pkg/sdk/extension/runtime/, and say in its package doc that it is " + extension.GeneratedOnly + ". Take a package that an author calls out of runtime/, and take those words out of its doc. Then run just generate.",
 	},
+	{
+		Rule:     RuleOneof,
+		Requires: "No validate oneof of a request, a config or a struct of the SDK lists values of a type of pkg/sdk/types: the type has the values, so they have one definition.",
+		Fix:      "Give the field the type, such as types.ExtensionKind, and the rule validate:\"enum\", which reads the values of the type. Keep oneof only for values that no type of pkg/sdk/types has.",
+	},
 }
 
 // SDK is what Validate checks: the SDK's description of itself.
@@ -202,6 +210,11 @@ type SDK struct {
 	// Runtime are the packages of the kit for generated code only,
 	// extension.Runtime.
 	Runtime []extension.PackageSpec
+	// Structs are the structs whose validate tags rule oneof reads: the
+	// config and the input of each method of the binary, with each struct
+	// that they hold. A struct of the SDK that a request holds is one, and
+	// the client copies the tags of the requests.
+	Structs []reflect.Type
 }
 
 // Problem is one thing of the SDK that breaks a rule of Checks.
@@ -271,6 +284,7 @@ func Validate(
 			add(p.Path, RuleRuntime, "the package doc does not say it is "+extension.GeneratedOnly)
 		}
 	}
+	oneofs(in.Structs, ts, add)
 	c := reflect.TypeFor[client.Client]()
 	for _, svc := range ss {
 		if svc.Doc == "" {
@@ -301,4 +315,59 @@ func Validate(
 	}
 
 	return out
+}
+
+// oneofs adds a problem of rule oneof for each field of structs, and of each
+// struct that they hold, whose validate oneof lists values of a type of ts.
+func oneofs(
+	structs []reflect.Type,
+	ts []types.TypeSpec,
+	add func(name, rule, msg string),
+) {
+	seen := map[reflect.Type]bool{}
+	var walk func(t reflect.Type)
+	walk = func(t reflect.Type) {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice ||
+			t.Kind() == reflect.Array || t.Kind() == reflect.Map {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.Struct || seen[t] {
+			return
+		}
+		seen[t] = true
+		for i := range t.NumField() {
+			f := t.Field(i)
+			for _, r := range strings.Split(f.Tag.Get("validate"), ",") {
+				param, ok := strings.CutPrefix(r, "oneof=")
+				if name := typeOf(strings.Fields(param), ts); ok && name != "" {
+					add(t.String()+"."+f.Name, RuleOneof,
+						fmt.Sprintf("validate oneof=%s lists values of types.%s", param, name))
+				}
+			}
+			walk(f.Type)
+		}
+	}
+	for _, t := range structs {
+		walk(t)
+	}
+}
+
+// typeOf is the name of the type of ts that has each of values, or "". One
+// value is no list, so it matches no type.
+func typeOf(
+	values []string,
+	ts []types.TypeSpec,
+) string {
+	if len(values) < 2 {
+		return ""
+	}
+	for _, t := range ts {
+		if len(t.Values) > 0 && !slices.ContainsFunc(values, func(v string) bool {
+			return !slices.Contains(t.Values, v)
+		}) {
+			return t.Name
+		}
+	}
+
+	return ""
 }

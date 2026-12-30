@@ -110,6 +110,7 @@ func Validate(
 		Services: d.Services(),
 		Packages: d.Packages(),
 		Runtime:  d.Runtime(),
+		Structs:  d.Structs(),
 	}
 	out := ValidateOutput{
 		Types:    len(in.Types),

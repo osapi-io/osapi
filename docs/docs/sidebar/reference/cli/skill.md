@@ -51,5 +51,5 @@ Show and install the agent skills that this binary has.
 | FLAG    | TYPE          | VALIDATE            | HELP                                                                             |
 | ------- | ------------- | ------------------- | -------------------------------------------------------------------------------- |
 | --path  | string        | omitempty           | The repository to install into; the current directory without it                 |
-| --tool  | \[]skill.Tool | omitempty,dive,enum | Agent tool to install for: claude, codex (repeatable); claude without it         |
+| --tool  | \[]skill.Tool | omitempty,dive,enum | Agent tool to install for (repeatable); claude without it                        |
 | --check | bool          | omitempty           | Change no file: list each file that is not current, and exit 1 when there is one |

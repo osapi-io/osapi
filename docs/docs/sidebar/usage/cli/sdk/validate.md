@@ -36,6 +36,11 @@ The rules:
   and say in its package doc that it is for generated code only. Take a package
   that an author calls out of runtime/, and take those words out of its doc.
   Then run just generate.
+- `oneof`: No validate oneof of a request, a config or a struct of the SDK lists
+  values of a type of pkg/sdk/types: the type has the values, so they have one
+  definition. Fix: Give the field the type, such as types.ExtensionKind, and the
+  rule validate:"enum", which reads the values of the type. Keep oneof only for
+  values that no type of pkg/sdk/types has.
 
 ```bash
 osapi sdk validate

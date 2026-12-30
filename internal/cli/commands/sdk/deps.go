@@ -21,6 +21,8 @@
 package sdk
 
 import (
+	"reflect"
+
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/extension"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -38,4 +40,7 @@ type Deps struct {
 	// Runtime are the packages of the kit for generated code only, which
 	// validate checks, extension.Runtime in the binary.
 	Runtime func() []extension.PackageSpec
+	// Structs are the config and the input of each method of the binary,
+	// whose validate tags validate reads.
+	Structs func() []reflect.Type
 }

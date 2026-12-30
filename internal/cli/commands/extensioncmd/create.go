@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // embedded are the files of a new extension module: the files at the top,
@@ -118,7 +119,7 @@ func Create(
 				"choose another name", name)
 	}
 	prefix := "osapi-"
-	if in.Kind == kindCollector {
+	if in.Kind == types.ExtensionCollector {
 		prefix = "gohai-"
 	}
 	out = CreateOutput{
@@ -134,7 +135,7 @@ func Create(
 	//nolint:errcheck // the run is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "extension.create",
-		attribute.String("osapi.kind", in.Kind), attribute.String("osapi.name", in.Name))
+		attribute.String("osapi.kind", string(in.Kind)), attribute.String("osapi.name", in.Name))
 	defer func() { err = opspan.End(span, err) }()
 
 	// xbuild runs after the cd of the first step, so its paths are absolute.
@@ -153,7 +154,7 @@ func Create(
 		with = "--with github.com/osapi-io/osapi=" + in.OSAPIPath + " "
 	}
 	xbuildStep := Step{Step: "osapi xbuild " + with + "--with " + out.Module + "=" + dir}
-	if in.Kind == kindCollector {
+	if in.Kind == types.ExtensionCollector {
 		if out.Files, err = d.CreateCollector(in.Name, out.Dir, out.Module); err != nil {
 			return CreateOutput{}, err
 		}
@@ -162,7 +163,7 @@ func Create(
 		return out, nil
 	}
 	m := module{
-		Name: in.Name, Vendor: vendor, Package: name, Kind: in.Kind,
+		Name: in.Name, Vendor: vendor, Package: name, Kind: string(in.Kind),
 		Title: title(name), Type: title(vendor) + title(name), Module: out.Module,
 		GoVersion:    goDirective(),
 		OSAPIVersion: in.OSAPIVersion, OSAPIPath: in.OSAPIPath,

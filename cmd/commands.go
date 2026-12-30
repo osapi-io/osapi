@@ -25,6 +25,7 @@ import (
 	"debug/buildinfo"
 	"fmt"
 	"os"
+	"reflect"
 	"runtime"
 	"strings"
 	"time"
@@ -591,5 +592,30 @@ func sdkDeps() sdk.Deps {
 		Services: sdkclient.Services,
 		Packages: extension.Packages,
 		Runtime:  extension.Runtime,
+		Structs:  validatedStructs,
 	}
+}
+
+// validatedStructs are the config and the input of each method of a local
+// command, an endpoint group and a behavior of this binary: the structs whose
+// validate tags osapi sdk validate reads.
+func validatedStructs() []reflect.Type {
+	out := []reflect.Type{reflect.TypeFor[config.Config]()}
+	for _, g := range command.All() {
+		for _, m := range g.Methods {
+			out = append(out, m.In)
+		}
+	}
+	for _, g := range endpoint.All() {
+		for _, m := range g.Methods {
+			out = append(out, m.In)
+		}
+	}
+	for _, b := range behavior.All() {
+		for _, m := range b.Methods {
+			out = append(out, m.In)
+		}
+	}
+
+	return out
 }

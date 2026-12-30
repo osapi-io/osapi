@@ -21,6 +21,7 @@
 package sdkspec_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -33,6 +34,27 @@ import (
 
 type SDKSpecPublicTestSuite struct {
 	suite.Suite
+}
+
+// store is a config whose kind has values that no type of the SDK has, and
+// whose content uses the type that has its values.
+type store struct {
+	Kind    string            `validate:"oneof=file memory"`
+	Content types.ContentType `validate:"enum"`
+	Only    string            `validate:"oneof=raw"`
+}
+
+// file is one file of an upload, whose content copies the values of
+// types.ContentType.
+type file struct {
+	Content string `validate:"required,oneof=template raw"`
+}
+
+// upload is a request that holds a list of file and a store.
+type upload struct {
+	Files []file
+	Store *store
+	file
 }
 
 // TestSpec has the packages, the calls with a call that does not wait, a
@@ -76,6 +98,7 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 		ss    []client.ServiceSpec
 		ps    []extension.PackageSpec
 		rs    []extension.PackageSpec
+		st    []reflect.Type
 		rules []string
 	}{
 		{
@@ -137,6 +160,17 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			rules: []string{sdkspec.RuleRuntime, sdkspec.RuleRuntime},
 		},
 		{
+			name: "when a oneof lists values that no type has, or one value, nothing breaks a rule",
+			ts:   []types.TypeSpec{contentType},
+			st:   []reflect.Type{reflect.TypeFor[store]()},
+		},
+		{
+			name:  "when a oneof lists the values of a type, each field that has it is reported once",
+			ts:    []types.TypeSpec{contentType},
+			st:    []reflect.Type{reflect.TypeFor[upload](), reflect.TypeFor[file]()},
+			rules: []string{sdkspec.RuleOneof},
+		},
+		{
 			name: "when a package of runtime is out of runtime/ with no word of it in its doc, both are reported",
 			rs: []extension.PackageSpec{{
 				Name: "server",
@@ -179,7 +213,9 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got []string
-			in := sdkspec.SDK{Types: tc.ts, Services: tc.ss, Packages: tc.ps, Runtime: tc.rs}
+			in := sdkspec.SDK{
+				Types: tc.ts, Services: tc.ss, Packages: tc.ps, Runtime: tc.rs, Structs: tc.st,
+			}
 			for _, p := range sdkspec.Validate(in) {
 				got = append(got, p.Rule)
 				s.NotEmpty(p.Fix, "each problem has its fix")
@@ -187,6 +223,13 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			s.Equal(tc.rules, got)
 		})
 	}
+}
+
+// contentType is types.ContentType, a type for values.
+var contentType = types.TypeSpec{
+	Name:   "ContentType",
+	Doc:    "ContentType is how a file is read.",
+	Values: []string{"raw", "template"},
 }
 
 func TestSDKSpecPublicTestSuite(t *testing.T) {
