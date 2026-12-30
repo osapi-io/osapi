@@ -417,7 +417,8 @@ The type has a name, the struct of its `config` block, a check of the block, and
 the function that opens a sink of it. The `osapi-extension` skill has the steps.
 A sink with `type: acme.relay` then uses it. osapi gives the sink its consumer,
 its retries, its status, its spans and its metrics, as for a built-in type.
-`osapi sdk get --name sink --json` gives each name of the package of the kit.
+`osapi dsl sink spec get --json` gives each part of a sink type. Refer to
+[Sink DSL](../../development/dsl/sink.md) for the list.
 
 ### Each sink is a reconciler
 
