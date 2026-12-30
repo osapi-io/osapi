@@ -780,7 +780,10 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 		// write is the answer of the store to each write, by its count from 1.
 		write func(ctx context.Context, n int) error
 		// closed drains the writer before the save.
-		closed       bool
+		closed bool
+		// saves is how many writes save an entry, one after the other; 0
+		// is one.
+		saves        int
 		validateFunc func(w *api.AuditWriter, log string)
 	}{
 		{
@@ -834,6 +837,30 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 			},
 		},
 		{
+			name: "a kept entry that the store refuses again is tried after the timeout",
+			write: func(_ context.Context, n int) error {
+				if n <= 2 {
+					return down
+				}
+
+				return nil
+			},
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.Eventually(w.Available, 2*time.Second, 10*time.Millisecond)
+			},
+		},
+		{
+			name:  "the entries of three writes while the store is down all wait",
+			write: func(context.Context, int) error { return down },
+			saves: 3,
+			validateFunc: func(w *api.AuditWriter, _ string) {
+				s.False(w.Available())
+				got := w.Conditions(context.Background())
+				s.Require().Len(got, 1)
+				s.Contains(got[0].Reason, "entries of writes that wait for the audit log: 3")
+			},
+		},
+		{
 			name:   "after a drain, an entry that the store refuses is logged",
 			write:  func(context.Context, int) error { return down },
 			closed: true,
@@ -870,7 +897,11 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterSave() {
 			if tt.closed {
 				w.Close(context.Background())
 			}
-			w.Save(audit.Entry{ID: "e1", User: "user@example.com", Method: http.MethodPost})
+			for i := range max(tt.saves, 1) {
+				w.Save(audit.Entry{
+					ID: fmt.Sprintf("e%d", i+1), User: "user@example.com", Method: http.MethodPost,
+				})
+			}
 
 			tt.validateFunc(w, logs.String())
 		})
