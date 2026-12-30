@@ -1748,8 +1748,8 @@ package.
 
 ### `cgroup`
 
-Returns version, controllers, systemd_version, pressure, slices. Read it with
-cgroup.Key.Collect(ctx, h.Sources(), nil).
+Returns version, controllers, systemd_version, pressure, slices, io_cost. Read
+it with cgroup.Key.Collect(ctx, h.Sources(), nil).
 
 Use: An example's fake host gives, on debian: Exists for /proc/cgroups,
 /proc/pressure, /sys/fs/cgroup, /sys/fs/cgroup/cgroup.controllers,
