@@ -8,9 +8,10 @@ Facts are used in two features: the `agent get` output, and **fact references**
 ## What the agent collects
 
 The agent collects the facts with [gohai](https://github.com/osapi-io/gohai)
-every 60 seconds: its kernel, hostname, cpu, init, package_mgr, network and
-virtualization collectors. `agent.facts.interval` sets this. The agent stores
-the facts in the `agent-facts` KV bucket, with a 5-minute TTL.
+every 60 seconds: its kernel, hostname, cpu, init, package_mgr, network,
+virtualization, cgroup and block_device collectors. `agent.facts.interval` sets
+this. The agent stores the facts in the `agent-facts` KV bucket, with a 5-minute
+TTL.
 
 `agent.facts.disabled` lists the collectors that the agent does not run, such as
 a gohai extension that is slow on a host. A disabled built-in collector leaves
@@ -28,6 +29,14 @@ is not a built-in fact collector or a gohai extension of its binary.
 | Interfaces        | Network interfaces with IPv4, IPv6, MAC and family | Refer to below       |
 | Primary Interface | Interface name of the default route                | `eth0`, `ens3`       |
 | Routes            | IP routing table entries                           | Refer to below       |
+| Cgroup Version    | The cgroup version of the host                     | `v1`, `v2`, `hybrid` |
+| Systemd Version   | The version of systemd of the host                 | `239`, `255`         |
+
+A host with no cgroups, such as macOS, has no cgroup version and no version of
+systemd. The cgroup and block_device collectors also give the controllers, the
+IO scheduler of each disk, the use of each slice and the pressure of the host.
+These are not fact keys. `agent get` shows them in its limits
+([Limit the resources](../../operate/limits.md#see-the-limits-of-a-host)).
 
 ### Network interfaces
 
@@ -108,6 +117,8 @@ boolean. It resolves to the text of the value.
 | `@fact.cpu.count`               | The number of logical CPUs                     | `8`                  |
 | `@fact.service.manager`         | The service manager                            | `systemd`            |
 | `@fact.package.manager`         | The package manager                            | `apt`                |
+| `@fact.cgroup.version`          | The cgroup version: v1, v2 or hybrid           | `v2`                 |
+| `@fact.systemd.version`         | The version of systemd                         | `255`                |
 | `@fact.<vendor>.<name>.<field>` | A field of one value of a fact of an extension | `raid10`             |
 
 A built-in key names its fact in lowercase words with no underscore: a noun,

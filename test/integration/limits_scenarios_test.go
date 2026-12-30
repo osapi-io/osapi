@@ -65,6 +65,16 @@ func limitsScenarios() []scenario {
 						{path: "limits.reason", op: "absent"},
 					},
 				},
+				{
+					name: "the cgroup facts are fact keys of one value, which a reference takes",
+					cli:  []string{"client", "agent", "facts", "list", "--json"},
+					checks: []check{
+						{path: "items[key=cgroup.version].reference", op: "==", want: "true"},
+						{path: "items[key=cgroup.version].type", op: "==", want: "string"},
+						{path: "items[key=systemd.version].reference", op: "==", want: "true"},
+						{path: "items[key=systemd.version].type", op: "==", want: "int"},
+					},
+				},
 			},
 		},
 	}

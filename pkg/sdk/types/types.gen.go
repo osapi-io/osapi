@@ -590,6 +590,16 @@ func All() []TypeSpec {
 			Name: "PackageMgr",
 			Type: "string",
 		}, {
+			Doc:  "CgroupVersion is the cgroup version of the host: v1, v2 or hybrid. A host with no cgroups, such as macOS, has none.",
+			JSON: "cgroup_version",
+			Name: "CgroupVersion",
+			Type: "string",
+		}, {
+			Doc:  "SystemdVersion is the version of systemd of the host, such as 255.",
+			JSON: "systemd_version",
+			Name: "SystemdVersion",
+			Type: "int",
+		}, {
 			Doc:  "Containerized is true when the agent runs in a container.",
 			JSON: "containerized",
 			Name: "Containerized",

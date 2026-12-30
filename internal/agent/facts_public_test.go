@@ -192,6 +192,25 @@ func (s *FactsPublicTestSuite) collectCgroups(
 	})
 }
 
+// expectCgroupFacts expects one write of the facts entry, with the cgroup
+// version version and the version of systemd systemd, the fact keys
+// cgroup.version and systemd.version.
+func (s *FactsPublicTestSuite) expectCgroupFacts(
+	version string,
+	systemd int,
+) {
+	s.mockFactsKV.EXPECT().
+		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+			var reg types.Facts
+			s.NoError(json.Unmarshal(data, &reg))
+			s.Equal(version, reg.CgroupVersion)
+			s.Equal(systemd, reg.SystemdVersion)
+
+			return uint64(1), nil
+		})
+}
+
 func (s *FactsPublicTestSuite) TestWriteFacts() {
 	tests := []struct {
 		name         string
@@ -500,12 +519,10 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when the host has cgroup v2 and a disk with no BFQ, the registration gets them",
+			name: "when the host has cgroup v2 and a disk with no BFQ, the facts and the registration get them",
 			setupMock: func() {
 				s.collectCgroups("debian", cgroupV2Files, "systemd 255 (255.4-1ubuntu8)\n")
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.expectCgroupFacts("v2", 255)
 			},
 			validateFunc: func() {
 				cg := s.testAgent.Cgroup()
@@ -518,12 +535,10 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when the host has cgroup v1, as RHEL 8, the registration gets its controllers",
+			name: "when the host has cgroup v1, as RHEL 8, the facts and the registration get it",
 			setupMock: func() {
 				s.collectCgroups("rhel", cgroupV1Files, "systemd 239 (239-74.el8_8)\n")
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.expectCgroupFacts("v1", 239)
 			},
 			validateFunc: func() {
 				cg := s.testAgent.Cgroup()
@@ -534,12 +549,10 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when a macOS host has no cgroups, the registration has none",
+			name: "when a macOS host has no cgroups, the facts and the registration have none",
 			setupMock: func() {
 				s.collectCgroups("darwin", nil, "")
-				s.mockFactsKV.EXPECT().
-					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-					Return(uint64(1), nil)
+				s.expectCgroupFacts("", 0)
 			},
 			validateFunc: func() {
 				s.Nil(s.testAgent.Cgroup())

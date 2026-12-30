@@ -393,6 +393,9 @@ func factsFromGohai(
 	if f.PackageMgr != nil {
 		reg.PackageMgr = f.PackageMgr.Name
 	}
+	if f.Cgroup != nil {
+		reg.CgroupVersion, reg.SystemdVersion = f.Cgroup.Version, f.Cgroup.SystemdVersion
+	}
 	if f.Network != nil {
 		reg.Interfaces = interfacesFromGohai(f.Network.Interfaces)
 		reg.Routes = routesFromGohai(f.Network.Routes)
