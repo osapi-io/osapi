@@ -40,6 +40,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Drops the cached key of each admitted machine whose record in the enrollment bucket changes or goes, so the key cache of each controller equals the bucket.",
 	Reconcile,
 	reconciler.Kind("AgentKeyCache"),
+	reconciler.Audits("agent.key.forget"),
 	reconciler.Watch(reconciler.BucketEnrollment, admission.AcceptedKVPrefix+">"),
 	reconciler.Each(),
 ))

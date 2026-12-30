@@ -39,6 +39,25 @@ func Allows(
 	return Option{reconciler.Allows(perms...)}
 }
 
+// Audits names the actions that the reconciles of the reconciler write to
+// the audit log: each <behavior>.<method> that Fix runs, such as
+// acme.greet.set. Fix refuses an action that is not here. Each reconciler
+// declares Audits or NoAudit, and osapi extension validate refuses one that
+// declares neither.
+func Audits(
+	actions ...string,
+) Option {
+	return Option{reconciler.Audits(actions...)}
+}
+
+// NoAudit says why the reconciles of the reconciler write no audit entry,
+// such as a loop that only reads and reports a state.
+func NoAudit(
+	why string,
+) Option {
+	return Option{reconciler.NoAudit(why)}
+}
+
 // ErrEnded is a reconcile that cannot succeed until its desired state
 // changes. The key does not run again with a backoff.
 var ErrEnded = reconciler.ErrEnded

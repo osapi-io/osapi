@@ -32,6 +32,7 @@ $ osapi dsl reconciler get --name hostname
   [38;2;10;143;176mNo pause:[0m   no
   [38;2;10;143;176mSources:[0m    watch registry agents.>
   [38;2;10;143;176mAllows:[0m     none
+  [38;2;10;143;176mAudits:[0m     agent.rename
   [38;2;10;143;176mPrincipal:[0m  reconciler:hostname
 ```
 
@@ -49,6 +50,7 @@ With `--json`, the command prints:
   "no_pause": false,
   "sources": ["watch registry agents.\u003e"],
   "allows": [],
+  "audits": ["agent.rename"],
   "principal": "reconciler:hostname"
 }
 ```

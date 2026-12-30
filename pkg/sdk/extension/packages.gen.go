@@ -1561,7 +1561,7 @@ func Packages() []PackageSpec {
 		Path:     "github.com/osapi-io/osapi/pkg/sdk/extension/extensiontest",
 		Synopsis: "Package extensiontest is the test kit of the extension kit of the SDK.",
 	}, {
-		Doc:  "Package reconciler is the DSL of an osapi reconciler: a loop that makes\nthe observed state of osapi equal to a desired state. It gets a key from\nits queue, reads the two states again, and fixes the difference. osapi\ngives each reconciler its queue, a retry with a backoff, a deadline, a\nstatus, and a pause.\n\nThe built-in reconcilers of osapi are written with this package:\n\n\tvar Reconciler = reconciler.Register(reconciler.Define(\n\t\t\"agent-renew\", \"Renews the JWT of the NATS user of the agent.\",\n\t\treconciler.RunStep,\n\t\treconciler.Kind(\"AgentNATSUser\"),\n\t\treconciler.InAgent(),\n\t\treconciler.Every(time.Minute),\n\t))\n\nThe handler of a reconciler takes its deps: the process that runs it gives\nthem when it starts. A reconciler whose work is one function of its\nprocess takes a Step, and RunStep is its handler.",
+		Doc:  "Package reconciler is the DSL of an osapi reconciler: a loop that makes\nthe observed state of osapi equal to a desired state. It gets a key from\nits queue, reads the two states again, and fixes the difference. osapi\ngives each reconciler its queue, a retry with a backoff, a deadline, a\nstatus, and a pause.\n\nThe built-in reconcilers of osapi are written with this package:\n\n\tvar Reconciler = reconciler.Register(reconciler.Define(\n\t\t\"agent-renew\", \"Renews the JWT of the NATS user of the agent.\",\n\t\treconciler.RunStep,\n\t\treconciler.Kind(\"AgentNATSUser\"),\n\t\treconciler.NoAudit(\"runs in the agent, whose host keeps no audit log\"),\n\t\treconciler.InAgent(),\n\t\treconciler.Every(time.Minute),\n\t))\n\nThe handler of a reconciler takes its deps: the process that runs it gives\nthem when it starts. A reconciler whose work is one function of its\nprocess takes a Step, and RunStep is its handler.",
 		Name: "reconciler",
 		Names: []NameSpec{{
 			Decl: "const Tick = \"tick\"",
@@ -1634,6 +1634,11 @@ func Packages() []PackageSpec {
 			Kind: "func",
 			Name: "Allows",
 		}, {
+			Decl: "func Audits(actions ...string) Option",
+			Doc:  "Audits names the actions that the reconciles of the reconciler write to the audit log: each <behavior>.<method> that Fix runs, such as acme.greet.set. Fix refuses an action that is not here. Each reconciler declares Audits or NoAudit, and osapi extension validate refuses one that declares neither.",
+			Kind: "func",
+			Name: "Audits",
+		}, {
 			Decl: "func Deadline(limit time.Duration) Option",
 			Doc:  "Deadline is how long one run of the handler can take. The ctx of the handler ends then, and the run is an error.",
 			Kind: "func",
@@ -1663,6 +1668,11 @@ func Packages() []PackageSpec {
 			Doc:  "Kind is the thing that the reconciler owns, such as AgentNATSUser.",
 			Kind: "func",
 			Name: "Kind",
+		}, {
+			Decl: "func NoAudit(why string) Option",
+			Doc:  "NoAudit says why the reconciles of the reconciler write no audit entry, such as a loop that only reads and reports a state.",
+			Kind: "func",
+			Name: "NoAudit",
 		}, {
 			Decl: "func NoPause() Option",
 			Doc:  "NoPause is a reconciler that a person cannot pause, such as a heartbeat: the process does not work without it.",

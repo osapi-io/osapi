@@ -43,6 +43,13 @@ The rules:
 - `allows`: Each permission of Allows is resource:verb, with a verb of osapi.
   Fix: Use the permission of the behavior method that Fix runs, such as
   hostname:write.
+- `audit`: The reconciler declares the actions that its reconciles write to the
+  audit log with Audits, or why they write none with NoAudit, and not both. An
+  action is not empty. A reconciler with Allows runs Fix, which writes an entry
+  of each fix, so it declares Audits. Fix: Add
+  Audits("&lt;behavior&gt;.&lt;method&gt;", ...) with each action of a Fix and
+  of the deps, such as Audits("install.update"), or NoAudit("&lt;why&gt;"), such
+  as NoAudit("only reports a state").
 
 ```bash
 osapi dsl reconciler validate

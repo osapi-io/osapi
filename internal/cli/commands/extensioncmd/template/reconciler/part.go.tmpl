@@ -15,6 +15,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	Reconcile,
 	reconciler.Kind("{{.Type}}"),
 	reconciler.Every(time.Minute),
+	reconciler.NoAudit("changes nothing"),
 ))
 
 // Deps is what Reconcile uses. The controller gives a reconciler of an

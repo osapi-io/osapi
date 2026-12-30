@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Starts the watches of the job store that fill the index of the jobs, and starts them again after one ends.",
 	reconciler.RunStep,
 	reconciler.Kind("JobIndex"),
+	reconciler.NoAudit("keeps the index of the jobs in memory, which is not a state of osapi"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

@@ -104,9 +104,14 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 				reconciler.Every(time.Minute),
 			}, opts...)...)
 	}
+	// audited is a valid definition that names the actions that it writes,
+	// with opts.
+	audited := func(opts ...reconciler.Option) *reconciler.Definition {
+		return valid(append([]reconciler.Option{reconciler.Audits("web.set")}, opts...)...)
+	}
 	named := func(name string) *reconciler.Definition {
 		return reconciler.Define(name, "Does a thing.", handle,
-			reconciler.Kind("Web"), reconciler.Every(time.Minute))
+			reconciler.Kind("Web"), reconciler.Every(time.Minute), reconciler.NoAudit("reads"))
 	}
 	tests := []struct {
 		name      string
@@ -114,7 +119,35 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 		def       *reconciler.Definition
 		wantRules []string
 	}{
-		{name: "when the definition is complete, it has no problem", def: valid()},
+		{name: "when the definition is complete, it has no problem", def: audited()},
+		{
+			name: "when it says why it writes no entry, it has no problem",
+			def:  valid(reconciler.NoAudit("only reports a state")),
+		},
+		{
+			name:      "when it declares neither Audits nor NoAudit, it is the audit rule",
+			def:       valid(),
+			wantRules: []string{reconciler.RuleAudit},
+		},
+		{
+			name:      "when it declares both Audits and NoAudit, it is the audit rule",
+			def:       audited(reconciler.NoAudit("only reports a state")),
+			wantRules: []string{reconciler.RuleAudit},
+		},
+		{
+			name:      "when an action of Audits is empty, it is the audit rule",
+			def:       audited(reconciler.Audits(" ")),
+			wantRules: []string{reconciler.RuleAudit},
+		},
+		{
+			name: "when it allows a permission and says why it writes no entry, it is the " +
+				"audit rule: Fix writes an entry",
+			def: valid(
+				reconciler.NoAudit("reads"),
+				reconciler.Allows(types.Permission("hostname:write")),
+			),
+			wantRules: []string{reconciler.RuleAudit},
+		},
 		{
 			name:      "when the name is not a name, it is the name rule",
 			def:       named("Web_1"),
@@ -148,16 +181,17 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 				reconciler.RuleKind,
 				reconciler.RuleHandler,
 				reconciler.RuleSource,
+				reconciler.RuleAudit,
 			},
 		},
 		{
 			name:      "when an Every is under one second, it is the every rule",
-			def:       valid(reconciler.Every(time.Millisecond)),
+			def:       audited(reconciler.Every(time.Millisecond)),
 			wantRules: []string{reconciler.RuleEvery},
 		},
 		{
 			name: "when a Watch names no known bucket or no pattern, it is the bucket rule",
-			def: valid(
+			def: audited(
 				reconciler.Watch(reconciler.Bucket("nosuch"), "a.>"),
 				reconciler.Watch(reconciler.BucketRegistry, ""),
 			),
@@ -165,51 +199,56 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 		},
 		{
 			name: "when the mode, the workers and the resync are wrong, it is each rule",
-			def: valid(func(d *reconciler.Definition) {
+			def: audited(func(d *reconciler.Definition) {
 				d.Mode = reconciler.Mode("all")
 			}, reconciler.Workers(-1), reconciler.Resync(time.Second)),
 			wantRules: []string{reconciler.RuleMode, reconciler.RuleWorkers, reconciler.RuleResync},
 		},
 		{
 			name:      "when the resync is zero, it is no resync and no problem",
-			def:       valid(reconciler.Resync(0)),
+			def:       audited(reconciler.Resync(0)),
 			wantRules: nil,
 		},
 		{
 			name: "when the only source is a Once, it has no problem",
 			def: reconciler.Define("web", "Does a thing.", handle,
-				reconciler.Kind("Web"), reconciler.Once(), reconciler.Resync(0)),
+				reconciler.Kind("Web"), reconciler.Once(), reconciler.Resync(0),
+				reconciler.NoAudit("reads")),
 		},
 		{
 			name: "when it runs in an agent or in NATS in mode each, it has no problem",
-			def:  valid(reconciler.InAgent(), reconciler.Each(), reconciler.Deadline(time.Second)),
+			def: audited(
+				reconciler.InAgent(),
+				reconciler.Each(),
+				reconciler.Deadline(time.Second),
+			),
 		},
 		{
 			name:      "when a reconciler of an agent has mode leader, it is the process rule",
-			def:       valid(reconciler.InAgent()),
+			def:       audited(reconciler.InAgent()),
 			wantRules: []string{reconciler.RuleProcess},
 		},
 		{
 			name: "when a reconciler of NATS has a permission, it is the process rule",
-			def: valid(reconciler.InNATS(), reconciler.Each(),
+			def: audited(reconciler.InNATS(), reconciler.Each(),
 				reconciler.Allows(types.Permission("hostname:write"))),
 			wantRules: []string{reconciler.RuleProcess},
 		},
 		{
 			name: "when no process has the name, it is the process rule",
-			def: valid(func(d *reconciler.Definition) {
+			def: audited(func(d *reconciler.Definition) {
 				d.Process = reconciler.Process("ui")
 			}),
 			wantRules: []string{reconciler.RuleProcess},
 		},
 		{
 			name:      "when the deadline is under one second, it is the deadline rule",
-			def:       valid(reconciler.Deadline(time.Millisecond)),
+			def:       audited(reconciler.Deadline(time.Millisecond)),
 			wantRules: []string{reconciler.RuleDeadline},
 		},
 		{
 			name: "when a permission is not resource:verb, it is the allows rule",
-			def: valid(reconciler.Allows(
+			def: audited(reconciler.Allows(
 				types.Permission("hostname:write"),
 				types.Permission("hostname"),
 				types.Permission("hostname:fly"),
@@ -218,7 +257,7 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 		},
 		{
 			name: "when a permission is of an extension's behavior, it has no problem",
-			def:  valid(reconciler.Allows(types.Permission("acme.hello:write"))),
+			def:  audited(reconciler.Allows(types.Permission("acme.hello:write"))),
 		},
 	}
 
@@ -263,6 +302,7 @@ func (s *ValidatePublicTestSuite) TestChecks() {
 				reconciler.RuleResync,
 				reconciler.RuleDeadline,
 				reconciler.RuleAllows,
+				reconciler.RuleAudit,
 			},
 		},
 	}

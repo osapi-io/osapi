@@ -35,5 +35,6 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Deletes each admitted machine that has not reported for controller.pki.delete_after.",
 	Reconcile,
 	reconciler.Kind("StaleMachine"),
+	reconciler.Audits("agent.delete"),
 	reconciler.Watch(reconciler.BucketEnrollment, admission.AdmittedKeys),
 ))

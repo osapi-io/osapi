@@ -97,6 +97,11 @@ type Definition struct {
 	// Allows are the permissions of its principal, reconciler:<name>, for
 	// reconciler.Fix.
 	Allows []types.Permission
+	// Audits are the actions that its reconciles write to the audit log,
+	// through Fix or through its deps.
+	Audits []string
+	// NoAudit is why its reconciles write no audit entry.
+	NoAudit string
 
 	depsType reflect.Type
 	deps     func() any
@@ -248,6 +253,25 @@ func Allows(
 	perms ...types.Permission,
 ) Option {
 	return func(d *Definition) { d.Allows = append(d.Allows, perms...) }
+}
+
+// Audits names the actions that the reconciles of the reconciler write to
+// the audit log: each <behavior>.<method> that Fix runs, such as
+// install.update, and each action that its deps write, such as
+// agent.delete. Fix refuses an action that is not here.
+func Audits(
+	actions ...string,
+) Option {
+	return func(d *Definition) { d.Audits = append(d.Audits, actions...) }
+}
+
+// NoAudit says why the reconciles of the reconciler write no audit entry,
+// such as a heartbeat that only reports a state, or a loop of an agent,
+// whose host keeps no audit log.
+func NoAudit(
+	why string,
+) Option {
+	return func(d *Definition) { d.NoAudit = why }
 }
 
 // Principal is the identity of the reconciler in the audit log.

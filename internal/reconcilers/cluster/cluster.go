@@ -53,6 +53,11 @@ var Reconciler = reconciler.Register(reconciler.Define(
 		"that the spec gives it, in the batches of its rollout, and removes osapi from a host with remove.",
 	Reconcile,
 	reconciler.Kind("Cluster"),
+	reconciler.Audits(
+		"install.update", "install.delete", "agent.delete",
+		"cluster.rollout.start", "cluster.rollout.gate", "cluster.rollout.batch",
+		"cluster.rollout.hold", "cluster.rollout.stop", "cluster.rollout.done",
+	),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.Key, Hosts),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.RolloutKey, Queue),
 	reconciler.WatchKeys(reconciler.BucketEnrollment, admission.AcceptedKVPrefix+">", Accepted),

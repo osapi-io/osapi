@@ -137,6 +137,18 @@ var Spec = guide.Spec{
 			When: "In a reconciler that calls Fix: the permission of each behavior method that it runs, such as hostname:write.",
 		},
 		{
+			Kind: KindOption,
+			Name: "Audits(actions...)",
+			Does: "Names the actions that the reconciles write to the audit log: each <behavior>.<method> that Fix runs, such as install.update, and each action that the deps write, such as agent.delete. Fix refuses an action that is not here. osapi dsl reconciler get shows them.",
+			When: "In each reconciler that changes a state of osapi or of a host: a reconciler with Allows, and a reconciler whose deps write an entry. A reconciler declares Audits or NoAudit.",
+		},
+		{
+			Kind: KindOption,
+			Name: "NoAudit(reason)",
+			Does: "Says why the reconciles write no audit entry. osapi dsl reconciler get shows the reason.",
+			When: "In a reconciler that only reads or reports a state, such as a heartbeat, or that runs in an agent, whose host keeps no audit log.",
+		},
+		{
 			Kind: KindHandler,
 			Name: "func(ctx, Deps, Request) (Result, error)",
 			Does: "Reconciles one key, Request.Key. It reads the desired state and the observed state again, and fixes the difference. It does not act on the content of an event: it reads the current state each time, so a lost event, a second event or a restart gives the same result.",
@@ -193,7 +205,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindFix,
 			Name: "Fix(ctx, request, behavior, method, target, input)",
-			Does: "Runs a method of a behavior on a host, as the API does for a person. It refuses a method whose permission is not in Allows, validates the input with the behavior's validate tags, runs the job, and writes an audit entry with the principal reconciler:<name>. A refused input, a thing that is not found or not managed, and a host that skips the method are Ended. A failed host, a host that did not answer, and a job that could not be sent are an error, with a backoff. A pending change is ErrPending: the key runs again until the change is confirmed.",
+			Does: "Runs a method of a behavior on a host, as the API does for a person. It refuses a method whose permission is not in Allows, and a method whose action <behavior>.<method> is not in Audits, validates the input with the behavior's validate tags, runs the job, and writes an audit entry with the principal reconciler:<name>. A refused input, a thing that is not found or not managed, and a host that skips the method are Ended. A failed host, a host that did not answer, and a job that could not be sent are an error, with a backoff. A pending change is ErrPending: the key runs again until the change is confirmed.",
 			When: "For each change on a host. A fix must be safe to run two times: a holder of the lease that stalls can run for a short time beside the next holder.",
 		},
 		{

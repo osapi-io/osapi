@@ -67,7 +67,8 @@ func Get(
 			Mode: string(r.Mode), Workers: keyOf(r.Process, "workers"),
 			Resync:  keyOf(r.Process, "resync"),
 			NoPause: r.NoPause, Sources: sources(r),
-			Allows: []string{}, Principal: r.Principal(),
+			Allows: []string{}, Audits: append([]string{}, r.Audits...), NoAudit: r.NoAudit,
+			Principal: r.Principal(),
 		}
 		if r.Workers > 0 {
 			out.Workers = strconv.Itoa(r.Workers)

@@ -56,7 +56,8 @@ type Fixed struct {
 // middleware of the API do these. Thus Fix does them itself:
 //
 //   - It refuses a method whose permission the reconciler does not have in
-//     Allows.
+//     Allows, and a method whose action, <behavior>.<method>, it does not
+//     name in Audits.
 //   - It validates input with the validate tags of the behavior.
 //   - It writes an audit entry with the reconciler's principal.
 //
@@ -99,6 +100,10 @@ func fix(
 	perm := b.Permission(m.PermissionVerb())
 	if !slices.Contains(r.def.Allows, perm) {
 		return Fixed{}, Ended(fmt.Errorf("%w: %s needs %s", ErrNotAllowed, r.def.Principal(), perm))
+	}
+	if action := b.Name + "." + method; !slices.Contains(r.def.Audits, action) {
+		return Fixed{}, Ended(fmt.Errorf("%w: %s does not name %s in Audits",
+			ErrNotDeclared, r.def.Principal(), action))
 	}
 	if input != nil {
 		// The input has no target, and a rule such as free_hostname needs it.

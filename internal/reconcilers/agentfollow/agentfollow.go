@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Follows the key of the controller and the certificate of NATS that the agent trusts.",
 	reconciler.RunStep,
 	reconciler.Kind("AgentTrust"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),

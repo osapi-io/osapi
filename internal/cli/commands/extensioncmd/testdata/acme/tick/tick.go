@@ -35,6 +35,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	Reconcile,
 	reconciler.Kind("Tick"),
 	reconciler.Every(time.Minute),
+	reconciler.NoAudit("changes nothing"),
 ))
 
 // Deps is what Reconcile uses.

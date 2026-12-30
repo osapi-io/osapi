@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Sends the revoked NATS users of the agents to the NATS server each minute, so a server that started again has them.",
 	Reconcile,
 	reconciler.Kind("NATSRevocation"),
+	reconciler.Audits("nats.revocation.remove"),
 	reconciler.Every(time.Minute),
 	reconciler.Each(),
 ))

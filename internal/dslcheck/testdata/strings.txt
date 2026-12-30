@@ -369,13 +369,16 @@ behavior.WithRequester(name string)	identity	a name that the registry, the route
 behavior.RootCall.Name string	identity	a name that the registry, the route or the command path holds
 behavior.RootCall.Named(name string)	identity	a name that the registry, the route or the command path holds
 endpoint.Unregister(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Audits(actions []string)	checked	audit actions; Fix refuses one that the reconciler does not declare
 reconciler.Config.Bucket string	identity	a name that the registry, the route or the command path holds
 reconciler.Config.Host string	identity	a name that the registry, the route or the command path holds
 reconciler.Define(does string)	free text	prose for a page or a message
 reconciler.Define(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Definition.Audits []string	checked	audit actions; Fix refuses one that the reconciler does not declare
 reconciler.Definition.Does string	free text	prose for a page or a message
 reconciler.Definition.Kind string	identity	a name that the registry, the route or the command path holds
 reconciler.Definition.Name string	identity	a name that the registry, the route or the command path holds
+reconciler.Definition.NoAudit string	free text	a reason that a person reads
 reconciler.Fix(method string)	identity	a name that the registry, the route or the command path holds
 reconciler.Fix(target string)	checked	a target that dispatch.Run checks as the API does
 reconciler.Fixed.JobID string	boundary	a record that a check or a chain prints
@@ -392,6 +395,7 @@ reconciler.Manager.Run(name string)	identity	a name that the registry, the route
 reconciler.Manager.Timeline(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Manager.Wake(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.NamedResult.Name string	identity	a name that the registry, the route or the command path holds
+reconciler.NoAudit(why string)	free text	a reason that a person reads
 reconciler.Problem.Fix string	boundary	a record that a check or a chain prints
 reconciler.Problem.Message string	boundary	a record that a check or a chain prints
 reconciler.Problem.Reconciler string	boundary	a record that a check or a chain prints

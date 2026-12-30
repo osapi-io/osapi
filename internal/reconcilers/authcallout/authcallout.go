@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the connection and the subscription of the auth callout, when the config has the callout.",
 	reconciler.RunStep,
 	reconciler.Kind("AuthCallout"),
+	reconciler.Audits("nats.connect"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

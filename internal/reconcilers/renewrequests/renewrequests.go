@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the renewals of the NATS user of an agent, in operator mode.",
 	reconciler.RunStep,
 	reconciler.Kind("RenewRequests"),
+	reconciler.Audits("agent.nats.renew"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

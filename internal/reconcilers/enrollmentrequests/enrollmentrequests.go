@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the enrollment requests that agents send.",
 	reconciler.RunStep,
 	reconciler.Kind("EnrollmentRequests"),
+	reconciler.Audits("agent.enroll.request", "agent.admit"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

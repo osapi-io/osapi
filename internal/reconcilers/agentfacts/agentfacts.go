@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Collects the facts of the host, at the interval of the config.",
 	Reconcile,
 	reconciler.Kind("AgentFacts"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Once(),
 	reconciler.Resync(0),

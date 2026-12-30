@@ -99,7 +99,10 @@ func (s *FixPublicTestSuite) TestFix() {
 	errBoom := errors.New("boom")
 	op := job.OperationType("behavior.fixname.set")
 	allowed := reconciler.Define("fixer", "Fixes names.", handle,
-		reconciler.Allows(types.Permission("fixname:write")))
+		reconciler.Allows(types.Permission("fixname:write")), reconciler.Audits("fixname.set"))
+	// undeclared has the permission and does not name the action.
+	undeclared := reconciler.Define("fixer", "Fixes names.", handle,
+		reconciler.Allows(types.Permission("fixname:write")), reconciler.Audits("fixname.get"))
 	refused := reconciler.Define("fixer", "Fixes names.", handle)
 	tests := []struct {
 		name       string
@@ -198,6 +201,15 @@ func (s *FixPublicTestSuite) TestFix() {
 			request: func() reconciler.Request { return s.request(refused, nil) },
 			setup:   func() { s.expectAudit(http.StatusConflict, nil) },
 			wantErr: []error{reconciler.ErrEnded, reconciler.ErrNotAllowed},
+		},
+		{
+			name:     "when the reconciler does not name the action in Audits, the key ends before the job",
+			method:   "set",
+			input:    nameIn{Name: "web-01"},
+			request:  func() reconciler.Request { return s.request(undeclared, nil) },
+			setup:    func() { s.expectAudit(http.StatusConflict, nil) },
+			wantErr:  []error{reconciler.ErrEnded, reconciler.ErrNotDeclared},
+			wantText: "reconciler:fixer does not name fixname.set in Audits",
 		},
 		{
 			name:    "when the input breaks its validate tags, the key ends",

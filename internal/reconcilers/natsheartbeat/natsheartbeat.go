@@ -36,6 +36,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Writes the registration of the NATS server to the registry.",
 	reconciler.RunStep,
 	reconciler.Kind("NATSRegistration"),
+	reconciler.NoAudit("writes the registration of NATS, which only reports its state"),
 	reconciler.InNATS(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
