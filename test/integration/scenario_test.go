@@ -1120,7 +1120,7 @@ func (s *ScenarioTestSuite) TestTargetRunsOnlyAgainstADeployment() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.runs, sc.skipIn(tc.p) == "", sc.skipIn(tc.p))
+			s.Equal(tc.runs, sc.skipIn(tc.p) == "")
 		})
 	}
 }
