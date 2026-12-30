@@ -308,6 +308,37 @@ func (s *WebhookPublicTestSuite) TestSend() {
 	}
 }
 
+func (s *WebhookPublicTestSuite) TestCheckWebhook() {
+	tests := []struct {
+		name string
+		cfg  map[string]any
+		want []string
+	}{
+		{
+			name: "when the block is valid there is no problem",
+			cfg:  map[string]any{"url": "https://siem.example.com/audit", "secret": hookRef},
+		},
+		{
+			name: "when the URL is empty only the struct rule refuses it",
+			cfg:  map[string]any{"secret": hookRef},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			t, ok := sink.Lookup("webhook")
+			s.Require().True(ok)
+			cfg, err := t.Decode(tt.cfg)
+			s.Require().NoError(err)
+			var got []string
+			for _, err := range t.Check(cfg) {
+				got = append(got, err.Error())
+			}
+			s.Equal(tt.want, got)
+		})
+	}
+}
+
 func (s *WebhookPublicTestSuite) TestOpenWebhook() {
 	tests := []struct {
 		name    string
