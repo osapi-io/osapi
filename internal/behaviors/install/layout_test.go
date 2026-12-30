@@ -62,12 +62,13 @@ func (s *LayoutTestSuite) TestBrokerRuntime() {
 	tests := []struct {
 		name         string
 		body         string
-		validateFunc func(got string)
+		validateFunc func(got string, err error)
 	}{
 		{
 			name: "when the config sets agent.broker.runtime, the unit of the broker gives it",
 			body: "agent:\n  broker:\n    runtime: 7m\n",
-			validateFunc: func(got string) {
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
 				s.Equal("7m", got)
 				s.Contains(
 					string(agentUnits("/usr/local/bin/osapi", nil, got)[1].body),
@@ -78,14 +79,24 @@ func (s *LayoutTestSuite) TestBrokerRuntime() {
 		{
 			name: "when the config sets none, it is the default of the key",
 			body: "agent:\n  join: x\n",
-			validateFunc: func(got string) {
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
 				s.Equal("5m", got)
 			},
 		},
 		{
-			name: "when the config does not decode, it is none",
+			name: "when the config is not YAML, it is the error",
 			body: "agent: [\n",
-			validateFunc: func(got string) {
+			validateFunc: func(got string, err error) {
+				s.ErrorContains(err, "agent.broker.runtime of "+AgentConfig)
+				s.Empty(got)
+			},
+		},
+		{
+			name: "when the broker of the config is not of its type, it is the error",
+			body: "agent:\n  broker: 7\n",
+			validateFunc: func(got string, err error) {
+				s.ErrorContains(err, "agent.broker.runtime of "+AgentConfig)
 				s.Empty(got)
 			},
 		},

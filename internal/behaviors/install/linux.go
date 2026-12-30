@@ -825,9 +825,13 @@ func (r *run) agent(
 		}
 		runs = cfg.body
 	}
+	runtime, err := brokerRuntime(runs)
+	if err != nil {
+		return err
+	}
 
 	return r.component(ctx, agentUnit, cfg,
-		agentUnits(in.Binary, internalbehavior.GroupsOf(names), brokerRuntime(runs)))
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), runtime))
 }
 
 // managed is f, the config of component c that a new install writes, as a

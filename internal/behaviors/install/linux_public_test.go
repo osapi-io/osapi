@@ -88,8 +88,11 @@ const (
 	// that is not the default.
 	runtimeYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
 		"broker: {runtime: 20m}}\n"
-	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
-	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
+	// brokerTypeYAML is the config of an agent that parses as YAML, with a
+	// broker that is not of its type: it does not decode.
+	brokerTypeYAML = "agent:\n  broker: 7\n"
+	natsCert       = "/var/lib/osapi/nats/pki/tls/nats.crt"
+	natsCreds      = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
 	// natsCopy is the copy of the credentials of NATS that the controller
 	// reads.
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
@@ -799,6 +802,19 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+			},
+		},
+		{
+			name: "when the config of the host does not decode, it is the error and it deploys " +
+				"no unit of the agent",
+			host: host{
+				files: map[string]string{install.AgentConfig: brokerTypeYAML},
+				ping:  "0 2147483647",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorContains(err, "read "+install.AgentConfig)
+				s.NotContains([]string(*got), "unit.create:privileged@")
 			},
 		},
 		{
@@ -2868,6 +2884,17 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: install.AgentConfig, Changed: true,
 				})
+			},
+		},
+		{
+			name: "when the config of the agent does not decode, the plan is the error",
+			host: host{
+				ping: "0 10", state: "running", enabled: true,
+				files: map[string]string{install.AgentConfig: brokerTypeYAML},
+			},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "agent.broker.runtime of "+install.AgentConfig)
 			},
 		},
 		{

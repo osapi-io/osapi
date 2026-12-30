@@ -284,11 +284,15 @@ func (r *run) planAgent(
 		return err
 	}
 
+	runtime, err := brokerRuntime(r.l.agentConfigOf("", nil, tracing{}).body)
+	if err != nil {
+		return err
+	}
+
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, internalbehavior.GroupsOf(names),
-			brokerRuntime(r.l.agentConfigOf("", nil, tracing{}).body)))
+		agentUnits(bin, internalbehavior.GroupsOf(names), runtime))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled

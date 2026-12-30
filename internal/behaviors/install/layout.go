@@ -575,16 +575,17 @@ func encode(
 }
 
 // brokerRuntime is agent.broker.runtime of body, a config of the agent,
-// with the default of the key when body does not set it. A body that does
-// not decode gives none, and the broker then refuses each request: an
-// agent with that config does not start either.
+// with the default of the key when body does not set it, or the error of
+// a body that does not decode.
 func brokerRuntime(
 	body []byte,
-) string {
-	//nolint:errcheck // a body that does not decode gives no runtime, as above
-	c, _ := config.Decode(body)
+) (string, error) {
+	c, err := config.Decode(body)
+	if err != nil {
+		return "", fmt.Errorf("agent.broker.runtime of %s: %w", AgentConfig, err)
+	}
 
-	return c.Agent.Broker.Runtime
+	return c.Agent.Broker.Runtime, nil
 }
 
 // decode is the map of body, a config that encode wrote.
