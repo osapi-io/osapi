@@ -163,15 +163,19 @@ func ResetSpecs() {
 }
 
 // SetHostFacts sets the facts of a limit: the bytes of the memory of the
-// host, its cgroup version and its controllers, or err.
+// host, its cgroup version and its controllers, the version of systemd, or
+// err.
 func SetHostFacts(
 	memory uint64,
 	version string,
 	controllers []string,
+	systemd int,
 	err error,
 ) {
 	hostFacts = func(context.Context, source.Sources) (limitFacts, error) {
-		return limitFacts{memory: memory, version: version, controllers: controllers}, err
+		return limitFacts{
+			memory: memory, version: version, controllers: controllers, systemd: systemd,
+		}, err
 	}
 }
 
@@ -193,11 +197,12 @@ var (
 )
 
 // NATSUnit is the unit of NATS with the binary bin, in osapi.slice with no
-// limit, as an install of a config with no map writes it.
+// limit, as an install of a config with no map writes it on a systemd with
+// the namespace of the journal.
 func NATSUnit(
 	bin string,
 ) string {
-	return string(natsUnits(bin, []string{initsys.SliceLine})[0].body)
+	return string(natsUnits(bin, []string{initsys.SliceLine, initsys.NamespaceLine})[0].body)
 }
 
 // ValidRemoteFiles is the rule nats_files, for a test.

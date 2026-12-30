@@ -52,7 +52,10 @@ var Defaults = config.NATS{
 		// (osapi-io/osapi#1413).
 		TLS: config.ServerTLS{Enabled: true},
 		// No profiles, but on the port that a person sets enabled for.
-		Pprof:       config.NATSServerPprof{Port: 6060},
+		Pprof: config.NATSServerPprof{Port: 6060},
+		// 64 MiB for each slow connection, as NATS has it, until the lab
+		// measures it (ADR 0050).
+		MaxPending:  67108864,
 		Reconcilers: config.Reconcilers{Resync: "10m", Workers: 1},
 	},
 	Stream: config.NATSStream{

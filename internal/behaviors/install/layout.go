@@ -26,6 +26,7 @@ import (
 	"net"
 	neturl "net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -636,7 +637,7 @@ func controllerUnits(
 		Prepare: []string{bin, "-f", ControllerConfig, cmdController, cmdSigner, cmdAdopt},
 		Sandbox: append([]string{"Type=notify"}, initsys.SignerSandbox()...),
 		PartOf:  controller,
-		Limits:  []string{initsys.SliceLine},
+		Limits:  signerLimits(limits),
 	}
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
@@ -654,6 +655,20 @@ func controllerUnits(
 		{signerUnit, initsys.SystemdUnit(signer)},
 		{controllerUnit, initsys.SystemdUnit(s)},
 	}
+}
+
+// signerLimits are the lines of the limits of the signer, from limits, those
+// of the controller: osapi.slice, and the namespace of the journal when the
+// controller logs into it. The signer has no map of its own.
+func signerLimits(
+	limits []string,
+) []string {
+	lines := []string{initsys.SliceLine}
+	if slices.Contains(limits, initsys.NamespaceLine) {
+		lines = append(lines, initsys.NamespaceLine)
+	}
+
+	return lines
 }
 
 // agentUnits are the units of the agent, the root broker and the rescue,

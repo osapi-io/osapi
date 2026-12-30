@@ -38,6 +38,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
+	natsserver "github.com/nats-io/nats-server/v2/server"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	natsembedded "github.com/osapi-io/nats-server/pkg/server"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -147,6 +148,7 @@ func New(
 	if err != nil {
 		return nil, err
 	}
+	withCaps(opts, sc)
 
 	// The server logs its debug lines when osapi logs at debug. It never
 	// traces: a trace line is each protocol message, with its payload, such
@@ -519,4 +521,15 @@ func selfMadeCert(
 			return err
 		},
 	)
+}
+
+// withCaps sets the caps of sc on opts (ADR 0050): the memory that the server
+// keeps for each slow connection, and the bytes of the store on the disk. 0
+// leaves the store to NATS: 75 percent of the free disk of store_dir.
+func withCaps(
+	opts *natsserver.Options,
+	sc config.NATSServer,
+) {
+	opts.MaxPending = int64(sc.MaxPending)
+	opts.JetStreamMaxStore = int64(sc.JetStream.MaxFileStore)
 }

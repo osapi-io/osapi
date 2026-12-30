@@ -313,6 +313,9 @@ type NATSServer struct {
 	TLS ServerTLS `mapstructure:"tls"`
 	// Pprof serves the Go profiles of the NATS process on 127.0.0.1.
 	Pprof NATSServerPprof `mapstructure:"pprof"`
+	// MaxPending is the most bytes that the server keeps in memory for each
+	// connection that reads too slowly.
+	MaxPending int `mapstructure:"max_pending" validate:"min=0" doc:"The most bytes that the server keeps in memory for each connection that reads too slowly. A connection that is over it is a slow consumer, and the server closes it. The memory of NATS grows by this much for each slow connection. 0 is 64 MiB, as NATS sets it."`
 	// Reconcilers holds the resync and the workers of each reconciler of
 	// the NATS server whose definition sets none.
 	Reconcilers Reconcilers `mapstructure:"reconcilers,omitempty"`
@@ -332,7 +335,9 @@ type NATSServerPprof struct {
 // embedded server. With no KeyFile, the store is not encrypted.
 type NATSServerJetStream struct {
 	// KeyFile is the file of the key that encrypts the store.
-	KeyFile string `mapstructure:"key_file" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. When the file does not exist, NATS makes the key at its first start, only while store_dir has no stream. The install makes the directory /var/lib/osapi/nats/pki/jetstream for it. FIPS 140-3 only mode refuses it: osapi seals each secret that it writes to NATS." choice:"empty leaves the store unencrypted; a file that does not exist gets a key that NATS makes at its first start" validate:"omitempty,no_fips_only"`
+	// MaxFileStore is the most bytes of the store in store_dir.
+	MaxFileStore int    `mapstructure:"max_file_store" validate:"min=0"                  doc:"The most bytes of the JetStream store in store_dir, on the disk. JetStream refuses a stream or a bucket whose max_bytes the store has no room for. 0 is 75 percent of the free disk of store_dir at the start, as NATS sets it."                                                                                                                                           choice:"0 is 75 percent of the free disk of store_dir at the start"`
+	KeyFile      string `mapstructure:"key_file"       validate:"omitempty,no_fips_only" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. When the file does not exist, NATS makes the key at its first start, only while store_dir has no stream. The install makes the directory /var/lib/osapi/nats/pki/jetstream for it. FIPS 140-3 only mode refuses it: osapi seals each secret that it writes to NATS." choice:"empty leaves the store unencrypted; a file that does not exist gets a key that NATS makes at its first start"`
 }
 
 // NATSStream configuration for JetStream stream settings.

@@ -86,6 +86,17 @@ const (
 // SliceLine is the line that puts a unit in Slice.
 const SliceLine = "Slice=" + Slice
 
+// Namespace is the namespace of the journal of the components of osapi,
+// which systemd 245 or later has (NamespaceSystemd). journald keeps the
+// logs of a namespace apart, with caps of their own, so the logs of osapi
+// do not take the place of the other logs of the host. journalctl reads it
+// with --namespace osapi.
+const (
+	Namespace        = "osapi"
+	NamespaceLine    = "LogNamespace=" + Namespace
+	NamespaceSystemd = 245
+)
+
 // The files where the install writes the limits of the unit of each
 // component as it read them back, in the state of the component, where its
 // heartbeat reads them.

@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
@@ -50,17 +51,40 @@ func newLinux(
 	return &linux{exec: h.Exec}, nil
 }
 
-// Entries runs journalctl --output=json with the filters of opts.
+// Entries runs journalctl --output=json with the filters of opts. A
+// component of osapi logs into the namespace of osapi on systemd 245 or
+// later, so journalctl reads that namespace and the default one for a unit
+// of osapi there.
 func (l *linux) Entries(
 	ctx context.Context,
 	opts ListInput,
 ) ([]Entry, error) {
-	out, err := l.exec.RunCmd(ctx, "journalctl", args(opts))
+	a := args(opts)
+	if strings.HasPrefix(opts.Unit, "osapi-") && l.namespaced(ctx) {
+		a = append([]string{"--namespace=+" + initsys.Namespace}, a...)
+	}
+	out, err := l.exec.RunCmd(ctx, "journalctl", a)
 	if err != nil {
 		return nil, fmt.Errorf("read the journal: %w", err)
 	}
 
 	return parse(out), nil
+}
+
+// namespaced is whether the journalctl of the host reads a namespace: its
+// systemd is 245 or later. The first line of journalctl --version is
+// systemd and its version, such as systemd 255 (255.4-1ubuntu8).
+func (l *linux) namespaced(
+	ctx context.Context,
+) bool {
+	out, err := l.exec.RunCmd(ctx, "journalctl", []string{"--version"})
+	fields := strings.Fields(out)
+	if err != nil || len(fields) < 2 {
+		return false
+	}
+	v, err := strconv.Atoi(fields[1])
+
+	return err == nil && v >= initsys.NamespaceSystemd
 }
 
 // newest is how many entries journalctl reads: one more than the largest

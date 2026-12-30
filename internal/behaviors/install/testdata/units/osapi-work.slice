@@ -1,0 +1,7 @@
+# Written by osapi install.
+[Unit]
+Description=osapi calls and steps of the root broker
+
+[Slice]
+MemoryHigh=2G
+TasksMax=256

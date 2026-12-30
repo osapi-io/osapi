@@ -584,6 +584,23 @@ func (s *LoadPublicTestSuite) TestDecode() {
 				s.Empty(c.NATS.Resources.Systemd)
 			},
 		},
+		{
+			name: "when the data has no caps of NATS, the pending bytes are 64 MiB and NATS sizes the store",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(64<<20, c.NATS.Server.MaxPending)
+				s.Zero(c.NATS.Server.JetStream.MaxFileStore)
+			},
+		},
+		{
+			name: "when the data caps NATS, it has the caps",
+			data: "nats: {server: {max_pending: 16777216, jetstream: {max_file_store: 2147483648}}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(16<<20, c.NATS.Server.MaxPending)
+				s.Equal(2<<30, c.NATS.Server.JetStream.MaxFileStore)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -673,6 +690,14 @@ func (s *LoadPublicTestSuite) TestCheckData() {
 			name: "when a value of a map of resources has a line break it is a problem with its key",
 			data: "nats: {resources: {systemd: {MemoryHigh: \"1G\\nUser=root\"}}}\n",
 			want: []config.Problem{{Rule: config.RuleValue, Key: "nats.resources.systemd"}},
+		},
+		{
+			name: "when the pending bytes or the store of NATS are under 0, each is a problem with its key",
+			data: "nats: {server: {max_pending: -1, jetstream: {max_file_store: -1}}}\n",
+			want: []config.Problem{
+				{Rule: config.RuleValue, Key: "nats.server.jetstream.max_file_store"},
+				{Rule: config.RuleValue, Key: "nats.server.max_pending"},
+			},
 		},
 		{
 			name: "when the percent of GOMEMLIMIT is over 100 it is a problem with its key",

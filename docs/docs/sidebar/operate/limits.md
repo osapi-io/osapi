@@ -112,6 +112,41 @@ The registration of each component has its limits. Its metrics have the gauge
 `osapi_resource_limit`, with the labels `unit` and `directive`: the value that
 the install read back.
 
+## The memory and the disk of NATS
+
+The settings of JetStream do not cap the Go heap of NATS. `max_memory_store`
+caps only the streams with memory storage, and the streams of osapi use file
+storage. Thus the cap of the memory of NATS is `MemoryHigh` of
+`nats.resources.systemd`, with `GOMEMLIMIT`. Two keys of NATS cap the rest:
+
+| Key                                    | Default | What it caps                                                                             |
+| -------------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `nats.server.max_pending`              | 64 MiB  | the memory that NATS keeps for each connection that reads too slowly                     |
+| `nats.server.jetstream.max_file_store` | 0       | the bytes of the store in `store_dir`; 0 is 75 percent of the free disk, as NATS sets it |
+
+Each is a flag of `osapi nats start`, such as `--nats-server-max-pending`.
+JetStream refuses a stream or a bucket whose `max_bytes` the store has no room
+for.
+
+## The journal
+
+On systemd 245 or later, the units of the agent, the controller, the signer and
+NATS have `LogNamespace=osapi`. journald keeps the logs of the namespace apart,
+with caps of their own, so the logs of osapi do not take the place of the other
+logs of the host. Read them with the namespace:
+
+```bash
+journalctl --namespace osapi -u osapi-agent
+osapi client node log list --unit osapi-agent.service
+```
+
+The log behavior reads the namespace for a unit of osapi. The rescue and the
+broker log into the default journal. systemd 239, as RHEL 8 has it, has no
+namespace, and each unit logs into the default journal there.
+
+`LogRateLimitIntervalSec` and `LogRateLimitBurst` of a map cap the rate of the
+logs of a component.
+
 ## A host with no systemd
 
 macOS has launchd, which has no cgroups. A map on a host with no systemd sets no

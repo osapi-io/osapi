@@ -47,7 +47,64 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 		err     error
 		want    []entry.Entry
 		wantErr string
+		// unit is the unit of the list, and version what journalctl
+		// --version prints for it, or versionErr its error.
+		unit       string
+		version    string
+		versionErr error
+		// args are the arguments of the read, when they are not the
+		// defaults.
+		args []string
 	}{
+		{
+			name:    "when the unit is of osapi on systemd 245 or later, the read has the namespace of osapi",
+			unit:    "osapi-agent.service",
+			version: "systemd 255 (255.4-1ubuntu8)\n+PAM +AUDIT\n",
+			args: []string{
+				"--namespace=+osapi", "--output=json", "--unit=osapi-agent.service",
+				"--reverse", "-n", "1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:    "when the unit is of osapi on systemd 239, the read has no namespace",
+			unit:    "osapi-agent.service",
+			version: "systemd 239 (239-82.el8)\n",
+			args: []string{
+				"--output=json",
+				"--unit=osapi-agent.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:       "when the version of journalctl does not read, the read has no namespace",
+			unit:       "osapi-nats.service",
+			versionErr: errors.New("exit 1"),
+			args: []string{
+				"--output=json",
+				"--unit=osapi-nats.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
+		{
+			name:    "when the version of journalctl is not a number, the read has no namespace",
+			unit:    "osapi-nats.service",
+			version: "systemd x\n",
+			args: []string{
+				"--output=json",
+				"--unit=osapi-nats.service",
+				"--reverse",
+				"-n",
+				"1001",
+			},
+			want: []entry.Entry{},
+		},
 		{
 			name: "when a line is not JSON it is left out",
 			out:  "not json\n" + `{"MESSAGE":"ok","PRIORITY":"3"}` + "\n\n",
@@ -91,13 +148,19 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			exec.EXPECT().
-				RunCmd(gomock.Any(), "journalctl", []string{"--output=json", "--reverse", "-n", "1001"}).
-				Return(tc.out, tc.err)
+			args := tc.args
+			if args == nil {
+				args = []string{"--output=json", "--reverse", "-n", "1001"}
+			}
+			if tc.unit != "" {
+				exec.EXPECT().RunCmd(gomock.Any(), "journalctl", []string{"--version"}).
+					Return(tc.version, tc.versionErr)
+			}
+			exec.EXPECT().RunCmd(gomock.Any(), "journalctl", args).Return(tc.out, tc.err)
 			p, err := entry.ExportNewLinux(behavior.Host{Exec: exec})
 			s.Require().NoError(err)
 
-			got, err := p.Entries(context.Background(), entry.ListInput{})
+			got, err := p.Entries(context.Background(), entry.ListInput{Unit: tc.unit})
 			if tc.wantErr != "" {
 				s.EqualError(err, tc.wantErr)
 

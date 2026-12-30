@@ -1,0 +1,40 @@
+# Written by osapi install.
+[Unit]
+Description=osapi NATS server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/osapi -f /etc/osapi/nats.yaml nats start
+Restart=always
+RestartSec=5
+Type=notify
+User=osapi-nats
+Group=osapi-nats
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+SystemCallFilter=~@clock syslog
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/proc/kmsg -/dev/kmsg
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+StateDirectory=osapi/nats
+StateDirectoryMode=0711
+ConfigurationDirectory=osapi
+UMask=0077
+Slice=osapi.slice
+MemoryHigh=1G
+TasksMax=4096
+LogNamespace=osapi
+Environment=GOMEMLIMIT=966367641
+
+[Install]
+WantedBy=multi-user.target

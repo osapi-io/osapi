@@ -21,10 +21,20 @@
 package install
 
 import (
+	"flag"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/initsys"
 )
+
+// update writes the golden units again:
+//
+//	go test ./internal/behaviors/install -run TestLayoutTestSuite/TestGoldenUnits -update
+var update = flag.Bool("update", false, "write the golden units again")
 
 type LayoutTestSuite struct {
 	suite.Suite
@@ -153,6 +163,84 @@ func (s *LayoutTestSuite) TestSetKey() {
 		s.Run(tc.name, func() {
 			setKey(tc.m, []string{"agent", "labels"}, tc.v)
 			s.Equal(tc.want, tc.m)
+		})
+	}
+}
+
+// TestGoldenUnits holds each unit of the install, with the limits of a
+// config that sets each map, on a systemd with the namespace of the journal,
+// to its golden file in testdata/units.
+func (s *LayoutTestSuite) TestGoldenUnits() {
+	nats := []string{
+		initsys.SliceLine, "MemoryHigh=1G", "TasksMax=4096", initsys.NamespaceLine,
+		"Environment=GOMEMLIMIT=966367641",
+	}
+	controller := []string{
+		initsys.SliceLine, "CPUWeight=100", "LogRateLimitBurst=1000",
+		"LogRateLimitIntervalSec=30s", initsys.NamespaceLine,
+	}
+	agent := []string{initsys.SliceLine, "IOWeight=200", initsys.NamespaceLine}
+	units := natsUnits("/usr/local/bin/osapi", nats)
+	units = append(units, controllerUnits("/usr/local/bin/osapi", true, controller)...)
+	units = append(
+		units,
+		agentUnits("/usr/local/bin/osapi", []string{"systemd-journal"}, "5m", agent)...)
+	files := map[string][]byte{}
+	for _, u := range units {
+		files[filepath.Base(initsys.SystemdPath("osapi-"+u.name))] = u.body
+	}
+	for _, f := range []fileItem{
+		componentSlice, workSlice(initsys.Directives{"MemoryHigh": "2G", "TasksMax": 256}),
+	} {
+		files[filepath.Base(f.path)] = f.body
+	}
+	tests := []struct {
+		name string
+		file string
+	}{
+		{
+			name: "when NATS has limits, its unit has them in osapi.slice",
+			file: "osapi-nats.service",
+		},
+		{
+			name: "when the controller has limits, its unit has them in osapi.slice",
+			file: "osapi-controller.service",
+		},
+		{
+			name: "when the controller logs into the namespace, its signer does too, in osapi.slice",
+			file: "osapi-signer.service",
+		},
+		{
+			name: "when the agent has limits, its unit has them in osapi.slice",
+			file: "osapi-agent.service",
+		},
+		{
+			name: "when the broker runs, its template is in osapi-work.slice",
+			file: "osapi-privileged@.service",
+		},
+		{
+			name: "when the rescue runs at boot, it is in osapi.slice",
+			file: "osapi-rescue-boot.service",
+		},
+		{name: "when osapi.slice is written, it has no limit", file: "osapi.slice"},
+		{
+			name: "when the broker has a map, osapi-work.slice has its limits",
+			file: "osapi-work.slice",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join("testdata", "units", tc.file)
+			got, ok := files[tc.file]
+			s.Require().True(ok)
+			if *update {
+				s.Require().NoError(os.MkdirAll(filepath.Dir(path), 0o755))
+				s.Require().NoError(os.WriteFile(path, got, 0o600))
+			}
+			want, err := os.ReadFile(path)
+			s.Require().NoError(err)
+			s.Equal(string(want), string(got))
 		})
 	}
 }

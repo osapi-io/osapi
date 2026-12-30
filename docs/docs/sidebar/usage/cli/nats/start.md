@@ -42,11 +42,13 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag                          | Description                                                                                                                                                                                                  | Default |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `--nats-server-pprof-enabled` | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them (nats.server.pprof.enabled)                                              |         |
-| `--nats-server-pprof-port`    | Port of the pprof listener on 127.0.0.1 (nats.server.pprof.port)                                                                                                                                             | `6060`  |
-| `--nats-stream-max-consumers` | Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default (nats.stream.max_consumers) | `25000` |
+| Flag                                     | Description                                                                                                                                                                                                                                                                                 | Default    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `--nats-server-jetstream-max-file-store` | The most bytes of the JetStream store in store_dir, on the disk. JetStream refuses a stream or a bucket whose max_bytes the store has no room for. 0 is 75 percent of the free disk of store_dir at the start, as NATS sets it (nats.server.jetstream.max_file_store)                       |            |
+| `--nats-server-max-pending`              | The most bytes that the server keeps in memory for each connection that reads too slowly. A connection that is over it is a slow consumer, and the server closes it. The memory of NATS grows by this much for each slow connection. 0 is 64 MiB, as NATS sets it (nats.server.max_pending) | `67108864` |
+| `--nats-server-pprof-enabled`            | Serve the Go profiles of the NATS process, such as /debug/pprof/heap, on 127.0.0.1 at the port. Each user of the host can read them (nats.server.pprof.enabled)                                                                                                                             |            |
+| `--nats-server-pprof-port`               | Port of the pprof listener on 127.0.0.1 (nats.server.pprof.port)                                                                                                                                                                                                                            | `6060`     |
+| `--nats-stream-max-consumers`            | Most consumers of the stream: two for each agent, and the two that each agent shares for the jobs to any agent. Empty is the limit of the NATS server, 1000 consumers by default (nats.stream.max_consumers)                                                                                | `25000`    |
 
 ## Global flags
 

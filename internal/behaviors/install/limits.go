@@ -91,6 +91,9 @@ type limitFacts struct {
 	memory      uint64
 	version     string
 	controllers []string
+	// systemd is the version of systemd, which tells whether the units log
+	// into the namespace of osapi.
+	systemd int
 }
 
 // hostFacts reads the facts of a limit with gohai, through src. A test
@@ -108,7 +111,10 @@ var hostFacts = func(
 		return limitFacts{}, errors.Join(errors.New("read the cgroups of the host"), err)
 	}
 
-	return limitFacts{memory: m.Total, version: cg.Version, controllers: cg.Controllers}, nil
+	return limitFacts{
+		memory: m.Total, version: cg.Version, controllers: cg.Controllers,
+		systemd: cg.SystemdVersion,
+	}, nil
 }
 
 // facts are the facts of a limit, read one time in a run.
@@ -142,10 +148,10 @@ type limitSet struct {
 }
 
 // limitsOf are the limits of component c, from cfg, the config that it runs
-// with. A map that breaks a rule fails the install, as a start refuses it:
-// the host keeps its units. GOMEMLIMIT is gomemlimit_percent of MemoryHigh
-// in bytes, when the map sets MemoryHigh; a percent of the memory needs the
-// memory of the host.
+// with, and the namespace of the journal of osapi. A map that breaks a rule
+// fails the install, as a start refuses it: the host keeps its units.
+// GOMEMLIMIT is gomemlimit_percent of MemoryHigh in bytes, when the map sets
+// MemoryHigh; a percent of the memory needs the memory of the host.
 func (r *run) limitsOf(
 	ctx context.Context,
 	c Part,
@@ -169,10 +175,15 @@ func (r *run) limitsOf(
 		}
 		ls.slices = append(ls.slices, workSlice(ls.broker))
 	}
+	// The component logs into the namespace of osapi on a systemd that has
+	// it. A host whose facts do not read gets no namespace.
+	f, err := r.facts(ctx)
+	if err == nil && f.systemd >= initsys.NamespaceSystemd {
+		ls.lines = append(ls.lines, initsys.NamespaceLine)
+	}
 	if _, ok := ls.res.Systemd.MemoryHigh(0); !ok || ls.res.GOMEMLimitPercent == 0 {
 		return ls, nil
 	}
-	f, err := r.facts(ctx)
 	high, _ := ls.res.Systemd.MemoryHigh(f.memory)
 	if high == 0 && err != nil {
 		return limitSet{}, fmt.Errorf("GOMEMLIMIT of %s: %w", Unit(c), err)

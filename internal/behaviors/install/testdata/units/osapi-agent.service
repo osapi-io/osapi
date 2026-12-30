@@ -1,0 +1,43 @@
+# Written by osapi install.
+[Unit]
+Description=osapi agent
+After=network-online.target
+Wants=network-online.target
+Wants=osapi-privileged.socket
+After=osapi-privileged.socket
+
+[Service]
+ExecStart=/usr/local/bin/osapi -f /etc/osapi/osapi.yaml agent start
+Restart=always
+RestartSec=5
+User=osapi
+Group=osapi
+SupplementaryGroups=systemd-journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+SystemCallFilter=~@clock syslog
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/proc/kmsg -/dev/kmsg
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+StateDirectory=osapi/agent
+StateDirectoryMode=0711
+ConfigurationDirectory=osapi
+UMask=0077
+Environment=HOME=/var/lib/osapi/agent
+SELinuxContext=-system_u:system_r:osapi_agent_t:s0
+AppArmorProfile=-osapi-agent
+Slice=osapi.slice
+IOWeight=200
+LogNamespace=osapi
+
+[Install]
+WantedBy=multi-user.target

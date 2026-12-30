@@ -532,9 +532,12 @@ func printAgentJournal() {
 		return
 	}
 	//nolint:errcheck // this report of a failure prints what the journal gives
-	out, _ := exec.Command("journalctl", "-u", "osapi-nats", "-u", "osapi-controller",
+	// The components log into the namespace of osapi, and the broker into
+	// the default one: --namespace=+osapi reads the two.
+	out, _ := exec.Command("journalctl", "--namespace=+osapi", "-u", "osapi-nats", "-u", "osapi-controller",
 		"-u", "osapi-signer", "-u", "osapi-agent", "-u", "osapi-privileged@*",
-		"--no-pager", "--since", fmt.Sprintf("@%d", installedAt.Unix())).CombinedOutput()
+		"--no-pager", "--since", fmt.Sprintf("@%d", installedAt.Unix())).
+		CombinedOutput()
 	fmt.Fprintf(os.Stderr, "\nthe journal of the services:\n%s\n", redact(string(out)))
 }
 

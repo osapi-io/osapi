@@ -150,7 +150,7 @@ and the signer answers only the user of `signer.peer` (`osapi-controller`). It
 refuses each other process.
 
 ```bash
-journalctl -u osapi-signer            # one record of each request: op, key, peer_uid, code
+journalctl --namespace osapi -u osapi-signer   # one record of each request: op, key, peer_uid, code
 osapi pki key list                    # the keys that the signer holds, as the admin
 ```
 

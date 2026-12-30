@@ -607,7 +607,7 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 	})
 	install.SetExecutable(func() (string, error) { return bin, nil })
 	// A host with 8 GiB, on cgroup v2 with each controller of a limit.
-	install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory", "pids"}, nil)
+	install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory", "pids"}, 255, nil)
 }
 
 // build is a reader of the build info of a binary whose main package is main,
@@ -653,7 +653,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	// noTmp has a directory where systemd-analyze verify writes a unit.
 	s.Require().NoError(noTmp.MkdirAll(install.StateDir+"/osapi.slice/x", 0o755))
 	s.Require().NoError(readOnly.MkdirAll(initsys.NATSLimits+"/x", 0o755))
-	deployedLimits, deployedNoGo := map[string]string{}, map[string]string{}
+	deployedLimits, deployedNoGo, deployedOld := map[string]string{}, map[string]string{}, map[string]string{}
 	componentSlice, workSlice := "/etc/systemd/system/osapi.slice", "/etc/systemd/system/osapi-work.slice"
 	natsLimitYAML := "nats: {resources: {systemd: {MemoryHigh: 512M}}}\n"
 	limitedFiles := withMap(withMap(withMap(natsReady, install.NATSConfig, natsLimitYAML),
@@ -2421,7 +2421,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				},
 			},
 			facts: func() {
-				install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory"}, nil)
+				install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory"}, 255, nil)
 			},
 			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
 				names := map[string][]attribute.KeyValue{}
@@ -2443,15 +2443,17 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(deployedLimits["unit:nats"], "\nSlice=osapi.slice\nMemoryHigh=512M\n"+
-					"Environment=GOMEMLIMIT=483183820\n\n[Install]")
+					"LogNamespace=osapi\nEnvironment=GOMEMLIMIT=483183820\n\n[Install]")
+				s.Contains(deployedLimits["unit:controller"],
+					"\nSlice=osapi.slice\nCPUWeight=100\nLogNamespace=osapi\n\n")
 				s.Contains(
-					deployedLimits["unit:controller"],
-					"\nSlice=osapi.slice\nCPUWeight=100\n\n",
+					deployedLimits["unit:signer"],
+					"\nSlice=osapi.slice\nLogNamespace=osapi\n\n",
 				)
-				s.Contains(deployedLimits["unit:signer"], "\nSlice=osapi.slice\n\n")
 				s.Contains(deployedLimits["unit:agent"], "\nSlice=osapi.slice\nIOWeight=200\n"+
-					"MemoryHigh=50%\nEnvironment=GOMEMLIMIT=3865470566\n\n")
+					"MemoryHigh=50%\nLogNamespace=osapi\nEnvironment=GOMEMLIMIT=3865470566\n\n")
 				s.Contains(deployedLimits["unit:rescue-boot"], "\nSlice=osapi.slice\n")
+				s.NotContains(deployedLimits["unit:rescue-boot"], "LogNamespace")
 				s.Contains(deployedLimits["unit:privileged@"], "\nSlice=osapi-work.slice\n")
 				s.Equal(
 					"# Written by osapi install.\n[Unit]\nDescription=osapi components\n\n[Slice]\n",
@@ -2574,7 +2576,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when MemoryHigh is a percent and the memory of the host does not read, the install fails",
 			host: host{files: withMap(natsReady, install.NATSConfig,
 				"nats: {resources: {systemd: {MemoryHigh: 50%}}}\n")},
-			facts: func() { install.SetHostFacts(0, "", nil, errBoom) },
+			facts: func() { install.SetHostFacts(0, "", nil, 0, errBoom) },
 			in:    install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
@@ -2592,7 +2594,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in: install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
-				s.Contains(deployedNoGo["unit:nats"], "\nMemoryHigh=1G\n\n")
+				s.Contains(deployedNoGo["unit:nats"], "\nMemoryHigh=1G\nLogNamespace=osapi\n\n")
 				s.NotContains(deployedNoGo["unit:nats"], "GOMEMLIMIT")
 				s.Equal([]install.Limit{
 					{
@@ -2620,16 +2622,20 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the host has cgroup v1 with no memory controller, a memory directive says so",
+			name: "when the host has cgroup v1 with no memory controller and systemd 239, a memory directive " +
+				"says so, and the unit logs into the default journal",
 			host: host{
-				files: withMap(natsReady, install.NATSConfig, natsLimitYAML),
-				show:  map[string]string{"osapi-nats.service": "MemoryHigh=536870912\n"},
+				files:    withMap(natsReady, install.NATSConfig, natsLimitYAML),
+				show:     map[string]string{"osapi-nats.service": "MemoryHigh=536870912\n"},
+				deployed: deployedOld,
 			},
-			facts: func() { install.SetHostFacts(8<<30, "v1", []string{"cpu", "blkio"}, nil) },
+			facts: func() { install.SetHostFacts(8<<30, "v1", []string{"cpu", "blkio"}, 239, nil) },
 			in:    install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal("the host has no memory controller", r.Limits[0].Differs)
+				s.Contains(deployedOld["unit:nats"], "\nMemoryHigh=512M\nEnvironment=GOMEMLIMIT=")
+				s.NotContains(deployedOld["unit:nats"], "LogNamespace")
 			},
 		},
 		{

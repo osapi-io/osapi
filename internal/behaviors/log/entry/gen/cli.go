@@ -17,7 +17,7 @@ var logListCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # The newest entries\n  osapi client node log list --target web-01\n\n  # The entries of one unit at info or above\n  osapi client node log list --target web-01 --unit nginx.service --since '1 hour ago' --priority info",
-	Long:    "Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.",
+	Long:    "Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. For a unit of osapi on systemd 245 or later, it also reads the namespace osapi of the journal, where the components of osapi log. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		noWait, _ := cmd.Flags().GetBool("no-wait")

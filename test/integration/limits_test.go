@@ -89,6 +89,52 @@ func (s *LimitsSuite) TestSlices() {
 	}
 }
 
+// TestNamespace: on systemd 245 or later, each component logs into the
+// journal namespace of osapi, and the broker into the default one.
+func (s *LimitsSuite) TestNamespace() {
+	if !serviceServer() {
+		s.T().
+			Skip("the components run under their real units only as root, against the suite's own server, with osapi's NATS")
+	}
+	tests := []struct {
+		name string
+		unit string
+		want string
+	}{
+		{
+			name: "when NATS runs, it logs into osapi",
+			unit: "osapi-nats.service",
+			want: initsys.Namespace,
+		},
+		{
+			name: "when the controller runs, it logs into osapi", unit: "osapi-controller.service",
+			want: initsys.Namespace,
+		},
+		{
+			name: "when the signer runs, it logs into osapi",
+			unit: "osapi-signer.service",
+			want: initsys.Namespace,
+		},
+		{
+			name: "when the agent runs, it logs into osapi",
+			unit: "osapi-agent.service",
+			want: initsys.Namespace,
+		},
+		{
+			name: "when the rescue runs at boot, it logs into the default journal",
+			unit: "osapi-rescue-boot.service",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			out, err := exec.Command("systemctl", "show", "-p", "LogNamespace", "--value", tc.unit).
+				Output()
+			s.Require().NoError(err)
+			s.Equal(tc.want, strings.TrimSpace(string(out)))
+		})
+	}
+}
+
 // TestReadback: the install writes the limits of the unit of each component,
 // as it read them back after the restart, in the state of the component.
 // With no map in a config, each file is an empty list.
