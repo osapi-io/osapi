@@ -720,7 +720,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}
 			s.NotContains(rec.Body.String(), "hunter2", "a refusal never gives a value")
 			s.NotContains(rec.Body.String(), "a\\nb", "a refusal never gives a value")
-			s.NotContains(logs.String(), "hunter2", "a log line never has a value")
+			s.NotContains(logs.String(), "hunter2")
 			s.Equal(tc.wantGot, got)
 		})
 	}
