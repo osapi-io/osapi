@@ -599,23 +599,6 @@ func skipWrite(
 	}
 }
 
-// skipWriteOp skips a mutating test unless the global OSAPI_INTEGRATION_WRITES=1
-// or the operation-specific override is set (e.g., OSAPI_INTEGRATION_WRITE_HOSTNAME_UPDATE=1).
-func skipWriteOp(
-	t *testing.T,
-	op string,
-) {
-	t.Helper()
-
-	envVar := "OSAPI_INTEGRATION_WRITE_" + op
-	if !runWrites && os.Getenv(envVar) != "1" {
-		t.Skipf(
-			"skipping write test (set OSAPI_INTEGRATION_WRITES=1 or %s=1)",
-			envVar,
-		)
-	}
-}
-
 // runPrepared runs the tests on a target that prepare made ready, when the
 // write examples run, and puts back what prepare changed after them. A
 // prepare that fails stops the run: each test would fail for what is

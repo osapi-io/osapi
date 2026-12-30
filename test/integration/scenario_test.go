@@ -49,8 +49,9 @@ import (
 // that a job opens.
 type scenario struct {
 	name string
-	// writeOp names the OSAPI_INTEGRATION_WRITE_* switch of a scenario that
-	// writes, such as JOIN. A scenario that only reads has none.
+	// writeOp is the kind of write of a scenario that writes, such as JOIN:
+	// it runs with OSAPI_INTEGRATION_WRITES=1. A scenario that only reads
+	// has none.
 	writeOp string
 	// fixture runs the steps against a fixture server of the scenario's
 	// own, with controller.pki.auto_admit as fixtureAutoAdmit.
@@ -72,7 +73,8 @@ type scenario struct {
 	// ownServer is a scenario that changes the host that runs the suite,
 	// such as the keys of its agent: it skips against a deployment.
 	ownServer bool
-	// rootLinux is a scenario that needs root on Linux with systemd.
+	// rootLinux is a scenario that installs the services of osapi, as root
+	// on Linux with systemd: it runs only with OSAPI_INTEGRATION_SERVICES=1.
 	rootLinux bool
 	// ownNATS is a scenario that reads osapi's NATS server of the suite's
 	// own server, which the cluster mode does not have.
@@ -85,6 +87,49 @@ type scenario struct {
 	// cleanup runs after the steps, also when one fails. Its failures are
 	// not the scenario's.
 	cleanup []step
+}
+
+// place is where a run of the suite runs: the runner reads it from the
+// environment, and the gate of the runs from a line of runs.txt.
+type place struct {
+	// deployment is a run against the deployment that
+	// OSAPI_INTEGRATION_OSAPIFILE names, such as the lab.
+	deployment bool
+	// rootLinux is a run as root on Linux, as on the CI runner.
+	rootLinux bool
+	// cluster is OSAPI_INTEGRATION_NATS=cluster.
+	cluster bool
+	// writes is OSAPI_INTEGRATION_WRITES=1.
+	writes bool
+	// services is OSAPI_INTEGRATION_SERVICES=1.
+	services bool
+}
+
+// skipIn is why sc does not run in p, or "" when it runs.
+func (sc scenario) skipIn(
+	p place,
+) string {
+	switch {
+	case sc.ownServer && p.deployment:
+		return "changes the host that runs the suite: runs against the suite's own server"
+	case sc.labOnly && !p.deployment:
+		return "runs only against a deployment such as the lab: it takes the target down"
+	case sc.rootLinux && !p.rootLinux:
+		return "needs root on Linux, as on the CI runner"
+	case sc.ownNATS && p.cluster:
+		return "reads osapi's NATS server: the cluster mode has none"
+	case sc.rootLinux && !p.services:
+		return "installs the services of osapi on this host: set OSAPI_INTEGRATION_SERVICES=1, " +
+			"as the run services of runs.txt does"
+	case !sc.rootLinux && p.services:
+		return "the run services runs only the scenarios that install the services of osapi"
+	// The join of an agent to a cluster of NATS is what the cluster mode
+	// tests, so a join runs there with no writes of the host.
+	case sc.writeOp != "" && !p.writes && (!p.cluster || sc.writeOp != "JOIN"):
+		return "a write: set OSAPI_INTEGRATION_WRITES=1"
+	}
+
+	return ""
 }
 
 // on is where a step's command runs.

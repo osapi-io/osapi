@@ -1273,7 +1273,7 @@ func sealScenarios() []scenario {
 
 func agentServiceScenarios() []scenario {
 	return []scenario{{
-		name: "install and uninstall the agent's service", writeOp: "AGENT_SERVICE",
+		name:    "install and uninstall the agent's service",
 		fixture: true, fixtureAutoAdmit: true, ownServer: true, rootLinux: true,
 		steps: []step{
 			joinToken("join"),

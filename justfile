@@ -118,6 +118,30 @@ scale-test agents="1000" jobs="100" *args="":
 skill-trigger-eval *args="":
     go test -tags trigger -count=1 -v -timeout 60m -run TestClaudePublicTestSuite ./internal/skills/eval/ -args {{ args }}
 
+# Run one run of the integration suite, such as `just int-run deployment`
+#
+# test/integration/runs.txt has each run: the switches that the recipe exports,
+# and the flags of go test that it adds to GOFLAGS. The Go Integration workflow
+# and just int of osapi-lab run the suite only through this recipe. The caller
+# gives where the suite runs, as that file tells.
+int-run run:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    set -f
+    runs=test/integration/runs.txt
+    if ! awk -v run='{{ run }}' '$1 == run { found = 1 } END { exit !found }' "$runs"; then
+        echo "$runs has no run {{ run }}" >&2
+        exit 1
+    fi
+    for word in $(awk -v run='{{ run }}' '$1 == run { for (i = 4; i <= NF; i++) print $i }' "$runs"); do
+        case "$word" in
+            OSAPI_INTEGRATION_*=*) export "$word" ;;
+            *) GOFLAGS="${GOFLAGS:-} $word" ;;
+        esac
+    done
+    export GOFLAGS="${GOFLAGS:-}"
+    just go-unit-int
+
 # The checks of this repository, after the shared checks of the go module
 # (go_shared_quick_checks, go_shared_slow_checks). The shared go-test runs
 # both, so a check that the go module adds later runs here too. In CI the

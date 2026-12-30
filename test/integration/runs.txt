@@ -1,0 +1,35 @@
+# The runs of the integration suite, with the switches of each. `just int-run
+# <run>` runs one: it exports the switches of the run, and adds the flags of
+# the run to GOFLAGS. The Go Integration workflow and `just int` of osapi-lab
+# both run the suite through it, and set no switch of their own.
+#
+# The caller gives only where the suite runs: OSAPI_INTEGRATION_OSAPIFILE,
+# OSAPI_INTEGRATION_TARGET and OSAPI_INTEGRATION_HOST_SHELL, the client in
+# OSAPI_INTEGRATION_CLIENT, and a -timeout in GOFLAGS. TestCoverageTestSuite,
+# in coverage_test.go, fails when the workflow sets a different switch, or
+# names a run that this file does not have.
+#
+# host is root, as root on a Linux host with systemd against the suite's own
+# server, or deployment, against the deployment that
+# OSAPI_INTEGRATION_OSAPIFILE names. where is ci, the Go Integration workflow,
+# and lab, `just int` of osapi-lab. The lab runs only deployment: its suite
+# runs on the hub, a Mac, which is not a Linux host with systemd.
+#
+# server: each test and each write, against the suite's own server, which the
+# suite installs with osapi install.
+# cluster: the suite's controller and agent against a cluster of three NATS
+# servers. It runs the reads and the join scenarios, not the writes of the
+# host, which server runs.
+# privileged: the enabled list of the root broker, which each other test needs
+# as the install set it. Thus it runs alone.
+# services: the scenarios that install the services of osapi on the host, such
+# as the agent's service. The suite runs its own server as processes, so the
+# units are the scenario's. Thus it runs alone.
+# deployment: each VM of CI and each VM of the lab.
+#
+# run       host        where   switches and flags
+server      root        ci      OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1
+cluster     root        ci      OSAPI_INTEGRATION_NATS=cluster
+privileged  root        ci      OSAPI_INTEGRATION_PRIVILEGED=1 -run=TestBehaviorSmokeSuite/TestPrivileged
+services    root        ci      OSAPI_INTEGRATION_SERVICES=1 -run=TestScenarioSuite/TestScenarios
+deployment  deployment  ci,lab  OSAPI_INTEGRATION_WRITES=1 OSAPI_INTEGRATION_WRITE_BEHAVIORS=1

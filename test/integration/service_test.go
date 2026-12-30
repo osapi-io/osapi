@@ -79,13 +79,16 @@ var serviceUnits = map[string]string{
 	"osapi-agent":      serviceUser,
 }
 
+// servicesRun is OSAPI_INTEGRATION_SERVICES=1: the suite runs its server as
+// processes, so that a scenario with rootLinux installs the services of
+// osapi on this host.
+var servicesRun = os.Getenv("OSAPI_INTEGRATION_SERVICES") == "1"
+
 // serviceAgent is whether the suite's own agent runs under its real units:
-// the suite runs as root and against its own server, as in CI. With
-// OSAPI_INTEGRATION_AGENT_SERVICE=1 the suite runs its server as processes,
-// so that a scenario with rootLinux installs the agent's service.
+// the suite runs as root and against its own server, as in CI, and not in
+// the run of the services.
 func serviceAgent() bool {
-	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == "" &&
-		os.Getenv("OSAPI_INTEGRATION_AGENT_SERVICE") != "1"
+	return os.Geteuid() == 0 && os.Getenv("OSAPI_INTEGRATION_OSAPIFILE") == "" && !servicesRun
 }
 
 // serviceServer is whether NATS and the controller of the suite's own

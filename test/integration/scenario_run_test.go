@@ -76,26 +76,19 @@ func (s *ScenarioSuite) runScenario(
 	sc scenario,
 ) {
 	t := s.T()
-	switch {
-	case sc.ownServer && deployment():
-		t.Skip("changes the host that runs the suite: runs against the suite's own server")
-	case sc.labOnly && !deployment():
-		t.Skip("runs only against a deployment such as the lab: it takes the target down")
-	case sc.rootLinux && (runtime.GOOS != "linux" || os.Geteuid() != 0):
-		t.Skip("needs root on Linux, as on the CI runner")
-	case sc.ownNATS && natsCluster:
-		t.Skip("reads osapi's NATS server: the cluster mode has none")
-	case sc.rootLinux && serviceAgent():
-		t.Skip("the suite's own agent is the service of this host: " +
-			"set OSAPI_INTEGRATION_AGENT_SERVICE=1, as the step Agent service of go-int.yml does")
+	if why := sc.skipIn(place{
+		deployment: deployment(),
+		rootLinux:  runtime.GOOS == "linux" && os.Geteuid() == 0,
+		cluster:    natsCluster,
+		writes:     runWrites,
+		services:   servicesRun,
+	}); why != "" {
+		t.Skip(why)
 	}
 	if sc.rootLinux {
 		if _, err := exec.LookPath("systemctl"); err != nil {
 			t.Skip("needs systemd: this host has no systemctl")
 		}
-	}
-	if sc.writeOp != "" {
-		skipWriteOp(t, sc.writeOp)
 	}
 	if sc.writeOp == "CONTROLLER_KEY_ROTATE" {
 		defer lockControllerKey(t)()
