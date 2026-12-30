@@ -487,16 +487,21 @@ func (d *linux) settled(
 }
 
 // died is the error of unit, which did not stay up: its state, and the
-// newest lines of its journal, the oldest of them first. A journal that
-// cannot be read is in the error too.
+// newest lines of its journal, the oldest of them first. A component of
+// osapi logs into the namespace of osapi, so the read has that namespace
+// for a unit of osapi. A journal that cannot be read is in the error too.
 func (d *linux) died(
 	ctx context.Context,
 	unit string,
 	state string,
 ) error {
 	err := fmt.Errorf("%s did not stay up: it is %s", unit, state)
+	var args []string
+	if strings.HasPrefix(unit, prefix) {
+		args = initsys.JournalNamespace(ctx, d.src)
+	}
 	out, logErr := d.exec.RunCmd(ctx, "journalctl",
-		[]string{"--unit=" + unit, "--output=cat", "-n", strconv.Itoa(d.lines)})
+		append(args, "--unit="+unit, "--output=cat", "-n", strconv.Itoa(d.lines)))
 	if logErr != nil {
 		return fmt.Errorf("%w, and its journal: %w", err, logErr)
 	}
