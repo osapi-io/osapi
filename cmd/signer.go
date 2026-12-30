@@ -31,7 +31,6 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
-	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/signer"
@@ -97,7 +96,6 @@ var controllerSignerAdoptCmd = &cobra.Command{
 }
 
 func init() {
-	clicommand.AddCommands(signercmd.Group, controllerSignerAdoptCmd)
 	// The signer reads its own config, which the host can leave out, and
 	// adopt reads the config of the controller.
 	optionalConfigCmds["osapi controller signer"] = true

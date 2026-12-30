@@ -235,6 +235,13 @@ func init() {
 		}
 	})
 
+	// The commands written by hand for a local group are added here, before
+	// the attach: an init of a later file runs after it, and its commands
+	// are in no tree. wiring.Check stops osapi on such a command.
+	command.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd)
+	command.AddCommands(signercmd.Group, controllerSignerAdoptCmd)
+	wiring.Check(command.CheckAttached)
+
 	if err := command.AttachLocal(rootCmd, command.Deps{
 		JSON:      func() bool { return jsonOutput },
 		Error:     cli.HandleError,

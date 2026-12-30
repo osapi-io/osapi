@@ -40,7 +40,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
-	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/privileged"
 )
@@ -157,7 +156,6 @@ var agentPrivilegedRunCmd = &cobra.Command{
 }
 
 func init() {
-	clicommand.AddCommands(agentprivileged.Group, agentPrivilegedServeCmd, agentPrivilegedRunCmd)
 	agentPrivilegedServeCmd.Flags().
 		StringVar(&brokerRuntime, "runtime", agentcmd.Defaults.Broker.Runtime,
 			"The runtime of a call or a step that sets no MaxRuntime: agent.broker.runtime, which the install gives")

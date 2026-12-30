@@ -59,6 +59,7 @@ var notDSL = map[string]bool{
 	"OneOf":                        true,
 	"Attach":                       true,
 	"AttachLocal":                  true,
+	"CheckAttached":                true,
 	"GroupByArea":                  true,
 	"AddCommands":                  true,
 	"Origin":                       true,

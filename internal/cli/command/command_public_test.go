@@ -627,6 +627,26 @@ func (s *CommandPublicTestSuite) TestAttachLocal() {
 			},
 		},
 		{
+			name: "when a command is added after the attach, CheckAttached names it",
+			validateFunc: func() {
+				g := command.Define("zzlate", "Late things", command.Under("zzup"))
+				command.AddCommands(g, &cobra.Command{Use: "get"})
+				root := &cobra.Command{Use: "osapi"}
+				s.Require().NoError(command.AttachLocal(root, command.Deps{}))
+				s.NoError(command.CheckAttached())
+
+				command.AddCommands(g, &cobra.Command{Use: "adopt"}, &cobra.Command{
+					Use:         "move",
+					Annotations: map[string]string{command.SubKey: "keys"},
+				})
+				s.EqualError(
+					command.CheckAttached(),
+					"osapi zzup zzlate adopt, osapi zzup zzlate keys move: "+
+						"added after the attach, so in no tree: add each before it",
+				)
+			},
+		},
+		{
 			name: "when a local group is flat, its commands go under its parent with no word for the group",
 			validateFunc: func() {
 				atRoot := command.Define("zzflatroot", "At the root", command.Flat())
