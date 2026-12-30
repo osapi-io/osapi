@@ -28,6 +28,12 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -100,6 +106,10 @@ type RolloutPublicTestSuite struct {
 	// actions are the audit entries, as their actions.
 	actions []string
 	clock   time.Time
+	// recorder has the spans, under the span of the reconcile in ctx.
+	recorder *tracetest.SpanRecorder
+	previous trace.TracerProvider
+	ctx      context.Context
 }
 
 func TestRolloutPublicTestSuite(t *testing.T) {
@@ -116,6 +126,9 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 	s.stored, s.writes, s.actions = clusterspec.Progress{}, 0, nil
 	s.clock = time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
 	cluster.SetNow(func() time.Time { return s.clock })
+	s.previous, s.recorder = otel.GetTracerProvider(), tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+	s.ctx, _ = otel.Tracer("test").Start(context.Background(), "reconcile")
 	s.spec.EXPECT().Get(gomock.Any()).Return(staged(), planned, nil).AnyTimes()
 	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, e audit.Entry) error {
@@ -130,6 +143,21 @@ func (s *RolloutPublicTestSuite) SetupSubTest() {
 func (s *RolloutPublicTestSuite) TearDownSubTest() {
 	cluster.ResetNow()
 	cluster.ResetGates()
+	otel.SetTracerProvider(s.previous)
+}
+
+// span is the span name that ended.
+func (s *RolloutPublicTestSuite) span(
+	name string,
+) sdktrace.ReadOnlySpan {
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() == name {
+			return sp
+		}
+	}
+	s.FailNow("no span " + name)
+
+	return nil
 }
 
 // keep makes the store hold p, and apply each change to it, as a read and a
@@ -258,6 +286,22 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Equal(s.clock, s.stored.Batches[0].Gates[0].At)
 				s.True(s.stored.Batches[0].Started.IsZero())
 				s.Equal([]string{"cluster.rollout.start 3", "cluster.rollout.gate 3-1"}, s.actions)
+				s.Equal([]attribute.KeyValue{
+					attribute.Int("osapi.cluster.revision", 3),
+					attribute.String("osapi.agent.machine_id", canaryID),
+					attribute.Int("osapi.cluster.batch", 1),
+					attribute.String("osapi.cluster.rollout.state", "waiting"),
+				}, s.span("cluster.rollout.step").Attributes())
+				s.Equal([]attribute.KeyValue{
+					attribute.Int("osapi.cluster.batch", 1),
+					attribute.Bool("osapi.cluster.started", false),
+					attribute.Int("osapi.cluster.hosts", 1),
+				}, s.span("cluster.rollout.batch").Attributes())
+				s.Equal([]attribute.KeyValue{
+					attribute.String("osapi.cluster.gate", "3-1"),
+					attribute.String("osapi.cluster.gate.kind", "approval"),
+					attribute.String("osapi.cluster.gate.state", "pending"),
+				}, s.span("cluster.rollout.gate").Attributes())
 			},
 		},
 		{
@@ -275,6 +319,18 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Equal(s.clock, s.stored.Batches[0].Started)
 				s.Equal(clusterspec.HostDone, s.stored.Hosts[canaryID].State)
 				s.Equal([]string{"cluster.rollout.batch 3-1"}, s.actions)
+				s.Equal(
+					attribute.String("osapi.cluster.rollout.state", "done"),
+					s.span("cluster.rollout.step").Attributes()[3],
+				)
+				s.Equal(
+					attribute.Bool("osapi.cluster.started", true),
+					s.span("cluster.rollout.batch").Attributes()[1],
+				)
+				s.Equal(
+					attribute.String("osapi.cluster.gate.state", "approved"),
+					s.span("cluster.rollout.gate").Attributes()[2],
+				)
 			},
 		},
 		{
@@ -308,6 +364,12 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 				s.Equal("the job timed out", end.Error)
 				s.True(s.stored.Stopped())
 				s.Equal([]string{"cluster.rollout.stop 3"}, s.actions)
+				step := s.span("cluster.rollout.step")
+				s.Equal(
+					attribute.String("osapi.cluster.rollout.state", "failed"),
+					step.Attributes()[3],
+				)
+				s.Equal(codes.Error, step.Status().Code)
 			},
 		},
 		{
@@ -671,6 +733,13 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 					err,
 					"the gate 3-1 has the kind healthy, which this build does not have",
 				)
+				gate := s.span("cluster.rollout.gate")
+				s.Equal(
+					attribute.String("osapi.cluster.gate.kind", "healthy"),
+					gate.Attributes()[1],
+				)
+				s.Equal(codes.Error, gate.Status().Code)
+				s.Equal(codes.Error, s.span("cluster.rollout.batch").Status().Code)
 			},
 		},
 	}
@@ -691,7 +760,7 @@ func (s *RolloutPublicTestSuite) TestReconcile() {
 			}
 
 			tc.validateFunc(
-				cluster.Reconcile(context.Background(), d, reconciler.Request{Key: tc.key}),
+				cluster.Reconcile(s.ctx, d, reconciler.Request{Key: tc.key}),
 			)
 		})
 	}
