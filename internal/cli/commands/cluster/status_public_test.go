@@ -32,6 +32,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -66,6 +67,21 @@ func (s *StatusPublicTestSuite) SetupSubTest() {
 func (s *StatusPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.previous)
 	cluster.ResetHostsWait()
+}
+
+// span is the ended span of the sub-test with name.
+func (s *StatusPublicTestSuite) span(
+	name string,
+) sdktrace.ReadOnlySpan {
+	var found sdktrace.ReadOnlySpan
+	for _, sp := range s.recorder.Ended() {
+		if sp.Name() == name {
+			found = sp
+		}
+	}
+	s.Require().NotNil(found)
+
+	return found
 }
 
 func (s *StatusPublicTestSuite) TestStatus() {
@@ -129,6 +145,9 @@ func (s *StatusPublicTestSuite) TestStatus() {
 					"wait: 192.0.2.11 waiting\n"+
 					"wait: 192.0.2.11 done\n"+
 					"wait: done\n", lines)
+				root := s.span("cluster.status")
+				s.False(root.Parent().IsValid())
+				s.Equal(codes.Unset, root.Status().Code)
 			},
 		},
 		{
@@ -221,6 +240,9 @@ func (s *StatusPublicTestSuite) TestStatus() {
 			answers: []results{{}},
 			validateFunc: func(_ cluster.StatusOutput, err error, _ string) {
 				s.ErrorContains(err, "503")
+				root := s.span("cluster.status")
+				s.Equal(codes.Error, root.Status().Code)
+				s.Contains(root.Status().Description, "503")
 			},
 		},
 		{
