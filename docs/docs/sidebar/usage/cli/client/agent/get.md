@@ -97,11 +97,36 @@ $ osapi client agent get --hostname web-01
   [38;2;89;76;216mFree:[0m   5.0 GB
   [38;2;89;76;216mUsed:[0m   3.0 GB
 
-[1;38;2;107;92;255mFacts:[0m
-  [38;2;89;76;216macme.raid.disks:[0m      2
-  [38;2;89;76;216macme.raid.level:[0m      raid1
-  [38;2;89;76;216macme.raid.members.0:[0m  sda
-  [38;2;89;76;216macme.raid.members.1:[0m  sdb
+[1;38;2;107;92;255mLimits:[0m
+  [38;2;89;76;216mApplies:[0m          yes
+  [38;2;89;76;216mcgroup version:[0m   v2
+  [38;2;89;76;216msystemd version:[0m  255
+
+[1;38;2;0;213;255mDirectives (3):[0m
+  [38;2;10;143;176mCOMPONENT  [0m[38;2;10;143;176mUNIT                 [0m[38;2;10;143;176mDIRECTIVE   [0m[38;2;10;143;176mSET   [0m[38;2;10;143;176mREAD       [0m[38;2;10;143;176mNO EFFECT[0m
+  agent      osapi-agent.service  MemoryHigh  512M  536870912
+  nats       osapi-nats.service   IOWeight    200   200        vda has the scheduler mq-deadline: IOWeight needs BFQ or io.cost
+  broker     osapi-work.slice     TasksMax    512   512
+
+[1;38;2;255;0;255mSlice:[0m
+  [38;2;176;48;176mName:[0m         osapi.slice
+  [38;2;176;48;176mMemory:[0m       700.0 MB
+  [38;2;176;48;176mMemory peak:[0m  1.0 GB
+  [38;2;176;48;176mCPU seconds:[0m  5120.50
+  [38;2;176;48;176mIO read:[0m      10.0 MB
+  [38;2;176;48;176mIO write:[0m     500.0 MB
+
+[1;38;2;255;209;0mPressure (3):[0m
+  [38;2;176;143;0mRESOURCE  [0m[38;2;176;143;0mSOME 10S  [0m[38;2;176;143;0mSOME 60S  [0m[38;2;176;143;0mFULL 60S[0m
+  cpu       1.50      0.80
+  memory    0.50      0.20      0.10
+  io        2.10      1.40      0.90
+
+[1;38;2;69;174;23mFacts:[0m
+  [38;2;58;143;20macme.raid.disks:[0m      2
+  [38;2;58;143;20macme.raid.level:[0m      raid1
+  [38;2;58;143;20macme.raid.members.0:[0m  sda
+  [38;2;58;143;20macme.raid.members.1:[0m  sdb
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -252,6 +277,62 @@ With `--json`, the API's response:
   "service_mgr": "systemd",
   "package_mgr": "apt",
   "primary_interface": "eth0",
+  "limits": {
+    "applies": true,
+    "cgroup_version": "v2",
+    "systemd_version": 255,
+    "directives": [
+      {
+        "component": "agent",
+        "unit": "osapi-agent.service",
+        "directive": "MemoryHigh",
+        "set": "512M",
+        "read": "536870912"
+      },
+      {
+        "component": "nats",
+        "unit": "osapi-nats.service",
+        "directive": "IOWeight",
+        "set": "200",
+        "read": "200",
+        "no_effect": "vda has the scheduler mq-deadline: IOWeight needs BFQ or io.cost"
+      },
+      {
+        "component": "broker",
+        "unit": "osapi-work.slice",
+        "directive": "TasksMax",
+        "set": "512",
+        "read": "512"
+      }
+    ],
+    "slice": {
+      "name": "osapi.slice",
+      "memory_current": 734003200,
+      "memory_peak": 1073741824,
+      "cpu_seconds": 5120.5,
+      "io_read_bytes": 10485760,
+      "io_write_bytes": 524288000
+    },
+    "pressure": [
+      {
+        "resource": "cpu",
+        "some_avg10": 1.5,
+        "some_avg60": 0.8
+      },
+      {
+        "resource": "memory",
+        "some_avg10": 0.5,
+        "some_avg60": 0.2,
+        "full_avg60": 0.1
+      },
+      {
+        "resource": "io",
+        "some_avg10": 2.1,
+        "some_avg60": 1.4,
+        "full_avg60": 0.9
+      }
+    ]
+  },
   "facts": {
     "acme.raid": {
       "disks": 2,

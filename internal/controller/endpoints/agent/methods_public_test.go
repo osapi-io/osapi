@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
@@ -50,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
@@ -68,6 +70,10 @@ type MethodsPublicTestSuite struct {
 	// denials and denialsErr are the deny list that the job client reads.
 	denials    []types.ExtensionDenial
 	denialsErr error
+	// components and componentsErr are the registry of the controllers
+	// and the NATS servers that the job client reads.
+	components    []job.ComponentRegistration
+	componentsErr error
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
@@ -80,6 +86,11 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.jobs.EXPECT().ExtensionDenials(gomock.Any()).
 		DoAndReturn(func(context.Context) ([]types.ExtensionDenial, error) {
 			return s.denials, s.denialsErr
+		}).AnyTimes()
+	s.components, s.componentsErr = nil, nil
+	s.jobs.EXPECT().ListComponents(gomock.Any()).
+		DoAndReturn(func(context.Context) ([]job.ComponentRegistration, error) {
+			return s.components, s.componentsErr
 		}).AnyTimes()
 	s.ctx = context.Background()
 }
@@ -797,6 +808,74 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		validateFunc func(agent.Info, error)
 	}{
 		{
+			name: "when a controller runs on the host of the agent, the limits of the two are in limits",
+			info: &job.AgentInfo{
+				Hostname: "server9", MachineID: "m-9", ServiceMgr: "systemd",
+				Limits: []job.Limit{
+					{
+						Unit:      "osapi-agent.service",
+						Directive: "MemoryHigh",
+						Set:       "512M",
+						Read:      "536870912",
+					},
+				},
+				Cgroup: &job.Cgroup{Info: cgroup.Info{Version: "v1"}},
+			},
+			setup: func() {
+				s.components = []job.ComponentRegistration{
+					{Type: "controller", MachineID: "m-9", Limits: []job.Limit{
+						{
+							Unit:      "osapi-controller.service",
+							Directive: "CPUWeight",
+							Set:       "100",
+							Read:      "100",
+						},
+					}},
+					{Type: "nats", MachineID: "m-2", Limits: []job.Limit{
+						{
+							Unit:      "osapi-nats.service",
+							Directive: "MemoryMax",
+							Set:       "1G",
+							Read:      "1073741824",
+						},
+					}},
+				}
+			},
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Require().NotNil(got.Limits)
+				s.True(got.Limits.Applies)
+				s.Equal([]limits.Directive{
+					{
+						Component: "agent", Unit: "osapi-agent.service", Directive: "MemoryHigh",
+						Set: "512M", Read: "536870912",
+						NoEffect: "cgroup v1 has no MemoryHigh: it needs cgroup v2",
+					},
+					{
+						Component: "controller", Unit: "osapi-controller.service",
+						Directive: "CPUWeight", Set: "100", Read: "100",
+					},
+				}, got.Limits.Directives)
+			},
+		},
+		{
+			name: "when the components do not read, the limits are of the agent",
+			info: &job.AgentInfo{
+				Hostname: "server9", MachineID: "m-9",
+				Limits: []job.Limit{
+					{Unit: "osapi-agent.service", Directive: "TasksMax", Set: "512", Read: "512"},
+				},
+			},
+			setup: func() { s.componentsErr = errBoom },
+			validateFunc: func(got agent.Info, err error) {
+				s.Require().NoError(err)
+				s.Require().NotNil(got.Limits)
+				s.False(got.Limits.Applies)
+				s.Equal("the host has no cgroups", got.Limits.Reason)
+				s.Len(got.Limits.Directives, 1)
+			},
+		},
+		{
 			name:  "when a key of the fleet signed the binary of the agent, it is built by the fleet",
 			info:  built,
 			setup: signed(types.BuildSignature{Key: 2}, nil, nil),
@@ -1234,6 +1313,7 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.jobs.EXPECT().
 			GetAgentConfig(gomock.Any(), "m-1", "server1").
 			Return(job.AgentConfig{Version: 3}, nil)
+		s.jobs.EXPECT().ListComponents(gomock.Any()).Return(nil, nil).Times(2)
 		one, err := agent.Get(context.Background(), s.deps(), agent.GetInput{Hostname: "server1"})
 		s.Require().NoError(err)
 		s.False(one.ConfigBehind)

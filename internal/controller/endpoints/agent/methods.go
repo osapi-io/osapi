@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/endpoint"
@@ -113,11 +114,30 @@ func Get(
 
 	spec, read := storedSpec(ctx, d)
 
-	return withOwners(
+	return withLimits(ctx, d, withOwners(
 		withController(ctx, d, buildAgentInfo(info), info.Extensions),
 		spec,
 		read,
-	), nil
+	), info), nil
+}
+
+// withLimits is info with the limits of the host of a: each directive of
+// the agent and of each controller and NATS server on the host, with why
+// it has no effect there, and the use of osapi.slice. The API computes them,
+// so the CLI and the UI show the same (ADR 0030). A registry of the
+// components that cannot be read leaves only the limits of the agent: the
+// agent itself is what was asked for.
+func withLimits(
+	ctx context.Context,
+	d Deps,
+	info Info,
+	a *job.AgentInfo,
+) Info {
+	//nolint:errcheck // with no components, the limits are of the agent only
+	components, _ := d.Jobs.ListComponents(ctx)
+	info.Limits = limits.Show(a.Limits, components, a.MachineID, a.Cgroup, a.ServiceMgr)
+
+	return info
 }
 
 // storedSpec is the stored Cluster spec, and whether it read. A controller

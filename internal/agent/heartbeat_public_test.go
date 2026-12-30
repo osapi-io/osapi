@@ -33,6 +33,7 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -568,6 +569,27 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.True(byType[types.ConditionLimitsDiffer].Status)
 				s.Equal("osapi-work.slice IOWeight: the host has no io controller",
 					byType[types.ConditionLimitsDiffer].Reason)
+			},
+		},
+		{
+			name: "when the agent collected the cgroup facts, the registration has them",
+			setup: func() {
+				agent.SetCachedCgroup(s.testAgent, &job.Cgroup{
+					Info:       cgroup.Info{Version: "v2", Controllers: []string{"cpu", "memory"}},
+					Schedulers: map[string]string{"vda": "mq-deadline"},
+				})
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal(&job.Cgroup{
+					Info: cgroup.Info{
+						Version: "v2", Controllers: []string{"cpu", "memory"},
+						Slices: map[string]cgroup.Slice(nil),
+					},
+					Schedulers: map[string]string{"vda": "mq-deadline"},
+				}, regs[0].Cgroup)
+				agent.SetCachedCgroup(s.testAgent, nil)
 			},
 		},
 		{

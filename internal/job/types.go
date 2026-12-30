@@ -25,6 +25,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/cgroup"
+
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsconn"
@@ -432,6 +434,16 @@ type Limit struct {
 	Differs string `json:"differs,omitempty"`
 }
 
+// Cgroup are the cgroup facts of a host that the limits of osapi read
+// (ADR 0050), from the last facts of its agent: the cgroup fact of gohai,
+// and the IO scheduler of each disk from its block_device fact.
+type Cgroup struct {
+	cgroup.Info
+	// Schedulers are the IO scheduler of each disk, by its name, such as
+	// vda: mq-deadline.
+	Schedulers map[string]string `json:"schedulers,omitempty"`
+}
+
 // AgentRegistration represents an agent's registration entry in the KV registry.
 type AgentRegistration struct {
 	// MachineID is the permanent host identifier.
@@ -473,6 +485,9 @@ type AgentRegistration struct {
 	// Limits are the resource limits of the unit of the agent and of
 	// osapi-work.slice, as the install read them back after the restart.
 	Limits []Limit `json:"limits,omitempty"`
+	// Cgroup are the cgroup facts of the host from the last facts of the
+	// agent, or nil on a host with no cgroups, such as macOS.
+	Cgroup *Cgroup `json:"cgroup,omitempty"`
 	// PendingChanges is the number of the changes on the host that wait for
 	// the controller's confirm, as pending list reads them, or nil when the
 	// agent could not read them.
@@ -593,6 +608,11 @@ type AgentInfo struct {
 	Facts map[string]any `json:"facts,omitempty"`
 	// Conditions contains the evaluated node conditions.
 	Conditions []Condition `json:"conditions,omitempty"`
+	// Limits are the resource limits of the unit of the agent and of
+	// osapi-work.slice, from its registration.
+	Limits []Limit `json:"limits,omitempty"`
+	// Cgroup are the cgroup facts of the host, from its registration.
+	Cgroup *Cgroup `json:"cgroup,omitempty"`
 	// State is the agent's scheduling state (Ready, Draining, Cordoned, Pending).
 	State types.AgentState `json:"state,omitempty"`
 	// Fingerprint is the SHA256 fingerprint of the agent's PKI public key.

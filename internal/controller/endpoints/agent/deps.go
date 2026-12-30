@@ -77,6 +77,7 @@ type Joiner interface {
 type Jobs interface {
 	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 	GetAgent(ctx context.Context, hostname string) (*job.AgentInfo, error)
+	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 	SetDrainFlag(ctx context.Context, hostname string) error
 	DeleteDrainFlag(ctx context.Context, hostname string) error
 	WriteAgentTimelineEvent(

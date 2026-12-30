@@ -157,6 +157,7 @@ func (a *Agent) writeRegistration(
 		Crypto:          &report,
 		NATS:            natsconn.From(a.natsClient.Connection()),
 		Limits:          lims,
+		Cgroup:          a.cachedCgroup.Load(),
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	if next := a.natsCertNext.Load(); next != nil {

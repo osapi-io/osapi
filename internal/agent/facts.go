@@ -38,9 +38,11 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// factCollectors are the gohai collectors whose facts the agent stores.
+// factCollectors are the gohai collectors whose facts the agent stores. The
+// cgroup and block_device facts are for the limits of the host (ADR 0050).
 var factCollectors = []string{
 	"kernel", "hostname", "cpu", "init", "package_mgr", "network", "virtualization",
+	"cgroup", "block_device",
 }
 
 // maxExtensionFact is the largest fact of a gohai extension, as JSON, that
@@ -161,6 +163,7 @@ func (a *Agent) writeFacts(
 	reg.Facts = a.extensionFacts(ctx, f)
 	a.cpuCount.Store(int64(reg.CPUCount))
 	a.cachedFacts.Store(&reg)
+	a.cachedCgroup.Store(cgroupOf(f))
 	// A change of the primary address is an event of the timeline, and so
 	// is an OOM kill of a workload.
 	a.noteFacts(ctx, a.machineID, reg)
@@ -397,6 +400,27 @@ func factsFromGohai(
 	}
 
 	return reg
+}
+
+// cgroupOf is the cgroup facts of f, with the IO scheduler of each disk, or
+// nil when f has no cgroup fact, as on macOS.
+func cgroupOf(
+	f *gohai.Facts,
+) *job.Cgroup {
+	if f.Cgroup == nil {
+		return nil
+	}
+	cg := &job.Cgroup{Info: *f.Cgroup}
+	if f.BlockDevice != nil {
+		cg.Schedulers = map[string]string{}
+		for _, d := range f.BlockDevice.Devices {
+			if d.Scheduler != "" {
+				cg.Schedulers[d.Name] = d.Scheduler
+			}
+		}
+	}
+
+	return cg
 }
 
 // interfacesFromGohai is each interface that is up and not loopback, with

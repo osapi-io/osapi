@@ -162,7 +162,8 @@ func (s *SetupPublicTestSuite) TestSetup() {
 				return cfg
 			},
 			wantErr: "agent.facts.disabled names acme.nope, which is not a collector of the facts of " +
-				"the agent: kernel, hostname, cpu, init, package_mgr, network, virtualization, test.raid",
+				"the agent: kernel, hostname, cpu, init, package_mgr, network, virtualization, " +
+				"cgroup, block_device, test.raid",
 		},
 		{
 			name: "when gohai refuses the gohai extensions, the agent does not start",

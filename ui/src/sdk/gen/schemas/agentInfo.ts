@@ -12,6 +12,7 @@ import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
 import type { Extension } from './extension';
 import type { FIPSMode } from './fIPSMode';
+import type { HostLimits } from './hostLimits';
 import type { LoadAverageResponse } from './loadAverageResponse';
 import type { MemoryResponse } from './memoryResponse';
 import type { NATSConnection } from './nATSConnection';
@@ -73,6 +74,7 @@ export interface AgentInfo {
   label_owners?: AgentInfoLabelOwners;
   /** The labels that select the agent: the labels of its join token, then the labels of the controller's config of the agent over them, less each key of the join token that the config removes. They select the hosts of a label target, the agents that open the secrets of a job, and the hosts of the scope of a token or a vault. A registration that the admitted key of the agent did not sign has none. */
   labels?: AgentInfoLabels;
+  limits?: HostLimits;
   load_average?: LoadAverageResponse;
   /** The permanent machine identifier. */
   machine_id?: string;

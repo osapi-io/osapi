@@ -1,0 +1,71 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package integration_test
+
+// limitsScenarios read the limits of a host in agent get (ADR 0050): the
+// directives of each component, the use of osapi.slice and the pressure of
+// the host, from its cgroup facts. A host with no cgroups, such as macOS,
+// has a reason and no table.
+func limitsScenarios() []scenario {
+	return []scenario{
+		{
+			name: "agent get shows the limits of the host",
+			steps: []step{
+				{
+					name:    "read a Ready agent",
+					cli:     []string{"client", "agent", "list", "--json"},
+					checks:  []check{{path: "items[state=Ready].hostname", op: "nonempty"}},
+					capture: map[string]string{"agent": "items[state=Ready].hostname"},
+				},
+				{
+					name:   "a host with no cgroups has the reason, not a table",
+					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					skipIf: &check{path: "limits.applies", op: "==", want: "true"},
+					checks: []check{
+						{path: "limits.reason", op: "nonempty"},
+						{path: "limits.directives", op: "absent"},
+					},
+				},
+			},
+		},
+		{
+			name: "agent get shows the cgroup facts of a Linux host",
+			steps: []step{
+				{
+					name:    "read a Ready agent",
+					cli:     []string{"client", "agent", "list", "--json"},
+					checks:  []check{{path: "items[state=Ready].hostname", op: "nonempty"}},
+					capture: map[string]string{"agent": "items[state=Ready].hostname"},
+				},
+				{
+					name:   "the limits apply, with the cgroup version and the version of systemd",
+					cli:    []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
+					skipIf: &check{path: "limits.applies", op: "==", want: "false"},
+					checks: []check{
+						{path: "limits.cgroup_version", op: "nonempty"},
+						{path: "limits.systemd_version", op: "nonempty"},
+						{path: "limits.reason", op: "absent"},
+					},
+				},
+			},
+		},
+	}
+}
