@@ -219,6 +219,18 @@ func (suite *LivePublicTestSuite) TestNewLive() {
 		l.Rollout("running", 1, 1, "")
 		l.End(nil)
 	}
+	// onFile is what send prints to a live view on a file, which lipgloss
+	// renders with the color of the environment.
+	onFile := func(send func(l *cli.Live)) string {
+		f, err := os.CreateTemp(suite.T().TempDir(), "live")
+		suite.Require().NoError(err)
+		send(cli.NewLive(f, "Cluster apply", false))
+		suite.Require().NoError(f.Close())
+		got, err := os.ReadFile(f.Name())
+		suite.Require().NoError(err)
+
+		return string(got)
+	}
 	tests := []struct {
 		name string
 		// run makes a live view, sends to it, and is what it printed.
@@ -253,6 +265,27 @@ func (suite *LivePublicTestSuite) TestNewLive() {
 				return cli.Capture(func() { send(cli.NewLive(os.Stdout, "Cluster apply", false)) })
 			},
 			want: "\x1b[3A\x1b[J\n",
+		},
+		{
+			name: "a terminal that CLICOLOR_FORCE gives color gets the board",
+			run: func() string {
+				suite.T().Setenv("CLICOLOR_FORCE", "1")
+				cli.SetTerminal(80, 24)
+
+				return onFile(send)
+			},
+			want: "\x1b[3A\x1b[J\n",
+		},
+		{
+			name: "a terminal with NO_COLOR gets the plain lines, as a screen reader needs",
+			run: func() string {
+				suite.T().Setenv("CLICOLOR_FORCE", "1")
+				suite.T().Setenv("NO_COLOR", "1")
+				cli.SetTerminal(80, 24)
+
+				return onFile(send)
+			},
+			want: "check: running\ncheck: 192.0.2.10 connected\n",
 		},
 		{
 			name: "a nil view shows nothing",
