@@ -91,7 +91,7 @@ const SliceLine = "Slice=" + Slice
 // a specifier, such as %p.slice. systemd expands a specifier, and the units
 // of a behavior have names that start with osapi-, so it can name one. It
 // is "" when unit names none. Only a unit of osapi runs in one: a workload
-// that a behavior deploys runs outside them, with its own limits (ADR 0060).
+// that a behavior deploys runs outside them, with its own limits (ADR 0062).
 func OsapiSlice(
 	unit string,
 ) string {

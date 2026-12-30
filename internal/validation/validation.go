@@ -316,7 +316,7 @@ func init() {
 	// without install: the host would then take no later update.
 	register(instance.RegisterValidationCtx(tagHasInstall, hasInstall))
 	// no_osapi_slice refuses a unit file that names a slice of osapi in
-	// Slice=: a workload runs outside them (ADR 0060).
+	// Slice=: a workload runs outside them (ADR 0062).
 	register(instance.RegisterValidationCtx(tagNoOsapiSlice, noOsapiSlice))
 
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references

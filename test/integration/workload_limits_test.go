@@ -25,7 +25,7 @@ import "time"
 // workloadLimitsScenario deploys a schedule with limits, and reads them back
 // from the schedule, from its unit through service, and from systemd. The
 // unit runs in system.slice, outside the slices of osapi. service refuses a
-// unit file in osapi.slice (ADR 0060).
+// unit file in osapi.slice (ADR 0062).
 func workloadLimitsScenario() scenario {
 	object := "osapi-int-limits-{stamp}.cmd"
 	name := "osapiintlim{stamp}"
