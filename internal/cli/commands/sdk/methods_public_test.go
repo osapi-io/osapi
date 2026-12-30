@@ -22,6 +22,7 @@ package sdk_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -48,6 +49,8 @@ func (s *MethodsPublicTestSuite) deps(
 		Types:    func() []types.TypeSpec { return ts },
 		Services: func() []client.ServiceSpec { return ss },
 		Packages: func() []extension.PackageSpec { return []extension.PackageSpec{kit} },
+		Runtime:  func() []extension.PackageSpec { return []extension.PackageSpec{generated} },
+		Structs:  func() []reflect.Type { return []reflect.Type{reflect.TypeFor[sdk.GetInput]()} },
 	}
 }
 
@@ -72,6 +75,11 @@ var (
 		Names: []extension.NameSpec{
 			{Name: "Define", Kind: "func", Decl: "func Define()", Doc: "Define makes one."},
 		},
+	}
+	generated = extension.PackageSpec{
+		Name: "server",
+		Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+		Doc:  "Package server is the route server. It is for generated code only.",
 	}
 )
 

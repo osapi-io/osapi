@@ -84,7 +84,7 @@ var (
 	sampleValidate = ValidateOutput{Extensions: 4, Valid: true}
 
 	sampleCreate = CreateOutput{
-		Name: sampleName, Kind: kindBehavior, Module: "example.com/acme/osapi-hello",
+		Name: sampleName, Kind: types.ExtensionBehavior, Module: "example.com/acme/osapi-hello",
 		Dir: "acme-hello",
 		Files: []string{
 			".github/workflows/test.yml",

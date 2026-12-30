@@ -21,6 +21,7 @@
 package sdkspec_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -33,6 +34,27 @@ import (
 
 type SDKSpecPublicTestSuite struct {
 	suite.Suite
+}
+
+// store is a config whose kind has values that no type of the SDK has, and
+// whose content uses the type that has its values.
+type store struct {
+	Kind    string            `validate:"oneof=file memory"`
+	Content types.ContentType `validate:"enum"`
+	Only    string            `validate:"oneof=raw"`
+}
+
+// file is one file of an upload, whose content copies the values of
+// types.ContentType.
+type file struct {
+	Content string `validate:"required,oneof=template raw"`
+}
+
+// upload is a request that holds a list of file and a store.
+type upload struct {
+	Files []file
+	Store *store
+	file
 }
 
 // TestSpec has the packages, the calls with a call that does not wait, a
@@ -75,6 +97,8 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 		ts    []types.TypeSpec
 		ss    []client.ServiceSpec
 		ps    []extension.PackageSpec
+		rs    []extension.PackageSpec
+		st    []reflect.Type
 		rules []string
 	}{
 		{
@@ -82,6 +106,7 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 			ts:   types.All(),
 			ss:   client.Services(),
 			ps:   extension.Packages(),
+			rs:   extension.Runtime(),
 		},
 		{
 			name: "when a package of the kit and one of its names have no doc, both are reported",
@@ -90,6 +115,69 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 				Names: []extension.NameSpec{{Name: "Define"}, {Name: "Register", Doc: "Adds it."}},
 			}},
 			rules: []string{sdkspec.RuleDoc, sdkspec.RuleDoc},
+		},
+		{
+			name: "when a name of the kit names no internal type, nothing breaks a rule",
+			ps: []extension.PackageSpec{{
+				Name: "behavior", Doc: "Package behavior is a DSL.",
+				Names: []extension.NameSpec{{Name: "Define", Doc: "Defines it."}},
+			}},
+		},
+		{
+			name: "when a name of the kit names two internal types, each is reported",
+			ps: []extension.PackageSpec{{
+				Name: "behavior", Doc: "Package behavior is a DSL.",
+				Names: []extension.NameSpec{{
+					Name: "Define", Doc: "Defines it.",
+					Internal: []string{
+						"github.com/osapi-io/osapi/internal/behavior.Behavior",
+						"github.com/osapi-io/osapi/internal/job.Client",
+					},
+				}},
+			}},
+			rules: []string{sdkspec.RuleInternal, sdkspec.RuleInternal},
+		},
+		{
+			name: "when a package for generated code only is under runtime/, nothing breaks a rule",
+			ps: []extension.PackageSpec{{
+				Name: "behavior",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/behavior",
+				Doc:  "Package behavior is a DSL.",
+			}},
+			rs: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+				Doc:  "Package server is the route server. It is for generated code only.",
+			}},
+		},
+		{
+			name: "when the catalog has a package for generated code only, both are reported",
+			ps: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/runtime/server",
+				Doc:  "Package server is the route server. It is for generated code only.",
+			}},
+			rules: []string{sdkspec.RuleRuntime, sdkspec.RuleRuntime},
+		},
+		{
+			name: "when a oneof lists values that no type has, or one value, nothing breaks a rule",
+			ts:   []types.TypeSpec{contentType},
+			st:   []reflect.Type{reflect.TypeFor[store]()},
+		},
+		{
+			name:  "when a oneof lists the values of a type, each field that has it is reported once",
+			ts:    []types.TypeSpec{contentType},
+			st:    []reflect.Type{reflect.TypeFor[upload](), reflect.TypeFor[file]()},
+			rules: []string{sdkspec.RuleOneof},
+		},
+		{
+			name: "when a package of runtime is out of runtime/ with no word of it in its doc, both are reported",
+			rs: []extension.PackageSpec{{
+				Name: "server",
+				Path: "github.com/osapi-io/osapi/pkg/sdk/extension/server",
+				Doc:  "Package server is the route server.",
+			}},
+			rules: []string{sdkspec.RuleRuntime, sdkspec.RuleRuntime},
 		},
 		{
 			name:  "when a type has no doc and no values, both are reported",
@@ -125,13 +213,23 @@ func (s *SDKSpecPublicTestSuite) TestValidate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got []string
-			for _, p := range sdkspec.Validate(tc.ts, tc.ss, tc.ps) {
+			in := sdkspec.SDK{
+				Types: tc.ts, Services: tc.ss, Packages: tc.ps, Runtime: tc.rs, Structs: tc.st,
+			}
+			for _, p := range sdkspec.Validate(in) {
 				got = append(got, p.Rule)
 				s.NotEmpty(p.Fix, "each problem has its fix")
 			}
 			s.Equal(tc.rules, got)
 		})
 	}
+}
+
+// contentType is types.ContentType, a type for values.
+var contentType = types.TypeSpec{
+	Name:   "ContentType",
+	Doc:    "ContentType is how a file is read.",
+	Values: []string{"raw", "template"},
 }
 
 func TestSDKSpecPublicTestSuite(t *testing.T) {

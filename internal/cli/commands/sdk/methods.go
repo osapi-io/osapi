@@ -105,12 +105,18 @@ func Validate(
 	d Deps,
 	_ ValidateInput,
 ) (ValidateOutput, error) {
-	ts, ss, ps := d.Types(), d.Services(), d.Packages()
+	in := sdkspec.SDK{
+		Types:    d.Types(),
+		Services: d.Services(),
+		Packages: d.Packages(),
+		Runtime:  d.Runtime(),
+		Structs:  d.Structs(),
+	}
 	out := ValidateOutput{
-		Types:    len(ts),
-		Services: len(ss),
-		Packages: len(ps),
-		Problems: sdkspec.Validate(ts, ss, ps),
+		Types:    len(in.Types),
+		Services: len(in.Services),
+		Packages: len(in.Packages),
+		Problems: sdkspec.Validate(in),
 	}
 	out.Valid = len(out.Problems) == 0
 	if out.Valid {

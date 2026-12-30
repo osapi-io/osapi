@@ -20,6 +20,27 @@ The rules:
 - `client`: Each service that client.Services lists is a field of client.Client,
   and each of its methods is a method of that field. Fix: Run just generate:
   client.Services and the client come from one run.
+- `internal`: No exported name of a package of the catalog of the kit declares,
+  aliases or uses a type of an internal package of osapi: in a field, a
+  parameter, a result or an embedded type. An extension cannot import the type,
+  and an alias puts it under the promise of the kit. Fix: Give the kit its own
+  type, which holds or forwards to the internal one, as behavior.Behavior does,
+  and run just generate. An alias of an internal type goes only in a package
+  under runtime/, which is for generated code only.
+- `runtime`: Each package of the kit is in the catalog, or is under runtime/ and
+  its package doc says that it is for generated code only. The root, which holds
+  the catalog, and a mocks package are in neither. The catalog has no package
+  under runtime/ and no package whose doc says so. Thus an alias of an internal
+  type, which rule internal fails in the catalog, is only under runtime/. Fix:
+  Put a package that only generated code calls under pkg/sdk/extension/runtime/,
+  and say in its package doc that it is for generated code only. Take a package
+  that an author calls out of runtime/, and take those words out of its doc.
+  Then run just generate.
+- `oneof`: No validate oneof of a request, a config or a struct of the SDK lists
+  values of a type of pkg/sdk/types: the type has the values, so they have one
+  definition. Fix: Give the field the type, such as types.ExtensionKind, and the
+  rule validate:"enum", which reads the values of the type. Keep oneof only for
+  values that no type of pkg/sdk/types has.
 
 ```bash
 osapi sdk validate

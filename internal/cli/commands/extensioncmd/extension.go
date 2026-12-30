@@ -24,7 +24,10 @@
 // module.
 package extensioncmd
 
-import "github.com/osapi-io/osapi/internal/cli/command"
+import (
+	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // Group is the extension group's definition.
 var Group = command.Register(command.Define(
@@ -115,7 +118,7 @@ var Group = command.Register(command.Define(
 		Example("--name acme.tick --kind reconciler --module github.com/acme/osapi-tick --dir ./osapi-tick --json").
 		Example("--name acme.relay --kind sink --dir ./osapi-relay --json").
 		Example("--name acme.store --kind vault --dir ./osapi-store --json").
-		Fails("no name", CreateInput{Kind: kindBehavior}).
+		Fails("no name", CreateInput{Kind: types.ExtensionBehavior}).
 		Fails("no kind", CreateInput{Name: sampleName}).
 		Fails("a kind that is not one", CreateInput{Name: sampleName, Kind: "loop"}).
 		NoAudit("writes a new extension module that the author names, which is not a state of osapi").

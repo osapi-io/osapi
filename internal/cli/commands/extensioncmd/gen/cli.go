@@ -7,6 +7,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli/commands/extensioncmd"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/runtime/command"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var extensionListCmd = &cobra.Command{
@@ -75,7 +76,7 @@ var extensionCreateCmd = &cobra.Command{
 		oSAPIVersion, _ := cmd.Flags().GetString("osapi-version")
 		oSAPIPath, _ := cmd.Flags().GetString("osapi-path")
 
-		return command.Run(cmd, extensioncmd.Group, "create", extensioncmd.CreateInput{Name: name, Kind: kind, Dir: dir, Module: module, OSAPIVersion: oSAPIVersion, OSAPIPath: oSAPIPath})
+		return command.Run(cmd, extensioncmd.Group, "create", extensioncmd.CreateInput{Name: name, Kind: types.ExtensionKind(kind), Dir: dir, Module: module, OSAPIVersion: oSAPIVersion, OSAPIPath: oSAPIPath})
 	},
 	Short: "Write an extension module: the part, its test, a tool directive and CI",
 	Use:   "create",
@@ -100,7 +101,7 @@ func init() {
 	_ = extensionGetCmd.MarkFlagRequired("name")
 	extensionCreateCmd.Flags().String("name", "", "The name of the extension, <vendor>.<name>, such as acme.hello")
 	_ = extensionCreateCmd.MarkFlagRequired("name")
-	extensionCreateCmd.Flags().String("kind", "", "The kind of the extension: behavior, endpoint, reconciler, sink, vault or collector")
+	extensionCreateCmd.Flags().String("kind", "", "The kind of the extension (collector, behavior, endpoint, reconciler, sink, vault)")
 	_ = extensionCreateCmd.MarkFlagRequired("kind")
 	extensionCreateCmd.Flags().String("dir", "", "The directory to write, which has no go.mod (default: <vendor>-<name>)")
 	extensionCreateCmd.Flags().String("module", "", "The module path of the extension (default: example.com/<vendor>/osapi-<name>, or gohai-<name> for a collector)")

@@ -25,6 +25,7 @@ import (
 	"debug/buildinfo"
 	"fmt"
 	"os"
+	"reflect"
 	"runtime"
 	"strings"
 	"time"
@@ -117,13 +118,7 @@ func init() {
 		return configcmd.Deps{File: func() string { return viper.GetString("osapiFile") }}
 	})
 	command.Provide(join.Group, joinDeps)
-	command.Provide(sdk.Group, func() sdk.Deps {
-		return sdk.Deps{
-			Types:    types.All,
-			Services: sdkclient.Services,
-			Packages: extension.Packages,
-		}
-	})
+	command.Provide(sdk.Group, sdkDeps)
 	command.Provide(skill.Group, func() skill.Deps {
 		return skill.Deps{
 			Installed: skills.Installed(),
@@ -588,4 +583,39 @@ func verifiedExtensions(
 	ctx context.Context,
 ) []types.Extension {
 	return extensions.Verify(ctx, extensions.List())
+}
+
+// sdkDeps is what osapi sdk reads: the SDK of this binary.
+func sdkDeps() sdk.Deps {
+	return sdk.Deps{
+		Types:    types.All,
+		Services: sdkclient.Services,
+		Packages: extension.Packages,
+		Runtime:  extension.Runtime,
+		Structs:  validatedStructs,
+	}
+}
+
+// validatedStructs are the config and the input of each method of a local
+// command, an endpoint group and a behavior of this binary: the structs whose
+// validate tags osapi sdk validate reads.
+func validatedStructs() []reflect.Type {
+	out := []reflect.Type{reflect.TypeFor[config.Config]()}
+	for _, g := range command.All() {
+		for _, m := range g.Methods {
+			out = append(out, m.In)
+		}
+	}
+	for _, g := range endpoint.All() {
+		for _, m := range g.Methods {
+			out = append(out, m.In)
+		}
+	}
+	for _, b := range behavior.All() {
+		for _, m := range b.Methods {
+			out = append(out, m.In)
+		}
+	}
+
+	return out
 }

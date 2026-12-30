@@ -89,7 +89,7 @@ With `--json`, the command prints:
 | Flag              | Description                                                                                                                      | Default |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--dir`           | The directory to write, which has no go.mod (default: &lt;vendor&gt;-&lt;name&gt;)                                               |         |
-| `--kind`          | The kind of the extension: behavior, endpoint, reconciler, sink, vault or collector (required)                                   |         |
+| `--kind`          | The kind of the extension (collector, behavior, endpoint, reconciler, sink, vault) (required)                                    |         |
 | `--module`        | The module path of the extension (default: example.com/&lt;vendor&gt;/osapi-&lt;name&gt;, or gohai-&lt;name&gt; for a collector) |         |
 | `--name`          | The name of the extension, &lt;vendor&gt;.&lt;name&gt;, such as acme.hello (required)                                            |         |
 | `--osapi-path`    | A checkout of osapi, which the module uses with a replace directive                                                              |         |

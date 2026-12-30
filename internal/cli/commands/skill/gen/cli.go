@@ -57,7 +57,7 @@ func init() {
 	_ = skillGetCmd.MarkFlagRequired("name")
 	skillGetCmd.Flags().String("reference", "", "A reference file of the skill, relative to its directory")
 	skillInstallCmd.Flags().String("path", ".", "The repository to install into; the current directory without it")
-	skillInstallCmd.Flags().StringSlice("tool", nil, "Agent tool to install for: claude, codex (repeatable); claude without it (claude, codex)")
+	skillInstallCmd.Flags().StringSlice("tool", nil, "Agent tool to install for (repeatable); claude without it (claude, codex)")
 	skillInstallCmd.Flags().Bool("check", false, "Change no file: list each file that is not current, and exit 1 when there is one")
 	command.AddCommands(skill.Group, skillListCmd, skillGetCmd, skillInstallCmd)
 }

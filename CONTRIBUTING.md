@@ -161,13 +161,15 @@ just deps
   import `internal/`. `just test` fails if a `pkg/` package imports a package
   under `internal/`. The extension kit, `pkg/sdk/extension`, is the one
   exception: it forwards to the internal DSLs, and its names are its own types.
-  `just sdk-gen-check` fails if a declaration of the kit names an internal type.
-  `pkg/sdk/extension/runtime/` is for generated code only, so the check skips
-  it, and it has no promise of compatibility. The generated code of each
-  built-in and each extension calls its packages, and each of them re-exports an
-  internal package, with aliases of internal types. `runtime/extensiongen` is
-  the main of the program of the generators, which the main.go that
-  `osapi extension generate` writes calls.
+  `osapi sdk validate` fails if a declaration of the kit names an internal type,
+  and `go test ./cmd/` runs it. `pkg/sdk/extension/runtime/` is for generated
+  code only, so the check skips it, and it has no promise of compatibility. The
+  doc of each of its packages says that it is for generated code only, and
+  `osapi sdk validate` fails on a package of the kit in the wrong place. The
+  generated code of each built-in and each extension calls its packages, and
+  each of them re-exports an internal package, with aliases of internal types.
+  `runtime/extensiongen` is the main of the program of the generators, which the
+  main.go that `osapi extension generate` writes calls.
 - **`internal/` is all the code that makes osapi work:** the agent, the
   controller, the job system, configuration, telemetry and behaviors. No code
   outside this module imports it, so it can change freely.
@@ -1025,7 +1027,8 @@ that has no sensible default.
 - **Enum constraints** use `validate:"enum"` on a field whose type is a closed
   set, with `Values()` and `Valid()`, such as `types.ContentType`. The spec gets
   the values from the type. Use `validate:"oneof=a b c"` only on a field with no
-  such type.
+  such type. `osapi sdk validate` fails on a `oneof` of a config or a request
+  that lists the values of a type of `pkg/sdk/types`.
 - **Cross-field validation** uses `required_without` or `excluded_with` for
   fields that exclude each other, such as the `object` and the `content` of a
   service unit.

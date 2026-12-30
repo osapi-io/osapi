@@ -143,9 +143,9 @@ type Problem struct {
 
 // CreateInput is the extension module to write.
 type CreateInput struct {
-	Name string `json:"name" validate:"required"                                                         doc:"The name of the extension, <vendor>.<name>, such as acme.hello"`
-	Kind string `json:"kind" validate:"required,oneof=behavior endpoint reconciler sink vault collector" doc:"The kind of the extension: behavior, endpoint, reconciler, sink, vault or collector"`
-	Dir  string `json:"dir"  validate:"omitempty"                                                        doc:"The directory to write, which has no go.mod (default: <vendor>-<name>)"`
+	Name string              `json:"name" validate:"required"      doc:"The name of the extension, <vendor>.<name>, such as acme.hello"`
+	Kind types.ExtensionKind `json:"kind" validate:"required,enum" doc:"The kind of the extension"`
+	Dir  string              `json:"dir"  validate:"omitempty"     doc:"The directory to write, which has no go.mod (default: <vendor>-<name>)"`
 	// Module is the path of the module.
 	Module string `json:"module" validate:"omitempty" doc:"The module path of the extension (default: example.com/<vendor>/osapi-<name>, or gohai-<name> for a collector)"`
 	// OSAPIVersion and OSAPIPath are the osapi that the module requires.
@@ -155,11 +155,11 @@ type CreateInput struct {
 
 // CreateOutput is the module that create wrote, and the steps after it.
 type CreateOutput struct {
-	_      struct{} `title:"Create"`
-	Name   string   `               json:"name"`
-	Kind   string   `               json:"kind"`
-	Module string   `               json:"module"`
-	Dir    string   `               json:"dir"`
-	Files  []string `               json:"files"`
-	Next   []Step   `               json:"next"`
+	_      struct{}            `title:"Create"`
+	Name   string              `               json:"name"`
+	Kind   types.ExtensionKind `               json:"kind"`
+	Module string              `               json:"module"`
+	Dir    string              `               json:"dir"`
+	Files  []string            `               json:"files"`
+	Next   []Step              `               json:"next"`
 }

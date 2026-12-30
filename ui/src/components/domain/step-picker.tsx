@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight, Lock, Plus } from "lucide-react";
 import { SearchBox } from "@/components/ui/search-box";
 import { Text } from "@/components/ui/text";
 import { KindMark } from "@/components/domain/method-kind";
-import { methodKindLabels, type MethodKind } from "@/lib/catalog";
+import { MethodKind, methodKindLabels } from "@/lib/catalog";
 import { useCatalog } from "@/hooks/use-catalog";
 import { stepMatches, type StepDef } from "@/lib/catalog-index";
 
@@ -145,7 +145,7 @@ export function StepPicker({ steps, allowed, onAdd }: StepPickerProps) {
   );
 }
 
-const kinds: MethodKind[] = ["read", "write", "action"];
+const kinds = Object.values(MethodKind);
 
 /**
  * KindCounts is how many reads, writes and actions a behavior has, as R 2

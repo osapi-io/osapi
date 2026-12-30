@@ -104,11 +104,11 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag      | Description                                                                              | Default |
-| --------- | ---------------------------------------------------------------------------------------- | ------- |
-| `--check` | Change no file: list each file that is not current, and exit 1 when there is one         |         |
-| `--path`  | The repository to install into; the current directory without it                         | `.`     |
-| `--tool`  | Agent tool to install for: claude, codex (repeatable); claude without it (claude, codex) |         |
+| Flag      | Description                                                                      | Default |
+| --------- | -------------------------------------------------------------------------------- | ------- |
+| `--check` | Change no file: list each file that is not current, and exit 1 when there is one |         |
+| `--path`  | The repository to install into; the current directory without it                 | `.`     |
+| `--tool`  | Agent tool to install for (repeatable); claude without it (claude, codex)        |         |
 
 ## Global flags
 
