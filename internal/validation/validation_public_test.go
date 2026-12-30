@@ -995,28 +995,50 @@ func (s *ValidationPublicTestSuite) TestGoDuration() {
 }
 
 func (s *ValidationPublicTestSuite) TestPositiveDuration() {
+	const hint = "is not a duration of more than zero, such as 1h"
 	tests := []struct {
-		name  string
-		field string
-		want  bool
-		hint  string
+		name         string
+		field        string
+		validateFunc func(msg string, ok bool)
 	}{
-		{name: "when a duration above zero passes", field: "30s", want: true},
+		{
+			name:  "when a duration above zero passes",
+			field: "30s",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
 		{
 			name:  "when a zero duration fails",
 			field: "0s",
-			hint:  "is not a duration of more than zero, such as 1h",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, hint)
+			},
 		},
 		{
 			name:  "when a negative duration fails",
 			field: "-1m",
-			hint:  "is not a duration of more than zero, such as 1h",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, hint)
+			},
 		},
-		{name: "when an empty duration fails", field: "", hint: "positive_duration"},
+		{
+			name:  "when an empty duration fails",
+			field: "",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "positive_duration")
+			},
+		},
 		{
 			name:  "when text that is no duration fails",
 			field: "7d",
-			hint:  "is not a duration of more than zero, such as 1h",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, hint)
+			},
 		},
 	}
 
@@ -1026,60 +1048,66 @@ func (s *ValidationPublicTestSuite) TestPositiveDuration() {
 				Wait string `validate:"positive_duration"`
 			}
 
-			msg, ok := validation.Struct(context.Background(), durationReq{Wait: tt.field})
-
-			s.Equal(tt.want, ok)
-			s.Contains(msg, tt.hint)
+			tt.validateFunc(validation.Struct(context.Background(), durationReq{Wait: tt.field}))
 		})
 	}
 }
 
 func (s *ValidationPublicTestSuite) TestMinDuration() {
 	tests := []struct {
-		name  string
-		field string
-		tag   string
-		want  bool
-		hint  string
+		name         string
+		field        string
+		tag          string
+		validateFunc func(msg string, ok bool)
 	}{
 		{
 			name:  "when a duration of the bound passes",
 			field: "1m",
 			tag:   "min_duration=1m",
-			want:  true,
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
 		},
 		{
 			name:  "when a duration above the bound passes",
 			field: "10m",
 			tag:   "min_duration=1m",
-			want:  true,
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
 		},
 		{
 			name:  "when a duration under the bound fails",
 			field: "1s",
 			tag:   "min_duration=1m",
-			hint:  `"1s" is not a duration of 1m or more`,
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"1s" is not a duration of 1m or more`)
+			},
 		},
 		{
 			name:  "when text that is no duration fails",
 			field: "7d",
 			tag:   "min_duration=1m",
-			hint:  `"7d" is not a duration of 1m or more`,
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"7d" is not a duration of 1m or more`)
+			},
 		},
 		{
 			name:  "when the bound is no duration, each value fails",
 			field: "10m",
 			tag:   "min_duration=x",
-			hint:  `"10m" is not a duration of x or more`,
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"10m" is not a duration of x or more`)
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			msg, ok := validation.Var(context.Background(), tt.field, tt.tag)
-
-			s.Equal(tt.want, ok)
-			s.Contains(msg, tt.hint)
+			tt.validateFunc(validation.Var(context.Background(), tt.field, tt.tag))
 		})
 	}
 }
