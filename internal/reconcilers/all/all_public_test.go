@@ -126,9 +126,16 @@ func (s *AllPublicTestSuite) TestLoops() {
 func (s *AllPublicTestSuite) TestAuditsTested() {
 	root := filepath.Join("..", "..", "..")
 	named := map[string]bool{}
-	// An action is a string of a test, or the start of one before a space,
-	// such as "cluster.rollout.start 3", the action and the target.
+	// An action is a string of a test, or the start of one before a space:
+	// the action and the target.
 	quoted := regexp.MustCompile(`"([a-z_]+(?:\.[a-z_]+)+)[" ]`)
+	// The sweeps name actions that they do not expect as entries: this file,
+	// and the sweep of the routes, which names the action of each public
+	// route.
+	sweeps := map[string]bool{
+		filepath.Join(root, "internal", "reconcilers", "all", "all_public_test.go"): true,
+		filepath.Join(root, "internal", "controller", "handlers_public_test.go"):    true,
+	}
 	err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -137,7 +144,7 @@ func (s *AllPublicTestSuite) TestAuditsTested() {
 			e.IsDir() && (e.Name() == "node_modules" || e.Name() == "ui" || e.Name() == "docs") {
 			return filepath.SkipDir
 		}
-		if e.IsDir() || !strings.HasSuffix(path, "_test.go") {
+		if e.IsDir() || !strings.HasSuffix(path, "_test.go") || sweeps[path] {
 			return nil
 		}
 		data, err := os.ReadFile(path)

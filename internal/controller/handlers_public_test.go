@@ -40,8 +40,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
-	// The sweep of the write routes serves the route of each behavior.
 	"github.com/osapi-io/osapi/internal/authtoken"
+	// The sweep of the write routes serves the route of each behavior.
 	_ "github.com/osapi-io/osapi/internal/behaviors/all/gen"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
