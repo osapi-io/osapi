@@ -163,7 +163,7 @@ jobs:
             sha256: 28680fe5b371a5a82ebf43a31926e086a168e59949d03969c5093e7071f90b7f
             packages: moby-engine, chrony, policycoreutils
           - vm: opensuse
-            image: https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.136.qcow2
+            image: https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.137.qcow2
             sha256: 77a7523283d868a0444f4a6c7e6d32484f917b4e231e6a6fb6c9fbd67a564e4f
             packages: docker, chrony, policycoreutils
           - vm: ubuntu
