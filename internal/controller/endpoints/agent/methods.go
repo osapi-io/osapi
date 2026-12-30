@@ -118,26 +118,28 @@ func Get(
 		withController(ctx, d, buildAgentInfo(info), info.Extensions),
 		spec,
 		read,
-	), info), nil
+	), info)
 }
 
 // withLimits is info with the limits of the host of a: each directive of
 // the agent and of each controller and NATS server on the host, with why
 // it has no effect there, and the use of osapi.slice. The API computes them,
 // so the CLI and the UI show the same (ADR 0030). A registry of the
-// components that cannot be read leaves only the limits of the agent: the
-// agent itself is what was asked for.
+// components that cannot be read is an error, because the limits of a
+// controller or a NATS server on the host would be missing.
 func withLimits(
 	ctx context.Context,
 	d Deps,
 	info Info,
 	a *job.AgentInfo,
-) Info {
-	//nolint:errcheck // with no components, the limits are of the agent only
-	components, _ := d.Jobs.ListComponents(ctx)
+) (Info, error) {
+	components, err := d.Jobs.ListComponents(ctx)
+	if err != nil {
+		return Info{}, fmt.Errorf("list the components of the host: %w", err)
+	}
 	info.Limits = limits.Show(a.Limits, components, a.MachineID, a.Cgroup, a.ServiceMgr)
 
-	return info
+	return info, nil
 }
 
 // storedSpec is the stored Cluster spec, and whether it read. A controller

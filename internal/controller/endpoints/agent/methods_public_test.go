@@ -859,7 +859,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the components do not read, the limits are of the agent",
+			name: "when the components do not read, it is an error, not the limits of the agent only",
 			info: &job.AgentInfo{
 				Hostname: "server9", MachineID: "m-9",
 				Limits: []job.Limit{
@@ -868,11 +868,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 			setup: func() { s.componentsErr = errBoom },
 			validateFunc: func(got agent.Info, err error) {
-				s.Require().NoError(err)
-				s.Require().NotNil(got.Limits)
-				s.False(got.Limits.Applies)
-				s.Equal("the host has no cgroups", got.Limits.Reason)
-				s.Len(got.Limits.Directives, 1)
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "list the components of the host")
+				s.Nil(got.Limits)
 			},
 		},
 		{
