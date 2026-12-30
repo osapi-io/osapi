@@ -260,7 +260,15 @@ func newController(
 	// The server comes after the heartbeat, so the heartbeat reads the
 	// conditions of its audit log once the server is made.
 	var server atomic.Pointer[api.Server]
-	hb := newHeartbeat(log, host, conn, o.version, subs, allConditions(auditConditions(&server, sinks), vaultConditions(vaults, cfg)), cfg)
+	hb := newHeartbeat(
+		log,
+		host,
+		conn,
+		o.version,
+		subs,
+		allConditions(auditConditions(&server, sinks), vaultConditions(vaults, cfg)),
+		cfg,
+	)
 	steps := map[*reconciler.Definition]reconciler.Step{
 		reconciler.Lookup(healthmetrics.Reconciler.Name()):       reporter.RefreshMetrics,
 		reconciler.Lookup(jobindex.Reconciler.Name()):            conn.Jobs.FollowJobs,

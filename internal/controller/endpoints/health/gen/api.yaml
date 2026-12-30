@@ -168,6 +168,11 @@ components:
           description: The sub-components that are ok, of all, such as 2/3. Absent when the component has none.
           example: 2/2
           type: string
+        reasons:
+          description: The reason of each active condition, in the order of the conditions, such as prod does not answer in 3s. Empty for a condition with none.
+          items:
+            type: string
+          type: array
         status:
           description: Component status.
           example: Ready
@@ -246,6 +251,7 @@ components:
         - AuditSinkBehind
         - LimitsDiffer
         - AuditBehind
+        - VaultUnreachable
       type: string
     CryptoAlgorithm:
       properties:

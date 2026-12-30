@@ -201,6 +201,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `MemBytes`     | `int64`            | Process RSS memory in bytes.                                                                                                                                                                                                                                                                    |
 | `NATS`         | `NATSConnection`   |                                                                                                                                                                                                                                                                                                 |
 | `Parts`        | `string`           | The sub-components that are ok, of all, such as 2/3. Absent when the component has none.                                                                                                                                                                                                        |
+| `Reasons`      | `[]string`         | The reason of each active condition, in the order of the conditions, such as prod does not answer in 3s. Empty for a condition with none.                                                                                                                                                       |
 | `Status`       | `string`           | Component status.                                                                                                                                                                                                                                                                               |
 | `Type`         | `string`           | Component type (agent, controller, nats), or the name of a sub-component, such as api.                                                                                                                                                                                                          |
 | `URL`          | `string`           | Where a person opens a sub-component, from its url config key.                                                                                                                                                                                                                                  |
@@ -236,7 +237,7 @@ A condition that an agent or a component evaluates.
 A `string`, one of `MemoryPressure`, `HighLoad`, `DiskPressure`, `DrainStuck`,
 `ConsumersUnavailable`, `ProcessMemoryPressure`, `ProcessHighCPU`,
 `KeyMismatch`, `FactsIncomplete`, `AuditSinkBehind`, `LimitsDiffer`,
-`AuditBehind`.
+`AuditBehind`, `VaultUnreachable`.
 
 ### CryptoAlgorithm
 

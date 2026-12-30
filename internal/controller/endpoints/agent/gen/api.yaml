@@ -254,6 +254,7 @@ components:
         - AuditSinkBehind
         - LimitsDiffer
         - AuditBehind
+        - VaultUnreachable
       type: string
     CryptoAlgorithm:
       properties:

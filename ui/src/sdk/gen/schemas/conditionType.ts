@@ -24,4 +24,5 @@ export const ConditionType = {
   AuditSinkBehind: 'AuditSinkBehind',
   LimitsDiffer: 'LimitsDiffer',
   AuditBehind: 'AuditBehind',
+  VaultUnreachable: 'VaultUnreachable',
 } as const;
