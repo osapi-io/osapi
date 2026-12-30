@@ -7535,6 +7535,12 @@
                     "changed": false,
                     "item": "/var/lib/osapi/nats",
                     "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "delete"
                   }
                 ]
               },
@@ -7560,6 +7566,12 @@
                     "changed": false,
                     "item": "/var/lib/osapi/nats",
                     "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/systemd/system/osapi.slice",
+                    "method": "delete"
                   }
                 ]
               },
@@ -7581,14 +7593,14 @@
             [
               "web-01",
               "ok",
-              "service, file, directory",
+              "service, file, directory, file",
               "",
               ""
             ],
             [
               "web-02",
               "ok",
-              "service, file, directory",
+              "service, file, directory, file",
               "",
               ""
             ]
