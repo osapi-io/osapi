@@ -142,8 +142,9 @@ func send(
 		return
 	}
 	if err := writeKept(ctx, d.FS, path, left); err != nil {
-		slog.WarnContext(ctx, "the audit entries that the controller took stay in "+path,
-			slog.String("subsystem", "cluster"), slog.String("error", err.Error()))
+		slog.WarnContext(ctx, "the audit entries that the controller took stay in the file",
+			slog.String("subsystem", "cluster"), slog.String("path", path),
+			slog.String("error", err.Error()))
 	}
 }
 
@@ -172,8 +173,9 @@ func readKept(
 		err = json.Unmarshal(b, &out)
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "the kept audit entries do not read: they go to "+path+".bad",
-			slog.String("subsystem", "cluster"), slog.String("error", err.Error()))
+		slog.WarnContext(ctx, "the kept audit entries do not read: they go to the .bad file",
+			slog.String("subsystem", "cluster"), slog.String("path", path+".bad"),
+			slog.String("error", err.Error()))
 		//nolint:errcheck // a file that does not move is written over by the next entry
 		_ = vfs.Rename(path, path+".bad")
 
@@ -192,7 +194,7 @@ func writeKept(
 	entries []audit.Entry,
 ) error {
 	if len(entries) == 0 {
-		return vfs.Remove(path)
+		return atomicfile.Remove(ctx, vfs, path)
 	}
 	//nolint:errcheck // a slice of entries always marshals
 	b, _ := json.Marshal(entries)
