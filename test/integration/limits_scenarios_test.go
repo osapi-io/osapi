@@ -122,13 +122,16 @@ func limitsScenarios() []scenario {
 						},
 						{path: "items[hostname={agent}].limit_conditions[*].type", op: "nonempty"},
 					},
+					capture: map[string]string{
+						"type": "items[hostname={agent}].limit_conditions[0].type",
+					},
 				},
 				{
 					name: "agent get gives the same conditions",
 					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					checks: []check{
 						{path: "limit_conditions[*].component", op: "nonempty"},
-						{path: "limit_conditions[*].type", op: "nonempty"},
+						{path: "limit_conditions[*].type", op: "has", want: "{type}"},
 					},
 				},
 			},
