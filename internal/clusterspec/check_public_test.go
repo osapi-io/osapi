@@ -195,6 +195,59 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			},
 		},
 		{
+			name: "when the plan has the host with only an agent, it is valid",
+			change: func(sp *clusterspec.Spec) {
+				sp.Rollout = &clusterspec.Rollout{Batches: []clusterspec.Batch{{
+					Gates: []clusterspec.Gate{{Kind: clusterspec.GateApproval}},
+					Hosts: []string{sp.Hosts[1].MachineID},
+				}}}
+			},
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name: "when the plan has a server, a host that leaves, a host two times and a gate two times",
+			change: func(sp *clusterspec.Spec) {
+				sp.Hosts = append(sp.Hosts, clusterspec.Host{
+					Address: "192.0.2.12", MachineID: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+					Roles: []clusterspec.HostRole{clusterspec.RoleAgent}, Remove: true,
+				})
+				approval := clusterspec.Gate{Kind: clusterspec.GateApproval}
+				sp.Rollout = &clusterspec.Rollout{Batches: []clusterspec.Batch{
+					{
+						Gates: []clusterspec.Gate{approval, approval},
+						Hosts: []string{sp.Hosts[0].MachineID},
+					},
+					{Hosts: []string{sp.Hosts[1].MachineID, sp.Hosts[2].MachineID}},
+					{Hosts: []string{sp.Hosts[1].MachineID}},
+				}}
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "rollout: batch 1 has the gate approval two times")
+				s.ErrorContains(
+					err,
+					"rollout: batch 1 has eccbc87e4b5ce2fe28308fd9f2a7baf3, which is not "+
+						"a host of the spec with only the role agent and no remove",
+				)
+				s.ErrorContains(err, "rollout: batch 2 has 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46")
+				s.ErrorContains(
+					err,
+					"rollout: the machine ID d530664edc1c431eb5ef1e9dfd6617a5 is in two batches",
+				)
+			},
+		},
+		{
+			name: "when the plan has a machine ID that the spec does not have",
+			change: func(sp *clusterspec.Spec) {
+				sp.Rollout = &clusterspec.Rollout{Batches: []clusterspec.Batch{{
+					Hosts: []string{"0cc175b9c0f1b6a831c399e269772661"},
+				}}}
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "rollout: batch 1 has 0cc175b9c0f1b6a831c399e269772661")
+			},
+		},
+		{
 			name: "when a host enables a behavior that does not exist",
 			change: func(sp *clusterspec.Spec) {
 				sp.Hosts[1].Enabled = []string{"nope"}

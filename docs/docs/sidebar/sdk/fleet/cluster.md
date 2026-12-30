@@ -101,6 +101,13 @@ resp, err := c.Cluster.Update(ctx, 3, bytes.NewReader(content))
 
 The fields of each type are the properties of its schema in the API's spec.
 
+### ClusterBatch
+
+| Field   | Type            | Description                                                                                          |
+| ------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `Gates` | `[]ClusterGate` | The gates that must open before the batch starts, each kind one time.                                |
+| `Hosts` | `[]string`      | The machine ID of each host of the batch: a host of the spec with only the role agent and no remove. |
+
 ### ClusterBinary
 
 | Field      | Type       | Description                                 |
@@ -124,6 +131,12 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Revision` | `int`         | The revision of the spec, which an update names. |
 | `Spec`     | `ClusterSpec` |                                                  |
 
+### ClusterGate
+
+| Field  | Type       | Description |
+| ------ | ---------- | ----------- |
+| `Kind` | `GateKind` |             |
+
 ### ClusterHost
 
 | Field       | Type                | Description                                                                                                                                                                                                                |
@@ -136,6 +149,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Remove`    | `bool`              | Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave. |
 | `Roles`     | `[]HostRole`        | The components that the host runs.                                                                                                                                                                                         |
 
+### ClusterRollout
+
+| Field         | Type             | Description                                                                                                                         |
+| ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Batches`     | `[]ClusterBatch` | The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open. |
+| `MaxFailures` | `int`            | The count of failed hosts that the rollout allows. One more stops it: no other host starts.                                         |
+
 ### ClusterSpec
 
 | Field           | Type              | Description                                                                                                                                                                                                                 |
@@ -144,6 +164,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Binaries`      | `[]ClusterBinary` | The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.                                                                                                                      |
 | `Config`        | `ClusterConfig`   |                                                                                                                                                                                                                             |
 | `Hosts`         | `[]ClusterHost`   | Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address.                              |
+| `Rollout`       | `ClusterRollout`  |                                                                                                                                                                                                                             |
 | `URL`           | `string`          | Where a person reaches the controller: its API and its UI.                                                                                                                                                                  |
 | `Version`       | `string`          | The version of osapi on each host: the version of the binary of osapi cluster apply.                                                                                                                                        |
 
@@ -152,6 +173,10 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field      | Type  | Description                                     |
 | ---------- | ----- | ----------------------------------------------- |
 | `Revision` | `int` | The revision of the spec that the update wrote. |
+
+### GateKind
+
+A `string`, one of `approval`.
 
 ### HostRole
 

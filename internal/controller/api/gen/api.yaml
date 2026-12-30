@@ -16650,6 +16650,30 @@ components:
           type: string
       description: 'A permission, as resource:verb: one of osapi, or one of an extension, as <vendor>.<name>:<verb>.'
       type: string
+    ClusterBatch:
+      properties:
+        gates:
+          description: The gates that must open before the batch starts, each kind one time.
+          items:
+            $ref: '#/components/schemas/ClusterGate'
+          maxItems: 4
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=4,dive
+        hosts:
+          description: 'The machine ID of each host of the batch: a host of the spec with only the role agent and no remove.'
+          items:
+            maxLength: 32
+            minLength: 32
+            type: string
+          maxItems: 1000
+          minItems: 1
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=1000,dive,len=32
+      required:
+        - hosts
+      type: object
     ClusterBinary:
       properties:
         object:
@@ -16711,6 +16735,13 @@ components:
       required:
         - revision
       type: object
+    ClusterGate:
+      properties:
+        kind:
+          $ref: '#/components/schemas/GateKind'
+      required:
+        - kind
+      type: object
     ClusterHost:
       properties:
         address:
@@ -16767,6 +16798,29 @@ components:
         - machine_id
         - roles
       type: object
+    ClusterRollout:
+      properties:
+        batches:
+          description: The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open.
+          items:
+            $ref: '#/components/schemas/ClusterBatch'
+          maxItems: 1000
+          minItems: 1
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,max=1000,dive
+        max_failures:
+          description: 'The count of failed hosts that the rollout allows. One more stops it: no other host starts.'
+          example: 1
+          maximum: 1000
+          minimum: 0
+          type: integer
+          x-oapi-codegen-extra-tags:
+            validate: min=0,max=1000
+      required:
+        - max_failures
+        - batches
+      type: object
     ClusterSpec:
       properties:
         allow_unsigned:
@@ -16793,6 +16847,8 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: required,min=1,max=1000,cluster_servers,dive
+        rollout:
+          $ref: '#/components/schemas/ClusterRollout'
         url:
           description: 'Where a person reaches the controller: its API and its UI.'
           example: https://ops.example.com
@@ -16822,6 +16878,10 @@ components:
       required:
         - revision
       type: object
+    GateKind:
+      enum:
+        - approval
+      type: string
     HostRole:
       enum:
         - nats

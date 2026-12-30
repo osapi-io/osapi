@@ -28,9 +28,9 @@ import (
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File          string `json:"file"           validate:"omitempty"                     doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
+	File          string `json:"file"           validate:"omitempty"                     doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; binaries, a path for each platform of another OS or CPU; and rollout, which changes the hosts with only the role agent in batches, with max_failures, the failed hosts that it allows, and batches, each with a size, a count such as 1 or a percent such as 25%, and the gates that open it, such as kind: approval. The last item repeats until each host has a batch."`
 	Wait          bool   `json:"wait"           validate:"omitempty"                     doc:"After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout."`
-	WaitTimeout   string `json:"wait_timeout"   validate:"go_duration,positive_duration" doc:"How long --wait waits for the agents to be Ready, as a Go duration such as 5m."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 default:"5m"`
+	WaitTimeout   string `json:"wait_timeout"   validate:"go_duration,positive_duration" doc:"How long --wait waits for the agents to be Ready, as a Go duration such as 5m."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             default:"5m"`
 	AllowUnsigned bool   `json:"allow_unsigned" validate:"omitempty"                     doc:"Install the binaries with no signature of the fleet: a development build. The run asks the controller to sign nothing, each install of a host gets --allow-unsigned, and the spec allows it for the upgrades of the agents."`
 }
 
@@ -124,6 +124,10 @@ const (
 	// build, configs, units, drop-ins and labels had the values of the run
 	// already: apply changed nothing on it.
 	HostUnchanged HostState = "unchanged"
+	// HostPlanned is a host of the plan of a rollout that had the config of
+	// an agent: apply changed nothing on it, and the Cluster reconciler
+	// updates it in its batch.
+	HostPlanned HostState = "planned"
 	// HostSkipped is a host with no osapi, which reset has nothing to
 	// remove from.
 	HostSkipped HostState = "skipped"
@@ -159,6 +163,27 @@ type File struct {
 	// path. A platform with none gets the binary of the release of this
 	// binary.
 	Binaries map[string]string `yaml:"binaries"`
+	// Rollout stages the change of the hosts with only the role agent in
+	// batches, which the Cluster reconciler runs. None changes each host at
+	// the same time.
+	Rollout *Rollout `yaml:"rollout"`
+}
+
+// Rollout is the rollout block of a cluster file: the items that make the
+// batches, and the count of failed hosts that the rollout allows. The block
+// gives max_failures, as no value in the code takes its place.
+type Rollout struct {
+	MaxFailures *int    `yaml:"max_failures" validate:"required,min=0,max=1000"`
+	Batches     []Batch `yaml:"batches"      validate:"required,min=1,max=64,dive"`
+}
+
+// Batch is one item of the batches of a rollout: its strategy, which makes
+// the hosts of a batch, and the gates that open each batch that it makes.
+// Size is the one strategy: a count of hosts, or a percent of the hosts of
+// the plan. A later strategy, such as a label, is another field.
+type Batch struct {
+	Size  string             `yaml:"size"  validate:"required,max=5"`
+	Gates []clusterspec.Gate `yaml:"gates" validate:"omitempty,max=4,dive"`
 }
 
 // SSH is the user and the private key of the connection to each host, and

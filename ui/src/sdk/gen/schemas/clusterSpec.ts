@@ -7,6 +7,7 @@
 import type { ClusterBinary } from './clusterBinary';
 import type { ClusterConfig } from './clusterConfig';
 import type { ClusterHost } from './clusterHost';
+import type { ClusterRollout } from './clusterRollout';
 
 export interface ClusterSpec {
   /** The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed. */
@@ -23,6 +24,7 @@ export interface ClusterSpec {
      * @maxItems 1000
      */
   hosts: ClusterHost[];
+  rollout?: ClusterRollout;
   /** Where a person reaches the controller: its API and its UI. */
   url: string;
   /**

@@ -45,6 +45,10 @@ type Spec struct {
 	AllowUnsigned bool   `json:"allow_unsigned,omitempty" validate:"omitempty"                                    doc:"The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed."`
 	Hosts         []Host `json:"hosts"                    validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
 	Config        Config `json:"config,omitzero"`
+	// Rollout is the plan of a staged rollout of the spec, which osapi
+	// cluster apply fixes. With none, the reconciler changes each host at the
+	// same time.
+	Rollout *Rollout `json:"rollout,omitempty"`
 
 	// Written is when the spec was written to its bucket, which Store.Get
 	// gives. It is not a part of the spec.
@@ -90,6 +94,59 @@ type Host struct {
 	// Config is the keys of the host, each over the same key of the config
 	// of the spec, for this host.
 	Config Config `json:"config,omitzero"`
+}
+
+// Staged reports whether h is a host that a rollout stages: a host with only
+// the role agent that stays in the cluster. The hosts of NATS and of the
+// controller go first, and a host with remove leaves at once.
+func (h Host) Staged() bool {
+	return !h.Remove && len(h.Roles) > 0 &&
+		!slices.ContainsFunc(h.Roles, func(r HostRole) bool { return r != RoleAgent })
+}
+
+// Rollout is the plan of a staged rollout: the batches of the hosts, in
+// order, and the count of failed hosts that it allows.
+type Rollout struct {
+	_ struct{} `schema:"ClusterRollout"`
+
+	MaxFailures int     `json:"max_failures" validate:"min=0,max=1000"               doc:"The count of failed hosts that the rollout allows. One more stops it: no other host starts."                                         example:"1"`
+	Batches     []Batch `json:"batches"      validate:"required,min=1,max=1000,dive" doc:"The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open."`
+}
+
+// Batch is one batch of a rollout: the gates that open it, and the machine
+// IDs of its hosts.
+type Batch struct {
+	_ struct{} `schema:"ClusterBatch"`
+
+	Gates []Gate   `json:"gates,omitempty" validate:"omitempty,max=4,dive"                doc:"The gates that must open before the batch starts, each kind one time."`
+	Hosts []string `json:"hosts"           validate:"required,min=1,max=1000,dive,len=32" doc:"The machine ID of each host of the batch: a host of the spec with only the role agent and no remove."`
+}
+
+// Gate is a gate of a batch: what must be true before the batch starts. A
+// later kind adds its own fields, such as the time of a condition.
+type Gate struct {
+	_ struct{} `schema:"ClusterGate"`
+
+	Kind GateKind `json:"kind" validate:"required,enum" doc:"The kind of the gate. approval waits for an admin to approve it." example:"approval"`
+}
+
+// GateKind is the kind of a gate of a batch.
+type GateKind string
+
+// The kinds of a gate.
+const (
+	// GateApproval waits until an admin approves it, as a pending approval.
+	GateApproval GateKind = "approval"
+)
+
+// Values are the kinds of a gate.
+func (GateKind) Values() []GateKind {
+	return []GateKind{GateApproval}
+}
+
+// Valid reports whether k is a kind of a gate.
+func (k GateKind) Valid() bool {
+	return slices.Contains(k.Values(), k)
 }
 
 // Config is the config keys of each component that apply at its start, by

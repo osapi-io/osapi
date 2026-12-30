@@ -49,8 +49,8 @@ const enabled = "install"
 // and reads the machine ID of its agent over SSH, uploads the binary of each
 // platform of those hosts, which the install summed in st, to the object
 // store, asks the controller to sign it, and writes the spec, with each host
-// of f that leaves. It gives the revision of the spec, and the hosts of the
-// old spec that the new one does not have.
+// of f that leaves and the plan of the rollout of f. It gives the revision of
+// the spec, and the hosts of the old spec that the new one does not have.
 func writeSpec(
 	ctx context.Context,
 	d Deps,
@@ -78,6 +78,8 @@ func writeSpec(
 			})
 		}
 	}
+	// The plan is fixed here: a host that joins later waits for the next run.
+	spec.Rollout = plan(f.Rollout, spec.Hosts)
 	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
 		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
 		if err != nil {

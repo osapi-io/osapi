@@ -2,6 +2,16 @@
 
 package client
 
+// ClusterBatch is the ClusterBatch of the spec.
+type ClusterBatch struct {
+	// The gates that must open before the batch starts, each kind one time.
+	Gates []ClusterGate `json:"gates,omitempty"`
+
+	// The machine ID of each host of the batch: a host of the spec with only the
+	// role agent and no remove.
+	Hosts []string `json:"hosts"`
+}
+
 // ClusterBinary is the ClusterBinary of the spec.
 type ClusterBinary struct {
 	// The name of the binary in the object store.
@@ -35,6 +45,12 @@ type ClusterDetail struct {
 	Spec ClusterSpec `json:"spec,omitzero"`
 }
 
+// ClusterGate is the ClusterGate of the spec.
+type ClusterGate struct {
+	// Kind is the property kind.
+	Kind GateKind `json:"kind"`
+}
+
 // ClusterHost is the ClusterHost of the spec.
 type ClusterHost struct {
 	// The address of the host, a host or host:port.
@@ -61,6 +77,17 @@ type ClusterHost struct {
 	Roles []HostRole `json:"roles"`
 }
 
+// ClusterRollout is the ClusterRollout of the spec.
+type ClusterRollout struct {
+	// The batches of the hosts, in order. A batch starts when each host of the
+	// batch before it has an end, and each of its gates is open.
+	Batches []ClusterBatch `json:"batches"`
+
+	// The count of failed hosts that the rollout allows. One more stops it: no
+	// other host starts.
+	MaxFailures int `json:"max_failures"`
+}
+
 // ClusterSpec is the ClusterSpec of the spec.
 type ClusterSpec struct {
 	// The agents install the binaries with no signature of the fleet: a
@@ -81,6 +108,9 @@ type ClusterSpec struct {
 	// hosts, the host with nats keeps its address.
 	Hosts []ClusterHost `json:"hosts"`
 
+	// Rollout is the property rollout.
+	Rollout ClusterRollout `json:"rollout,omitzero"`
+
 	// Where a person reaches the controller: its API and its UI.
 	URL string `json:"url"`
 
@@ -94,6 +124,14 @@ type ClusterUpdateResult struct {
 	// The revision of the spec that the update wrote.
 	Revision int `json:"revision"`
 }
+
+// GateKind is the GateKind of the spec.
+type GateKind string
+
+// The values of GateKind.
+const (
+	GateKindApproval GateKind = "approval"
+)
 
 // HostRole is the HostRole of the spec.
 type HostRole string

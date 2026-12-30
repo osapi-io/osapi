@@ -168,6 +168,21 @@ var Group = command.Register(command.Define(
 			"line that goes with no remove changes nothing on the host: the run\n"+
 			"names each such host that the controller still admits, with the line\n"+
 			"that removes it.\n"+
+			"A rollout block stages the change in batches. The plan has each host\n"+
+			"with only the role agent and no remove, in the order of the file, and\n"+
+			"the spec keeps it: each item of batches makes a batch of its size, a\n"+
+			"count of hosts or a percent of the plan, rounded up, and the last item\n"+
+			"repeats until each host has a batch. A host of the plan that has an\n"+
+			"agent gets no build and no install over SSH: it is planned in the\n"+
+			"output, and the Cluster reconciler updates it in its batch. A new host\n"+
+			"gets the install over SSH, and the hosts of NATS and the controller are\n"+
+			"updated first, as with no rollout. A batch starts when each host of the\n"+
+			"batch before it is done, failed or held, and each of its gates is open:\n"+
+			"an approval gate waits for osapi client cluster rollout approve. More\n"+
+			"failed hosts than max_failures stop the rollout. A host whose agent is\n"+
+			"not in the registry a minute after its batch starts is held, not\n"+
+			"failed. osapi client cluster rollout resume retries the failed and the\n"+
+			"held hosts.\n"+
 			"The run then waits until the Cluster reconciler is done with the new\n"+
 			"revision of the spec on each host that stays. It ends with exit code 1\n"+
 			"when no other host is done in 5 minutes, when the reconciler ended the\n"+

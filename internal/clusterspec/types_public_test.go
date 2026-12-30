@@ -121,6 +121,24 @@ func (s *TypesPublicTestSuite) TestPlatform() {
 	}
 }
 
+func (s *TypesPublicTestSuite) TestGateKind() {
+	tests := []struct {
+		name  string
+		kind  clusterspec.GateKind
+		valid bool
+	}{
+		{name: "when the kind is approval, it is valid", kind: clusterspec.GateApproval, valid: true},
+		{name: "when the kind is not of a gate, it is not", kind: "healthy"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.valid, tc.kind.Valid())
+			s.Equal([]clusterspec.GateKind{clusterspec.GateApproval}, tc.kind.Values())
+		})
+	}
+}
+
 func (s *TypesPublicTestSuite) TestKeysOf() {
 	tests := []struct {
 		name    string
