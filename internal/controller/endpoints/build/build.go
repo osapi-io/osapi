@@ -90,6 +90,7 @@ func partsFail(
 		{"confined", func(p *types.ExtensionPowers) *[]string { return &p.Confined }},
 		{"routes", func(p *types.ExtensionPowers) *[]string { return &p.Routes }},
 		{"permissions", func(p *types.ExtensionPowers) *[]string { return &p.Permissions }},
+		{"sends_audit_log", func(p *types.ExtensionPowers) *[]string { return &p.SendsAuditLog }},
 	} {
 		m.Fails("a part with more than 64 "+l.name, part(func(p *types.ExtensionPart) {
 			*l.list(&p.Powers) = make([]string, 65)

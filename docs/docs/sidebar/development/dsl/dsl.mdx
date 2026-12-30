@@ -7,15 +7,17 @@ import DocCardList from '@theme/DocCardList';
 # DSLs
 
 osapi is built from definitions. You write a definition in Go, and osapi builds
-the routes, commands, spec, docs and tests from it. There are three DSLs and one
+the routes, commands, spec, docs and tests from it. There are five DSLs and one
 set of rules for how behaviors call each other:
 
-| DSL                         | You define                                      | osapi builds                                               |
-| --------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| [Behavior DSL](behavior.md) | one thing that osapi manages on a host          | its routes, agent dispatch, commands, spec, docs and tests |
-| [Chains](chain.md)          | the behaviors that a behavior calls             | nothing new: the rules, and the view of each call          |
-| [Endpoint DSL](endpoint.md) | a route of the controller, such as the job list | its route, its part of the spec, and its commands          |
-| [Command DSL](command.md)   | a command that runs in the CLI and calls no API | the command, its flags, its help and its page              |
+| DSL                             | You define                                         | osapi builds                                               |
+| ------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
+| [Behavior DSL](behavior.md)     | one thing that osapi manages on a host             | its routes, agent dispatch, commands, spec, docs and tests |
+| [Chains](chain.md)              | the behaviors that a behavior calls                | nothing new: the rules, and the view of each call          |
+| [Endpoint DSL](endpoint.md)     | a route of the controller, such as the job list    | its route, its part of the spec, and its commands          |
+| [Command DSL](command.md)       | a command that runs in the CLI and calls no API    | the command, its flags, its help and its page              |
+| [Reconciler DSL](reconciler.md) | a loop that makes a state equal to a desired state | its queue, its lease, its status and its retries           |
+| [Sink DSL](sink.md)             | a receiver of the audit log, such as a webhook     | its consumer of the audit log, its retries and its status  |
 
 Each page here comes from the binary. It lists the same terms that the
 `spec get` command of the DSL prints, such as `osapi dsl behavior spec get`.

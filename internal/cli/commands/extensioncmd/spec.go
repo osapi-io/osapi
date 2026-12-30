@@ -63,7 +63,7 @@ var extensionSpec = guide.Spec{
 		{
 			Kind: specPart,
 			Name: kindSink,
-			Does: "A sink type of the audit log: a receiver that the controller pushes each audit entry to, written on pkg/sdk/extension/sink as the built-in webhook, syslog and otlp are. Its definition has a name, the struct of its config block, a check of the block and the function that opens a sink. A sink of controller.audit.sinks names the type, and osapi config validate checks its block.",
+			Does: "A sink type of the audit log: a receiver that the controller pushes each audit entry to, written on pkg/sdk/extension/sink as the built-in webhook, syslog and otlp are. Its definition has a name, the struct of its config block, a check of the block and the function that opens a sink. A sink of controller.audit.sinks names the type, and osapi config validate checks its block. osapi dsl sink spec get has each part of the DSL.",
 			When: "To push the audit log to a receiver that no built-in type reaches, such as the intake of a log store.",
 		},
 		{

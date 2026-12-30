@@ -41,16 +41,23 @@ $ osapi client extension approval get --id 3f2a9c1d0b7e4a56
   [38;2;176;143;0mModule:[0m  github.com/acme/osapi-backup
 
 [1;38;2;255;209;0mPowers:[0m
-  [38;2;176;143;0mReads files:[0m       /etc/backup.conf
-  [38;2;176;143;0mRuns:[0m              tar
-  [38;2;176;143;0mRuns as root:[0m      mount
-  [38;2;176;143;0mCapabilities:[0m      CAP_SYS_ADMIN
-  [38;2;176;143;0mRelaxes:[0m           PrivateDevices
-  [38;2;176;143;0mPrivileged steps:[0m  snapshot
-  [38;2;176;143;0mRoot equivalent:[0m   snapshot
-  [38;2;176;143;0mConfined:[0m          mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount
-  [38;2;176;143;0mRoutes:[0m            POST /api/node/{hostname}/acme.backup/run
-  [38;2;176;143;0mPermissions:[0m       acme.backup:execute
+  [38;2;58;143;20mReads files:[0m       /etc/backup.conf
+  [38;2;58;143;20mRuns:[0m              tar
+  [38;2;58;143;20mRuns as root:[0m      mount
+  [38;2;58;143;20mCapabilities:[0m      CAP_SYS_ADMIN
+  [38;2;58;143;20mRelaxes:[0m           PrivateDevices
+  [38;2;58;143;20mPrivileged steps:[0m  snapshot
+  [38;2;58;143;20mRoot equivalent:[0m   snapshot
+  [38;2;58;143;20mConfined:[0m          mount: osapi_call_acme_backup_mount_t, osapi-call-acme.backup-mount
+  [38;2;58;143;20mRoutes:[0m            POST /api/node/{hostname}/acme.backup/run
+  [38;2;58;143;20mPermissions:[0m       acme.backup:execute
+
+[1;38;2;69;174;23macme.relay:[0m
+  [38;2;89;76;216mKind:[0m    sink
+  [38;2;89;76;216mModule:[0m  github.com/acme/osapi-backup
+
+[1;38;2;107;92;255mPowers:[0m
+  [38;2;89;76;216mSends audit log:[0m  acme.relay
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -82,6 +89,14 @@ With `--json`, the API's response:
         ],
         "routes": ["POST /api/node/{hostname}/acme.backup/run"],
         "permissions": ["acme.backup:execute"]
+      }
+    },
+    {
+      "name": "acme.relay",
+      "kind": "sink",
+      "module": "github.com/acme/osapi-backup",
+      "powers": {
+        "sends_audit_log": ["acme.relay"]
       }
     }
   ],

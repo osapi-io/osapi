@@ -112,14 +112,15 @@ the entry. It is off by default, for a fleet with one admin.
 and `decided_by`, `decided_at` and `reason` after a decision. Each part has
 `name`, `kind`, `module` and `powers`: `reads_files`, `writes`, `runs`,
 `runs_as_root`, `capabilities`, `relaxes`, `groups`, `privileged_steps`,
-`root_equivalent`, `routes` and `permissions`. `relaxes` are the settings of the
-sandbox that the part turns off, and `root_equivalent` are its calls and steps
-that can do all that root can do. The steps, the calls and the groups include
-those that the part gets from the behaviors that it requires. Such a step has
-the name of its owner, such as `managedfile/write`. `relaxes` include the
-settings that a required behavior turns off for the steps and the calls that it
-grants. Read the powers with `get` before an approval. The list and `get` need
-`extension:read`.
+`root_equivalent`, `routes`, `permissions` and `sends_audit_log`. `relaxes` are
+the settings of the sandbox that the part turns off, and `root_equivalent` are
+its calls and steps that can do all that root can do. `sends_audit_log` names
+each sink type of the part: a sink of the type sends each entry of the audit log
+off the controller. The steps, the calls and the groups include those that the
+part gets from the behaviors that it requires. Such a step has the name of its
+owner, such as `managedfile/write`. `relaxes` include the settings that a
+required behavior turns off for the steps and the calls that it grants. Read the
+powers with `get` before an approval. The list and `get` need `extension:read`.
 
 An approval covers the module at the version with the hash, and the powers that
 it declares. It does not cover the code: the policy of the agent and the root
@@ -162,10 +163,15 @@ osapi client job list --json                    # each job, with operation.words
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 osapi client audit sink list --json             # each sink: position, backlog, last error
+osapi dsl sink list --json                      # each sink type of this build
+osapi dsl sink get --name webhook --json        # each key of the config block of a type
 ```
 
 The controller pushes each entry to the sinks of `controller.audit.sinks`: a
 webhook, a syslog server, an OTLP log receiver, or a sink type of an extension.
+`dsl sink list` gives each sink type of the binary, and `dsl sink get` gives
+each key of the config block of a type: its name, its type, whether it is
+required, its default and its doc. These read the binary, with no controller.
 `audit sink list` gives the position, the backlog, the last error and the
 reconciler of each sink. `reconciler get --name audit-sink-<name> --json` gives
 the loop of a sink, with its last error and its retries. A sink with

@@ -481,7 +481,7 @@ type AuditSink struct {
 	// reconciler.
 	Name string `mapstructure:"name" validate:"required,max=53" doc:"The name of the sink: lower case letters, digits and hyphens, at most 53. It also names its consumer of the audit stream, sink-<name>, and its reconciler, audit-sink-<name>."`
 	// Type is a registered sink type, such as webhook.
-	Type string `mapstructure:"type" validate:"required" doc:"The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi extension list names the types of an extension."`
+	Type string `mapstructure:"type" validate:"required" doc:"The type of the sink: webhook, syslog or otlp, or the type of an extension, such as acme.relay. osapi dsl sink list names each type of this build."`
 	// Start is where a new sink starts in the audit stream.
 	Start string `mapstructure:"start" validate:"required,oneof=new all" doc:"Where a new sink starts: new, the entries after the controller makes its consumer, or all, each entry that the audit stream still keeps. The consumer keeps its start, so a change of start changes only a new sink." choice:"no default: a sink is an item of a list"`
 	// Actions are the prefixes of the actions that the sink gets.

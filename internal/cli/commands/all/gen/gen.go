@@ -29,6 +29,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/cli/commands/role/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/sdk/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/signercmd/gen"
+	_ "github.com/osapi-io/osapi/internal/cli/commands/sinkdsl/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/skill/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/token/gen"
 	_ "github.com/osapi-io/osapi/internal/cli/commands/version/gen"

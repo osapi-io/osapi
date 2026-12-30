@@ -37,6 +37,7 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 
+	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/wiring"
 )
@@ -275,14 +276,45 @@ const (
 	RuleConfig = "config"
 )
 
+// Checks are the rules of a type, with what each requires and its fix.
+// osapi dsl sink validate prints them.
+var Checks = guide.Checks{
+	{
+		Rule: RuleName,
+		Requires: "The name is lower case letters, digits and hyphens, and starts with a letter. " +
+			"The name of the type of an extension is <vendor>.<name>: a vendor of lower case " +
+			"letters and digits, a dot, and such a name. A built-in name has no dot.",
+		Fix: "Name the type <vendor>.<name>, such as acme.relay.",
+	},
+	{
+		Rule:     RuleDoc,
+		Requires: "Define has what the type does, in one sentence.",
+		Fix:      "Give Define a sentence, such as \"Posts each batch to the relay of Acme.\"",
+	},
+	{
+		Rule:     RuleOpen,
+		Requires: "Define has the function that makes the sender of one sink.",
+		Fix:      "Give Define its open: func(cfg Config, env sink.Env) (sink.Sender, error).",
+	},
+	{
+		Rule: RuleConfig,
+		Requires: "The config of the type is a struct. Each exported field has a mapstructure " +
+			"name and a doc tag, so osapi dsl sink get and the docs describe the key.",
+		Fix: "Give Define a struct as its config, and give each field a mapstructure name and a " +
+			"doc tag, such as `mapstructure:\"url\" doc:\"The URL.\"`.",
+	},
+}
+
 // Problem is one rule that a type breaks.
 type Problem struct {
-	// Rule is the name of the rule.
-	Rule string
+	// Type is the type it is about.
+	Type string `json:"type"`
+	// Rule is the name of the rule, from Checks.
+	Rule string `json:"rule"`
 	// Message says what is wrong.
-	Message string
-	// Fix says how to fix it.
-	Fix string
+	Message string `json:"message"`
+	// Fix is how to fix it, from the check of Rule.
+	Fix string `json:"fix" table:"-"`
 }
 
 // validName is the name of a type: a built-in name, or the name of an
@@ -291,32 +323,27 @@ var validName = pattern.New(`^(?:[a-z][a-z0-9]*\.)?[a-z][a-z0-9-]*$`)
 
 // Validate is each rule that t breaks: its name, its sentence, its open,
 // and the struct of its config block, whose each field has a mapstructure
-// name and a doc tag, so the docs and osapi config get describe it.
+// name and a doc tag, so the docs and osapi dsl sink get describe it.
 func Validate(
 	t Type,
 ) []Problem {
 	var out []Problem
-	add := func(rule, msg, fix string) {
-		out = append(out, Problem{Rule: rule, Message: msg, Fix: fix})
+	add := func(rule string, format string, args ...any) {
+		out = append(out, Problem{
+			Type: t.Name, Rule: rule, Message: fmt.Sprintf(format, args...), Fix: Checks.Fix(rule),
+		})
 	}
 	if !validName.MatchString(t.Name) {
-		add(
-			RuleName,
-			fmt.Sprintf("the name %q is not lower case letters, digits and hyphens", t.Name),
-			"Name the type <vendor>.<name>, such as acme.relay.",
-		)
+		add(RuleName, "the name %q is not lower case letters, digits and hyphens", t.Name)
 	}
 	if strings.TrimSpace(t.Doc) == "" {
-		add(RuleDoc, "the type says nothing of what it does",
-			"Give Define a sentence, such as \"Posts each batch to the relay of Acme\".")
+		add(RuleDoc, "the type %s says nothing of what it does", t.Name)
 	}
 	if t.open == nil {
-		add(RuleOpen, "the type has no open",
-			"Give Define the function that makes the sender of one sink.")
+		add(RuleOpen, "the type %s has no open", t.Name)
 	}
 	if t.Config == nil || t.Config.Kind() != reflect.Struct {
-		add(RuleConfig, "the config of the type is not a struct",
-			"Give Define a struct as its config, such as Config{URL string}.")
+		add(RuleConfig, "the config of the type %s is not a struct", t.Name)
 
 		return out
 	}
@@ -326,11 +353,8 @@ func Validate(
 			continue
 		}
 		if f.Tag.Get("mapstructure") == "" || f.Tag.Get("doc") == "" {
-			add(
-				RuleConfig,
-				fmt.Sprintf("the field %s has no mapstructure name or no doc tag", f.Name),
-				"Give the field a mapstructure name and a doc tag, such as `mapstructure:\"url\" doc:\"The URL.\"`.",
-			)
+			add(RuleConfig, "the field %s of the type %s has no mapstructure name or no doc tag",
+				f.Name, t.Name)
 		}
 	}
 

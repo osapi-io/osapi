@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent"
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
@@ -73,6 +74,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/role"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 	"github.com/osapi-io/osapi/internal/cli/commands/signercmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/sinkdsl"
 	"github.com/osapi-io/osapi/internal/cli/commands/skill"
 	"github.com/osapi-io/osapi/internal/cli/commands/token"
 	versioncmd "github.com/osapi-io/osapi/internal/cli/commands/version"
@@ -204,6 +206,7 @@ func init() {
 	command.Provide(behaviordsl.Group, behaviorDSLDeps)
 	command.Provide(chain.Group, chainDeps)
 	command.Provide(reconcilerdsl.Group, reconcilerDSLDeps)
+	command.Provide(sinkdsl.Group, sinkDSLDeps)
 	command.Provide(clidocs.Group, func() clidocs.Deps {
 		return clidocs.Deps{
 			Root:   rootCmd,
@@ -288,6 +291,7 @@ const (
 	dslEndpoint   = "endpoint"
 	dslReconciler = "reconciler"
 	dslCommand    = "command"
+	dslSink       = "sink"
 )
 
 // dslPages are the DSLs of the binary as pages of the docs site, each from the
@@ -332,6 +336,15 @@ func dslPages() []clidocs.DSL {
 				"`osapi dsl command spec get` prints the same list from this build. " +
 				"[Building a command](../commands.md) tells how to write one.",
 			Spec: sdktypes.Append(command.Spec),
+		},
+		{
+			Slug: dslSink, Title: "Sink DSL", Position: 7,
+			Intro: "Each part of a sink type of the audit log: a receiver that the controller " +
+				"pushes each audit entry to, such as a webhook, a syslog server or an OTLP log " +
+				"receiver. `osapi dsl sink spec get` prints the same list from this build, and " +
+				"`osapi dsl sink get` describes the config block of each type. [Audit " +
+				"logging](../../operate/secure/audit-logging.md) tells how to send the log to a sink.",
+			Spec: sink.Spec,
 		},
 	}
 }
@@ -411,6 +424,16 @@ func reconcilerDSLDeps() reconcilerdsl.Deps {
 		Validate:    reconciler.Validate,
 		Spec:        func() guide.Spec { return reconciler.Spec },
 		Dir:         ".",
+	}
+}
+
+// sinkDSLDeps is what the sinkdsl commands use.
+func sinkDSLDeps() sinkdsl.Deps {
+	return sinkdsl.Deps{
+		Types:    sink.Types,
+		Keys:     config.SinkTypeKeys,
+		Validate: sink.Validate,
+		Spec:     func() guide.Spec { return sink.Spec },
 	}
 }
 

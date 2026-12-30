@@ -99,6 +99,8 @@ the flags of this build.
 - [`osapi dsl behavior validate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/behavior/validate)
 - [`osapi dsl endpoint get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/endpoint/get)
 - [`osapi dsl reconciler list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/list)
+- [`osapi dsl sink get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/sink/get)
+- [`osapi dsl sink list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/sink/list)
 - [`osapi extension create`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/create)
 - [`osapi extension generate`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/generate)
 - [`osapi extension get`](https://osapi-io.github.io/osapi/sidebar/usage/cli/extension/get)

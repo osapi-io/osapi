@@ -213,12 +213,32 @@ func waitProblems(
 func SinkKeys() []Key {
 	prefix := sinksKey + "[]"
 	keys := walk(reflect.TypeFor[AuditSink](), prefix, reflect.Value{})
+	for i := range keys {
+		keys[i].Env = ""
+	}
 	for _, t := range sink.Types() {
-		for _, k := range walk(t.Config, prefix+".config", reflect.Value{}) {
+		for _, k := range SinkTypeKeys(t) {
+			k.Name = prefix + ".config." + k.Name
 			k.Doc = fmt.Sprintf("Type %s: %s", t.Name, k.Doc)
 			keys = append(keys, k)
 		}
 	}
+
+	return keys
+}
+
+// SinkTypeKeys lists the settings of the config block of the sink type t,
+// by their names in the block, as Keys lists a key of osapi. A key that the
+// block does not set is the zero value of its field, so a switch has the
+// default false. A config that is not a struct has no keys: osapi dsl sink
+// validate reports it as the rule config. osapi dsl sink get shows them.
+func SinkTypeKeys(
+	t sink.Type,
+) []Key {
+	if t.Config == nil || t.Config.Kind() != reflect.Struct {
+		return nil
+	}
+	keys := walk(t.Config, "", reflect.New(t.Config).Elem())
 	for i := range keys {
 		keys[i].Env = ""
 	}

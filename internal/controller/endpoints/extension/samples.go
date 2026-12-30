@@ -70,8 +70,8 @@ var sampleList = ListResponse{
 }
 
 // The sample entries of the approval list: a pending module with the
-// powers of its extension, an approved module, and an extension that a
-// person disabled.
+// powers of its extensions, a behavior and a sink type, an approved module,
+// and an extension that a person disabled.
 var (
 	samplePending = types.ExtensionApproval{
 		ID: sampleApproval, State: types.ExtensionPending,
@@ -92,6 +92,9 @@ var (
 				Routes:      []string{"POST /api/node/{hostname}/acme.backup/run"},
 				Permissions: []string{"acme.backup:execute"},
 			},
+		}, {
+			Name: "acme.relay", Kind: types.ExtensionSink, Module: sampleBackup,
+			Powers: types.ExtensionPowers{SendsAuditLog: []string{"acme.relay"}},
 		}},
 		RequestedBy: sampleSubject,
 		RequestedAt: time.Date(2026, time.January, 15, 8, 0, 0, 0, time.UTC),

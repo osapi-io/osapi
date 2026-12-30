@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/audit/sink"
+	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/wiring"
 )
 
@@ -311,11 +312,42 @@ func (s *SinkPublicTestSuite) TestValidate() {
 		s.Run(tt.name, func() {
 			var got []string
 			for _, p := range sink.Validate(tt.typ) {
+				s.Equal(tt.typ.Name, p.Type)
 				s.NotEmpty(p.Message)
-				s.NotEmpty(p.Fix)
+				s.Equal(sink.Checks.Fix(p.Rule), p.Fix)
 				got = append(got, p.Rule)
 			}
 			s.Equal(tt.want, got)
+		})
+	}
+}
+
+// TestChecks: each rule has one check, with what it requires and its fix.
+func (s *SinkPublicTestSuite) TestChecks() {
+	tests := []struct {
+		name         string
+		validateFunc func(guide.Checks)
+	}{
+		{
+			name: "when the checks are read, each rule has one",
+			validateFunc: func(checks guide.Checks) {
+				got := make([]string, 0, len(checks))
+				for _, c := range checks {
+					got = append(got, c.Rule)
+					s.NotEmpty(c.Requires)
+					s.NotEmpty(c.Fix)
+				}
+				s.ElementsMatch(
+					[]string{sink.RuleName, sink.RuleDoc, sink.RuleOpen, sink.RuleConfig},
+					got,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(sink.Checks)
 		})
 	}
 }

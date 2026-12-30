@@ -22,11 +22,13 @@ package config_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/audit/sink"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	// The built-in sink types, which the check of a sink reads.
@@ -411,6 +413,75 @@ func (s *SinksPublicTestSuite) TestSinkKeys() {
 			s.Require().True(ok)
 			s.Contains(k.Doc, tt.want)
 			s.Empty(k.Env)
+		})
+	}
+}
+
+func (s *SinksPublicTestSuite) TestSinkTypeKeys() {
+	typeOf := func(name string) sink.Type {
+		t, err := sink.TypeOf(name)
+		s.Require().NoError(err)
+
+		return t
+	}
+	tests := []struct {
+		name string
+		typ  sink.Type
+		// validateFunc gets each key of the type by its name, without the
+		// Go type that a Key keeps.
+		validateFunc func(map[string]config.Key)
+	}{
+		{
+			name: "when a key is required it has its rules and its doc, by its name in the block",
+			typ:  typeOf("webhook"),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Equal(config.Key{
+					Name:     "url",
+					Type:     "string",
+					Validate: "required,http_url",
+					Doc:      "The HTTPS URL that the webhook posts each batch to.",
+				}, keys["url"])
+			},
+		},
+		{
+			name: "when a key is a switch its default is false",
+			typ:  typeOf("syslog"),
+			validateFunc: func(keys map[string]config.Key) {
+				s.Equal(config.Key{
+					Name:    "tls.enabled",
+					Type:    "bool",
+					Default: false,
+					Doc:     "Connect with TLS. A URL that starts with https:// uses TLS without it.",
+				}, keys["tls.enabled"])
+			},
+		},
+		{
+			name: "when the config is not a struct the type has no keys",
+			typ:  sink.Type{Name: "acme.pointer", Config: reflect.TypeFor[*struct{}]()},
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
+			},
+		},
+		{
+			name: "when the type has no config it has no keys",
+			typ:  sink.Type{Name: "acme.none"},
+			validateFunc: func(keys map[string]config.Key) {
+				s.Empty(keys)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			keys := map[string]config.Key{}
+			for _, k := range config.SinkTypeKeys(tt.typ) {
+				keys[k.Name] = config.Key{
+					Name: k.Name, Type: k.Type, Default: k.Default,
+					Validate: k.Validate, Doc: k.Doc, Env: k.Env,
+				}
+			}
+
+			tt.validateFunc(keys)
 		})
 	}
 }

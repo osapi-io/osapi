@@ -536,6 +536,11 @@ func All() []TypeSpec {
 			JSON: "permissions",
 			Name: "Permissions",
 			Type: "[]string",
+		}, {
+			Doc:  "SendsAuditLog are its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller.",
+			JSON: "sends_audit_log",
+			Name: "SendsAuditLog",
+			Type: "[]string",
 		}},
 		Name: "ExtensionPowers",
 	}, {

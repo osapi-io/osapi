@@ -73,6 +73,12 @@ export interface ExtensionPowers {
      */
   runs_as_root?: string[];
   /**
+     * Its sink types of the audit log. A sink of such a type sends each entry of the audit log off the controller, to the receiver of its config block.
+     * @maxItems 64
+     * @items.maxLength 512
+     */
+  sends_audit_log?: string[];
+  /**
      * The paths that it writes, as path.Match patterns.
      * @maxItems 64
      * @items.maxLength 512

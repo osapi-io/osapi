@@ -97,10 +97,9 @@ func Get(
 	case types.ExtensionEndpoint:
 		out.Powers = groupPowers(endpoint.Lookup(it.Name))
 	case types.ExtensionSink:
-		// A sink type has no DSL command: the config of a sink describes it.
-		out.More = append(out.More, Step{Step: "osapi config get --key controller.audit.sinks"})
-
-		return out, nil
+		// A sink of the type sends the audit log off the controller, so the
+		// approval shows it.
+		out.Powers = types.ExtensionPowers{SendsAuditLog: []string{it.Name}}
 	}
 	out.More = append([]Step{{Step: dsl + " get --name " + it.Name}}, out.More...)
 
@@ -214,7 +213,7 @@ func sortedPowers(
 	for _, l := range []*[]string{
 		&p.ReadsFiles, &p.Writes, &p.Runs, &p.RunsAsRoot, &p.Capabilities,
 		&p.Relaxes, &p.Groups, &p.PrivilegedSteps, &p.RootEquivalent, &p.Confined, &p.Routes,
-		&p.Permissions,
+		&p.Permissions, &p.SendsAuditLog,
 	} {
 		*l = slices.Compact(slices.Sorted(slices.Values(*l)))
 	}

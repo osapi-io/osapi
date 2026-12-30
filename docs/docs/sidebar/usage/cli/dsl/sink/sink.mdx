@@ -1,0 +1,15 @@
+# Sink
+
+List, describe and validate the sink types of the audit log, and print their
+DSL.
+
+A sink type is a receiver that the controller pushes each audit entry to, such
+as a webhook, a syslog server or an OTLP log receiver. A sink of
+controller.audit.sinks names its type and has the config block of the type.
+These commands read the types in the binary: the built-in types and those of
+each extension. Thus they need no config file and no controller.
+`osapi client audit sink list` shows the sinks that a controller runs.
+
+import DocCardList from '@theme/DocCardList';
+
+<DocCardList />

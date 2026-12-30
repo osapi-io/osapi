@@ -766,6 +766,7 @@ schema ExtensionPowers.root_equivalent = [string]
 schema ExtensionPowers.routes = [string]
 schema ExtensionPowers.runs = [string]
 schema ExtensionPowers.runs_as_root = [string]
+schema ExtensionPowers.sends_audit_log = [string]
 schema ExtensionPowers.writes = [string]
 schema FIPSMode = string(off|on|only)
 schema FIPSStats.approved! = integer
