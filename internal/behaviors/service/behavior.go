@@ -344,6 +344,16 @@ var Behavior = behavior.Register(behavior.Define(
 				Name:    "app",
 				Content: strings.Replace(slicedText, "osapi.slice", "osapi-work.slice", 1),
 			}, "no_osapi_slice").
+		Fails("A unit file with the specifier %p in Slice=, which is osapi-app.slice",
+			CreateInput{
+				Name:    "app",
+				Content: strings.Replace(slicedText, "osapi.slice", "%p.slice", 1),
+			}, "no_osapi_slice").
+		Fails("A unit file with the specifier %N in Slice=, which is osapi-app.slice",
+			CreateInput{
+				Name:    "app",
+				Content: strings.Replace(slicedText, "osapi.slice", "%N.slice", 1),
+			}, "no_osapi_slice").
 		Fails("An object in osapi.slice, which the host refuses",
 			CreateInput{Name: "app", Object: "sliced.service"}, "no_osapi_slice",
 			behavior.Stored("sliced.service", slicedText, types.ContentRaw)).

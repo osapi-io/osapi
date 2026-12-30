@@ -884,7 +884,8 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	tagNoOsapiSlice: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("names Slice=%s: a unit that osapi deploys runs outside osapi.slice "+
-			"and the slices whose names start with osapi-, which only osapi install writes",
+			"and the slices whose names start with osapi-, which only osapi install writes, "+
+			"and names no specifier, which can expand to one",
 			initsys.OsapiSlice(fmt.Sprint(fe.Value())))
 	},
 	"limit_reserve": func(_ context.Context, fe validator.FieldError) string {

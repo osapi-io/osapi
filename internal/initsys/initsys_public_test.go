@@ -62,6 +62,16 @@ func (s *InitsysPublicTestSuite) TestOsapiSlice() {
 			validateFunc: func(slice string) { s.Equal(initsys.WorkSlice, slice) },
 		},
 		{
+			name:         "when a unit names a slice with the specifier of its prefix, it is the slice",
+			unit:         "[Service]\nSlice=%p.slice\n",
+			validateFunc: func(slice string) { s.Equal("%p.slice", slice) },
+		},
+		{
+			name:         "when a unit names a slice with the specifier of its name, it is the slice",
+			unit:         "[Service]\nSlice=%N.slice\n",
+			validateFunc: func(slice string) { s.Equal("%N.slice", slice) },
+		},
+		{
 			name:         "when a unit names a slice of its own, it is none",
 			unit:         "[Service]\nSlice=app.slice\n",
 			validateFunc: func(slice string) { s.Empty(slice) },

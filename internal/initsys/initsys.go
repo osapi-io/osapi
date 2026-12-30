@@ -87,9 +87,11 @@ const (
 const SliceLine = "Slice=" + Slice
 
 // OsapiSlice is the slice of osapi that a Slice= line of unit names: Slice,
-// or a slice whose name starts with osapi-, such as WorkSlice. It is ""
-// when unit names none. Only a unit of osapi runs in one: a workload that a
-// behavior deploys runs outside them, with its own limits (ADR 0060).
+// a slice whose name starts with osapi-, such as WorkSlice, or a value with
+// a specifier, such as %p.slice. systemd expands a specifier, and the units
+// of a behavior have names that start with osapi-, so it can name one. It
+// is "" when unit names none. Only a unit of osapi runs in one: a workload
+// that a behavior deploys runs outside them, with its own limits (ADR 0060).
 func OsapiSlice(
 	unit string,
 ) string {
@@ -97,7 +99,7 @@ func OsapiSlice(
 		key, value, ok := strings.Cut(line, "=")
 		value = strings.TrimSpace(value)
 		if ok && strings.TrimSpace(key) == "Slice" &&
-			(value == Slice || strings.HasPrefix(value, "osapi-")) {
+			(value == Slice || strings.HasPrefix(value, "osapi-") || strings.Contains(value, "%")) {
 			return value
 		}
 	}

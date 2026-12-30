@@ -1197,6 +1197,26 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a unit file with the specifier %p in Slice=, which is osapi-app.slice, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service",
+				Body:   `{"name":"app","content":"[Service]\nExecStart=/bin/sleep infinity\nSlice=%p.slice\n"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a unit file with the specifier %N in Slice=, which is osapi-app.slice, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/service",
+				Body:   `{"name":"app","content":"[Service]\nExecStart=/bin/sleep infinity\nSlice=%N.slice\n"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an object and content, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,

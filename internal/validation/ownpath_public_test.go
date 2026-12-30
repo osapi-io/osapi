@@ -161,8 +161,15 @@ func (s *OwnpathPublicTestSuite) TestInProcess() {
 			name: "when a request gives a unit file in osapi.slice, it is refused",
 			ctx:  context.Background(), in: "[Service]\nSlice=osapi.slice\n", tag: "no_osapi_slice",
 			want: "names Slice=osapi.slice: a unit that osapi deploys runs outside osapi.slice " +
-				"and the slices whose names start with osapi-, which only osapi install writes " +
-				"(rule no_osapi_slice)",
+				"and the slices whose names start with osapi-, which only osapi install writes, " +
+				"and names no specifier, which can expand to one (rule no_osapi_slice)",
+		},
+		{
+			name: "when a request gives a unit file with a specifier in Slice=, it is refused",
+			ctx:  context.Background(), in: "[Service]\nSlice=%p.slice\n", tag: "no_osapi_slice",
+			want: "names Slice=%p.slice: a unit that osapi deploys runs outside osapi.slice " +
+				"and the slices whose names start with osapi-, which only osapi install writes, " +
+				"and names no specifier, which can expand to one (rule no_osapi_slice)",
 		},
 		{
 			name: "when a request gives a unit file in a slice of its own, it passes",
