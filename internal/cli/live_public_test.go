@@ -1,0 +1,274 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cli_test
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/internal/cli/command"
+)
+
+type LivePublicTestSuite struct {
+	suite.Suite
+}
+
+// clock is a clock that starts at 09:00 UTC on 30 December 2026 and moves
+// one second at each read, so the times of the events are the same each run.
+func clock() func() time.Time {
+	at := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+
+	return func() time.Time {
+		at = at.Add(time.Second)
+
+		return at
+	}
+}
+
+// rollout is the events of osapi cluster apply with a rollout of three
+// hosts: the host of the controller updates over SSH, and the reconciler
+// updates the two hosts of the plan in their batch. One fails, one is held,
+// and the rollout waits at the gate of its second batch.
+func rollout(
+	l *cli.Live,
+) {
+	hosts := []string{"192.0.2.10", "192.0.2.11", "192.0.2.12"}
+	l.Start("check", 0)
+	l.Start("connect", 3)
+	for _, h := range hosts {
+		l.Host(h, "connected", "")
+	}
+	l.Start("install", 3)
+	l.Host(hosts[0], "running", "")
+	l.Host(hosts[0], "updated", "")
+	l.Host(hosts[1], "planned", "")
+	l.Host(hosts[2], "planned", "")
+	l.Start("spec", 0)
+	l.Start("wait", 3)
+	l.Rollout("running", 1, 3, "")
+	for _, h := range hosts {
+		l.Host(h, "waiting", "")
+	}
+	// The same state again sends no event.
+	l.Host(hosts[0], "waiting", "")
+	l.Host(hosts[0], "done", "")
+	l.Host(hosts[1], "failed", "install update exited 1: the unit did not start")
+	l.Host(
+		hosts[2],
+		"held",
+		"the registry had no admitted agent for it one minute after its batch started",
+	)
+	l.Rollout("waiting", 2, 3, "7-2")
+	l.Rollout("waiting", 2, 3, "7-2")
+	l.End(nil)
+}
+
+// many is a wait of 12 hosts, of which 8 are late.
+func many(
+	l *cli.Live,
+) {
+	l.Start("wait", 12)
+	for i := range 12 {
+		h := fmt.Sprintf("192.0.2.%d", 20+i)
+		if i < 8 {
+			l.Host(h, "late", "the registry has no admitted agent for it")
+		} else {
+			l.Host(h, "done", "")
+		}
+	}
+	l.End(command.Fail())
+}
+
+func (suite *LivePublicTestSuite) TestLive() {
+	tests := []struct {
+		name   string
+		form   string
+		width  int
+		height int
+		events func(*cli.Live)
+	}{
+		{
+			name: "the board of a rollout", form: "board", width: 100, height: 40,
+			events: rollout,
+		},
+		{
+			name: "the plain lines of a rollout", form: "lines",
+			events: rollout,
+		},
+		{
+			name: "the json events of a rollout", form: "json",
+			events: rollout,
+		},
+		{
+			name: "a board on a narrow terminal", form: "board", width: 30, height: 40,
+			events: rollout,
+		},
+		{
+			name: "a board on a short terminal", form: "board", width: 100, height: 12,
+			events: many,
+		},
+		{
+			name:   "a board on a terminal too short for one host",
+			form:   "board",
+			width:  100,
+			height: 6,
+			events: many,
+		},
+		{
+			name:   "a long reason is cut to the width of the terminal",
+			form:   "board",
+			width:  60,
+			height: 40,
+			events: func(l *cli.Live) {
+				l.Start("wait", 1)
+				l.Host(
+					"192.0.2.11",
+					"failed",
+					"install update exited 1: the unit osapi-agent.service did not start",
+				)
+				l.End(command.Fail())
+			},
+		},
+		{
+			name:   "a host whose name is too wide for the board",
+			form:   "board",
+			width:  40,
+			height: 40,
+			events: func(l *cli.Live) {
+				l.Start("wait", 1)
+				l.Host("a-host-with-a-long-name.fleet.example.com", "failed", "boom")
+				l.End(command.Fail())
+			},
+		},
+		{
+			name: "a phase that failed", form: "board", width: 100, height: 40,
+			events: func(l *cli.Live) {
+				l.Start("check", 0)
+				l.Start("connect", 2)
+				l.Host("192.0.2.10", "connected", "")
+				l.End(errors.New("dial 192.0.2.11: connection refused"))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			got := cli.Capture(func() {
+				tt.events(
+					cli.ExportNewLive(
+						os.Stdout,
+						"Cluster apply",
+						tt.form,
+						tt.width,
+						tt.height,
+						clock(),
+					),
+				)
+			})
+			path := filepath.Join("testdata", "golden", "live", filepath.Clean(tt.name)+".ansi")
+
+			if *update {
+				suite.Require().NoError(os.MkdirAll(filepath.Dir(path), 0o755))
+				suite.Require().NoError(os.WriteFile(path, []byte(got), 0o644))
+
+				return
+			}
+
+			want, err := os.ReadFile(path)
+			suite.Require().NoError(err)
+			suite.Equal(string(want), got)
+		})
+	}
+}
+
+func (suite *LivePublicTestSuite) TestNewLive() {
+	// send sends a phase, a host and a rollout to l.
+	send := func(l *cli.Live) {
+		l.Start("check", 0)
+		l.Host("192.0.2.10", "connected", "")
+		l.Rollout("running", 1, 1, "")
+		l.End(nil)
+	}
+	tests := []struct {
+		name string
+		// run makes a live view, sends to it, and is what it printed.
+		run  func() string
+		want string
+	}{
+		{
+			name: "json prints each event as one object on its own line",
+			run: func() string {
+				var b bytes.Buffer
+				send(cli.NewLive(&b, "Cluster apply", true))
+
+				return b.String()
+			},
+			want: `"event":"phase","time":`,
+		},
+		{
+			name: "a writer that is not a terminal gets the plain lines",
+			run: func() string {
+				var b bytes.Buffer
+				send(cli.NewLive(&b, "Cluster apply", false))
+
+				return b.String()
+			},
+			want: "check: running\ncheck: 192.0.2.10 connected\n",
+		},
+		{
+			name: "a terminal with color gets the board, which it draws again in place",
+			run: func() string {
+				cli.SetTerminal(80, 24)
+				defer cli.ResetTerminal()
+
+				return cli.Capture(func() { send(cli.NewLive(os.Stdout, "Cluster apply", false)) })
+			},
+			want: "\x1b[3A\x1b[J\n",
+		},
+		{
+			name: "a nil view shows nothing",
+			run: func() string {
+				var l *cli.Live
+				send(l)
+
+				return ""
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			suite.Contains(tt.run(), tt.want)
+		})
+	}
+}
+
+func TestLivePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(LivePublicTestSuite))
+}

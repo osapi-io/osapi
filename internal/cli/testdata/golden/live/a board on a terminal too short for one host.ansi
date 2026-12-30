@@ -1,0 +1,16 @@
+
+[1;38;2;0;213;255mCluster apply:[0m
+  [1mwait[0m  [38;2;103;234;147mrunning[0m  0 of 12 hosts
+wait: 192.0.2.20 late: the registry has no admitted agent for it
+wait: 192.0.2.21 late: the registry has no admitted agent for it
+wait: 192.0.2.22 late: the registry has no admitted agent for it
+wait: 192.0.2.23 late: the registry has no admitted agent for it
+wait: 192.0.2.24 late: the registry has no admitted agent for it
+wait: 192.0.2.25 late: the registry has no admitted agent for it
+wait: 192.0.2.26 late: the registry has no admitted agent for it
+wait: 192.0.2.27 late: the registry has no admitted agent for it
+wait: 192.0.2.28 done
+wait: 192.0.2.29 done
+wait: 192.0.2.30 done
+wait: 192.0.2.31 done
+wait: failed
