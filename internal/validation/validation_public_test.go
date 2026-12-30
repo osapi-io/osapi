@@ -943,11 +943,26 @@ func (s *ValidationPublicTestSuite) TestLimits() {
 			},
 		},
 		{
-			name: "when the memory is too large for bytes, it counts as 0",
-			in:   limits{Memory: "99999999999T", MemoryReservation: "1K"},
+			name: "when the memory is too large for bytes, it is a size error",
+			in:   limits{Memory: "99999999T"},
 			validateFunc: func(msg string, ok bool) {
 				s.False(ok)
-				s.Contains(msg, "is more than the memory")
+				s.Contains(msg, `"99999999T" is not a size`)
+			},
+		},
+		{
+			name: "when the memory is 2^63 bytes, it is a size error",
+			in:   limits{Memory: "8388608T"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"8388608T" is not a size`)
+			},
+		},
+		{
+			name: "when the memory is under 2^63 bytes, it passes",
+			in:   limits{Memory: "8388607T"},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
 			},
 		},
 		{

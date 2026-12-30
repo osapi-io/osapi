@@ -420,9 +420,11 @@ func init() {
 	}))
 
 	// limit_size validates a size of a limit of a workload, such as 512M;
-	// limitSizePattern says what it permits.
+	// limitSizePattern says what it permits, and the size is under 2^63
+	// bytes: systemd ignores a MemoryMax= that it cannot parse, and the
+	// workload then runs with no limit.
 	register(instance.RegisterValidation("limit_size", func(fl validator.FieldLevel) bool {
-		return limitSizePattern.MatchString(fl.Field().String())
+		return sizeBytes(fl.Field().String()) > 0
 	}))
 
 	// limit_cpus validates a count of CPUs of a limit of a workload, such as
@@ -1565,7 +1567,7 @@ func sizeBytes(
 	}
 	shift := strings.Index("KMGT", s[len(s)-1:]) + 1
 	n, err := strconv.ParseUint(strings.TrimRight(s, "KMGT"), 10, 64)
-	if err != nil || n > (1<<63)>>(10*shift) {
+	if err != nil || n >= (1<<63)>>(10*shift) {
 		return 0
 	}
 
