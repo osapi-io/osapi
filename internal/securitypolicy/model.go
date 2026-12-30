@@ -139,10 +139,17 @@ var programNeeds = map[string][]Rule{
 		{Access: Run, Target: "dpkg"},
 		{Access: Write, Target: "/tmp"},
 	},
-	"chronyc":    {{Access: Network, Target: "unix"}},
+	// chronyc asks chronyd on its UDP port of localhost, then on its socket.
+	"chronyc": {
+		{Access: Network, Target: "udp"},
+		{Access: Network, Target: "unix"},
+	},
 	"df":         {{Access: Statfs, Target: "/"}},
 	"dpkg":       {{Access: Read, Target: "/etc/dpkg"}},
 	"dpkg-query": {{Access: Read, Target: "/var/lib/dpkg"}},
+	// ethtool asks the kernel with an ioctl on an inet datagram socket when
+	// its netlink does not have the request.
+	"ethtool": {{Access: Network, Target: "udp"}},
 	// getent asks systemd for the users and the groups that it makes.
 	"getent":      {{Access: Connect, Target: "/run/systemd/userdb"}},
 	"hostnamectl": {{Access: Bus, Target: "org.freedesktop.hostname1"}},
@@ -203,14 +210,27 @@ var programNeeds = map[string][]Rule{
 		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
 		{Access: Lock, Target: "/var/lib/rpm"},
 	},
-	"systemctl": {{Access: Bus, Target: "org.freedesktop.systemd1"}},
+	// systemctl and timedatectl, as each program of systemd, compare the
+	// namespaces of their process and of PID 1, and read the type of the
+	// filesystem of the cgroups.
+	"systemctl": {
+		{Access: Bus, Target: "org.freedesktop.systemd1"},
+		{Access: Read, Target: "/proc/1/ns"},
+		{Access: Read, Target: "/proc/self/ns"},
+		{Access: Statfs, Target: "/"},
+	},
 	// systemd-detect-virt compares the namespaces of the agent and of PID 1.
 	"systemd-detect-virt": {
 		{Access: Read, Target: "/proc/1/ns"},
 		{Access: Read, Target: "/proc/self/ns"},
 		{Access: Read, Target: "/sys/devices/virtual/dmi"},
 	},
-	"timedatectl": {{Access: Bus, Target: "org.freedesktop.timedate1"}},
+	"timedatectl": {
+		{Access: Bus, Target: "org.freedesktop.timedate1"},
+		{Access: Read, Target: "/proc/1/ns"},
+		{Access: Read, Target: "/proc/self/ns"},
+		{Access: Statfs, Target: "/"},
+	},
 	// zypper reads its cache and the database of rpm, the free space of
 	// each filesystem, and asks NetworkManager whether the host is online.
 	// It runs gpg on the keys of the rpm database, in a keyring in the

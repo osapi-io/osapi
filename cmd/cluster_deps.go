@@ -117,7 +117,7 @@ func clusterDeps() cluster.Deps {
 	return cluster.Deps{
 		FS:       appFs,
 		File:     file,
-		Audit:    cluster.Keep(appFs, file),
+		Audit:    cluster.Keep(appFs),
 		Hostname: os.Hostname,
 		Home:     home,
 		Dial: func(

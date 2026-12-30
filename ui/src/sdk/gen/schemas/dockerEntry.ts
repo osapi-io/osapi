@@ -29,7 +29,7 @@ export interface DockerEntry {
   name?: string;
   /** The networks, with the container's address and gateway on each */
   networks?: string[];
-  /** Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped */
+  /** Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have */
   oom_killed?: boolean;
   /** The published ports, host:port->container port */
   ports?: string[];

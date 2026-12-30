@@ -173,9 +173,12 @@ func containerLimitsScenario() scenario {
 				},
 			},
 			{
+				// The kernel stops tail, and the shell keeps the container:
+				// docker misses about half of the OOM kills of the main
+				// process, as the container stops before docker reads the kill.
 				name: "make a container that uses more memory than its limit",
 				cli: dockerOf(oom, "create", "--image", "alpine:3.20",
-					"--command", "tail", "--command", "/dev/zero",
+					"--command", "sh", "--command=-c", "--command", "tail /dev/zero; sleep 300",
 					"--auto-start", "--limits-memory", "16M"),
 				checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
 			},
@@ -199,7 +202,7 @@ func containerLimitsScenario() scenario {
 				checks: []check{{path: "", op: "contains", want: "container " + oom}},
 			},
 			{
-				name:   "delete the container that the kernel stopped",
+				name:   "delete the container of the OOM kill",
 				cli:    dockerOf(oom, "delete"),
 				checks: []check{{path: "results[0].status", op: "==", want: "ok"}},
 			},
@@ -220,7 +223,7 @@ func containerLimitsScenario() scenario {
 		cleanup: []step{
 			{name: "stop the container", cli: docker("stop")},
 			{name: "delete the container", cli: docker("delete")},
-			{name: "delete the container that the kernel stopped", cli: dockerOf(oom, "delete")},
+			{name: "delete the container of the OOM kill", cli: dockerOf(oom, "delete")},
 		},
 	}
 }

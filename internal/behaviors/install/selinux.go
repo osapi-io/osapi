@@ -23,12 +23,16 @@ package install
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
@@ -79,7 +83,9 @@ var stageDir = filepath.Join(filepath.Dir(PolicyFile), "selinux-load")
 // that systemd makes the units of the root broker. It loads the module
 // when PolicyFile differs from it or the store does not have it. It writes
 // PolicyFile only after semodule loaded the module, so a load that fails
-// is tried again at the next install.
+// is tried again at the next install. The module is the state of root and
+// is longer than the content of a step of managedfile, 48 KiB, so the
+// install writes it itself, as it writes the staged copy.
 func (r *run) selinux(
 	ctx context.Context,
 ) error {
@@ -95,15 +101,19 @@ func (r *run) selinux(
 		return err
 	}
 	cur, err := r.l.fs.ReadFile(PolicyFile)
-	load := err != nil || !bytes.Equal(cur, []byte(text)) || !loaded
+	same := err == nil && bytes.Equal(cur, []byte(text))
+	load := !same || !loaded
 	if load {
 		if err := r.l.load(ctx, []byte(text)); err != nil {
 			return err
 		}
 	}
-	if _, err := r.file(ctx, policyItem(text)); err != nil {
-		return err
+	if !same {
+		if err := atomicfile.Write(ctx, r.l.fs, PolicyFile, []byte(text), 0o644); err != nil {
+			return fmt.Errorf("write %s: %w", PolicyFile, err)
+		}
 	}
+	r.step(file.Behavior.Name(), methodUpdate, PolicyFile, !same)
 	r.step("selinux", methodUpdate, securitypolicy.Module, load)
 
 	return nil
@@ -180,6 +190,11 @@ func (r *run) unselinux(
 		}
 	}
 	r.step("selinux", methodDelete, securitypolicy.Module, loaded)
+	err = atomicfile.Remove(ctx, r.l.fs, PolicyFile)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", PolicyFile, err)
+	}
+	r.step(file.Behavior.Name(), methodDelete, PolicyFile, err == nil)
 
-	return r.removeFile(ctx, PolicyFile)
+	return nil
 }

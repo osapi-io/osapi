@@ -1061,7 +1061,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		{
 			name: "when the run is done, the controller gets the entry of the run, and no entry stays",
 			edit: func(d *cluster.Deps) {
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				apply = *d
 			},
@@ -1076,7 +1076,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			name: "when the controller does not take the entry of the run, it stays in the file",
 			api:  func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
 			edit: func(d *cluster.Deps) {
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				apply = *d
 			},
@@ -1090,13 +1090,33 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when the osapi config file is in /etc/osapi, the entry stays beside the cluster file",
+			api:  func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
+			edit: func(d *cluster.Deps) {
+				// A user that is not root cannot write /etc/osapi: this one has no
+				// such directory.
+				d.File = func() string { return config.DefaultFile }
+				d.Audit = cluster.Keep(d.FS)
+				d.Hostname = func() (string, error) { return "laptop", nil }
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, rerr := apply.FS.ReadFile("/home/alice/osapi-cluster.audit")
+				s.Require().NoError(rerr)
+				s.Contains(string(data), `"action":"cluster.apply"`)
+				_, serr := apply.FS.Stat("/etc/osapi/osapi-cluster.audit")
+				s.Error(serr)
+			},
+		},
+		{
 			name: "when the join of an agent fails after the run made its tokens, the kept entry has no token",
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"--join -": {Code: 1, Stderr: []byte("the join failed")},
 			}}},
 			api: func(a *controllerAPI) { a.status["POST audit"] = http.StatusServiceUnavailable },
 			edit: func(d *cluster.Deps) {
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				apply = *d
 			},
@@ -4693,7 +4713,7 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: {client: {"+
 					"url: https://ops.example.com, tls: {fingerprint: \""+s.api.fingerprint+"\"}, "+
 					"security: {bearer_token: "+oldToken+"}}}\n"), 0o600))
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				dial := d.Dial
 				d.Dial = func(
@@ -4717,7 +4737,7 @@ func (s *MethodsPublicTestSuite) TestReset() {
 		{
 			name: "when no controller answers, the entry of the reset stays in the file",
 			edit: func(d *cluster.Deps) {
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				resetFS = d.FS
 			},
@@ -4737,7 +4757,7 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: {client: {"+
 					"url: https://ops.example.com, tls: {fingerprint: \""+s.api.fingerprint+"\"}, "+
 					"security: {bearer_token: "+oldToken+"}}}\n"), 0o600))
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				resetFS = d.FS
 			},
@@ -4754,7 +4774,7 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				"uninstall": {Code: 1, Stderr: []byte("run it as root")},
 			}}},
 			edit: func(d *cluster.Deps) {
-				d.Audit = cluster.Keep(d.FS, d.File)
+				d.Audit = cluster.Keep(d.FS)
 				d.Hostname = func() (string, error) { return "laptop", nil }
 				resetFS = d.FS
 			},

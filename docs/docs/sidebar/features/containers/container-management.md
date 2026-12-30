@@ -79,8 +79,11 @@ them to `docker create`:
 A weight is from 1 to 10000, as for a unit of systemd. docker takes the weights
 of cgroup v1, so a weight of 100 is 1024 CPU shares and a blkio weight of 500.
 `list` and `get` show the limits of each container from `docker inspect`, also
-of a container that osapi did not create. `oom_killed` is true when the kernel
-stopped the container because it used more memory than it can have.
+of a container that osapi did not create. `oom_killed` is true when docker
+recorded an OOM kill in the container since its last start: the kernel stopped a
+process of the container because the container used more memory than it can
+have. When the kernel stops the main process, the container stops at once, and
+docker can miss the kill. `oom_killed` is then false.
 
 ## Configuration
 

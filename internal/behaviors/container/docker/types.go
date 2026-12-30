@@ -78,16 +78,16 @@ type Entry struct {
 	ID        string       `json:"id"                  doc:"The container's full ID"`
 	Name      string       `json:"name"                doc:"The container's name"`
 	Image     string       `json:"image"               doc:"The image it runs"`
-	State     string       `json:"state"               doc:"running, exited, created, paused or restarting"                                                                          render:"status"`
-	Summary   string       `json:"summary,omitempty"   doc:"What docker says of its state, such as Up 2 minutes"                                                                                     table:"-"`
-	Created   string       `json:"created,omitempty"   doc:"When it was created, RFC 3339"                                                                                           render:"time"`
-	Health    string       `json:"health,omitempty"    doc:"The state of its health check: healthy, unhealthy or starting; empty without one"                                                        table:"-"`
-	Ports     []string     `json:"ports,omitempty"     doc:"The published ports, host:port->container port"                                                                                          table:"-"`
-	Mounts    []string     `json:"mounts,omitempty"    doc:"The mounts, source:destination, with :ro when read only"                                                                                 table:"-"`
-	Networks  []string     `json:"networks,omitempty"  doc:"The networks, with the container's address and gateway on each"                                                                          table:"-"`
-	EnvNames  []string     `json:"env_names,omitempty" doc:"The names of its environment variables; osapi never reads their values"                                                                  table:"-"`
-	Limits    types.Limits `json:"limits"              doc:"Its resource limits, from the HostConfig of docker inspect"                                                                              table:"-"`
-	OOMKilled bool         `json:"oom_killed"          doc:"Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped"                 table:"-"`
+	State     string       `json:"state"               doc:"running, exited, created, paused or restarting"                                                                                                  render:"status"`
+	Summary   string       `json:"summary,omitempty"   doc:"What docker says of its state, such as Up 2 minutes"                                                                                                             table:"-"`
+	Created   string       `json:"created,omitempty"   doc:"When it was created, RFC 3339"                                                                                                                   render:"time"`
+	Health    string       `json:"health,omitempty"    doc:"The state of its health check: healthy, unhealthy or starting; empty without one"                                                                                table:"-"`
+	Ports     []string     `json:"ports,omitempty"     doc:"The published ports, host:port->container port"                                                                                                                  table:"-"`
+	Mounts    []string     `json:"mounts,omitempty"    doc:"The mounts, source:destination, with :ro when read only"                                                                                                         table:"-"`
+	Networks  []string     `json:"networks,omitempty"  doc:"The networks, with the container's address and gateway on each"                                                                                                  table:"-"`
+	EnvNames  []string     `json:"env_names,omitempty" doc:"The names of its environment variables; osapi never reads their values"                                                                                          table:"-"`
+	Limits    types.Limits `json:"limits"              doc:"Its resource limits, from the HostConfig of docker inspect"                                                                                                      table:"-"`
+	OOMKilled bool         `json:"oom_killed"          doc:"Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have"                 table:"-"`
 }
 
 // Result is the output of create, delete, start and stop.

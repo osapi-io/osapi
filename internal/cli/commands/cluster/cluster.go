@@ -103,7 +103,7 @@ var Group = command.Register(command.Define(
 			"reconciler is paused or ended the work on each late host, when the rollout\n"+
 			"stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that\n"+
 			"the error names. The run keeps its audit entry, cluster.apply, in\n"+
-			"osapi-cluster.audit beside the osapi config file, and gives it to the\n"+
+			"osapi-cluster.audit beside the cluster file, and gives it to the\n"+
 			"controller at the end.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
@@ -196,7 +196,7 @@ var Group = command.Register(command.Define(
 			"admission there.\n"+
 			"Before it removes a host, it gives the audit entry cluster.reset to the\n"+
 			"controller of osapi.yaml beside the cluster file, when it answers. Else\n"+
-			"the entry stays in osapi-cluster.audit beside the osapi config file.\n"+
+			"the entry stays in osapi-cluster.audit beside the cluster file.\n"+
 			"When the reset of a host fails, it gives a second cluster.reset, with\n"+
 			"the code 500 and the error, in the same way.").
 		Example("--file osapi-cluster.yaml").

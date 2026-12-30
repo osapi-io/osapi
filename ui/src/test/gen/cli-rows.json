@@ -3715,7 +3715,7 @@
         {
           "name": "oom_killed",
           "label": "Oom killed",
-          "doc": "Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped",
+          "doc": "Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have",
           "kind": "value"
         }
       ],
@@ -4010,7 +4010,7 @@
         {
           "name": "oom_killed",
           "label": "Oom killed",
-          "doc": "Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped",
+          "doc": "Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have",
           "kind": "value"
         }
       ],

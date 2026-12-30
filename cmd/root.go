@@ -59,6 +59,8 @@ var (
 		"osapi controller role": true,
 		"osapi skill":           true,
 		"osapi sdk":             true,
+		// The parts of an extension are the spec of this binary.
+		"osapi extension spec": true,
 	}
 
 	// optionalConfigCmds are the commands, by their path, that run on the

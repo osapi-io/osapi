@@ -254,7 +254,9 @@ func (p served) Plan(
 	ctx context.Context,
 	in GetInput,
 ) (Result, error) {
-	if !in.NATSAuth.IsZero() {
+	// As for Install: through the step, the credentials would not reach the
+	// plan of the TLS keys of a config that the host has.
+	if !in.NATSAuth.IsZero() || len(in.Credentials) > 0 {
 		l, err := p.direct(stepPlan)
 		if err != nil {
 			return Result{}, err

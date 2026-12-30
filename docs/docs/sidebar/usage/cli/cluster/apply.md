@@ -74,8 +74,8 @@ The run exits 1 when a host is late after 5 minutes with no progress, when the
 reconciler is paused or ended the work on each late host, when the rollout
 stopped, or when an agent is not Ready after --wait-timeout. Fix the cause that
 the error names. The run keeps its audit entry, cluster.apply, in
-osapi-cluster.audit beside the osapi config file, and gives it to the controller
-at the end.
+osapi-cluster.audit beside the cluster file, and gives it to the controller at
+the end.
 
 ```bash
 osapi cluster apply [flags]

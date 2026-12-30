@@ -26,6 +26,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/suite"
@@ -163,6 +164,17 @@ func (s *MethodsPublicTestSuite) TestGet() {
 
 	// A behavior registered after a Get is in the
 	// next catalog.
+	// An example runs on a fake host, whose clock moves at once when a
+	// provider waits. On the clock of the system, the examples of service
+	// and install waited 10 s, and the first read of the catalog timed out.
+	s.Run("when it runs the examples of each behavior, it answers in less than 5 s", func() {
+		catalog.ResetChains()
+		start := time.Now()
+		_, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
+		s.Require().NoError(err)
+		s.Less(time.Since(start), 5*time.Second)
+	})
+
 	s.Run("when a behavior is registered later it lists it", func() {
 		catalog.SetChains(behaviortest.Chains)
 		before, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})

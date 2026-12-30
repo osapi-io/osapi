@@ -394,10 +394,12 @@ to the policy, so that the two policies get it.
 ### The policy of a call
 
 The policy also has a domain and a profile for the unit of each declared call.
-The broker starts the unit in them, with `SELinuxContext=-` and
-`AppArmorProfile=-`, as the unit of the agent does. Thus the kernel limits a
-call a second time, under the [sandbox of its unit](#the-sandbox-of-a-call).
-Each name has the behavior that declares the call and the program, such as
+The broker starts the unit in them, with `SELinuxContext=` and
+`AppArmorProfile=-`. For a transient unit, systemd takes the SELinux context
+with no `-`: a host with no SELinux does not use it, and the install loads the
+domain on a host with SELinux. Thus the kernel limits a call a second time,
+under the [sandbox of its unit](#the-sandbox-of-a-call). Each name has the
+behavior that declares the call and the program, such as
 `osapi_call_ntp_systemctl_t` and `osapi-call-ntp-systemctl`. The calls of one
 behavior that run one program share them.
 

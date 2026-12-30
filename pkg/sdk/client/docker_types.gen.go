@@ -40,8 +40,8 @@ type DockerEntry struct {
 	// The networks, with the container's address and gateway on each.
 	Networks []string `json:"networks,omitempty"`
 
-	// Whether the kernel stopped it because it used more memory than it can have
-	// (an OOM kill), the last time that it stopped.
+	// Whether docker recorded an OOM kill in it since its last start: the kernel
+	// stopped a process of it because it used more memory than it can have.
 	OomKilled bool `json:"oom_killed,omitempty"`
 
 	// The published ports, host:port->container port.

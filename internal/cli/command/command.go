@@ -514,6 +514,33 @@ func Origin(
 	return g, ok
 }
 
+// CheckAttached is an error that names each command that AddCommands
+// added and that no attach put in a tree, or nil. An init that adds a
+// command after the attach of its kind ran loses the command with no
+// error: the binary checks it with wiring.Check, so osapi does not start.
+func CheckAttached() error {
+	var lost []string
+	for _, e := range registered {
+		_, local := e.group.(*LocalGroup)
+		for _, c := range e.cmds {
+			if _, ok := origins[c]; ok {
+				continue
+			}
+			words := append([]string{prefix(local)}, e.group.CommandPath()...)
+			if sub := c.Annotations[SubKey]; sub != "" {
+				words = append(words, sub)
+			}
+			lost = append(lost, strings.Join(append(words, c.Name()), " "))
+		}
+	}
+	if len(lost) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("%s: added after the attach, so in no tree: add each before it",
+		strings.Join(lost, ", "))
+}
+
 func child(
 	parent *cobra.Command,
 	name string,

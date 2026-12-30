@@ -22,10 +22,12 @@ package cmd
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/sdk"
 )
 
@@ -60,4 +62,48 @@ func (s *CommandsTestSuite) TestSDKDeps() {
 			tc.validateFunc(sdk.Validate(context.Background(), sdkDeps(), sdk.ValidateInput{}))
 		})
 	}
+}
+
+// TestAttach finds each command that an init of this package adds by hand
+// in the tree of the binary. An init that runs after the attach of
+// commands.go loses its commands, with no error.
+func (s *CommandsTestSuite) TestAttach() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when each init ran, each command that AddCommands added is in the tree",
+			validateFunc: func() {
+				s.NoError(command.CheckAttached())
+			},
+		},
+		{
+			name: "when the signer unit adopts the keys, controller signer adopt is in the tree",
+			validateFunc: func() {
+				s.inTree("controller signer adopt")
+			},
+		},
+		{
+			name: "when the agent runs privileged, agent privileged serve and run are in the tree",
+			validateFunc: func() {
+				s.inTree("agent privileged serve")
+				s.inTree("agent privileged run")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// inTree fails when the root does not resolve path to its last word.
+func (s *CommandsTestSuite) inTree(
+	path string,
+) {
+	words := strings.Fields(path)
+	found, rest, err := rootCmd.Find(words)
+	s.Require().NoError(err)
+	s.Empty(rest)
+	s.Equal(words[len(words)-1], found.Name())
 }

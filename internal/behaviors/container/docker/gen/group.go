@@ -38,7 +38,7 @@ type DockerEntry struct {
 	Networks  *[]string       `doc:"The networks, with the container's address and gateway on each" json:"networks,omitempty"`
 	EnvNames  *[]string       `doc:"The names of its environment variables; osapi never reads their values" json:"env_names,omitempty"`
 	Limits    *types.Limits   `doc:"Its resource limits, from the HostConfig of docker inspect" json:"limits,omitempty"`
-	OOMKilled *bool           `doc:"Whether the kernel stopped it because it used more memory than it can have (an OOM kill), the last time that it stopped" json:"oom_killed,omitempty"`
+	OOMKilled *bool           `doc:"Whether docker recorded an OOM kill in it since its last start: the kernel stopped a process of it because it used more memory than it can have" json:"oom_killed,omitempty"`
 	Truncated bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error     *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }

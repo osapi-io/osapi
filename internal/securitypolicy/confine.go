@@ -113,8 +113,11 @@ var rootNeeds = map[string][]Rule{
 	// ip changes and removes a link through netlink.
 	"ip": {{Access: Network, Target: "netlink-admin"}},
 	// netplan apply has udev read the links again, restarts
-	// systemd-networkd and has it read its config again.
+	// systemd-networkd and has it read its config again. It renames links
+	// and sets their state with ip.
 	"netplan": {
+		{Access: Run, Target: "ethtool"},
+		{Access: Run, Target: "ip"},
 		{Access: Run, Target: "systemctl"},
 		{Access: Run, Target: "udevadm"},
 		{Access: Manage, Target: "systemd"},
@@ -124,7 +127,14 @@ var rootNeeds = map[string][]Rule{
 		{Access: Connect, Target: "/run/systemd/private"},
 		{Access: Manage, Target: "systemd"},
 	},
-	"udevadm": {{Access: Connect, Target: "/run/udev/control"}},
+	// udevadm of a newer systemd, such as on Ubuntu 26.04, asks udev on its
+	// Varlink socket. Its net_setup_link sets a link through an inet
+	// datagram socket.
+	"udevadm": {
+		{Access: Connect, Target: "/run/udev/control"},
+		{Access: Connect, Target: "/run/udev/io.systemd.Udev"},
+		{Access: Network, Target: "udp"},
+	},
 }
 
 // relaxWrites are the trees that a setting of the sandbox opens for a write,

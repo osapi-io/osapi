@@ -231,7 +231,9 @@ type (
 		name string
 		host host
 		// executable, when set, replaces the path of the binary that runs.
-		executable   func() (string, error)
+		executable func() (string, error)
+		// spansFunc, when set, gets the spans that the uninstall ended.
+		spansFunc    func(spans []sdktrace.ReadOnlySpan)
 		in           install.DeleteInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -649,6 +651,10 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
 	// signs is a host whose NATS signs its credentials again at its start.
 	signs := memfs.New()
+	// module is a host that gets the SELinux module, which is longer than
+	// the content of a step of managedfile.
+	module := memfs.New()
+	longModule := strings.Repeat("(allow a b (file (read)))\n", 3000)
 	// big is a binary over the 1 MiB that the guard of a step reads.
 	big := strings.Repeat("a", 1<<20+1)
 	// limited is a host whose configs set the maps of resources, unlimited
@@ -2149,17 +2155,28 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name:   "when SELinux is enabled and the module is not loaded, it writes and loads it",
-			host:   host{files: withConfig, ping: "0 10", selinux: "on"},
-			policy: func() (string, error) { return "(module)\n", nil },
+			name: "when SELinux is enabled and the module is not loaded, it writes and loads it, " +
+				"also when it is longer than the content of a step",
+			host:   host{files: withConfig, ping: "0 10", selinux: "on", fs: module},
+			policy: func() (string, error) { return longModule, nil },
 			in:     install.UpdateInput{Components: agent, Binary: bin},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				s.Contains(byName(spans)["file.write"],
+					attribute.String("file.path", install.PolicyFile))
+			},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
-				s.has(
-					got,
-					"file.deploy:"+install.PolicyFile,
-					"semodule-i:"+install.StageDir+"/osapi.cil",
-				)
+				s.has(got, "semodule-i:"+install.StageDir+"/osapi.cil")
+				s.NotContains([]string(*got), "file.deploy:"+install.PolicyFile)
+				data, rerr := module.ReadFile(install.PolicyFile)
+				s.Require().NoError(rerr)
+				s.Equal(longModule, string(data))
+				info, serr := module.Stat(install.PolicyFile)
+				s.Require().NoError(serr)
+				s.Equal(fs.FileMode(0o644), info.Mode().Perm())
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: install.PolicyFile, Changed: true,
+				})
 				s.Contains(r.Steps, install.Step{
 					Behavior: "selinux", Method: "update", Item: "osapi", Changed: true,
 				})
@@ -2260,13 +2277,14 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the file of the module cannot be written, it is the error",
 			host: host{
-				files: withConfig, ping: "0 10", selinux: "on",
-				fail: map[string]error{"file.deploy:" + install.PolicyFile: errBoom},
+				files: map[string]string{
+					install.AgentConfig: agentYAML, install.PolicyFile + "/x": "",
+				},
+				ping: "0 10", selinux: "on",
 			},
 			in: install.UpdateInput{Components: agent, Binary: bin},
-			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, errBoom)
-				s.NotContains([]string(*got), "semodule-i:"+install.PolicyFile)
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "write "+install.PolicyFile)
 			},
 		},
 		{
@@ -2429,10 +2447,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				install.SetHostFacts(8<<30, "v2", []string{"cpu", "io", "memory"}, 255, nil)
 			},
 			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
-				names := map[string][]attribute.KeyValue{}
-				for _, sp := range spans {
-					names[sp.Name()] = append(names[sp.Name()], sp.Attributes()...)
-				}
+				names := byName(spans)
 				s.Contains(names["install.verify"], attribute.StringSlice("osapi.install.units",
 					[]string{
 						"osapi.slice", "osapi-work.slice", "osapi-privileged.socket",
@@ -2796,6 +2811,18 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			tc.validateFunc(r, got, err)
 		})
 	}
+}
+
+// byName is the attributes of spans, by the name of each span.
+func byName(
+	spans []sdktrace.ReadOnlySpan,
+) map[string][]attribute.KeyValue {
+	names := map[string][]attribute.KeyValue{}
+	for _, sp := range spans {
+		names[sp.Name()] = append(names[sp.Name()], sp.Attributes()...)
+	}
+
+	return names
 }
 
 // keepsFiles checks that no record of an install holds a file that the
@@ -3560,6 +3587,8 @@ func (s *LinuxPublicTestSuite) covers(
 
 func (s *LinuxPublicTestSuite) TestDelete() {
 	all := []install.Part{install.NATS, install.Controller, install.Agent}
+	// removed is a host whose SELinux module the uninstall removes.
+	removed := memfs.New()
 	// timer is the call that starts the timer of the uninstall, which runs
 	// the step uninstall with stdin.
 	timer := func(stdin string) string {
@@ -3712,24 +3741,49 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		},
 		{
 			name: "when the module of SELinux is loaded, it removes it and its file",
-			host: host{selinux: "loaded"},
-			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
+			host: host{
+				selinux: "loaded", fs: removed,
+				files: map[string]string{install.PolicyFile: "(module)\n"},
+			},
+			in: install.DeleteInput{Components: []install.Part{install.Agent}},
+			spansFunc: func(spans []sdktrace.ReadOnlySpan) {
+				s.Contains(byName(spans)["file.remove"],
+					attribute.String("file.path", install.PolicyFile))
+			},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
-				s.has(got, "semodule-r:osapi", "file.undeploy:"+install.PolicyFile)
+				s.has(got, "semodule-r:osapi")
+				_, serr := removed.Stat(install.PolicyFile)
+				s.ErrorIs(serr, fs.ErrNotExist)
 				s.Contains(r.Steps, install.Step{
 					Behavior: "selinux", Method: "delete", Item: "osapi", Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "delete", Item: install.PolicyFile, Changed: true,
 				})
 			},
 		},
 		{
-			name: "when the module of SELinux is not loaded, it removes only its file",
+			name: "when the module of SELinux is not loaded and has no file, it removes nothing",
 			host: host{selinux: "on"},
 			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
-			validateFunc: func(_ install.Result, got *calls, err error) {
+			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.NotContains([]string(*got), "semodule-r:osapi")
-				s.has(got, "file.undeploy:"+install.PolicyFile)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "delete", Item: install.PolicyFile,
+				})
+			},
+		},
+		{
+			name: "when the file of the module cannot be removed, it is the error",
+			host: host{
+				selinux: "on",
+				files:   map[string]string{install.PolicyFile + "/x": ""},
+			},
+			in: install.DeleteInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "remove "+install.PolicyFile)
 			},
 		},
 		{
@@ -3845,9 +3899,16 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			if tc.executable != nil {
 				install.SetExecutable(tc.executable)
 			}
+			spans := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(previous)
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Delete, p,
 				tc.in)
+			if tc.spansFunc != nil {
+				tc.spansFunc(spans.Ended())
+			}
 			tc.validateFunc(r, got, err)
 		})
 	}

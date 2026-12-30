@@ -74,6 +74,7 @@ var (
 // waitReady, answered and errPin, for a test.
 var (
 	Record    = record
+	WithDir   = withDir
 	Send      = send
 	Wait      = wait
 	WaitHosts = waitHosts

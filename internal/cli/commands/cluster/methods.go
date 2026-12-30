@@ -133,8 +133,8 @@ func Apply(
 	// answered, or waits for the next run.
 	var c *client.Client
 	defer func() {
-		record(ctx, d, types.LocalActionClusterApply, f, err)
-		send(ctx, d, cmp.Or(c, stored), f.URL)
+		record(ctx, d, types.LocalActionClusterApply, filepath.Dir(path), f, err)
+		send(ctx, d, cmp.Or(c, stored), filepath.Dir(path), f.URL)
 	}()
 	key, via, err := keys(d, f.SSH)
 	if err != nil {
@@ -347,9 +347,10 @@ func Reset(
 	}
 	// The entry goes before the reset removes the controller that keeps the
 	// log, when the controller of the config of the CLI answers.
-	c, _ := storedClient(d, filepath.Join(filepath.Dir(in.File), clientFile))
-	record(ctx, d, types.LocalActionClusterReset, f, nil)
-	send(ctx, d, c, f.URL)
+	dir := filepath.Dir(in.File)
+	c, _ := storedClient(d, filepath.Join(dir, clientFile))
+	record(ctx, d, types.LocalActionClusterReset, dir, f, nil)
+	send(ctx, d, c, dir, f.URL)
 
 	out = ResetOutput{Hosts: []HostResult{}}
 	hosts := f.ordered()
@@ -364,8 +365,8 @@ func Reset(
 		if err != nil {
 			// The agents go first, so the controller still answers for the
 			// entry of the failure when an agent fails.
-			record(ctx, d, types.LocalActionClusterReset, f, err)
-			send(ctx, d, c, f.URL)
+			record(ctx, d, types.LocalActionClusterReset, dir, f, err)
+			send(ctx, d, c, dir, f.URL)
 
 			return out, err
 		}

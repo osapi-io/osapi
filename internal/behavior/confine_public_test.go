@@ -129,7 +129,7 @@ func (s *ConfinePublicTestSuite) TestUnit() {
 			name: "when a unit runs in a confinement, a host without it ignores it",
 			c:    behavior.ConfinementOf("ntp", "systemctl"),
 			want: []string{
-				"SELinuxContext=-system_u:system_r:osapi_call_ntp_systemctl_t:s0",
+				"SELinuxContext=system_u:system_r:osapi_call_ntp_systemctl_t:s0",
 				"AppArmorProfile=-osapi-call-ntp-systemctl",
 			},
 		},

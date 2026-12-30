@@ -38,15 +38,22 @@ const Profile = "osapi-agent"
 const binDirs = "/{,usr/,usr/local/}{,s}bin/"
 
 // apparmorLinks are the files that a program is a link to on the Debian
-// family. AppArmor checks the run of a program at the path of the file that
+// family, and the files outside binDirs that the program runs by their
+// path. AppArmor checks the run of a program at the path of the file that
 // the link names, not at the path of the link. On Ubuntu 26.04 a program of
-// coreutils is a link to a file of uutils or of GNU coreutils.
+// coreutils is a link to a file of uutils or of GNU coreutils. netplan
+// generate and netplan apply run the generator of netplan, and netplan
+// apply runs its configure.
 var apparmorLinks = map[string][]string{
-	"df":      {"/usr/bin/gnudf"},
-	"id":      {"/usr/bin/gnuid", "/usr/lib/cargo/bin/coreutils/id"},
-	"netplan": {"/usr/share/netplan/netplan.script"},
-	"sh":      {binDirs + "dash"},
-	"uname":   {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
+	"df": {"/usr/bin/gnudf"},
+	"id": {"/usr/bin/gnuid", "/usr/lib/cargo/bin/coreutils/id"},
+	"netplan": {
+		"/usr/share/netplan/netplan.script",
+		"/usr/libexec/netplan/configure",
+		"/usr/libexec/netplan/generate",
+	},
+	"sh":    {binDirs + "dash"},
+	"uname": {"/usr/bin/gnuuname", "/usr/lib/cargo/bin/coreutils/uname"},
 }
 
 // apparmorNetwork are the network rules of each family of Network and of

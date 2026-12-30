@@ -67,9 +67,19 @@ func ResetPrivilegedCollectors() {
 	privilegedCollectors = origPrivilegedCollectors
 }
 
-// ExportClock is the time the fake host's clock gives.
-func ExportClock() time.Time {
-	return newHost(&behavior.Behavior{Name: "clock"}, "linux").Time()
+// ExportClock is the time the fake host's clock gives after a provider
+// waits wait, and the time that the wait gives. No wait gives the zero
+// time.
+func ExportClock(
+	wait time.Duration,
+) (time.Time, time.Time) {
+	h := newHost(&behavior.Behavior{Name: "clock"}, "linux")
+	var fired time.Time
+	if wait > 0 {
+		fired = <-h.Wait(wait)
+	}
+
+	return h.Time(), fired
 }
 
 // ExportListenEcho opens the ICMP socket of the fake host.
