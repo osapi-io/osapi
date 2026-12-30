@@ -5,10 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ContentType } from './contentType';
+import type { Limits } from './limits';
 import type { ScheduleUpdateRequestVars } from './scheduleUpdateRequestVars';
 
 export interface ScheduleUpdateRequest {
   content_type?: ContentType;
+  limits?: Limits;
   /**
      * The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
      * @minLength 1

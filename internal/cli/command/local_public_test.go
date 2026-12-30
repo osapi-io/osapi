@@ -59,8 +59,10 @@ type greetIn struct {
 	Inner inner    `json:"inner"`
 }
 
+// inner is a struct that no flag holds: a float has no flag.
 type inner struct {
-	Code string `json:"code" validate:"omitempty,len=2"`
+	Code  string  `json:"code"            validate:"omitempty,len=2"`
+	Ratio float64 `json:"ratio,omitempty"`
 }
 
 type greetOut struct {

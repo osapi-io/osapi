@@ -13205,6 +13205,50 @@
           "label": "User",
           "doc": "The user its command runs as",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits of its command",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -13215,6 +13259,7 @@
             "results": [
               {
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "object": "osapitest.cmd",
                 "schedule": "*-*-* 02:00:00",
@@ -13223,6 +13268,7 @@
               },
               {
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "object": "osapitest.cmd",
                 "schedule": "*-*-* 02:00:00",
@@ -13242,7 +13288,8 @@
             "NAME",
             "OBJECT",
             "SCHEDULE",
-            "USER"
+            "USER",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -13251,7 +13298,8 @@
               "osapitest",
               "osapitest.cmd",
               "*-*-* 02:00:00",
-              "root"
+              "root",
+              ""
             ],
             [
               "web-02",
@@ -13259,7 +13307,8 @@
               "osapitest",
               "osapitest.cmd",
               "*-*-* 02:00:00",
-              "root"
+              "root",
+              ""
             ]
           ],
           "errors": [
@@ -13288,7 +13337,8 @@
             "NAME",
             "OBJECT",
             "SCHEDULE",
-            "USER"
+            "USER",
+            "LIMITS"
           ],
           "rows": [],
           "errors": [
@@ -13330,6 +13380,50 @@
           "label": "User",
           "doc": "The user its command runs as",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits of its command",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -13340,6 +13434,7 @@
             "results": [
               {
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "object": "osapitest.cmd",
                 "schedule": "*-*-* 02:00:00",
@@ -13348,6 +13443,7 @@
               },
               {
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "object": "osapitest.cmd",
                 "schedule": "*-*-* 02:00:00",
@@ -13367,7 +13463,8 @@
             "NAME",
             "OBJECT",
             "SCHEDULE",
-            "USER"
+            "USER",
+            "LIMITS"
           ],
           "rows": [
             [
@@ -13376,7 +13473,8 @@
               "osapitest",
               "osapitest.cmd",
               "*-*-* 02:00:00",
-              "root"
+              "root",
+              ""
             ],
             [
               "web-02",
@@ -13384,7 +13482,8 @@
               "osapitest",
               "osapitest.cmd",
               "*-*-* 02:00:00",
-              "root"
+              "root",
+              ""
             ]
           ],
           "errors": [
@@ -13414,6 +13513,50 @@
           "label": "Changed",
           "doc": "Whether the host changed",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits of its command after the write",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -13425,12 +13568,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13444,18 +13589,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13474,12 +13622,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13493,18 +13643,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13523,12 +13676,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13542,18 +13697,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13572,12 +13730,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13591,18 +13751,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13621,12 +13784,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13640,18 +13805,89 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A schedule with resource limits, which its service unit has",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME",
+            "LIMITS"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
             ]
           ],
           "errors": [
@@ -13670,12 +13906,14 @@
               {
                 "changed": false,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": false,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13689,18 +13927,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13730,6 +13971,50 @@
           "label": "Changed",
           "doc": "Whether the host changed",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits of its command after the write",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -13741,12 +14026,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13760,18 +14047,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13790,12 +14080,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13809,18 +14101,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13839,12 +14134,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13858,18 +14155,157 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "New resource limits",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME",
+            "LIMITS"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A new user, with the limits of the schedule",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "limits": {
+                  "cpu_weight": 200,
+                  "cpus": "1.5",
+                  "io_weight": 50,
+                  "memory": "512M",
+                  "memory_reservation": "256M",
+                  "tasks": 64
+                },
+                "name": "osapitest",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME",
+            "LIMITS"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapitest",
+              "512M 256M 1.5 200 64 50"
             ]
           ],
           "errors": [
@@ -13888,12 +14324,14 @@
               {
                 "changed": false,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": false,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13907,18 +14345,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -13948,6 +14389,50 @@
           "label": "Changed",
           "doc": "Whether the host changed",
           "kind": "value"
+        },
+        {
+          "name": "limits",
+          "label": "Limits",
+          "doc": "The resource limits of its command after the write",
+          "kind": "object",
+          "columns": [
+            {
+              "name": "memory",
+              "label": "Memory",
+              "doc": "The most memory, such as 512M, with K, M, G or T; the kernel stops the workload above it",
+              "kind": "value"
+            },
+            {
+              "name": "memory_reservation",
+              "label": "Memory reservation",
+              "doc": "The memory that the kernel keeps for the workload when the host is short of memory, such as 256M",
+              "kind": "value"
+            },
+            {
+              "name": "cpus",
+              "label": "Cpus",
+              "doc": "The most CPUs, such as 1.5, with at most two decimals",
+              "kind": "value"
+            },
+            {
+              "name": "cpu_weight",
+              "label": "CPU weight",
+              "doc": "The share of the CPU against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            },
+            {
+              "name": "tasks",
+              "label": "Tasks",
+              "doc": "The most processes and threads",
+              "kind": "value"
+            },
+            {
+              "name": "io_weight",
+              "label": "Io weight",
+              "doc": "The share of the disks against the other workloads, from 1 to 10000; the kernel gives each workload 100",
+              "kind": "value"
+            }
+          ]
         }
       ],
       "examples": [
@@ -13959,12 +14444,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -13978,18 +14465,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "changed",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [
@@ -14008,12 +14498,14 @@
               {
                 "changed": false,
                 "hostname": "web-01",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
               {
                 "changed": false,
                 "hostname": "web-02",
+                "limits": {},
                 "name": "osapitest",
                 "status": "ok"
               },
@@ -14027,18 +14519,21 @@
           "headers": [
             "HOSTNAME",
             "STATUS",
-            "NAME"
+            "NAME",
+            "LIMITS"
           ],
           "rows": [
             [
               "web-01",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ],
             [
               "web-02",
               "ok",
-              "osapitest"
+              "osapitest",
+              ""
             ]
           ],
           "errors": [

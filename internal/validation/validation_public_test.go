@@ -886,6 +886,103 @@ func (s *ValidationPublicTestSuite) TestCalendar() {
 	}
 }
 
+func (s *ValidationPublicTestSuite) TestLimits() {
+	type limits struct {
+		Memory            string `validate:"omitempty,limit_size"`
+		MemoryReservation string `validate:"omitempty,limit_size,limit_reserve"`
+		CPUs              string `validate:"omitempty,limit_cpus"`
+	}
+	tests := []struct {
+		name         string
+		in           limits
+		validateFunc func(string, bool)
+	}{
+		{
+			name: "when each limit is in its form, it passes",
+			in:   limits{Memory: "1G", MemoryReservation: "512M", CPUs: "0.25"},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when the reservation is the memory, it passes",
+			in:   limits{Memory: "1024M", MemoryReservation: "1G", CPUs: "2"},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when a reservation has no memory, it passes",
+			in:   limits{MemoryReservation: "64T"},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name: "when a size has a unit that is not one, it is a size error",
+			in:   limits{Memory: "512MB"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"512MB" is not a size`)
+			},
+		},
+		{
+			name: "when a size is 0, it is a size error",
+			in:   limits{Memory: "0"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is not a size")
+			},
+		},
+		{
+			name: "when the reservation is over the memory, it is a reserve error",
+			in:   limits{Memory: "512M", MemoryReservation: "1G"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"1G" is more than the memory of the limits`)
+			},
+		},
+		{
+			name: "when the memory is too large for bytes, it counts as 0",
+			in:   limits{Memory: "99999999999T", MemoryReservation: "1K"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is more than the memory")
+			},
+		},
+		{
+			name: "when the memory is not a size, it counts as 0 for the reservation",
+			in:   limits{Memory: "1X", MemoryReservation: "1K"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is more than the memory")
+			},
+		},
+		{
+			name: "when the CPUs have three decimals, it is a CPUs error",
+			in:   limits{CPUs: "1.125"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"1.125" is not a count of CPUs`)
+			},
+		},
+		{
+			name: "when the CPUs are 0, it is a CPUs error",
+			in:   limits{CPUs: "0.00"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is not a count of CPUs")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(validation.Struct(context.Background(), tt.in))
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestGoDuration() {
 	tests := []struct {
 		name         string

@@ -46,9 +46,7 @@ func Create(
 	p Provider,
 	in CreateInput,
 ) (Result, error) {
-	changed, err := p.Create(ctx, in)
-
-	return Result{Name: in.Name, Changed: changed}, err
+	return p.Create(ctx, in)
 }
 
 // Update deploys a schedule that osapi deployed again.
@@ -57,9 +55,7 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
-	changed, err := p.Update(ctx, in)
-
-	return Result{Name: in.Name, Changed: changed}, err
+	return p.Update(ctx, in)
 }
 
 // Delete removes a schedule that osapi deployed.

@@ -27,7 +27,7 @@ import "context"
 type Provider interface {
 	List(ctx context.Context) ([]Entry, error)
 	Get(ctx context.Context, name string) (Entry, error)
-	Create(ctx context.Context, in CreateInput) (bool, error)
-	Update(ctx context.Context, in UpdateInput) (bool, error)
+	Create(ctx context.Context, in CreateInput) (Result, error)
+	Update(ctx context.Context, in UpdateInput) (Result, error)
 	Delete(ctx context.Context, name string) (bool, error)
 }

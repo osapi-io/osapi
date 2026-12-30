@@ -717,6 +717,20 @@ func (s *ValidatePublicTestSuite) TestFlaggable() {
 		reflect.TypeFor[int64]():             false,
 		reflect.TypeFor[float64]():           false,
 		reflect.TypeFor[[]int]():             false,
+		// A struct of flags is a flag for each of its fields; a struct with
+		// a field that no flag holds, a struct in it, or no field, is not.
+		reflect.TypeFor[struct {
+			Memory string `json:"memory"`
+		}](): true,
+		reflect.TypeFor[struct {
+			Ratio float64 `json:"ratio"`
+		}](): false,
+		reflect.TypeFor[struct {
+			Inner struct {
+				Memory string `json:"memory"`
+			} `json:"inner"`
+		}](): false,
+		reflect.TypeFor[struct{}](): false,
 	} {
 		s.Equal(want, command.Flaggable(t))
 	}

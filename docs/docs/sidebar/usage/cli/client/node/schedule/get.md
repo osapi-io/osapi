@@ -23,7 +23,7 @@ A schedule that osapi deployed, on one host:
 ```ansi
 $ osapi client node schedule get --target web-01 --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -34,7 +34,7 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node schedule get --target _all --name osapitest
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mNAME       [0m[38;2;10;143;176mOBJECT         [0m[38;2;10;143;176mSCHEDULE        [0m[38;2;10;143;176mUSER  [0m[38;2;10;143;176mLIMITS[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
   [1mweb-02[0m    [38;2;103;234;147mok[0m      [1mosapitest[0m  osapitest.cmd  *-*-* 02:00:00  root
 
@@ -52,6 +52,7 @@ With `--json`, the API's response:
   "results": [
     {
       "hostname": "web-01",
+      "limits": {},
       "name": "osapitest",
       "object": "osapitest.cmd",
       "schedule": "*-*-* 02:00:00",

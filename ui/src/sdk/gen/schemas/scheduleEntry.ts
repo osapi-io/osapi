@@ -4,6 +4,7 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { Limits } from './limits';
 import type { RowStatus } from './rowStatus';
 
 export interface ScheduleEntry {
@@ -11,6 +12,7 @@ export interface ScheduleEntry {
   error?: string;
   /** Hostname of the agent that produced this result. */
   hostname: string;
+  limits?: Limits;
   /** The schedule */
   name?: string;
   /** The object of its command */

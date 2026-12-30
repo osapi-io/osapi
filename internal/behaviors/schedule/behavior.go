@@ -53,7 +53,27 @@ const (
 	timerText = "[Unit]\nDescription=osapi schedule osapitest\n\n" +
 		"[Timer]\nOnCalendar=*-*-* 02:00:00\nPersistent=true\n\n" +
 		"[Install]\nWantedBy=timers.target\n"
+	// limitsText are the directives of limits, at the end of the service.
+	limitsText = "MemoryMax=512M\nMemoryLow=256M\nCPUQuota=150%\nCPUWeight=200\n" +
+		"TasksMax=64\nIOWeight=50\n"
 )
+
+// limits are the resource limits of the examples.
+var limits = types.Limits{
+	Memory:            "512M",
+	MemoryReservation: "256M",
+	CPUs:              "1.5",
+	CPUWeight:         200,
+	Tasks:             64,
+	IOWeight:          50,
+}
+
+// withLimits is a create of the schedule of the examples with limits.
+func withLimits(
+	l types.Limits,
+) CreateInput {
+	return CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily, Limits: l}
+}
 
 var (
 	stored   = behavior.Stored("osapitest.cmd", backupText, types.ContentRaw)
@@ -198,12 +218,29 @@ var Behavior = behavior.Register(behavior.Define(
 				"ExecStart=/usr/local/bin/backup", "ExecStart=/usr/local/bin/backup /srv", 1)),
 			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Object: "osapitest.tmpl"}),
 		).
+		Example("A schedule with resource limits, which its service unit has",
+			withLimits(limits),
+			Result{Name: "osapitest", Changed: true, Limits: limits},
+			stored,
+			behavior.Wrote(servicePath, serviceText+limitsText),
+			behavior.Wrote(timerPath, timerText),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: limits}),
+		).
 		Example("A schedule that has the content",
 			CreateInput{Name: "osapitest", Object: "osapitest.cmd", Schedule: daily},
 			Result{Name: "osapitest"},
 			stored, deployed,
 			behavior.Reads(GetInput{Name: "osapitest"}, entry),
 		).
+		Fails("A memory that is not a size", withLimits(types.Limits{Memory: "512MB"}), "limit_size").
+		Fails("A memory reservation over the memory",
+			withLimits(types.Limits{Memory: "256M", MemoryReservation: "1G"}), "limit_reserve").
+		Fails("CPUs with three decimals", withLimits(types.Limits{CPUs: "1.125"}), "limit_cpus").
+		Fails("No CPUs", withLimits(types.Limits{CPUs: "0.00"}), "limit_cpus").
+		Fails("A CPU weight over 10000", withLimits(types.Limits{CPUWeight: 10001}), "max").
+		Fails("A CPU weight under 1", withLimits(types.Limits{CPUWeight: -1}), "min").
+		Fails("Tasks under 1", withLimits(types.Limits{Tasks: -1}), "min").
+		Fails("An IO weight over 10000", withLimits(types.Limits{IOWeight: 10001}), "max").
 		Fails("An object the store does not have",
 			CreateInput{Name: "osapitest", Object: "nosuch", Schedule: daily}, "not found").
 		Fails("A template that reads a var the request does not give",
@@ -324,12 +361,44 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(servicePath, strings.Replace(serviceText, "User=root", "User=nobody", 1)),
 			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", User: "nobody"}),
 		).
+		Example("New resource limits",
+			UpdateInput{Name: "osapitest", Limits: limits},
+			Result{Name: "osapitest", Changed: true, Limits: limits},
+			stored, deployed,
+			behavior.Wrote(servicePath, serviceText+limitsText),
+			behavior.Ran("systemctl", "restart", "osapi-osapitest.timer"),
+			behavior.Reads(GetInput{Name: "osapitest"}, Entry{Name: "osapitest", Limits: limits}),
+		).
+		Example("A new user, with the limits of the schedule",
+			UpdateInput{Name: "osapitest", User: "nobody"},
+			Result{Name: "osapitest", Changed: true, Limits: limits},
+			stored, behavior.After(withLimits(limits)),
+			behavior.Wrote(servicePath,
+				strings.Replace(serviceText, "User=root", "User=nobody", 1)+limitsText),
+			behavior.Reads(GetInput{Name: "osapitest"},
+				Entry{Name: "osapitest", User: "nobody", Limits: limits}),
+		).
 		Example("A schedule that has the content",
 			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"},
 			Result{Name: "osapitest"},
 			stored, deployed,
 			behavior.Reads(GetInput{Name: "osapitest"}, entry),
 		).
+		Fails("A memory that is not a size",
+			UpdateInput{Name: "osapitest", Limits: types.Limits{Memory: "-1"}}, "limit_size").
+		Fails("A memory reservation over the memory",
+			UpdateInput{
+				Name:   "osapitest",
+				Limits: types.Limits{Memory: "1G", MemoryReservation: "2G"},
+			},
+			"limit_reserve").
+		Fails("CPUs that are not a number",
+			UpdateInput{Name: "osapitest", Limits: types.Limits{CPUs: "two"}}, "limit_cpus").
+		Fails("A CPU weight over 10000",
+			UpdateInput{Name: "osapitest", Limits: types.Limits{CPUWeight: 10001}}, "max").
+		Fails("Tasks under 1", UpdateInput{Name: "osapitest", Limits: types.Limits{Tasks: -1}}, "min").
+		Fails("An IO weight under 1",
+			UpdateInput{Name: "osapitest", Limits: types.Limits{IOWeight: -1}}, "min").
 		Fails("A schedule that osapi did not deploy",
 			UpdateInput{Name: "osapitest", Object: "osapitest.cmd"}, "not found").
 		Fails("A calendar that starts with a dash",

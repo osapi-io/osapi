@@ -517,7 +517,7 @@ func request(
 	} else {
 		q := url.Values{}
 		for _, fl := range command.Flags(m.In) {
-			fv := v.Field(fl.Index)
+			fv := v.FieldByIndex(fl.Index)
 			switch {
 			case m.InPath(fl.JSON) || fv.IsZero():
 			case fl.Kind == reflect.Slice:
@@ -712,11 +712,11 @@ func templateInput(
 // without is input with field i zeroed.
 func without(
 	input any,
-	i int,
+	i []int,
 ) any {
 	v := reflect.New(reflect.TypeOf(input)).Elem()
 	v.Set(reflect.ValueOf(input))
-	v.Field(i).SetZero()
+	v.FieldByIndex(i).SetZero()
 
 	return v.Interface()
 }
@@ -745,7 +745,7 @@ func fieldByJSON(
 ) (reflect.StructField, bool) {
 	for _, fl := range command.Flags(t) {
 		if fl.JSON == name {
-			return t.Field(fl.Index), true
+			return t.FieldByIndex(fl.Index), true
 		}
 	}
 

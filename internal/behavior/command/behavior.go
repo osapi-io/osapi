@@ -55,8 +55,9 @@ type Flag struct {
 	Usage string
 	// Required is set when the field's validate tag has required.
 	Required bool
-	// Index is the field's index in the input type.
-	Index int
+	// Index is the field's index in the input type, as FieldByIndex takes
+	// it: a field of a flattened struct, such as limits, has two.
+	Index []int
 }
 
 // Flags derives one flag per exported field of the input type, in order.
@@ -82,6 +83,18 @@ func Flags(
 		if kind == reflect.Invalid {
 			continue
 		}
+		// A struct of flags, such as limits, is a flag for each of its
+		// fields, named limits-memory, and sent under limits.
+		if clicommand.Flattened(f.Type) {
+			for _, inner := range Flags(f.Type) {
+				inner.Name = strings.ReplaceAll(name, "_", "-") + "-" + inner.Name
+				inner.JSON = name + "." + inner.JSON
+				inner.Index = append([]int{i}, inner.Index...)
+				flags = append(flags, inner)
+			}
+
+			continue
+		}
 
 		usage := f.Tag.Get("doc")
 		switch f.Type {
@@ -100,7 +113,7 @@ func Flags(
 			Kind:     kind,
 			Usage:    usage,
 			Required: required,
-			Index:    i,
+			Index:    []int{i},
 		})
 	}
 
@@ -120,7 +133,7 @@ func Args(
 	var args []string
 	v := reflect.ValueOf(input)
 	for _, f := range Flags(v.Type()) {
-		fv := v.Field(f.Index)
+		fv := v.FieldByIndex(f.Index)
 		if fv.IsZero() {
 			continue
 		}
@@ -176,7 +189,8 @@ func Stdin(
 	}
 	v := reflect.ValueOf(input)
 	for _, f := range Flags(v.Type()) {
-		if s, ok := v.Field(f.Index).Interface().(secret.Value); ok && s != "" && !s.IsReference() {
+		if s, ok := v.FieldByIndex(f.Index).Interface().(secret.Value); ok && s != "" &&
+			!s.IsReference() {
 			return s.Reveal()
 		}
 	}

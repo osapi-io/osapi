@@ -106,6 +106,14 @@ var accountNamePattern = pattern.New(`^[a-z_][a-z0-9_-]*\$?$`)
 // systemd-analyze does not read the calendar as an option.
 var CalendarPattern = pattern.New(`^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$`)
 
+// limitSizePattern matches a size of a limit of a workload, such as 512M: a
+// count of bytes, with K, M, G or T for 1024 to the power of 1 to 4.
+var limitSizePattern = pattern.New(`^[1-9][0-9]*[KMGT]?$`)
+
+// limitCPUsPattern matches a count of CPUs of a limit of a workload, such
+// as 1.5: at most two decimals, so that it is a whole percent of one CPU.
+var limitCPUsPattern = pattern.New(`^[0-9]{1,4}(\.[0-9]{1,2})?$`)
+
 // accountNameMaxLength is the longest account name accepted, matching the
 // historical utmp/wtmp field width Debian tools enforce by default.
 const accountNameMaxLength = 32
@@ -407,6 +415,32 @@ func init() {
 		return CalendarPattern.MatchString(fl.Field().String())
 	}))
 
+	// limit_size validates a size of a limit of a workload, such as 512M;
+	// limitSizePattern says what it permits.
+	register(instance.RegisterValidation("limit_size", func(fl validator.FieldLevel) bool {
+		return limitSizePattern.MatchString(fl.Field().String())
+	}))
+
+	// limit_cpus validates a count of CPUs of a limit of a workload, such as
+	// 1.5, more than zero.
+	register(instance.RegisterValidation("limit_cpus", func(fl validator.FieldLevel) bool {
+		s := fl.Field().String()
+
+		return limitCPUsPattern.MatchString(s) && strings.Trim(s, "0.") != ""
+	}))
+
+	// limit_reserve validates the memory reservation of a limit of a
+	// workload: at most the memory of the same limits, which docker refuses
+	// otherwise.
+	register(instance.RegisterValidation("limit_reserve", func(fl validator.FieldLevel) bool {
+		most := fl.Parent().FieldByName("Memory")
+		if !most.IsValid() || most.String() == "" {
+			return true
+		}
+
+		return sizeBytes(fl.Field().String()) <= sizeBytes(most.String())
+	}))
+
 	// package_version validates a package version; PackageVersionPattern
 	// says what it permits.
 	register(instance.RegisterValidation("package_version", func(fl validator.FieldLevel) bool {
@@ -654,6 +688,12 @@ func init() {
 	rule.Register("cert_fingerprint", rule.Pattern(certFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
+	rule.Register("limit_size", rule.Pattern(limitSizePattern.String()))
+	rule.Register("limit_cpus", rule.All(
+		rule.Pattern(limitCPUsPattern.String()),
+		rule.Describe("It is more than 0."),
+	))
+	rule.Register("limit_reserve", rule.Describe("It is at most the memory of the same limits."))
 	for _, tag := range []string{tagSuiteSigningKey, tagSuiteEncryptionKey, tagSuiteSignature} {
 		rule.Register(tag, rule.Describe("It starts with the ID of a suite of the suite table, "+
 			"and has the size of a key or a signature of that suite."))
@@ -828,6 +868,16 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"%q is not a valid calendar (expected a systemd OnCalendar value, e.g., *-*-* 02:00:00)",
 			fe.Value(),
 		)
+	},
+	"limit_size": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a size, such as 512M, with K, M, G or T", fe.Value())
+	},
+	"limit_cpus": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a count of CPUs of more than 0, such as 1.5, "+
+			"with at most two decimals", fe.Value())
+	},
+	"limit_reserve": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is more than the memory of the limits", fe.Value())
 	},
 	"package_version": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is not a valid package version, such as 8.5.0-2ubuntu10", fe.Value())
@@ -1491,4 +1541,21 @@ func keyBroken(
 	}
 
 	return false
+}
+
+// sizeBytes is s, a size that limit_size permits, such as 512M, in bytes,
+// or 0 for a size that it does not permit.
+func sizeBytes(
+	s string,
+) uint64 {
+	if !limitSizePattern.MatchString(s) {
+		return 0
+	}
+	shift := strings.Index("KMGT", s[len(s)-1:]) + 1
+	n, err := strconv.ParseUint(strings.TrimRight(s, "KMGT"), 10, 64)
+	if err != nil || n > (1<<63)>>(10*shift) {
+		return 0
+	}
+
+	return n << (10 * shift)
 }

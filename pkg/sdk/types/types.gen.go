@@ -661,6 +661,40 @@ func All() []TypeSpec {
 		Name:   "LabelOwner",
 		Values: names(LabelOwner("").Values()),
 	}, {
+		Doc: "Limits are the resource limits of a workload that a behavior deploys, such as a schedule or a container. They name no runtime: each provider maps them, a unit of systemd to its resource directives and docker to the HostConfig of the container. Thus a new runtime adds a mapping and no new input. An empty field sets no limit.",
+		Fields: []FieldSpec{{
+			Doc:  "",
+			JSON: "memory",
+			Name: "Memory",
+			Type: "string",
+		}, {
+			Doc:  "",
+			JSON: "memory_reservation",
+			Name: "MemoryReservation",
+			Type: "string",
+		}, {
+			Doc:  "",
+			JSON: "cpus",
+			Name: "CPUs",
+			Type: "string",
+		}, {
+			Doc:  "",
+			JSON: "cpu_weight",
+			Name: "CPUWeight",
+			Type: "int",
+		}, {
+			Doc:  "",
+			JSON: "tasks",
+			Name: "Tasks",
+			Type: "int",
+		}, {
+			Doc:  "",
+			JSON: "io_weight",
+			Name: "IOWeight",
+			Type: "int",
+		}},
+		Name: "Limits",
+	}, {
 		Doc:    LocalAction("").Doc(),
 		Name:   "LocalAction",
 		Values: names(LocalAction("").Values()),

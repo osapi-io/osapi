@@ -12,6 +12,9 @@ type ScheduleEntry struct {
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
 
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
+
 	// The schedule.
 	Name string `json:"name,omitempty"`
 
@@ -46,6 +49,9 @@ type ScheduleResult struct {
 
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
+
+	// Limits is the property limits.
+	Limits types.Limits `json:"limits,omitzero"`
 
 	// The schedule.
 	Name string `json:"name,omitempty"`
