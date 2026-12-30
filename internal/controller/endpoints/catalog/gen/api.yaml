@@ -705,6 +705,7 @@ components:
             - ListPKICerts
             - ListPKITLS
             - PauseReconciler
+            - PostAuditLocal
             - PostFile
             - PostNodeCertificate
             - PostNodeCommandExec
@@ -838,6 +839,7 @@ components:
             - agent:read
             - agent:write
             - audit:read
+            - audit:write
             - build:read
             - build:write
             - catalog:read

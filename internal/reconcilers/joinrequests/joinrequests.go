@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the joins over NATS.",
 	reconciler.RunStep,
 	reconciler.Kind("JoinRequests"),
+	reconciler.Audits("agent.join"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

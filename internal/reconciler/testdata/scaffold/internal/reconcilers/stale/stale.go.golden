@@ -35,4 +35,5 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	Reconcile,
 	reconciler.Kind("Stale"),
 	reconciler.Every(time.Minute),
+	reconciler.NoAudit("changes nothing yet"),
 ))

@@ -459,11 +459,13 @@ type ControllerExtensions struct {
 	SeparateApprover bool `mapstructure:"separate_approver" doc:"Refuse an approval of an extension by the subject that asked for the signature of the build, so that a second admin approves it. Off by default, because a fleet with one admin cannot then sign a build with an extension."`
 }
 
-// ControllerAudit holds the sinks of the audit log and the settings of their
-// delivery. Each sink has its own durable consumer of the audit stream, so a
-// sink that is down or slow keeps its own position and never holds back the
-// writer of the log.
+// ControllerAudit holds the wait of a write for its audit entry, the sinks
+// of the audit log and the settings of their delivery. Each sink has its own
+// durable consumer of the audit stream, so a sink that is down or slow keeps
+// its own position and never holds back the writer of the log.
 type ControllerAudit struct {
+	// StoreTimeout is the longest wait for the store to take one entry.
+	StoreTimeout string `mapstructure:"store_timeout" validate:"positive_duration" doc:"The longest wait for the audit log to store one entry (Go duration). A request that changes something gets its answer after the log stores its entry. When the log does not store it in this time, the controller keeps the entry, tries it again after each store_timeout, and refuses each request that changes something with 503 until the log stores it."`
 	// Sinks are the sinks, each with its name, type and destination.
 	Sinks []AuditSink `mapstructure:"sinks" validate:"dive" doc:"The sinks that the controller pushes each audit entry to, each with name, type and the config block of its type." choice:"each sink that the controller pushes the log to; empty pushes none"`
 	// Batch is the most entries in one delivery, and the most entries that

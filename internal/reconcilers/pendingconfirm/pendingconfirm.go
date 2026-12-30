@@ -43,6 +43,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Confirms each change that an agent reports as pending, and records the rollback of a change that the rescue of its host rolled back.",
 	Reconcile,
 	reconciler.Kind("PendingChange"),
+	reconciler.Audits("pending.confirm", "pending.rollback"),
 	reconciler.Watch(reconciler.BucketJobs, jobclient.PendingMarkers),
 	reconciler.Workers(workers),
 ))

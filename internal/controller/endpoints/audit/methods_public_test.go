@@ -20,12 +20,14 @@
 package audit_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +36,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	auditstore "github.com/osapi-io/osapi/internal/audit"
@@ -769,11 +772,125 @@ func token(
 	return t
 }
 
+func (s *MethodsPublicTestSuite) TestLocal() {
+	when := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	in := audit.LocalInput{Body: audit.LocalEntry{
+		ID: entryID, Timestamp: when, User: "ops", Action: types.LocalActionClusterApply,
+		Target: "https://controller.example.com:8080", ResponseCode: http.StatusOK,
+		Summary: "machine=laptop version=v1.0.0 hosts=controller.example.com",
+	}}
+	tests := []struct {
+		name    string
+		noStore bool
+		// trace is a request in a trace.
+		trace        bool
+		setup        func()
+		validateFunc func(error)
+	}{
+		{
+			name: "when the log has no entry of the ID, it writes the entry of the actor local",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), auditstore.Entry{
+					ID: entryID, Timestamp: when, User: "ops", Actor: auditstore.ActorLocal,
+					Action: "cluster.apply", Target: "https://controller.example.com:8080",
+					ResponseCode: http.StatusOK,
+					RequestSummary: "machine=laptop version=v1.0.0 " +
+						"hosts=controller.example.com",
+				}).Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:  "when the request has a trace, the entry has its trace ID",
+			trace: true,
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, e auditstore.Entry) error {
+						s.Equal("4bf92f3577b34da6a3ce929d0e0e4736", e.TraceID)
+
+						return nil
+					})
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the log has the entry, it writes nothing",
+			setup: func() {
+				s.store.EXPECT().
+					Get(gomock.Any(), entryID).
+					Return(&auditstore.Entry{ID: entryID}, nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the log does not read, it is an internal error",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, errors.New("timeout"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "failed to read the audit log")
+			},
+		},
+		{
+			name: "when the write fails, it is an internal error",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errors.New("timeout"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "failed to write the audit entry")
+			},
+		},
+		{
+			name:    "when the controller keeps no audit log, it is ErrNotConfigured",
+			noStore: true,
+			setup:   func() {},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, audit.ErrNotConfigured)
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			ctx := context.Background()
+			if tc.trace {
+				tid, err := trace.TraceIDFromHex("4bf92f3577b34da6a3ce929d0e0e4736")
+				s.Require().NoError(err)
+				sid, err := trace.SpanIDFromHex("00f067aa0ba902b7")
+				s.Require().NoError(err)
+				ctx = trace.ContextWithSpanContext(
+					ctx,
+					trace.NewSpanContext(trace.SpanContextConfig{
+						TraceID: tid, SpanID: sid,
+					}),
+				)
+			}
+			_, err := audit.Local(ctx, s.deps(!tc.noStore), in)
+			tc.validateFunc(err)
+		})
+	}
+}
+
 // TestRoutes runs requests through the generated routes, with the auth, the
 // decoding, the validation and the status mapping of the endpoint runtime.
 func (s *MethodsPublicTestSuite) TestRoutes() {
+	local := `{"id":"` + entryID + `","timestamp":"2026-12-30T09:00:00Z","user":"ops",` +
+		`"action":"cluster.apply","target":"https://controller.example.com:8080",` +
+		`"response_code":200,"summary":"machine=laptop"}`
 	tests := []struct {
-		name     string
+		name string
+		// method is the method of the request; "" is GET.
+		method   string
+		body     string
 		path     string
 		token    string
 		noStore  bool
@@ -781,6 +898,36 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 		wantCode int
 		wantBody string
 	}{
+		{
+			name:   "when the token has audit:write, a local entry is a 204",
+			method: http.MethodPost,
+			path:   "/api/audit/local",
+			body:   local,
+			token:  token("audit:write"),
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(nil, auditstore.ErrNotFound)
+				s.store.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
+			},
+			wantCode: http.StatusNoContent,
+		},
+		{
+			name:     "when the token has only audit:read, a local entry is a 403",
+			method:   http.MethodPost,
+			path:     "/api/audit/local",
+			body:     local,
+			token:    token("audit:read"),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
+			name:     "when the action is of no run of osapi cluster, a local entry is a 400",
+			method:   http.MethodPost,
+			path:     "/api/audit/local",
+			body:     strings.Replace(local, "cluster.apply", "token.generate", 1),
+			token:    token("audit:write"),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
 		{
 			name:  "when the token has audit:read, list is a 200",
 			path:  "/api/audit",
@@ -954,7 +1101,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, s.deps(!tc.noStore))
 			e := echo.New()
 			srv.Mount(e, gen.Routes(srv))
-			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			method := cmp.Or(tc.method, http.MethodGet)
+			req := httptest.NewRequest(method, tc.path, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
 			if tc.token != "" {
 				req.Header.Set("Authorization", "Bearer "+tc.token)
 			}

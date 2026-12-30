@@ -38,6 +38,9 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Records the job, the target, the operation and the error of each new dead letter while the job store has the job, and removes the record of a dead letter that the stream removed.",
 	reconciler.RunStep,
 	reconciler.Kind("DeadLetter"),
+	reconciler.NoAudit(
+		"records each dead letter of the job stream, a state of the job that the job has",
+	),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

@@ -134,6 +134,26 @@ func (s *WordsPublicTestSuite) TestWords() {
 			want:  "Made a certificate",
 		},
 		{
+			name:  "when a run of osapi cluster applies a file, it is an apply of the cluster",
+			entry: audit.Entry{Actor: audit.ActorLocal, Action: "cluster.apply"},
+			want:  "Applied cluster",
+		},
+		{
+			name:  "when a run of osapi cluster resets the cluster, it is a reset",
+			entry: audit.Entry{Actor: audit.ActorLocal, Action: "cluster.reset"},
+			want:  "Reset cluster",
+		},
+		{
+			name:  "when a host uninstalls osapi, it is an uninstall",
+			entry: audit.Entry{Actor: audit.ActorLocal, Action: "osapi.uninstall"},
+			want:  "Uninstalled osapi",
+		},
+		{
+			name:  "when a run gives its entry to the controller, it names the entry",
+			entry: audit.Entry{Method: "POST", Path: "/api/audit/local"},
+			want:  "Wrote the entry of a run of osapi cluster",
+		},
+		{
 			name:  "when an action deletes the consumer of a sink, it names an audit sink",
 			entry: audit.Entry{Actor: audit.ActorSystem, Action: "audit_sink.delete"},
 			want:  "Deleted an audit sink",

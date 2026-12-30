@@ -33,5 +33,6 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Renames the record of each admitted machine to the hostname that its signed registration reports.",
 	Reconcile,
 	reconciler.Kind("AgentHostname"),
+	reconciler.Audits("agent.rename"),
 	reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
 ))

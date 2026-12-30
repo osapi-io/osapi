@@ -30,6 +30,7 @@
 //		"agent-renew", "Renews the JWT of the NATS user of the agent.",
 //		reconciler.RunStep,
 //		reconciler.Kind("AgentNATSUser"),
+//		reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 //		reconciler.InAgent(),
 //		reconciler.Every(time.Minute),
 //	))

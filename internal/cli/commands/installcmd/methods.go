@@ -78,6 +78,10 @@ const auditCopy = "natsauth.copy"
 // install wrote in the units and read back after the restart.
 const auditLimits = "install.limits"
 
+// auditUninstall is the action of the entry of an uninstall, which it
+// writes before it stops a unit.
+const auditUninstall = "osapi.uninstall"
+
 // everything is each component, in the order that the install makes them.
 var everything = []install.Part{install.NATS, install.Controller, install.Agent}
 
@@ -272,8 +276,20 @@ func Uninstall(
 	if err != nil {
 		return UninstallOutput{}, err
 	}
+	// The entry goes before the uninstall stops the controller and NATS,
+	// which keep the audit log.
+	host, err := d.Hostname()
+	if err != nil {
+		return UninstallOutput{}, fmt.Errorf("read the hostname: %w", err)
+	}
+	summary := fmt.Sprintf("purge=%t", in.Purge)
+	audit.RecordLocal(ctx, d.Audit, auditUninstall, host, summary)
 	r, err := behavior.Call(ctx, install.Behavior, install.Delete, p,
 		install.DeleteInput{Components: everything, Purge: in.Purge})
+	if err != nil {
+		// A removal that fails can leave the controller up for its result.
+		audit.RecordLocalFailure(ctx, d.Audit, auditUninstall, host, summary, err)
+	}
 
 	return UninstallOutput{Changed: r.Changed, Steps: r.Steps}, err
 }

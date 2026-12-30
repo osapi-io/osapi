@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Writes the registration of the controller to the registry.",
 	reconciler.RunStep,
 	reconciler.Kind("ControllerRegistration"),
+	reconciler.NoAudit("writes the registration of the controller, which only reports its state"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

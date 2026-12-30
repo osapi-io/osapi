@@ -154,6 +154,25 @@ refuses a behavior method whose permission is not here.
 Use: In a reconciler that calls Fix: the permission of each behavior method that
 it runs, such as hostname:write.
 
+### `Audits(actions...)`
+
+Names the actions that the reconciles write to the audit log: each
+&lt;behavior&gt;.&lt;method&gt; that Fix runs, such as install.update, and each
+action that the deps write, such as agent.delete. Fix refuses an action that is
+not here. osapi dsl reconciler get shows them.
+
+Use: In each reconciler that changes a state of osapi or of a host: a reconciler
+with Allows, and a reconciler whose deps write an entry. A reconciler declares
+Audits or NoAudit.
+
+### `NoAudit(reason)`
+
+Says why the reconciles write no audit entry. osapi dsl reconciler get shows the
+reason.
+
+Use: In a reconciler that only reads or reports a state, such as a heartbeat, or
+that runs in an agent, whose host keeps no audit log.
+
 ## The handler of one key
 
 ### `func(ctx, Deps, Request) (Result, error)`
@@ -241,7 +260,8 @@ deadline, and it would end the subscription.
 ### `Fix(ctx, request, behavior, method, target, input)`
 
 Runs a method of a behavior on a host, as the API does for a person. It refuses
-a method whose permission is not in Allows, validates the input with the
+a method whose permission is not in Allows, and a method whose action
+&lt;behavior&gt;.&lt;method&gt; is not in Audits, validates the input with the
 behavior's validate tags, runs the job, and writes an audit entry with the
 principal reconciler:&lt;name&gt;. A refused input, a thing that is not found or
 not managed, and a host that skips the method are Ended. A failed host, a host

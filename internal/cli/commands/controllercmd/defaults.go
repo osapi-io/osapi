@@ -67,15 +67,17 @@ var Defaults = config.Controller{
 		RotationGracePeriod: "24h",
 		RetiredKeyLifetime:  "168h",
 	},
-	// A sink gets at most 100 entries in one delivery. After a failure it
-	// waits 1s, then twice as long each time, up to 5m.
+	// A write waits at most 5s for its audit entry. A sink gets at most 100
+	// entries in one delivery. After a failure it waits 1s, then twice as
+	// long each time, up to 5m.
 	Audit: config.ControllerAudit{
-		Batch:    100,
-		Wait:     "1s",
-		Timeout:  "10s",
-		RetryMin: "1s",
-		RetryMax: "5m",
-		Behind:   1000,
+		StoreTimeout: "5s",
+		Batch:        100,
+		Wait:         "1s",
+		Timeout:      "10s",
+		RetryMin:     "1s",
+		RetryMax:     "5m",
+		Behind:       1000,
 	},
 	// The vault that secret://default/<key> names. The signer makes its key
 	// at the first start of the controller.

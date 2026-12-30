@@ -1402,6 +1402,13 @@ const sidebar: SidebarsConfig = {
             },
             {
               type: "doc",
+              id: "gen/api/post-audit-local",
+              label: "Write the entry of a run of osapi cluster",
+              className: "api-method post",
+              key: "audit-audit-log-api-audit-gen-api-post-audit-local",
+            },
+            {
+              type: "doc",
               id: "gen/api/get-audit-sinks",
               label: "List the sinks of the audit log",
               className: "api-method get",

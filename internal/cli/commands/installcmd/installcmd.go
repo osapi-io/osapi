@@ -173,7 +173,7 @@ var Group = command.Register(command.Define(
 				"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6",
 			},
 		}).
-		Audits(auditCopy).
+		Audits(auditCopy, auditLimits).
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop each component of osapi on this host, and remove it").
@@ -184,9 +184,14 @@ var Group = command.Register(command.Define(
 			"the broker and the local state of the install. Then the host is new to\n"+
 			"osapi. To join an agent again, delete its\n"+
 			"admission with osapi client admission delete. It does not remove the\n"+
-			"users and the groups.").
+			"users and the groups. Before it stops a unit, it writes the audit\n"+
+			"entry osapi.uninstall, with the user that ran it and the hostname, to\n"+
+			"the audit log of the controller of this host. A host with no controller\n"+
+			"has no audit log, and the log of the command has a warning. When the\n"+
+			"removal fails, it writes a second osapi.uninstall, with the code 500\n"+
+			"and the error.").
 		Example("--purge").
 		Prints(sampleUninstall).
-		NoAudit("removes the controller, which writes the audit log, as root on its host").
+		Audits(auditUninstall).
 		Handle(Uninstall),
 ))

@@ -29,13 +29,71 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type AuditPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *AuditPublicTestSuite) TestAuditConditions() {
+	tests := []struct {
+		name string
+		// server makes the API server, or nil for none yet.
+		server       func(ctrl *gomock.Controller) *api.Server
+		validateFunc func(got []job.Condition)
+	}{
+		{
+			name: "with no server yet and no sinks there is no condition",
+			validateFunc: func(got []job.Condition) {
+				s.Empty(got)
+			},
+		},
+		{
+			name: "a server that keeps the audit log gives AuditBehind",
+			server: func(ctrl *gomock.Controller) *api.Server {
+				var cfg config.Config
+				cfg.Controller.Audit.StoreTimeout = "5s"
+
+				return api.New(
+					cfg,
+					slog.Default(),
+					api.WithAuditStore(auditmocks.NewMockStore(ctrl)),
+				)
+			},
+			validateFunc: func(got []job.Condition) {
+				s.Require().Len(got, 1)
+				s.Equal(types.ConditionAuditBehind, got[0].Type)
+				s.False(got[0].Status)
+			},
+		},
+		{
+			name: "a server with no audit store gives none",
+			server: func(*gomock.Controller) *api.Server {
+				return api.New(config.Config{}, slog.Default())
+			},
+			validateFunc: func(got []job.Condition) {
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var srv *api.Server
+			if tc.server != nil {
+				srv = tc.server(gomock.NewController(s.T()))
+			}
+
+			tc.validateFunc(controller.ExportAuditConditions(srv, nil)(context.Background()))
+		})
+	}
 }
 
 func TestAuditPublicTestSuite(t *testing.T) {
@@ -141,7 +199,6 @@ func (s *AuditPublicTestSuite) TestNewSinks() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tc.wantRunner, r != nil)
-			s.Equal(tc.wantRunner, controller.ExportSinkConditions(r) != nil)
 			s.Equal(!tc.wantRunner, controller.ExportSinkStatus(r))
 		})
 	}

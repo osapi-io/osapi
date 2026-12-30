@@ -21,6 +21,11 @@
 package all_test
 
 import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,6 +115,59 @@ func (s *AllPublicTestSuite) TestLoops() {
 			s.Equal(tc.noPause, d.NoPause)
 		})
 	}
+}
+
+// TestAuditsTested holds each action that a reconciler declares with Audits
+// to a test of the repository that names it, such as a test of the package
+// that writes the entry: the enrollment, the join and the controller key are
+// changes that an agent and a process make on their own. The validate rule
+// fails a reconciler that declares neither Audits nor NoAudit; this fails
+// an action that no test expects.
+func (s *AllPublicTestSuite) TestAuditsTested() {
+	root := filepath.Join("..", "..", "..")
+	named := map[string]bool{}
+	// An action is a string of a test, or the start of one before a space:
+	// the action and the target.
+	quoted := regexp.MustCompile(`"([a-z_]+(?:\.[a-z_]+)+)[" ]`)
+	// The sweeps name actions that they do not expect as entries: this file,
+	// and the sweep of the routes, which names the action of each public
+	// route.
+	sweeps := map[string]bool{
+		filepath.Join(root, "internal", "reconcilers", "all", "all_public_test.go"): true,
+		filepath.Join(root, "internal", "controller", "handlers_public_test.go"):    true,
+	}
+	err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() && path != root && strings.HasPrefix(e.Name(), ".") ||
+			e.IsDir() && (e.Name() == "node_modules" || e.Name() == "ui" || e.Name() == "docs") {
+			return filepath.SkipDir
+		}
+		if e.IsDir() || !strings.HasSuffix(path, "_test.go") || sweeps[path] {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range quoted.FindAllStringSubmatch(string(data), -1) {
+			named[m[1]] = true
+		}
+
+		return nil
+	})
+	s.Require().NoError(err)
+	count := 0
+	for _, d := range reconciler.All() {
+		for _, action := range d.Audits {
+			count++
+			s.Run(d.Name+": "+action, func() {
+				s.True(named[action])
+			})
+		}
+	}
+	s.Greater(count, 10)
 }
 
 func TestAllPublicTestSuite(t *testing.T) {

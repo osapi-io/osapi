@@ -144,6 +144,9 @@ func (sc reconcilerScaffold) definitionFile() *jen.File {
 		// A new reconciler reads its state each minute; the author
 		// watches the bucket of the state instead, when it has one.
 		r("Every").Call(jen.Qual("time", "Minute")),
+		// The handler of a new reconciler changes nothing; the author names
+		// each action that it writes with Audits when it does.
+		r("NoAudit").Call(jen.Lit("changes nothing yet")),
 	))))
 
 	return f

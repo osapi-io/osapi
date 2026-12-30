@@ -495,6 +495,7 @@ const (
 	OperationIDListPKICerts             OperationID = "ListPKICerts"
 	OperationIDListPKITLS               OperationID = "ListPKITLS"
 	OperationIDPauseReconciler          OperationID = "PauseReconciler"
+	OperationIDPostAuditLocal           OperationID = "PostAuditLocal"
 	OperationIDPostFile                 OperationID = "PostFile"
 	OperationIDPostNodeCertificate      OperationID = "PostNodeCertificate"
 	OperationIDPostNodeCommandExec      OperationID = "PostNodeCommandExec"

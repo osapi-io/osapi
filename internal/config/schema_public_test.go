@@ -825,7 +825,8 @@ func withKeys(
 // testAudit is the controller.audit of a config that passes Validate: the
 // defaults of controller start.
 var testAudit = config.ControllerAudit{
-	Batch: 100, Wait: "1s", Timeout: "10s", RetryMin: "1s", RetryMax: "5m", Behind: 1000,
+	StoreTimeout: "5s", Batch: 100, Wait: "1s", Timeout: "10s", RetryMin: "1s", RetryMax: "5m",
+	Behind: 1000,
 }
 
 // validConfig returns a config that passes Validate, with nats replaced.

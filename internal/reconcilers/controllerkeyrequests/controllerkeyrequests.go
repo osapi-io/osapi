@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the key that a controller on a different host sends to NATS.",
 	reconciler.RunStep,
 	reconciler.Kind("ControllerKeyRequests"),
+	reconciler.Audits("controller_key.take"),
 	reconciler.InNATS(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),

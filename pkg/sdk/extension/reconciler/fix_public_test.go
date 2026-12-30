@@ -94,7 +94,44 @@ func (s *FixPublicTestSuite) TestAllows() {
 			r := reconciler.Register(reconciler.Define(
 				"acme-allows", "Fixes a thing.", reconciler.RunStep,
 				reconciler.Allows(types.Permission("acme.note:write")),
+				reconciler.Audits("acme.note.update"),
 			))
+			tc.validateFunc(internalreconciler.Lookup(r.Name()))
+		})
+	}
+}
+
+func (s *FixPublicTestSuite) TestAudits() {
+	tests := []struct {
+		name         string
+		opt          reconciler.Option
+		validateFunc func(def *internalreconciler.Definition)
+	}{
+		{
+			name: "when the reconciler names its actions, the definition has them",
+			opt:  reconciler.Audits("acme.note.update", "acme.note.delete"),
+			validateFunc: func(def *internalreconciler.Definition) {
+				s.Equal([]string{"acme.note.update", "acme.note.delete"}, def.Audits)
+				s.Empty(internalreconciler.Validate(def))
+			},
+		},
+		{
+			name: "when the reconciler says why it writes no entry, the definition has the reason",
+			opt:  reconciler.NoAudit("only reads"),
+			validateFunc: func(def *internalreconciler.Definition) {
+				s.Equal("only reads", def.NoAudit)
+				s.Empty(internalreconciler.Validate(def))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			r := reconciler.Register(reconciler.Define(
+				"acme-audits", "Fixes a thing.", reconciler.RunStep,
+				reconciler.Kind("Note"), reconciler.Every(time.Minute), tc.opt,
+			))
+			defer internalreconciler.Unregister(r.Name())
 			tc.validateFunc(internalreconciler.Lookup(r.Name()))
 		})
 	}
@@ -196,6 +233,7 @@ func (s *FixPublicTestSuite) throughTheManager() (reconciler.Fixed, error) {
 		reconciler.InAgent(),
 		reconciler.Once(),
 		reconciler.Allows(note.Permission(types.VerbWrite)),
+		reconciler.Audits("acme.note.update"),
 	))
 	m, err := internalreconciler.New(internalreconciler.Config{
 		Process:     internalreconciler.ProcessAgent,

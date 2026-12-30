@@ -46,6 +46,7 @@ var (
 		Resync:    "controller.reconcilers.resync",
 		Sources:   []string{"watch registry agents.>"},
 		Allows:    []string{},
+		Audits:    []string{"agent.rename"},
 		Principal: "reconciler:hostname",
 	}
 

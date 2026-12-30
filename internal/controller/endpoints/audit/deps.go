@@ -47,6 +47,7 @@ type SinkStatus interface {
 
 // Store reads entries of the audit log.
 type Store interface {
+	Write(ctx context.Context, entry auditstore.Entry) error
 	Get(ctx context.Context, id string) (*auditstore.Entry, error)
 	Scan(ctx context.Context, before uint64, fn func(auditstore.Entry) bool) error
 }

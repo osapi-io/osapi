@@ -54,10 +54,12 @@ var defs = []*reconciler.Definition{
 		reconciler.WatchKeys(reconciler.BucketCluster, "spec", nil)),
 	reconciler.Define("stale", "Deletes each old machine.", handle,
 		reconciler.Kind("Stale"), reconciler.Every(time.Minute), reconciler.Each(),
-		reconciler.Workers(3), reconciler.Allows(types.Permission("agent:write"))),
+		reconciler.Workers(3), reconciler.Allows(types.Permission("agent:write")),
+		reconciler.Audits("install.delete")),
 	reconciler.Define("agent-facts", "Reports the facts.", handle,
 		reconciler.Kind("Facts"), reconciler.Once(), reconciler.InAgent(), reconciler.Each(),
-		reconciler.Resync(0), reconciler.Deadline(time.Minute), reconciler.NoPause()),
+		reconciler.Resync(0), reconciler.Deadline(time.Minute), reconciler.NoPause(),
+		reconciler.NoAudit("runs in the agent")),
 }
 
 // deps are the deps of the commands, with problems for each reconciler.
@@ -181,6 +183,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Resync:    "controller.reconcilers.resync",
 				Sources:   []string{"every 1m0s"},
 				Allows:    []string{"agent:write"},
+				Audits:    []string{"install.delete"},
 				Principal: "reconciler:stale",
 			},
 		},
@@ -192,7 +195,8 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Process: "agent", Mode: "each", Workers: "agent.reconcilers.workers",
 				Resync: "0s", Deadline: "1m0s",
 				NoPause: true, Sources: []string{"once at the start"},
-				Allows: []string{}, Principal: "reconciler:agent-facts",
+				Allows: []string{}, Audits: []string{}, NoAudit: "runs in the agent",
+				Principal: "reconciler:agent-facts",
 			},
 		},
 		{

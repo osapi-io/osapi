@@ -97,6 +97,11 @@ func (LabelOwner) Doc() string {
 	return "LabelOwner is who owns a label key of an agent, one of its Values. The stored Cluster spec is the record: a key that the spec declares for the host of the agent is of the cluster file, and each other key is of a person."
 }
 
+// Doc is what LocalAction is, from its doc comment.
+func (LocalAction) Doc() string {
+	return "LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local."
+}
+
 // Doc is what Lock is, from its doc comment.
 func (Lock) Doc() string {
 	return "Lock is whether a user account refuses logins with its password."
@@ -650,6 +655,10 @@ func All() []TypeSpec {
 		Doc:    LabelOwner("").Doc(),
 		Name:   "LabelOwner",
 		Values: names(LabelOwner("").Values()),
+	}, {
+		Doc:    LocalAction("").Doc(),
+		Name:   "LocalAction",
+		Values: names(LocalAction("").Values()),
 	}, {
 		Doc:    Lock("").Doc(),
 		Name:   "Lock",

@@ -24,6 +24,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/metric"
@@ -31,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/sinks"
 )
@@ -98,4 +100,24 @@ func newSinks(
 		Config:      cfg.Controller.Audit,
 		Meter:       meter,
 	})
+}
+
+// auditConditions are the conditions of the audit log: AuditBehind of the
+// writer of the API server, once server holds it, and AuditSinkBehind of
+// sinks, when the controller has sinks.
+func auditConditions(
+	server *atomic.Pointer[api.Server],
+	sinks *sinks.Runner,
+) func(ctx context.Context) []job.Condition {
+	return func(ctx context.Context) []job.Condition {
+		var out []job.Condition
+		if s := server.Load(); s != nil {
+			out = s.AuditConditions(ctx)
+		}
+		if sinks != nil {
+			out = append(out, sinks.Conditions(ctx)...)
+		}
+
+		return out
+	}
 }

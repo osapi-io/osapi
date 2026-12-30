@@ -26,19 +26,28 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/authtoken"
+	// The sweep of the write routes serves the route of each behavior.
+	_ "github.com/osapi-io/osapi/internal/behaviors/all/gen"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionmocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/extension"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
@@ -505,4 +514,104 @@ func (s *HandlersPublicTestSuite) TestHandlers() {
 			s.Equal(tc.want, got)
 		})
 	}
+}
+
+// sweepSecret is a value of a secret in the body of each request of the
+// sweep: no entry may hold it.
+const sweepSecret = "sweep-secret-value-0123456789"
+
+// writeOp is an operation of internal/apicontract/testdata/joined.golden,
+// the contract of the API spec, with a method that is not GET or HEAD.
+var writeOp = regexp.MustCompile(`^op (POST|PUT|PATCH|DELETE) (\S+) .* auth=(\S+) `)
+
+// pathParam is a parameter of the path of an operation.
+var pathParam = regexp.MustCompile(`\{([a-z_]+)\}`)
+
+// TestEachWriteIsAudited sends each write route of the API spec through the
+// handlers of the controller and its audit middleware, with an admin token,
+// a body with a secret, and a store in memory. The deps of the handlers are
+// empty, so a handler can fail, and a handler that panics answers 500: each
+// request must still give one entry, with the subject of the token, the
+// method, the path and a result, and with no secret. A public route has no
+// token, so its handler writes its own entry, and publicActions names it.
+func (s *HandlersPublicTestSuite) TestEachWriteIsAudited() {
+	// publicActions is the entry that the handler of each public write
+	// route writes itself, which a test of its package expects.
+	publicActions := map[string]string{"POST /api/agent/join": "agent.join"}
+	var cfg config.Config
+	cfg.Controller.API.Security.SigningKeys = []config.SigningKey{
+		{ID: "sweep", Key: "sweep-key-of-at-least-32-characters"},
+	}
+	cfg.Controller.Audit.StoreTimeout = "5s"
+	token, err := authtoken.New().Generate(cfg.Controller.API.Security.Keys()[0],
+		[]types.Role{types.RoleAdmin}, "sweep@example.com", nil, nil)
+	s.Require().NoError(err)
+
+	ctrl := gomock.NewController(s.T())
+	store := auditmocks.NewMockStore(ctrl)
+	var mu sync.Mutex
+	var entries []audit.Entry
+	store.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			mu.Lock()
+			defer mu.Unlock()
+			entries = append(entries, e)
+
+			return nil
+		}).AnyTimes()
+	log := slog.New(slog.DiscardHandler)
+	srv := api.New(cfg, log, api.WithAuditStore(store))
+	srv.RegisterHandlers(controller.ExportHandlers(log, cfg, nil, nil, ""))
+
+	golden, err := os.ReadFile(filepath.Join("..", "apicontract", "testdata", "joined.golden"))
+	s.Require().NoError(err)
+	count := 0
+	for line := range strings.SplitSeq(string(golden), "\n") {
+		m := writeOp.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		method, route, auth := m[1], m[2], m[3]
+		count++
+		s.Run(method+" "+route, func() {
+			if auth == "public" {
+				// A public write route writes its own entry: publicActions names it.
+				s.NotEmpty(publicActions[method+" "+route])
+
+				return
+			}
+			path := pathParam.ReplaceAllStringFunc(route, func(p string) string {
+				if p == "{id}" || strings.HasSuffix(p, "_id}") {
+					return "00000000-0000-4000-8000-000000000000"
+				}
+
+				return "sweep"
+			})
+			body := `{"password":"` + sweepSecret + `","token":"` + sweepSecret + `"}`
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			req := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+token)
+			mu.Lock()
+			entries = nil
+			mu.Unlock()
+
+			srv.Echo.ServeHTTP(httptest.NewRecorder(), req)
+
+			mu.Lock()
+			defer mu.Unlock()
+			s.Require().Len(entries, 1)
+			e := entries[0]
+			s.Equal("sweep@example.com", e.User)
+			s.Equal(method, e.Method)
+			s.Equal(path, e.Path)
+			s.NotEmpty(e.Result())
+			s.NotEmpty(e.Words())
+			data, err := json.Marshal(e)
+			s.Require().NoError(err)
+			s.NotContains(string(data), sweepSecret)
+		})
+	}
+	s.Greater(count, 50)
 }

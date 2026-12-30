@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Switches the controller to its next key when each agent that the rotation waits for has it, or the grace period ended.",
 	Reconcile,
 	reconciler.Kind("ControllerKey"),
+	reconciler.Audits("key.rotate", "agent.config.sign"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the answer of the enrollment, and sends the request, while the agent is pending.",
 	reconciler.RunStep,
 	reconciler.Kind("AgentEnrollment"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),

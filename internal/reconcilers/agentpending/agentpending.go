@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Reports each pending change and each rescue of the agent.",
 	reconciler.RunStep,
 	reconciler.Kind("AgentPendingChanges"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Every(5*time.Second),
 	reconciler.Each(),

@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Writes the registration of the agent to the registry, and the time that it last reported.",
 	reconciler.RunStep,
 	reconciler.Kind("AgentRegistration"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),

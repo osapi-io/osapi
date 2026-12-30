@@ -38,6 +38,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Keeps the subscription to the key rotations of agents.",
 	reconciler.RunStep,
 	reconciler.Kind("RotateRequests"),
+	reconciler.Audits("agent.key.rotate"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(10*time.Second),

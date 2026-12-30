@@ -73,6 +73,7 @@ const (
 const (
 	labelAuditSink     = "osapi_audit_sink"
 	labelAuditSinkType = "osapi_audit_sink_type"
+	labelAuditResult   = "osapi_audit_result"
 )
 
 // The labels of a call of a behavior.
@@ -113,6 +114,31 @@ var (
 		Unit:      "By",
 		Component: componentController,
 		Doc:       "The max_bytes of the jobs bucket: at this size the controller removes the oldest finished jobs.",
+	}
+	AuditWrites = Instrument{
+		Name: "audit_writes_total", Kind: KindCounter, Component: componentController,
+		Labels: []string{labelAuditResult},
+		Doc:    "Writes of an entry to the audit log, by result: stored or failed.",
+	}
+	AuditWrite = Instrument{
+		Name: "audit_write_seconds", Kind: KindHistogram, Unit: "s", Component: componentController,
+		Doc: "The time of each write of an entry to the audit log, in seconds.",
+	}
+	AuditDropped = Instrument{
+		Name:      "audit_dropped_total",
+		Kind:      KindCounter,
+		Component: componentController,
+		Doc:       "Entries of requests that changed nothing, which a full queue of the audit log dropped.",
+	}
+	AuditRefused = Instrument{
+		Name:      "audit_refused_total",
+		Kind:      KindCounter,
+		Component: componentController,
+		Doc:       "Requests that change something, which the controller refused with 503 while an entry waited for the audit log.",
+	}
+	AuditWaiting = Instrument{
+		Name: "audit_waiting", Kind: KindGauge, Component: componentController,
+		Doc: "Entries of requests that changed something, which wait for the audit log.",
 	}
 	AuditSinkBacklog = Instrument{
 		Name: "audit_sink_backlog", Kind: KindGauge, Component: componentController,
@@ -218,6 +244,7 @@ func All() []Instrument {
 	return []Instrument{
 		ComponentUp, SubsystemUp, HeartbeatAge, ResourceLimit,
 		JobStoreBytes, JobStoreMaxBytes,
+		AuditWrites, AuditWrite, AuditDropped, AuditRefused, AuditWaiting,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
 		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,
 		ClusterRolloutHosts,

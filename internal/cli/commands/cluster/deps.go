@@ -30,6 +30,7 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"golang.org/x/crypto/ssh/agent"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
@@ -85,6 +86,11 @@ type Deps struct {
 	// t, which trusts the certificate that the host of the controller
 	// reports.
 	Client func(url string, token string, t http.RoundTripper) *client.Client
+	// Audit keeps the audit entry of a run on this computer, until a run
+	// gives it to the controller of its cluster: Keep, in production.
+	Audit func(ctx context.Context, e audit.Entry) error
+	// Hostname is the name of this computer, which the entry of a run names.
+	Hostname func() (string, error)
 	// Tracer starts the tracer of the service name, and returns what stops
 	// it.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)

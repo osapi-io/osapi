@@ -37,6 +37,9 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Refreshes the cache of the metrics that the health endpoint reads.",
 	reconciler.RunStep,
 	reconciler.Kind("HealthMetrics"),
+	reconciler.NoAudit(
+		"refreshes the metrics of the health of the controller, which only report a state",
+	),
 	reconciler.Every(15*time.Second),
 	reconciler.Each(),
 	reconciler.Deadline(time.Minute),

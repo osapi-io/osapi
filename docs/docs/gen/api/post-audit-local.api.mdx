@@ -1,0 +1,67 @@
+---
+id: post-audit-local
+title: "Write the entry of a run of osapi cluster"
+description: "osapi cluster apply and osapi cluster reset run on the computer of a person, not on a host of the cluster, and keep the entry of each run until the controller takes it. They call this method with it: the user of the operating system, the action cluster.apply or cluster.reset, the URL of the cluster, the result and the summary. The entry has the actor local and the ID of the run. An ID that the log has is not written again. The audit log also has the entry of the request, with the subject of the token."
+sidebar_label: "Write the entry of a run of osapi cluster"
+hide_title: true
+hide_table_of_contents: true
+api: eJztW1tvG7kV/isEnxJgJMuOZcez2Adtm7QuvN0gURCgtmEczRxpGM+QE15sq4L+e3FIzkWXBt1iCwTovM1wDg/P/aOcLxueo8m0qK1QkqdcGagFy0pnLGoGdV2uGcic7a5rNGiZdpIpyWyBLFNV7eiLWjJgNWqjZMKksiQArFDG0icvGnQkXu0jYu1XUVq9JhGErPCanbSijMql1aosUTMLj2iYsGM2L3DNMihJRBhWoS1Uzp6FLZiwqd/nTDCInlWNGqyQK2bWxmKV+FXIyO3GpHFwV+l2wfsZRD9/vDnwgF40Glda7wy9GldVoNfevuhUAaY5TGlWqgzKVvz6z41S7eSYzSSt2AKsXyvVyu8WxofyWQtrUTJYgZDhBHC5sF4OSqPao9poBgu/OTQ2CcEJRi6+YtZmxKpHlGOe8BgkJa9znvIPytgZ6b8hk3nCo6JfVL7m6YZTWlBaeqTAicxvPflqqJA23GQFVkBPtSbFVqDxslkotc1e5flTZiEhwvTTQzUlO58gFN5ytyYT9lyIrGhi6SvLHJSnD60GyURI2Uo8oWFWsQ+/fZqzE6jFiQ/piU8TxQSlq3h6y3dqhCd8p0T4fcLtukaecmO1kCuecCtsibt+8W3CRX7o+nynEryj++5UkONBfXTZ/7dVwhO+VLoCy1PunMj5oaEvIwW1GGUqxxXKEb5YDSMLK5+tJyhFDpY2UPqFxjzxerZbKghTK2nwgfYedyu2R1fkKTubTBJqsulkwpZKx3x6p5YgSszJ6ApeREWRn15dJbwSMrydTiatA0JaXKH+HR5UQv5MGip4+Xl6deV9iA173PoKskJI7MomFlMFMg/t/4TaxBr15RhWad6ZpO1y1FrprnQPXb1BubIFT88m52//+wSRW6TB+2VBr9Aed+twlu3bMb34A+rE2zO9COaICo2Fqj606EuBcqfOg2EFyBXu1C/pH5GiP6CIvVEEEMcj9D3oOFoN/+MAbpPO8vSWhz5uQxo9SZrZ2mZ/v0W7cu8GlvJY0BtY3cx/R5No/3SrHfZ63xt/Njk/HsfdCdVOtzFNwvPJ5HfByL69u7Die6wn1kZ916gZ6723E9f3p0+ryjKndWhMfIGq9iF575uVcEKj1QKfkBkL1hnvSI4WRGn+g8PzXNAjlCzuYbBQznZGHD02d4TRTKJ9VvqRUd6Vs/5ojRDj9P2TvxTr/l0gTp+EgWHAnpXOg/fAaq1WGiqWgWQLDTIrmIp3jb/O5x+i2w1AZyUY00Sx1mpRYvVTPIgMa+XAGdyfh/FbhcbACiMUNFfHgH5kRRgEbIH2GVEyjSWCQTNmQvqeeYg+pTsOLjTCo/EDt8SEGZcVwdlKGEO9vBRY5uzV+WTyesycBGcLpcU/MU+ZVOFK5FEKwnOIT4RYfy7tPX09JrsXIs9Rpt1liuUKg2gBT2Ge1aj90UrSxjevx/T5YamczNMWM+jAcKvZVfDcIH7jnoQKDSk6j4oqkLDCqErQlArh1ZiwhbONVpF7pTnWpVozYRNm1P6JMeDCkv6rqF9IY6EssW/sro1d7dgDaxFz02jLlFyWIov5onrCpoK83YtSZY9m9+bapS/TGDeoBpfxRRjbqncSnkCUsCgxJZtA29jZwUusUeb+YigMy9Wz7LT/fTb/xF5NfXK+qsWDsUrjw9KVZbD1q1owv0ZbqRqsYRW8PCzWFo0vbhpyUrGlkMIUmPsdfmhU6gkb1UIat1yKTKC0/gxYeVOD6gaXu988Rw7rbCbZ38Jt/pPf/2o6uXw9Zgb1E+oH32npvsbQ/T95nf3Z7NuUNExe96++e41GcNPrl4DQoQV4wtuqjs+xMONbW0Z0g46FEPQ1SeMJ3409T/ixiBGW9XwkQOsGZ2dEuHsEYHtHgh8jbgVYO3ZhDTXbb/UIV6cDXA1wNcDVAFcDXA1w9QPA1eeeW2zEZh+u2SOuWfcTl0DrzQBaA2gNoDWA1gBaA2j9AKD1vvGDjdh178xe8xqautPhr4MDcg3INSDXgFwDcv0QyDWTzT/kyr2QjQNgDT+1BsAaAGsArAGwBsD6EQBrl4ARm53MFCunMT+KY8SIwsxpYdc8vd3wXxA06pkjUsst99pSYpghv98Sh8SzV24DZ+ThRq0eZh+uH7wYufAy8mU6Ao3A07Cdd8uBtMlTXkaGYfMhtl4gm1AkLMrwy5BsesQ1T3d1J8SfcdiesU32xeJZnWA481CwObuV9ISX+4S31tbKV00NFBS+TxrkXQQ/EdgHPO/HccMX/u19Q2z625c57fLSPI1fO5JTYW3tM0OXiI8dCfNdUyAdqfKApkh0Q/5mCW+ny4vz0fTy9HJ0Pr04Gy3eLLPRWXZ18WZ5cQFLuDjgCqWTHjmuR2uMvLI+0bGldvGzydn5aHI5Oruan07T6Wl69nY8uTz9R0NRarcRE1IulYf6WM8+/AdQP1/XhOwaawRLHcValqrxIHsjpHsJjLsx+4t4QrZWTt9Rm0q6AixLJA4v1T4wU2BZju/knQzzs0RLo47NrlmQD/3dV8psoZVbFYyykd/J7vigtPkM1GXEy31HDOZWys87tsACngTNrjDnhVzdyZYanbAcl0L6lkR/IYpkXWBL8YI5E7J2gbCqnK2dHTfc1wKzR3MnA2m6uSvg0g91y745dJEuPWMGMyVzT7ILkOjnAVkSTL6TDVIapjFTOsd8fEczMHIcecpPx5PxJMw6C5m/5DpdxhI16cnJStjCLcaZqk5CNwkVHijhpciQRlW64QT4POW/Xs/ZTVxN9lSpGqVRTmc4Vnp1Ejebk1+v574ZqAsrkD1tX2guMdvnPx/nCu8XWe/WPhDg/58J8HHgWnyxJ3UJwjO2fVlu4ri/5WFINVAWRv59winD9HmzWYDBz7rcbmn5m0Oan7f3BCda+CtBenu/TXiBkNNEbAHtT6EGRzTx+oC2/yuyg6xZlmFtvyvbxy3iuPOELyJ/v/JTnmt4ptkPzzzl/v8A2AC0m7C24SXIlaMrSsqDTuo+iEgWI9ZCVnwgr+InkOuehZtNkJhTyLdbnkRXfAr49n673f4LMmKfYA==
+sidebar_class_name: "post api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Write the entry of a run of osapi cluster"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/api/audit/local"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+osapi cluster apply and osapi cluster reset run on the computer of a person, not on a host of the cluster, and keep the entry of each run until the controller takes it. They call this method with it: the user of the operating system, the action cluster.apply or cluster.reset, the URL of the cluster, the result and the summary. The entry has the actor local and the ID of the run. An ID that the log has is not written again. The audit log also has the entry of the request, with the subject of the token.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./post-audit-local.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./post-audit-local.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

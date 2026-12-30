@@ -37,6 +37,7 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Applies the drain state, the signed config, and the keys of the agent from its files.",
 	reconciler.RunStep,
 	reconciler.Kind("AgentConfig"),
+	reconciler.NoAudit("runs in the agent, whose host keeps no audit log"),
 	reconciler.InAgent(),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),

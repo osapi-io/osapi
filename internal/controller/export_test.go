@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -129,11 +130,18 @@ func ExportSinkStatus(
 	return sinkStatus(sinks) == nil
 }
 
-// ExportSinkConditions calls sinkConditions.
-func ExportSinkConditions(
+// ExportAuditConditions calls auditConditions with server, when it is not
+// nil, and sinks.
+func ExportAuditConditions(
+	server *api.Server,
 	sinks *sinks.Runner,
 ) func(ctx context.Context) []job.Condition {
-	return sinkConditions(sinks)
+	var p atomic.Pointer[api.Server]
+	if server != nil {
+		p.Store(server)
+	}
+
+	return auditConditions(&p, sinks)
 }
 
 // ExportOpenFileBuckets calls openFileBuckets.

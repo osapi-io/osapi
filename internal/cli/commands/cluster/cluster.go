@@ -25,6 +25,7 @@ package cluster
 import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Group is the cluster group's definition: osapi cluster apply and reset.
@@ -199,7 +200,12 @@ var Group = command.Register(command.Define(
 			"so the old process does not end the wait. After --wait-timeout, 5m by\n"+
 			"default, it ends with exit code 1, and each host whose agent is not\n"+
 			"Ready has the reason in error: the state of its agent, or that the list\n"+
-			"has no agent with its machine ID.").
+			"has no agent with its machine ID.\n"+
+			"The run keeps its audit entry, cluster.apply with the user of this\n"+
+			"computer, its name, the version, the hosts and the result, in\n"+
+			"osapi-cluster.audit beside the osapi config file. It gives the entry to\n"+
+			"the controller at the end, or the next run that reaches the controller\n"+
+			"gives it.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
@@ -222,11 +228,7 @@ var Group = command.Register(command.Define(
 			"key of the fleet signs").
 		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon"}).
 		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s"}).
-		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
-			"host; the controller records each new host in the admission entries when its "+
-			"agent joins, and the routes of the object store and of the Cluster spec audit "+
-			"each write and each delete; the config of the CLI that it writes is a file of the user on this "+
-			"computer").
+		Audits(string(types.LocalActionClusterApply)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
@@ -263,11 +265,16 @@ var Group = command.Register(command.Define(
 			"remove: true that does not answer is unreachable, with the error, and\n"+
 			"the run continues. To join an\n"+
 			"agent of the host to a different controller again, delete its\n"+
-			"admission there.").
+			"admission there.\n"+
+			"Before it removes a host, it gives the audit entry cluster.reset to the\n"+
+			"controller of osapi.yaml beside the cluster file, when it answers. Else\n"+
+			"the entry stays in osapi-cluster.audit beside the osapi config file.\n"+
+			"When the reset of a host fails, it gives a second cluster.reset, with\n"+
+			"the code 500 and the error, in the same way.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleReset).
 		Fails("no cluster file", ResetInput{}).
-		NoAudit("removes osapi over SSH, with the controller that writes the audit log").
+		Audits(string(types.LocalActionClusterReset)).
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Reset),

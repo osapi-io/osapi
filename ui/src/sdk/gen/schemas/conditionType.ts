@@ -23,4 +23,5 @@ export const ConditionType = {
   FactsIncomplete: 'FactsIncomplete',
   AuditSinkBehind: 'AuditSinkBehind',
   LimitsDiffer: 'LimitsDiffer',
+  AuditBehind: 'AuditBehind',
 } as const;

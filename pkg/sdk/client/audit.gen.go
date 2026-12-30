@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // AuditService calls the API's Audit group: audit log endpoints for viewing
@@ -125,6 +128,53 @@ func (s *AuditService) Export(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[ExportAuditResponse](ctx, s.client, http.MethodGet, "/api/audit/export", q, nil)
+}
+
+// AuditLocalInput is the input of AuditService.Local. A field of the path goes
+// in the path, and each other field in the body.
+type AuditLocalInput struct {
+	// LocalAction is the action of an entry of a run of osapi cluster, which the
+	// run keeps on the computer that ran it and gives to POST /api/audit/local.
+	Action types.LocalAction `json:"action"`
+
+	// The ID of the entry, which the run made. An ID that the audit log has is not
+	// written again.
+	ID string `json:"id"`
+
+	// The result of the run: 200, or 500 for a run that failed.
+	ResponseCode int `json:"response_code"`
+
+	// The machine that ran the command, the version of osapi, the hosts, and the
+	// error of a run that failed.
+	Summary string `json:"summary"`
+
+	// The URL of the cluster.
+	Target string `json:"target"`
+
+	// When the run made the change.
+	Timestamp time.Time `json:"timestamp"`
+
+	// The user of the operating system that ran the command.
+	User string `json:"user"`
+}
+
+// Local is the operation PostAuditLocal: write the entry of a run of osapi
+// cluster.
+//
+// osapi cluster apply and osapi cluster reset run on the computer of a person,
+// not on a host of the cluster, and keep the entry of each run until the
+// controller takes it. They call this method with it: the user of the
+// operating system, the action cluster.apply or cluster.reset, the URL of the
+// cluster, the result and the summary. The entry has the actor local and the
+// ID of the run. An ID that the log has is not written again. The audit log
+// also has the entry of the request, with the subject of the token.
+//
+// It sends POST /api/audit/local, and needs the permission audit:write.
+func (s *AuditService) Local(
+	ctx context.Context,
+	input AuditLocalInput,
+) error {
+	return sendEmpty(ctx, s.client, http.MethodPost, "/api/audit/local", nil, input)
 }
 
 // Sinks is the operation GetAuditSinks: list the sinks of the audit log.

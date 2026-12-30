@@ -572,6 +572,7 @@ func (r *Runner) Steps() map[*reconciler.Definition]reconciler.Step {
 				"the error of its last try.",
 			reconciler.RunStep,
 			reconciler.Kind("AuditSink"),
+			reconciler.Audits(actionCreate, actionDelete),
 			reconciler.Every(10*time.Second),
 			reconciler.Each(),
 			reconciler.NoPause(),

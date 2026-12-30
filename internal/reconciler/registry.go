@@ -62,6 +62,9 @@ var (
 	ErrNoPause = errors.New("the reconciler does not pause")
 	// ErrNotAllowed is a fix whose permission the reconciler does not have.
 	ErrNotAllowed = errors.New("the reconciler does not have the permission")
+	// ErrNotDeclared is a fix whose audit action the reconciler does not
+	// declare with Audits.
+	ErrNotDeclared = errors.New("the reconciler does not declare the audit action")
 )
 
 // Ended is err as a reconcile that cannot succeed until its desired state

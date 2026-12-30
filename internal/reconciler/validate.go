@@ -57,6 +57,7 @@ const (
 	RuleResync   = "resync"
 	RuleDeadline = "deadline"
 	RuleAllows   = "allows"
+	RuleAudit    = "audit"
 )
 
 // Checks are the rules of a definition, with what each requires and its
@@ -126,6 +127,11 @@ var Checks = guide.Checks{
 		Rule:     RuleAllows,
 		Requires: "Each permission of Allows is resource:verb, with a verb of osapi.",
 		Fix:      "Use the permission of the behavior method that Fix runs, such as hostname:write.",
+	},
+	{
+		Rule:     RuleAudit,
+		Requires: "The reconciler declares the actions that its reconciles write to the audit log with Audits, or why they write none with NoAudit, and not both. An action is not empty. A reconciler with Allows runs Fix, which writes an entry of each fix, so it declares Audits.",
+		Fix:      "Add Audits(\"<behavior>.<method>\", ...) with each action of a Fix and of the deps, such as Audits(\"install.update\"), or NoAudit(\"<why>\"), such as NoAudit(\"only reports a state\").",
 	},
 }
 
@@ -218,6 +224,19 @@ func Validate(
 		if m == nil || !slices.Contains(verbs, types.Verb(m[1])) {
 			add(RuleAllows, "%s allows %q", d.Name, p)
 		}
+	}
+	noAudit := strings.TrimSpace(d.NoAudit) != ""
+	switch {
+	case len(d.Audits) == 0 && !noAudit:
+		add(RuleAudit, "%s declares neither Audits nor NoAudit", d.Name)
+	case len(d.Audits) > 0 && noAudit:
+		add(RuleAudit, "%s declares both Audits and NoAudit", d.Name)
+	case len(d.Allows) > 0 && len(d.Audits) == 0:
+		add(RuleAudit, "%s allows %v and runs Fix, which writes an entry, but declares no Audits",
+			d.Name, d.Allows)
+	}
+	if slices.ContainsFunc(d.Audits, func(a string) bool { return strings.TrimSpace(a) == "" }) {
+		add(RuleAudit, "%s names an empty action in Audits", d.Name)
 	}
 
 	return out

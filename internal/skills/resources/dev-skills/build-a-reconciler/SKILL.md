@@ -55,9 +55,13 @@ first.
    `reconciler.Ended(err)` for an error that a retry cannot fix, so that the key
    waits until it changes.
 6. A fix on a host is `reconciler.Fix` with the behavior and the method. The
-   reconciler must `Allows` the permission of the method. Fix checks the input,
-   writes the audit entry with the principal `reconciler:<name>`, and runs the
-   job.
+   reconciler must `Allows` the permission of the method, and name its action,
+   `<behavior>.<method>` such as `install.update`, in `Audits`. Fix checks the
+   input, writes the audit entry with the principal `reconciler:<name>`, and
+   runs the job. Name in `Audits` each action that the deps write too, such as
+   `agent.delete`. A reconciler that writes no entry says why with
+   `NoAudit(reason)`, such as a heartbeat that only reports a state. Validate
+   refuses a reconciler with neither.
 7. Give each dep as an interface in `Deps`, with a `mockgen` mock in `mocks/`.
    Give the deps with `reconciler.Provide` in the process that runs it:
    `internal/controller/reconcilers.go`, `internal/agent/loops.go` or

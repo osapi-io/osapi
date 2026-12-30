@@ -40,6 +40,9 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Sends a notification when a condition of an agent, a controller or a NATS server starts or ends, and when its heartbeat expires.",
 	Reconcile,
 	reconciler.Kind("ComponentConditions"),
+	reconciler.NoAudit(
+		"sends a notification of a condition, and changes no state of osapi or of a host",
+	),
 	reconciler.Watch(reconciler.BucketRegistry, ">"),
 	reconciler.Every(10*time.Minute),
 ))

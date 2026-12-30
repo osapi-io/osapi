@@ -40,6 +40,10 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	"Follows the key of the controller that NATS trusts, and the rotation of the certificate of NATS.",
 	reconciler.RunStep,
 	reconciler.Kind("NATSTrust"),
+	reconciler.Audits(
+		"controller_key.next.keep", "controller_key.next.endorse", "controller_key.next.drop",
+		"controller_key.switch", "controller_key.trust",
+	),
 	reconciler.InNATS(),
 	reconciler.WatchKeys(reconciler.BucketState, pki.ControllerKeyStateKey, changed),
 	reconciler.Every(10*time.Second),

@@ -30,6 +30,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net/http"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -73,6 +74,8 @@ type hostOf struct {
 	joinErr     error
 	// audit writes the entries of the audit log.
 	audit func(ctx context.Context, e audit.Entry) error
+	// hostnameErr is the error of the read of the hostname.
+	hostnameErr error
 	// files are the files of the host, by path; nil is a host with only
 	// this binary. info is the build information of this binary, and
 	// releaseErr the error of the check of a release.
@@ -106,8 +109,9 @@ func deps(
 		Join: func(context.Context) (string, error) {
 			return "nats://hub:4222?token=t", f.joinErr
 		},
-		UI:    func() string { return "https://hub:8080" },
-		Audit: f.audit,
+		UI:       func() string { return "https://hub:8080" },
+		Hostname: func() (string, error) { return "hub", f.hostnameErr },
+		Audit:    f.audit,
 		ReadFile: func(path string) ([]byte, error) {
 			if err := f.readErr[path]; err != nil {
 				return nil, err
@@ -761,54 +765,97 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 
 func (s *MethodsPublicTestSuite) TestUninstall() {
 	tests := []struct {
-		name         string
-		host         hostOf
-		in           installcmd.UninstallInput
-		setup        func(p *mocks.MockProvider)
-		validateFunc func(installcmd.UninstallOutput, error)
+		name string
+		host hostOf
+		in   installcmd.UninstallInput
+		// audits is the number of the entries that the uninstall writes: its
+		// entry before the change, and the entry of a failure after it.
+		audits int
+		// setup gives the call of the uninstall, which comes after the entry.
+		setup        func(p *mocks.MockProvider) *gomock.Call
+		validateFunc func(out installcmd.UninstallOutput, entries []audit.Entry, err error)
 	}{
 		{
-			name: "when it purges, it removes each component with its state",
-			in:   installcmd.UninstallInput{Purge: true},
-			setup: func(p *mocks.MockProvider) {
-				p.EXPECT().Uninstall(gomock.Any(), install.DeleteInput{
+			name:   "when it purges, it writes its entry, then removes each component with its state",
+			in:     installcmd.UninstallInput{Purge: true},
+			audits: 1,
+			setup: func(p *mocks.MockProvider) *gomock.Call {
+				return p.EXPECT().Uninstall(gomock.Any(), install.DeleteInput{
 					Components: []install.Part{
 						install.NATS, install.Controller, install.Agent,
 					},
 					Purge: true,
 				}).Return(install.Result{Changed: true, Steps: []install.Step{step("agent")}}, nil)
 			},
-			validateFunc: func(out installcmd.UninstallOutput, err error) {
+			validateFunc: func(out installcmd.UninstallOutput, entries []audit.Entry, err error) {
 				s.Require().NoError(err)
 				s.True(out.Changed)
 				s.Len(out.Steps, 1)
+				s.Require().Len(entries, 1)
+				s.Equal(audit.ActorLocal, entries[0].Actor)
+				s.Equal("hub", entries[0].Target)
+				s.Equal("purge=true", entries[0].RequestSummary)
+				s.Equal(http.StatusOK, entries[0].ResponseCode)
 			},
 		},
 		{
-			name: "when the uninstall fails, it is the error",
-			setup: func(p *mocks.MockProvider) {
-				p.EXPECT().Uninstall(gomock.Any(), gomock.Any()).Return(install.Result{}, errBoom)
+			name:   "when the uninstall fails, it is the error, and a second entry has the failure",
+			audits: 2,
+			setup: func(p *mocks.MockProvider) *gomock.Call {
+				return p.EXPECT().
+					Uninstall(gomock.Any(), gomock.Any()).
+					Return(install.Result{}, errBoom)
 			},
-			validateFunc: func(_ installcmd.UninstallOutput, err error) {
+			validateFunc: func(_ installcmd.UninstallOutput, entries []audit.Entry, err error) {
 				s.ErrorIs(err, errBoom)
+				s.Require().Len(entries, 2)
+				s.Equal("purge=false", entries[0].RequestSummary)
+				s.Equal(http.StatusOK, entries[0].ResponseCode)
+				s.Equal("purge=false error="+errBoom.Error(), entries[1].RequestSummary)
+				s.Equal(http.StatusInternalServerError, entries[1].ResponseCode)
+			},
+		},
+		{
+			name: "when the hostname does not read, it is the error, and nothing is removed",
+			host: hostOf{hostnameErr: errBoom},
+			validateFunc: func(_ installcmd.UninstallOutput, _ []audit.Entry, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "read the hostname")
 			},
 		},
 		{
 			name: "when the user is not root, it is refused",
 			host: hostOf{euid: 1000},
-			validateFunc: func(_ installcmd.UninstallOutput, err error) {
+			validateFunc: func(_ installcmd.UninstallOutput, _ []audit.Entry, err error) {
 				s.ErrorIs(err, installcmd.ErrNotRoot)
 			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p := mocks.NewMockProvider(gomock.NewController(s.T()))
-			if tc.setup != nil {
-				tc.setup(p)
+			ctrl := gomock.NewController(s.T())
+			p := mocks.NewMockProvider(ctrl)
+			// The entry comes before the uninstall stops a unit, and the entry of
+			// a failure after it.
+			var entries []audit.Entry
+			w := auditmocks.NewMockWriter(ctrl)
+			keep := func(_ context.Context, e audit.Entry) error {
+				entries = append(entries, e)
+
+				return nil
 			}
+			if tc.audits > 0 {
+				written := w.EXPECT().Write(gomock.Any(), audittest.Action("osapi.uninstall")).
+					DoAndReturn(keep)
+				call := tc.setup(p).After(written)
+				if tc.audits > 1 {
+					w.EXPECT().Write(gomock.Any(), audittest.Action("osapi.uninstall")).
+						DoAndReturn(keep).After(call)
+				}
+			}
+			tc.host.audit = w.Write
 			out, err := installcmd.Uninstall(context.Background(), deps(tc.host, p), tc.in)
-			tc.validateFunc(out, err)
+			tc.validateFunc(out, entries, err)
 		})
 	}
 }

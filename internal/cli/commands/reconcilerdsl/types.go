@@ -63,6 +63,8 @@ type GetOutput struct {
 	NoPause   bool     `                   json:"no_pause"`
 	Sources   []string `                   json:"sources"`
 	Allows    []string `                   json:"allows"             none:"none"`
+	Audits    []string `                   json:"audits"             none:"none"`
+	NoAudit   string   `                   json:"no_audit,omitempty"`
 	Principal string   `                   json:"principal"`
 }
 

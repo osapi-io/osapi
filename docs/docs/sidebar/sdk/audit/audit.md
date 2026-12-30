@@ -11,12 +11,13 @@ activity.
 
 ## Methods
 
-| Method                           | Returns                          | Permission   | Description                             |
-| -------------------------------- | -------------------------------- | ------------ | --------------------------------------- |
-| [`List(ctx, params)`](#list)     | `*Response[ListAuditResponse]`   | `audit:read` | List audit log entries.                 |
-| [`Export(ctx, params)`](#export) | `*Response[ExportAuditResponse]` | `audit:read` | Export the audit log, a page at a time. |
-| [`Sinks(ctx)`](#sinks)           | `*Response[SinksResponse]`       | `audit:read` | List the sinks of the audit log.        |
-| [`Get(ctx, id)`](#get)           | `*Response[AuditEntryResponse]`  | `audit:read` | Get a single audit log entry.           |
+| Method                           | Returns                          | Permission    | Description                                |
+| -------------------------------- | -------------------------------- | ------------- | ------------------------------------------ |
+| [`List(ctx, params)`](#list)     | `*Response[ListAuditResponse]`   | `audit:read`  | List audit log entries.                    |
+| [`Export(ctx, params)`](#export) | `*Response[ExportAuditResponse]` | `audit:read`  | Export the audit log, a page at a time.    |
+| [`Local(ctx, input)`](#local)    | `error`                          | `audit:write` | Write the entry of a run of osapi cluster. |
+| [`Sinks(ctx)`](#sinks)           | `*Response[SinksResponse]`       | `audit:read`  | List the sinks of the audit log.           |
+| [`Get(ctx, id)`](#get)           | `*Response[AuditEntryResponse]`  | `audit:read`  | Get a single audit log entry.              |
 
 ### List
 
@@ -118,6 +119,27 @@ Export the audit log, a page at a time, with --limit 100,
 resp, err := c.Audit.Export(ctx, client.AuditExportParams{Limit: 100})
 ```
 
+### Local
+
+```go
+func (s *AuditService) Local(
+	ctx context.Context,
+	input AuditLocalInput,
+) error
+```
+
+Write the entry of a run of osapi cluster.
+
+osapi cluster apply and osapi cluster reset run on the computer of a person, not
+on a host of the cluster, and keep the entry of each run until the controller
+takes it. They call this method with it: the user of the operating system, the
+action cluster.apply or cluster.reset, the URL of the cluster, the result and
+the summary. The entry has the actor local and the ID of the run. An ID that the
+log has is not written again. The audit log also has the entry of the request,
+with the subject of the token.
+
+It sends `POST /api/audit/local`, and needs the permission `audit:write`.
+
 ### Sinks
 
 ```go
@@ -213,6 +235,18 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Hostname` | `string` | The host that answered the job, or the host of the key that a request with no job wrote. |
 | `Steps`    | `[]Step` | The calls, in the order that the method made them.                                       |
 
+### AuditLocalInput
+
+| Field          | Type          | Description                                                                                                                                          |
+| -------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Action`       | `LocalAction` | LocalAction is the action of an entry of a run of osapi cluster, which the run keeps on the computer that ran it and gives to POST /api/audit/local. |
+| `ID`           | `string`      | The ID of the entry, which the run made. An ID that the audit log has is not written again.                                                          |
+| `ResponseCode` | `int`         | The result of the run: 200, or 500 for a run that failed.                                                                                            |
+| `Summary`      | `string`      | The machine that ran the command, the version of osapi, the hosts, and the error of a run that failed.                                               |
+| `Target`       | `string`      | The URL of the cluster.                                                                                                                              |
+| `Timestamp`    | `time.Time`   | When the run made the change.                                                                                                                        |
+| `User`         | `string`      | The user of the operating system that ran the command.                                                                                               |
+
 ### AuditSink
 
 | Field         | Type        | Description                                                                                           |
@@ -243,6 +277,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `ResultCounts` | `map[string]int` | The number of the entries that match each filter, by result: ok, refused for 401 and 403, rejected for another 4xx and failed for a 5xx. The sum is total_items. |
 | `TotalItems`   | `int`            | The number of audit entries that match each filter.                                                                                                              |
 | `Writes`       | `int`            | The number of requests that change something (each method but GET) that match each filter but writes.                                                            |
+
+### LocalAction
+
+LocalAction is the action of an entry of a run of osapi cluster, which the run
+keeps on the computer that ran it and gives to POST /api/audit/local.
+
+A `string`, one of `cluster.apply`, `cluster.reset`.
 
 ### SinksResponse
 

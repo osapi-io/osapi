@@ -547,7 +547,13 @@ The [constitution] has the rule.
   admission by `auto_admit`. Each of those writes its own entry
   (osapi-io/osapi#1425). A local command declares its actions with `.Audits`, or
   why it writes none with `.NoAudit`, and `osapi dsl command validate` refuses a
-  change with neither (osapi-io/osapi#1913).
+  change with neither (osapi-io/osapi#1913). A reconciler does the same with
+  `Audits` and `NoAudit`, and `osapi dsl reconciler validate` refuses one with
+  neither. A write of the API waits for its entry, and the controller refuses
+  each write while an entry waits. `TestEachWriteIsAudited` in
+  `internal/controller` fails a write route with no entry, and the
+  `TestAuditsTested` of `internal/cli/commands/all` and
+  `internal/reconcilers/all` fail a declared action that no test expects.
 - **Spans.** Start a span with
   `opspan.Start(ctx, tracerName, "<area>.<verb>", ...)` for each operation that
   reads or writes NATS, a vault, or a file, or runs a command. `opspan.Start`
