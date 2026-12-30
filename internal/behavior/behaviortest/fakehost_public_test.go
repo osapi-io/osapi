@@ -252,17 +252,30 @@ func TestFakeHostPublicTestSuite(t *testing.T) {
 func (s *FakeHostPublicTestSuite) TestClock() {
 	tests := []struct {
 		name string
-		want time.Time
+		// wait is how long a provider waits on the host; 0 is no wait.
+		wait      time.Duration
+		want      time.Time
+		wantFired time.Time
 	}{
 		{
 			name: "the clock of the fake host is the fixed time of the examples",
 			want: behaviortest.Now,
 		},
+		{
+			name:      "when a provider waits an hour, the clock moves an hour at once",
+			wait:      time.Hour,
+			want:      behaviortest.Now.Add(time.Hour),
+			wantFired: behaviortest.Now.Add(time.Hour),
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, behaviortest.ExportClock())
+			start := time.Now()
+			got, fired := behaviortest.ExportClock(tc.wait)
+			s.Equal(tc.want, got)
+			s.Equal(tc.wantFired, fired)
+			s.Less(time.Since(start), time.Minute)
 		})
 	}
 }

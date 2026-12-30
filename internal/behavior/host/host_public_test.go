@@ -150,6 +150,38 @@ func (s *HostPublicTestSuite) TestTime() {
 	}
 }
 
+func (s *HostPublicTestSuite) TestWait() {
+	fixed := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
+	tests := []struct {
+		name string
+		h    host.Host
+		want time.Time
+	}{
+		{
+			name: "a host with a timer gives its channel",
+			h: host.Host{After: func(d time.Duration) <-chan time.Time {
+				ch := make(chan time.Time, 1)
+				ch <- fixed.Add(d)
+
+				return ch
+			}},
+			want: fixed.Add(time.Hour),
+		},
+		{name: "a host with no timer waits on time.After"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.want.IsZero() {
+				s.WithinDuration(time.Now(), <-tc.h.Wait(time.Millisecond), time.Minute)
+
+				return
+			}
+			s.Equal(tc.want, <-tc.h.Wait(time.Hour))
+		})
+	}
+}
+
 func (s *HostPublicTestSuite) TestReadBuildInfo() {
 	info := &debug.BuildInfo{Path: "github.com/osapi-io/osapi"}
 	tests := []struct {

@@ -78,12 +78,14 @@ func (b *Behavior) Confines(
 }
 
 // Unit are the properties that run a unit in the confinement: its SELinux
-// context and its AppArmor profile. The - lets the unit start on a host
-// whose policy does not have them, such as a host with neither SELinux nor
-// AppArmor, as the unit of the agent does.
+// context and its AppArmor profile. systemd takes the context of a
+// transient unit as a string, with no - to ignore a failure: a host with
+// no SELinux does not use it, and the install loads the domain on a host
+// with SELinux. The - of the profile lets the unit start on a host whose
+// AppArmor does not have it, as the unit of the agent does.
 func (c Confinement) Unit() []string {
 	return []string{
-		"SELinuxContext=-system_u:system_r:" + c.Domain + ":s0",
+		"SELinuxContext=system_u:system_r:" + c.Domain + ":s0",
 		"AppArmorProfile=-" + c.Profile,
 	}
 }

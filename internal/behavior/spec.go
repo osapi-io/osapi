@@ -388,6 +388,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
+			Name: "h.After func(time.Duration) <-chan time.Time, h.Wait(time.Duration) <-chan time.Time",
+			Does: "The timer of the host: a channel that gets the time after the duration. Wait reads it. The tests give a timer that moves the clock of the fake host by the duration at once, so an example that waits takes no time.",
+			When: "For each wait of a provider, such as a poll until a service stays up. Never time.After or time.Sleep.",
+		},
+		{
+			Kind: KindHost,
 			Name: "h.BuildInfo func(io.ReaderAt) (*debug.BuildInfo, error), h.ReadBuildInfo(io.ReaderAt) (*debug.BuildInfo, error)",
 			Does: "The build info of a Go binary: its main package, its system and its CPU. ReadBuildInfo reads it. The tests give the build info of osapi for Linux and for the CPU of the test, for each file.",
 			When: "Before a provider installs a binary of osapi.",

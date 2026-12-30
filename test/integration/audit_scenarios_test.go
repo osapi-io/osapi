@@ -124,7 +124,7 @@ func auditWriteScenarios() []scenario {
 					cli:  []string{"client", "health", "status", "--json"},
 					checks: []check{
 						{
-							path: "registry[type=controller].conditions",
+							path: "registry[type=controller].conditions[*]",
 							op:   "lacks",
 							want: "AuditBehind",
 						},
@@ -247,7 +247,7 @@ func auditSinkScenarios() []scenario {
 					cli:  []string{"client", "health", "status", "--json"},
 					checks: []check{
 						{
-							path: "registry[type=controller].conditions",
+							path: "registry[type=controller].conditions[*]",
 							op:   "has",
 							want: "AuditSinkBehind",
 						},
@@ -259,7 +259,7 @@ func auditSinkScenarios() []scenario {
 							want: "int-down",
 						},
 						{
-							path: "registry[type=controller].conditions",
+							path: "registry[type=controller].conditions[*]",
 							op:   "lacks",
 							want: "VaultUnreachable",
 						},

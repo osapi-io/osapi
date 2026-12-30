@@ -107,8 +107,9 @@ jobs:
       # The suite prepares the runner through osapi, as it prepares a lab VM
       # (test/integration/prepare_test.go), so the job has no host setup.
       - name: Integration
-        # The suite with its fixture servers runs past go test's 10m default.
-        run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFIPS140=$GOFIPS140" "GOFLAGS=-timeout=30m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_NATS=${{ matrix.nats }} OSAPI_INTEGRATION_WRITES=${{ matrix.nats == 'cluster' && '0' || '1' }} OSAPI_INTEGRATION_WRITE_BEHAVIORS=${{ matrix.nats == 'cluster' && '0' || '1' }} OSAPI_INTEGRATION_WRITE_JOIN=${{ matrix.nats == 'cluster' && '1' || '' }} just go-unit-int
+        # The suite with its fixture servers runs each example of each
+        # behavior on the host, about 30 minutes, past go test's 10m default.
+        run: sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFIPS140=$GOFIPS140" "GOFLAGS=-timeout=60m" OSAPI_INTEGRATION_CLIENT=${{ matrix.client }} OSAPI_INTEGRATION_NATS=${{ matrix.nats }} OSAPI_INTEGRATION_WRITES=${{ matrix.nats == 'cluster' && '0' || '1' }} OSAPI_INTEGRATION_WRITE_BEHAVIORS=${{ matrix.nats == 'cluster' && '0' || '1' }} OSAPI_INTEGRATION_WRITE_JOIN=${{ matrix.nats == 'cluster' && '1' || '' }} just go-unit-int
       # agent privileged disable and enable change the enabled list of the
       # broker, which each other test needs as the install set it, so they
       # run alone, after the suite: the suite installs its server again,
@@ -156,8 +157,8 @@ jobs:
             sha256: 28680fe5b371a5a82ebf43a31926e086a168e59949d03969c5093e7071f90b7f
             packages: moby-engine, chrony, policycoreutils
           - vm: opensuse
-            image: https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.123.qcow2
-            sha256: 8b48f9d30db5e33f2543d6bfe1f30dd8eeaad382906d4129e7e00c2da5b9e42e
+            image: https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.136.qcow2
+            sha256: 77a7523283d868a0444f4a6c7e6d32484f917b4e231e6a6fb6c9fbd67a564e4f
             packages: docker, chrony, policycoreutils
           - vm: ubuntu
             image: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
@@ -201,10 +202,11 @@ jobs:
       - name: Install osapi
         run: .github/scripts/int-vm.sh install
       # client telemetry trace get reads a trace from a tracing backend, which
-      # the lab has and this VM does not.
+      # the lab has and this VM does not. The suite runs each example of each
+      # behavior on the VM, about 30 minutes.
       - name: Integration
         env:
-          GOFLAGS: -timeout=30m -skip=TestCommandSmokeSuite/TestExamples/client_telemetry_trace_get
+          GOFLAGS: -timeout=60m -skip=TestCommandSmokeSuite/TestExamples/client_telemetry_trace_get
           SSL_CERT_DIR: ${{ env.VM_DIR }}/certs
           OSAPI_INTEGRATION_OSAPIFILE: ${{ env.VM_DIR }}/osapi.yaml
           OSAPI_INTEGRATION_TARGET: ${{ matrix.vm }}

@@ -70,6 +70,10 @@ type Host struct {
 	Facts func() *types.Facts
 	// Now is the clock of the host. A test gives a fixed time. Time reads it.
 	Now func() time.Time
+	// After is the timer of the host: a channel that gets the time after d.
+	// Nil is time.After. A test gives one that moves its clock by d at once,
+	// so an example that waits takes no time. Wait reads it.
+	After func(d time.Duration) <-chan time.Time
 	// Resolver resolves names for gohai, such as the FQDN of the host. Nil is
 	// the resolver of the system.
 	Resolver source.Resolver
@@ -226,6 +230,14 @@ func (h Host) Time() time.Time {
 	return h.internal().Time()
 }
 
+// Wait is a channel that gets the time after d, on the timer of the host:
+// After, or time.After when the host gives none.
+func (h Host) Wait(
+	d time.Duration,
+) <-chan time.Time {
+	return h.internal().Wait(d)
+}
+
 // Name is the hostname of the agent now, or "" when the host gives none.
 func (h Host) Name() string {
 	return h.internal().Name()
@@ -273,6 +285,7 @@ func hostOf(
 		Settings:  h.Settings,
 		Facts:     copyFacts(h.Facts),
 		Now:       h.Now,
+		After:     h.After,
 		Resolver:  h.Resolver,
 		Required:  h.Required,
 		Escalator: h.Escalator,
@@ -372,6 +385,7 @@ func (h Host) internal() host.Host {
 		Settings:  h.Settings,
 		Facts:     h.Facts,
 		Now:       h.Now,
+		After:     h.After,
 		Resolver:  h.Resolver,
 		Required:  h.Required,
 		Escalator: h.Escalator,

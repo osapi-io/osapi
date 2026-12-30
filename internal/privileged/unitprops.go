@@ -21,6 +21,7 @@
 package privileged
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -114,8 +115,8 @@ type families struct {
 	Families []string
 }
 
-// label is SELinuxContext or AppArmorProfile, the signature (bs): whether a
-// failure to set the label is ignored, and the label.
+// label is AppArmorProfile, the signature (bs): whether a failure to set
+// the profile is ignored, and the profile.
 type label struct {
 	Ignore bool
 	Name   string
@@ -196,8 +197,17 @@ func unitProperty(
 		}
 
 		return Property{Name: key, Value: mounts}, nil
-	case key == "SELinuxContext" || key == "AppArmorProfile":
-		// A - before the label ignores a failure to set it, as systemd-run
+	case key == "SELinuxContext":
+		// systemd sets the context of a transient unit from a string, s, and
+		// answers a (bs) with "Unexpected message contents". It keeps a - in
+		// the context, which no policy has.
+		if strings.HasPrefix(value, "-") {
+			return bad(errors.New("systemd takes no - in the context of a transient unit"))
+		}
+
+		return Property{Name: key, Value: value}, nil
+	case key == "AppArmorProfile":
+		// A - before the profile ignores a failure to set it, as systemd-run
 		// reads it.
 		name, ignore := strings.CutPrefix(value, "-")
 

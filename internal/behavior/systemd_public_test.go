@@ -294,7 +294,7 @@ func (s *SystemdPublicTestSuite) TestCallUnit() {
 			name: "when the policy confines the call, its unit runs in its domain and profile",
 			call: behavior.Root("timedatectl", "set-timezone", "UTC").WritesNothing(),
 			want: []string{
-				"SELinuxContext=-system_u:system_r:osapi_call_probe_timedatectl_t:s0",
+				"SELinuxContext=system_u:system_r:osapi_call_probe_timedatectl_t:s0",
 				"AppArmorProfile=-osapi-call-probe-timedatectl",
 			},
 		},

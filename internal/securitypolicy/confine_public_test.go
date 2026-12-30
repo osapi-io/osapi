@@ -211,6 +211,7 @@ func (s *ConfinePublicTestSuite) TestUnitModel() {
 				rule(securitypolicy.Read, "*",
 					"call svc systemctl, which reads each file that its unit shows it"),
 				rule(securitypolicy.Run, "systemctl", "call svc systemctl"),
+				rule(securitypolicy.Statfs, "/", "program systemctl"),
 				rule(
 					securitypolicy.Write,
 					"/tmp",
@@ -307,6 +308,14 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 		Owner:   "tz",
 		Program: "timedatectl",
 	}
+	netplan := securitypolicy.Unit{
+		Confinement: behavior.ConfinementOf("netconfig", "netplan"),
+		Owner:       "netconfig",
+		Program:     "netplan",
+	}
+	chronyc := securitypolicy.Unit{
+		Confinement: behavior.ConfinementOf("ntp", "chronyc"), Owner: "ntp", Program: "chronyc",
+	}
 	rule := func(a securitypolicy.Access, target string) securitypolicy.Rule {
 		return securitypolicy.Rule{Access: a, Target: target}
 	}
@@ -340,6 +349,8 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 			want: []string{
 				"(optional osapi_call_svc_systemctl_read_file_type_file (allow " +
 					"osapi_call_svc_systemctl_t file_type (file (getattr open read map ioctl))))",
+				"(optional osapi_call_svc_systemctl_read_nsfs_t_file (allow " +
+					"osapi_call_svc_systemctl_t nsfs_t (file (getattr open read map ioctl))))",
 			},
 		},
 		{
@@ -391,6 +402,26 @@ func (s *ConfinePublicTestSuite) TestUnitRules() {
 				"  /{,usr/,usr/local/}{,s}bin/timedatectl ix,",
 				"}",
 			},
+		},
+		{
+			name: "AppArmor: netplan apply as root runs ip, ethtool and the generator of netplan, " +
+				"and its udevadm asks udev on each socket",
+			render: securitypolicy.AppArmorUnit,
+			unit:   netplan,
+			rules:  securitypolicy.UnitModel(netplan, streams),
+			want: []string{
+				"  /{,usr/,usr/local/}{,s}bin/ip ix,",
+				"  /{,usr/,usr/local/}{,s}bin/ethtool ix,",
+				"  /usr/libexec/netplan/generate ix,",
+				"  /run/udev/io.systemd.Udev{,/**} rw,",
+				"  network inet dgram,",
+			},
+		},
+		{
+			name:   "AppArmor: chronyc asks chronyd on its UDP port of localhost",
+			render: securitypolicy.AppArmorUnit, unit: chronyc,
+			rules: securitypolicy.UnitModel(chronyc, streams),
+			want:  []string{"  network inet dgram,"},
 		},
 		{
 			name:   "AppArmor: a program that asks a service as root may call each method",

@@ -55,7 +55,8 @@ type Providers struct {
 	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 }
 
-// NewLinux is the provider with p, fs and the clock now.
+// NewLinux is the provider with p, fs and the clock now, which waits on the
+// timer of the system.
 func NewLinux(
 	p Providers,
 	fs avfs.VFS,
@@ -63,7 +64,7 @@ func NewLinux(
 ) Provider {
 	return &linux{
 		groups: p.Groups, users: p.Users, dirs: p.Dirs, files: p.Files, units: p.Units,
-		sysctls: p.Sysctls, exec: p.Exec, fs: fs, now: now, later: p.Later,
+		sysctls: p.Sysctls, exec: p.Exec, fs: fs, now: now, after: time.After, later: p.Later,
 		buildInfo: p.BuildInfo,
 	}
 }

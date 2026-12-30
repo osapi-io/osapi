@@ -129,6 +129,7 @@ type linux struct {
 	exec    behavior.Exec
 	fs      avfs.VFS
 	now     func() time.Time
+	after   func(d time.Duration) <-chan time.Time
 	// buildInfo reads the build info of the binary of an upgrade.
 	buildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// later is true when the agent of the host runs the install or the
@@ -155,6 +156,7 @@ func chainOf(
 		exec:    h.Exec,
 		fs:      h.FS,
 		now:     h.Time,
+		after:   h.Wait,
 
 		buildInfo: h.ReadBuildInfo,
 		src:       h.Sources(),
@@ -1374,7 +1376,7 @@ func (l *linux) wait(
 		select {
 		case <-ctx.Done():
 			return false
-		case <-time.After(500 * time.Millisecond):
+		case <-l.after(500 * time.Millisecond):
 		}
 	}
 }

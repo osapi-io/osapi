@@ -68,6 +68,35 @@ var Now = time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
 // Hostname is the fake host's name.
 const Hostname = "test-host"
 
+// clock is the time of a fake host. It moves only when a provider waits:
+// a wait moves it by its duration at once, so an example that waits, such
+// as a start that watches a service, takes no time.
+type clock struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+// now is the time of the host.
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.at
+}
+
+// after moves the clock by d, and is a channel that has the new time.
+func (c *clock) after(
+	d time.Duration,
+) <-chan time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at = c.at.Add(d)
+	ch := make(chan time.Time, 1)
+	ch <- c.at
+
+	return ch
+}
+
 // errFault is the error a fault returns.
 var errFault = errors.New("injected fault")
 
@@ -81,6 +110,9 @@ var errFault = errors.New("injected fault")
 // example leaves, not the calls that it makes.
 type fakeHost struct {
 	host.Host
+
+	// clock is the time of the host, which starts at Now.
+	clock *clock
 
 	// ran is every command line run during the example, in order; history
 	// is every one run on the host, the example's setup included. outputs
@@ -171,6 +203,7 @@ func newHost(
 	platform behavior.PlatformName,
 ) *fakeHost {
 	h := &fakeHost{
+		clock:   &clock{at: Now},
 		outputs: map[string]string{},
 		exits:   map[string]int{},
 		values:  map[string][]byte{},
@@ -196,7 +229,8 @@ func newHost(
 		Exec:           h.commands(ctrl),
 		FileState:      fileState{h: h, ctrl: ctrl},
 		Objects:        objects{h: h},
-		Now:            func() time.Time { return Now },
+		Now:            h.clock.now,
+		After:          h.clock.after,
 		Resolver:       noNames(ctrl),
 		Escalator:      h,
 		ListenICMP:     listenEcho,

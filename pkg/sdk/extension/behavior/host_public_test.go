@@ -62,15 +62,22 @@ func (s *HostPublicTestSuite) TestHost() {
 		{
 			name: "when the host gives its clock, its names and its settings",
 			h: behavior.Host{
-				Platform:  behavior.PlatformDebian,
-				FS:        memfs.New(),
-				Now:       func() time.Time { return clock },
+				Platform: behavior.PlatformDebian,
+				FS:       memfs.New(),
+				Now:      func() time.Time { return clock },
+				After: func(d time.Duration) <-chan time.Time {
+					ch := make(chan time.Time, 1)
+					ch <- clock.Add(d)
+
+					return ch
+				},
 				Hostname:  func() string { return "web-01" },
 				MachineID: func() string { return "abc" },
 				Settings:  settings{Greeting: "hi"},
 			},
 			validateFunc: func(h behavior.Host) {
 				s.Equal(clock, h.Time())
+				s.Equal(clock.Add(time.Hour), <-h.Wait(time.Hour))
 				s.Equal("web-01", h.Name())
 				s.Equal("abc", h.ID())
 				s.Equal("hi", behavior.Settings[settings](h).Greeting)

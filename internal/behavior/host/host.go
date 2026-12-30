@@ -110,6 +110,11 @@ type Host struct {
 	// fixed time, so an example that reads the time, such as an uptime from
 	// the boot time, has one answer. Time reads it.
 	Now func() time.Time
+	// After is the host's timer: a channel that gets the time after d. The
+	// agent gives none, which is time.After; a test gives one that moves
+	// its clock by d at once, so an example that waits takes no time. Wait
+	// reads it.
+	After func(d time.Duration) <-chan time.Time
 	// Resolver resolves names for gohai, such as the canonical FQDN. The
 	// agent gives none, which is the system resolver; a test gives one that
 	// answers without the network.
@@ -251,6 +256,18 @@ func (h Host) Time() time.Time {
 	}
 
 	return h.Now()
+}
+
+// Wait is a channel that gets the time after d: from h.After, or from
+// time.After when the host gives none.
+func (h Host) Wait(
+	d time.Duration,
+) <-chan time.Time {
+	if h.After == nil {
+		return time.After(d)
+	}
+
+	return h.After(d)
 }
 
 // ReadBuildInfo is the build info of the Go binary r: from h.BuildInfo, or from

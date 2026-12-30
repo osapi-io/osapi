@@ -769,6 +769,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"(dir (getattr open read search write add_name remove_name create rmdir setattr rename))))",
 		},
 		{
+			name:   "SELinux: a read of the pressure of the host reads its label on Fedora",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/proc/pressure"),
+			want: "(optional osapi_agent_read_proc_psi_t_dir (allow osapi_agent_t proc_psi_t " +
+				"(dir (getattr open read search))))",
+		},
+		{
 			name:   "SELinux: a read of /proc reads the /proc of each process",
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Read, "/proc"),
@@ -819,6 +826,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Statfs, "/"),
 			want:   "(optional osapi_agent_statfs (allow osapi_agent_t mtrr_device_t (file (getattr))))",
+		},
+		{
+			name:   "SELinux: df reads the memory.pressure that systemd mounts in the unit",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Statfs, "/"),
+			want: "(optional osapi_agent_statfs (allow osapi_agent_t cgroup_memory_pressure_t " +
+				"(file (getattr))))",
 		},
 		{
 			name:   "SELinux: a change to the process of the agent",
@@ -982,6 +996,18 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Run, "netplan"),
 			want:   "/usr/share/netplan/netplan.script ix,",
+		},
+		{
+			name:   "AppArmor: netplan runs its generator, by its path",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "netplan"),
+			want:   "/usr/libexec/netplan/generate ix,",
+		},
+		{
+			name:   "AppArmor: netplan runs its configure, by its path",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "netplan"),
+			want:   "/usr/libexec/netplan/configure ix,",
 		},
 		{
 			name:   "AppArmor: uname runs the uutils file that its link names",

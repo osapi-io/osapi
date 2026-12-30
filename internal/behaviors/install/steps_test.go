@@ -971,6 +971,13 @@ func (s *StepsTestSuite) TestServedPlan() {
 			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
 		},
 		{
+			name: "when osapi install names the credentials of the units, it plans in this " +
+				"process, and no step gets them",
+			platform:     behavior.PlatformLinux,
+			in:           GetInput{Components: []Part{NATS}, Credentials: []string{ServerNATS}},
+			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+		},
+		{
 			name:     "when the binary is a link, the plan in this process refuses it",
 			platform: behavior.PlatformLinux,
 			fs:       s.linkedBinary,

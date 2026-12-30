@@ -200,6 +200,12 @@ const (
 	skipRollout = "decides on a gate of the rollout of the Cluster spec, or resumes it, which only a spec with " +
 		"a host that has only an agent has: the spec of the suite's own server has one host, " +
 		"with each role"
+	skipDeadLetter = "reads a dead letter by its sequence, which only a job that NATS gives up " +
+		"on makes: the examples of the suite make none"
+	// deadLetterScenario makes a dead letter, and reads it by its sequence
+	// while the store has its job and after the job is gone.
+	deadLetterScenario = "the scenario \"a job that its agent never acks becomes a dead letter, " +
+		"which retry runs again\" in scenarios_test.go"
 	skipClusterStatus = "its --watch waits for each host of the Cluster spec, and the Cluster " +
 		"reconciler of the suite's own server is paused after the example of cluster update"
 	// statusTests read the state once and watch it against the spec of the
@@ -234,6 +240,7 @@ var cliPolicies = map[string]cliPolicy{
 	"cluster apply":                  {skip: skipCluster, elsewhere: clusterTests},
 	"cluster reset":                  {skip: skipCluster, elsewhere: clusterTests},
 	"cluster status":                 {skip: skipClusterStatus, elsewhere: statusTests},
+	"client job deadletter get":      {skip: skipDeadLetter, elsewhere: deadLetterScenario},
 	"client cluster rollout approve": {skip: skipRollout, elsewhere: rolloutTests},
 	"client cluster rollout deny":    {skip: skipRollout, elsewhere: rolloutTests},
 	"client cluster rollout resume":  {skip: skipRollout, elsewhere: rolloutTests},

@@ -58,14 +58,16 @@ var pathLabels = map[string][]string{
 	"/lib":                {"lib_t"},
 	"/opt":                {"usr_t"},
 	// The /proc/<pid> of each process has the domain of the process.
-	"/proc":         {"proc_t", "domain"},
-	"/proc/1":       {"init_t"},
-	"/proc/1/ns":    {"nsfs_t"},
-	"/proc/irq":     {"sysctl_irq_t"},
-	"/proc/mdstat":  {"proc_mdstat_t"},
-	"/proc/net":     {"proc_net_t"},
-	"/proc/self":    {"self"},
-	"/proc/self/ns": {"nsfs_t"},
+	"/proc":        {"proc_t", "domain"},
+	"/proc/1":      {"init_t"},
+	"/proc/1/ns":   {"nsfs_t"},
+	"/proc/irq":    {"sysctl_irq_t"},
+	"/proc/mdstat": {"proc_mdstat_t"},
+	"/proc/net":    {"proc_net_t"},
+	// Fedora labels the files of the pressure of the host proc_psi_t.
+	"/proc/pressure": {"proc_psi_t", "proc_t"},
+	"/proc/self":     {"self"},
+	"/proc/self/ns":  {"nsfs_t"},
 	// sysctl_type is each type of /proc/sys, such as sysctl_vm_t.
 	"/proc/sys":                        {"sysctl_t", "sysctl_type"},
 	"/proc/sys/crypto":                 {"sysctl_crypto_t"},
@@ -233,10 +235,11 @@ var socketPeers = map[string][]string{
 	"/run/systemd/userdb": {"init_t", "kernel_t", "systemd_homed_t", "systemd_userdbd_t"},
 	// systemd serves systemctl of root on its private socket,
 	// systemd-networkd serves networkctl on its Varlink socket, and udev
-	// serves udevadm on its control socket.
-	"/run/systemd/netif":   {"systemd_networkd_t"},
-	"/run/systemd/private": {"init_t"},
-	"/run/udev/control":    {"udev_t"},
+	// serves udevadm on its control socket and on its Varlink socket.
+	"/run/systemd/netif":        {"systemd_networkd_t"},
+	"/run/systemd/private":      {"init_t"},
+	"/run/udev/control":         {"udev_t"},
+	"/run/udev/io.systemd.Udev": {"udev_t"},
 }
 
 // labelOf are the types of p, from its longest entry in pathLabels, and the
@@ -387,11 +390,13 @@ var blockNames = map[Access]string{Network: "net", Listen: "listen", Bus: "bus"}
 // statfsRules let df and zypper read the size of each filesystem, at its
 // mount point. zypper also lists the mount point. A mount point can be a
 // file: ProtectKernelTunables=yes of the unit of the agent mounts
-// /proc/mtrr, and df reads its attributes.
+// /proc/mtrr, and systemd mounts the memory.pressure of the cgroup of the
+// unit on Fedora. df reads the attributes of each.
 var statfsRules = []string{
 	"(allow osapi_agent_t filesystem_type (filesystem (getattr)))",
 	"(allow osapi_agent_t filesystem_type (dir (getattr open read search)))",
 	"(allow osapi_agent_t mtrr_device_t (file (getattr)))",
+	"(allow osapi_agent_t cgroup_memory_pressure_t (file (getattr)))",
 }
 
 // busRules are the rules of each service of D-Bus that the agent calls: the
@@ -555,7 +560,10 @@ func selinuxRules(
 			}
 		case Read, Lock, Write, Connect:
 			if r.Access == Read && r.Target == AnyPath {
-				types = []string{"file_type"}
+				// nsfs_t, the namespaces in /proc/<pid>/ns, is the type of a
+				// filesystem and not a file_type. A program of systemd compares
+				// its namespaces with those of PID 1.
+				types = []string{"file_type", "nsfs_t"}
 
 				break
 			}

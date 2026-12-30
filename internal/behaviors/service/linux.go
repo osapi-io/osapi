@@ -155,6 +155,8 @@ type linux struct {
 	// did not stay up has (Settings).
 	settle time.Duration
 	lines  int
+	// after is the timer of the host, which the settle waits on.
+	after func(d time.Duration) <-chan time.Time
 }
 
 // For is p for the behavior owner, which deploys units through service,
@@ -211,6 +213,7 @@ func newLinux(
 		fs:      h.FS,
 		settle:  settle,
 		lines:   cfg.JournalLines,
+		after:   h.Wait,
 	}, nil
 }
 
@@ -500,7 +503,7 @@ func (d *linux) settled(
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(min(pollEvery, d.settle-waited)):
+		case <-d.after(min(pollEvery, d.settle-waited)):
 		}
 		if s := d.state(ctx, unit); s.State == stateFailed || s.State == stateAutoRestart {
 			return d.died(ctx, unit, s.State)

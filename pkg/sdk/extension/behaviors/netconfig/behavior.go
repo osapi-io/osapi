@@ -198,9 +198,17 @@ var netplanRuns = []behavior.ExampleOption{
 	behavior.Ran("netplan", "apply"),
 }
 
-// netplanRunFiles are the files that netplan generate and apply write.
+// netplanRunFiles are the files that netplan generate and apply write: the
+// configs of networkd, NetworkManager, udev and netplan, the database of
+// udev of each link, which the udevadm of apply writes, and the units of
+// netplan in /run/systemd/system, such as netplan-ovs-cleanup.service, with
+// the directories of its link and of its drop-in, which the generator makes.
 var netplanRunFiles = []string{
 	"/run/systemd/network/*", "/run/NetworkManager/*", "/run/udev/rules.d/*", "/run/netplan/*",
+	"/run/udev/data/*",
+	"/run/systemd/system/netplan-*",
+	"/run/systemd/system/systemd-networkd.service.wants",
+	"/run/systemd/system/systemd-networkd-wait-online.service.d",
 }
 
 // ifaceArg is an interface name, as the root calls take it.

@@ -126,6 +126,10 @@ func (s *RootTestSuite) TestSkipConfig() {
 			validateFunc: skips("controller role list", true),
 		},
 		{
+			name:         "when the command is extension spec get it skips the config",
+			validateFunc: skips("extension spec get", true),
+		},
+		{
 			name:         "when the command is client agent config update it reads the config",
 			validateFunc: skips("client agent config update", false),
 		},

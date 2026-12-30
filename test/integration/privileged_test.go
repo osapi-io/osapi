@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,14 +149,17 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 		}
 	})
 	s.Run("enabling a behavior with a group adds the group to the agent's unit", func() {
-		names := []string{"log", "source"}
-		var group string
-		for _, n := range names {
-			b := behavior.Lookup(n)
-			s.Require().NotNil(b)
-			s.Require().NotEmpty(b.GroupNames)
-			group = b.GroupNames[0]
+		// The unit keeps a group while one enabled behavior grants it, also
+		// through a behavior that it requires, as many require service. The
+		// disable names each behavior of the registry that grants it.
+		const group = "systemd-journal"
+		var names []string
+		for _, b := range behavior.All() {
+			if slices.Contains(behavior.GroupsOf([]string{b.Name}), group) {
+				names = append(names, b.Name)
+			}
 		}
+		s.Require().NotEmpty(names)
 		joined := strings.Join(names, ",")
 
 		s.privileged("disable", joined)

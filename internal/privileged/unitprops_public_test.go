@@ -22,6 +22,7 @@ package privileged_test
 import (
 	"testing"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -31,6 +32,23 @@ import (
 
 type UnitPropsPublicTestSuite struct {
 	suite.Suite
+}
+
+// transient is the D-Bus signature of each property that systemd sets on a
+// transient unit, from its setters in src/core/dbus-*.c of systemd 239 to
+// 257. A value of another signature fails the start of the unit with
+// "Failed to set unit properties: Unexpected message contents".
+var transient = map[string]string{
+	"Description": "s", "RemainAfterExit": "b", "Type": "s", "Slice": "s", "User": "s",
+	"ProtectSystem": "s", "ProtectHome": "s", "SELinuxContext": "s",
+	"NoNewPrivileges": "b", "PrivateTmp": "b", "PrivateDevices": "b", "DynamicUser": "b",
+	"ProtectControlGroups": "b", "ProtectKernelModules": "b", "ProtectKernelTunables": "b",
+	"Environment": "as", "ReadWritePaths": "as", "ReadOnlyPaths": "as", "InaccessiblePaths": "as",
+	"CapabilityBoundingSet": "t", "AmbientCapabilities": "t", "RuntimeMaxUSec": "t",
+	"RestrictAddressFamilies": "(bas)", "SystemCallFilter": "(bas)", "SystemCallErrorNumber": "i",
+	"TemporaryFileSystem": "a(ss)", "BindPaths": "a(ssbt)", "BindReadOnlyPaths": "a(ssbt)",
+	"AppArmorProfile": "(bs)", "ExecStart": "a(sasb)",
+	"StandardInputFile": "s", "StandardOutputFile": "s", "StandardErrorFile": "s",
 }
 
 func TestUnitPropsPublicTestSuite(t *testing.T) {
@@ -69,7 +87,7 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 				"RuntimeMaxSec=300000ms",
 				"StandardInput=file:/run/in", "StandardOutput=file:/run/out",
 				"StandardError=file:/run/err",
-				"SELinuxContext=-system_u:system_r:osapi_call_ntp_systemctl_t:s0",
+				"SELinuxContext=system_u:system_r:osapi_call_ntp_systemctl_t:s0",
 				"AppArmorProfile=osapi-call-ntp-systemctl",
 			),
 			validateFunc: func(unit string, props []privileged.Property, err error) {
@@ -114,8 +132,10 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 					privileged.Property{Name: "StandardInputFile", Value: "/run/in"},
 					privileged.Property{Name: "StandardOutputFile", Value: "/run/out"},
 					privileged.Property{Name: "StandardErrorFile", Value: "/run/err"},
-					privileged.Property{Name: "SELinuxContext", Value: privileged.Label(true,
-						"system_u:system_r:osapi_call_ntp_systemctl_t:s0")},
+					privileged.Property{
+						Name:  "SELinuxContext",
+						Value: "system_u:system_r:osapi_call_ntp_systemctl_t:s0",
+					},
 					privileged.Property{Name: "AppArmorProfile", Value: privileged.Label(false,
 						"osapi-call-ntp-systemctl")},
 				), props)
@@ -204,6 +224,14 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 			},
 		},
 		{
+			name: "when an SELinux context has a -, it is refused: systemd keeps the - in it",
+			argv: argv("SELinuxContext=-system_u:system_r:osapi_call_ntp_systemctl_t:s0"),
+			validateFunc: func(_ string, _ []privileged.Property, err error) {
+				s.ErrorContains(err, "the setting SELinuxContext: systemd takes no - in the "+
+					"context of a transient unit")
+			},
+		},
+		{
 			name: "when a boolean is not a boolean, it is refused",
 			argv: argv("PrivateTmp=maybe"),
 			validateFunc: func(_ string, _ []privileged.Property, err error) {
@@ -262,12 +290,22 @@ func (s *UnitPropsPublicTestSuite) TestUnitProperties() {
 			},
 		},
 	}
-	converted := func(unit string, _ []privileged.Property, err error) {
+	// converted checks that each property has the signature that systemd
+	// reads.
+	converted := func(unit string, props []privileged.Property, err error) {
 		s.Require().NoError(err)
 		s.Equal("u.service", unit)
+		got := map[string]string{}
+		want := map[string]string{}
+		for _, p := range props {
+			got[p.Name] = dbus.MakeVariant(p.Value).Signature().String()
+			want[p.Name] = transient[p.Name]
+		}
+		s.Equal(want, got)
 	}
 	// The broker converts the unit of each call and step that a behavior
-	// grants, so a new setting fails here and not on a host.
+	// grants, so a new setting, or a value of a type that systemd does not
+	// read, fails here and not on a host.
 	for _, b := range behavior.All() {
 		for _, p := range behavior.LinuxFamilies() {
 			for _, c := range b.GrantedCalls(p) {
