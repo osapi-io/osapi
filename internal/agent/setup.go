@@ -37,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
@@ -171,6 +172,7 @@ func Setup(
 	// through h.Facts and h.Hostname. The registry is made before the agent,
 	// thus facts reads the agent when it is set below.
 	facts := &agentFacts{}
+	registry, providers := buildRegistry(e, facts)
 	a := New(
 		fs,
 		cfg,
@@ -182,13 +184,16 @@ func Setup(
 		memoryProvider,
 		loadProvider,
 		process.New(),
-		buildRegistry(e, facts),
+		registry,
 		conn.RegistryBucket,
 		conn.FactsBucket,
 		execManager,
 		conn.NATS,
 	)
 	facts.agent = a
+	// The agent is in no group that reaches docker's socket, so it reads the
+	// containers for an OOM kill as the docker behavior does: as root.
+	a.containers, _ = providers.built[docker.Name].(docker.Provider)
 	a.SetSubComponents(subComponents(cfg))
 	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
@@ -296,11 +301,11 @@ func subComponents(
 }
 
 // buildRegistry makes the processor of each job category, with the providers
-// of e, and registers each one.
+// of e, and registers each one. It also gives the provider of each behavior.
 func buildRegistry(
 	e hostEnv,
 	facts *agentFacts,
-) *ProviderRegistry {
+) (*ProviderRegistry, *BehaviorProviders) {
 	r := NewProviderRegistry()
 
 	r.Register("node", NewNodeProcessor(e.log))
@@ -313,7 +318,7 @@ func buildRegistry(
 		NewBehaviorProcessor(behaviorProviders, e.log, facts.refused))
 	r.RegisterTakes(job.CategoryBehavior, behaviorProviders.Takes)
 
-	return r
+	return r, behaviorProviders
 }
 
 // newBehaviorHost is the host that the provider of each behavior gets. A

@@ -164,9 +164,7 @@ func (a *Agent) writeFacts(
 	// A change of the primary address is an event of the timeline, and so
 	// is an OOM kill of a workload.
 	a.noteFacts(ctx, a.machineID, reg)
-	if w, err := collectWorkloadsFn(ctx); err == nil {
-		a.noteOOM(ctx, w)
-	}
+	a.noteWorkloads(ctx)
 
 	if a.factsBucket == "" {
 		return nil

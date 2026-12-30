@@ -51,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/behavior"
 	behaviorHost "github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/facts"
@@ -848,43 +849,51 @@ func SetCollectFactsNamesFn(
 }
 
 // ResetCollectFactsFn puts back the fake facts that agent tests collect,
-// and a host with no workloads.
+// and a host with no units.
 func ResetCollectFactsFn() {
 	SetCollectFactsFn(FakeFacts)
-	SetCollectWorkloadsFn(noWorkloads)
+	SetCollectUnitsFn(noUnits)
 }
 
-// defaultCollectWorkloadsFn is how the agent reads the workloads, kept
-// before a test replaces it.
-var defaultCollectWorkloadsFn = collectWorkloadsFn
+// defaultCollectUnitsFn is how the agent reads the units, kept before a
+// test replaces it.
+var defaultCollectUnitsFn = collectUnitsFn
 
-// noWorkloads is a host with no containers and no units.
-func noWorkloads(
+// noUnits is a host with no units.
+func noUnits(
 	context.Context,
 ) (*gohai.Facts, error) {
 	return &gohai.Facts{}, nil
 }
 
-// SetCollectWorkloadsFn replaces how the agent reads the workloads.
-func SetCollectWorkloadsFn(
+// SetCollectUnitsFn replaces how the agent reads the units.
+func SetCollectUnitsFn(
 	fn func(ctx context.Context) (*gohai.Facts, error),
 ) {
-	collectWorkloadsFn = fn
+	collectUnitsFn = fn
 }
 
-// ExportCollectWorkloads reads the workloads of this host with gohai.
-func ExportCollectWorkloads(
+// ExportCollectUnits reads the units of this host with gohai.
+func ExportCollectUnits(
 	ctx context.Context,
 ) (*gohai.Facts, error) {
-	return defaultCollectWorkloadsFn(ctx)
+	return defaultCollectUnitsFn(ctx)
 }
 
-// ExportNoteOOM gives f to the agent's note of the OOM kills.
-func ExportNoteOOM(
+// SetContainers gives a the provider of docker that reads its containers.
+func SetContainers(
 	a *Agent,
-	f *gohai.Facts,
+	p docker.Provider,
 ) {
-	a.noteOOM(context.Background(), f)
+	a.containers = p
+}
+
+// ExportNoteWorkloads reads the workloads of a, and writes an event for
+// each OOM kill since the last read.
+func ExportNoteWorkloads(
+	a *Agent,
+) {
+	a.noteWorkloads(context.Background())
 }
 
 // ExportCollectFacts collects the facts of this host with gohai, less the

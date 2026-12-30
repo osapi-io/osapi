@@ -35,8 +35,8 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
-	"github.com/osapi-io/gohai/pkg/gohai/collectors/docker"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/kernel"
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/services"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"github.com/osapi-io/gohai/pkg/gohai/sourcetest"
 	"github.com/stretchr/testify/suite"
@@ -242,27 +242,29 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			wantLeftOut: "decode the facts: marshal failure",
 		},
 		{
-			name: "when a container is stopped for memory after the last read, the timeline has the event",
+			name: "when a unit is stopped for memory after the last read, the timeline has the event",
 			setupMock: func() {
-				agent.ExportNoteOOM(s.testAgent, &gohai.Facts{})
-				agent.SetCollectWorkloadsFn(func(context.Context) (*gohai.Facts, error) {
-					return &gohai.Facts{Docker: &docker.Info{Containers: []docker.Container{
-						{Name: "web", OOMKilled: true},
+				agent.ExportNoteWorkloads(s.testAgent)
+				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
+					return &gohai.Facts{Services: &services.Info{Services: []services.Service{
+						{Name: "osapi-app", Kind: "service", Result: "oom-kill"},
 					}}}, nil
 				})
 				s.mockJobClient.EXPECT().WriteAgentTimelineEvent(
-					gomock.Any(), gomock.Any(), gomock.Any(), "oom_killed", "container web",
+					gomock.Any(),
+					gomock.Any(), gomock.Any(), "oom_killed", "unit osapi-app.service",
 					job.Actor{Kind: job.ActorAgent, Name: "test-machine-id"},
-				).Return(nil)
+				).
+					Return(nil)
 				s.mockFactsKV.EXPECT().
 					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 		},
 		{
-			name: "when the read of the workloads fails, the facts are written with no event",
+			name: "when the read of the units fails, the facts are written with no event",
 			setupMock: func() {
-				agent.SetCollectWorkloadsFn(func(context.Context) (*gohai.Facts, error) {
+				agent.SetCollectUnitsFn(func(context.Context) (*gohai.Facts, error) {
 					return nil, errors.New("refused")
 				})
 				s.mockFactsKV.EXPECT().
