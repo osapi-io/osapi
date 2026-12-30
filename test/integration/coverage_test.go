@@ -176,6 +176,7 @@ var routeCases = map[string]routeCase{
 var scenarioKinds = map[string]string{
 	"install": "install and uninstall the agent's service",
 	"join":    "join with a token, then each refusal and each admission change",
+	"upgrade": "upgrade from the newest release to this build",
 	"drain":   "a job's life: a job that ended not_found, its retry and delete, and a drained agent",
 }
 

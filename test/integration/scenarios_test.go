@@ -24,6 +24,9 @@ package integration_test
 // of scenario_test.go checks against the command tree.
 
 import (
+	"crypto/fips140"
+	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
@@ -36,6 +39,7 @@ func scenarios() []scenario {
 	out = append(out, sealScenarios()...)
 
 	out = append(out, agentServiceScenarios()...)
+	out = append(out, upgradeScenarios()...)
 	out = append(out, cryptoScenarios()...)
 	out = append(out, natsConnScenarios()...)
 
@@ -1314,6 +1318,130 @@ func agentServiceScenarios() []scenario {
 				checks: []check{{path: "", op: "!=", want: "active"}},
 			},
 		},
+	}}
+}
+
+// serviceBinary is where the suite installs the binary of the units: each
+// user of a component must read and run it, and the suite's temporary
+// directory is root's alone.
+const serviceBinary = "/usr/local/bin/osapi"
+
+// latestRelease prints the newest release of osapi as JSON, and with
+// osapi install downloads its binary of this host to $1 and checks its
+// SHA-256 against the checksums.txt of the release. The format verbs are the
+// name of the binary and the CPU.
+const latestRelease = `set -eu
+url=$(curl -fsSLI -o /dev/null -w '%%{url_effective}' https://github.com/osapi-io/osapi/releases/latest)
+tag=${url##*/}
+# osapi install is in v0.4.0 and later.
+if [ "$(printf '%%s\n' v0.4.0 "$tag" | sort -V | head -n 1)" != v0.4.0 ]; then
+	printf '{"tag":"%%s","install":false,"binary":"none"}\n' "$tag"
+	exit 0
+fi
+name=%s_${tag#v}_linux_%s
+base=https://github.com/osapi-io/osapi/releases/download/$tag
+curl -fsSL -o "$1/osapi" "$base/$name"
+sum=$(curl -fsSL "$base/checksums.txt" | awk -v n="$name" '$2 == n { print $1 }')
+echo "$sum  $1/osapi" | sha256sum -c - > /dev/null
+chmod 0755 "$1/osapi"
+printf '{"tag":"%%s","install":true,"binary":"%%s"}\n' "$tag" "$1/osapi"`
+
+// serviceUnitNames are the units of each component that a full install
+// makes.
+const serviceUnitNames = "osapi-nats osapi-signer osapi-controller osapi-agent"
+
+// runsBuild prints done when each unit of $2 runs the binary $1, and else
+// the units that do not.
+const runsBuild = `want=$(sha256sum "$1" | cut -d' ' -f1)
+for u in $2; do
+	pid=$(systemctl show -P MainPID "$u")
+	got=$(sha256sum "/proc/$pid/exe" 2> /dev/null | cut -d' ' -f1)
+	[ "$got" = "$want" ] || echo "$u is $(systemctl is-active "$u"), pid $pid"
+done
+echo done`
+
+// replaceBinary puts the binary $1 in place of $2, with a new file: the
+// units run the old one until they start again.
+const replaceBinary = `install -m 0755 "$1" "$2" && echo ok`
+
+// upgradeScenarios installs the newest release of osapi as services, then
+// upgrades the host to this build with osapi install, as a person upgrades
+// a host: replace the binary, and run it again. An upgrade converges as a
+// fresh install does: each unit runs the new build, and is healthy.
+func upgradeScenarios() []scenario {
+	name := "osapi"
+	if fips140.Enabled() {
+		name = "osapi-fips"
+	}
+	release := step{
+		name: "download the newest release",
+		exec: []string{
+			"sh", "-c", fmt.Sprintf(latestRelease, name, runtime.GOARCH), "sh", "{dir:release}",
+		},
+		checks:  []check{{path: "tag", op: "nonempty"}},
+		capture: map[string]string{"release": "binary"},
+		// No release before v0.4.0 has osapi install.
+		skipIf: &check{path: "install", op: "==", want: "false"},
+	}
+	active := step{
+		name:   "each unit is active",
+		exec:   []string{"sh", "-c", "systemctl is-active " + serviceUnitNames + " | sort -u"},
+		wait:   60 * time.Second,
+		pause:  time.Second,
+		checks: []check{{path: "", op: "==", want: "active"}},
+	}
+	ready := step{
+		name:   "the controller is ready",
+		exec:   []string{"sh", "-c", "curl -sS http://localhost:8080/api/health/ready"},
+		wait:   60 * time.Second,
+		pause:  time.Second,
+		checks: []check{{path: "status", op: "==", want: "ready"}},
+	}
+
+	return []scenario{{
+		name: "upgrade from the newest release to this build", ownServer: true, rootLinux: true,
+		steps: []step{
+			release,
+			{
+				name:   "put the release in place of the binary of the units",
+				exec:   []string{"sh", "-c", replaceBinary, "sh", "{release}", serviceBinary},
+				checks: []check{{path: "", op: "==", want: "ok"}},
+			},
+			{
+				name: "install the release", on: onFixtureHost,
+				cli:    []string{"install", "--url", "http://localhost:8080", "--json"},
+				checks: []check{{path: "changed", op: "==", want: "true"}},
+			},
+			active,
+			ready,
+			{
+				name:   "put this build in place of the release",
+				exec:   []string{"sh", "-c", replaceBinary, "sh", "{build}", serviceBinary},
+				checks: []check{{path: "", op: "==", want: "ok"}},
+			},
+			{
+				// A host with an install of a different binary takes a
+				// development build only with --allow-unsigned.
+				name: "upgrade to this build", on: onFixtureHost,
+				cli: []string{
+					"install", "--url", "http://localhost:8080", "--allow-unsigned", "--json",
+				},
+				checks: []check{{path: "changed", op: "==", want: "true"}},
+			},
+			{
+				name:   "each unit runs this build",
+				exec:   []string{"sh", "-c", runsBuild, "sh", "{build}", serviceUnitNames},
+				wait:   60 * time.Second,
+				pause:  time.Second,
+				checks: []check{{path: "", op: "==", want: "done"}},
+			},
+			active,
+			ready,
+		},
+		cleanup: []step{{
+			name: "uninstall", on: onFixtureHost,
+			cli: []string{"uninstall", "--purge", "--json"},
+		}},
 	}}
 }
 

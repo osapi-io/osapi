@@ -22,9 +22,9 @@
 # host, which server runs.
 # privileged: the enabled list of the root broker, which each other test needs
 # as the install set it. Thus it runs alone.
-# services: the scenarios that install the services of osapi on the host, such
-# as the agent's service. The suite runs its own server as processes, so the
-# units are the scenario's. Thus it runs alone.
+# services: the scenarios that install the services of osapi on the host, the
+# agent's service and the upgrade. The suite runs its own server as processes,
+# so the units are the scenario's. Thus it runs alone.
 # deployment: each VM of CI and each VM of the lab.
 #
 # run       host        where   switches and flags

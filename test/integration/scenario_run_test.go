@@ -228,6 +228,8 @@ func (r *run) builtin(
 		return target, true
 	case "stamp":
 		return r.stamp, true
+	case "build":
+		return binaryPath, true
 	case "subject":
 		// The suite holds the token that it runs with, so it does not
 		// verify the signature.

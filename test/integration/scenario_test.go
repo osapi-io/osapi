@@ -143,8 +143,9 @@ const (
 	onHost
 	// onFixture is a command against the scenario's fixture server.
 	onFixture
-	// onFixtureHost is a command on the fixture's host with no config
-	// file, such as osapi install.
+	// onFixtureHost is a command on this host with no config file, such as
+	// osapi install: the host of a fixture, or of the services that a
+	// scenario installs.
 	onFixtureHost
 )
 
@@ -548,13 +549,14 @@ func noValue(
 }
 
 // placeholder is a word in braces: a name that a step captured, or one of
-// target, stamp, subject, dir:<name>, wrongfp:<name> and urlq:<name>, the
-// value of name as a URL query escapes it. subject is the subject of the
-// suite's token, which each step that is not on a fixture runs with.
+// target, stamp, subject, build, dir:<name>, wrongfp:<name> and urlq:<name>,
+// the value of name as a URL query escapes it. subject is the subject of the
+// suite's token, which each step that is not on a fixture runs with. build is
+// the binary of the suite, this build of osapi.
 var placeholder = regexp.MustCompile(`\{([a-z][a-zA-Z0-9]*)(?::([a-zA-Z0-9-]+))?\}`)
 
 // builtins are the placeholders that the runner gives each scenario.
-var builtins = []string{"target", "stamp", "subject", "dir", "wrongfp", "urlq"}
+var builtins = []string{"target", "stamp", "subject", "build", "dir", "wrongfp", "urlq"}
 
 // expand fills each placeholder of s from vars, and the others with fn.
 func expand(
@@ -671,17 +673,19 @@ func (s *ScenarioTestSuite) checkStep(
 		s.T().Logf("%s: %s: a background step runs on the fixture", sc.name, st.name)
 		s.Equal(onFixture, st.on)
 	}
-	if st.on == onFixture || st.on == onFixtureHost || st.start != "" || st.stop != "" ||
+	if st.on == onFixture || st.start != "" || st.stop != "" ||
 		st.kill != "" || st.logs != "" || st.machine != "" {
 		s.T().Logf("%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
 		s.True(sc.fixture)
 	}
 	if len(st.exec) > 0 {
+		// Each Linux host with systemd has both: sh runs the tools of the
+		// upgrade, such as curl and sha256sum.
 		s.T().Logf("%s: %s: exec runs only known programs",
 			sc.name,
 			st.name)
 		s.Contains(
-			[]string{"systemctl"},
+			[]string{"systemctl", "sh"},
 			st.exec[0],
 		)
 	}

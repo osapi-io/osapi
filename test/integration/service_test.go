@@ -49,10 +49,6 @@ import (
 // suite's controller. As a user that is not root, the suite starts NATS,
 // the controller and the agent as three processes.
 const (
-	// serviceBinary is where the suite installs its binary for the units:
-	// each user of a component must read and run it, and the suite's
-	// temporary directory is root's alone.
-	serviceBinary = "/usr/local/bin/osapi"
 	// serviceConfig is the config file of the agent that the install
 	// writes.
 	serviceConfig = install.AgentConfig
