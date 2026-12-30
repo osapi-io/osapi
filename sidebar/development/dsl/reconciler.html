@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Reconciler DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/reconciler"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Reconciler DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a reconciler: a loop of the controller, of an agent or of the NATS"><meta data-rh="true" property="og:description" content="Each part of a reconciler: a loop of the controller, of an agent or of the NATS"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/reconciler"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/reconciler" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/reconciler" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Reconciler DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/reconciler"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ead9730b.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.c37cc4e0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -69,8 +69,9 @@ later run with Result{RequeueAfter: d}.</p>
 interval of the facts: Every is fixed in the definition. Use it with Resync(0).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="resyncinterval"><code>Resync(interval)</code><a href="#resyncinterval" class="hash-link" aria-label="Direct link to resyncinterval" title="Direct link to resyncinterval" translate="no">​</a></h3>
 <p>Puts each key that the sources saw in the queue again at the interval, so that a
-missed event does not stay missed. The default is ten minutes. Zero is no
-resync.</p>
+missed event does not stay missed. Zero is no resync. With no Resync, the
+interval is the reconcilers.resync key of the process, such as
+controller.reconcilers.resync.</p>
 <p>Use: When a state can change with no event in a bucket, such as a state on a
 host.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="each"><code>Each()</code><a href="#each" class="hash-link" aria-label="Direct link to each" title="Direct link to each" translate="no">​</a></h3>
@@ -101,8 +102,9 @@ run does not use the ctx of the handler.</p>
 <p>Use: For a loop that the process does not work without, such as a heartbeat or a
 request handler.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="workersn"><code>Workers(n)</code><a href="#workersn" class="hash-link" aria-label="Direct link to workersn" title="Direct link to workersn" translate="no">​</a></h3>
-<p>Reconciles n keys at the same time. The default is one. A key never runs in two
-workers.</p>
+<p>Reconciles n keys at the same time. A key never runs in two workers. With no
+Workers, n is the reconcilers.workers key of the process, such as
+controller.reconcilers.workers.</p>
 <p>Use: When a reconcile waits for an agent, and the reconciler has many keys.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="allowspermissions"><code>Allows(permissions...)</code><a href="#allowspermissions" class="hash-link" aria-label="Direct link to allowspermissions" title="Direct link to allowspermissions" translate="no">​</a></h3>
 <p>The permissions of the reconciler&#x27;s principal, reconciler:&lt;name&gt;. Fix

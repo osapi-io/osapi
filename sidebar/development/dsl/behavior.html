@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ead9730b.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.c37cc4e0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -286,9 +286,9 @@ the capabilities that the root program needs, the only ones in the bounding set
 of its unit. As runs the program as a user of the host, not as root, with no
 capability; validate refuses As(&quot;root&quot;). Stdin lets the call read data on its
 standard input, such as a secret; the broker gives standard input to no other
-call. MaxRuntime is the longest that the call runs, 5 minutes when it is not
-set; the unit of the call stops after it. Relaxes turns off settings of the
-sandbox of the unit of this call only; validate refuses ProtectSystem and
+call. MaxRuntime is the longest that the call runs, agent.broker.runtime when it
+is not set; the unit of the call stops after it. Relaxes turns off settings of
+the sandbox of the unit of this call only; validate refuses ProtectSystem and
 NoNewPrivileges on a call that is not RootEquivalent. RootEquivalent marks a
 call that no shape makes safe: the page of the behavior says so. A
 RootEquivalent call still has an exact shape, which the probes test.</p>
@@ -311,9 +311,9 @@ names the programs that it runs as root, and Needs the capabilities that it
 needs, the only ones in the bounding set of its unit. Relaxes turns off settings
 of the sandbox of the unit of this step only, as the option Relaxes does for
 each unit of the behavior; ProtectSystem needs RootEquivalent. MaxRuntime is the
-longest that the step runs, 5 minutes when it is not set. Read marks a read
-step, which writes nothing and returns no secret, and which a read method may
-run. RootEquivalent marks a step that no check makes safe.</p>
+longest that the step runs, agent.broker.runtime when it is not set. Read marks
+a read step, which writes nothing and returns no secret, and which a read method
+may run. RootEquivalent marks a step that no check makes safe.</p>
 <p>Use: On each step: an Arg or a Data for each field, and Writes for each path
 that it writes, or WritesNothing.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="keyfield"><code>.Key(&quot;field&quot;)</code><a href="#keyfield" class="hash-link" aria-label="Direct link to keyfield" title="Direct link to keyfield" translate="no">​</a></h3>

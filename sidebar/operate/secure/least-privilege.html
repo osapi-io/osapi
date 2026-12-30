@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.ead9730b.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.c37cc4e0.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.69bd4740.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.b6e22460.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -94,9 +94,10 @@ or the step, and the call or the step. It holds the arguments or the input.
 It never holds a program, a path or a sandbox setting.</li>
 <li class="">Runs the call or the step in a transient unit of its own, named
 <code>osapi-privileged-&lt;behavior&gt;-&lt;pid&gt;-&lt;n&gt;</code>, with an empty environment. The unit
-stops after the runtime that the call or the step declares, 5 minutes when it
-declares none. The broker also stops the unit when the agent closes the
-connection.</li>
+stops after the runtime that the call or the step declares, or
+<code>agent.broker.runtime</code> when it declares none. The broker reads no config, so
+the install gives it the key with <code>--runtime</code> in the unit of the broker. The
+broker also stops the unit when the agent closes the connection.</li>
 <li class="">Gives back at most 1 MiB of output. When the output is longer, the broker
 drops the rest and marks the response.</li>
 <li class="">Writes one record to the journal: the behavior, the call or the step, the
