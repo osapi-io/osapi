@@ -1467,6 +1467,14 @@ func (s *SinksPublicTestSuite) TestConditions() {
 			Name: "logs", Type: "syslog", Config: map[string]any{"address": closedAddress(s.T())},
 		}
 	}
+	// NATS acks a publish before it counts the entry in a consumer, so a
+	// row waits until the consumer of the sink counts its n entries.
+	counted := func(r *sinks.Runner, n uint64) {
+		s.Eventually(func() bool {
+			status, err := r.Status(context.Background())
+			return err == nil && status[0].Backlog == n
+		}, 5*time.Second, 20*time.Millisecond)
+	}
 	tests := []struct {
 		name string
 		run  func()
@@ -1485,6 +1493,7 @@ func (s *SinksPublicTestSuite) TestConditions() {
 				s.Require().NoError(r.Start(context.Background()))
 				defer r.Stop()
 				s.publish(2)
+				counted(r, 2)
 
 				got := r.Conditions(context.Background())
 				s.Require().Len(got, 1)
@@ -1500,6 +1509,7 @@ func (s *SinksPublicTestSuite) TestConditions() {
 				s.Require().NoError(r.Start(context.Background()))
 				defer r.Stop()
 				s.publish(3)
+				counted(r, 3)
 
 				first := r.Conditions(context.Background())
 				s.Require().Len(first, 1)
