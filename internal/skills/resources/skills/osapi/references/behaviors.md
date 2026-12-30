@@ -116,5 +116,8 @@ timeline of its host:
 osapi client node docker get --target web-01 --name app --json
 ```
 
+A workload runs outside the slices of osapi. `service` refuses a unit file whose
+`Slice=` names one, or has a specifier such as `%p` (rule `no_osapi_slice`).
+
 The operations of osapi itself, such as the agents and the jobs, are not on a
 host. [endpoints.md](endpoints.md) tells about them.

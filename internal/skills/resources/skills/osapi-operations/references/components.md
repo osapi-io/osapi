@@ -53,11 +53,6 @@ reads each directive back with `systemctl show` after the restart: `.limits` of
 (`health status --json`), and each limit is a point of the gauge
 `osapi_resource_limit`.
 
-A workload that a behavior deploys, such as a schedule or a container, runs
-outside these slices, with its own `limits`. `service` refuses a unit file whose
-`Slice=` names a slice of osapi, or has a specifier such as `%p` (rule
-`no_osapi_slice`).
-
 On systemd 245 or later, the agent, the controller, the signer and NATS log into
 the journal namespace `osapi`: read their logs with
 `journalctl --namespace osapi -u <unit>`, or with
