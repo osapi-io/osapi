@@ -32,7 +32,9 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 	"github.com/osapi-io/osapi/internal/telemetry/profiling"
@@ -126,6 +128,7 @@ func Components(
 		ms.RegisterSubsystems(metrics.Subsystems(func() map[string]job.SubComponentInfo {
 			return server.SubComponents(n.Server)
 		}))
+		ms.RegisterLimits(func() []job.Limit { return limits.Read(initsys.NATSLimits) })
 		components = append(components, ms)
 	}
 	if n.Server.Pprof.Enabled {

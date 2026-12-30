@@ -32,7 +32,9 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/extensions"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
@@ -125,6 +127,10 @@ func (a *Agent) refreshHostname() {
 	}
 }
 
+// limitsFile is where the install writes the limits of the unit of the
+// agent and of osapi-work.slice, as it read them back. A test replaces it.
+var limitsFile = initsys.AgentLimits
+
 // writeRegistration writes the registration of the agent to the registry. A
 // read of the host that fails leaves its part out: the registration still
 // shows that the agent runs.
@@ -152,6 +158,7 @@ func (a *Agent) writeRegistration(
 		Certificates:    certs,
 		Crypto:          &report,
 		NATS:            natsconn.From(a.natsClient.Connection()),
+		Limits:          limits.Read(limitsFile),
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	if next := a.natsCertNext.Load(); next != nil {
@@ -214,6 +221,10 @@ func (a *Agent) writeRegistration(
 		a.drainCondition(),
 		a.consumersCondition(),
 		a.factsCondition(),
+		limits.Condition(reg.Limits, limits.Unapplied(map[string]int{
+			"agent.resources.systemd":        len(cfg.Agent.Resources.Systemd),
+			"agent.broker.resources.systemd": len(cfg.Agent.Broker.Resources.Systemd),
+		}), a.prevConditions),
 	}
 	a.prevConditions = conditions
 

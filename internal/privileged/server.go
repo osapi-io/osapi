@@ -41,6 +41,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rootpath"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
@@ -464,8 +465,8 @@ func UnitName(
 }
 
 // UnitArgv describes the transient unit that runs argv with props, in the
-// syntax of the command line of systemd-run: --unit=, --service-type=exec, a --property= for
-// each setting, then -- and argv. BusRun converts it to the properties of
+// syntax of the command line of systemd-run: --unit=, --service-type=exec, the
+// slice of the broker, a --property= for each setting, then -- and argv. BusRun converts it to the properties of
 // the D-Bus API of systemd with UnitProperties. The unit gets the
 // environment of systemd, not of the broker, and props add only
 // HOME=/tmp. UnitRun connects its standard input, output and error to
@@ -475,7 +476,13 @@ func UnitArgv(
 	props []string,
 	argv []string,
 ) []string {
-	out := []string{"--unit=" + unit, "--service-type=exec"}
+	// Each call and step runs in the slice of the broker, whose limits the
+	// install writes (ADR 0050).
+	out := []string{
+		"--unit=" + unit,
+		"--service-type=exec",
+		"--property=Slice=" + initsys.WorkSlice,
+	}
 	for _, p := range props {
 		out = append(out, "--property="+p)
 	}

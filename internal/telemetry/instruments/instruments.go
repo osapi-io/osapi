@@ -97,6 +97,12 @@ var (
 		Name: "heartbeat_age_seconds", Kind: KindGauge, Unit: "s", Component: componentAgent,
 		Doc: "Seconds since last successful heartbeat write.",
 	}
+	ResourceLimit = Instrument{
+		Name: "resource_limit", Kind: KindGauge, Component: componentAll,
+		Labels: []string{"unit", "directive"},
+		Doc: "Each resource limit of a unit of osapi as the install read it back after the " +
+			"restart: bytes, a weight, a count, or seconds for a time; +Inf is infinity.",
+	}
 	JobStoreBytes = Instrument{
 		Name: "job_store_bytes", Kind: KindGauge, Unit: "By", Component: componentController,
 		Doc: "Bytes that the jobs bucket holds.",
@@ -210,7 +216,7 @@ var (
 // All are the instruments that osapi records.
 func All() []Instrument {
 	return []Instrument{
-		ComponentUp, SubsystemUp, HeartbeatAge,
+		ComponentUp, SubsystemUp, HeartbeatAge, ResourceLimit,
 		JobStoreBytes, JobStoreMaxBytes,
 		AuditSinkBacklog, AuditSinkFailures, AuditSinkEntries, AuditSinkBytes, AuditSinkBatches,
 		AuditSinkRetries, AuditSinkDelivery, AuditSinkLastDelivery,

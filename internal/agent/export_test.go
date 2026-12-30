@@ -1547,3 +1547,18 @@ func SetBinarySum(
 ) {
 	a.binarySum = sum
 }
+
+// SetLimitsFile sets the file of the limits that the registration reads.
+func SetLimitsFile(
+	path string,
+) {
+	limitsFile = path
+}
+
+// ResetLimitsFile puts back what SetLimitsFile replaced.
+func ResetLimitsFile() {
+	limitsFile = origLimitsFile
+}
+
+// origLimitsFile is the file that ResetLimitsFile puts back.
+var origLimitsFile = limitsFile

@@ -177,6 +177,39 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			},
 		},
 		{
+			name: "when the component has limits, the registration has them and the condition LimitsDiffer names each that differs",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "nats", Process: s.mockProcess, SubComponents: none,
+				Limits: func() []job.Limit {
+					return []job.Limit{{
+						Unit: "osapi-nats.service", Directive: "MemoryHigh", Set: "512M", Read: "",
+						Differs: "this systemd has no MemoryHigh",
+					}}
+				},
+				Unapplied: []string{"nats.resources.systemd"},
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Equal([]job.Limit{{
+					Unit: "osapi-nats.service", Directive: "MemoryHigh", Set: "512M",
+					Differs: "this systemd has no MemoryHigh",
+				}}, reg.Limits)
+				s.Require().Len(reg.Conditions, 1)
+				s.Equal(types.ConditionLimitsDiffer, reg.Conditions[0].Type)
+				s.True(reg.Conditions[0].Status)
+				s.Equal("osapi-nats.service MemoryHigh: this systemd has no MemoryHigh; "+
+					"the host has no systemd, so nats.resources.systemd sets no limit",
+					reg.Conditions[0].Reason)
+			},
+		},
+		{
 			name: "when the component has extensions, the registration has them, gohai and the SHA-256",
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",

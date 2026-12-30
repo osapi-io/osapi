@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -134,6 +135,9 @@ type linux struct {
 	// uninstall: the agent restarts, or goes away, after agentDelay, not at
 	// once.
 	later bool
+	// src are the sources of the host, which gohai reads the facts of a
+	// limit from.
+	src source.Sources
 }
 
 // chainOf is the chain of the install on h, whose required providers h
@@ -153,6 +157,7 @@ func chainOf(
 		now:     h.Time,
 
 		buildInfo: h.ReadBuildInfo,
+		src:       h.Sources(),
 	}
 }
 
@@ -164,6 +169,11 @@ type run struct {
 	// configs is the content of each config that the run wrote or kept,
 	// by its path.
 	configs map[string][]byte
+	// limits are the limits of each component of the run, which readback
+	// reads back after the restart.
+	limits map[Part]limitSet
+	// hostFacts are the facts of a limit, which facts reads one time.
+	hostFacts *factsRead
 }
 
 // The methods of the behaviors that a step of the install names, as each
@@ -202,7 +212,7 @@ func (l *linux) Install(
 ) (Result, error) {
 	r := &run{
 		l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{},
-		configs: map[string][]byte{},
+		configs: map[string][]byte{}, limits: map[Part]limitSet{},
 	}
 	if has(in.Components, Agent) {
 		if err := l.checkJoin(in); err != nil {
@@ -253,6 +263,9 @@ func (l *linux) Install(
 		if err := r.restart(ctx, in, c, newBinary[c]); err != nil {
 			return r.result, err
 		}
+	}
+	if err := r.readback(ctx); err != nil {
+		return r.result, err
 	}
 	if _, err := r.file(ctx, fileItem{
 		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
@@ -522,32 +535,29 @@ func (r *run) nats(
 		return err
 	}
 	cfg = withKeys(r.l, cfg, CredentialKeys(NATS, in.Credentials, true))
-	if err := r.component(ctx, natsUnit, cfg, natsUnits(in.Binary)); err != nil {
-		return err
-	}
-	files, err := natsFiles(r.configs[NATSConfig])
+	ls, err := r.limitsOf(ctx, NATS, cfg)
 	if err != nil {
 		return err
 	}
-	if !r.l.wait(ctx, files...) {
+	if err := r.component(ctx, natsUnit, cfg, natsUnits(in.Binary, ls.lines), ls); err != nil {
+		return err
+	}
+	r.limits[NATS] = ls
+	if !r.l.wait(ctx, natsFiles(ls.conf)...) {
 		return ErrNATSNotReady
 	}
 
 	return nil
 }
 
-// natsFiles are the files that NATS makes at its first start with the
+// natsFiles are the files that NATS makes at its first start with c, the
 // config on the host: the certificate of its TLS, and in operator mode the
 // credentials of the controller. Each is the default. A config that an
 // admin changed to static users, or to a certificate of its own, makes
 // fewer.
 func natsFiles(
-	data []byte,
-) ([]string, error) {
-	c, err := config.Decode(data)
-	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", NATSConfig, err)
-	}
+	c config.Config,
+) []string {
 	var files []string
 	if tls := c.NATS.Server.TLS; tls.Enabled && tls.CertFile == "" {
 		files = append(files, filepath.Join(natsTLS, "nats.crt"))
@@ -556,7 +566,7 @@ func natsFiles(
 		files = append(files, filepath.Join(natsAuth, controllerCreds))
 	}
 
-	return files, nil
+	return files
 }
 
 // makesOperator is whether NATS with the config c makes its credentials, and
@@ -603,7 +613,6 @@ func (r *run) controller(
 		fresh = remoteNATS(fresh, in.NATSURL, cert)
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
-	units := controllerUnits(in.Binary, statErr == nil)
 	cfg, err := r.l.managed(ctx, in, Controller, fresh, in.ControllerKeys, "controller.nats")
 	if err != nil {
 		return err
@@ -615,9 +624,15 @@ func (r *run) controller(
 	if u := natsURL(in.URL, nats); keys["nats.server.tls.cert_file"] != "" && u != "" {
 		cfg = withKeys(r.l, cfg, map[string][]any{"controller.nats.urls": {u}})
 	}
-	if err := r.component(ctx, controllerUnit, cfg, units); err != nil {
+	ls, err := r.limitsOf(ctx, Controller, cfg)
+	if err != nil {
 		return err
 	}
+	units := controllerUnits(in.Binary, statErr == nil, ls.lines)
+	if err := r.component(ctx, controllerUnit, cfg, units, ls); err != nil {
+		return err
+	}
+	r.limits[Controller] = ls
 	// The controller reads its credentials only at its start.
 	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
 
@@ -829,9 +844,14 @@ func (r *run) agent(
 	if err != nil {
 		return err
 	}
+	ls, err := r.limitsOf(ctx, Agent, cfg)
+	if err != nil {
+		return err
+	}
+	r.limits[Agent] = ls
 
 	return r.component(ctx, agentUnit, cfg,
-		agentUnits(in.Binary, internalbehavior.GroupsOf(names), runtime))
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), runtime, ls.lines), ls)
 }
 
 // managed is f, the config of component c that a new install writes, as a
@@ -1089,17 +1109,37 @@ func (r *run) file(
 	return r.step(file.Behavior.Name(), methodUpdate, f.path, res.Changed), nil
 }
 
-// component writes the config and the units of a component, and enables
-// and starts its service, the last unit.
+// component writes the config, the slices and the units of a component,
+// after systemd-analyze verify takes the units of ls, and enables and starts
+// its service, the last unit. A slice that changed is loaded again: its
+// limits apply to the units in it with no restart.
 func (r *run) component(
 	ctx context.Context,
 	name string,
 	cfg fileItem,
 	units []unit,
+	ls limitSet,
 ) error {
+	if err := r.verify(ctx, units, ls); err != nil {
+		return err
+	}
 	changed, err := r.file(ctx, cfg)
 	if err != nil {
 		return err
+	}
+	reload := false
+	for _, f := range ls.slices {
+		c, err := r.file(ctx, f)
+		if err != nil {
+			return err
+		}
+		reload = reload || c
+	}
+	if reload {
+		reloadCmd := initsys.SystemdReload()
+		if _, err := r.l.exec.RunCmd(ctx, reloadCmd[0], reloadCmd[1:]); err != nil {
+			return fmt.Errorf("load the slices of osapi: %w", err)
+		}
 	}
 	for _, u := range units {
 		c, err := r.unit(ctx, u)

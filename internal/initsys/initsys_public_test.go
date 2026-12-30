@@ -331,6 +331,7 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 		partOf       string
 		prepare      []string
 		sandbox      []string
+		limits       []string
 		validateFunc func(string)
 	}{
 		{
@@ -390,6 +391,18 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			},
 		},
 		{
+			name:    "when the service has limits, they are in the service after its sandbox",
+			args:    []string{"/usr/local/bin/osapi"},
+			sandbox: []string{"User=osapi"},
+			limits:  []string{initsys.SliceLine, "MemoryHigh=512M"},
+			validateFunc: func(got string) {
+				s.Contains(
+					got,
+					"RestartSec=5\nUser=osapi\nSlice=osapi.slice\nMemoryHigh=512M\n\n[Install]",
+				)
+			},
+		},
+		{
 			name: "an empty argument stays an argument",
 			args: []string{"/bin/app", ""},
 			validateFunc: func(got string) {
@@ -406,6 +419,7 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 			service.PartOf = tt.partOf
 			service.Prepare = tt.prepare
 			service.Sandbox = tt.sandbox
+			service.Limits = tt.limits
 
 			tt.validateFunc(string(initsys.SystemdUnit(service)))
 		})
@@ -430,6 +444,16 @@ func (s *InitsysPublicTestSuite) TestSystemdOneshot() {
 				s.Contains(unit, "Type=oneshot\n")
 				s.Contains(unit, "ExecStart=/usr/bin/osapi agent rescue --all\n")
 				s.NotContains(unit, "Restart=")
+			},
+		},
+		{
+			name: "when a step of the boot has limits, they are in its service",
+			validateFunc: func() {
+				unit := string(initsys.SystemdOneshot(initsys.Service{
+					Description: "osapi rescue", Args: []string{"/usr/bin/osapi"},
+					Limits: []string{initsys.SliceLine},
+				}, "osapi-agent"))
+				s.Contains(unit, "ExecStart=/usr/bin/osapi\nSlice=osapi.slice\n\n[Install]")
 			},
 		},
 	}
@@ -467,6 +491,16 @@ func (s *InitsysPublicTestSuite) TestSystemdInstance() {
 				)
 				s.Contains(unit, "Restart=on-failure\n", "a rescue that fails runs again")
 				s.NotContains(unit, "[Install]")
+			},
+		},
+		{
+			name: "when a template has limits, they are after its settings",
+			validateFunc: func() {
+				unit := string(initsys.SystemdInstance(initsys.Service{
+					Description: "osapi rescue of job", Args: []string{"/usr/bin/osapi"},
+					Limits: []string{initsys.SliceLine},
+				}, "--job", "Type=oneshot"))
+				s.Contains(unit, "--job %i\nType=oneshot\nSlice=osapi.slice\n")
 			},
 		},
 	}
@@ -571,6 +605,31 @@ func (s *InitsysPublicTestSuite) TestBrokerSocket() {
 	}
 }
 
+func (s *InitsysPublicTestSuite) TestSystemdSlice() {
+	tests := []struct {
+		name  string
+		lines []string
+		want  string
+	}{
+		{
+			name: "when a slice has no limit, it has an empty section",
+			want: "# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n",
+		},
+		{
+			name:  "when a slice has limits, each is a line of its section",
+			lines: []string{"MemoryHigh=1G", "TasksMax=64"},
+			want: "# Written by a test.\n[Unit]\nDescription=osapi components\n\n[Slice]\n" +
+				"MemoryHigh=1G\nTasksMax=64\n",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, string(initsys.SystemdSlice("osapi components", svc.Header, tc.lines)))
+		})
+	}
+}
+
 func (s *InitsysPublicTestSuite) TestBrokerService() {
 	tests := []struct {
 		name    string
@@ -587,7 +646,8 @@ func (s *InitsysPublicTestSuite) TestBrokerService() {
 					"StandardInput=socket\nStandardOutput=socket\n",
 				"CapabilityBoundingSet=\n",
 				"NoNewPrivileges=yes\n",
-				"RuntimeDirectory=osapi/privileged/%i\nRuntimeDirectoryMode=0700\n",
+				"RuntimeDirectory=osapi/privileged/%i\nRuntimeDirectoryMode=0700\n" +
+					"Slice=osapi-work.slice\n",
 			},
 			wantNot: []string{"User="},
 		},

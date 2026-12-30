@@ -795,13 +795,13 @@ func (s *ServerPublicTestSuite) TestUnitArgv() {
 		want  []string
 	}{
 		{
-			name:  "when the unit has a property, the argv describes the unit with it",
+			name:  "when the unit has a property, the argv describes the unit with it, in the slice of the broker",
 			unit:  "u.service",
 			props: []string{"NoNewPrivileges=yes"},
 			argv:  []string{"/bin/x", "a"},
 			want: []string{
-				"--unit=u.service", "--service-type=exec", "--property=NoNewPrivileges=yes",
-				"--", "/bin/x", "a",
+				"--unit=u.service", "--service-type=exec", "--property=Slice=osapi-work.slice",
+				"--property=NoNewPrivileges=yes", "--", "/bin/x", "a",
 			},
 		},
 	}

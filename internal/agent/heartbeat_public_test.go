@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -517,8 +518,8 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 		{
 			name: "when a gohai extension has no full fact the registration has FactsIncomplete",
 			setup: func() {
-				// The last row: the condition stays on, and its start is an
-				// event of the timeline.
+				// The condition stays on, and its start is an event of the
+				// timeline.
 				agent.SetIncompleteFacts(s.testAgent,
 					"gohai extensions with no full fact: acme.raid (failed): no mdstat")
 				s.mockJobClient.EXPECT().
@@ -536,6 +537,36 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				s.True(byType[types.ConditionFactsIncomplete].Status)
 				s.Equal("gohai extensions with no full fact: acme.raid (failed): no mdstat",
 					byType[types.ConditionFactsIncomplete].Reason)
+			},
+		},
+		{
+			name: "when the install read back a limit that differs, the registration has the limits and LimitsDiffer",
+			setup: func() {
+				path := filepath.Join(s.T().TempDir(), "limits.json")
+				s.Require().NoError(os.WriteFile(path, []byte(`[{"unit":"osapi-work.slice",`+
+					`"directive":"IOWeight","set":"200","read":"200",`+
+					`"differs":"the host has no io controller"}]`), 0o600))
+				agent.SetLimitsFile(path)
+				s.T().Cleanup(agent.ResetLimitsFile)
+				// The start of the condition is an event of the timeline.
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal([]job.Limit{{
+					Unit: "osapi-work.slice", Directive: "IOWeight", Set: "200", Read: "200",
+					Differs: "the host has no io controller",
+				}}, regs[0].Limits)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range regs[0].Conditions {
+					byType[c.Type] = c
+				}
+				s.True(byType[types.ConditionLimitsDiffer].Status)
+				s.Equal("osapi-work.slice IOWeight: the host has no io controller",
+					byType[types.ConditionLimitsDiffer].Reason)
 			},
 		},
 	}

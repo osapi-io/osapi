@@ -213,9 +213,48 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 		in    installcmd.InstallInput
 		setup func(p *mocks.MockProvider)
 		// copies is whether the audit log gets the copy of the files of NATS.
-		copies       bool
+		copies bool
+		// limits is whether the audit log gets the limits that the install
+		// read back.
+		limits       bool
 		validateFunc func(installcmd.InstallOutput, error)
 	}{
+		{
+			name: "when the install reads limits back, the output has them and the audit entry names each",
+			in:   installcmd.InstallInput{Agent: true},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(install.Result{
+					Changed: true, Steps: []install.Step{step("agent")},
+					Limits: []install.Limit{
+						{
+							Unit:      "osapi-agent.service",
+							Directive: "MemoryHigh",
+							Set:       "1G",
+							Read:      "1073741824",
+						},
+						{
+							Unit:      "osapi-work.slice",
+							Directive: "IOWeight",
+							Set:       "200",
+							Read:      "200",
+							Differs:   "the host has no io controller",
+						},
+					},
+				}, nil)
+			},
+			limits: true,
+			validateFunc: func(out installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Len(out.Limits, 2)
+				s.Equal("install.limits", entry.Action)
+				s.Equal("osapi-agent.service,osapi-work.slice", entry.Target)
+				s.Contains(
+					entry.RequestSummary,
+					"osapi-agent.service MemoryHigh=1G read=1073741824; "+
+						"osapi-work.slice IOWeight=200 read=200 differs=the host has no io controller",
+				)
+			},
+		},
 		{
 			name: "when the host is new, it installs the servers, then the agent with a join token",
 			in:   installcmd.InstallInput{Privileged: []string{"sysctl"}},
@@ -699,6 +738,14 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			w := auditmocks.NewMockWriter(ctrl)
 			if tc.copies {
 				w.EXPECT().Write(gomock.Any(), audittest.Action("natsauth.copy")).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entry = e
+
+						return nil
+					})
+			}
+			if tc.limits {
+				w.EXPECT().Write(gomock.Any(), audittest.Action("install.limits")).
 					DoAndReturn(func(_ context.Context, e audit.Entry) error {
 						entry = e
 

@@ -252,6 +252,7 @@ components:
         - KeyMismatch
         - FactsIncomplete
         - AuditSinkBehind
+        - LimitsDiffer
       type: string
     CryptoAlgorithm:
       properties:

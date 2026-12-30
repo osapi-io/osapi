@@ -74,6 +74,10 @@ const adminToken = "sudo osapi controller token generate -f " + install.Controll
 // controller takes from the host of NATS.
 const auditCopy = "natsauth.copy"
 
+// auditLimits is the action of the entry of the resource limits that the
+// install wrote in the units and read back after the restart.
+const auditLimits = "install.limits"
+
 // everything is each component, in the order that the install makes them.
 var everything = []install.Part{install.NATS, install.Controller, install.Agent}
 
@@ -123,6 +127,7 @@ func Install(
 	}
 	if in.Agent {
 		r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
+		recordLimits(ctx, d, r)
 
 		return output(r, nil), err
 	}
@@ -138,6 +143,7 @@ func Install(
 	if copied := fingerprints(servers.Steps); copied != "" {
 		audit.RecordLocal(ctx, d.Audit, auditCopy, in.NATSURL, copied)
 	}
+	recordLimits(ctx, d, servers)
 	if err != nil || in.NATS {
 		return output(servers, nil), err
 	}
@@ -151,6 +157,7 @@ func Install(
 		agent.Join = secret.Value(join)
 	}
 	r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
+	recordLimits(ctx, d, r)
 	if err != nil {
 		return output(servers, &r), err
 	}
@@ -295,15 +302,53 @@ func output(
 	a install.Result,
 	b *install.Result,
 ) InstallOutput {
-	out := InstallOutput{Changed: a.Changed, Steps: a.Steps, Restarted: a.Restarted}
+	out := InstallOutput{
+		Changed: a.Changed, Steps: a.Steps, Restarted: a.Restarted, Limits: a.Limits,
+	}
 	if b != nil {
 		out.Changed = out.Changed || b.Changed
 		out.Steps = append(out.Steps, b.Steps...)
 		out.Restarted = append(out.Restarted, b.Restarted...)
+		out.Limits = append(out.Limits, b.Limits...)
 	}
 	if out.Restarted == nil {
 		out.Restarted = []string{}
 	}
+	if out.Limits == nil {
+		out.Limits = []install.Limit{}
+	}
 
 	return out
+}
+
+// recordLimits writes the audit entry of the resource limits of r, as the
+// install wrote them and read them back: each unit is the target, and each
+// directive has its value as set, as read, and why it differs. A run that
+// wrote no limit writes no entry. A limit holds no secret.
+func recordLimits(
+	ctx context.Context,
+	d Deps,
+	r install.Result,
+) {
+	if len(r.Limits) == 0 {
+		return
+	}
+	var units, parts []string
+	for _, l := range r.Limits {
+		if !slices.Contains(units, l.Unit) {
+			units = append(units, l.Unit)
+		}
+		part := fmt.Sprintf("%s %s=%s read=%s", l.Unit, l.Directive, l.Set, l.Read)
+		if l.Differs != "" {
+			part += " differs=" + l.Differs
+		}
+		parts = append(parts, part)
+	}
+	audit.RecordLocal(
+		ctx,
+		d.Audit,
+		auditLimits,
+		strings.Join(units, ","),
+		strings.Join(parts, "; "),
+	)
 }

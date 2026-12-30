@@ -50,10 +50,13 @@ type InstallInput struct {
 type InstallOutput struct {
 	_         struct{}       `title:"Install"`
 	Changed   bool           `                json:"changed"`
-	Restarted []string       `                json:"restarted"      none:"none"`
+	Restarted []string       `                json:"restarted" none:"none"`
 	Steps     []install.Step `                json:"steps"`
-	UI        string         `                json:"ui,omitempty"               label:"UI"`
-	Next      string         `                json:"next,omitempty"`
+	// Limits are the resource limits of the units, as the install read them
+	// back after the restart.
+	Limits []install.Limit `json:"limits"`
+	UI     string          `json:"ui,omitempty"   label:"UI"`
+	Next   string          `json:"next,omitempty"`
 }
 
 // UninstallInput is whether to remove the configs and the state too.

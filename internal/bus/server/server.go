@@ -64,10 +64,12 @@ var dialFn = bus.Dial
 // Server is the embedded NATS server. It keeps one client connection to
 // itself, for its heartbeat.
 type Server struct {
-	log    *slog.Logger
-	cfg    config.NATSServer
-	server *natsembedded.Server
-	nc     *natsclient.Client
+	log *slog.Logger
+	cfg config.NATSServer
+	// resources are the limits of the unit of the server.
+	resources config.Resources
+	server    *natsembedded.Server
+	nc        *natsclient.Client
 	// registryBucket is the KV bucket of the registry, or "" when the config
 	// names none, and stateBucket the state bucket, which gets the timeline of
 	// the server, or "" for none.
@@ -223,6 +225,7 @@ func New(
 	return &Server{
 		log:            log,
 		cfg:            sc,
+		resources:      cfg.Resources,
 		server:         s,
 		nc:             nc,
 		registryBucket: registryBucket(sc.Namespace, cfg),

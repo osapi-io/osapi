@@ -15003,6 +15003,7 @@ components:
         - KeyMismatch
         - FactsIncomplete
         - AuditSinkBehind
+        - LimitsDiffer
       type: string
     CryptoAlgorithm:
       properties:
@@ -20976,6 +20977,29 @@ components:
       required:
         - results
       type: object
+    InstallLimit:
+      properties:
+        differs:
+          description: Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it
+          type: string
+        directive:
+          description: The resource directive of systemd, such as MemoryHigh
+          type: string
+        read:
+          description: The value that systemctl show read back after the restart, such as 536870912; empty when the systemd of the host does not have the directive
+          type: string
+        set:
+          description: The value in the unit, such as 512M
+          type: string
+        unit:
+          description: The unit, such as osapi-nats.service or osapi-work.slice
+          type: string
+      required:
+        - unit
+        - directive
+        - set
+        - read
+      type: object
     InstallResult:
       properties:
         changed:
@@ -20987,6 +21011,11 @@ components:
         hostname:
           description: Hostname of the agent that produced this result.
           type: string
+        limits:
+          description: Each resource directive of the units that the install wrote, as systemctl show read it back after the restart
+          items:
+            $ref: '#/components/schemas/InstallLimit'
+          type: array
         restarted:
           description: The services that the install started again
           items:

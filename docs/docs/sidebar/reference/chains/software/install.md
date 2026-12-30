@@ -39,24 +39,28 @@ The behaviors that install calls, and each call that its examples make.
 | · └─ managedfile status | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf                      | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-ne…   |
 | └─ file update          | content=&lt;5 lines&gt; group=osapi mode=0600 owner=osapi path=/etc/osapi/o… | changed=true path=/etc/osapi/osapi.yaml sha256=3a6f20d9c3de9cd007314a…        |
 | · └─ managedfile update | content=&lt;5 lines&gt; content_type=raw group=osapi mode=0600 owner=osapi … | changed=true path=/etc/osapi/osapi.yaml                                       |
+| └─ file update          | content=&lt;5 lines&gt; group=root mode=0644 owner=root path=/etc/systemd/s… | changed=true path=/etc/systemd/system/osapi.slice sha256=1f093db1ac75…        |
+| · └─ managedfile update | content=&lt;5 lines&gt; content_type=raw group=root mode=0644 owner=root pa… | changed=true path=/etc/systemd/system/osapi.slice                             |
+| └─ file update          | content=&lt;5 lines&gt; group=root mode=0644 owner=root path=/etc/systemd/s… | changed=true path=/etc/systemd/system/osapi-work.slice sha256=2e3bae2…        |
+| · └─ managedfile update | content=&lt;5 lines&gt; content_type=raw group=root mode=0644 owner=root pa… | changed=true path=/etc/systemd/system/osapi-work.slice                        |
 | └─ service create       | content=&lt;16 lines&gt; name=privileged.socket                              | changed=true name=privileged.socket                                           |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-privileged.socket                             | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
 | · └─ managedfile update | content=&lt;16 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege… | changed=true path=/etc/systemd/system/osapi-privileged.socket                 |
-| └─ service create       | content=&lt;19 lines&gt; name=privileged@                                    | changed=true name=privileged@                                                 |
+| └─ service create       | content=&lt;20 lines&gt; name=privileged@                                    | changed=true name=privileged@                                                 |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-privileged@.service                           | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;19 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege… | changed=true path=/etc/systemd/system/osapi-privileged@.service               |
-| └─ service create       | content=&lt;12 lines&gt; name=rescue-boot                                    | changed=true name=rescue-boot                                                 |
+| · └─ managedfile update | content=&lt;20 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege… | changed=true path=/etc/systemd/system/osapi-privileged@.service               |
+| └─ service create       | content=&lt;13 lines&gt; name=rescue-boot                                    | changed=true name=rescue-boot                                                 |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service                           | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;12 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue-bo… | changed=true path=/etc/systemd/system/osapi-rescue-boot.service               |
-| └─ service create       | content=&lt;9 lines&gt; name=rescue@                                         | changed=true name=rescue@                                                     |
+| · └─ managedfile update | content=&lt;13 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue-bo… | changed=true path=/etc/systemd/system/osapi-rescue-boot.service               |
+| └─ service create       | content=&lt;10 lines&gt; name=rescue@                                        | changed=true name=rescue@                                                     |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-rescue@.service                               | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue@.se… | changed=true path=/etc/systemd/system/osapi-rescue@.service                   |
-| └─ service create       | content=&lt;8 lines&gt; name=netplan-check@                                  | changed=true name=netplan-check@                                              |
+| · └─ managedfile update | content=&lt;10 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue@.s… | changed=true path=/etc/systemd/system/osapi-rescue@.service                   |
+| └─ service create       | content=&lt;9 lines&gt; name=netplan-check@                                  | changed=true name=netplan-check@                                              |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-netplan-check@.service                        | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-netplan-ch… | changed=true path=/etc/systemd/system/osapi-netplan-check@.service            |
-| └─ service create       | content=&lt;39 lines&gt; name=agent                                          | changed=true name=agent                                                       |
+| · └─ managedfile update | content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-netplan-ch… | changed=true path=/etc/systemd/system/osapi-netplan-check@.service            |
+| └─ service create       | content=&lt;40 lines&gt; name=agent                                          | changed=true name=agent                                                       |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-agent.service                                 | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
-| · └─ managedfile update | content=&lt;39 lines&gt; mode=0644 path=/etc/systemd/system/osapi-agent.ser… | changed=true path=/etc/systemd/system/osapi-agent.service                     |
+| · └─ managedfile update | content=&lt;40 lines&gt; mode=0644 path=/etc/systemd/system/osapi-agent.ser… | changed=true path=/etc/systemd/system/osapi-agent.service                     |
 | └─ service enable       | name=rescue-boot                                                             | changed=false name=rescue-boot                                                |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service                           | deployed=true record=&#123;"metadata":null,"mode":"0644","path":"/etc/syst…   |
 | └─ service enable       | name=privileged.socket                                                       | changed=false name=privileged.socket                                          |

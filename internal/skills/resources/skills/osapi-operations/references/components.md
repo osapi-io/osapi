@@ -37,6 +37,21 @@ into `/var/lib/osapi/controller/nats-auth` at each run. It then copies
 `controller.pub`, the key of the controller, into the key directory of NATS.
 Install each other agent with a join string ([join.md](join.md)).
 
+Each component runs in `osapi.slice`. The root broker and each call and step
+that it runs run in `osapi-work.slice`. The map `<component>.resources.systemd`
+of the agent, the controller and NATS, and `agent.broker.resources.systemd` for
+`osapi-work.slice`, has the resource directives of systemd that the install
+writes, such as `MemoryHigh: 1G` or `CPUWeight: 100`. Each map is empty by
+default. `osapi config list --json` lists the keys, and `osapi config validate`
+refuses a directive that is not a resource directive. With `MemoryHigh`, the
+install sets `GOMEMLIMIT` to `<component>.resources.gomemlimit_percent` of it.
+The install runs `systemd-analyze verify` on each unit before it writes it, and
+reads each directive back with `systemctl show` after the restart: `.limits` of
+`install --json`, each with `set`, `read` and `differs`. A directive with
+`differs` sets the condition `LimitsDiffer` of the component
+(`health status --json`), and each limit is a point of the gauge
+`osapi_resource_limit`.
+
 NATS and the controller can run on two hosts. `osapi cluster apply` then runs
 these two commands. Each host must reach port 4222 of NATS:
 

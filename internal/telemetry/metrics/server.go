@@ -42,6 +42,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
+	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/telemetry/httplog"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 )
@@ -179,6 +181,32 @@ func (s *Server) RegisterHeartbeatAge(
 				return nil
 			}
 			o.Observe(time.Since(t).Seconds())
+			return nil
+		}),
+	)
+}
+
+// RegisterLimits registers an osapi_resource_limit gauge: each resource
+// limit of the units of the component, from limitsFn, as the install read it
+// back. A limit whose value is not a number has no point.
+func (s *Server) RegisterLimits(
+	limitsFn func() []job.Limit,
+) {
+	meter := s.meterProvider.Meter("osapi")
+	//nolint:errcheck // a valid name gives no error
+	_, _ = meter.Float64ObservableGauge(
+		instruments.ResourceLimit.Name,
+		metric.WithDescription(instruments.ResourceLimit.Doc),
+		metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
+			for _, l := range limitsFn() {
+				if v, ok := limits.Value(l); ok {
+					o.Observe(v, metric.WithAttributes(
+						attribute.String("unit", l.Unit),
+						attribute.String("directive", l.Directive),
+					))
+				}
+			}
+
 			return nil
 		}),
 	)

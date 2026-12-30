@@ -71,7 +71,7 @@ func (s *LayoutTestSuite) TestBrokerRuntime() {
 				s.Require().NoError(err)
 				s.Equal("7m", got)
 				s.Contains(
-					string(agentUnits("/usr/local/bin/osapi", nil, got)[1].body),
+					string(agentUnits("/usr/local/bin/osapi", nil, got, nil)[1].body),
 					"agent privileged serve --runtime 7m\n",
 				)
 			},
@@ -124,7 +124,7 @@ func (s *LayoutTestSuite) TestNATSUnits() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Contains(string(natsUnits("/usr/local/bin/osapi")[0].body), tc.want)
+			s.Contains(string(natsUnits("/usr/local/bin/osapi", nil)[0].body), tc.want)
 		})
 	}
 }

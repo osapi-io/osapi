@@ -124,9 +124,21 @@ type Step struct {
 	Fingerprint string `json:"fingerprint,omitempty" doc:"For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content"`
 }
 
+// Limit is one resource directive of a unit of osapi, as the install wrote
+// it and as systemctl show read it back after the restart (ADR 0050).
+type Limit struct {
+	_         struct{} `schema:"InstallLimit"`
+	Unit      string   `                      json:"unit"              doc:"The unit, such as osapi-nats.service or osapi-work.slice"`
+	Directive string   `                      json:"directive"         doc:"The resource directive of systemd, such as MemoryHigh"`
+	Set       string   `                      json:"set"               doc:"The value in the unit, such as 512M"`
+	Read      string   `                      json:"read"              doc:"The value that systemctl show read back after the restart, such as 536870912; empty when the systemd of the host does not have the directive"`
+	Differs   string   `                      json:"differs,omitempty" doc:"Why systemd does not apply the value as set, such as the host has no memory controller; empty when it applies it"`
+}
+
 // Result is what the install did, or would do.
 type Result struct {
 	Changed   bool     `json:"changed"             doc:"Whether a step changed the host, or would change it in a read"`
 	Steps     []Step   `json:"steps"               doc:"Each step, in order"`
 	Restarted []string `json:"restarted,omitempty" doc:"The services that the install started again"`
+	Limits    []Limit  `json:"limits,omitempty"    doc:"Each resource directive of the units that the install wrote, as systemctl show read it back after the restart"`
 }

@@ -192,6 +192,11 @@ const (
 	// while a sink of the audit log has controller.audit.behind entries or
 	// more that it did not get. Its reason names each such sink.
 	ConditionAuditSinkBehind ConditionType = "AuditSinkBehind"
+	// ConditionLimitsDiffer is set while systemd does not apply a resource
+	// limit of a unit of osapi as the config sets it: systemctl show read
+	// another value back, or the host has no controller for it, or no
+	// systemd. Its reason names each directive.
+	ConditionLimitsDiffer ConditionType = "LimitsDiffer"
 )
 
 // Values are each scheduling state of an agent.
@@ -210,7 +215,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionMemoryPressure, ConditionHighLoad, ConditionDiskPressure,
 		ConditionDrainStuck, ConditionConsumersUnavailable,
 		ConditionProcessMemoryPressure, ConditionProcessHighCPU, ConditionKeyMismatch,
-		ConditionFactsIncomplete, ConditionAuditSinkBehind,
+		ConditionFactsIncomplete, ConditionAuditSinkBehind, ConditionLimitsDiffer,
 	}
 }
 

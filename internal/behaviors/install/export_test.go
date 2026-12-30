@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
@@ -35,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/pkg/sdk/extension/behavior"
 )
 
@@ -160,9 +162,28 @@ func ResetSpecs() {
 	specsOf = origSpecsOf
 }
 
+// SetHostFacts sets the facts of a limit: the bytes of the memory of the
+// host, its cgroup version and its controllers, or err.
+func SetHostFacts(
+	memory uint64,
+	version string,
+	controllers []string,
+	err error,
+) {
+	hostFacts = func(context.Context, source.Sources) (limitFacts, error) {
+		return limitFacts{memory: memory, version: version, controllers: controllers}, err
+	}
+}
+
+// ResetHostFacts puts back what SetHostFacts replaced.
+func ResetHostFacts() {
+	hostFacts = origHostFacts
+}
+
 // The values that the setters replace, as the package has them, which
 // each reset puts back.
 var (
+	origHostFacts   = hostFacts
 	origWaitFor     = waitFor
 	origReadFile    = readFile
 	origPolicyText  = policyText
@@ -171,11 +192,12 @@ var (
 	origExecutable  = executable
 )
 
-// NATSUnit is the unit of NATS with the binary bin.
+// NATSUnit is the unit of NATS with the binary bin, in osapi.slice with no
+// limit, as an install of a config with no map writes it.
 func NATSUnit(
 	bin string,
 ) string {
-	return string(natsUnits(bin)[0].body)
+	return string(natsUnits(bin, []string{initsys.SliceLine})[0].body)
 }
 
 // ValidRemoteFiles is the rule nats_files, for a test.

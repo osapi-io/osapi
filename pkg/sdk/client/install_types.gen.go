@@ -4,6 +4,26 @@ package client
 
 import types "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// InstallLimit is the InstallLimit of the spec.
+type InstallLimit struct {
+	// Why systemd does not apply the value as set, such as the host has no memory
+	// controller; empty when it applies it.
+	Differs string `json:"differs,omitempty"`
+
+	// The resource directive of systemd, such as MemoryHigh.
+	Directive string `json:"directive"`
+
+	// The value that systemctl show read back after the restart, such as
+	// 536870912; empty when the systemd of the host does not have the directive.
+	Read string `json:"read"`
+
+	// The value in the unit, such as 512M.
+	Set string `json:"set"`
+
+	// The unit, such as osapi-nats.service or osapi-work.slice.
+	Unit string `json:"unit"`
+}
+
 // InstallResult is the InstallResult of the spec.
 type InstallResult struct {
 	// Whether a step changed the host, or would change it in a read.
@@ -14,6 +34,10 @@ type InstallResult struct {
 
 	// Hostname of the agent that produced this result.
 	Hostname string `json:"hostname"`
+
+	// Each resource directive of the units that the install wrote, as systemctl
+	// show read it back after the restart.
+	Limits []InstallLimit `json:"limits,omitempty"`
 
 	// The services that the install started again.
 	Restarted []string `json:"restarted,omitempty"`

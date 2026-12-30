@@ -38,8 +38,10 @@ import (
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/extensions"
 	"github.com/osapi-io/osapi/internal/heartbeat"
+	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/limits"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
@@ -124,6 +126,10 @@ func newHeartbeat(
 		Extensions:    extensions.List(),
 		GohaiVersion:  gohai.Version(),
 		BinarySHA256:  binarySHA256(),
+		Limits:        func() []job.Limit { return limits.Read(initsys.ControllerLimits) },
+		Unapplied: limits.Unapplied(map[string]int{
+			"controller.resources.systemd": len(cfg.Controller.Resources.Systemd),
+		}),
 	})
 }
 
