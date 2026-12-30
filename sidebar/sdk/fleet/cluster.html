@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Cluster | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/cluster"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Cluster | OSAPI"><meta data-rh="true" name="description" content="c.Cluster calls the API&#x27;s Cluster group. Read and write the Cluster spec,"><meta data-rh="true" property="og:description" content="c.Cluster calls the API&#x27;s Cluster group. Read and write the Cluster spec,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/cluster"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/cluster" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/cluster" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Cluster","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/cluster"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.a16d3237.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.b416f4f4.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.ad3a9d7e.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.27ebe5a0.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -44,7 +44,31 @@ which the Cluster reconciler makes true on each host.</p>
 
 
 
-<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#get" class=""><code>Get(ctx)</code></a></td><td><code>*Response[ClusterDetail]</code></td><td><code>cluster:read</code></td><td>Get the Cluster spec.</td></tr><tr><td><a href="#delete" class=""><code>Delete(ctx, revision)</code></a></td><td><code>error</code></td><td><code>cluster:write</code></td><td>Delete the Cluster spec.</td></tr><tr><td><a href="#update" class=""><code>Update(ctx, revision, file)</code></a></td><td><code>*Response[ClusterUpdateResult]</code></td><td><code>cluster:write</code></td><td>Write the Cluster spec.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Method</th><th>Returns</th><th>Permission</th><th>Description</th></tr></thead><tbody><tr><td><a href="#get" class=""><code>Get(ctx)</code></a></td><td><code>*Response[ClusterDetail]</code></td><td><code>cluster:read</code></td><td>Get the Cluster spec.</td></tr><tr><td><a href="#delete" class=""><code>Delete(ctx, revision)</code></a></td><td><code>error</code></td><td><code>cluster:write</code></td><td>Delete the Cluster spec.</td></tr><tr><td><a href="#rollout" class=""><code>Rollout(ctx)</code></a></td><td><code>*Response[ClusterRolloutStatus]</code></td><td><code>cluster:read</code></td><td>Get the rollout of the Cluster spec.</td></tr><tr><td><a href="#approve" class=""><code>Approve(ctx, id)</code></a></td><td><code>error</code></td><td><code>cluster:write</code></td><td>Approve a gate of the rollout.</td></tr><tr><td><a href="#deny" class=""><code>Deny(ctx, input)</code></a></td><td><code>error</code></td><td><code>cluster:write</code></td><td>Deny a gate of the rollout.</td></tr><tr><td><a href="#resume" class=""><code>Resume(ctx, revision)</code></a></td><td><code>error</code></td><td><code>cluster:write</code></td><td>Resume the rollout of the Cluster spec.</td></tr><tr><td><a href="#update" class=""><code>Update(ctx, revision, file)</code></a></td><td><code>*Response[ClusterUpdateResult]</code></td><td><code>cluster:write</code></td><td>Write the Cluster spec.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="get">Get<a href="#get" class="hash-link" aria-label="Direct link to Get" title="Direct link to Get" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Get</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">ClusterDetail</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>Get the Cluster spec.</p>
@@ -67,6 +91,57 @@ take osapi off a host, give its line remove in the spec instead.</p>
 <p>The examples of the method&#x27;s definition:</p>
 <p>Delete the Cluster spec, <code>go run cluster.go delete</code>:</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Delete</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">3</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rollout">Rollout<a href="#rollout" class="hash-link" aria-label="Direct link to Rollout" title="Direct link to Rollout" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Rollout</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">ClusterRolloutStatus</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<p>Get the rollout of the Cluster spec.</p>
+<p>Returns the rollout of the plan of the Cluster spec, which osapi cluster apply
+fixes from the rollout block of the cluster file: the state of the rollout, the
+failed hosts and the failures that it allows, the gate that waits for an admin,
+the count of the hosts in each state, and each batch with its gates and its
+hosts. A host is waiting, running, done, failed or held. A held host had no
+agent in the registry one minute after its batch started, and is not a failure.
+A gate is waiting, pending, approved or denied. The rollout is none with no
+plan, running, waiting while a gate is pending, stopped when the failed hosts
+pass the budget or an admin denied a gate, or done.</p>
+<p>It sends <code>GET /api/cluster/rollout</code>, and needs the permission <code>cluster:read</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Get the rollout of the Cluster spec, <code>go run cluster.go rollout</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Rollout</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="approve">Approve<a href="#approve" class="hash-link" aria-label="Direct link to Approve" title="Direct link to Approve" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Approve</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	id </span><span class="token builtin" style="color:#ff00ff">string</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
+<p>Approve a gate of the rollout.</p>
+<p>Approves the pending approval gate of the ID, with the subject of the token and
+the time. The batch of the gate starts at the next reconcile of its hosts, when
+its other gates are open. An ID with no pending gate is a 404.</p>
+<p>It sends <code>POST /api/cluster/rollout/{id}/approve</code>, and needs the permission
+<code>cluster:write</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Approve a gate of the rollout, <code>go run cluster.go approve</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Approve</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;7-2&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="deny">Deny<a href="#deny" class="hash-link" aria-label="Direct link to Deny" title="Direct link to Deny" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Deny</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	input ClusterDenyInput</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
+<p>Deny a gate of the rollout.</p>
+<p>Denies the pending approval gate of the ID, with the subject of the token, the
+time and the reason. The rollout stops: no other host starts. A resume puts the
+gate back to pending. An ID with no pending gate is a 404.</p>
+<p>It sends <code>POST /api/cluster/rollout/{id}/deny</code>, and needs the permission
+<code>cluster:write</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Deny a gate of the rollout, <code>go run cluster.go deny</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Deny</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> client</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">ClusterDenyInput</span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ID</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain">     </span><span class="token string" style="color:#ffd100">&quot;7-2&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	Reason</span><span class="token punctuation" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;the canary logs errors&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="resume">Resume<a href="#resume" class="hash-link" aria-label="Direct link to Resume" title="Direct link to Resume" translate="no">​</a></h3>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Resume</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	revision </span><span class="token builtin" style="color:#ff00ff">int</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><br></div></code></pre></div></div>
+<p>Resume the rollout of the Cluster spec.</p>
+<p>Puts each failed and each held host of the rollout of the revision back in its
+batch, and each denied gate back to pending. The Cluster reconciler then updates
+those hosts again, and the rollout goes on. A batch that started stays started.
+A revision that is not the one of the rollout, and a rollout with no failed
+host, no held host and no denied gate, are a 409.</p>
+<p>It sends <code>POST /api/cluster/rollout/{revision}/resume</code>, and needs the permission
+<code>cluster:write</code>.</p>
+<p>The examples of the method&#x27;s definition:</p>
+<p>Resume the rollout of the Cluster spec, <code>go run cluster.go resume</code>:</p>
+<div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Resume</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">7</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update">Update<a href="#update" class="hash-link" aria-label="Direct link to Update" title="Direct link to Update" translate="no">​</a></h3>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token keyword" style="color:#ff00ff">func</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">s </span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">ClusterService</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">Update</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	ctx context</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Context</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	revision </span><span class="token builtin" style="color:#ff00ff">int</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	file io</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Reader</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token operator" style="color:#8a8a8a">*</span><span class="token plain">Response</span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">ClusterUpdateResult</span><span class="token punctuation" style="color:#8a8a8a">]</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token builtin" style="color:#ff00ff">error</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <p>Update is the operation PutCluster: write the Cluster spec, from a file of YAML
@@ -79,6 +154,67 @@ written by hand.</p>
 <div class="language-go codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-go codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">content</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> os</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">ReadFile</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token string" style="color:#ffd100">&quot;cluster.yaml&quot;</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token keyword" style="color:#ff00ff">if</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">!=</span><span class="token plain"> </span><span class="token boolean" style="color:#6b5cff">nil</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">	</span><span class="token keyword" style="color:#ff00ff">return</span><span class="token plain"> err</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">resp</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> err </span><span class="token operator" style="color:#8a8a8a">:=</span><span class="token plain"> c</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token plain">Cluster</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">Update</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">ctx</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">3</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"> bytes</span><span class="token punctuation" style="color:#8a8a8a">.</span><span class="token function" style="color:#00d5ff">NewReader</span><span class="token punctuation" style="color:#8a8a8a">(</span><span class="token plain">content</span><span class="token punctuation" style="color:#8a8a8a">)</span><span class="token punctuation" style="color:#8a8a8a">)</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="types">Types<a href="#types" class="hash-link" aria-label="Direct link to Types" title="Direct link to Types" translate="no">​</a></h2>
 <p>The fields of each type are the properties of its schema in the API&#x27;s spec.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="batchstate">BatchState<a href="#batchstate" class="hash-link" aria-label="Direct link to BatchState" title="Direct link to BatchState" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>waiting</code>, <code>pending</code>, <code>running</code>, <code>done</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterbatch">ClusterBatch<a href="#clusterbatch" class="hash-link" aria-label="Direct link to ClusterBatch" title="Direct link to ClusterBatch" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Gates</code></td><td><code>[]ClusterGate</code></td><td>The gates that must open before the batch starts, each kind one time.</td></tr><tr><td><code>Hosts</code></td><td><code>[]string</code></td><td>The machine ID of each host of the batch: a host of the spec with only the role agent and no remove.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterbatchstatus">ClusterBatchStatus<a href="#clusterbatchstatus" class="hash-link" aria-label="Direct link to ClusterBatchStatus" title="Direct link to ClusterBatchStatus" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Gates</code></td><td><code>[]ClusterGateStatus</code></td><td>The gates that open the batch.</td></tr><tr><td><code>Hosts</code></td><td><code>[]ClusterHostStatus</code></td><td>The hosts of the batch, in the order of the plan.</td></tr><tr><td><code>Number</code></td><td><code>int</code></td><td>The number of the batch, from 1.</td></tr><tr><td><code>Started</code></td><td><code>time.Time</code></td><td>When the batch started. Absent before.</td></tr><tr><td><code>State</code></td><td><code>BatchState</code></td><td></td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterbinary">ClusterBinary<a href="#clusterbinary" class="hash-link" aria-label="Direct link to ClusterBinary" title="Direct link to ClusterBinary" translate="no">​</a></h3>
 
 
@@ -133,6 +269,28 @@ written by hand.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Agent</code></td><td><code>map[string]any</code></td><td>The keys of the agent, each as the type of its key.</td></tr><tr><td><code>Controller</code></td><td><code>map[string]any</code></td><td>The keys of the controller, each as the type of its key.</td></tr><tr><td><code>NATS</code></td><td><code>map[string]any</code></td><td>The keys of the NATS server, each as the type of its key.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterdenyinput">ClusterDenyInput<a href="#clusterdenyinput" class="hash-link" aria-label="Direct link to ClusterDenyInput" title="Direct link to ClusterDenyInput" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>ID</code></td><td><code>string</code></td><td>The id of the path. The ID of the gate: the revision of the spec and the number of its batch, as osapi client cluster rollout get gives it.</td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why the gate is denied, which the rollout shows.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterdetail">ClusterDetail<a href="#clusterdetail" class="hash-link" aria-label="Direct link to ClusterDetail" title="Direct link to ClusterDetail" translate="no">​</a></h3>
 
 
@@ -155,6 +313,65 @@ written by hand.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Revision</code></td><td><code>int</code></td><td>The revision of the spec, which an update names.</td></tr><tr><td><code>Spec</code></td><td><code>ClusterSpec</code></td><td></td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clustergate">ClusterGate<a href="#clustergate" class="hash-link" aria-label="Direct link to ClusterGate" title="Direct link to ClusterGate" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Kind</code></td><td><code>GateKind</code></td><td></td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clustergatestatus">ClusterGateStatus<a href="#clustergatestatus" class="hash-link" aria-label="Direct link to ClusterGateStatus" title="Direct link to ClusterGateStatus" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>At</code></td><td><code>time.Time</code></td><td>When the gate became pending, or when an admin decided.</td></tr><tr><td><code>By</code></td><td><code>string</code></td><td>The subject of the token that decided.</td></tr><tr><td><code>ID</code></td><td><code>string</code></td><td>The ID of the gate: the revision of the spec and the number of its batch.</td></tr><tr><td><code>Kind</code></td><td><code>GateKind</code></td><td></td></tr><tr><td><code>Reason</code></td><td><code>string</code></td><td>Why an admin denied the gate.</td></tr><tr><td><code>State</code></td><td><code>GateState</code></td><td></td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterhost">ClusterHost<a href="#clusterhost" class="hash-link" aria-label="Direct link to ClusterHost" title="Direct link to ClusterHost" translate="no">​</a></h3>
 
 
@@ -202,6 +419,122 @@ written by hand.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Address</code></td><td><code>string</code></td><td>The address of the host, a host or host:port.</td></tr><tr><td><code>Config</code></td><td><code>ClusterConfig</code></td><td></td></tr><tr><td><code>Enabled</code></td><td><code>[]string</code></td><td>The behaviors that the host enables with osapi agent privileged enable.</td></tr><tr><td><code>Labels</code></td><td><code>map[string]string</code></td><td>The labels of the agent of the host.</td></tr><tr><td><code>MachineID</code></td><td><code>string</code></td><td>The machine ID of the agent of the host.</td></tr><tr><td><code>Remove</code></td><td><code>bool</code></td><td>Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave.</td></tr><tr><td><code>Roles</code></td><td><code>[]HostRole</code></td><td>The components that the host runs.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterhoststatus">ClusterHostStatus<a href="#clusterhoststatus" class="hash-link" aria-label="Direct link to ClusterHostStatus" title="Direct link to ClusterHostStatus" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Address</code></td><td><code>string</code></td><td>The address of the host in the spec.</td></tr><tr><td><code>At</code></td><td><code>time.Time</code></td><td>When the host got its end.</td></tr><tr><td><code>Error</code></td><td><code>string</code></td><td>Why the update of the host failed, or why it is held.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>The hostname of the agent of the host, from the registry. Absent when it is not there.</td></tr><tr><td><code>MachineID</code></td><td><code>string</code></td><td>The machine ID of the agent of the host.</td></tr><tr><td><code>State</code></td><td><code>HostState</code></td><td></td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterrollout">ClusterRollout<a href="#clusterrollout" class="hash-link" aria-label="Direct link to ClusterRollout" title="Direct link to ClusterRollout" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Batches</code></td><td><code>[]ClusterBatch</code></td><td>The batches of the hosts, in order. A batch starts when each host of the batch before it has an end, and each of its gates is open.</td></tr><tr><td><code>MaxFailures</code></td><td><code>int</code></td><td>The count of failed hosts that the rollout allows. One more stops it: no other host starts.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterrolloutstatus">ClusterRolloutStatus<a href="#clusterrolloutstatus" class="hash-link" aria-label="Direct link to ClusterRolloutStatus" title="Direct link to ClusterRolloutStatus" translate="no">​</a></h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Batches</code></td><td><code>[]ClusterBatchStatus</code></td><td>Each batch, in order.</td></tr><tr><td><code>Failures</code></td><td><code>int</code></td><td>The count of failed hosts.</td></tr><tr><td><code>Gate</code></td><td><code>string</code></td><td>The ID of the gate that waits for an admin, which approve and deny name.</td></tr><tr><td><code>MaxFailures</code></td><td><code>int</code></td><td>The count of failed hosts that the rollout allows. One more stops it.</td></tr><tr><td><code>Resumable</code></td><td><code>bool</code></td><td>Whether the rollout has a failed host, a held host or a denied gate, which a resume retries.</td></tr><tr><td><code>Revision</code></td><td><code>int</code></td><td>The revision of the spec whose plan the rollout follows, which a resume names. 0 with no plan.</td></tr><tr><td><code>State</code></td><td><code>RolloutState</code></td><td></td></tr><tr><td><code>StateCounts</code></td><td><code>map[string]int</code></td><td>The count of the hosts in each state.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterspec">ClusterSpec<a href="#clusterspec" class="hash-link" aria-label="Direct link to ClusterSpec" title="Direct link to ClusterSpec" translate="no">​</a></h3>
 
 
@@ -243,7 +576,12 @@ written by hand.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>AllowUnsigned</code></td><td><code>bool</code></td><td>The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed.</td></tr><tr><td><code>Binaries</code></td><td><code>[]ClusterBinary</code></td><td>The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.</td></tr><tr><td><code>Config</code></td><td><code>ClusterConfig</code></td><td></td></tr><tr><td><code>Hosts</code></td><td><code>[]ClusterHost</code></td><td>Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address.</td></tr><tr><td><code>URL</code></td><td><code>string</code></td><td>Where a person reaches the controller: its API and its UI.</td></tr><tr><td><code>Version</code></td><td><code>string</code></td><td>The version of osapi on each host: the version of the binary of osapi cluster apply.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>AllowUnsigned</code></td><td><code>bool</code></td><td>The agents install the binaries with no signature of the fleet: a development build, which osapi cluster apply --allow-unsigned installs. Without it, an agent installs only a binary that a build key of the fleet signed.</td></tr><tr><td><code>Binaries</code></td><td><code>[]ClusterBinary</code></td><td>The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.</td></tr><tr><td><code>Config</code></td><td><code>ClusterConfig</code></td><td></td></tr><tr><td><code>Hosts</code></td><td><code>[]ClusterHost</code></td><td>Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address.</td></tr><tr><td><code>Rollout</code></td><td><code>ClusterRollout</code></td><td></td></tr><tr><td><code>URL</code></td><td><code>string</code></td><td>Where a person reaches the controller: its API and its UI.</td></tr><tr><td><code>Version</code></td><td><code>string</code></td><td>The version of osapi on each host: the version of the binary of osapi cluster apply.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="clusterupdateresult">ClusterUpdateResult<a href="#clusterupdateresult" class="hash-link" aria-label="Direct link to ClusterUpdateResult" title="Direct link to ClusterUpdateResult" translate="no">​</a></h3>
 
 
@@ -261,12 +599,20 @@ written by hand.</p>
 
 
 <table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Revision</code></td><td><code>int</code></td><td>The revision of the spec that the update wrote.</td></tr></tbody></table>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gatekind">GateKind<a href="#gatekind" class="hash-link" aria-label="Direct link to GateKind" title="Direct link to GateKind" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>approval</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="gatestate">GateState<a href="#gatestate" class="hash-link" aria-label="Direct link to GateState" title="Direct link to GateState" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>waiting</code>, <code>pending</code>, <code>approved</code>, <code>denied</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hostrole">HostRole<a href="#hostrole" class="hash-link" aria-label="Direct link to HostRole" title="Direct link to HostRole" translate="no">​</a></h3>
 <p>A <code>string</code>, one of <code>nats</code>, <code>controller</code>, <code>agent</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="hoststate">HostState<a href="#hoststate" class="hash-link" aria-label="Direct link to HostState" title="Direct link to HostState" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>waiting</code>, <code>running</code>, <code>done</code>, <code>failed</code>, <code>held</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="platform">Platform<a href="#platform" class="hash-link" aria-label="Direct link to Platform" title="Direct link to Platform" translate="no">​</a></h3>
 <p>A <code>string</code>, one of <code>linux/amd64</code>, <code>linux/arm64</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rolloutstate">RolloutState<a href="#rolloutstate" class="hash-link" aria-label="Direct link to RolloutState" title="Direct link to RolloutState" translate="no">​</a></h3>
+<p>A <code>string</code>, one of <code>none</code>, <code>running</code>, <code>waiting</code>, <code>stopped</code>, <code>done</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example">Example<a href="#example" class="hash-link" aria-label="Direct link to Example" title="Direct link to Example" translate="no">​</a></h2>
 <p><a href="https://github.com/osapi-io/osapi/blob/main/examples/sdk/client/cluster.go" target="_blank" rel="noopener noreferrer" class=""><code>examples/sdk/client/cluster.go</code></a>
-runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/catalog"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Catalog</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/extension"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Extension</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li><li><a href="#update" class="table-of-contents__link toc-highlight">Update</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#clusterbinary" class="table-of-contents__link toc-highlight">ClusterBinary</a></li><li><a href="#clusterconfig" class="table-of-contents__link toc-highlight">ClusterConfig</a></li><li><a href="#clusterdetail" class="table-of-contents__link toc-highlight">ClusterDetail</a></li><li><a href="#clusterhost" class="table-of-contents__link toc-highlight">ClusterHost</a></li><li><a href="#clusterspec" class="table-of-contents__link toc-highlight">ClusterSpec</a></li><li><a href="#clusterupdateresult" class="table-of-contents__link toc-highlight">ClusterUpdateResult</a></li><li><a href="#hostrole" class="table-of-contents__link toc-highlight">HostRole</a></li><li><a href="#platform" class="table-of-contents__link toc-highlight">Platform</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
+runs each example of this page. With no argument, it lists them.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/sdk/fleet/catalog"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Catalog</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/sdk/fleet/extension"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Extension</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#methods" class="table-of-contents__link toc-highlight">Methods</a><ul><li><a href="#get" class="table-of-contents__link toc-highlight">Get</a></li><li><a href="#delete" class="table-of-contents__link toc-highlight">Delete</a></li><li><a href="#rollout" class="table-of-contents__link toc-highlight">Rollout</a></li><li><a href="#approve" class="table-of-contents__link toc-highlight">Approve</a></li><li><a href="#deny" class="table-of-contents__link toc-highlight">Deny</a></li><li><a href="#resume" class="table-of-contents__link toc-highlight">Resume</a></li><li><a href="#update" class="table-of-contents__link toc-highlight">Update</a></li></ul></li><li><a href="#types" class="table-of-contents__link toc-highlight">Types</a><ul><li><a href="#batchstate" class="table-of-contents__link toc-highlight">BatchState</a></li><li><a href="#clusterbatch" class="table-of-contents__link toc-highlight">ClusterBatch</a></li><li><a href="#clusterbatchstatus" class="table-of-contents__link toc-highlight">ClusterBatchStatus</a></li><li><a href="#clusterbinary" class="table-of-contents__link toc-highlight">ClusterBinary</a></li><li><a href="#clusterconfig" class="table-of-contents__link toc-highlight">ClusterConfig</a></li><li><a href="#clusterdenyinput" class="table-of-contents__link toc-highlight">ClusterDenyInput</a></li><li><a href="#clusterdetail" class="table-of-contents__link toc-highlight">ClusterDetail</a></li><li><a href="#clustergate" class="table-of-contents__link toc-highlight">ClusterGate</a></li><li><a href="#clustergatestatus" class="table-of-contents__link toc-highlight">ClusterGateStatus</a></li><li><a href="#clusterhost" class="table-of-contents__link toc-highlight">ClusterHost</a></li><li><a href="#clusterhoststatus" class="table-of-contents__link toc-highlight">ClusterHostStatus</a></li><li><a href="#clusterrollout" class="table-of-contents__link toc-highlight">ClusterRollout</a></li><li><a href="#clusterrolloutstatus" class="table-of-contents__link toc-highlight">ClusterRolloutStatus</a></li><li><a href="#clusterspec" class="table-of-contents__link toc-highlight">ClusterSpec</a></li><li><a href="#clusterupdateresult" class="table-of-contents__link toc-highlight">ClusterUpdateResult</a></li><li><a href="#gatekind" class="table-of-contents__link toc-highlight">GateKind</a></li><li><a href="#gatestate" class="table-of-contents__link toc-highlight">GateState</a></li><li><a href="#hostrole" class="table-of-contents__link toc-highlight">HostRole</a></li><li><a href="#hoststate" class="table-of-contents__link toc-highlight">HostState</a></li><li><a href="#platform" class="table-of-contents__link toc-highlight">Platform</a></li><li><a href="#rolloutstate" class="table-of-contents__link toc-highlight">RolloutState</a></li></ul></li><li><a href="#example" class="table-of-contents__link toc-highlight">Example</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
