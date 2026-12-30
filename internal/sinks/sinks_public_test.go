@@ -1027,6 +1027,17 @@ func (s *SinksPublicTestSuite) TestStart() {
 					10*time.Second,
 					20*time.Millisecond,
 				)
+				// The runner acks the batch and records the delivery after the
+				// sink took it: wait for the two, not only for the sink.
+				s.Eventually(
+					func() bool {
+						v := sinkMetrics(s, reader).values
+						return v["audit_sink_backlog"] == 0 &&
+							v["audit_sink_last_delivery_timestamp_seconds"] > 0
+					},
+					10*time.Second,
+					20*time.Millisecond,
+				)
 				r.Stop()
 
 				// The two entries as the sink got them, in its one batch.
