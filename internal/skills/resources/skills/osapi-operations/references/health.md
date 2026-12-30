@@ -63,9 +63,8 @@ error of each sink. `LimitsDiffer` names each resource limit of a unit of osapi
 that systemd does not apply as set, and each map of resources on a host with no
 systemd. `LimitsNear` names each cap of a unit that a component nears, and each
 pressure of the host over its threshold ([components.md](components.md)). Each
-host of `osapi client agent list --json` has `.limit_conditions`: each of the
-two that holds on the host, of its agent and of each controller and NATS server
-on it, with `.component`. The Agents page of the UI lists the hosts with one.
+host of `agent list --json` has `.limit_conditions`: the two of each component
+on the host, with `.component`. The Agents page of the UI lists those hosts.
 `AuditBehind` is an entry of a write that waits for the audit log: each change
 gets 503 until NATS stores it.
 
