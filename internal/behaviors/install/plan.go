@@ -580,8 +580,9 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
-	// With each component gone, osapi.slice goes too.
-	if len(in.Components) == len(Part("").Values()) {
+	// With each component gone, osapi.slice goes too, also when an earlier
+	// uninstall removed the other components.
+	if r.lastComponents(in.Components) {
 		if err := r.removeFile(ctx, componentSlice.path); err != nil {
 			return r.result, err
 		}
@@ -639,6 +640,23 @@ func (l *linux) uninstallLater(
 	r.step(service.Name, methodDelete, agentUnit, true)
 
 	return r.result, nil
+}
+
+// lastComponents reports whether parts are the last components of the
+// host: each other component has no unit. A unit that does not stat stays.
+func (r *run) lastComponents(
+	parts []Part,
+) bool {
+	for _, c := range Part("").Values() {
+		if has(parts, c) {
+			continue
+		}
+		if _, err := r.l.fs.Stat(initsys.SystemdPath(Service(c))); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // remove takes a component away.

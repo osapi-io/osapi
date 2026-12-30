@@ -420,6 +420,7 @@ var Behavior = behavior.Register(behavior.Define(
 				{Behavior: "service", Method: "delete", Item: "nats", Changed: false},
 				{Behavior: "file", Method: "delete", Item: NATSConfig, Changed: false},
 				{Behavior: "directory", Method: "delete", Item: NATSStoreDir, Changed: false},
+				{Behavior: "file", Method: "delete", Item: componentSlice.path, Changed: false},
 			}}, exampleHost...).
 		Fails("No component", DeleteInput{}, "components").
 		Fails("An empty list of components", DeleteInput{Components: []Part{}}, "min").

@@ -3570,6 +3570,13 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			base64.StdEncoding.EncodeToString([]byte(stdin)) +
 			" " + bin + " agent privileged run install uninstall"
 	}
+	// units are the units of each component, as a host with each of them
+	// has them.
+	units := map[string]string{
+		"/etc/systemd/system/osapi-nats.service":       "[Unit]\n",
+		"/etc/systemd/system/osapi-controller.service": "[Unit]\n",
+		"/etc/systemd/system/osapi-agent.service":      "[Unit]\n",
+	}
 	tests := []deleteRow{
 		{
 			name: "when the agent runs its own uninstall, a timer of systemd does it later",
@@ -3622,6 +3629,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		},
 		{
 			name: "when only the agent goes, osapi-work.slice goes with it and osapi.slice stays",
+			host: host{files: units},
 			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -3630,8 +3638,20 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			},
 		},
 		{
+			name: "when NATS and the controller go after the agent went, osapi.slice goes too",
+			host: host{files: map[string]string{
+				"/etc/systemd/system/osapi-nats.service":       "[Unit]\n",
+				"/etc/systemd/system/osapi-controller.service": "[Unit]\n",
+			}},
+			in: install.DeleteInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.has(got, "unit.remove:nats", "file.undeploy:/etc/systemd/system/osapi.slice")
+			},
+		},
+		{
 			name: "when the agent removes only another component, it does it at once",
-			host: host{later: true},
+			host: host{later: true, files: units},
 			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -3683,6 +3703,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		},
 		{
 			name: "when it does not purge, the configs and the state stay",
+			host: host{files: units},
 			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)

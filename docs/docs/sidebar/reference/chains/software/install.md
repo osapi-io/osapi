@@ -86,3 +86,5 @@ The behaviors that install calls, and each call that its examples make.
 | └─ file delete          | path=/etc/osapi/nats.yaml                   | changed=false path=/etc/osapi/nats.yaml                                      |
 | · └─ managedfile delete | path=/etc/osapi/nats.yaml                   | changed=false path=/etc/osapi/nats.yaml                                      |
 | └─ directory delete     | path=/var/lib/osapi/nats recursive=true     | changed=false path=/var/lib/osapi/nats                                       |
+| └─ file delete          | path=/etc/systemd/system/osapi.slice        | changed=false path=/etc/systemd/system/osapi.slice                           |
+| · └─ managedfile delete | path=/etc/systemd/system/osapi.slice        | changed=false path=/etc/systemd/system/osapi.slice                           |
