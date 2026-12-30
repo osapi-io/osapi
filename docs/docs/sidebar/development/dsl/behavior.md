@@ -1746,6 +1746,19 @@ Exists for /sys/block. With content, it reads more under those paths. osapi
 agent collector get --name block_device shows it in full; blockdevice is its
 package.
 
+### `cgroup`
+
+Returns version, controllers, systemd_version, pressure, slices. Read it with
+cgroup.Key.Collect(ctx, h.Sources(), nil).
+
+Use: An example's fake host gives, on debian: Exists for /proc/cgroups,
+/proc/pressure, /sys/fs/cgroup, /sys/fs/cgroup/cgroup.controllers,
+/sys/fs/cgroup/unified/cgroup.controllers, Prints for systemctl --version. On
+rhel: Exists for /proc/cgroups, /proc/pressure, /sys/fs/cgroup,
+/sys/fs/cgroup/cgroup.controllers, /sys/fs/cgroup/unified/cgroup.controllers,
+Prints for systemctl --version. With content, it reads more under those paths.
+osapi agent collector get --name cgroup shows it in full; cgroup is its package.
+
 ### `command`
 
 Returns ps. Read it with command.Key.Collect(ctx, h.Sources(), nil).
