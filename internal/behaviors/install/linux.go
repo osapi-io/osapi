@@ -803,6 +803,9 @@ func (r *run) agent(
 		return err
 	}
 	cfg := r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing())
+	// runs is the config that the agent runs with: the unit of the broker
+	// takes agent.broker.runtime of it.
+	runs := cfg.body
 	switch {
 	case in.KeepConfig:
 		// The write of a new config keeps the config that the host has.
@@ -820,10 +823,11 @@ func (r *run) agent(
 		if err != nil {
 			return err
 		}
+		runs = cfg.body
 	}
 
 	return r.component(ctx, agentUnit, cfg,
-		agentUnits(in.Binary, internalbehavior.GroupsOf(names), brokerRuntime(cfg.body)))
+		agentUnits(in.Binary, internalbehavior.GroupsOf(names), brokerRuntime(runs)))
 }
 
 // managed is f, the config of component c that a new install writes, as a

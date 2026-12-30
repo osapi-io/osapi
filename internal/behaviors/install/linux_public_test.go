@@ -84,6 +84,10 @@ const (
 	// stdoutYAML is the config of an agent with a tracing to stdout.
 	stdoutYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n" +
 		"telemetry: {tracing: {enabled: true, exporter: stdout}}\n"
+	// runtimeYAML is the config of an agent whose broker has a runtime
+	// that is not the default.
+	runtimeYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+		"broker: {runtime: 20m}}\n"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
 	// natsCopy is the copy of the credentials of NATS that the controller
@@ -366,6 +370,9 @@ func (s *LinuxPublicTestSuite) provider(
 			name := "unit.update"
 			if create {
 				name = "unit.create"
+			}
+			if h.deployed != nil {
+				h.deployed["unit:"+u.Name] = u.Content
 			}
 
 			return h.changed[name], call(name, u.Name)
@@ -764,6 +771,34 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal(stdoutYAML, deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the input keeps the config, the broker gets the runtime of the config " +
+				"of the host",
+			host: host{
+				files:    map[string]string{install.AgentConfig: runtimeYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, KeepConfig: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(runtimeYAML, deployed[install.AgentConfig])
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
+			},
+		},
+		{
+			name: "when the host has a config, the broker gets the runtime of it",
+			host: host{
+				files:    map[string]string{install.AgentConfig: runtimeYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(deployed["unit:privileged@"], "agent privileged serve --runtime 20m\n")
 			},
 		},
 		{
