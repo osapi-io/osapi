@@ -39,7 +39,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/osapi-io/osapi/internal/config"
@@ -206,7 +205,7 @@ func (o *otlp) send(
 	if o.logs != nil {
 		_, err := o.logs.Export(metadata.NewOutgoingContext(ctx, metadata.New(headers)), req)
 		if err != nil {
-			return fmt.Errorf("export to %s: %s", o.destination, status.Convert(err).Message())
+			return fmt.Errorf("export to %s: %w", o.destination, err)
 		}
 
 		return nil

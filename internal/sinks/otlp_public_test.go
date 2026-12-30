@@ -209,6 +209,7 @@ func (s *OTLPPublicTestSuite) TestSend() {
 		spec     func(spec *config.AuditSink)
 		entries  []string
 		wantErr  string
+		wantCode codes.Code
 		validate func(o *otlpReceiver)
 	}{
 		{
@@ -238,10 +239,11 @@ func (s *OTLPPublicTestSuite) TestSend() {
 			},
 		},
 		{
-			name:    "when the receiver refuses a batch over gRPC the error has its message",
-			grpc:    true,
-			fail:    true,
-			wantErr: "the receiver is full",
+			name:     "when the receiver refuses a batch over gRPC the error wraps its status",
+			grpc:     true,
+			fail:     true,
+			wantErr:  "the receiver is full",
+			wantCode: codes.Unavailable,
 		},
 		{
 			name:    "when an entry is not UTF-8 the batch is not sent",
@@ -302,6 +304,9 @@ func (s *OTLPPublicTestSuite) TestSend() {
 				s.Contains(err.Error(), tt.wantErr)
 				s.NotContains(err.Error(), "tenant")
 				s.NotContains(err.Error(), otlpToken)
+			}
+			if tt.wantCode != codes.OK {
+				s.Equal(tt.wantCode, grpcstatus.Code(err))
 			}
 			if tt.validate != nil {
 				tt.validate(o)
