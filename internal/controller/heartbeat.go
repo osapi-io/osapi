@@ -133,6 +133,7 @@ func newHeartbeat(
 		Unapplied: limits.Unapplied(runtime.GOOS, map[string]int{
 			"controller.resources.systemd": len(cfg.Controller.Resources.Systemd),
 		}),
+		NearPercent: cfg.Controller.Resources.NearPercent,
 	})
 }
 

@@ -35,7 +35,7 @@ var Defaults = config.NATS{
 	// GOMEMLIMIT is 90 percent of MemoryHigh, until the lab measures it. The
 	// map sets no limit until the lab measures the use of the component
 	// (ADR 0050).
-	Resources: config.Resources{GOMEMLimitPercent: 90},
+	Resources: config.Resources{GOMEMLimitPercent: 90, NearPercent: 90},
 	Server: config.NATSServer{
 		Host:      "localhost",
 		Port:      4222,

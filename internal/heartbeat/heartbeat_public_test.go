@@ -201,7 +201,9 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 					Unit: "osapi-nats.service", Directive: "MemoryHigh", Set: "512M",
 					Differs: "this systemd has no MemoryHigh",
 				}}, reg.Limits)
-				s.Require().Len(reg.Conditions, 1)
+				s.Require().Len(reg.Conditions, 2)
+				s.Equal(types.ConditionLimitsNear, reg.Conditions[1].Type)
+				s.False(reg.Conditions[1].Status)
 				s.Equal(types.ConditionLimitsDiffer, reg.Conditions[0].Type)
 				s.True(reg.Conditions[0].Status)
 				s.Equal("osapi-nats.service MemoryHigh: this systemd has no MemoryHigh; "+
@@ -227,9 +229,44 @@ func (s *HeartbeatPublicTestSuite) TestWrite() {
 			validateFunc: func(reg *job.ComponentRegistration) {
 				s.Require().NotNil(reg)
 				s.Empty(reg.Limits)
-				s.Require().Len(reg.Conditions, 1)
+				s.Require().Len(reg.Conditions, 2)
 				s.True(reg.Conditions[0].Status)
 				s.Equal("read the limits: permission denied", reg.Conditions[0].Reason)
+			},
+		},
+		{
+			name: "when the RSS of the process nears MemoryHigh of its unit, the condition LimitsNear names it",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "nats", Process: s.mockProcess, SubComponents: none,
+				Limits: func() ([]job.Limit, error) {
+					return []job.Limit{
+						{
+							Unit:      "osapi-nats.service",
+							Directive: "MemoryHigh",
+							Set:       "1000",
+							Read:      "1000",
+						},
+					}, nil
+				},
+				NearPercent: 90,
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(&process.Metrics{RSSBytes: 950}, nil)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				byType := map[types.ConditionType]job.Condition{}
+				for _, c := range reg.Conditions {
+					byType[c.Type] = c
+				}
+				s.True(byType[types.ConditionLimitsNear].Status)
+				s.Equal("osapi-nats.service: RSS 950 bytes is 95% of MemoryHigh 1000 bytes, "+
+					"at or over 90%", byType[types.ConditionLimitsNear].Reason)
+				s.False(byType[types.ConditionLimitsDiffer].Status)
 			},
 		},
 		{

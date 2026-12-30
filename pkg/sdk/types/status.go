@@ -207,6 +207,12 @@ const (
 	// its health within controller.secrets.timeout. Its reason names each
 	// such vault.
 	ConditionVaultUnreachable ConditionType = "VaultUnreachable"
+	// ConditionLimitsNear is set while a component is near a cap of its
+	// unit: the RSS of its process is near_percent or more of MemoryHigh or
+	// MemoryMax, or, for the agent, a pressure of the host is
+	// agent.conditions.pressure_threshold or more. Its reason names each cap
+	// and each pressure, with the numbers.
+	ConditionLimitsNear ConditionType = "LimitsNear"
 )
 
 // Values are each scheduling state of an agent.
@@ -228,6 +234,7 @@ func (ConditionType) Values() []ConditionType {
 		ConditionFactsIncomplete, ConditionAuditSinkBehind, ConditionLimitsDiffer,
 		ConditionAuditBehind,
 		ConditionVaultUnreachable,
+		ConditionLimitsNear,
 	}
 }
 

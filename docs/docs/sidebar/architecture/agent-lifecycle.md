@@ -20,6 +20,7 @@ is wrong. The operator does not need to read the raw metrics.
 | `KeyMismatch`          | The agent's keys are not the admitted keys | The controller   |
 | `FactsIncomplete`      | A gohai extension has no full fact         | Facts            |
 | `LimitsDiffer`         | systemd does not apply a limit as set      | The install      |
+| `LimitsNear`           | RSS >= 90% of a cap, or PSI some60 >= 20%  | Process, facts   |
 
 The agent evaluates each condition at each heartbeat, and keeps:
 
@@ -54,6 +55,15 @@ when the host has no cgroup controller for it. The condition also holds while a
 map sets a directive on a host with no systemd. The reason names each one. The
 controller and NATS report the same condition for their own units
 ([Limit the resources](../operate/limits.md)).
+
+`LimitsNear` holds while the RSS of the process of the agent is
+`agent.resources.near_percent` (90) or more of `MemoryHigh` or `MemoryMax` of
+its unit, as systemd read it back. It also holds while the PSI `some` of the
+last 60 seconds of the CPU, the memory or the IO of the host is
+`agent.conditions.pressure_threshold` (20) or more. The reason names each cap
+and each pressure, with the numbers. The controller and NATS report the RSS part
+for their own units, with their own `near_percent`
+([A component near a cap](../operate/limits.md#a-component-near-a-cap)).
 
 `KeyMismatch` is the one condition that the controller sets, not the agent. It
 holds while the fingerprint of the keys that the agent reports is not the
@@ -101,11 +111,12 @@ Set the limits in `osapi.yaml`:
 
 <!-- osapi:config agent.conditions -->
 
-| Key                                          | Type  | Default | Environment                                        | Description                               |
-| -------------------------------------------- | ----- | ------- | -------------------------------------------------- | ----------------------------------------- |
-| `agent.conditions.memory_pressure_threshold` | int   | `90`    | `OSAPI_AGENT_CONDITIONS_MEMORY_PRESSURE_THRESHOLD` | Memory pressure threshold (percent used). |
-| `agent.conditions.high_load_multiplier`      | float | `2`     | `OSAPI_AGENT_CONDITIONS_HIGH_LOAD_MULTIPLIER`      | High load multiplier (load1 / cpu_count). |
-| `agent.conditions.disk_pressure_threshold`   | int   | `90`    | `OSAPI_AGENT_CONDITIONS_DISK_PRESSURE_THRESHOLD`   | Disk pressure threshold (percent used).   |
+| Key                                          | Type  | Default | Environment                                        | Description                                                                                                                                                                |
+| -------------------------------------------- | ----- | ------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent.conditions.memory_pressure_threshold` | int   | `90`    | `OSAPI_AGENT_CONDITIONS_MEMORY_PRESSURE_THRESHOLD` | Memory pressure threshold (percent used).                                                                                                                                  |
+| `agent.conditions.high_load_multiplier`      | float | `2`     | `OSAPI_AGENT_CONDITIONS_HIGH_LOAD_MULTIPLIER`      | High load multiplier (load1 / cpu_count).                                                                                                                                  |
+| `agent.conditions.disk_pressure_threshold`   | int   | `90`    | `OSAPI_AGENT_CONDITIONS_DISK_PRESSURE_THRESHOLD`   | Disk pressure threshold (percent used).                                                                                                                                    |
+| `agent.conditions.pressure_threshold`        | int   | `20`    | `OSAPI_AGENT_CONDITIONS_PRESSURE_THRESHOLD`        | The percent of the last 60 seconds in which a task of the host stalled on the CPU, the memory or the IO (PSI some avg60) at which the agent sets the condition LimitsNear. |
 
 <!-- /osapi:config -->
 
